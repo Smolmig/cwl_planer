@@ -6,17 +6,25 @@
 <meta name="theme-color" content="#151a20">
 <title>CWL Planer</title>
 <script>
-// Resolve a saved visual preference before styles are painted. A first-time
-// visitor keeps Arena/Gold; existing selections never flash the new default.
+// Resolve legacy preferences before paint. Keep the shared offline storage
+// untouched on startup; only an explicit Cloud preference save persists the new value.
+function normalizeArenaTheme(pref,systemDark=true){
+ if(pref==="light"||pref==="cyberlight")return "light";
+ if(pref==="system")return systemDark?"arena":"light";
+ return "arena";
+}
+function resolveArenaTheme(pref){
+ return normalizeArenaTheme(pref,pref==="system"?matchMedia("(prefers-color-scheme: dark)").matches:true);
+}
+function paintArenaTheme(theme){
+ document.documentElement.dataset.theme=theme;
+ const meta=document.querySelector('meta[name="theme-color"]');
+ if(meta)meta.content=theme==="light"?"#f6f3ed":"#151a20";
+}
 try{
  const pref=JSON.parse(localStorage.getItem("cwl_planer_ui_v1")||"{}")?.theme;
- const choice=["dark","light","system","cyber","cyberlight","arena"].includes(pref)?pref:"arena";
- const theme=choice==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):choice;
- document.documentElement.dataset.theme=theme;
- document.querySelector('meta[name="theme-color"]').content=
-  theme==="cyber"?"#03050b":theme==="cyberlight"?"#eaf8fb":
-  theme==="arena"?"#151a20":theme==="dark"?"#0f172a":"#f4f7fb";
-}catch(e){/* New users and inaccessible storage retain Arena/Gold. */}
+ paintArenaTheme(resolveArenaTheme(pref));
+}catch(e){/* New users and inaccessible storage retain Arena Dunkel. */}
 </script>
 <script>
 // One visual gate on a cold start: the legacy guest screen must not flash
@@ -4036,6 +4044,23 @@ html[data-theme] #view-help .cloud-help{padding:0;margin-top:20px}
 #view-help #cloudHelpSection[hidden]{display:none!important}
 #view-help .help-section-heading{margin-top:24px}
 #view-help #helpInstallOpen{min-height:44px}
+
+/* Arena Hell: same neutral hierarchy as Arena Dunkel, with warm surfaces.
+   Keep the existing light token for compatibility with component selectors. */
+html[data-theme="light"]{
+ color-scheme:light;--bg:#f6f3ed;--card:#fff;--text:#2b2722;--muted:#655d53;
+ --line:#d9d0c2;--primary:#79581e;--green:#166534;--greenbg:#e3f3e8;
+ --red:#a51d2d;--redbg:#fce9e9;--amber:#8b4d0a;--amberbg:#fff0d9;
+ --bluebg:#f2e9d7;--shadow:0 8px 24px rgba(62,48,30,.07);
+}
+html[data-theme="light"] body{background:var(--bg);color:var(--text)}
+html[data-theme="light"] .topbar{background:var(--bg)!important;border-color:var(--line)}
+html[data-theme="light"] .bottomnav{background:var(--card);border-color:var(--line)}
+html[data-theme="light"] :is(.kpi,.player-chip,.rule-panel,.profile-active,.helpbox,.member-hint,.info-strip,.list-management,.help-item,.goal-pill,.goal-row){background:#faf7f1}
+html[data-theme="light"] :is(.field input,.field select,.name-input,.quickrow select,.rulebtn,textarea,.profilebar select,.sort-select,.bulk-control,.goal-row input){background:var(--card);color:var(--text)}
+html[data-theme="light"] .btn.primary:not(:disabled){background:var(--primary);border-color:var(--primary);color:#fff}
+html[data-theme="light"] .navbtn.active{background:var(--bluebg);color:var(--primary)}
+html[data-theme="light"] .bulkbar{border-color:var(--line)}
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
@@ -4421,7 +4446,7 @@ html[data-theme] #view-help .cloud-help{padding:0;margin-top:20px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.41.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena Dunkel (Standard)</option><option value="light">Arena Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.41.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
       <div class="latest-changelog-head"><strong>Neu in v1.41.0</strong><span>Navigation & Konto</span></div>
       <ul>
@@ -5181,7 +5206,7 @@ function emptyDayGoal(){return{townHall:{},strength:{high:0,medium:0,low:0,veryl
 function freshMember(name=""){return{id:uid(),name,playerTag:"",participating:true,fixed:false,priority:0,townHall:null,threeStar:"unknown",statuses:Array(7).fill("auto"),firstDay:null,outFromDay:null,targetDays:null,rotationWeight:"balanced",note:""}}
 function freshProfile(name="Neuer Clan"){return{id:uid("p"),name,config:{slots:15,days:7,memberSort:"manual"},members:[],archivedMembers:[],dayGoals:Array.from({length:7},()=>emptyDayGoal()),locks:Array.from({length:7},()=>({locked:false,lineup:[]})),archives:[],updatedAt:Date.now()}}
 function defaultApp(){const p=freshProfile();return{version:DATA_VERSION,dataVersion:DATA_VERSION,activeProfileId:p.id,profiles:[p],updatedAt:Date.now()}}
-function loadUiSettings(){try{const v=JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)||"{}");return{theme:["dark","light","system","cyber","cyberlight","arena"].includes(v.theme)?v.theme:"arena",compactPlan:!!v.compactPlan,dayViewMode:v.dayViewMode==="single"?"single":"all",lastBackupAt:v.lastBackupAt||null}}catch(e){return{theme:"arena",compactPlan:false,dayViewMode:"all",lastBackupAt:null}}}
+function loadUiSettings(){try{const v=JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)||"{}");return{theme:resolveArenaTheme(v?.theme),compactPlan:!!v.compactPlan,dayViewMode:v.dayViewMode==="single"?"single":"all",lastBackupAt:v.lastBackupAt||null}}catch(e){return{theme:"arena",compactPlan:false,dayViewMode:"all",lastBackupAt:null}}}
 let uiSettings=loadUiSettings();
 function saveUiSettings(){try{localStorage.setItem(UI_SETTINGS_KEY,JSON.stringify(uiSettings))}catch(e){/* UI preferences are non-critical */}}
 function normalizePlayerTag(v){const t=String(v||"").trim().replace(/\s+/g,"").toUpperCase();if(!t)return"";return t.startsWith("#")?t:"#"+t}
@@ -6409,7 +6434,7 @@ function syncConfigInputs(){const apiLinked=!!window.CWLCloud?.active&&!!window.
  lockNote.textContent=apiLinked?"Clash bestimmt die CWL-Kriegsgröße und Anzahl der Kriege. Nach einer offiziellen Auslosung übernimmt die App die Werte automatisch; bei unbekannten Daten bleibt die bisherige Planung erhalten.":"🔒 Sobald eine CWL läuft, bleiben Kriegsgröße und Anzahl Kriege gesperrt. Für andere Grunddaten eine neue CWL starten.";document.getElementById("themeSelect").value=uiSettings.theme;document.getElementById("appVersion").textContent=APP_VERSION;document.getElementById("lastBackupText").textContent=uiSettings.lastBackupAt?new Date(uiSettings.lastBackupAt).toLocaleString("de-AT",{dateStyle:"medium",timeStyle:"short"}):"noch nie"}
 async function changeDays(newDays){if(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()){showToast("Die CWL-Kriegszahl kommt automatisch aus Clash.");syncConfigInputs();return}if(playedCount()){showToast("Während einer laufenden CWL sind die Grunddaten gesperrt");syncConfigInputs();return}const old=state.config.days;if(newDays===old)return;if(newDays<old&&!await confirmInline(`Einstellungen für Tag ${newDays+1} bis ${old} werden entfernt.`,{title:`Kriegsanzahl von ${old} auf ${newDays} reduzieren?`,confirmText:"Kriegsanzahl reduzieren",danger:true})){syncConfigInputs();return}state.config.days=newDays;if(newDays<old){for(let d=newDays;d<7;d++){state.dayGoals[d]=emptyDayGoal();state.locks[d]={locked:false,lineup:[]}}for(const m of state.members){for(let d=newDays;d<7;d++)m.statuses[d]="auto";if(m.firstDay&&m.firstDay>newDays)m.firstDay=null;if(m.outFromDay&&m.outFromDay>newDays)m.outFromDay=null}}renderAll("Kriegsanzahl gespeichert · Plan aktualisiert ✓")}
 function setSlots(value){if(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()){showToast("Die CWL-Kriegsgröße kommt automatisch aus Clash.");syncConfigInputs();return}if(playedCount()){showToast("Während einer laufenden CWL ist die Kriegsgröße gesperrt");syncConfigInputs();return}state.config.slots=Math.max(1,Math.min(50,Number(value)||15));renderAll("Kriegsgröße gespeichert · Plan aktualisiert ✓")}
-function applyTheme(){const pref=uiSettings.theme,resolved=pref==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):pref;document.documentElement.dataset.theme=resolved;const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=resolved==="cyber"?"#03050b":resolved==="cyberlight"?"#eaf8fb":resolved==="arena"?"#151a20":resolved==="dark"?"#0f172a":"#f4f7fb"}
+function applyTheme(){paintArenaTheme(resolveArenaTheme(uiSettings.theme))}
 function renderRecoveryBanner(){
   const box=document.getElementById("recoveryBanner");box.classList.toggle("hidden",!startupStorageIssue);
   if(!startupStorageIssue)return;
@@ -7626,7 +7651,7 @@ document.getElementById("newProfileBtn").onclick=createProfilePrompt;document.ge
 document.getElementById("slotsPreset").onchange=e=>{if(e.target.value==="custom"){document.getElementById("slotsCustomInput").classList.remove("hidden");document.getElementById("slotsCustomInput").focus()}else setSlots(Number(e.target.value))};document.getElementById("slotsCustomInput").onchange=e=>setSlots(e.target.value);document.getElementById("daysInput").onchange=e=>changeDays(Math.max(1,Math.min(7,Number(e.target.value)||7)));document.getElementById("memberConfigHelpClose").onclick=()=>closeModalById("memberConfigHelpModal");
 document.getElementById("syncInfoBtn").onclick=()=>openModal("syncInfoModal");
 document.getElementById("syncInfoClose").onclick=()=>closeModalById("syncInfoModal");
-document.getElementById("themeSelect").onchange=e=>{uiSettings.theme=e.target.value;saveUiSettings();applyTheme();showToast(`Darstellung: ${e.target.options[e.target.selectedIndex].text} ✓`)};document.getElementById("updateAppBtn").onclick=checkForUpdate;document.getElementById("exportProfileBtn").onclick=exportActiveProfile;document.getElementById("exportAllBtn").onclick=exportAllProfiles;document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();document.getElementById("resetBtn").onclick=async()=>{if(await confirmInline(`Mitglieder, Regeln, gespielte Tage und CWL-Archive von „${state.name}“ werden gelöscht.`,{title:"Profil vollständig zurücksetzen?",confirmText:"Profil zurücksetzen",danger:true})){resetProfileCompletely();renderAll("Profil vollständig zurückgesetzt ✓")}};document.getElementById("reportBugBtn").onclick=()=>window.open(buildBugUrl(),"_blank");
+document.getElementById("themeSelect").onchange=e=>{uiSettings.theme=resolveArenaTheme(e.target.value);saveUiSettings();applyTheme();showToast(`Darstellung: ${e.target.options[e.target.selectedIndex].text} ✓`)};document.getElementById("updateAppBtn").onclick=checkForUpdate;document.getElementById("exportProfileBtn").onclick=exportActiveProfile;document.getElementById("exportAllBtn").onclick=exportAllProfiles;document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();document.getElementById("resetBtn").onclick=async()=>{if(await confirmInline(`Mitglieder, Regeln, gespielte Tage und CWL-Archive von „${state.name}“ werden gelöscht.`,{title:"Profil vollständig zurücksetzen?",confirmText:"Profil zurücksetzen",danger:true})){resetProfileCompletely();renderAll("Profil vollständig zurückgesetzt ✓")}};document.getElementById("reportBugBtn").onclick=()=>window.open(buildBugUrl(),"_blank");
 document.getElementById("importFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{const obj=JSON.parse(await f.text()),dv=Number(obj.dataVersion||obj.version||0);if(dv>DATA_VERSION)throw new Error("newer");if(obj.kind==="cwl-app-backup"&&obj.app){if(!await confirmInline(`Deine aktuell gespeicherten ${app.profiles.length} Profile werden durch den Backup-Stand ersetzt. Empfehlung: vorher ein aktuelles Backup erstellen.`,{title:"Komplettes Backup wiederherstellen?",confirmText:"Backup wiederherstellen",danger:true})){e.target.value="";return}app=normalizeApp(obj.app);state=app.profiles.find(p=>p.id===app.activeProfileId)||app.profiles[0];startupStorageIssue=null;suspendWrites=false;renderAll("Komplettes Backup wiederhergestellt ✓")}else if(obj.kind==="cwl-profile"&&obj.profile){const name=uniqueProfileName(obj.profile.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj.profile),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Profil als neues Profil importiert ✓")}else if(obj.members||obj.config){const name=uniqueProfileName(obj.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Älteres Backup als neues Profil importiert ✓")}else throw new Error("unknown")}catch(err){showToast(err.message==="newer"?"Backup ist neuer als diese App – zuerst App aktualisieren":"Backup konnte nicht gelesen werden")}e.target.value=""};
 document.getElementById("membersFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");e.target.value="";return}try{const choice=await askInlineAction({title:"Mitglieder importieren",message:"Wie sollen die importierten Spieler angelegt werden?",buttons:[{value:"participating",text:"Als Dabei importieren",primary:true},{value:"paused",text:"Auf Pause importieren"},{value:"cancel",text:"Abbrechen"}]});if(choice.value==="cancel"){e.target.value="";return}const res=importMemberText(await f.text(),choice.value==="participating");renderAll(`${res.added} Mitglieder importiert · Plan aktualisiert ✓`);if(res.duplicateGroups)showToast(`${res.duplicateGroups} Namensdopplung(en) markiert · Player-Tag empfohlen`)}catch(err){showToast("Mitgliederliste konnte nicht importiert werden")}e.target.value=""};
 // Modals / help
@@ -7655,7 +7680,7 @@ document.getElementById("inlineActionClose").onclick=()=>closeInlineAction();doc
     else if(!e.shiftKey&&(document.activeElement===last||!panel.contains(document.activeElement))){e.preventDefault();first.focus()}
   }
 });
-window.addEventListener("online",updateOnlineStatus);window.addEventListener("offline",updateOnlineStatus);updateOnlineStatus();matchMedia("(prefers-color-scheme: dark)").addEventListener?.("change",()=>{if(uiSettings.theme==="system")applyTheme()});
+window.addEventListener("online",updateOnlineStatus);window.addEventListener("offline",updateOnlineStatus);updateOnlineStatus();
 if("serviceWorker" in navigator)window.addEventListener("load",async()=>{
   try{
     // Temporary GitHack branch previews should never keep their own stale PWA cache.
