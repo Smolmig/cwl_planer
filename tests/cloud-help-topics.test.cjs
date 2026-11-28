@@ -40,3 +40,17 @@ test("Help topic disclosure keyboard and responsive typography, cloud/guest visi
   }
  }finally{await browser.close()}
 });
+
+test("Backup labels accurately disclose v1 coverage in static and translated UI",async()=>{
+ const {portableBackupText}=await import("../cloud-portable-backup-ui.mjs");
+ const {PORTABLE_CLOUD_TABLES}=await import("../cloud-portable-backup-core.mjs");
+ const d=new JSDOM(html).window.document;
+ assert.equal(PORTABLE_CLOUD_TABLES.length,17);
+ assert.ok(!PORTABLE_CLOUD_TABLES.some(t=>t.name==="cwl_goldpass_raffles"));
+ assert.match(d.getElementById("cloudPortableDisclaimer").textContent,/Goldpass-Verlosungen sind nicht enthalten/);
+ assert.match(d.getElementById("cloudPortableHelp").textContent,/Goldpass-Verlosungen sind nicht enthalten/);
+ assert.match(portableBackupText("de").disclaimer,/Goldpass-Verlosungen sind nicht enthalten/);
+ assert.match(portableBackupText("en").disclaimer,/Goldpass raffles are not included/);
+ assert.equal(portableBackupText("de").title,"Cloud-Backup");
+ assert.equal(portableBackupText("en").title,"Cloud backup");
+});
