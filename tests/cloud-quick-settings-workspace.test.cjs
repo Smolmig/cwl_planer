@@ -18,7 +18,7 @@ test("Cloud quick settings retain detailed fallback pages and local settings at 
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.setContent(html,{waitUntil:"domcontentloaded"});
-    for(const theme of ["arena","dark","light","cyber","cyberlight"]){
+    for(const theme of ["arena","light"]){
      const result=await page.evaluate(theme=>{
       document.documentElement.dataset.theme=theme;
       document.body.classList.add("cloud-mode");
@@ -39,7 +39,7 @@ test("Cloud quick settings retain detailed fallback pages and local settings at 
      assert.ok(result.fits,"Selected theme label must fit: "+JSON.stringify({theme,width,result}));
      assert.equal(result.rules,"none");assert.equal(result.auto,"none");assert.equal(result.backup,"none");assert.equal(result.appearance,"none");
      for(const x of result.visible)assert.ok(x.h>=43,JSON.stringify({theme,width,x}));
-     if(theme==="arena"||theme==="dark"){
+     if(theme==="arena"||theme==="light"){
       fs.mkdirSync(path.join(root,"ux-screenshots"),{recursive:true});
       await page.screenshot({path:path.join(root,"ux-screenshots","quick-settings-"+theme+"-"+width+".png")});
      }
@@ -75,7 +75,7 @@ test("More groups keep unique routes, Cloud hides redundant entries, install sta
   const routes=[...d.querySelectorAll(".more-menu [data-more-action]")].map(x=>x.dataset.moreAction);
   assert.equal(routes.length,11);assert.equal(new Set(routes).size,11);
   assert.equal(d.querySelectorAll(".more-tile-symbol svg").length,11,"no font-dependent missing glyphs");
-  assert.equal(d.querySelector("#themeSelect [value=arena]").textContent,"Arena · Gold (Standard)");
+  assert.deepEqual([...d.querySelectorAll("#themeSelect option")].map(x=>[x.value,x.textContent]),[["arena","Arena Dunkel (Standard)"],["light","Arena Hell"]]);
   assert.ok(d.getElementById("helpInstallOpen").closest("#view-help"));
  }finally{dom.window.close()}
 });
@@ -86,7 +86,7 @@ test("Grouped More: compact navigation across widths, roles and local/Cloud mode
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.setContent(html,{waitUntil:"domcontentloaded"});
-    for(const theme of ["arena","dark","light","cyber","cyberlight"]){
+    for(const theme of ["arena","light"]){
      const m=await page.evaluate(theme=>{
       document.documentElement.dataset.theme=theme;
       document.body.classList.add("cloud-mode","cloud-role-viewer");
@@ -109,7 +109,7 @@ test("Grouped More: compact navigation across widths, roles and local/Cloud mode
      assert.ok(routes(m.owner).includes("management")&&routes(m.owner).includes("goldpass"));
      assert.ok(routes(m.local).includes("updates")&&routes(m.local).includes("install"));
      assert.ok(m.owner.every(x=>x.height>=44));
-     if(theme==="arena"||theme==="dark"){
+     if(theme==="arena"||theme==="light"){
       fs.mkdirSync(path.join(root,"ux-screenshots"),{recursive:true});
       await page.screenshot({path:path.join(root,"ux-screenshots","grouped-more-"+theme+"-"+width+".png")});
      }
