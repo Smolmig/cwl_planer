@@ -1,0 +1,40 @@
+name: Portable backup feature guard SQL
+on:
+  pull_request:
+    paths:
+      - 'scripts/cwl-portable-backup-pristine-feature-guard.sql'
+      - 'tests/sql/portable-backup-feature-guard-*.sql'
+      - '.github/workflows/portable-backup-feature-guard.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Reconstruct exact baseline and apply candidate in isolated database
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs=require('node:fs');
+          const sql=fs.readFileSync('scripts/cwl-portable-backup-pristine-feature-guard.sql','utf8');
+          const marker='-- BEGIN WORKER DEFINITIONS\n';
+          const defs=sql.split(marker)[1].split('-- END WORKER DEFINITIONS')[0];
+          const regex=/^ -- BEGIN FEATURE-EMPTY GUARD #178\n[\s\S]*?^ -- END FEATURE-EMPTY GUARD #178\n/gm;
+          if([...defs.matchAll(regex)].length!==2)throw Error('Expected both actual worker guards');
+          fs.writeFileSync('/tmp/restore-baseline.sql',defs.replace(regex,''));
+          NODE
+          cat tests/sql/portable-backup-feature-guard-setup.sql /tmp/restore-baseline.sql scripts/cwl-portable-backup-pristine-feature-guard.sql tests/sql/portable-backup-feature-guard-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
