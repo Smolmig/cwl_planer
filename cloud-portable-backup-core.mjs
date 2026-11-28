@@ -944,3 +944,71 @@ export async function applyWitnessedMultiClanRestore({
  return {...verifiedMultiApplyResponse(reply,{sources,targets}),
   fullRestoreAvailable:false,mutationPermitted:false};
 }
+
+// Format 2 is a separate, private export candidate. Do not change the v1
+// constant or allow v2 through any legacy restore adapter.
+export const PORTABLE_CLOUD_BACKUP_FORMAT_V2=2;
+export const PORTABLE_CLOUD_TABLES_V2=Object.freeze([...PORTABLE_CLOUD_TABLES,
+ ...[
+ ["cwl_goldpass_raffles","clan_id season","clan_id season clan_tag revision rules eligibility organizer_confirmed official updated_at updated_by","official"],
+ ["cwl_activity_campaigns","id","id clan_id clan_tag title start_date end_date rules decisions revision official created_at updated_at","official"],
+ ["cwl_activity_member_marks","clan_id clan_tag player_tag","clan_id clan_tag player_tag discord updated_at","plan"],
+ ["cwl_activity_account_links","clan_id clan_tag player_tag","clan_id clan_tag player_tag primary_tag updated_at","plan"]
+ ].map(([name,key,columns,category])=>Object.freeze({name,key:Object.freeze(key.split(" ")),columns:Object.freeze(columns.split(" ")),category}))
+]);
+function rejectUnsafeBackupNumbers(value){
+ if(typeof value==="number"&&Number.isInteger(value)&&!Number.isSafeInteger(value))
+  reject("Format 2 enthält eine nicht verlustfrei darstellbare Ganzzahl.");
+ if(value&&typeof value==="object")for(const child of Object.values(value))rejectUnsafeBackupNumbers(child);
+}
+function normalizedV2Content(body){
+ requireKeys(body,["kind","format_version","created_at","consistency","clans","server_receipt"],"Format 2");
+ if(body.kind!==PORTABLE_CLOUD_BACKUP_KIND||body.format_version!==2||body.consistency!=="server-stable-statement")
+  reject("Format 2 benötigt einen serverseitigen Snapshot.");
+ if(typeof body.created_at!=="string"||!Number.isFinite(Date.parse(body.created_at)))reject("ungültiger Exportzeitpunkt.");
+ if(!Array.isArray(body.clans)||body.clans.length<1||body.clans.length>30)reject("ungültige Clananzahl.");
+ const receipt=body.server_receipt;
+ requireKeys(receipt,["id","payload_sha256","owner_user_id","snapshot_at"],"Server-Beleg");
+ if(!uuidPattern.test(receipt.id||"")||!uuidPattern.test(receipt.owner_user_id||"")||
+    !/^[a-f0-9]{64}$/.test(receipt.payload_sha256||"")||receipt.snapshot_at!==body.created_at)
+  reject("Format 2 benötigt einen passenden Server-Beleg.");
+ const seen=new Set(),campaigns=new Set();
+ const clans=body.clans.map(source=>{
+  requireKeys(source,["source_clan_id","name","clash_tag","tables"],"Clan");
+  if(!uuidPattern.test(source.source_clan_id||"")||seen.has(source.source_clan_id))reject("ungültige oder doppelte Clan-ID.");
+  seen.add(source.source_clan_id);
+  if(typeof source.name!=="string"||!source.name.trim()||source.name.length>100||!tagPattern.test(source.clash_tag||""))
+   reject("ungültige Clan-Identität.");
+  requireKeys(source.tables,PORTABLE_CLOUD_TABLES_V2.map(s=>s.name),"Tabellen");
+  const tables=Object.create(null);
+  for(const spec of PORTABLE_CLOUD_TABLES_V2){
+   if(!Object.hasOwn(source.tables,spec.name))reject("Format-2-Datensatz fehlt: "+spec.name);
+   tables[spec.name]=normalizedRows(source.tables[spec.name],spec,source.source_clan_id);
+   rejectUnsafeBackupNumbers(tables[spec.name]);
+  }
+  if(tables.cwl_cloud_profiles.length!==1)reject("genau ein Cloud-Profil erforderlich.");
+  for(const campaign of tables.cwl_activity_campaigns){
+   if(!uuidPattern.test(campaign.id||"")||campaigns.has(campaign.id))reject("ungültige oder doppelte Kampagnen-ID.");
+   campaigns.add(campaign.id);
+  }
+  for(const row of [...tables.cwl_goldpass_raffles,...tables.cwl_activity_campaigns])
+   if(row.official!==null&&!record(row.official))reject("ungültiges offizielles Ziehungsergebnis.");
+  const clan={source_clan_id:source.source_clan_id,name:source.name,clash_tag:source.clash_tag,tables};
+  checkRelations(clan);return clan;
+ });
+ clans.sort((a,b)=>a.source_clan_id<b.source_clan_id?-1:a.source_clan_id>b.source_clan_id?1:0);
+ return {kind:body.kind,format_version:2,created_at:body.created_at,consistency:body.consistency,clans,server_receipt:safeJson(receipt)};
+}
+// Local file checksum only detects accidental corruption. A trusted server
+// receipt must still be verified in PostgreSQL before any future restore.
+export async function createPortableCloudBackupV2({snapshot,serverReceipt}){
+ const body=normalizedV2Content({...snapshot,server_receipt:serverReceipt});
+ return {...body,sha256:await sha256(canonicalBackupJson(body))};
+}
+export async function verifyPortableCloudBackupV2(file){
+ requireKeys(file,["kind","format_version","created_at","consistency","clans","sha256","server_receipt"],"Format-2-Backup");
+ if(!/^[a-f0-9]{64}$/.test(file.sha256||""))reject("ungültige SHA-256-Prüfsumme.");
+ const {sha256:checksum,...body}=file,checked=normalizedV2Content(body);
+ if(await sha256(canonicalBackupJson(checked))!==checksum)reject("Integritätsprüfung fehlgeschlagen; Datei verändert oder beschädigt.");
+ return checked;
+}
