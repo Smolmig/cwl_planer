@@ -35,3 +35,11 @@ test("Until a witnessed format upgrade, all four omitted feature datasets are di
  }
  for(const word of ["Goldpass","Grind","Discord","account links"])assert.match(portableBackupText("en").disclaimer,new RegExp(word));
 });
+
+test("Occupied replacement target gets an actionable localized error without mislabeling other failures",async()=>{
+ const {portableRestoreErrorText}=await import("../cloud-portable-backup-ui.mjs");
+ const error=new Error("Cloud-Backup: Replacement clan already contains raffle, member metadata or strategic planning data");
+ assert.match(portableRestoreErrorText(error,"de"),/wirklich neuen, leeren Clan/);
+ assert.match(portableRestoreErrorText(error,"en"),/genuinely new, empty clan/);
+ assert.equal(portableRestoreErrorText(new Error("Original server receipt not found"),"de"),"Original server receipt not found");
+});
