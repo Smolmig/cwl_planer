@@ -38,6 +38,7 @@ const TRANSLATIONS=Object.freeze({
   applyOk:"Wiederherstellung abgeschlossen. Die enthaltenen 17 Datenbereiche wurden zusammen gespeichert.",
   mappingError:"Bitte jedem Clan einen anderen neuen, leeren Clan mit demselben Clash-Tag zuordnen.",
   failed:"Keine Daten geändert. Die Wiederherstellung wurde nicht freigegeben: ",
+  occupiedTarget:"Der Ersatzclan enthält bereits Verlosungen, Mitgliedsmerkmale oder strategische Planungsdaten. Wähle einen wirklich neuen, leeren Clan.",
   confirmTitle:"Gesicherte Clan-Daten wiederherstellen?",
   confirmMessage:"Die ausgewählte Datei wird in die neu angelegten und als leer geprüften Ersatzclans eingespielt. Aktive oder bereits benutzte Clans werden nicht überschrieben. Alle 17 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt.",
   confirmText:"Weiter zur Bestätigung",
@@ -78,6 +79,7 @@ const TRANSLATIONS=Object.freeze({
   applyOk:"Restore completed. The 17 included data areas were stored atomically.",
   mappingError:"Assign every source to a different, new, empty clan with the same Clash tag.",
   failed:"No data changed. Restore not authorized: ",
+  occupiedTarget:"The replacement clan already contains raffles, member metadata or strategic planning data. Choose a genuinely new, empty clan.",
   confirmTitle:"Restore backed-up clan data?",
   confirmMessage:"The selected file will be restored to newly created, verified unused replacement clans. Active or previously used clans cannot be overwritten. All 17 data areas per clan are restored in one transaction.",
   confirmText:"Continue to confirmation",
@@ -94,6 +96,10 @@ const TRANSLATIONS=Object.freeze({
  }
 });
 export function portableBackupText(language="de"){return TRANSLATIONS[language==="en"?"en":"de"];}
+export function portableRestoreErrorText(error,language="de"){
+ const message=error?.message||String(error);
+ return message.includes("Replacement clan already contains raffle, member metadata or strategic planning data")?portableBackupText(language).occupiedTarget:message;
+}
 export function portableFileSummary(file){
  if(!file||!Array.isArray(file.clans))throw Error("Invalid complete backup");
  const groups=file.clans.map(clan=>{
@@ -331,7 +337,7 @@ export function createCloudPortableBackupUI({
    detail.hidden=false;
    $("cloudPortableApply").hidden=false;
    announce(t().previewOk);
-  }catch(e){clearPreview();announce(t().failed+(e?.message||String(e)),true);}
+  }catch(e){clearPreview();announce(t().failed+portableRestoreErrorText(e,language),true);}
   finally{busy=false;render();}
  }
  async function apply(){
@@ -374,7 +380,7 @@ export function createCloudPortableBackupUI({
    const current=ownerContext().clanId;
    if(Object.values(state.mapping).includes(current))await loadProfile();
    reset();announce(t().applyOk);toast?.(t().applyOk);
-  }catch(e){clearPreview();announce(t().failed+(e?.message||String(e)),true);}
+  }catch(e){clearPreview();announce(t().failed+portableRestoreErrorText(e,language),true);}
   finally{busy=false;render();}
  }
  function init(){
