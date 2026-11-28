@@ -157,3 +157,37 @@ test("Roster preference preserves prior opt-out and never resumes or schedules f
   assert.match(src,/clanId===expectedClan&&accountEpoch===expectedEpoch&&role===expectedRole/);
  }finally{dom.window.close()}
 });
+
+test("Arena palettes keep semantic text and primary controls readable on their actual surfaces",{timeout:60000},async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},colorScheme:"dark"});
+  await page.setContent(html,{waitUntil:"domcontentloaded"});
+  for(const theme of ["arena","light"]){
+   const results=await page.evaluate(theme=>{
+    document.documentElement.dataset.theme=theme;
+    const root=getComputedStyle(document.documentElement);
+    const rgb=color=>{
+     const canvas=document.createElement("canvas");canvas.width=canvas.height=1;
+     const ctx=canvas.getContext("2d");ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+     return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+    };
+    const lum=color=>rgb(color).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+    const pairs=[["--text","--bg"],["--text","--card"],["--muted","--bg"],["--muted","--card"],["--primary","--bluebg"],["--green","--greenbg"],["--red","--redbg"],["--amber","--amberbg"],["--green","--card"],["--red","--card"],["--amber","--card"]];
+    const values=pairs.map(([a,b])=>({pair:a+"/"+b,ratio:ratio(root.getPropertyValue(a).trim(),root.getPropertyValue(b).trim())}));
+    const probe=document.createElement("button");probe.className="btn primary";probe.textContent="Plan öffnen";document.body.append(probe);
+    const button=getComputedStyle(probe);
+    // The established dark Arena uses a gradient, audited separately. For the
+    // new light variant assert its actual computed solid button and native control mode.
+    if(theme==="light"){
+     values.push({pair:"primary button",ratio:ratio(button.color,button.backgroundColor)});
+     if(root.colorScheme!=="light")values.push({pair:"native light controls",ratio:0});
+    }
+    probe.remove();
+    return values;
+   },theme);
+   for(const x of results)assert.ok(x.ratio>=4.5,JSON.stringify({theme,...x}));
+  }
+ }finally{await browser.close()}
+});
