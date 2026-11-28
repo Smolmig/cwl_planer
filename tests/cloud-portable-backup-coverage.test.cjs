@@ -23,7 +23,7 @@ test("Verified production inventory separates missing persistent feature data fr
  assert.equal(PORTABLE_CLOUD_BACKUP_FORMAT,1);
  assert.deepEqual(actual,[...included].sort());
  const all=[...included,...Object.values(inventory).flat()];
- assert.equal(all.length,30);assert.equal(new Set(all).size,30);
+ assert.equal(all.length,31);assert.equal(new Set(all).size,31);
  for(const name of inventory.businessPending)assert.ok(!actual.includes(name),name);
 });
 test("Until a witnessed format upgrade, all four omitted feature datasets are disclosed",async()=>{
