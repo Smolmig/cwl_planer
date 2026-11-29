@@ -22,6 +22,13 @@ BEGIN
  OR public.cwl_capture_normal_war('22222222-2222-4222-8222-222222222222',public.fixture_report())<>'inserted'
  OR public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',jsonb_set(public.fixture_report(),'{clan,name}','"changed"'))<>'conflict'
  THEN RAISE EXCEPTION 'Unexpected capture status'; END IF;
+ IF public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(jsonb_set(public.fixture_report(),'{startTime}','"20261120T100000Z"'),'{war_key}','"normal:20261120T100000Z:#PYQ"'))<>'conflict'
+ THEN RAISE EXCEPTION 'Alternate key duplicated an existing war'; END IF;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(public.fixture_report(),'{started_at}','"2026-11-20T11:00:00Z"'));
+  RAISE EXCEPTION 'Mismatched start time accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+
  BEGIN PERFORM public.cwl_capture_normal_war('33333333-3333-4333-8333-333333333333',public.fixture_report());
   RAISE EXCEPTION 'Wrong linked tag accepted'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',jsonb_set(public.fixture_report(),'{state}','"inWar"'));
