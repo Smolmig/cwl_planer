@@ -33,6 +33,25 @@ test("archive validation rejects foreign tenant, incomplete roster, invented mis
  const range=archiveDateRange("2026-11-20","2026-11-20");
  assert.equal(new Date(range.to).getDate(),21);
 });
+test("archive verifies best stars per defender, including repeated attacks",async()=>{
+ const {isArchiveReport}=await mod;
+ const row=fixture(),r=row.report;
+ const target=r.opponent.members[0].tag;
+ for(const [index,stars] of [[0,2],[1,3]]){
+  const m=r.clan.members[index];
+  m.attacks=[{attackerTag:m.tag,defenderTag:target,stars,destructionPercentage:stars===3?100:80,order:index+1}];
+  m.missed=1;
+ }
+ r.clan.attacks=2;r.clan.stars=3;r.clan.destructionPercentage=20;r.result="win";
+ assert.equal(isArchiveReport(row,ctx),true);
+ r.clan.stars=5; // Counting both attacks on the same base would invent two stars.
+ assert.equal(isArchiveReport(row,ctx),false);
+ r.clan.stars=2;
+ assert.equal(isArchiveReport(row,ctx),false);
+ r.clan.stars=3;
+ r.opponent.stars=1; // No opponent attacks were recorded.
+ assert.equal(isArchiveReport(row,ctx),false);
+});
 test("shared details show proved misses only when rendering verified archive",async()=>{
  const {renderWarDetails}=await renderer;
  const r=fixture().report;
