@@ -52,4 +52,4 @@ BEGIN
 END;
 $grants$;
 UPDATE private.cwl_portable_backup_v2_release SET enabled=false WHERE singleton;
-DO $ BEGIN RAISE NOTICE 'PASS: format-2 API release gate, owner authorization, mixed-tenant denial and restricted grants'; END $;
+DO $notice$ BEGIN RAISE NOTICE 'PASS: format-2 API release gate, owner authorization, mixed-tenant denial and restricted grants'; END $notice$;
