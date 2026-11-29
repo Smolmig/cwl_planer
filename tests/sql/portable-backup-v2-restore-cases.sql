@@ -28,7 +28,7 @@ BEGIN
 END;
 $lost_sources$;
 CREATE FUNCTION public.fixture_fail_last_feature() RETURNS trigger LANGUAGE plpgsql AS $$
- BEGIN IF NEW.clan_id='cccccccc-1111-4111-8111-111111111111' THEN
+ BEGIN IF NEW.clan_id='cccccccc-1111-4111-8111-111111111111' AND current_setting('fixture.fail_restore',true)='on' THEN
   RAISE EXCEPTION 'fixture late failure';
  END IF; RETURN NEW; END;
 $$;
@@ -69,12 +69,14 @@ BEGIN
  EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
  IF NOT blocked THEN RAISE EXCEPTION 'Duplicate campaign ID accepted'; END IF;
  DELETE FROM public.cwl_activity_campaigns WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ PERFORM set_config('fixture.fail_restore','on',true);
  blocked:=false;
  BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[],
  fingerprints,true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2');
  EXCEPTION WHEN raise_exception THEN
   IF SQLERRM<>'fixture late failure' THEN RAISE; END IF; blocked:=true;
  END;
+ PERFORM set_config('fixture.fail_restore','off',true);
  IF NOT blocked OR EXISTS(SELECT 1 FROM private.cwl_portable_v2_restore_checkpoints)
  OR EXISTS(SELECT 1 FROM public.cwl_goldpass_raffles WHERE clan_id=ANY(targets))
  OR EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=ANY(targets))
