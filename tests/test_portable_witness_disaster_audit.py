@@ -196,7 +196,7 @@ class OffsiteOriginSafety(unittest.TestCase):
         path.write_text(original)
         path = self.root / "private-data.sql"
         path.write_text(copy(self.required))
-        with self.assertRaisesRegex(audit.AuditError, "private recovery schema or COPY missing"):
+        with self.assertRaisesRegex(audit.AuditError, "Explicit private dump silently omitted a private database table"):
             audit.capture(self.root)
 
     def test_source_catalog_prevents_silent_complete_package_omission(self):
