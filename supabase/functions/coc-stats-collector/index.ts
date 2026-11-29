@@ -159,7 +159,7 @@ async function retrieveGames(gameTag,key,deadline,completedLeagueKeys=new Set(),
       if(snapshot){
         // Full normal-war report is additional evidence, not a prerequisite
         // for the existing own-attack statistics. Keep collection resilient.
-        // No persistence until the versioned archive/backup contract is ready.
+        // Persistence remains disabled until the archive/backup contract is ready.
         let report=null;
         try{
           report=buildFinalNormalWarReport(current,gameTag);
@@ -273,6 +273,17 @@ async function archiveForAppClan(settings,clanId,snapshots,checkedAt,partialErro
         {...snapshot.war,clan_id:clanId,finalized:true,
           missed_log_complete:completeMissed}
       ],"clan_id,war_key");
+    }
+    // Independent release gates: no archive RPC traffic by default.
+    if(snapshot.normalWarReport&&Deno.env.get("CWL_NORMAL_WAR_ARCHIVE_ENABLED")==="true"){
+      try{
+        const status=await rest(settings,"rpc/cwl_capture_normal_war",{
+          method:"POST",returnData:true,rows:{p_clan:clanId,p_report:snapshot.normalWarReport}
+        });
+        if(status==="conflict")console.warn("normal_war_archive_conflict");
+        else if(!["inserted","unchanged","disabled"].includes(status))
+          console.warn("normal_war_archive_unexpected_result");
+      }catch{console.warn("normal_war_archive_capture_failed")}
     }
     warCount++;attacksCount+=attacks.length;
     if(snapshot.war.finalized)finalCount++;
