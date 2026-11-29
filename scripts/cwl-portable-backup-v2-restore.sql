@@ -518,7 +518,7 @@ REVOKE ALL ON FUNCTION private.cwl_restore_v2_member(uuid,jsonb,integer,uuid[],u
 CREATE FUNCTION private.cwl_restore_owned_backup_v2(
  p_receipt_id uuid,p_payload jsonb,p_targets uuid[],p_revisions bigint[],
  p_fingerprints text[] DEFAULT NULL,p_apply boolean DEFAULT false,p_confirmation text DEFAULT NULL
-) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $fn$
+) RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' SET lock_timeout='3s' AS $fn$
 DECLARE
  v_actor uuid:=auth.uid(); v_n integer; v_i integer; v_target uuid;
  v_preview jsonb; v_rows jsonb:='[]'::jsonb; v_applied jsonb:='[]'::jsonb;
@@ -556,14 +556,21 @@ BEGIN
    OR pg_catalog.current_setting('transaction_isolation')<>'read committed' THEN
      RAISE EXCEPTION 'Reconfirm every target fingerprint before format-2 apply' USING ERRCODE='42501';
    END IF;
-   LOCK TABLE public.cwl_clans,public.cwl_goldpass_raffles,public.cwl_activity_campaigns IN SHARE ROW EXCLUSIVE MODE;
+   -- Acquire the existing legacy per-clan advisory locks first, in UUID
+   -- order. Never wait while holding a table-wide lock for another restore.
    FOR v_target IN SELECT x FROM pg_catalog.unnest(p_targets) x ORDER BY x LOOP
-     PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_target::text,424242));
-     PERFORM 1 FROM public.cwl_clans WHERE id=v_target FOR UPDATE;
-     PERFORM 1 FROM public.cwl_clan_memberships WHERE clan_id=v_target AND user_id=v_actor AND role='owner' FOR UPDATE;
+     IF NOT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(v_target::text,424242)) THEN
+       RAISE EXCEPTION 'Backup restore is busy; retry after a fresh preview' USING ERRCODE='55P03';
+     END IF;
+   END LOOP;
+   -- Fail before any writes if a concurrent raffle or clan writer is active.
+   LOCK TABLE public.cwl_clans,public.cwl_goldpass_raffles,public.cwl_activity_campaigns IN SHARE ROW EXCLUSIVE MODE NOWAIT;
+   FOR v_target IN SELECT x FROM pg_catalog.unnest(p_targets) x ORDER BY x LOOP
+     PERFORM 1 FROM public.cwl_clans WHERE id=v_target FOR UPDATE NOWAIT;
+     PERFORM 1 FROM public.cwl_clan_memberships WHERE clan_id=v_target AND user_id=v_actor AND role='owner' FOR UPDATE NOWAIT;
      IF NOT FOUND THEN RAISE EXCEPTION 'Target ownership changed' USING ERRCODE='42501'; END IF;
-     PERFORM 1 FROM public.cwl_cloud_profiles WHERE clan_id=v_target FOR UPDATE;
-     PERFORM 1 FROM public.cwl_plan_review_state WHERE clan_id=v_target FOR UPDATE;
+     PERFORM 1 FROM public.cwl_cloud_profiles WHERE clan_id=v_target FOR UPDATE NOWAIT;
+     PERFORM 1 FROM public.cwl_plan_review_state WHERE clan_id=v_target FOR UPDATE NOWAIT;
    END LOOP;
  END IF;
  FOR v_i IN 1..v_n LOOP
