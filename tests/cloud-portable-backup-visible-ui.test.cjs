@@ -240,3 +240,60 @@ test("real responsive Cloud backup wizard stays inside 320px/iPhone and desktop 
   }
  }finally{await browser.close();}
 });
+
+test("Format 2 is recognized but never restored while frontend release gate is off",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {server_receipt,sha256,...base}=f.file;
+  const tables=Object.fromEntries(f.core.PORTABLE_CLOUD_TABLES_V2.map(s=>[s.name,base.clans[0].tables[s.name]||[]]));
+  const file=await f.core.createPortableCloudBackupV2({snapshot:{...base,format_version:2,clans:[{...base.clans[0],tables}]},serverReceipt:server_receipt});
+  const {obj,update}=mockUI(f);
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"v2.json",text:async()=>JSON.stringify(file)});
+  assert.equal(ui.inspect().hasFile,true);
+  assert.equal(document.getElementById("cloudPortablePreview").disabled,true);
+  assert.match(document.getElementById("cloudPortableFileInfo").textContent,/Format 2/);
+  await ui.preview();await ui.apply();
+  assert.equal(update.calls.length,0);
+ }finally{restore();}
+});
+test("Staged format-2 UI uses one versioned RPC and typed confirmation; old files retain legacy behavior",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {server_receipt,sha256,...base}=f.file;
+  const tables=Object.fromEntries(f.core.PORTABLE_CLOUD_TABLES_V2.map(s=>[s.name,base.clans[0].tables[s.name]||[]]));
+  const file=await f.core.createPortableCloudBackupV2({snapshot:{...base,format_version:2,clans:[{...base.clans[0],tables}]},serverReceipt:server_receipt});
+  const {obj,update}=mockUI(f,{confirmation:true,typed:"WIEDERHERSTELLEN"});
+  obj.format2Enabled=true;
+  const oldRPC=obj.sb.rpc,calls=[];
+  obj.sb.rpc=async(name,args)=>{
+   if(name==="cwl_backup_v2_available")return {data:true,error:null};
+   if(name!=="cwl_backup_v2_restore")return oldRPC(name,args);
+   calls.push(args);
+   const row={scope:"verified-pristine-new-clan-21-datasets",source_clan_id:SOURCE,target_clan_id:TARGET,
+    original_receipt_id:RECEIPT,original_digest:server_receipt.payload_sha256,
+    restored_table_count:21,source_rows:1,source_locked_days:0,source_archive_rows:0,
+    expected_revision:1,applied:args.p_apply,
+    ...(args.p_apply?{checkpoint_id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",applied_revision:2}:{target_fingerprint:FINGERPRINT})};
+   return {error:null,data:{format_version:2,applied:args.p_apply,[args.p_apply?"results":"previews"]:[row]}};
+  };
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  assert.match(document.getElementById("cloudPortableDisclaimer").textContent,/21 Datenbereiche/);
+  await ui.readFile({size:100,name:"v2.json",text:async()=>JSON.stringify(file)});
+  const select=document.querySelector("#cloudPortableTargets select");select.value=TARGET;ui.targetChanged(select);
+  await ui.preview();assert.equal(ui.inspect().previewReady,true);
+  assert.equal(calls.length,1);assert.equal(calls[0].p_apply,false);
+  assert.equal(calls[0].p_payload.format_version,2);assert.equal(calls[0].p_payload.server_receipt,undefined);
+  await ui.apply();assert.equal(calls.length,2);assert.equal(calls[1].p_apply,true);
+  assert.deepEqual(calls[1].p_fingerprints,[FINGERPRINT]);
+  assert.equal(calls[1].p_confirmation,"RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2");
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/21 Datenbereiche/);
+  assert.equal(update.calls.some(c=>c.name==="cwl_restore_witnessed_pristine_clan"),false);
+  await ui.readFile({size:100,name:"v1.json",text:async()=>JSON.stringify(f.file)});
+  const legacy=document.querySelector("#cloudPortableTargets select");legacy.value=TARGET;ui.targetChanged(legacy);
+  await ui.preview();assert.equal(ui.inspect().previewReady,true);
+  assert.equal(update.calls.some(c=>c.name==="cwl_restore_witnessed_pristine_clan"),true);
+ }finally{restore();}
+});
