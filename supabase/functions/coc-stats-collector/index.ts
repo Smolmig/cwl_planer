@@ -160,13 +160,14 @@ async function retrieveGames(gameTag,key,deadline,completedLeagueKeys=new Set(),
         // Full normal-war report is additional evidence, not a prerequisite
         // for the existing own-attack statistics. Keep collection resilient.
         // No persistence until the versioned archive/backup contract is ready.
+        let report=null;
         try{
-          const report=buildFinalNormalWarReport(current,gameTag);
-          if(report)snapshot.normalWarReport=report;
+          report=buildFinalNormalWarReport(current,gameTag);
         }catch{
           // Incomplete two-sided evidence must not invalidate verified own stats.
         }
-        snaps.push(snapshot);seen.add(snapshot.war.war_key);
+        snaps.push(report?{...snapshot,normalWarReport:report}:snapshot);
+        seen.add(snapshot.war.war_key);
       }
     }
   }catch(e){notes.push(apiDiagnostic(e,"currentwar"))}
