@@ -9,7 +9,9 @@ import {
  previewWitnessedPristineClanRestore,
  applyWitnessedPristineClanRestore,
  previewWitnessedMultiClanRestore,
- applyWitnessedMultiClanRestore
+ applyWitnessedMultiClanRestore,
+ backupV2Available,exportWitnessedOwnerCloudSnapshotV2,verifyPortableCloudBackupV2,
+ previewWitnessedRestoreV2,applyWitnessedRestoreV2
 } from "./cloud-portable-backup-core.mjs";
 
 const TRANSLATIONS=Object.freeze({
@@ -38,6 +40,13 @@ const TRANSLATIONS=Object.freeze({
   applyOk:"Wiederherstellung abgeschlossen. Die enthaltenen 17 Datenbereiche wurden zusammen gespeichert.",
   mappingError:"Bitte jedem Clan einen anderen neuen, leeren Clan mit demselben Clash-Tag zuordnen.",
   failed:"Keine Daten geändert. Die Wiederherstellung wurde nicht freigegeben: ",
+  v2Unavailable:"Format 2 ist noch nicht zur Wiederherstellung freigegeben.",
+  v2Disclaimer:"Enthält 21 Datenbereiche pro Clan, einschließlich Goldpass, Grind-Verlosungen, Discord-Merkmalen und Mehrfachaccount-Zuordnungen. Passwörter und Zugriffsrechte werden nicht exportiert. Bewahre die Datei sicher auf.",
+  v2SourceWarning:"Nur unbenutzte Ersatzclans mit identischem Clash-Tag sind zulässig. Der Originalclan darf nicht mehr bestehen. Lösche keinen aktiven Clan, um eine Wiederherstellung zu erzwingen.",
+  v2ApplyOk:"Wiederherstellung abgeschlossen. Alle 21 Datenbereiche wurden zusammen gespeichert.",
+  v2ConfirmMessage:"Alle 21 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt. Offizielle Ziehungen bleiben unverändert. Aktive Clans werden nicht überschrieben.",
+  uncertain:"Die Wiederherstellung konnte nicht abschließend bestätigt werden. Prüfe zuerst den aktuellen Clanstand, bevor du erneut versuchst zu importieren.",
+  refreshFailed:"Die Wiederherstellung wurde bestätigt. Die aktuelle Ansicht konnte nicht neu geladen werden; lade die App neu.",
   occupiedTarget:"Der Ersatzclan enthält bereits Verlosungen, Mitgliedsmerkmale oder strategische Planungsdaten. Wähle einen wirklich neuen, leeren Clan.",
   confirmTitle:"Gesicherte Clan-Daten wiederherstellen?",
   confirmMessage:"Die ausgewählte Datei wird in die neu angelegten und als leer geprüften Ersatzclans eingespielt. Aktive oder bereits benutzte Clans werden nicht überschrieben. Alle 17 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt.",
@@ -79,6 +88,13 @@ const TRANSLATIONS=Object.freeze({
   applyOk:"Restore completed. The 17 included data areas were stored atomically.",
   mappingError:"Assign every source to a different, new, empty clan with the same Clash tag.",
   failed:"No data changed. Restore not authorized: ",
+  v2Unavailable:"Format 2 is not yet enabled for restoration.",
+  v2Disclaimer:"Includes 21 data areas per clan, including Goldpass, Grind campaigns, Discord marks and account links. Passwords and access permissions are not exported. Keep the file secure.",
+  v2SourceWarning:"Only unused replacement clans with matching Clash tags are supported. The original clan must no longer exist. Do not delete an active clan to force a restore.",
+  v2ApplyOk:"Restore completed. All 21 data areas were stored atomically.",
+  v2ConfirmMessage:"All 21 data areas per clan are restored in one transaction. Official draws are preserved. Active clans are never overwritten.",
+  uncertain:"The restore result could not be confirmed. Check the current clan data before attempting another import.",
+  refreshFailed:"Restore was confirmed. The current view could not be refreshed; reload the app.",
   occupiedTarget:"The replacement clan already contains raffles, member metadata or strategic planning data. Choose a genuinely new, empty clan.",
   confirmTitle:"Restore backed-up clan data?",
   confirmMessage:"The selected file will be restored to newly created, verified unused replacement clans. Active or previously used clans cannot be overwritten. All 17 data areas per clan are restored in one transaction.",
@@ -132,11 +148,13 @@ const create=(tag,className,text)=>{
  return el;
 };
 export function createCloudPortableBackupUI({
- sb,context,ensureSaved,loadProfile,toast,confirmAction,askAction
+ sb,context,ensureSaved,loadProfile,toast,confirmAction,askAction,format2Enabled=false
 }){
  let file=null,selected=Object.create(null),previewState=null,busy=false,sequence=0;
  let language="de",originalFileName="",lastContext=null;
  const t=()=>portableBackupText(language);
+ const isV2=()=>file?.format_version===2;
+ const sourceWarning=()=>isV2()?(format2Enabled?t().v2SourceWarning:t().v2Unavailable):t().sourceWarning;
  const ownerContext=()=>{
   const x=context();
   if(!x?.active||!x.userId||!x.clanId||!Array.isArray(x.ownerClanIds)||
@@ -190,7 +208,7 @@ export function createCloudPortableBackupUI({
   setText("cloudPortableScopeCurrent",t().current);
   setText("cloudPortableDownload",t().download);
   setText("cloudPortableRestore",t().restore);
-  setText("cloudPortableDisclaimer",t().disclaimer);
+  setText("cloudPortableDisclaimer",format2Enabled?t().v2Disclaimer:t().disclaimer);
   setText("cloudPortablePreview",t().preview);
   setText("cloudPortableApply",t().apply);
   setText("cloudPortableLanguageLabel",language==="de"?"Sprache / Language":"Language / Sprache");
@@ -216,10 +234,10 @@ export function createCloudPortableBackupUI({
   const date=new Date(file.created_at);
   info.append(create("p",null,
    (Number.isFinite(date.getTime())?date.toLocaleString(language==="de"?"de-AT":"en-GB"):"")+
-   " · "+summary.groups.length+" "+t().fileClans+
+   " · Format "+file.format_version+" · "+summary.groups.length+" "+t().fileClans+
    " · "+summary.totalRows+" "+t().fileRows));
   info.append(create("p",null,file.server_receipt?t().fileServer:t().fileMissingServer));
-  info.append(create("p",null,t().sourceWarning));
+  info.append(create("p",null,sourceWarning()));
   info.hidden=false;
   const x=context(),destinations=owned(x);
   summary.groups.forEach(source=>{
@@ -241,7 +259,7 @@ export function createCloudPortableBackupUI({
   });
   targets.hidden=false;
   const preview=$("cloudPortablePreview");
-  if(preview){preview.hidden=false;preview.disabled=busy||!file.server_receipt;}
+  if(preview){preview.hidden=false;preview.disabled=busy||!file.server_receipt||(isV2()&&!format2Enabled);}
  }
  async function download(){
   if(busy)return;
@@ -257,11 +275,13 @@ export function createCloudPortableBackupUI({
   busy=true;render();announce(t().exportBusy);
   try{
    await ensureSaved();stable(identity,stamp);
-   const exported=await exportWitnessedOwnerCloudSnapshot({sb,clanIds:ids});
+   if(format2Enabled&&!await backupV2Available({sb}))throw Error(t().v2Unavailable);
+   const exported=format2Enabled?await exportWitnessedOwnerCloudSnapshotV2({sb,clanIds:ids}):
+    await exportWitnessedOwnerCloudSnapshot({sb,clanIds:ids});
    stable(identity,stamp);
    if(exported.clans?.length!==ids.length||!exported.server_receipt)
     throw Error(t().readError);
-   const filename="CWL-Cloud-vollstaendig-"+new Date().toISOString().slice(0,10)+
+   const filename="CWL-Cloud-v"+exported.format_version+"-"+new Date().toISOString().slice(0,10)+
     "-"+ids.length+"-Clans.json";
    const url=URL.createObjectURL(new Blob([JSON.stringify(exported,null,2)],
     {type:"application/json;charset=utf-8"}));
@@ -287,12 +307,12 @@ export function createCloudPortableBackupUI({
   try{
    if(inputFile.size<1||inputFile.size>PORTABLE_BACKUP_BYTE_LIMIT)throw Error(t().fileTooLarge);
    const parsed=JSON.parse(await inputFile.text());
-   const verified=await verifyPortableCloudBackup(parsed);
+   const verified=parsed?.format_version===2?await verifyPortableCloudBackupV2(parsed):await verifyPortableCloudBackup(parsed);
    stable(identity,stamp);
    if(verified.clans.length>10)throw Error(t().invalidCount);
    file=parsed;originalFileName=String(inputFile.name||"Backup.json").slice(0,110);
    selected=Object.create(null);clearPreview();renderFile();
-   announce(t().sourceWarning);
+   announce(sourceWarning());
   }catch(e){reset();announce(t().failed+(e?.message||t().readError),true);}
   finally{busy=false;render();}
  }
@@ -302,25 +322,27 @@ export function createCloudPortableBackupUI({
   if(!file.clans.some(x=>x.source_clan_id===id))return;
   selected[id]=element.value;
   sequence++;clearPreview();
-  announce(t().sourceWarning);
+  announce(sourceWarning());
  }
  async function preview(){
   if(!file||busy)return;
+  if(isV2()&&!format2Enabled){announce(t().v2Unavailable,true);return;}
   const x=ownerContext(),identity=token(x),stamp=sequence;
   let mapping;
   try{mapping=portableRestoreMapping(file,selected,owned(x));}
   catch{announce(t().mappingError,true);return;}
   busy=true;render();announce(t().previewBusy);
   try{
-   const result=file.clans.length===1?
+   if(isV2()&&!await backupV2Available({sb}))throw Error(t().v2Unavailable);
+   const result=isV2()?await previewWitnessedRestoreV2({sb,file,mapping}):file.clans.length===1?
     await previewWitnessedPristineClanRestore({
      sb,file,sourceClanId:file.clans[0].source_clan_id,
      targetClanId:mapping[file.clans[0].source_clan_id]}):
     await previewWitnessedMultiClanRestore({sb,file,mapping});
    stable(identity,stamp);
-   const rows=file.clans.length===1?[result]:result.previews;
+   const rows=isV2()?result.previews:file.clans.length===1?[result]:result.previews;
    if(!rows||rows.length!==file.clans.length||
-      rows.some(r=>r.restored_table_count!==17||r.applied!==false))
+      rows.some(r=>r.restored_table_count!==(isV2()?21:17)||r.applied!==false))
      throw Error(t().readError);
    previewState={mapping,identity,stamp,rows};
    const detail=$("cloudPortablePreviewResult");
@@ -342,11 +364,12 @@ export function createCloudPortableBackupUI({
  }
  async function apply(){
   if(!file||!previewState||busy)return;
+  if(isV2()&&!format2Enabled){clearPreview();announce(t().v2Unavailable,true);return;}
   const state=previewState,identity=token(ownerContext());
   if(identity!==state.identity||sequence!==state.stamp){
    clearPreview();announce(t().contextChanged,true);return;
   }
-  const agreed=await confirmAction(t().confirmMessage,{
+  const agreed=await confirmAction(isV2()?t().v2ConfirmMessage:t().confirmMessage,{
    title:t().confirmTitle,confirmText:t().confirmText,danger:true
   });
   if(!agreed){announce(t().cancelled);return;}
@@ -361,10 +384,18 @@ export function createCloudPortableBackupUI({
   }
   if(busy)return;
   busy=true;render();announce(t().applyBusy);
+  let restoreAttempted=false,restoreConfirmed=false;
+  const version2=isV2();
   try{
    stable(state.identity,state.stamp);
    await ensureSaved();stable(state.identity,state.stamp);
-   const restored=file.clans.length===1?
+   if(version2&&!await backupV2Available({sb}))throw Error(t().v2Unavailable);
+   stable(state.identity,state.stamp);
+   restoreAttempted=true;
+   const restored=version2?await applyWitnessedRestoreV2({
+    sb,file,mapping:state.mapping,expectedRevisions:state.rows.map(r=>r.expected_revision),
+    expectedTargetFingerprints:state.rows.map(r=>r.target_fingerprint),
+    confirmation:"RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2"}):file.clans.length===1?
     await applyWitnessedPristineClanRestore({
      sb,file,sourceClanId:file.clans[0].source_clan_id,
      targetClanId:state.mapping[file.clans[0].source_clan_id],
@@ -377,10 +408,12 @@ export function createCloudPortableBackupUI({
      expectedTargetFingerprints:state.rows.map(r=>r.target_fingerprint),
      confirmation:"RESTORE_ALL_VERIFIED_EMPTY_CLANS"});
    if(!restored?.applied)throw Error(t().readError);
+   restoreConfirmed=true;
    const current=ownerContext().clanId;
    if(Object.values(state.mapping).includes(current))await loadProfile();
-   reset();announce(t().applyOk);toast?.(t().applyOk);
-  }catch(e){clearPreview();announce(t().failed+portableRestoreErrorText(e,language),true);}
+   const success=version2?t().v2ApplyOk:t().applyOk;
+   reset();announce(success);toast?.(success);
+  }catch(e){clearPreview();if(restoreConfirmed){reset();announce(t().refreshFailed,true);}else if(restoreAttempted)announce(t().uncertain+" "+portableRestoreErrorText(e,language),true);else announce(t().failed+portableRestoreErrorText(e,language),true);}
   finally{busy=false;render();}
  }
  function init(){
