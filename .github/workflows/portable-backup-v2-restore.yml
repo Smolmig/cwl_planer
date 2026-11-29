@@ -4,6 +4,7 @@ on:
     paths:
       - 'scripts/cwl-portable-backup-v2-*.sql'
       - 'tests/sql/portable-backup-v2-restore-*.sql'
+      - 'tests/sql/portable-backup-v2-restore-locks.py'
       - 'tests/sql/portable-backup-v2-api-cases.sql'
       - '.github/workflows/portable-backup-v2-restore.yml'
 permissions:
@@ -30,3 +31,7 @@ jobs:
         run: |
           set -euo pipefail
           cat tests/sql/portable-cloud-export-fixture.sql tests/sql/portable-cloud-restore-fixture.sql supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql tests/sql/portable-pristine-clan-restore-fixture.sql tests/sql/portable-backup-v2-restore-setup.sql scripts/cwl-portable-backup-v2-export.sql scripts/cwl-portable-backup-v2-restore.sql tests/sql/portable-backup-v2-restore-cases.sql scripts/cwl-portable-backup-v2-api.sql tests/sql/portable-backup-v2-api-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Verify concurrent writer and restore lock behavior
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: python3 tests/sql/portable-backup-v2-restore-locks.py
