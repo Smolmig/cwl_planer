@@ -29,11 +29,11 @@ test("Verified production inventory separates missing persistent feature data fr
 test("Until a witnessed format upgrade, all four omitted feature datasets are disclosed",async()=>{
  const {portableBackupText}=await import("../cloud-portable-backup-ui.mjs");
  const html=fs.readFileSync(path.resolve(__dirname,"../cloud-app.html"),"utf8");
- for(const word of ["Goldpass","Grind","Discord","Mehrfachaccounts"]){
+ for(const word of ["Goldpass","Grind","Discord","Mehrfachaccounts","CW-Berichte"]){
   assert.match(portableBackupText("de").disclaimer,new RegExp(word));
   assert.match(html.match(/id="cloudPortableDisclaimer"[^>]*>([^<]*)/)[1],new RegExp(word));
  }
- for(const word of ["Goldpass","Grind","Discord","account links"])assert.match(portableBackupText("en").disclaimer,new RegExp(word));
+ for(const word of ["Goldpass","Grind","Discord","account links","normal clan war reports"])assert.match(portableBackupText("en").disclaimer,new RegExp(word));
 });
 
 test("Occupied replacement target gets an actionable localized error without mislabeling other failures",async()=>{

@@ -22,7 +22,7 @@ test("Format 2 validates all 22 datasets, retains explicit false and official re
  assert.equal(core.PORTABLE_CLOUD_TABLES.length,17);
  assert.equal(core.PORTABLE_CLOUD_TABLES_V2.length,22);
  assert.equal(checked.clans[0].name," Fixture ");
- assert.deepEqual(checked.clans[0].tables.cwl_normal_war_details,snapshot.clans[0].tables.cwl_normal_war_details);
+ assert.equal(core.canonicalBackupJson(checked.clans[0].tables.cwl_normal_war_details),core.canonicalBackupJson(snapshot.clans[0].tables.cwl_normal_war_details));
  assert.equal(checked.clans[0].tables.cwl_activity_member_marks[0].discord,false);
  assert.equal(checked.clans[0].tables.cwl_goldpass_raffles[0].official.winner.tag,"#PYY");
  assert.equal(checked.clans[0].tables.cwl_activity_campaigns[0].official.winner.tag,"#PYQ");
