@@ -155,7 +155,7 @@ BEGIN
   WHEN (p_report#>>'{clan,stars}')::integer<>(p_report#>>'{opponent,stars}')::integer
    THEN (p_report#>>'{clan,stars}')::integer-(p_report#>>'{opponent,stars}')::integer
   ELSE (p_report#>>'{clan,destructionPercentage}')::numeric-(p_report#>>'{opponent,destructionPercentage}')::numeric END;
- IF p_report->>'result' IS DISTINCT FROM CASE WHEN v_cmp>0 THEN 'win' WHEN v_cmp<0 THEN 'loss' ELSE 'draw' END THEN
+ IF p_report->>'result' IS DISTINCT FROM (CASE WHEN v_cmp>0 THEN 'win' WHEN v_cmp<0 THEN 'loss' ELSE 'draw' END) THEN
   RAISE EXCEPTION 'Archive result contradicts score' USING ERRCODE='22023';
  END IF;
  -- Recheck the live link while locking its row, including concurrent relink.
