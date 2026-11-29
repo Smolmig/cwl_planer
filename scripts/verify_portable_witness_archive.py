@@ -42,6 +42,22 @@ CREATE_RE = re.compile(
 )
 SAFE_IDENT = re.compile(r"^[a-z_][a-z_0-9]*$")
 MANIFEST_VERSION = 1
+CATALOG = "package6-catalog.txt"
+ARCHIVE_TABLE = "public.cwl_normal_war_details"
+PACKAGE6_PRIVATE = (
+    "private.cwl_portable_backup_v2_witnesses",
+    "private.cwl_portable_v2_restore_checkpoints",
+    "private.cwl_portable_backup_v2_release",
+    "private.cwl_normal_war_archive_release",
+)
+PACKAGE6_COLUMNS = {
+    PACKAGE6_PRIVATE[0]: "id owner_user_id source_clan_ids source_clash_tags payload_sha256 snapshot_at created_at",
+    PACKAGE6_PRIVATE[1]: "id actor_user_id source_clan_id target_clan_id source_receipt_id source_digest before_fingerprint before_snapshot source_rows before_revision after_revision created_at",
+    PACKAGE6_PRIVATE[2]: "singleton enabled",
+    PACKAGE6_PRIVATE[3]: "singleton enabled",
+    ARCHIVE_TABLE: "clan_id source_clash_tag war_key started_at ended_at report captured_at",
+}
+PACKAGE6_COLUMNS = {k: set(v.split()) for k, v in PACKAGE6_COLUMNS.items()}
 
 
 class AuditError(Exception):
@@ -116,7 +132,7 @@ def paths(root):
     return {n: root / n for n in (
         "schema.sql", "data.sql", "auth-data.sql",
         "private-schema.sql", "private-data.sql", MANIFEST,
-        "private-schema-local.sql", "private-data-local.sql",
+        "private-schema-local.sql", "private-data-local.sql", CATALOG,
     )}
 
 
@@ -157,7 +173,7 @@ def inventory(root):
             "rows": len(section["rows"]),
             "sha256": fingerprint(section["columns"], section["rows"]),
         }
-    return files, primary_schema, private_schema, primary, extra, selected, {
+    manifest = {
         "format": "cwl-private-origin-offsite-audit",
         "version": MANIFEST_VERSION,
         "schema_source": schema_source,
@@ -167,6 +183,41 @@ def inventory(root):
         "origin_witness_rows":
             table_details["private.cwl_portable_backup_witnesses"]["rows"],
     }
+    # Preserve old manifests exactly. The package-6 family is all-or-none:
+    # even an empty report or witness table must have a COPY section.
+    detected = set(PACKAGE6_COLUMNS) & (private_schema | primary_schema | set(extra) | set(primary))
+    catalog_count = None
+    if files[CATALOG].exists():
+        raw = files[CATALOG].read_text(encoding="utf-8").strip()
+        if raw not in ("0", "5"):
+            fail("Package 6 catalog is incomplete or changed during capture")
+        catalog_count = int(raw)
+        manifest["package6_catalog_sha256"] = sha_file(files[CATALOG])
+    if detected or catalog_count == 5:
+        if catalog_count == 0:
+            fail("Package 6 dump does not match the source catalog")
+        if not set(PACKAGE6_PRIVATE).issubset(private_schema & set(extra)):
+            fail("Package 6 private recovery schema or COPY missing")
+        if ARCHIVE_TABLE not in primary_schema or ARCHIVE_TABLE not in primary:
+            fail("Package 6 normal war archive schema or COPY missing")
+        archive = primary[ARCHIVE_TABLE]
+        for table in PACKAGE6_COLUMNS:
+            section = archive if table == ARCHIVE_TABLE else extra[table]
+            columns = section["columns"]
+            if len(columns) != len(set(columns)) or set(columns) != PACKAGE6_COLUMNS[table]:
+                fail("Package 6 incomplete COPY projection: " + table)
+        for table in PACKAGE6_PRIVATE[2:]:
+            if len(extra[table]["rows"]) != 1:
+                fail("Package 6 release singleton missing or duplicated: " + table)
+        manifest["package6"] = {
+            "archive": {
+                "columns": archive["columns"],
+                "rows": len(archive["rows"]),
+                "sha256": fingerprint(archive["columns"], archive["rows"]),
+            },
+            "private_tables": sorted(PACKAGE6_PRIVATE),
+        }
+    return files, primary_schema, private_schema, primary, extra, selected, manifest
 
 
 def capture(root):
@@ -249,7 +300,7 @@ def prepare(root):
           "older private COPY blocks removed: " + str(removed))
 
 def read_restored_rows(table, columns):
-    if not table.startswith("private.") or not all(SAFE_IDENT.fullmatch(c) for c in columns):
+    if not (table.startswith("private.") or table == ARCHIVE_TABLE) or not all(SAFE_IDENT.fullmatch(c) for c in columns):
         fail("Unsafe private SQL comparison identifiers")
     if not all(SAFE_IDENT.fullmatch(part) for part in table.split(".")):
         fail("Unsafe private SQL table identifier")
@@ -284,6 +335,28 @@ def verify_private_rls(table):
         fail("Restored private origin relation has unsafe RLS or direct write/read privileges: " + table)
 
 
+def verify_package6_rls(table):
+    if table not in PACKAGE6_COLUMNS:
+        fail("Unexpected package 6 security relation")
+    all_priv = "SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER"
+    auth_priv = "INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER" if table == ARCHIVE_TABLE else all_priv
+    query = (
+        "SELECT relrowsecurity,"
+        "has_table_privilege('anon',oid,'" + all_priv + "'),"
+        "has_table_privilege('authenticated',oid,'" + auth_priv + "'),"
+        "has_table_privilege('service_role',oid,'" + all_priv + "'),"
+        "has_table_privilege('authenticated',oid,'SELECT') "
+        "FROM pg_class WHERE oid='" + table + "'::regclass;"
+    )
+    result = subprocess.run(
+        ["psql", "-X", "-qAt", "-v", "ON_ERROR_STOP=1", "-c", query],
+        capture_output=True, text=True, check=False, timeout=20,
+    )
+    expected = "t|f|f|f|t" if table == ARCHIVE_TABLE else "t|f|f|f|f"
+    if result.returncode or result.stdout.strip() != expected:
+        fail("Restored package 6 relation has unsafe RLS or grants: " + table)
+
+
 def verify_db(root):
     files, _, _, _, _, _, manifest = validated_manifest(root)
     if not files["private-schema-local.sql"].is_file() or not files["private-data-local.sql"].is_file():
@@ -294,6 +367,14 @@ def verify_db(root):
             fail("Recovered private table rows differ from sealed offsite copy: " + table)
     for table in REQUIRED:
         verify_private_rls(table)
+    if "package6" in manifest:
+        expected = manifest["package6"]["archive"]
+        rows = read_restored_rows(ARCHIVE_TABLE, expected["columns"])
+        if len(rows) != expected["rows"] or fingerprint(expected["columns"], rows) != expected["sha256"]:
+            fail("Recovered normal war archive differs from sealed offsite copy")
+        for table in PACKAGE6_COLUMNS:
+            verify_package6_rls(table)
+        print("PASS: exact package 6 archive and private recovery tables; restored RLS and direct grants verified.")
     print("PASS: independent encrypted offsite artifact restored EVERY private "
           "table byte-for-byte (order-independent), including original receipt "
           "and multi-clan recovery checkpoints; witness rows: " +

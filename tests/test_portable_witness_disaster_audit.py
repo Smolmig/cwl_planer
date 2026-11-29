@@ -150,6 +150,67 @@ class OffsiteOriginSafety(unittest.TestCase):
                          (self.root / "data-local.sql").read_text())
 
 
+    def install_package6(self):
+        private = list(audit.PACKAGE6_PRIVATE)
+        (self.root / audit.CATALOG).write_text("5\n")
+        (self.root / "private-schema.sql").write_text(schema(self.required + private))
+        def block(table, rows=""):
+            columns = sorted(audit.PACKAGE6_COLUMNS[table])
+            return "COPY " + table + " (" + ",".join(columns) + ") FROM stdin;\n" + rows + "\\.\n"
+        # Synthetic COPY rows; real SQL serialization is independently tested.
+        extra = "".join(block(t, "f\tt\n" if t in private[2:] else "") for t in private)
+        (self.root / "private-data.sql").write_text(copy(self.required) + extra)
+        (self.root / "schema.sql").write_text(schema([audit.ARCHIVE_TABLE]))
+        (self.root / "data.sql").write_text(block(audit.ARCHIVE_TABLE, "fixture\n"))
+
+    def test_package6_all_rows_sealed_and_restored(self):
+        self.install_package6()
+        audit.capture(self.root)
+        audit.prepare(self.root)
+        manifest = audit.validated_manifest(self.root)[-1]
+        self.assertEqual(manifest["package6"]["archive"]["rows"], 1)
+        def restored(table, columns):
+            source = "data.sql" if table == audit.ARCHIVE_TABLE else "private-data.sql"
+            return audit.copy_sections(self.root / source)[table]["rows"]
+        with mock.patch.object(audit, "read_restored_rows", side_effect=restored), \
+             mock.patch.object(audit, "verify_private_rls"), \
+             mock.patch.object(audit, "verify_package6_rls") as grants:
+            audit.verify_db(self.root)
+            self.assertEqual(grants.call_count, 5)
+        with mock.patch.object(audit, "read_restored_rows",
+                               side_effect=lambda t, c: [] if t == audit.ARCHIVE_TABLE else restored(t, c)), \
+             mock.patch.object(audit, "verify_private_rls"):
+            with self.assertRaisesRegex(audit.AuditError, "Recovered normal war archive differs"):
+                audit.verify_db(self.root)
+
+    def test_package6_missing_archive_or_private_projection_fails(self):
+        self.install_package6()
+        path = self.root / "data.sql"
+        original = path.read_text()
+        path.write_text("SELECT 1;\n")
+        with self.assertRaisesRegex(audit.AuditError, "archive schema or COPY missing"):
+            audit.capture(self.root)
+        path.write_text(original.replace("report,", ""))
+        with self.assertRaisesRegex(audit.AuditError, "incomplete COPY projection"):
+            audit.capture(self.root)
+        path.write_text(original)
+        path = self.root / "private-data.sql"
+        path.write_text(copy(self.required))
+        with self.assertRaisesRegex(audit.AuditError, "private recovery schema or COPY missing"):
+            audit.capture(self.root)
+
+    def test_source_catalog_prevents_silent_complete_package_omission(self):
+        (self.root / audit.CATALOG).write_text("5\n")
+        with self.assertRaisesRegex(audit.AuditError, "private recovery schema or COPY missing"):
+            audit.capture(self.root)
+        (self.root / audit.CATALOG).write_text("3\n")
+        with self.assertRaisesRegex(audit.AuditError, "catalog is incomplete"):
+            audit.capture(self.root)
+        (self.root / audit.CATALOG).write_text("0\n")
+        audit.capture(self.root)
+        audit.prepare(self.root)
+        self.assertNotIn("package6", audit.validated_manifest(self.root)[-1])
+
 
 if __name__ == "__main__":
     unittest.main()

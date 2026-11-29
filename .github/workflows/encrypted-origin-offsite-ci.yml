@@ -88,6 +88,7 @@ jobs:
           -- audit. Synthetic CI database has none of these by default.
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
+          CREATE ROLE service_role NOLOGIN;
           CREATE SCHEMA private;
           CREATE TABLE private.cwl_portable_backup_witnesses(
             id uuid PRIMARY KEY,
@@ -121,29 +122,64 @@ jobs:
           ALTER TABLE private.cwl_portable_history_recovery_checkpoints ENABLE ROW LEVEL SECURITY;
           ALTER TABLE private.cwl_portable_multi_clan_recovery_sessions ENABLE ROW LEVEL SECURITY;
           ALTER TABLE private.cwl_portable_plan_apply_checkpoints ENABLE ROW LEVEL SECURITY;
+          -- New private tables and historical-tag report use the real COPY
+          -- field types. This is a disposable serialization fixture, not live schema.
+          CREATE TABLE private.cwl_portable_backup_v2_witnesses (id uuid PRIMARY KEY, owner_user_id uuid, source_clan_ids uuid[], source_clash_tags jsonb, payload_sha256 text, snapshot_at text, created_at timestamptz);
+          CREATE TABLE private.cwl_portable_v2_restore_checkpoints (id uuid PRIMARY KEY, actor_user_id uuid, source_clan_id uuid, target_clan_id uuid, source_receipt_id uuid, source_digest text, before_fingerprint text, before_snapshot jsonb, source_rows bigint, before_revision bigint, after_revision bigint, created_at timestamptz);
+          CREATE TABLE private.cwl_portable_backup_v2_release (singleton boolean PRIMARY KEY, enabled boolean);
+          CREATE TABLE private.cwl_normal_war_archive_release (singleton boolean PRIMARY KEY, enabled boolean);
+          CREATE TABLE public.cwl_normal_war_details (clan_id uuid, source_clash_tag text, war_key text, started_at timestamptz, ended_at timestamptz, report jsonb, captured_at timestamptz, PRIMARY KEY(clan_id,source_clash_tag,war_key));
+          ALTER TABLE private.cwl_portable_backup_v2_witnesses ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE private.cwl_portable_v2_restore_checkpoints ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE private.cwl_portable_backup_v2_release ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE private.cwl_normal_war_archive_release ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.cwl_normal_war_details ENABLE ROW LEVEL SECURITY;
+          GRANT SELECT ON public.cwl_normal_war_details TO authenticated;
+          INSERT INTO private.cwl_portable_backup_v2_release VALUES(true,false);
+          INSERT INTO private.cwl_normal_war_archive_release VALUES(true,false);
+          INSERT INTO private.cwl_portable_backup_v2_witnesses SELECT * FROM private.cwl_portable_backup_witnesses;
+          INSERT INTO private.cwl_portable_v2_restore_checkpoints VALUES('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb','cccccccc-cccc-4ccc-8ccc-cccccccccccc','dddddddd-dddd-4ddd-8ddd-dddddddddddd','aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',repeat('a',64),repeat('b',64),'{"fixture":true}',22,1,2,'2026-11-22T01:00:00Z');
+          INSERT INTO public.cwl_normal_war_details VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','#PYG','normal:fixture','2026-11-20T10:00:00Z','2026-11-21T10:00:00Z','{"complete":true,"source_clash_tag":"#PYG","clan":{"stars":3}}','2026-11-21T10:01:00Z');
           SQL
       - name: Dump with genuine PostgreSQL 17 COPY serialization
         run: |
           set -euo pipefail
           export CWL_AUDIT_TMP="$(mktemp -d)"
           echo "CWL_AUDIT_TMP=$CWL_AUDIT_TMP" >> "$GITHUB_ENV"
-          printf 'CREATE TABLE public.synthetic_origin (id uuid);\n' > "$CWL_AUDIT_TMP/schema.sql"
-          printf 'COPY public.synthetic_origin (id) FROM stdin;\n\\.\n' > "$CWL_AUDIT_TMP/data.sql"
+          printf '5\n' > "$CWL_AUDIT_TMP/package6-catalog.txt"
           printf 'COPY auth.users (id) FROM stdin;\n123\n\\.\n' > "$CWL_AUDIT_TMP/auth-data.sql"
           cid="$(docker ps --filter ancestor=postgres:17 --format '{{.ID}}' | head -n 1)"
           test -n "$cid"
+          docker exec "$cid" pg_dump -U postgres --table public.cwl_normal_war_details --schema-only postgres > "$CWL_AUDIT_TMP/schema.sql"
+          docker exec "$cid" pg_dump -U postgres --table public.cwl_normal_war_details --data-only postgres > "$CWL_AUDIT_TMP/data.sql"
           docker exec "$cid" pg_dump -U postgres --schema private --schema-only postgres > "$CWL_AUDIT_TMP/private-schema.sql"
           docker exec "$cid" pg_dump -U postgres --schema private --data-only postgres > "$CWL_AUDIT_TMP/private-data.sql"
           python3 scripts/verify_portable_witness_archive.py capture "$CWL_AUDIT_TMP"
           python3 scripts/verify_portable_witness_archive.py prepare "$CWL_AUDIT_TMP"
           createdb -h 127.0.0.1 -U postgres -T template0 recovered
           PGPASSWORD=synthetic-only psql -X -v ON_ERROR_STOP=1 -d recovered \
+            -f "$CWL_AUDIT_TMP/schema.sql" \
             -f "$CWL_AUDIT_TMP/private-schema-local.sql" \
+            -f "$CWL_AUDIT_TMP/data-local.sql" \
             -f "$CWL_AUDIT_TMP/private-data-local.sql" >/dev/null
       - name: Confirm byte-exact SQL witness survived the real PG17 restore
         run: |
           set -euo pipefail
           export PGDATABASE=recovered
+          python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP"
+          psql -X -v ON_ERROR_STOP=1 -c "BEGIN; UPDATE public.cwl_normal_war_details SET report='{}'; COMMIT;" >/dev/null
+          if python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP" > /dev/null 2>&1; then
+            echo "::error::Altered archived report passed the recovery gate"
+            exit 1
+          fi
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_normal_war_details SET report='{\"complete\":true,\"source_clash_tag\":\"#PYG\",\"clan\":{\"stars\":3}}';" >/dev/null
+          python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP"
+          psql -X -v ON_ERROR_STOP=1 -c "GRANT INSERT ON public.cwl_normal_war_details TO authenticated;" >/dev/null
+          if python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP" > /dev/null 2>&1; then
+            echo "::error::Unsafe archive grant passed the recovery gate"
+            exit 1
+          fi
+          psql -X -v ON_ERROR_STOP=1 -c "REVOKE INSERT ON public.cwl_normal_war_details FROM authenticated;" >/dev/null
           python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP"
           psql -X -v ON_ERROR_STOP=1 -c \
             "UPDATE private.cwl_portable_backup_witnesses SET payload_sha256=repeat('f',64);" >/dev/null
