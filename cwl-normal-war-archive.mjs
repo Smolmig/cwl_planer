@@ -25,6 +25,7 @@ export function isArchiveReport(row,ctx){
    !number(s.destructionPercentage,0,100)||!integer(s.attacks,0,n*2)||
    !Array.isArray(s.members)||s.members.length!==n||!Array.isArray(o.members))return false;
   const defenders=new Set(o.members.map(m=>m?.tag)),positions=new Set();
+  const bestStars=new Map([...defenders].map(tag=>[tag,0]));
   let used=0;
   for(const m of s.members){
    if(!m||!validTag(m.tag)||tags.has(m.tag)||typeof m.name!=="string"||
@@ -35,9 +36,11 @@ export function isArchiveReport(row,ctx){
     if(!a||a.attackerTag!==m.tag||!defenders.has(a.defenderTag)||!integer(a.stars,0,3)||
      !number(a.destructionPercentage,0,100)||!integer(a.order,1,n*4)||orders.has(a.order))return false;
     orders.add(a.order);used++;
+    bestStars.set(a.defenderTag,Math.max(bestStars.get(a.defenderTag),a.stars));
    }
   }
-  if(used!==s.attacks)return false;
+  // Match the collector's completeness proof before presenting a verified report.
+  if(used!==s.attacks||[...bestStars.values()].reduce((sum,stars)=>sum+stars,0)!==s.stars)return false;
  }
  const cmp=r.clan.stars-r.opponent.stars||r.clan.destructionPercentage-r.opponent.destructionPercentage;
  return r.result===(cmp>0?"win":cmp<0?"loss":"draw")&&[...orders].every(o=>o<=orders.size);
