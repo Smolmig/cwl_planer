@@ -66,15 +66,15 @@ test("Probe mode requires manual signed identity, rejects cron, and exits before
  const edge=fs.readFileSync(path.join(root,"supabase/functions/coc-stats-collector/index.ts"),"utf8");
  const workflow=fs.readFileSync(path.join(root,".github/workflows/collect-war-stats.yml"),"utf8");
  assert.match(edge,/if\(hasCronHeaders\(request\)\)\{\s*if\(mode!==null\)return response/);
- assert.match(edge,/requiredEvent:mode==="activity-probe"\?"workflow_dispatch":null/);
+ assert.match(edge,/requiredEvent:mode!==null\?"workflow_dispatch":null/);
  const start=edge.indexOf('if(mode==="activity-probe"){');
  const end=edge.indexOf("const count=Math.max",start);
  assert.ok(start>0&&end>start);
  const route=edge.slice(start,end);
  assert.match(route,/return response\(\{ok:true,\.\.\.result\}\)/);
  assert.doesNotMatch(route,/upsert|archiveForAppClan|saveCollectorHealth|rollSeasonForAppClan/);
- assert.match(workflow,/options: \[collect, activity-probe\]/);
- assert.match(workflow,/inputs.mode != 'activity-probe'/);
+ assert.match(workflow,/options: \[collect, activity-probe, normal-war-probe\]/);
+ assert.match(workflow,/github.event_name != 'workflow_dispatch' \|\| inputs.mode == 'collect'/);
  assert.match(workflow,/inputs.mode == 'activity-probe'/);
  assert.match(workflow,/x-cwl-collector-mode: activity-probe/);
 });

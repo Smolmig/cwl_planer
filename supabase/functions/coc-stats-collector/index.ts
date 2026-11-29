@@ -5,6 +5,7 @@ import {probeActivityApi} from "./collector-activity-probe.mjs";
 import {hasCronHeaders,validCronHeaderShape,verifyIndependentCron} from "./collector-cron-auth.mjs";
 import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound} from "./collector-core.mjs";
 import {buildFinalNormalWarReport} from "./collector-normal-war-report.mjs";
+import {probeNormalWarApi} from "./collector-normal-war-probe.mjs";
 import {rosterEvidence} from "./collector-roster.mjs";
 import {officialNewLeague,buildSeasonRollover} from "./collector-season-rollover.mjs";
 import {automaticEnabled} from "./collector-strategic-config.mjs";
@@ -329,7 +330,7 @@ export default {
     // Two independent fail-closed identities. A request carrying Cron headers
     // can NEVER downgrade to GitHub OIDC, or combine credentials.
     const mode=request.headers.get("x-cwl-collector-mode");
-    if(mode!==null&&mode!=="activity-probe")return response({ok:false,error:"invalid_mode"},400);
+    if(mode!==null&&mode!=="activity-probe"&&mode!=="normal-war-probe")return response({ok:false,error:"invalid_mode"},400);
     let settings;
     if(hasCronHeaders(request)){
       if(mode!==null)return response({ok:false,error:"unauthorized"},401);
@@ -347,7 +348,7 @@ export default {
       // GitHub's short-lived JWT is verified against its real issuer's JWKS
       // and exact immutable workflow/repository identity (unchanged).
       const match=/^Bearer ([-_a-zA-Z0-9.]+)$/.exec(request.headers.get("authorization")||"");
-      if(!match||!await verifyCollectorIdentity(match[1],{requiredEvent:mode==="activity-probe"?"workflow_dispatch":null}))
+      if(!match||!await verifyCollectorIdentity(match[1],{requiredEvent:mode!==null?"workflow_dispatch":null}))
         return response({ok:false,error:"unauthorized"},401);
       try{settings=adminSettings()}catch{return response({ok:false,error:ERROR.config},503)}
     }
@@ -361,6 +362,13 @@ export default {
         const result=await probeActivityApi(groups[0][0],path=>activityProbeRead(path,settings.gameKey));
         return response({ok:true,...result});
       }catch{return response({ok:false,error:"activity_probe_failed"},503)}
+    }
+    if(mode==="normal-war-probe"){
+      if(!groups.length)return response({ok:false,error:"no_linked_clan"},409);
+      try{
+        const result=await probeNormalWarApi(groups.map(g=>g[0]),path=>activityProbeRead(path,settings.gameKey));
+        return response({ok:true,...result});
+      }catch{return response({ok:false,error:"normal_war_probe_failed"},503)}
     }
     const count=Math.max(1,Math.ceil(groups.length/MAX_CLANS_PER_RUN));
     const part=Math.floor(started/7200000)%count;
