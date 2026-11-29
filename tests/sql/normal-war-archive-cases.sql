@@ -35,10 +35,43 @@ BEGIN
   RAISE EXCEPTION 'Non-final accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',jsonb_set(public.fixture_report(),'{opponent,members}','[]'));
   RAISE EXCEPTION 'Partial roster accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(public.fixture_report(),'{clan,stars}','3'));
+  RAISE EXCEPTION 'Invented stars accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(public.fixture_report(),'{clan,attacks}','1'));
+  RAISE EXCEPTION 'Invented attack count accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(public.fixture_report(),'{clan,members,0,missed}','0'));
+  RAISE EXCEPTION 'Invented missed slots accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(public.fixture_report(),'{opponent,members,0,tag}','"#P2P"'));
+  RAISE EXCEPTION 'Duplicate player across sides accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',
+  jsonb_set(public.fixture_report(),'{result}','"win"'));
+  RAISE EXCEPTION 'Contradictory result accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
  BEGIN UPDATE public.cwl_normal_war_details SET report='{}';
   RAISE EXCEPTION 'Direct update allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
  BEGIN DELETE FROM public.cwl_normal_war_details;
   RAISE EXCEPTION 'Direct delete allowed'; EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END;
+$test$;
+-- Two attacks on the same defender contribute only the best stars.
+DO $test$
+DECLARE r jsonb:=public.fixture_report();
+BEGIN
+ r:=jsonb_set(r,'{clan,members,0,attacks}','[{"attackerTag":"#P2P","defenderTag":"#Q2P","stars":2,"destructionPercentage":80,"order":1}]');
+ r:=jsonb_set(r,'{clan,members,1,attacks}','[{"attackerTag":"#P2Y","defenderTag":"#Q2P","stars":3,"destructionPercentage":100,"order":2}]');
+ r:=jsonb_set(jsonb_set(r,'{clan,members,0,missed}','1'),'{clan,members,1,missed}','1');
+ r:=jsonb_set(jsonb_set(jsonb_set(jsonb_set(r,'{clan,attacks}','2'),'{clan,stars}','3'),'{clan,destructionPercentage}','20'),'{result}','"win"');
+ -- Existing immutable zero-attack fixture must conflict, not be overwritten.
+ IF public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',r)<>'conflict' THEN
+  RAISE EXCEPTION 'Valid best-per-base score did not reach conflict check';
+ END IF;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',jsonb_set(r,'{clan,stars}','5'));
+  RAISE EXCEPTION 'Repeated hits double-counted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+ BEGIN PERFORM public.cwl_capture_normal_war('11111111-1111-4111-8111-111111111111',jsonb_set(r,'{clan,members,1,attacks,0,order}','3'));
+  RAISE EXCEPTION 'Missing attack order accepted'; EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
 END;
 $test$;
 RESET ROLE;
