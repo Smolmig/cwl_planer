@@ -99,108 +99,16 @@ BEGIN
   END IF;
   v_positions:=ARRAY[]::integer[]; v_used:=0;
   FOR v_member IN SELECT value FROM pg_catalog.jsonb_array_elements(v_side->'members') LOOP
-   IF COALESCE(v_member->>'tag','') !~ '^#[0289PYLQGRJCUV]{3,15}
- PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=v_tag FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
- INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
- VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT DO NOTHING;
- IF FOUND THEN RETURN 'inserted'; END IF;
- SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
- IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
- RETURN 'unchanged';
-END;
-$fn$;
-REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
- BEGIN ATOMIC
-  SELECT private.cwl_capture_normal_war(p_clan,p_report);
- END;
-REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-COMMIT;
-
+   IF COALESCE(v_member->>'tag','') !~ '^#[0289PYLQGRJCUV]{3,15}$'
     OR v_member->>'tag'=ANY(v_tags)
     OR COALESCE(v_member->>'name','')=''
     OR pg_catalog.jsonb_typeof(v_member->'mapPosition') IS DISTINCT FROM 'number'
-    OR COALESCE(v_member->>'mapPosition','') !~ '^[0-9]{1,2}
- PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=v_tag FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
- INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
- VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT DO NOTHING;
- IF FOUND THEN RETURN 'inserted'; END IF;
- SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
- IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
- RETURN 'unchanged';
-END;
-$fn$;
-REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
- BEGIN ATOMIC
-  SELECT private.cwl_capture_normal_war(p_clan,p_report);
- END;
-REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-COMMIT;
-
+    OR COALESCE(v_member->>'mapPosition','') !~ '^[0-9]{1,2}$'
     OR pg_catalog.jsonb_typeof(v_member->'townHallLevel') IS DISTINCT FROM 'number'
-    OR COALESCE(v_member->>'townHallLevel','') !~ '^[0-9]{1,2}
- PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=v_tag FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
- INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
- VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT DO NOTHING;
- IF FOUND THEN RETURN 'inserted'; END IF;
- SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
- IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
- RETURN 'unchanged';
-END;
-$fn$;
-REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
- BEGIN ATOMIC
-  SELECT private.cwl_capture_normal_war(p_clan,p_report);
- END;
-REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-COMMIT;
-
+    OR COALESCE(v_member->>'townHallLevel','') !~ '^[0-9]{1,2}$'
     OR pg_catalog.jsonb_typeof(v_member->'attacks') IS DISTINCT FROM 'array'
     OR pg_catalog.jsonb_typeof(v_member->'missed') IS DISTINCT FROM 'number'
-    OR COALESCE(v_member->>'missed','') !~ '^[012]
- PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=v_tag FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
- INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
- VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT DO NOTHING;
- IF FOUND THEN RETURN 'inserted'; END IF;
- SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
- IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
- RETURN 'unchanged';
-END;
-$fn$;
-REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
- BEGIN ATOMIC
-  SELECT private.cwl_capture_normal_war(p_clan,p_report);
- END;
-REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-COMMIT;
- THEN
+    OR COALESCE(v_member->>'missed','') !~ '^[012]$' THEN
     RAISE EXCEPTION 'Invalid archive member' USING ERRCODE='22023';
    END IF;
    v_pos:=(v_member->>'mapPosition')::integer;
@@ -216,56 +124,10 @@ COMMIT;
     IF v_attack->>'attackerTag' IS DISTINCT FROM v_member->>'tag'
      OR NOT EXISTS(SELECT 1 FROM pg_catalog.jsonb_array_elements(v_other->'members') AS defender WHERE defender->>'tag'=v_attack->>'defenderTag')
      OR pg_catalog.jsonb_typeof(v_attack->'stars') IS DISTINCT FROM 'number'
-     OR COALESCE(v_attack->>'stars','') !~ '^[0-3]
- PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=v_tag FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
- INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
- VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT DO NOTHING;
- IF FOUND THEN RETURN 'inserted'; END IF;
- SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
- IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
- RETURN 'unchanged';
-END;
-$fn$;
-REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
- BEGIN ATOMIC
-  SELECT private.cwl_capture_normal_war(p_clan,p_report);
- END;
-REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-COMMIT;
-
+     OR COALESCE(v_attack->>'stars','') !~ '^[0-3]$'
      OR pg_catalog.jsonb_typeof(v_attack->'destructionPercentage') IS DISTINCT FROM 'number'
      OR pg_catalog.jsonb_typeof(v_attack->'order') IS DISTINCT FROM 'number'
-     OR COALESCE(v_attack->>'order','') !~ '^[0-9]{1,3}
- PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=v_tag FOR SHARE;
- IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
- INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
- VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT DO NOTHING;
- IF FOUND THEN RETURN 'inserted'; END IF;
- SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
- IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
- RETURN 'unchanged';
-END;
-$fn$;
-REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
- BEGIN ATOMIC
-  SELECT private.cwl_capture_normal_war(p_clan,p_report);
- END;
-REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
-GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
-COMMIT;
- THEN
+     OR COALESCE(v_attack->>'order','') !~ '^[0-9]{1,3}$' THEN
      RAISE EXCEPTION 'Invalid archive attack' USING ERRCODE='22023';
     END IF;
     v_order:=(v_attack->>'order')::integer;
