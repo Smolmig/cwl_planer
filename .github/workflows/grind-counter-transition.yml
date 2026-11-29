@@ -4,6 +4,8 @@ on:
     paths:
       - 'scripts/cwl-grind-counter-transition.sql'
       - 'tests/sql/grind-counter-transition.sql'
+      - 'scripts/cwl-grind-donation-ledger.sql'
+      - 'tests/sql/grind-donation-ledger-*.sql'
       - '.github/workflows/grind-counter-transition.yml'
 permissions:
   contents: read
@@ -29,3 +31,9 @@ jobs:
         run: |
           set -euo pipefail
           { echo 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA private;'; cat scripts/cwl-grind-counter-transition.sql tests/sql/grind-counter-transition.sql; } | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Verify durable donation journal and checkpoint RPC
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/grind-donation-ledger-setup.sql scripts/cwl-grind-donation-ledger.sql tests/sql/grind-donation-ledger-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
