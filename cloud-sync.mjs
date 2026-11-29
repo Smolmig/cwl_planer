@@ -4,6 +4,7 @@ import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.
 import { createCwlLive } from "./cwl-live.mjs?v=1.41.0";
 import { createCloudStats } from "./cwl-stats.mjs?v=1.41.0";
 import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.41.0";
+import { createNormalWarArchiveView } from "./cwl-normal-war-archive.mjs?v=1.41.0";
 import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.41.0";
 import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.41.0";
 import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.41.0";
@@ -988,6 +989,11 @@ window.CWLArchivedRecap=createArchivedCwlRecapView({
  sb,
  getClanId:()=>cloud.active?clanId:null
 });
+// Separate UI gate stays off until archive storage and backup are released.
+window.CWLNormalWarArchive=createNormalWarArchiveView({
+ sb,enabled:false,
+ context:()=>({active:cloud.active,clanId,clanTag:clans.find(c=>c.id===clanId)?.clash_tag,userId:user?.id,role})
+});
 window.CWLGroupArchive=createCwlGroupArchiveView({
  sb,
  getClanId:()=>cloud.active?clanId:null,
@@ -1318,7 +1324,7 @@ async function leaveCloud(){
  toggle("statsNav",false);
  document.querySelector('.navbtn[data-view="plan"]')?.click();
  clearTimeout(debounce);
- live.stop();currentWarOverview?.reset();stats.reset();stopPresence();stopRemoteChecks();hideChangeToast();backups.reset();
+ live.stop();currentWarOverview?.reset();stats.reset();window.CWLNormalWarArchive?.reset?.();stopPresence();stopRemoteChecks();hideChangeToast();backups.reset();
  window.CWLPortableBackupUI?.reset?.();
  toggle("cloudMembersTools",false);
  toggle("guestMembersTools",true);
@@ -1363,7 +1369,7 @@ async function chooseClan(epoch=accountEpoch){
  if(cloud.active&&clanId&&nextClan&&clanId!==nextClan)
   window.CWLStartup?.begin?.("Der gewählte Clan wird geladen …",{strict:true});
  clearTimeout(debounce);
- live.stop();currentWarOverview?.reset();stats.reset();stopPresence();stopRemoteChecks();hideChangeToast();
+ live.stop();currentWarOverview?.reset();stats.reset();window.CWLNormalWarArchive?.reset?.();stopPresence();stopRemoteChecks();hideChangeToast();
  const previousChannel=channel;channel=null;
  if(previousChannel)await sb.removeChannel(previousChannel);
  if(epoch!==accountEpoch)return;
