@@ -1,21 +1,21 @@
 -- Synthetic 21-area, two-clan restore; never run in a real database.
 SET request.jwt.claim.sub='33333333-3333-4333-8333-333333333333';
 CREATE TEMP TABLE original_v2 AS SELECT private.cwl_issue_owned_backup_witness_v2(
- ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'55555555-5555-4555-8555-555555555555'::uuid]) AS witness;
+ ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'bbbbbbbb-1111-4111-8111-111111111111'::uuid]) AS witness;
 DO $live_source$
 DECLARE w jsonb; blocked boolean:=false;
 BEGIN
  SELECT witness INTO w FROM original_v2;
  BEGIN
   PERFORM private.cwl_restore_owned_backup_v2((w#>>'{server_receipt,id}')::uuid,w->'snapshot',
-    ARRAY['88888888-8888-4888-8888-888888888888'::uuid,'66666666-6666-4666-8666-666666666666'::uuid],ARRAY[1,1]::bigint[]);
+    ARRAY['88888888-8888-4888-8888-888888888888'::uuid,'cccccccc-1111-4111-8111-111111111111'::uuid],ARRAY[1,1]::bigint[]);
  EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
  IF NOT blocked THEN RAISE EXCEPTION 'Original still present but restore accepted'; END IF;
 END;
 $live_source$;
 -- Simulate already lost original clans in the disposable fixture only.
 DO $lost_sources$
-DECLARE t text; ids uuid[]:=ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'55555555-5555-4555-8555-555555555555'::uuid];
+DECLARE t text; ids uuid[]:=ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'bbbbbbbb-1111-4111-8111-111111111111'::uuid];
 BEGIN
  FOREACH t IN ARRAY ARRAY['cwl_clan_review_decisions','cwl_clan_donation_observations',
   'cwl_clan_absence_observations','cwl_clan_member_tenure','cwl_clan_cw_missed_decisions','cwl_missed_owner_decisions',
@@ -28,7 +28,7 @@ BEGIN
 END;
 $lost_sources$;
 CREATE FUNCTION public.fixture_fail_last_feature() RETURNS trigger LANGUAGE plpgsql AS $$
- BEGIN IF NEW.clan_id='66666666-6666-4666-8666-666666666666' THEN
+ BEGIN IF NEW.clan_id='cccccccc-1111-4111-8111-111111111111' THEN
   RAISE EXCEPTION 'fixture late failure';
  END IF; RETURN NEW; END;
 $$;
@@ -36,7 +36,7 @@ CREATE TRIGGER fixture_fail_last_feature BEFORE INSERT ON public.cwl_activity_me
  FOR EACH ROW EXECUTE FUNCTION public.fixture_fail_last_feature();
 DO $cases$
 DECLARE w jsonb; payload jsonb; rid uuid; pre jsonb; restored jsonb; fingerprints text[];
- a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='66666666-6666-4666-8666-666666666666';
+ a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='cccccccc-1111-4111-8111-111111111111';
  targets uuid[]:=ARRAY[a,b]; blocked boolean;
 BEGIN
  SELECT witness INTO w FROM original_v2; payload:=w->'snapshot';rid:=(w#>>'{server_receipt,id}')::uuid;
@@ -87,7 +87,7 @@ $cases$;
 DROP TRIGGER fixture_fail_last_feature ON public.cwl_activity_member_marks;
 DO $apply$
 DECLARE w jsonb; payload jsonb; rid uuid; pre jsonb; result jsonb; fingerprints text[]; blocked boolean;
- a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='66666666-6666-4666-8666-666666666666'; targets uuid[]:=ARRAY[a,b];
+ a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='cccccccc-1111-4111-8111-111111111111'; targets uuid[]:=ARRAY[a,b];
 BEGIN
  SELECT witness INTO w FROM original_v2; payload:=w->'snapshot';rid:=(w#>>'{server_receipt,id}')::uuid;
  pre:=private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
