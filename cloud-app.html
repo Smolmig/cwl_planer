@@ -2271,6 +2271,32 @@ body:has(#inviteWelcome.open) .inline-action-panel{z-index:625}
 .season-player-table td strong,.season-player-table td small{display:block}
 .season-player-table td small{font-size:10px;color:var(--muted)}
 #view-archive #archiveSection{margin:16px 0 0;padding:0;border:0;box-shadow:none;background:transparent}
+#normalWarArchiveSection{margin:12px 0 24px;min-width:0}
+#normalWarArchiveSection[hidden]{display:none!important}
+#normalWarArchiveSection>.section-title{margin:0 0 12px;padding:0 2px 12px;border-bottom:1px solid var(--line)}
+.normal-war-filters{display:grid;grid-template-columns:minmax(0,2fr) repeat(2,minmax(0,1fr)) minmax(0,1.2fr);gap:10px;align-items:end;margin-bottom:12px}
+.normal-war-filters label{display:grid;gap:5px;min-width:0;font-size:12px;color:var(--muted);font-weight:600}
+.normal-war-filters input,.normal-war-filters select{width:100%;min-width:0;min-height:44px;font-size:14px;box-sizing:border-box}
+.normal-war-actions{display:flex;flex-wrap:wrap;gap:8px;grid-column:1/-1}
+.normal-war-actions .btn,#normalWarMore{min-height:44px}
+#normalWarList{min-width:0}
+.normal-war-item{border-bottom:1px solid var(--line)}
+.normal-war-item>summary{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,auto) minmax(0,auto);align-items:center;gap:12px;min-height:56px;padding:12px 2px;cursor:pointer;list-style:none}
+.normal-war-item>summary::-webkit-details-marker{display:none}
+.normal-war-item>summary::after{content:none}
+.normal-war-summary-name,.normal-war-summary-score{display:flex;flex-direction:column;min-width:0;gap:3px;overflow-wrap:anywhere}
+.normal-war-summary-name strong::before{content:"›";display:inline-block;margin-right:7px;color:var(--muted);font-size:18px;line-height:1;transition:transform .15s}
+.normal-war-item[open]>.normal-war-summary-name strong::before,.normal-war-item[open]>summary .normal-war-summary-name strong::before{transform:rotate(90deg)}
+.normal-war-summary-score{text-align:right;white-space:normal;font-variant-numeric:tabular-nums}
+.normal-war-summary-name small,.normal-war-summary-score small{font-size:11px;color:var(--muted);font-weight:400}
+.normal-war-result{font-size:12px;font-weight:700;overflow-wrap:anywhere;text-align:right}
+.normal-war-detail{padding:4px 0 14px;min-width:0;overflow-wrap:anywhere}
+.normal-war-item>summary:focus-visible,.normal-war-filters :focus-visible,#normalWarMore:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+#normalWarMore{margin-top:12px}
+#normalWarArchiveSection .cw-now-details>summary,#normalWarArchiveSection .cw-now-info>summary{min-height:44px}
+@media(max-width:700px){.normal-war-filters{grid-template-columns:repeat(2,minmax(0,1fr))}.normal-war-filters label:first-child,.normal-war-filters label:nth-child(4){grid-column:1/-1}.normal-war-item>summary{grid-template-columns:minmax(0,1fr) minmax(0,auto);gap:5px 10px}.normal-war-result{grid-column:1/-1;text-align:left;padding-left:15px}}
+@media(prefers-reduced-motion:reduce){.normal-war-summary-name strong::before{transition:none}}
+
 @media(max-width:520px){
  .season-page,.archive-page{padding:14px}
  .season-page .more-subview-heading,.archive-page .more-subview-heading{display:flex;flex-direction:column;align-items:stretch}
@@ -4417,6 +4443,20 @@ html[data-theme="light"] .bulkbar{border-color:var(--line)}
    <p class="statusline">Deine vergangenen CWLs an einem Ort: Kriegstage, Tabellen, Spieler und Einsätze.</p></div>
    <button type="button" class="btn small" id="cwlArchiveBack">Zurück zu Mehr</button>
   </div>
+  <section id="normalWarArchiveSection" hidden aria-labelledby="normalWarArchiveTitle">
+   <div class="section-title"><div><h3 id="normalWarArchiveTitle">Clankriege</h3><p class="statusline">Vollständige Berichte abgeschlossener Clankriege.</p></div></div>
+   <form id="normalWarFilters" class="normal-war-filters">
+    <label>Gegner suchen (geladene Kriege)<input type="search" id="normalWarSearch" placeholder="Name oder Clan-Tag" maxlength="100"></label>
+    <label>Von<input type="date" id="normalWarFrom"></label>
+    <label>Bis<input type="date" id="normalWarTo"></label>
+    <label>Ergebnis<select id="normalWarResult"><option value="">Alle Ergebnisse</option><option value="win">Sieg</option><option value="loss">Niederlage</option><option value="draw">Unentschieden</option></select></label>
+    <div class="normal-war-actions"><button type="submit" class="btn primary">Anzeigen</button><button type="button" id="normalWarReset" class="btn">Zurücksetzen</button></div>
+   </form>
+   <p id="normalWarStatus" class="statusline" role="status" aria-live="polite"></p>
+   <div id="normalWarList"></div>
+   <button type="button" class="btn" id="normalWarMore" hidden>Weitere Kriege laden</button>
+   <details class="cw-now-info"><summary>Welche Kriege sind hier enthalten?</summary><p>Nur vollständig bestätigte Abschlussberichte werden gespeichert. Ältere oder unvollständige Kriegsdaten können fehlen und bleiben in der Statistik separat erhalten. Ein fehlender Bericht bedeutet nicht, dass kein Krieg stattgefunden hat.</p></details>
+  </section>
   <div class="card" id="cwlGroupArchiveSection">
    <div class="section-title"><div><h3>Vergangene CWL-Saisons</h3>
       <p class="statusline">Pro Saison ein Eintrag. Die gespeicherten Clash-Ergebnisse und deine damaligen Aufstellungen bleiben erhalten.</p></div>
@@ -7340,7 +7380,7 @@ document.querySelector(".more-menu").addEventListener("click",event=>{
   if(action==="management"){window.CWLClanManagementView?.open?.();return}
   if(action==="profiles"&&window.CWLCloud?.active){showPlannerView("account");return}
   if(action==="activity-goldpass"){openActivityGoldpass();return;}
-  if(action==="archive"){showPlannerView("archive");window.CWLGroupArchive?.open?.();return;}
+  if(action==="archive"){showPlannerView("archive");window.CWLGroupArchive?.open?.();window.CWLNormalWarArchive?.open?.();return;}
   if(action==="goldpass"){openGoldpassPreview();return;}
   if(moreSettingsMeta[action]){openMoreSettings(action);return}
 });
