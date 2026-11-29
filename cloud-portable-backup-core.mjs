@@ -1012,3 +1012,94 @@ export async function verifyPortableCloudBackupV2(file){
  if(await sha256(canonicalBackupJson(checked))!==checksum)reject("Integritätsprüfung fehlgeschlagen; Datei verändert oder beschädigt.");
  return checked;
 }
+
+export async function backupV2Available({sb}){
+ if(!sb?.rpc)reject("Keine Cloud-Verbindung.");
+ const reply=await sb.rpc("cwl_backup_v2_available",{});
+ // Older servers do not have this endpoint. No other error is a downgrade.
+ if(reply?.error?.code==="PGRST202")return false;
+ if(reply?.error||typeof reply?.data!=="boolean")reject("Backup-Version konnte nicht sicher geprüft werden.");
+ return reply.data;
+}
+export async function exportWitnessedOwnerCloudSnapshotV2({sb,clanIds}){
+ if(!sb?.auth?.getUser||!sb?.rpc||!Array.isArray(clanIds)||clanIds.length<1||clanIds.length>10||
+  new Set(clanIds).size!==clanIds.length||clanIds.some(id=>!uuidPattern.test(id||"")))reject("Ungültige Clanauswahl.");
+ const who=await sb.auth.getUser(),actor=who.data?.user?.id;
+ if(who.error||!uuidPattern.test(actor||""))reject("Anmeldung erforderlich.");
+ const result=await sb.rpc("cwl_backup_v2_export",{p_clan_ids:clanIds});
+ if(result.error)reject(result.error.message||"Format-2-Export nicht bestätigt.");
+ const {snapshot,server_receipt:receipt}=result.data||{};
+ if(!Array.isArray(snapshot?.clans)||snapshot.clans.length!==clanIds.length||
+   new Set(snapshot.clans.map(c=>c.source_clan_id)).size!==clanIds.length||
+   snapshot.clans.some(c=>!clanIds.includes(c.source_clan_id))||receipt?.owner_user_id!==actor)
+  reject("Format-2-Snapshot gehört nicht zur angeforderten Clanauswahl.");
+ const after=await sb.auth.getUser();
+ if(after.error||after.data?.user?.id!==actor)reject("Benutzersitzung hat sich geändert.");
+ return createPortableCloudBackupV2({snapshot,serverReceipt:receipt});
+}
+async function v2RestoreContext(sb,file,mapping){
+ if(!sb?.rpc||!sb?.auth?.getUser)reject("Keine Cloud-Verbindung.");
+ const verified=await verifyPortableCloudBackupV2(file);
+ const who=await sb.auth.getUser();
+ if(who.error||who.data?.user?.id!==verified.server_receipt.owner_user_id)
+  reject("Der ursprüngliche Besitzer ist erforderlich.");
+ const sources=verified.clans.map(c=>c.source_clan_id);
+ if(sources.length>10)reject("Maximal zehn Clans.");
+ requireKeys(mapping,sources,"Zielzuordnung");
+ const targets=sources.map(id=>mapping[id]);
+ if(Object.keys(mapping).length!==sources.length||targets.some(id=>!uuidPattern.test(id||"")||sources.includes(id))||
+    new Set(targets).size!==targets.length)reject("Jeder Quellclan benötigt einen eindeutigen neuen Ersatzclan.");
+ const snapshot=await exportOwnerCloudSnapshot({sb,clanIds:targets});
+ const revisions=targets.map((id,i)=>{
+  const target=snapshot.clans.find(c=>c.source_clan_id===id);
+  const rev=target?.tables?.cwl_cloud_profiles?.[0]?.revision;
+  if(!target||target.clash_tag!==verified.clans[i].clash_tag||!Number.isSafeInteger(rev)||rev<1)
+   reject("Ersatzclan, Clash-Tag oder Planrevision ungültig.");
+  return rev;
+ });
+ const after=await sb.auth.getUser();
+ if(after.error||after.data?.user?.id!==verified.server_receipt.owner_user_id)reject("Benutzersitzung hat sich geändert.");
+ return {verified,sources,targets,revisions};
+}
+function validateV2RestoreReply(reply,ctx,apply){
+ if(reply?.error)reject(reply.error.message||"Server hat Format-2-Wiederherstellung nicht bestätigt.");
+ const result=reply?.data,rows=apply?result?.results:result?.previews;
+ if(result?.format_version!==2||result?.applied!==apply||!Array.isArray(rows)||rows.length!==ctx.sources.length)
+  reject("Unvollständige Format-2-Serverantwort.");
+ rows.forEach((r,i)=>{
+  if(r?.scope!=="verified-pristine-new-clan-21-datasets"||r.source_clan_id!==ctx.sources[i]||
+   r.target_clan_id!==ctx.targets[i]||r.original_receipt_id!==ctx.verified.server_receipt.id||
+   r.original_digest!==ctx.verified.server_receipt.payload_sha256||r.restored_table_count!==21||
+   r.applied!==apply||r.expected_revision!==ctx.revisions[i]||
+   !Number.isSafeInteger(r.source_rows)||r.source_rows<0||
+   !Number.isSafeInteger(r.source_locked_days)||r.source_locked_days<0||r.source_locked_days>7||
+   (apply?(!uuidPattern.test(r.checkpoint_id||"")||r.applied_revision!==ctx.revisions[i]+1):
+    (!/^[a-f0-9]{64}$/.test(r.target_fingerprint||"")||!Number.isSafeInteger(r.source_archive_rows)||r.source_archive_rows<0)))
+   reject("Format-2-Serverantwort passt nicht zur geprüften Zuordnung.");
+ });
+ if(apply&&new Set(rows.map(r=>r.checkpoint_id)).size!==rows.length)reject("Doppelte Wiederherstellungsbelege.");
+ return result;
+}
+export async function previewWitnessedRestoreV2({sb,file,mapping}){
+ const ctx=await v2RestoreContext(sb,file,mapping);
+ const reply=await sb.rpc("cwl_backup_v2_restore",{
+  p_receipt_id:ctx.verified.server_receipt.id,p_payload:witnessedPayload(ctx.verified),
+  p_targets:ctx.targets,p_revisions:ctx.revisions,p_fingerprints:null,p_apply:false,p_confirmation:null
+ });
+ return validateV2RestoreReply(reply,ctx,false);
+}
+export async function applyWitnessedRestoreV2({sb,file,mapping,expectedRevisions,expectedTargetFingerprints,confirmation}){
+ if(confirmation!=="RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2")reject("Ausdrückliche Format-2-Bestätigung fehlt.");
+ const ctx=await v2RestoreContext(sb,file,mapping);
+ if(!Array.isArray(expectedRevisions)||expectedRevisions.length!==ctx.revisions.length||
+    ctx.revisions.some((r,i)=>r!==expectedRevisions[i])||
+    !Array.isArray(expectedTargetFingerprints)||expectedTargetFingerprints.length!==ctx.targets.length||
+    expectedTargetFingerprints.some(x=>!/^[a-f0-9]{64}$/.test(x||"")))
+  reject("Vollständige aktuelle Format-2-Vorschau erforderlich.");
+ const reply=await sb.rpc("cwl_backup_v2_restore",{
+  p_receipt_id:ctx.verified.server_receipt.id,p_payload:witnessedPayload(ctx.verified),
+  p_targets:ctx.targets,p_revisions:ctx.revisions,p_fingerprints:expectedTargetFingerprints,
+  p_apply:true,p_confirmation:confirmation
+ });
+ return validateV2RestoreReply(reply,ctx,true);
+}
