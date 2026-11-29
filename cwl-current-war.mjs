@@ -186,10 +186,12 @@ export function createCurrentWarOverview({context,refresh}){
   host.hidden=true;content.replaceChildren();host.dataset.warKey="";lastMarkup=null;
   positionForWar(false);
  }
- function update(payload,{priorNormalWar=false}={}){
+ function update(payload,{priorNormalWar=false,archived=false}={}){
   const ctx=context(),war=payload?.currentWar;
   if(!ctx.active||!ctx.clanId||!ctx.hasClanTag||!war||
      !["preparation","inWar","warEnded"].includes(war.state)){reset();return}
+  const verifiedArchive=archived===true&&war.state==="warEnded"&&war.complete===true&&war.source_clash_tag===ctx.clanTag&&war.clan?.tag===ctx.clanTag;
+  if(archived&&!verifiedArchive){reset();return;}
   const summary=summarizeCurrentWar(war);
   if(!summary){reset();return}
   const battle=war.state==="inWar"||war.state==="warEnded";
@@ -198,7 +200,7 @@ export function createCurrentWarOverview({context,refresh}){
   if(title)title.textContent=war.state==="inWar"?"Clankrieg live":
    war.state==="preparation"?"Nächster Clankrieg":"Letzter Clankrieg";
   const status=host.querySelector(".section-title .statusline");
-  if(status)status.textContent=states[war.state]+
+  if(status)status.textContent=(verifiedArchive?"Archiv · ":"")+states[war.state]+
    " · "+(war.state==="preparation"?"Start ":"Ende ")+
    dateText(war.state==="preparation"?war.startTime:war.endTime);
   const warKey=ctx.clanId+"|"+(war.clan?.tag||"")+"|"+
@@ -208,7 +210,7 @@ export function createCurrentWarOverview({context,refresh}){
     .filter(el=>el.open).map(el=>el.dataset.team):[]);
   const focused=sameWar&&content.contains(document.activeElement)?
    document.activeElement.closest(".cw-now-details")?.dataset.team:null;
-  const markup=renderWarDetails(war,{summary});
+  const markup=renderWarDetails(war,{summary,verifiedArchive});
   // Five-minute polling / foreground checks often return the same war.
   // Keep the existing DOM (open teams, focus and scroll) when nothing changed.
   if(sameWar&&lastMarkup===markup){host.hidden=false;return}
