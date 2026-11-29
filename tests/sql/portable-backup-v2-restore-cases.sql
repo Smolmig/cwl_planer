@@ -1,0 +1,116 @@
+-- Synthetic 21-area, two-clan restore; never run in a real database.
+SET request.jwt.claim.sub='33333333-3333-4333-8333-333333333333';
+CREATE TEMP TABLE original_v2 AS SELECT private.cwl_issue_owned_backup_witness_v2(
+ ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'55555555-5555-4555-8555-555555555555'::uuid]) AS witness;
+DO $live_source$
+DECLARE w jsonb; blocked boolean:=false;
+BEGIN
+ SELECT witness INTO w FROM original_v2;
+ BEGIN
+  PERFORM private.cwl_restore_owned_backup_v2((w#>>'{server_receipt,id}')::uuid,w->'snapshot',
+    ARRAY['88888888-8888-4888-8888-888888888888'::uuid,'66666666-6666-4666-8666-666666666666'::uuid],ARRAY[1,1]::bigint[]);
+ EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Original still present but restore accepted'; END IF;
+END;
+$live_source$;
+-- Simulate already lost original clans in the disposable fixture only.
+DO $lost_sources$
+DECLARE t text; ids uuid[]:=ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'55555555-5555-4555-8555-555555555555'::uuid];
+BEGIN
+ FOREACH t IN ARRAY ARRAY['cwl_clan_review_decisions','cwl_clan_donation_observations',
+  'cwl_clan_absence_observations','cwl_clan_member_tenure','cwl_clan_cw_missed_decisions','cwl_missed_owner_decisions',
+  'cwl_profile_snapshots','cwl_change_events','cwl_plan_suggestions','cwl_own_lineup_archives','cwl_group_archives',
+  'cwl_clan_management_rules','cwl_plan_review_state','cwl_stat_attacks','cwl_stat_missed','cwl_stat_wars','cwl_cloud_profiles'] LOOP
+  EXECUTE format('DELETE FROM public.%I WHERE clan_id=ANY($1)',t) USING ids;
+ END LOOP;
+ DELETE FROM public.cwl_clan_memberships WHERE clan_id=ANY(ids);
+ DELETE FROM public.cwl_clans WHERE id=ANY(ids);
+END;
+$lost_sources$;
+CREATE FUNCTION public.fixture_fail_last_feature() RETURNS trigger LANGUAGE plpgsql AS $$
+ BEGIN IF NEW.clan_id='66666666-6666-4666-8666-666666666666' THEN
+  RAISE EXCEPTION 'fixture late failure';
+ END IF; RETURN NEW; END;
+$$;
+CREATE TRIGGER fixture_fail_last_feature BEFORE INSERT ON public.cwl_activity_member_marks
+ FOR EACH ROW EXECUTE FUNCTION public.fixture_fail_last_feature();
+DO $cases$
+DECLARE w jsonb; payload jsonb; rid uuid; pre jsonb; restored jsonb; fingerprints text[];
+ a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='66666666-6666-4666-8666-666666666666';
+ targets uuid[]:=ARRAY[a,b]; blocked boolean;
+BEGIN
+ SELECT witness INTO w FROM original_v2; payload:=w->'snapshot';rid:=(w#>>'{server_receipt,id}')::uuid;
+ pre:=private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
+ IF pre->>'applied'<>'false' OR jsonb_array_length(pre->'previews')<>2
+ OR pre#>>'{previews,0,restored_table_count}'<>'21' OR pre#>>'{previews,1,restored_table_count}'<>'21'
+ OR EXISTS(SELECT 1 FROM private.cwl_portable_v2_restore_checkpoints) THEN
+  RAISE EXCEPTION 'Preview invalid or mutated checkpoints'; END IF;
+ fingerprints:=ARRAY[pre#>>'{previews,0,target_fingerprint}',pre#>>'{previews,1,target_fingerprint}'];
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[],
+  ARRAY[fingerprints[1],repeat('0',64)],true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2');
+ EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Forged target fingerprint accepted'; END IF;
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,jsonb_set(payload,'{clans,0,tables,cwl_goldpass_raffles,0,official,winner,tag}','"#PYQ"'),targets,ARRAY[1,1]::bigint[]);
+ EXCEPTION WHEN invalid_parameter_value THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Tampered draw accepted'; END IF;
+ INSERT INTO public.cwl_activity_member_marks VALUES(b,'#PYQ','#PYY',false,now());
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
+ EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Occupied second target accepted'; END IF;
+ DELETE FROM public.cwl_activity_member_marks WHERE clan_id=b;
+ -- Existing campaign ID anywhere prevents cloning even if the original is gone.
+ INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title) VALUES
+ ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','77777777-7777-4777-8777-777777777777','#P8Y2','collision');
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
+ EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Duplicate campaign ID accepted'; END IF;
+ DELETE FROM public.cwl_activity_campaigns WHERE id='dddddddd-dddd-4ddd-8ddd-dddddddddddd';
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[],
+ fingerprints,true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2');
+ EXCEPTION WHEN raise_exception THEN
+  IF SQLERRM<>'fixture late failure' THEN RAISE; END IF; blocked:=true;
+ END;
+ IF NOT blocked OR EXISTS(SELECT 1 FROM private.cwl_portable_v2_restore_checkpoints)
+ OR EXISTS(SELECT 1 FROM public.cwl_goldpass_raffles WHERE clan_id=ANY(targets))
+ OR EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=ANY(targets))
+ OR EXISTS(SELECT 1 FROM public.cwl_stat_attacks WHERE clan_id=ANY(targets))
+ OR EXISTS(SELECT 1 FROM public.cwl_cloud_profiles WHERE clan_id=ANY(targets) AND revision<>1)
+ THEN RAISE EXCEPTION 'Late failure did not roll back both targets'; END IF;
+ RAISE NOTICE 'PASS: format-2 preflight, tamper, stale fingerprint, occupied target, ID collision and two-clan rollback';
+END;
+$cases$;
+DROP TRIGGER fixture_fail_last_feature ON public.cwl_activity_member_marks;
+DO $apply$
+DECLARE w jsonb; payload jsonb; rid uuid; pre jsonb; result jsonb; fingerprints text[]; blocked boolean;
+ a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='66666666-6666-4666-8666-666666666666'; targets uuid[]:=ARRAY[a,b];
+BEGIN
+ SELECT witness INTO w FROM original_v2; payload:=w->'snapshot';rid:=(w#>>'{server_receipt,id}')::uuid;
+ pre:=private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
+ fingerprints:=ARRAY[pre#>>'{previews,0,target_fingerprint}',pre#>>'{previews,1,target_fingerprint}'];
+ result:=private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[],fingerprints,true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2');
+ IF result->>'applied'<>'true' OR jsonb_array_length(result->'results')<>2
+ OR (SELECT count(*) FROM private.cwl_portable_v2_restore_checkpoints)<>2
+ OR (SELECT official FROM public.cwl_goldpass_raffles WHERE clan_id=a) IS DISTINCT FROM payload#>'{clans,0,tables,cwl_goldpass_raffles,0,official}'
+ OR (SELECT official FROM public.cwl_activity_campaigns WHERE clan_id=a) IS DISTINCT FROM payload#>'{clans,0,tables,cwl_activity_campaigns,0,official}'
+ OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=a AND id='dddddddd-dddd-4ddd-8ddd-dddddddddddd')
+ OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_member_marks WHERE clan_id=a AND discord=false)
+ OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_account_links WHERE clan_id=a AND primary_tag='#PYY')
+ OR NOT EXISTS(SELECT 1 FROM public.cwl_plan_review_state WHERE clan_id=a AND locked)
+ OR (SELECT count(*) FROM public.cwl_stat_attacks WHERE clan_id=a)<>2
+ OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=b AND official IS NULL)
+ THEN RAISE EXCEPTION 'Format-2 restored data differs'; END IF;
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,ARRAY['99999999-9999-4999-8999-999999999999'::uuid,b],ARRAY[1,2]::bigint[]);
+ EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Original backup replay accepted'; END IF;
+ IF has_function_privilege('authenticated','private.cwl_restore_owned_backup_v2(uuid,jsonb,uuid[],bigint[],text[],boolean,text)','EXECUTE')
+ OR has_table_privilege('authenticated','private.cwl_portable_v2_restore_checkpoints','INSERT') THEN
+  RAISE EXCEPTION 'Private restore exposed'; END IF;
+ RAISE NOTICE 'PASS: 21-area two-clan restoration, intact official draws and campaign IDs, replay denied, private grants';
+END;
+$apply$;
