@@ -74,19 +74,21 @@ export function createNormalWarArchiveView({sb,context,enabled=false,root=docume
  const $=id=>root.querySelector("#"+id);
  const list=$("normalWarList"),status=$("normalWarStatus"),more=$("normalWarMore"),filters=$("normalWarFilters");
  const search=$("normalWarSearch"),from=$("normalWarFrom"),to=$("normalWarTo"),result=$("normalWarResult");
- let rows=[],epoch=0,identity="",offset=0,hasMore=false,busy=false,invalid=0;
- const key=()=>{const c=context();return enabled&&c.active&&c.clanId&&validTag(c.clanTag)&&c.role?[c.clanId,c.clanTag,c.userId,c.role].join("|"):""};
- const clear=()=>{rows=[];offset=0;hasMore=false;busy=false;invalid=0;list.replaceChildren();more.hidden=true;};
+ let rows=[],epoch=0,identity="",offset=0,hasMore=false,busy=false,invalid=0,appliedFilters=null;
+ const key=()=>{const c=context();return enabled&&c.active&&c.clanId&&validTag(c.clanTag)&&c.userId&&["owner","editor","viewer"].includes(c.role)?[c.clanId,c.clanTag,c.userId,c.role].join("|"):""};
+ const clear=()=>{rows=[];offset=0;hasMore=false;busy=false;invalid=0;appliedFilters=null;list.replaceChildren();more.hidden=true;};
  function reset(){
   epoch++;identity="";clear();root.hidden=true;status.textContent="";
   filters.reset();
  }
  function render(){
   const visible=rows.filter(row=>matchesArchiveSearch(row,search.value));
-  list.replaceChildren();
+  const existing=new Map([...list.children].map(node=>[node.dataset.warKey,node]));
+  const next=[];
   for(const row of visible){
+   if(existing.has(row.war_key)){next.push(existing.get(row.war_key));continue;}
    const wrapper=document.createElement("div");wrapper.innerHTML=archiveRowMarkup(row);
-   const detail=wrapper.firstElementChild;list.append(detail);
+   const detail=wrapper.firstElementChild;detail.dataset.warKey=row.war_key;next.push(detail);
    detail.addEventListener("toggle",()=>{
     if(!detail.open||detail.dataset.loaded)return;
     if(key()!==identity){reset();return;}
@@ -94,6 +96,10 @@ export function createNormalWarArchiveView({sb,context,enabled=false,root=docume
     detail.dataset.loaded="1";
    });
   }
+  // Keep open details and focus when loading another page or editing search.
+  const keep=new Set(next);
+  for(const node of [...list.children])if(!keep.has(node))node.remove();
+  next.forEach((node,i)=>{if(list.children[i]!==node)list.insertBefore(node,list.children[i]||null)});
   const suffix=hasMore?" · Weitere Kriege verfügbar.":"";
   status.textContent=(visible.length?visible.length+" von "+rows.length+" geladenen Kriegen":rows.length?"Keine Treffer in den geladenen Kriegen.":"Keine vollständigen Kriegsberichte im gewählten Zeitraum.")+suffix+(invalid?" Einige Berichte konnten nicht verifiziert werden.":"");
   more.hidden=!hasMore;more.disabled=busy;
@@ -105,14 +111,16 @@ export function createNormalWarArchiveView({sb,context,enabled=false,root=docume
   const stamp=epoch,ctx=context();root.hidden=false;busy=true;more.disabled=true;
   status.textContent="Kriege werden geladen …";
   try{
-   const range=archiveDateRange(from.value,to.value);
+   if(!append)appliedFilters={range:archiveDateRange(from.value,to.value),result:result.value};
+   const {range,result:appliedResult}=appliedFilters;
    let q=sb.from("cwl_normal_war_details").select("clan_id,source_clash_tag,war_key,started_at,ended_at,report")
     .eq("clan_id",ctx.clanId).eq("source_clash_tag",ctx.clanTag);
    if(range.from)q=q.gte("ended_at",range.from);
    if(range.to)q=q.lt("ended_at",range.to);
-   if(Object.hasOwn(results,result.value))q=q.eq("report->>result",result.value);
+   if(Object.hasOwn(results,appliedResult))q=q.eq("report->>result",appliedResult);
    const {data,error}=await q.order("ended_at",{ascending:false}).order("war_key",{ascending:true}).range(offset,offset+PAGE-1);
-   if(stamp!==epoch||id!==key())return;
+   if(stamp!==epoch)return;
+   if(id!==key()){reset();return;}
    if(error||!Array.isArray(data))throw Error("Kriegsberichte konnten nicht geladen werden. Bitte erneut versuchen.");
    const seen=new Set(rows.map(r=>r.war_key));
    for(const row of data){
@@ -121,7 +129,8 @@ export function createNormalWarArchiveView({sb,context,enabled=false,root=docume
    }
    offset+=data.length;hasMore=data.length===PAGE;busy=false;render();
   }catch(e){
-   if(stamp!==epoch||id!==key())return;
+   if(stamp!==epoch)return;
+   if(id!==key()){reset();return;}
    busy=false;more.disabled=false;status.textContent=e?.message==="Ungültiges Datum."||e?.message?.startsWith("Das Enddatum")?e.message:"Kriegsberichte konnten nicht geladen werden. Bitte erneut versuchen.";
   }
  }
