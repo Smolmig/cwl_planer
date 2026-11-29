@@ -1,0 +1,31 @@
+name: Portable backup v2 full restore SQL
+on:
+  pull_request:
+    paths:
+      - 'scripts/cwl-portable-backup-v2-*.sql'
+      - 'tests/sql/portable-backup-v2-restore-*.sql'
+      - '.github/workflows/portable-backup-v2-restore.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify signed 21-area multi-clan restore and rollback
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/portable-cloud-export-fixture.sql tests/sql/portable-cloud-restore-fixture.sql supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql tests/sql/portable-pristine-clan-restore-fixture.sql tests/sql/portable-backup-v2-restore-setup.sql scripts/cwl-portable-backup-v2-export.sql scripts/cwl-portable-backup-v2-restore.sql tests/sql/portable-backup-v2-restore-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
