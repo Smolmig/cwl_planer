@@ -141,3 +141,34 @@ export function createNormalWarArchiveView({sb,context,enabled=false,root=docume
  function open(){const id=key();if(!id){reset();return;}if(id!==identity)filters.reset();load();}
  return {open,reset};
 }
+
+// Latest completed normal war for the Plan. Never infer an end from a
+// missing currentwar payload, a pending league, or a failed API request.
+export function archivedWarFallbackWindow(lifecycle,payload,clanTag){
+ if(!payload?.ok||payload.pending||!validTag(clanTag)||payload.clanTag!==clanTag)return null;
+ if(payload.currentWar&&payload.currentWar.state!=="notInWar")return null;
+ if(lifecycle?.mode==="idle"&&!payload.active)return {after:null};
+ if(lifecycle?.mode!=="postseason"||lifecycle.snapshot?.clanTag!==clanTag)return null;
+ const rounds=lifecycle.snapshot.rounds;
+ const count=lifecycle.warCount;
+ if(!integer(count,1,7)||!Array.isArray(rounds))return null;
+ const final=rounds.find(r=>r.day===count);
+ if(!final?.available||final.state!=="warEnded")return null;
+ const raw=String(final.endTime||"");
+ const normalized=raw.replace(/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(?:\.\d+)?Z$/,"$1-$2-$3T$4:$5:$6Z");
+ const after=time(normalized);
+ return Number.isFinite(after)?{after:new Date(after).toISOString()}:null;
+}
+export async function loadLatestArchivedNormalWar({sb,context,payload,lifecycle}){
+ const ctx=context(),window=archivedWarFallbackWindow(lifecycle,payload,ctx.clanTag);
+ if(!ctx.active||!ctx.clanId||!ctx.userId||!["owner","editor","viewer"].includes(ctx.role)||!window)return null;
+ let query=sb.from("cwl_normal_war_details").select("clan_id,source_clash_tag,war_key,started_at,ended_at,report")
+  .eq("clan_id",ctx.clanId).eq("source_clash_tag",ctx.clanTag);
+ if(window.after)query=query.gte("started_at",window.after);
+ const {data,error}=await query.order("ended_at",{ascending:false}).order("war_key",{ascending:true}).limit(1);
+ const next=context();
+ if(error||!next.active||ctx.clanId!==next.clanId||ctx.clanTag!==next.clanTag||ctx.userId!==next.userId||ctx.role!==next.role)return null;
+ const row=Array.isArray(data)?data[0]:null;
+ if(!isArchiveReport(row,ctx)||time(row.ended_at)>Date.now()||(window.after&&time(row.started_at)<time(window.after)))return null;
+ return row.report;
+}
