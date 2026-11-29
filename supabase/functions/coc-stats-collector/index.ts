@@ -4,6 +4,7 @@ import {verifyCollectorIdentity} from "./collector-auth.mjs";
 import {probeActivityApi} from "./collector-activity-probe.mjs";
 import {hasCronHeaders,validCronHeaderShape,verifyIndependentCron} from "./collector-cron-auth.mjs";
 import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound} from "./collector-core.mjs";
+import {buildFinalNormalWarReport} from "./collector-normal-war-report.mjs";
 import {rosterEvidence} from "./collector-roster.mjs";
 import {officialNewLeague,buildSeasonRollover} from "./collector-season-rollover.mjs";
 import {automaticEnabled} from "./collector-strategic-config.mjs";
@@ -155,7 +156,18 @@ async function retrieveGames(gameTag,key,deadline,completedLeagueKeys=new Set(),
     const current=await game("/clans/"+encodeURIComponent(gameTag)+"/currentwar",key);
     if(current&&current.type!=="cwl"&&current.type!=="league"){
       const snapshot=buildWarSnapshot(current,gameTag,{warType:"normal"});
-      if(snapshot){snaps.push(snapshot);seen.add(snapshot.war.war_key)}
+      if(snapshot){
+        // Full normal-war report is additional evidence, not a prerequisite
+        // for the existing own-attack statistics. Keep collection resilient.
+        // No persistence until the versioned archive/backup contract is ready.
+        try{
+          const report=buildFinalNormalWarReport(current,gameTag);
+          if(report)snapshot.normalWarReport=report;
+        }catch{
+          // Incomplete two-sided evidence must not invalidate verified own stats.
+        }
+        snaps.push(snapshot);seen.add(snapshot.war.war_key);
+      }
     }
   }catch(e){notes.push(apiDiagnostic(e,"currentwar"))}
   let group;
