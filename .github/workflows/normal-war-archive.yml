@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'scripts/cwl-normal-war-archive.sql'
+      - 'supabase/functions/coc-stats-collector/collector-normal-war-report.mjs'
+      - 'tests/collector-normal-war-report.test.cjs'
       - 'tests/sql/normal-war-archive-*.sql'
       - '.github/workflows/normal-war-archive.yml'
 permissions:
@@ -29,3 +31,5 @@ jobs:
         run: |
           set -euo pipefail
           cat tests/sql/normal-war-archive-setup.sql scripts/cwl-normal-war-archive.sql tests/sql/normal-war-archive-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Verify two-sided report validation
+        run: node --test tests/collector-normal-war-report.test.cjs
