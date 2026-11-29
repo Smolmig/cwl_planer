@@ -49,8 +49,10 @@ test("archive gate, scoped pagination, filters, disclosure and stale clan respon
   const root=d.getElementById("normalWarArchiveSection");
   let view=createNormalWarArchiveView({sb,context:()=>context,enabled:false,root});
   view.open();assert.equal(root.hidden,true);assert.equal(calls.length,0);
-  view=createNormalWarArchiveView({sb,context:()=>context,enabled:true,root});
-  view.open();assert.equal(root.hidden,false);assert.equal(calls.length,1);
+  // The app initializes once. Use a separate DOM node for the enabled instance.
+  const activeRoot=root.cloneNode(true);root.replaceWith(activeRoot);
+  view=createNormalWarArchiveView({sb,context:()=>context,enabled:true,root:activeRoot});
+  view.open();assert.equal(activeRoot.hidden,false);assert.equal(calls.length,1);
   assert.ok(calls[0].some(x=>x.join("|")==="eq|clan_id|"+id));
   assert.ok(calls[0].some(x=>x.join("|")==="eq|source_clash_tag|#PYP"));
   requests.shift()({data:Array.from({length:20},(_,i)=>fixture(i)),error:null});
@@ -66,7 +68,7 @@ test("archive gate, scoped pagination, filters, disclosure and stale clan respon
   d.getElementById("normalWarFilters").dispatchEvent(new dom.window.Event("submit",{cancelable:true}));
   assert.equal(calls.length,3);assert.ok(calls[2].some(x=>x.join("|")==="eq|report->>result|loss"));
   context={...ctx,clanId:"foreign"};requests.shift()({data:[fixture()],error:null});
-  await new Promise(r=>setTimeout(r,10));assert.equal(list.children.length,0);assert.equal(root.hidden,true);
+  await new Promise(r=>setTimeout(r,10));assert.equal(list.children.length,0);assert.equal(activeRoot.hidden,true);
  }finally{global.document=old;dom.window.close()}
 });
 test("archive list and shared details fit both themes and five viewports",{timeout:120000},async()=>{
