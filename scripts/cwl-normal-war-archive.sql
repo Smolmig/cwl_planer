@@ -10,6 +10,7 @@ CREATE TABLE public.cwl_normal_war_details(
  report jsonb NOT NULL CHECK(jsonb_typeof(report)='object' AND octet_length(report::text)<=262144),
  captured_at timestamptz NOT NULL DEFAULT now(),
  PRIMARY KEY(clan_id,source_clash_tag,war_key),
+ UNIQUE(clan_id,source_clash_tag,started_at),
  CHECK((report->>'source_clash_tag'=source_clash_tag
  AND report->>'war_key'=war_key
  AND report->>'state'='warEnded'
@@ -67,6 +68,9 @@ BEGIN
  OR COALESCE(p_report->>'startTime','') !~ '^[0-9]{8}T[0-9]{6}(\.[0-9]+)?Z$'
  OR v_key IS DISTINCT FROM ('normal:'||(p_report->>'startTime')||':'||(p_report#>>'{opponent,tag}'))
  OR v_start IS NULL OR v_end IS NULL OR v_end<=v_start OR v_end>pg_catalog.now()-interval '60 seconds'
+ OR COALESCE(p_report->>'endTime','') !~ '^[0-9]{8}T[0-9]{6}(\.[0-9]+)?Z$'
+ OR pg_catalog.to_char(v_start AT TIME ZONE 'UTC','YYYYMMDD"T"HH24MISS') IS DISTINCT FROM left(p_report->>'startTime',15)
+ OR pg_catalog.to_char(v_end AT TIME ZONE 'UTC','YYYYMMDD"T"HH24MISS') IS DISTINCT FROM left(p_report->>'endTime',15)
  THEN RAISE EXCEPTION 'Invalid final war identity' USING ERRCODE='22023'; END IF;
  FOR v_side IN SELECT p_report->'clan' UNION ALL SELECT p_report->'opponent' LOOP
   IF pg_catalog.jsonb_typeof(v_side->'members') IS DISTINCT FROM 'array'
@@ -81,10 +85,10 @@ BEGIN
  IF NOT FOUND THEN RAISE EXCEPTION 'Archive clan link changed' USING ERRCODE='42501'; END IF;
  INSERT INTO public.cwl_normal_war_details(clan_id,source_clash_tag,war_key,started_at,ended_at,report)
  VALUES(p_clan,v_tag,v_key,v_start,v_end,p_report)
- ON CONFLICT(clan_id,source_clash_tag,war_key) DO NOTHING;
+ ON CONFLICT DO NOTHING;
  IF FOUND THEN RETURN 'inserted'; END IF;
  SELECT report INTO v_existing FROM public.cwl_normal_war_details
- WHERE clan_id=p_clan AND source_clash_tag=v_tag AND war_key=v_key;
+ WHERE clan_id=p_clan AND source_clash_tag=v_tag AND started_at=v_start;
  IF v_existing IS DISTINCT FROM p_report THEN RETURN 'conflict'; END IF;
  RETURN 'unchanged';
 END;
