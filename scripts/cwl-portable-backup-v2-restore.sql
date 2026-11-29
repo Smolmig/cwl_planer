@@ -974,12 +974,7 @@ BEGIN
  OR EXISTS (SELECT 1 FROM pg_catalog.unnest(p_revisions) x WHERE x IS NULL OR x<1) THEN
    RAISE EXCEPTION 'Expected distinct targets and revisions for every source' USING ERRCODE='22023';
  END IF;
- -- Source order must match its signed canonical order; no client-side splicing.
- IF p_payload IS DISTINCT FROM private.cwl_canonical_backup_payload_v2(p_payload) THEN
-   -- Only array ordering may differ from canonical; verify sorted source IDs
-   -- explicitly below, allowing ordinary client row ordering.
-   NULL;
- END IF;
+ -- Source order must match the signed canonical order; row ordering may differ.
  FOR v_i IN 1..v_n LOOP
    IF v_i>1 AND (p_payload#>>ARRAY['clans',(v_i-2)::text,'source_clan_id']) >=
        (p_payload#>>ARRAY['clans',(v_i-1)::text,'source_clan_id']) THEN
@@ -1004,6 +999,8 @@ BEGIN
    FOR v_target IN SELECT x FROM pg_catalog.unnest(p_targets) x ORDER BY x LOOP
      PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(v_target::text,424242));
      PERFORM 1 FROM public.cwl_clans WHERE id=v_target FOR UPDATE;
+     PERFORM 1 FROM public.cwl_clan_memberships WHERE clan_id=v_target AND user_id=v_actor AND role='owner' FOR UPDATE;
+     IF NOT FOUND THEN RAISE EXCEPTION 'Target ownership changed' USING ERRCODE='42501'; END IF;
      PERFORM 1 FROM public.cwl_cloud_profiles WHERE clan_id=v_target FOR UPDATE;
      PERFORM 1 FROM public.cwl_plan_review_state WHERE clan_id=v_target FOR UPDATE;
    END LOOP;
