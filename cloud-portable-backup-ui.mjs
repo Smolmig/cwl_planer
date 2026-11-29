@@ -41,10 +41,10 @@ const TRANSLATIONS=Object.freeze({
   mappingError:"Bitte jedem Clan einen anderen neuen, leeren Clan mit demselben Clash-Tag zuordnen.",
   failed:"Keine Daten geändert. Die Wiederherstellung wurde nicht freigegeben: ",
   v2Unavailable:"Format 2 ist noch nicht zur Wiederherstellung freigegeben.",
-  v2Disclaimer:"Enthält 21 Datenbereiche pro Clan, einschließlich Goldpass, Grind-Verlosungen, Discord-Merkmalen und Mehrfachaccount-Zuordnungen. Passwörter und Zugriffsrechte werden nicht exportiert. Bewahre die Datei sicher auf.",
+  v2Disclaimer:"Enthält 22 Datenbereiche pro Clan, einschließlich Goldpass, Grind-Verlosungen, Discord-Merkmalen, Mehrfachaccount-Zuordnungen und dem normalen CW-Archiv. Passwörter und Zugriffsrechte werden nicht exportiert. Bewahre die Datei sicher auf.",
   v2SourceWarning:"Nur unbenutzte Ersatzclans mit identischem Clash-Tag sind zulässig. Der Originalclan darf nicht mehr bestehen. Lösche keinen aktiven Clan, um eine Wiederherstellung zu erzwingen.",
-  v2ApplyOk:"Wiederherstellung abgeschlossen. Alle 21 Datenbereiche wurden zusammen gespeichert.",
-  v2ConfirmMessage:"Alle 21 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt. Offizielle Ziehungen bleiben unverändert. Aktive Clans werden nicht überschrieben.",
+  v2ApplyOk:"Wiederherstellung abgeschlossen. Alle 22 Datenbereiche wurden zusammen gespeichert.",
+  v2ConfirmMessage:"Alle 22 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt. Offizielle Ziehungen bleiben unverändert. Aktive Clans werden nicht überschrieben.",
   uncertain:"Die Wiederherstellung konnte nicht abschließend bestätigt werden. Prüfe zuerst den aktuellen Clanstand, bevor du erneut versuchst zu importieren.",
   refreshFailed:"Die Wiederherstellung wurde bestätigt. Die aktuelle Ansicht konnte nicht neu geladen werden; lade die App neu.",
   occupiedTarget:"Der Ersatzclan enthält bereits Verlosungen, Mitgliedsmerkmale oder strategische Planungsdaten. Wähle einen wirklich neuen, leeren Clan.",
@@ -89,10 +89,10 @@ const TRANSLATIONS=Object.freeze({
   mappingError:"Assign every source to a different, new, empty clan with the same Clash tag.",
   failed:"No data changed. Restore not authorized: ",
   v2Unavailable:"Format 2 is not yet enabled for restoration.",
-  v2Disclaimer:"Includes 21 data areas per clan, including Goldpass, Grind campaigns, Discord marks and account links. Passwords and access permissions are not exported. Keep the file secure.",
+  v2Disclaimer:"Includes 22 data areas per clan, including Goldpass, Grind campaigns, Discord marks, account links and the normal clan war archive. Passwords and access permissions are not exported. Keep the file secure.",
   v2SourceWarning:"Only unused replacement clans with matching Clash tags are supported. The original clan must no longer exist. Do not delete an active clan to force a restore.",
-  v2ApplyOk:"Restore completed. All 21 data areas were stored atomically.",
-  v2ConfirmMessage:"All 21 data areas per clan are restored in one transaction. Official draws are preserved. Active clans are never overwritten.",
+  v2ApplyOk:"Restore completed. All 22 data areas were stored atomically.",
+  v2ConfirmMessage:"All 22 data areas per clan are restored in one transaction. Official draws are preserved. Active clans are never overwritten.",
   uncertain:"The restore result could not be confirmed. Check the current clan data before attempting another import.",
   refreshFailed:"Restore was confirmed. The current view could not be refreshed; reload the app.",
   occupiedTarget:"The replacement clan already contains raffles, member metadata or strategic planning data. Choose a genuinely new, empty clan.",
@@ -342,7 +342,7 @@ export function createCloudPortableBackupUI({
    stable(identity,stamp);
    const rows=isV2()?result.previews:file.clans.length===1?[result]:result.previews;
    if(!rows||rows.length!==file.clans.length||
-      rows.some(r=>r.restored_table_count!==(isV2()?21:17)||r.applied!==false))
+      rows.some(r=>r.restored_table_count!==(isV2()?22:17)||r.applied!==false))
      throw Error(t().readError);
    previewState={mapping,identity,stamp,rows};
    const detail=$("cloudPortablePreviewResult");

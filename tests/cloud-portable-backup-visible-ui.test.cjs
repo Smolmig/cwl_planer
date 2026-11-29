@@ -272,15 +272,15 @@ test("Staged format-2 UI uses one versioned RPC and typed confirmation; old file
    if(name==="cwl_backup_v2_available")return {data:true,error:null};
    if(name!=="cwl_backup_v2_restore")return oldRPC(name,args);
    calls.push(args);
-   const row={scope:"verified-pristine-new-clan-21-datasets",source_clan_id:SOURCE,target_clan_id:TARGET,
+   const row={scope:"verified-pristine-new-clan-22-datasets",source_clan_id:SOURCE,target_clan_id:TARGET,
     original_receipt_id:RECEIPT,original_digest:server_receipt.payload_sha256,
-    restored_table_count:21,source_rows:1,source_locked_days:0,source_archive_rows:0,
+    restored_table_count:22,source_rows:1,source_locked_days:0,source_archive_rows:0,
     expected_revision:1,applied:args.p_apply,
     ...(args.p_apply?{checkpoint_id:"bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",applied_revision:2}:{target_fingerprint:FINGERPRINT})};
    return {error:null,data:{format_version:2,applied:args.p_apply,[args.p_apply?"results":"previews"]:[row]}};
   };
   const ui=m.createCloudPortableBackupUI(obj);ui.init();
-  assert.match(document.getElementById("cloudPortableDisclaimer").textContent,/21 Datenbereiche/);
+  assert.match(document.getElementById("cloudPortableDisclaimer").textContent,/22 Datenbereiche/);
   await ui.readFile({size:100,name:"v2.json",text:async()=>JSON.stringify(file)});
   const select=document.querySelector("#cloudPortableTargets select");select.value=TARGET;ui.targetChanged(select);
   await ui.preview();assert.equal(ui.inspect().previewReady,true);
@@ -289,7 +289,7 @@ test("Staged format-2 UI uses one versioned RPC and typed confirmation; old file
   await ui.apply();assert.equal(calls.length,2);assert.equal(calls[1].p_apply,true);
   assert.deepEqual(calls[1].p_fingerprints,[FINGERPRINT]);
   assert.equal(calls[1].p_confirmation,"RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2");
-  assert.match(document.getElementById("cloudPortableStatus").textContent,/21 Datenbereiche/);
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/22 Datenbereiche/);
   assert.equal(update.calls.some(c=>c.name==="cwl_restore_witnessed_pristine_clan"),false);
   await ui.readFile({size:100,name:"v1.json",text:async()=>JSON.stringify(f.file)});
   const legacy=document.querySelector("#cloudPortableTargets select");legacy.value=TARGET;ui.targetChanged(legacy);

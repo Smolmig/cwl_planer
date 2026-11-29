@@ -164,6 +164,14 @@ BEGIN
    RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data'
      USING ERRCODE='40001';
  END IF;
+ -- The archive table is installed separately; before it exists there can be
+ -- no archive rows. Once present, it uses the same immediate parent FK.
+ IF pg_catalog.to_regclass('public.cwl_normal_war_details') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM public.cwl_normal_war_details WHERE clan_id=p_target_clan_id) THEN
+     RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data'
+       USING ERRCODE='40001';
+   END IF;
+ END IF;
  -- END FEATURE-EMPTY GUARD #178
  v_before:=public.cwl_export_owned_backup(ARRAY[p_target_clan_id]);
  v_target_digest:=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
@@ -616,6 +624,14 @@ BEGIN
     OR EXISTS (SELECT 1 FROM public.cwl_strategic_recompute_claims WHERE clan_id=p_target_clan_id) THEN
    RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data'
      USING ERRCODE='40001';
+ END IF;
+ -- The archive table is installed separately; before it exists there can be
+ -- no archive rows. Once present, it uses the same immediate parent FK.
+ IF pg_catalog.to_regclass('public.cwl_normal_war_details') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM public.cwl_normal_war_details WHERE clan_id=p_target_clan_id) THEN
+     RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data'
+       USING ERRCODE='40001';
+   END IF;
  END IF;
  -- END FEATURE-EMPTY GUARD #178
  v_before:=public.cwl_export_owned_backup(ARRAY[p_target_clan_id]);

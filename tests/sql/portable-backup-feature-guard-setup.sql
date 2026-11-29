@@ -32,3 +32,5 @@ INSERT INTO public.cwl_clans VALUES
 INSERT INTO public.cwl_clan_memberships SELECT id,owner_user_id,'owner' FROM public.cwl_clans;
 INSERT INTO public.cwl_cloud_profiles SELECT id,1,'{}'::jsonb FROM public.cwl_clans;
 INSERT INTO public.cwl_plan_review_state SELECT id FROM public.cwl_clans;
+
+CREATE TABLE public.cwl_normal_war_details(clan_id uuid REFERENCES public.cwl_clans(id));

@@ -1,4 +1,4 @@
--- Synthetic 21-area, two-clan restore; never run in a real database.
+-- Synthetic 22-area, two-clan restore; never run in a real database.
 SET request.jwt.claim.sub='33333333-3333-4333-8333-333333333333';
 CREATE TEMP TABLE original_v2 AS SELECT private.cwl_issue_owned_backup_witness_v2(
  ARRAY['11111111-1111-4111-8111-111111111111'::uuid,'bbbbbbbb-1111-4111-8111-111111111111'::uuid]) AS witness;
@@ -32,7 +32,7 @@ CREATE FUNCTION public.fixture_fail_last_feature() RETURNS trigger LANGUAGE plpg
   RAISE EXCEPTION 'fixture late failure';
  END IF; RETURN NEW; END;
 $$;
-CREATE TRIGGER fixture_fail_last_feature BEFORE INSERT ON public.cwl_activity_member_marks
+CREATE TRIGGER fixture_fail_last_feature BEFORE INSERT ON public.cwl_normal_war_details
  FOR EACH ROW EXECUTE FUNCTION public.fixture_fail_last_feature();
 DO $cases$
 DECLARE w jsonb; payload jsonb; rid uuid; pre jsonb; restored jsonb; fingerprints text[];
@@ -42,7 +42,7 @@ BEGIN
  SELECT witness INTO w FROM original_v2; payload:=w->'snapshot';rid:=(w#>>'{server_receipt,id}')::uuid;
  pre:=private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
  IF pre->>'applied'<>'false' OR jsonb_array_length(pre->'previews')<>2
- OR pre#>>'{previews,0,restored_table_count}'<>'21' OR pre#>>'{previews,1,restored_table_count}'<>'21'
+ OR pre#>>'{previews,0,restored_table_count}'<>'22' OR pre#>>'{previews,1,restored_table_count}'<>'22'
  OR EXISTS(SELECT 1 FROM private.cwl_portable_v2_restore_checkpoints) THEN
   RAISE EXCEPTION 'Preview invalid or mutated checkpoints'; END IF;
  fingerprints:=ARRAY[pre#>>'{previews,0,target_fingerprint}',pre#>>'{previews,1,target_fingerprint}'];
@@ -61,6 +61,12 @@ BEGIN
  EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
  IF NOT blocked THEN RAISE EXCEPTION 'Occupied second target accepted'; END IF;
  DELETE FROM public.cwl_activity_member_marks WHERE clan_id=b;
+ INSERT INTO public.cwl_normal_war_details VALUES ('cccccccc-1111-4111-8111-111111111111','#PYG','normal:20261120T100000.000Z:#PYQ','2026-11-20T10:00:00Z','2026-11-21T10:00:00Z','{"format_version":1,"war_key":"normal:20261120T100000.000Z:#PYQ","source_clash_tag":"#PYG","state":"warEnded","teamSize":5,"attacksPerMember":2,"startTime":"20261120T100000.000Z","endTime":"20261121T100000.000Z","started_at":"2026-11-20T10:00:00Z","ended_at":"2026-11-21T10:00:00Z","source":"api","complete":true,"result":"draw","clan":{"tag":"#PYG","name":"Own","stars":0,"destructionPercentage":0,"attacks":0,"members":[{"tag":"#P2P","name":"P0","mapPosition":1,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#P2Y","name":"P1","mapPosition":2,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#P2Q","name":"P2","mapPosition":3,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#P2G","name":"P3","mapPosition":4,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#P2R","name":"P4","mapPosition":5,"townHallLevel":18,"attacks":[],"missed":2}]},"opponent":{"tag":"#PYQ","name":"Enemy","stars":0,"destructionPercentage":0,"attacks":0,"members":[{"tag":"#Q2P","name":"Q0","mapPosition":1,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#Q2Y","name":"Q1","mapPosition":2,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#Q2Q","name":"Q2","mapPosition":3,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#Q2G","name":"Q3","mapPosition":4,"townHallLevel":18,"attacks":[],"missed":2},{"tag":"#Q2R","name":"Q4","mapPosition":5,"townHallLevel":18,"attacks":[],"missed":2}]}}'::jsonb,'2026-11-21T10:01:00Z');
+ blocked:=false;
+ BEGIN PERFORM private.cwl_restore_owned_backup_v2(rid,payload,targets,ARRAY[1,1]::bigint[]);
+ EXCEPTION WHEN serialization_failure THEN blocked:=true; END;
+ IF NOT blocked THEN RAISE EXCEPTION 'Archive-only target accepted'; END IF;
+ DELETE FROM public.cwl_normal_war_details WHERE clan_id=b;
  -- Existing campaign ID anywhere prevents cloning even if the original is gone.
  INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title) VALUES
  ('dddddddd-dddd-4ddd-8ddd-dddddddddddd','77777777-7777-4777-8777-777777777777','#P8Y2','collision');
@@ -80,13 +86,14 @@ BEGIN
  IF NOT blocked OR EXISTS(SELECT 1 FROM private.cwl_portable_v2_restore_checkpoints)
  OR EXISTS(SELECT 1 FROM public.cwl_goldpass_raffles WHERE clan_id=ANY(targets))
  OR EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=ANY(targets))
+ OR EXISTS(SELECT 1 FROM public.cwl_normal_war_details WHERE clan_id=ANY(targets))
  OR EXISTS(SELECT 1 FROM public.cwl_stat_attacks WHERE clan_id=ANY(targets))
  OR EXISTS(SELECT 1 FROM public.cwl_cloud_profiles WHERE clan_id=ANY(targets) AND revision<>1)
  THEN RAISE EXCEPTION 'Late failure did not roll back both targets'; END IF;
  RAISE NOTICE 'PASS: format-2 preflight, tamper, stale fingerprint, occupied target, ID collision and two-clan rollback';
 END;
 $cases$;
-DROP TRIGGER fixture_fail_last_feature ON public.cwl_activity_member_marks;
+DROP TRIGGER fixture_fail_last_feature ON public.cwl_normal_war_details;
 DO $apply$
 DECLARE w jsonb; payload jsonb; rid uuid; pre jsonb; result jsonb; fingerprints text[]; blocked boolean;
  a uuid:='88888888-8888-4888-8888-888888888888'; b uuid:='cccccccc-1111-4111-8111-111111111111'; targets uuid[]:=ARRAY[a,b];
@@ -102,6 +109,10 @@ BEGIN
  OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=a AND id='dddddddd-dddd-4ddd-8ddd-dddddddddddd')
  OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_member_marks WHERE clan_id=a AND discord=false)
  OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_account_links WHERE clan_id=a AND primary_tag='#PYY')
+ OR (SELECT to_jsonb(d)-'clan_id' FROM public.cwl_normal_war_details d WHERE clan_id=a)
+     IS DISTINCT FROM (payload#>'{clans,0,tables,cwl_normal_war_details,0}')-'clan_id'
+ OR (SELECT to_jsonb(d)-'clan_id' FROM public.cwl_normal_war_details d WHERE clan_id=b)
+     IS DISTINCT FROM (payload#>'{clans,1,tables,cwl_normal_war_details,0}')-'clan_id'
  OR NOT EXISTS(SELECT 1 FROM public.cwl_plan_review_state WHERE clan_id=a AND locked)
  OR (SELECT count(*) FROM public.cwl_stat_attacks WHERE clan_id=a)<>2
  OR NOT EXISTS(SELECT 1 FROM public.cwl_activity_campaigns WHERE clan_id=b AND official IS NULL)
@@ -113,6 +124,6 @@ BEGIN
  IF has_function_privilege('authenticated','private.cwl_restore_owned_backup_v2(uuid,jsonb,uuid[],bigint[],text[],boolean,text)','EXECUTE')
  OR has_table_privilege('authenticated','private.cwl_portable_v2_restore_checkpoints','INSERT') THEN
   RAISE EXCEPTION 'Private restore exposed'; END IF;
- RAISE NOTICE 'PASS: 21-area two-clan restoration, intact official draws and campaign IDs, replay denied, private grants';
+ RAISE NOTICE 'PASS: 22-area two-clan restoration, intact official draws and campaign IDs, replay denied, private grants';
 END;
 $apply$;

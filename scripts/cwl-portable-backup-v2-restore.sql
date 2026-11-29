@@ -139,7 +139,7 @@ BEGIN
     WHERE clan_id=p_target_clan_id FOR UPDATE;
  END IF;
  -- BEGIN FEATURE-EMPTY GUARD #178
- -- Apply holds FOR UPDATE on the clan parent before this check. The six
+ -- Apply holds FOR UPDATE on the clan parent before this check. The seven
  -- child tables have immediate foreign keys to that parent. At READ
  -- COMMITTED a child insert that committed before the lock is visible;
  -- subsequent inserts cannot acquire their FK key-share lock until commit.
@@ -152,7 +152,8 @@ BEGIN
     OR EXISTS (SELECT 1 FROM public.cwl_activity_member_marks WHERE clan_id=p_target_clan_id)
     OR EXISTS (SELECT 1 FROM public.cwl_activity_account_links WHERE clan_id=p_target_clan_id)
     OR EXISTS (SELECT 1 FROM public.cwl_strategic_assignments WHERE clan_id=p_target_clan_id)
-    OR EXISTS (SELECT 1 FROM public.cwl_strategic_recompute_claims WHERE clan_id=p_target_clan_id) THEN
+    OR EXISTS (SELECT 1 FROM public.cwl_strategic_recompute_claims WHERE clan_id=p_target_clan_id)
+    OR EXISTS (SELECT 1 FROM public.cwl_normal_war_details WHERE clan_id=p_target_clan_id) THEN
    RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data'
      USING ERRCODE='40001';
  END IF;
@@ -169,9 +170,9 @@ BEGIN
  v_target_tables:=v_before->'clans'->0->'tables';
  IF pg_catalog.jsonb_typeof(v_src_tables) IS DISTINCT FROM 'object'
   OR pg_catalog.jsonb_typeof(v_target_tables) IS DISTINCT FROM 'object'
-  OR (SELECT count(*) FROM pg_catalog.jsonb_object_keys(v_src_tables))<>21
-  OR (SELECT count(*) FROM pg_catalog.jsonb_object_keys(v_target_tables))<>21 THEN
-   RAISE EXCEPTION 'Signed snapshot and empty target must each provide all 21 datasets'
+  OR (SELECT count(*) FROM pg_catalog.jsonb_object_keys(v_src_tables))<>22
+  OR (SELECT count(*) FROM pg_catalog.jsonb_object_keys(v_target_tables))<>22 THEN
+   RAISE EXCEPTION 'Signed snapshot and empty target must each provide all 22 datasets'
      USING ERRCODE='22023';
  END IF;
  IF pg_catalog.jsonb_array_length(v_src_tables->'cwl_cloud_profiles') IS DISTINCT FROM 1
@@ -256,14 +257,15 @@ BEGIN
   ('cwl_goldpass_raffles','season,clan_tag,revision,rules,eligibility,organizer_confirmed,official,updated_at,updated_by','r."season",r."clan_tag",r."revision",r."rules",r."eligibility",r."organizer_confirmed",r."official",r."updated_at",r."updated_by"'),
   ('cwl_activity_campaigns','id,clan_tag,title,start_date,end_date,rules,decisions,revision,official,created_at,updated_at','r."id",r."clan_tag",r."title",r."start_date",r."end_date",r."rules",r."decisions",r."revision",r."official",r."created_at",r."updated_at"'),
   ('cwl_activity_member_marks','clan_tag,player_tag,discord,updated_at','r."clan_tag",r."player_tag",r."discord",r."updated_at"'),
-  ('cwl_activity_account_links','clan_tag,player_tag,primary_tag,updated_at','r."clan_tag",r."player_tag",r."primary_tag",r."updated_at"')
+  ('cwl_activity_account_links','clan_tag,player_tag,primary_tag,updated_at','r."clan_tag",r."player_tag",r."primary_tag",r."updated_at"'),
+  ('cwl_normal_war_details','source_clash_tag,war_key,started_at,ended_at,report,captured_at','r."source_clash_tag",r."war_key",r."started_at",r."ended_at",r."report",r."captured_at"')
  ) AS contract(table_name,insert_columns,select_columns)
  LOOP
    v_row:=v_src_tables->v_set.table_name;
    IF pg_catalog.jsonb_typeof(v_row) IS DISTINCT FROM 'array'
      OR pg_catalog.jsonb_array_length(v_row)>100000
      OR pg_catalog.jsonb_typeof(v_target_tables->v_set.table_name) IS DISTINCT FROM 'array' THEN
-     RAISE EXCEPTION 'Corrupt or oversized signed 21-table dataset'
+     RAISE EXCEPTION 'Corrupt or oversized signed 22-table dataset'
        USING ERRCODE='22023';
    END IF;
    IF v_set.table_name NOT IN ('cwl_change_events')
@@ -324,12 +326,12 @@ BEGIN
  WHERE d.day->>'locked'='true';
  IF NOT p_apply THEN
    RETURN pg_catalog.jsonb_build_object(
-    'scope','verified-pristine-new-clan-21-datasets',
+    'scope','verified-pristine-new-clan-22-datasets',
     'source_clan_id',v_src_id,'target_clan_id',p_target_clan_id,
     'original_receipt_id',p_receipt_id,'original_digest',v_proof->>'payload_sha256',
     'target_fingerprint',v_target_digest,
     'expected_revision',v_original_target_revision,
-    'source_rows',v_restored_rows,'restored_table_count',21,
+    'source_rows',v_restored_rows,'restored_table_count',22,
     'source_locked_days',v_locked_count,
     'source_archive_rows',pg_catalog.jsonb_array_length(v_src_tables->'cwl_group_archives')
       +pg_catalog.jsonb_array_length(v_src_tables->'cwl_own_lineup_archives'),
@@ -410,7 +412,8 @@ BEGIN
   ('cwl_goldpass_raffles','season,clan_tag,revision,rules,eligibility,organizer_confirmed,official,updated_at,updated_by','r."season",r."clan_tag",r."revision",r."rules",r."eligibility",r."organizer_confirmed",r."official",r."updated_at",r."updated_by"'),
   ('cwl_activity_campaigns','id,clan_tag,title,start_date,end_date,rules,decisions,revision,official,created_at,updated_at','r."id",r."clan_tag",r."title",r."start_date",r."end_date",r."rules",r."decisions",r."revision",r."official",r."created_at",r."updated_at"'),
   ('cwl_activity_member_marks','clan_tag,player_tag,discord,updated_at','r."clan_tag",r."player_tag",r."discord",r."updated_at"'),
-  ('cwl_activity_account_links','clan_tag,player_tag,primary_tag,updated_at','r."clan_tag",r."player_tag",r."primary_tag",r."updated_at"')
+  ('cwl_activity_account_links','clan_tag,player_tag,primary_tag,updated_at','r."clan_tag",r."player_tag",r."primary_tag",r."updated_at"'),
+  ('cwl_normal_war_details','source_clash_tag,war_key,started_at,ended_at,report,captured_at','r."source_clash_tag",r."war_key",r."started_at",r."ended_at",r."report",r."captured_at"')
  ) AS contract(table_name,insert_columns,select_columns)
  LOOP
    v_insert_sql:=pg_catalog.format(
@@ -418,7 +421,7 @@ BEGIN
      v_set.table_name,v_set.insert_columns,v_set.select_columns,v_set.table_name);
    EXECUTE v_insert_sql USING p_target_clan_id,v_src_tables->v_set.table_name;
  END LOOP;
- -- Canonical 21-table postcondition: for every source business data row,
+ -- Canonical 22-table postcondition: for every source business data row,
  -- target preserves every original field except its tenant UUID and surrogate
  -- generated PK. Source audit/decision creators are NEVER rewritten.
  v_after:=private.cwl_export_owned_backup_v2(ARRAY[p_target_clan_id]);
@@ -460,7 +463,8 @@ BEGIN
   ('cwl_goldpass_raffles','season,clan_tag,revision,rules,eligibility,organizer_confirmed,official,updated_at,updated_by','r."season",r."clan_tag",r."revision",r."rules",r."eligibility",r."organizer_confirmed",r."official",r."updated_at",r."updated_by"'),
   ('cwl_activity_campaigns','id,clan_tag,title,start_date,end_date,rules,decisions,revision,official,created_at,updated_at','r."id",r."clan_tag",r."title",r."start_date",r."end_date",r."rules",r."decisions",r."revision",r."official",r."created_at",r."updated_at"'),
   ('cwl_activity_member_marks','clan_tag,player_tag,discord,updated_at','r."clan_tag",r."player_tag",r."discord",r."updated_at"'),
-  ('cwl_activity_account_links','clan_tag,player_tag,primary_tag,updated_at','r."clan_tag",r."player_tag",r."primary_tag",r."updated_at"')
+  ('cwl_activity_account_links','clan_tag,player_tag,primary_tag,updated_at','r."clan_tag",r."player_tag",r."primary_tag",r."updated_at"'),
+  ('cwl_normal_war_details','source_clash_tag,war_key,started_at,ended_at,report,captured_at','r."source_clash_tag",r."war_key",r."started_at",r."ended_at",r."report",r."captured_at"')
  ) AS contract(table_name,insert_columns,select_columns)
  LOOP
    v_expected:=v_src_tables->v_set.table_name;
@@ -490,18 +494,18 @@ BEGIN
         END IF;
       END LOOP;
    ELSIF v_expected_group IS DISTINCT FROM v_actual_group THEN
-     RAISE EXCEPTION '21-table restored dataset % differs; rollback',v_set.table_name
+     RAISE EXCEPTION '22-table restored dataset % differs; rollback',v_set.table_name
        USING ERRCODE='40001';
    END IF;
  END LOOP;
  RETURN pg_catalog.jsonb_build_object(
-  'scope','verified-pristine-new-clan-21-datasets',
+  'scope','verified-pristine-new-clan-22-datasets',
   'source_clan_id',v_src_id,'target_clan_id',p_target_clan_id,
   'original_receipt_id',p_receipt_id,'checkpoint_id',v_checkpoint,
   'expected_revision',v_original_target_revision,
   'applied_revision',v_new_revision,
   'original_digest',v_proof->>'payload_sha256',
-  'source_rows',v_restored_rows,'restored_table_count',21,
+  'source_rows',v_restored_rows,'restored_table_count',22,
   'source_locked_days',v_locked_count,
   'applied',true,'mutation_permitted',false,
   'public_full_restore_available',false,
@@ -586,7 +590,7 @@ BEGIN
  FOR v_i IN 1..v_n LOOP
    v_preview:=private.cwl_restore_v2_member(p_receipt_id,p_payload,v_i-1,p_targets,p_targets[v_i],
      p_revisions[v_i],p_fingerprints[v_i],true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN');
-   IF v_preview->>'applied' IS DISTINCT FROM 'true' OR v_preview->>'restored_table_count' IS DISTINCT FROM '21' THEN
+   IF v_preview->>'applied' IS DISTINCT FROM 'true' OR v_preview->>'restored_table_count' IS DISTINCT FROM '22' THEN
      RAISE EXCEPTION 'Incomplete format-2 restore' USING ERRCODE='40001';
    END IF;
    v_applied:=v_applied||pg_catalog.jsonb_build_array(v_preview);

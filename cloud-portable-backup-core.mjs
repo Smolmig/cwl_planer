@@ -953,7 +953,8 @@ export const PORTABLE_CLOUD_TABLES_V2=Object.freeze([...PORTABLE_CLOUD_TABLES,
  ["cwl_goldpass_raffles","clan_id season","clan_id season clan_tag revision rules eligibility organizer_confirmed official updated_at updated_by","official"],
  ["cwl_activity_campaigns","id","id clan_id clan_tag title start_date end_date rules decisions revision official created_at updated_at","official"],
  ["cwl_activity_member_marks","clan_id clan_tag player_tag","clan_id clan_tag player_tag discord updated_at","plan"],
- ["cwl_activity_account_links","clan_id clan_tag player_tag","clan_id clan_tag player_tag primary_tag updated_at","plan"]
+ ["cwl_activity_account_links","clan_id clan_tag player_tag","clan_id clan_tag player_tag primary_tag updated_at","plan"],
+ ["cwl_normal_war_details","clan_id source_clash_tag war_key","clan_id source_clash_tag war_key started_at ended_at report captured_at","fact"]
  ].map(([name,key,columns,category])=>Object.freeze({name,key:Object.freeze(key.split(" ")),columns:Object.freeze(columns.split(" ")),category}))
 ]);
 function rejectUnsafeBackupNumbers(value){
@@ -1067,9 +1068,9 @@ function validateV2RestoreReply(reply,ctx,apply){
  if(result?.format_version!==2||result?.applied!==apply||!Array.isArray(rows)||rows.length!==ctx.sources.length)
   reject("Unvollständige Format-2-Serverantwort.");
  rows.forEach((r,i)=>{
-  if(r?.scope!=="verified-pristine-new-clan-21-datasets"||r.source_clan_id!==ctx.sources[i]||
+  if(r?.scope!=="verified-pristine-new-clan-22-datasets"||r.source_clan_id!==ctx.sources[i]||
    r.target_clan_id!==ctx.targets[i]||r.original_receipt_id!==ctx.verified.server_receipt.id||
-   r.original_digest!==ctx.verified.server_receipt.payload_sha256||r.restored_table_count!==21||
+   r.original_digest!==ctx.verified.server_receipt.payload_sha256||r.restored_table_count!==22||
    r.applied!==apply||r.expected_revision!==ctx.revisions[i]||
    !Number.isSafeInteger(r.source_rows)||r.source_rows<0||
    !Number.isSafeInteger(r.source_locked_days)||r.source_locked_days<0||r.source_locked_days>7||

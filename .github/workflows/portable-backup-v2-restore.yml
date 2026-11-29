@@ -25,7 +25,7 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Verify signed 21-area multi-clan restore and rollback
+      - name: Verify signed 22-area multi-clan restore and rollback
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |

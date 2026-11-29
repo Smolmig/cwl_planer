@@ -93,7 +93,7 @@ def late_insert(multi):
 
 def parent_first():
     # Test the actual FK lock relationship used by the apply guard for all
-    # six tables: an insert cannot pass the locked clan parent.
+    # seven tables: an insert cannot pass the locked clan parent.
     holder = session()
     try:
         send(holder, f"BEGIN; SELECT id FROM public.cwl_clans WHERE id='{TARGET}' FOR UPDATE; SELECT 'ready';")
@@ -101,10 +101,10 @@ def parent_first():
         assert holder.stdout.readline().strip() == "ready"
         for table in ("cwl_goldpass_raffles", "cwl_activity_campaigns",
                       "cwl_activity_member_marks", "cwl_activity_account_links",
-                      "cwl_strategic_assignments", "cwl_strategic_recompute_claims"):
+                      "cwl_strategic_assignments", "cwl_strategic_recompute_claims", "cwl_normal_war_details"):
             result = query(f"SET lock_timeout='500ms'; INSERT INTO public.{table} VALUES ('{TARGET}')", check=False)
             assert result.returncode != 0 and "lock timeout" in result.stdout, (table, result.stdout)
-        print("All six immediate child foreign keys respect the restore parent lock")
+        print("All seven immediate child foreign keys respect the restore parent lock")
     finally:
         close(holder)
 

@@ -18,8 +18,8 @@ BEGIN
  witness:=private.cwl_issue_owned_backup_witness_v2(ARRAY[b,a]);
  payload:=witness->'snapshot'; rid:=(witness#>>'{server_receipt,id}')::uuid;
  IF payload->>'format_version'<>'2' OR
- (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,0,tables}'))<>21 OR
- (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,1,tables}'))<>21 OR
+ (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,0,tables}'))<>22 OR
+ (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,1,tables}'))<>22 OR
  payload#>>'{clans,0,source_clan_id}'<>a::text THEN
   RAISE EXCEPTION 'Format-2 dataset selection failed';
  END IF;
@@ -34,7 +34,11 @@ BEGIN
  OR payload#>'{clans,0,tables,cwl_activity_member_marks,0,discord}' IS DISTINCT FROM 'false'::jsonb
  OR payload#>>'{clans,0,tables,cwl_activity_account_links,0,primary_tag}' IS DISTINCT FROM '#PYY'
  THEN RAISE EXCEPTION 'Loss or alteration of feature data'; END IF;
- FOREACH t IN ARRAY ARRAY['cwl_goldpass_raffles','cwl_activity_campaigns','cwl_activity_member_marks','cwl_activity_account_links'] LOOP
+ IF payload#>'{clans,0,tables,cwl_normal_war_details,0,report}' IS DISTINCT FROM
+   (SELECT report FROM public.cwl_normal_war_details WHERE clan_id=a)
+ OR payload#>>'{clans,0,tables,cwl_normal_war_details,0,source_clash_tag}' IS DISTINCT FROM '#PYG'
+ THEN RAISE EXCEPTION 'Historical archive report not preserved'; END IF;
+ FOREACH t IN ARRAY ARRAY['cwl_goldpass_raffles','cwl_activity_campaigns','cwl_activity_member_marks','cwl_activity_account_links','cwl_normal_war_details'] LOOP
   IF payload#>ARRAY['clans','1','tables',t] IS DISTINCT FROM '[]'::jsonb THEN
     RAISE EXCEPTION 'Foreign dataset leaked: %',t;
   END IF;
@@ -84,6 +88,6 @@ BEGIN
  OR has_table_privilege('authenticated','private.cwl_portable_backup_v2_witnesses','SELECT')
  OR has_table_privilege('service_role','private.cwl_portable_backup_v2_witnesses','UPDATE')
  THEN RAISE EXCEPTION 'Private candidate is exposed'; END IF;
- RAISE NOTICE 'Format-2 21-area witness, original v1 export, feature values, tamper checks, isolation and grants passed';
+ RAISE NOTICE 'Format-2 22-area witness, original v1 export, feature values, tamper checks, isolation and grants passed';
 END;
 $test$;

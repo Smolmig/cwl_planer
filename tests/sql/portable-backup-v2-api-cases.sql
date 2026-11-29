@@ -103,8 +103,8 @@ BEGIN
  result:=public.cwl_backup_v2_restore((w#>>'{server_receipt,id}')::uuid,w->'snapshot',
   ARRAY['99999999-9999-4999-8999-999999999999'::uuid],ARRAY[1]::bigint[],
   ARRAY[p#>>'{previews,0,target_fingerprint}'],true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2');
- IF result->>'applied' IS DISTINCT FROM 'true' OR result#>>'{results,0,restored_table_count}' IS DISTINCT FROM '21'
- THEN RAISE EXCEPTION 'Authenticated API did not restore all 21 areas'; END IF;
+ IF result->>'applied' IS DISTINCT FROM 'true' OR result#>>'{results,0,restored_table_count}' IS DISTINCT FROM '22'
+ THEN RAISE EXCEPTION 'Authenticated API did not restore all 22 areas'; END IF;
 END;
 $apply$;
 RESET ROLE;
