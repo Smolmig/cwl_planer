@@ -92,9 +92,10 @@ $fn$;
 REVOKE ALL ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION private.cwl_capture_normal_war(uuid,jsonb) TO service_role;
 CREATE FUNCTION public.cwl_capture_normal_war(p_clan uuid,p_report jsonb)
- RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path='' AS $fn$
- SELECT private.cwl_capture_normal_war(p_clan,p_report)
-$fn$;
+ RETURNS text LANGUAGE sql SECURITY INVOKER SET search_path=''
+ BEGIN ATOMIC
+  SELECT private.cwl_capture_normal_war(p_clan,p_report);
+ END;
 REVOKE ALL ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.cwl_capture_normal_war(uuid,jsonb) TO service_role;
 COMMIT;
