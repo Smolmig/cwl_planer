@@ -283,12 +283,13 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
       await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.scrollTo(0,0)},theme);
       const full=await page.evaluate(()=>{
        const cards=[...document.querySelectorAll("#memberList>.member")],r=cards[0].getBoundingClientRect();
-       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
+       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,nameClipped:cards.filter(c=>c.getBoundingClientRect().top<innerHeight&&c.getBoundingClientRect().bottom>0).some(c=>{const n=c.querySelector(".member-name-label");return n&&n.clientWidth>0&&(n.scrollWidth>n.clientWidth+2||getComputedStyle(n).textOverflow==="ellipsis")}),sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
       });
       assert.equal(full.count,55);
       assert.match(full.countText,/55 von 55 im Plan · inkl\. Ausgetretene/);
       assert.ok(full.scroll<=width+2,"full roster page overflow "+theme+" "+width+" "+JSON.stringify(full));
       assert.equal(full.overflow,false,"full roster card overflow "+theme+" "+width);
+      assert.equal(full.nameClipped,false,"visible player name truncated "+theme+" "+width);
       if(width===390)assert.ok(full.firstHeight<=280,"mobile card density "+JSON.stringify(full));
       if(width===3440)assert.ok(full.sortWidth<=400&&full.filterWidth<2000,"oversized desktop controls "+JSON.stringify(full));
       if(process.env.CWL_UX_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"members-full-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});

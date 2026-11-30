@@ -4117,6 +4117,44 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-members .member-snapshot-actions{gap:4px}
 }
 
+
+/* Full player names remain readable, including names with no spaces. */
+#view-members .member-top .name-wrap .member-name-label{
+ white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+ overflow-wrap:anywhere;max-width:100%;min-width:0;flex:0 1 auto
+}
+#view-members .member-top .name-wrap{flex-wrap:wrap}
+@media(max-width:699px){
+ #view-members .member-top .name-wrap{flex:1 1 100%;max-width:100%;flex-wrap:nowrap}
+ #view-members .member-top .name-wrap .member-name-label{flex:1 1 0;max-width:none}
+}
+/* CWL day navigation: presentation only; no change to war status or assignments. */
+#view-plan .mobile-day-tab{min-height:44px!important;touch-action:manipulation}
+#view-plan .mobile-day-tab:focus-visible,#view-plan .mobile-lineup-toggle:focus-visible,
+#view-plan .day-actions .btn:focus-visible{outline:2px solid var(--primary)!important;outline-offset:2px}
+#view-plan .day-head{align-items:center;flex-wrap:wrap;gap:8px}
+#view-plan .day-head>div:first-child{flex:1 1 140px;min-width:0}
+#view-plan .day-head .statusline{overflow-wrap:anywhere}
+#view-plan .day-head .why-day-btn{flex:0 0 auto;min-width:44px;min-height:44px}
+#view-plan .day-actions .statusline{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+#view-plan .day-actions .btn{min-height:44px;max-width:100%;white-space:normal}
+#view-plan .day-card .lineup .player-chip{min-width:0;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+#view-plan .day-card .mobile-lineup-toggle{min-height:44px!important}
+#view-plan #strategicPublishedStatus:not([hidden]){padding:9px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+@media(min-width:1000px){
+ main.content:has(>#view-plan.active){width:100%;max-width:2100px}
+ #view-plan .day-card .lineup{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+}
+@media(max-width:699px){
+ #view-plan .mobile-day-tabs{gap:3px}
+ #view-plan .mobile-day-tab{flex-direction:column;gap:1px;padding:3px 1px}
+ #view-plan .mobile-day-tab .day-no{font-size:11px}
+ #view-plan .mobile-day-tab .day-state{font-size:11px}
+ #view-plan .day-card.mobile-lineup-expanded .lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #view-plan .day-head .statusline{font-size:12px}
+ #view-plan .day-actions{gap:7px}
+}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
@@ -5600,7 +5638,7 @@ function renderMobileDays(){
   }
   root.innerHTML=Array.from({length:days},(_,d)=>{
     const played=!!state.locks[d]?.locked,fixedFromApi=!!lastPlan.dayPlans[d]?.locked&&!played,active=d===mobileSelectedDay,status=played?"✓":fixedFromApi?"🔒":d===playedPrefixLength()?"●":"·",stateName=played?"Gespielt":fixedFromApi?"Aufstellung fix":d===playedPrefixLength()?"Nächster":"Geplant";
-    return `<button type="button" class="mobile-day-tab${active?" active":""}${played?" played":""}" data-day="${d}" aria-label="Tag ${d+1}${played?", gespielt":""}" aria-pressed="${active}"><span class="day-no">Tag <strong>${d+1}</strong></span><span class="day-state"><span class="day-short-status">${status}</span><span class="day-long-status">${stateName}</span></span></button>`;
+    return `<button type="button" class="mobile-day-tab${active?" active":""}${played?" played":""}" data-day="${d}" aria-label="Tag ${d+1}, ${stateName}" aria-pressed="${active}"><span class="day-no">Tag <strong>${d+1}</strong></span><span class="day-state"><span class="day-short-status">${status}</span><span class="day-long-status">${stateName}</span></span></button>`;
   }).join("");
   root.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{
     const day=Number(btn.dataset.day);
