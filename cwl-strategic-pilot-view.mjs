@@ -32,6 +32,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  subtitle.classList.add("strategic-roster-intro");
  const stepbar=el("div");stepbar.className="strategic-roster-stepbar";stepbar.hidden=true;stepbar.setAttribute("role","group");stepbar.setAttribute("aria-label","Kaderplanung Schritte");
  const stepButtons=new Map();
+ const back=el("button","←");back.type="button";back.setAttribute("data-roster-back","");back.setAttribute("aria-label","Zur Mitgliederliste");back.title="Zur Mitgliederliste";stepbar.append(back);
  for(const [key,text] of [["config","1 · Konfiguration"],["participation","2 · Teilnahme"],["result","3 · Ergebnis"]]){const b=el("button",text);b.type="button";b.dataset.rosterStep=key;b.setAttribute("aria-pressed",String(key==="config"));stepbar.append(b);stepButtons.set(key,b)}
  const participationPane=el("section");participationPane.className="strategic-roster-participation-pane";participationPane.hidden=true;participationPane.append(el("h3","Teilnahme erfassen"));
  const countPreview=el("p");countPreview.className="strategic-participation-count";countPreview.hidden=true;controls.insertBefore(countPreview,button);
@@ -87,6 +88,11 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  const setWorkspace=open=>{if(root.hidden||root.closest(".view")?.id!=="view-members"||getContext()?.phase!=="roster")return;root.open=open;syncMemberWorkspace()};
  doc.getElementById("membersOverviewTab")?.addEventListener("click",()=>setWorkspace(false));
  doc.getElementById("membersRosterTab")?.addEventListener("click",()=>setWorkspace(true));
+ back.addEventListener("click",()=>{
+  setWorkspace(false);
+  const tab=doc.getElementById("membersOverviewTab");
+  tab?.focus({preventScroll:true});tab?.scrollIntoView?.({block:"start",behavior:"auto"});
+ });
  function summarize(){
   let yes=0,no=0;for(const a of answers.values()){if(a==="yes")yes++;else if(a==="no")no++}
   counts.textContent=yes+" zugesagt · "+no+" abgesagt · "+(candidates.length-yes-no)+" offen";countPreview.textContent=counts.textContent;

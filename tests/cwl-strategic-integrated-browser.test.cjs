@@ -87,7 +87,8 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
   assert.equal(await page.locator("#strategicPilotCalculate").count(),1);
   assert.match(await entry.locator(":scope > summary").textContent(),/Kaderempfehlungen/);
   const overview=page.locator("#membersOverviewPanel");
-  await page.evaluate(()=>{document.querySelectorAll(".view").forEach(n=>n.classList.toggle("active",n.id==="view-members"))});
+  await page.locator('.navbtn[data-view="members"]').click();
+  assert.equal(await page.locator('.navbtn[data-view="members"]').evaluate(n=>n.classList.contains("active")),true);
   assert.equal(await overview.isVisible(),true);
   const listTab=page.locator("#membersOverviewTab"),rosterTab=page.locator("#membersRosterTab");
   await rosterTab.click();await overview.waitFor({state:"hidden"});assert.equal(await rosterTab.getAttribute("aria-pressed"),"true");
@@ -117,6 +118,13 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
    }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"roster workflow overflow "+width);
    if(dir)await page.screenshot({path:path.join(dir,"roster-step-result-"+width+".png")});
+   if(width===390){
+    await entry.locator("[data-roster-back]").click();await overview.waitFor({state:"visible"});
+    assert.equal(await listTab.getAttribute("aria-pressed"),"true");
+    assert.equal(await listTab.evaluate(n=>document.activeElement===n),true);
+    await rosterTab.click();await overview.waitFor({state:"hidden"});
+    assert.equal(await steps.filter({hasText:"Ergebnis"}).getAttribute("aria-pressed"),"true","return to the roster does not discard the preview");
+   }
   }
   await page.evaluate(()=>{window.__pilotContext=null;window.__pilot.sync()});await overview.waitFor({state:"visible"});
   assert.deepEqual(errors,[]);

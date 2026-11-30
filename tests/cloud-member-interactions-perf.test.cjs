@@ -273,7 +273,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
     assert.match(result.formText,/UF 2/);assert.match(result.formText,/Ältere Daten/);
     assert.equal(result.coverageVisible,true,"partial-source warning must be visible at "+width);
     assert.ok(result.rowYs.every((y,i,a)=>i===0||y>a[i-1]),"one player per aligned row");
-    if(width<=430){assert.ok(result.sortWidth>=width-60,"sort label needs sufficient width");assert.equal(result.columns,3);}
+    if(width<=430){assert.ok(result.sortWidth>=width-95,"sort label needs sufficient width beside compact multi-select");assert.equal(result.columns,3);}
     if(width===3440){assert.ok(result.contentWidth>=1500&&result.contentWidth<=1900,"bounded comparison workspace: "+JSON.stringify(result));assert.ok(result.listWidth>=1400,"desktop roster has enough space");assert.equal(result.columns,5);}
     if(process.env.CWL_UX_SCREENSHOTS){
      const target=process.env.CWL_UX_SCREENSHOTS;fs.mkdirSync(target,{recursive:true});
@@ -285,14 +285,18 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
       await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.scrollTo(0,0)},theme);
       const full=await page.evaluate(()=>{
        const cards=[...document.querySelectorAll("#memberList>.member")],r=cards[0].getBoundingClientRect();
-       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,nameClipped:cards.filter(c=>c.getBoundingClientRect().top<innerHeight&&c.getBoundingClientRect().bottom>0).some(c=>{const n=c.querySelector(".member-name-label");return n&&n.clientWidth>0&&(n.scrollWidth>n.clientWidth+2||getComputedStyle(n).textOverflow==="ellipsis")}),sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
+       const toolbar=document.querySelector(".members-toolbar").getBoundingClientRect();
+       const nav=document.querySelector(".bottomnav")?.getBoundingClientRect();
+       const limit=nav&&nav.top>0?nav.top:innerHeight;
+       const visibleRows=cards.filter(c=>{const b=c.getBoundingClientRect();return b.top>=0&&b.bottom<=limit}).length;
+       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,toolbarHeight:toolbar.height,visibleRows,nameClipped:cards.filter(c=>c.getBoundingClientRect().top<innerHeight&&c.getBoundingClientRect().bottom>0).some(c=>{const n=c.querySelector(".member-name-label");return n&&n.clientWidth>0&&(n.scrollWidth>n.clientWidth+2||getComputedStyle(n).textOverflow==="ellipsis")}),sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
       });
       assert.equal(full.count,55);
       assert.match(full.countText,/55 von 55 im Plan · inkl\. Ausgetretene/);
       assert.ok(full.scroll<=width+2,"full roster page overflow "+theme+" "+width+" "+JSON.stringify(full));
       assert.equal(full.overflow,false,"full roster card overflow "+theme+" "+width);
       assert.equal(full.nameClipped,false,"visible player name truncated "+theme+" "+width);
-      if(width===390)assert.ok(full.firstHeight<=150,"mobile compact row density "+JSON.stringify(full));
+      if(width===390){assert.ok(full.firstHeight<=115,"mobile compact row density "+JSON.stringify(full));assert.ok(full.toolbarHeight<=155,"toolbar must not dominate the viewport "+JSON.stringify(full));assert.ok(full.visibleRows>=4,"at least four complete player rows initially visible "+JSON.stringify(full));}
       if(width===3440){assert.ok(full.sortWidth<=400&&full.filterWidth<1000,"oversized desktop controls "+JSON.stringify(full));assert.ok(full.firstHeight<=120,"desktop row density "+JSON.stringify(full));}
       if(process.env.CWL_UX_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"members-full-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});
      }
