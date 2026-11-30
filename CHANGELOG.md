@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.42.0] - 2026-11-30
+
+- Responsive Mitgliederliste bis Ultrawide, kompakte Sortierung und Suche, vollständige Spielernamen und Kennzahlen; Kaderempfehlungen als separate Ansicht.
+- CWL-Tagesnavigation mit größeren Touchzielen, zweispaltigen mobilen Aufstellungen, Fokus-Erhalt bei Aktualisierung und semantischen Statusfarben.
+- Browser-Abnahme mit 55 Testmitgliedern, sieben Kriegstagen und 30 Spielern je Aufstellung, 320 bis 3440 CSS-px. Keine Änderung der Planungslogik, Berechtigungen, Datenbank oder Offline-PWA.
+
 ## [1.41.0] - 2026-11-28
 
 - Kompaktes Zahnrad, gruppiertes Mehr-Menü, Installationshilfe und Update-Verlauf am passenden Ort; verbesserte Rücknavigation.

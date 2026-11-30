@@ -86,6 +86,13 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
   assert.equal(await entry.evaluate(n=>n.closest(".view")?.id),"view-members");
   assert.equal(await page.locator("#strategicPilotCalculate").count(),1);
   assert.match(await entry.locator(":scope > summary").textContent(),/Kaderempfehlungen/);
+  const overview=page.locator("#membersOverviewPanel");
+  await page.evaluate(()=>{document.querySelectorAll(".view").forEach(n=>n.classList.toggle("active",n.id==="view-members"))});
+  assert.equal(await overview.isVisible(),true);
+  await entry.locator(":scope > summary").click();await overview.waitFor({state:"hidden"});
+  await entry.locator(":scope > summary").click();await overview.waitFor({state:"visible"});
+  await entry.locator(":scope > summary").click();await overview.waitFor({state:"hidden"});
+  await page.evaluate(()=>{window.__pilotContext=null;window.__pilot.sync()});await overview.waitFor({state:"visible"});
   assert.deepEqual(errors,[]);
   // External assets may be blocked by this synthetic shell; no real backend.
   assert.ok(remote.every(url=>!url.includes("supabase.co")));

@@ -226,10 +226,20 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
  for(const node of document.querySelectorAll(".view"))node.classList.toggle("active",node.id==="view-members");
  document.getElementById("view-members").classList.add("active");
  renderMembers();
+ window.__fullRoster=()=>{
+  const base=state.members.slice();
+  const chars="0289PYLQGRJCUV";
+  for(let i=4;i<55;i++){
+   const sample=base[i%4],tag="#Q"+chars[Math.floor(i/14)]+chars[i%14]+"2";
+   models[tag]=models[sample.playerTag];
+   state.members.push({...sample,id:"id"+i,playerTag:tag,name:i%7===0?"Sehr langer Spielername "+i:"Testspieler "+i,participating:i<50&&i%8!==0,fixed:i%9===0,cocOrder:i,cocSyncState:i>=50?"former":"active"});
+  }
+  renderMembers();
+ };
  `;
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
-  for(const width of [320,390,430,1366,1440]){
+  for(const width of [320,390,430,768,1366,1440,1920,2560,3440]){
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.route("https://assets.clashk.ing/**",route=>route.abort());
@@ -248,7 +258,10 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
      const coverage=document.getElementById("memberFormCoverage");
      const brief=cards[0].querySelector(".member-brief"),snapshot=cards[0].querySelector(".member-snapshot");
      const sortWidth=select.getBoundingClientRect().width;
-     return {cw,cwValue,cwl,cwlValue,combined,combinedValue,overflow,coverageVisible:coverage.getBoundingClientRect().height>0,briefWidth:brief.getBoundingClientRect().width,snapshotWidth:snapshot.getBoundingClientRect().width,sortWidth,shared:window.__getRenderAllCalls(),formText:document.getElementById("memberList").textContent};
+     const listWidth=document.getElementById("memberList").getBoundingClientRect().width;
+     const contentWidth=document.querySelector("main.content").getBoundingClientRect().width;
+     const columns=getComputedStyle(document.getElementById("memberList")).gridTemplateColumns.split(/\s+/).length;
+     return {cw,cwValue,cwl,cwlValue,combined,combinedValue,overflow,coverageVisible:coverage.getBoundingClientRect().height>0,briefWidth:brief.getBoundingClientRect().width,snapshotWidth:snapshot.getBoundingClientRect().width,sortWidth,listWidth,contentWidth,columns,shared:window.__getRenderAllCalls(),formText:document.getElementById("memberList").textContent};
     });
     assert.deepEqual(result.cw,["id0","id1","id2","id3"]);
     assert.match(result.cwValue,/CW-Form 84\/100/);
@@ -258,10 +271,29 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
     assert.equal(result.shared,0);assert.equal(result.overflow,false,"member card overflow at "+width);
     assert.match(result.formText,/UF 2/);assert.match(result.formText,/Ältere Daten/);
     assert.equal(result.coverageVisible,true,"partial-source warning must be visible at "+width);
-    if(width<=430){assert.ok(result.briefWidth>=result.snapshotWidth-2,"form must use the full snapshot width");assert.ok(result.sortWidth>=width-60,"sort label needs sufficient width");}
+    if(width<=430){assert.ok(result.briefWidth>=result.snapshotWidth-2,"form must use the full snapshot width");assert.ok(result.sortWidth>=width-60,"sort label needs sufficient width");assert.equal(result.columns,1);}
+    if(width===3440){assert.ok(result.contentWidth>=2500,"ultrawide content still capped: "+JSON.stringify(result));assert.ok(result.listWidth>=2400,"ultrawide member grid still capped");assert.ok(result.columns>=5,"ultrawide should fit at least five card columns");}
     if(process.env.CWL_UX_SCREENSHOTS){
      const target=process.env.CWL_UX_SCREENSHOTS;fs.mkdirSync(target,{recursive:true});
      await page.locator("#view-members").screenshot({path:path.join(target,"members-"+width+".png"),animations:"disabled",timeout:10000});
+    }
+    if([320,390,1366,3440].includes(width)){
+     await page.evaluate(()=>window.__fullRoster());
+     for(const theme of ["arena","light"]){
+      await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.scrollTo(0,0)},theme);
+      const full=await page.evaluate(()=>{
+       const cards=[...document.querySelectorAll("#memberList>.member")],r=cards[0].getBoundingClientRect();
+       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,nameClipped:cards.filter(c=>c.getBoundingClientRect().top<innerHeight&&c.getBoundingClientRect().bottom>0).some(c=>{const n=c.querySelector(".member-name-label");return n&&n.clientWidth>0&&(n.scrollWidth>n.clientWidth+2||getComputedStyle(n).textOverflow==="ellipsis")}),sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
+      });
+      assert.equal(full.count,55);
+      assert.match(full.countText,/55 von 55 im Plan · inkl\. Ausgetretene/);
+      assert.ok(full.scroll<=width+2,"full roster page overflow "+theme+" "+width+" "+JSON.stringify(full));
+      assert.equal(full.overflow,false,"full roster card overflow "+theme+" "+width);
+      assert.equal(full.nameClipped,false,"visible player name truncated "+theme+" "+width);
+      if(width===390)assert.ok(full.firstHeight<=280,"mobile card density "+JSON.stringify(full));
+      if(width===3440)assert.ok(full.sortWidth<=400&&full.filterWidth<2000,"oversized desktop controls "+JSON.stringify(full));
+      if(process.env.CWL_UX_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"members-full-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});
+     }
     }
    }finally{await page.close()}
   }

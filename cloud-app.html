@@ -4015,6 +4015,167 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #cloudAccountAuditSection .cloud-audit-scope[open]>summary::before{transform:rotate(90deg)}
 #cloudAudit .cloud-audit-item>summary strong{line-height:1.4}
 @media(max-width:360px){html[data-theme] #view-more .more-tile{gap:8px;padding-inline:2px}html[data-theme] #view-more .more-tile-symbol{width:29px}}
+
+/* December CWL: responsive member workspace, no planning or permission changes. */
+#view-members>.card{min-width:0}
+/* The old 1500px content cap defeated the responsive grid on ultrawide. */
+@media(min-width:1000px){main.content:has(>#view-members.active){width:100%;max-width:3200px}}
+#view-members #membersOverviewPanel[hidden]{display:none!important}
+#view-members .strategic-pilot[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
+#view-members .cloud-member-tools{margin:8px 0 12px}
+#view-members #cloudMembersSyncBtn,#view-members #guestImportMembersBtn{width:auto!important;max-width:100%;min-height:44px!important;padding-inline:16px}
+#view-members #cloudAutoRosterInfo:not([hidden]){min-width:0;flex:1 1 270px}
+#view-members #cloudMembersTools:not([hidden]),#view-members #guestMembersTools:not([hidden]){display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}
+#view-members #cloudRosterBox:not([hidden]){flex:1 1 100%;min-width:0}
+#view-members .cloud-minor{flex:1 1 100%;margin:0}
+#view-members .list-management{margin:8px 0 4px;padding:8px 10px;display:flex;align-items:center;flex-wrap:wrap;gap:8px 16px}
+#view-members .list-management-head{flex:1 1 180px;min-width:0}
+#view-members .list-management-actions{display:flex!important;flex:1 1 260px;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:8px}
+#view-members .list-management-actions select{flex:1 1 200px;min-width:0;max-width:100%}
+#view-members #memberFormCoverage{flex:1 1 100%;margin:0}
+#view-members .member-filters{margin:6px 0 10px;display:grid!important;grid-template-columns:minmax(0,1fr) minmax(100px,160px) auto;align-items:center;gap:8px}
+#view-members #memberSearch,#view-members #memberFilter{width:100%;min-width:0;max-width:100%;font-size:16px}
+#view-members #memberVisibleCount{white-space:normal;text-align:right;font-size:12px}
+#view-members #memberList{display:grid!important;grid-template-columns:repeat(auto-fill,minmax(min(100%,390px),1fr))!important;gap:10px!important;align-items:start}
+#view-members #memberList>.member{min-width:0;padding:10px!important;margin:0!important;contain-intrinsic-size:auto 155px}
+#view-members #memberList>.empty{grid-column:1/-1}
+#view-members .member-top .name-wrap{min-width:0!important;flex:1 1 125px}
+#view-members .member-top .member-name-label{overflow-wrap:anywhere;white-space:normal}
+#view-members .member-top .member-part,#view-members .member-top .member-fixed{min-height:40px!important}
+#view-members .member-snapshot{display:grid!important;grid-template-columns:minmax(0,1fr);gap:6px!important;margin-top:6px!important;padding:0!important}
+#view-members .member-brief{white-space:normal!important;overflow:visible!important;min-width:0}
+#view-members .member-snapshot-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;gap:5px;margin-left:0;justify-self:end}
+#view-members .member-snapshot-actions .member-status-chip{display:none!important}
+#view-members .member-form-main strong{font-size:16px;font-weight:750;color:var(--text)}
+#view-members .member-form-main small,#view-members .member-form-sub{font-size:12px}
+#view-members .member-form-compare{display:none}
+#view-members .member-expanded .member-form-compare{display:block}
+#view-members .member-th-icon{width:24px;height:24px;object-fit:contain}
+#view-members .member-sort-highlight{display:block;font-size:14px;font-weight:750;color:var(--text);margin:2px 0}
+#view-members .member-sort-highlight+.member-form-summary .member-form-main strong{font-size:12px;color:var(--muted)}
+#view-members .member-edit-toggle{min-height:44px!important}
+#view-members .member-details .member-tools .badge{display:none}
+#view-members .strategic-pilot:not([hidden]){border:1px solid var(--line)!important;border-radius:12px;padding:0 12px!important;margin:8px 0 12px!important}
+#view-members .strategic-pilot>summary{cursor:pointer;color:var(--primary)}
+#view-members .strategic-roster-controls{max-width:none!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px!important;align-items:center}
+#view-members .strategic-roster-controls>.statusline,#view-members .strategic-roster-controls>.strategic-roster-fields{grid-column:1/-1}
+#view-members .strategic-roster-fields{grid-template-columns:repeat(2,minmax(0,1fr));align-items:center;gap:8px!important}
+#view-members .strategic-roster-fields>details{grid-column:1/-1}
+#view-members .strategic-participation-answers{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,250px),1fr));gap:0 16px}
+#view-members .strategic-roster-comparison{max-width:1050px;margin:8px 0}
+#view-members .strategic-roster-comparison th,#view-members .strategic-roster-comparison td{vertical-align:middle}
+#view-members .strategic-roster-comparison th:not(:first-child){text-align:center!important}
+#view-members .strategic-roster-jump{display:inline-flex!important;min-height:44px!important;margin:2px 0!important;align-items:center;padding:4px 8px!important}
+@media(max-width:699px){
+ #view-members #memberList{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
+ #view-members .member-filters{grid-template-columns:minmax(0,1fr) minmax(90px,130px)}
+ #view-members #memberVisibleCount{grid-column:1/-1;text-align:left}
+ #view-members .list-management{padding:6px;gap:6px}
+ #view-members .list-management-head,#view-members .list-management-actions{flex:1 1 100%;width:100%;min-width:0;justify-content:flex-start}
+ #view-members .list-management-actions #memberSortSelect{flex:1 1 100%;width:100%!important;min-width:0;min-height:44px;font-size:14px}
+ #view-members .member-top .member-part,#view-members .member-top .member-fixed{min-height:44px!important}
+ #view-members .member-top .name-wrap{flex:1 1 100%;max-width:100%}
+ #view-members .strategic-roster-controls,#view-members .strategic-roster-fields{grid-template-columns:minmax(0,1fr)}
+ #view-members .strategic-participation-answers{grid-template-columns:minmax(0,1fr)}
+ #view-members .strategic-pilot:not([hidden]){padding-inline:8px!important}
+ #view-members .member-form-sub{line-height:1.5}
+}
+
+
+/* Screenshot review: keep controls compact even when cards use all available width. */
+@media(min-width:1000px){
+ #view-members .list-management-head{flex:0 1 270px}
+ #view-members .list-management-actions{flex:0 1 550px;justify-content:flex-start}
+ #view-members .list-management-actions #memberSortSelect{flex:0 1 330px;width:330px;max-width:100%;min-height:44px}
+ #view-members .list-management-actions #selectMembersBtn{width:auto!important;flex:0 0 auto}
+ #view-members .member-filters{max-width:860px;grid-template-columns:minmax(0,1fr) minmax(100px,160px) auto}
+}
+@media(min-width:1600px){
+ #view-members #membersOverviewPanel:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:12px;align-items:start}
+ #view-members #membersOverviewPanel>.list-management{min-width:0;margin:6px 0 10px}
+ #view-members #membersOverviewPanel>.member-filters{max-width:none;min-width:0;align-self:start}
+ #view-members #membersOverviewPanel>#memberList,#view-members #membersOverviewPanel>#bulkBar,#view-members #membersOverviewPanel>.add-member-bottom{grid-column:1/-1}
+}
+#view-members .member-form-metrics{display:flex;flex-wrap:wrap;gap:3px 12px;align-items:baseline}
+#view-members .member-form-metrics b{font-variant-numeric:tabular-nums;color:var(--text);font-weight:750}
+#view-members .member-form-missed{font-weight:650;color:var(--red)}
+#view-members .member-form-compare.member-form-quality{display:block;color:var(--muted)}
+@media(max-width:699px){
+ #view-members #memberList>.member{padding:9px!important}
+ #view-members .member-top{gap:4px 6px}
+ #view-members .member-top .name-wrap{flex:1 1 150px;min-width:0;max-width:100%;gap:3px}
+ #view-members .member-top .member-name-label{font-size:15px;line-height:1.35}
+ #view-members .member-note-btn{min-width:44px;min-height:44px;flex:0 0 44px}
+ #view-members .member-note-caption{display:none}
+ #view-members .member-top .member-part,#view-members .member-top .member-fixed{flex:0 0 auto}
+ #view-members .member-form-main{gap:2px 6px}
+ #view-members .member-form-main strong{font-size:16px}
+ #view-members .member-form-main small{line-height:1.35}
+ #view-members .member-snapshot{gap:4px!important;margin-top:3px!important}
+ #view-members .member-form-summary{gap:3px}
+ #view-members .member-form-metrics{gap:2px 10px}
+ #view-members .member-snapshot-actions{gap:4px}
+}
+
+
+/* Full player names remain readable, including names with no spaces. */
+#view-members .member-top .name-wrap .member-name-label{
+ white-space:normal!important;overflow:visible!important;text-overflow:clip!important;
+ overflow-wrap:anywhere;max-width:100%;min-width:0;flex:0 1 auto
+}
+#view-members .member-top .name-wrap{flex-wrap:wrap}
+@media(max-width:699px){
+ #view-members .member-top .name-wrap{flex:1 1 100%;max-width:100%;flex-wrap:nowrap}
+ #view-members .member-top .name-wrap .member-name-label{flex:1 1 0;max-width:none}
+}
+/* CWL day navigation: presentation only; no change to war status or assignments. */
+#view-plan .mobile-day-tab{min-height:44px!important;touch-action:manipulation}
+#view-plan .mobile-day-tab:focus-visible,#view-plan .mobile-lineup-toggle:focus-visible,
+#view-plan .day-actions .btn:focus-visible{outline:2px solid var(--primary)!important;outline-offset:2px}
+#view-plan .day-head{align-items:center;flex-wrap:wrap;gap:8px}
+#view-plan .day-head>div:first-child{flex:1 1 140px;min-width:0}
+#view-plan .day-head .statusline{overflow-wrap:anywhere}
+#view-plan .day-head .why-day-btn{flex:0 0 auto;min-width:44px;min-height:44px}
+#view-plan .day-actions .statusline{flex:1 1 100%;min-width:0;overflow-wrap:anywhere}
+#view-plan .day-actions .btn{min-height:44px;max-width:100%;white-space:normal}
+#view-plan .day-card .lineup .player-chip{min-width:0;white-space:normal;overflow-wrap:anywhere;text-overflow:clip}
+#view-plan .day-card .mobile-lineup-toggle{min-height:44px!important}
+#view-plan #strategicPublishedStatus:not([hidden]){padding:9px 12px;border:1px solid var(--line);border-radius:10px;overflow-wrap:anywhere}
+@media(min-width:1000px){
+ main.content:has(>#view-plan.active){width:100%;max-width:2100px}
+ #view-plan .day-card .lineup{grid-template-columns:repeat(auto-fit,minmax(min(100%,180px),1fr))}
+}
+@media(max-width:699px){
+ #view-plan .mobile-day-tabs{gap:3px}
+ #view-plan .mobile-day-tab{flex-direction:column;gap:1px;padding:3px 1px}
+ #view-plan .mobile-day-tab .day-no{font-size:11px}
+ #view-plan .mobile-day-tab .day-state{font-size:11px}
+ #view-plan .day-card.mobile-lineup-expanded .lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+ #view-plan .day-head .statusline{font-size:12px}
+ #view-plan .day-actions{gap:7px}
+}
+
+
+/* Semantic status surfaces: gold remains selection, amber review, red conflict, green confirmed. */
+#view-plan .day-card .warntext{
+ background:color-mix(in srgb,var(--amber) 9%,var(--card));
+ color:var(--text);border:1px solid color-mix(in srgb,var(--amber) 36%,var(--line));
+ border-left:3px solid var(--amber);border-radius:8px;font-size:12px;
+ font-weight:600;line-height:1.45;overflow-wrap:anywhere
+}
+#view-plan .day-warnings-more>summary{min-height:44px;padding:10px 6px;cursor:pointer;color:var(--amber);overflow-wrap:anywhere}
+#view-plan #strategicPublishedStatus[data-plan-status="published"]{
+ border-color:color-mix(in srgb,var(--green) 36%,var(--line));background:color-mix(in srgb,var(--green) 8%,var(--card));color:var(--green)
+}
+#view-plan #strategicPublishedStatus[data-plan-status="pending"]{
+ border-color:color-mix(in srgb,var(--amber) 36%,var(--line));background:color-mix(in srgb,var(--amber) 8%,var(--card));color:var(--text)
+}
+#view-plan #strategicPublishedStatus[data-plan-status="stale"]{
+ border-color:color-mix(in srgb,var(--red) 36%,var(--line));background:color-mix(in srgb,var(--red) 8%,var(--card));color:var(--red)
+}
+#view-plan .cwl-live-team-details>summary .cwl-live-attack-count{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#view-plan .cwl-live-team-details>summary .cwl-team-summary-title{white-space:normal;overflow-wrap:anywhere;min-width:0}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
@@ -4170,8 +4331,9 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="inline-member-add hidden" id="inlineMemberAdd"><input class="name-input" id="inlineMemberName" type="text" autocomplete="off" placeholder="Name des neuen Mitglieds"><button class="btn small primary" id="inlineMemberSave">Hinzufügen</button><button class="btn small" id="inlineMemberCancel">Abbrechen</button></div>
     
     <div id="membersStrategicAnchor" hidden></div>
+    <section id="membersOverviewPanel" aria-label="Mitgliederübersicht">
     <div class="list-management">
-      <div class="list-management-head"><div><div class="list-management-title">Mitgliederübersicht</div><div class="list-management-sub">Reihenfolge festlegen oder mehrere Spieler gleichzeitig bearbeiten.</div></div></div>
+      <div class="list-management-head"><div><div class="list-management-title">Mitgliederübersicht</div><div class="list-management-sub">Teilnahme, Fixstatus und Einsatzziele bearbeiten.</div></div></div>
       <div class="list-management-actions">
         <select id="memberSortSelect" class="sort-select" aria-label="Mitglieder sortieren">
           <option value="manual">Eigene Reihenfolge</option><option value="coc-order">Clash-Reihenfolge</option>
@@ -4191,7 +4353,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
       <div id="memberFormCoverage" class="list-management-sub" role="status" hidden></div>
     </div>
     <div class="member-filters" role="search" aria-label="Mitglieder suchen und filtern">
-      <input id="memberSearch" type="search" autocomplete="off" placeholder="Spieler suchen …" aria-label="Nach Spielername oder Player-Tag suchen">
+      <input id="memberSearch" type="search" name="cwl_member_filter_query" autocomplete="off" autocapitalize="off" spellcheck="false" data-1p-ignore data-lpignore="true" data-bwignore="true" placeholder="Spieler suchen …" aria-label="Nach Spielername oder Player-Tag suchen">
       <select id="memberFilter" aria-label="Anzeige filtern" title="Mitglieder nach Status filtern">
         <option value="all">Alle</option><option value="participating">CWL dabei</option><option value="paused">Pause</option><option value="fixed">Fixspieler</option>
       </select>
@@ -4211,6 +4373,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     </div>
     <div id="memberList"></div>
     <div class="add-member-bottom"><button class="btn primary" id="addMemberBottomBtn">＋ Neues Mitglied hinzufügen</button></div>
+    </section>
   </div>
 </section>
 <section id="view-summary" class="view">
@@ -4400,13 +4563,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.41.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.42.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.41.0</strong><span>Navigation & Konto</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.42.0</strong><span>Mitglieder & CWL</span></div>
       <ul>
-       <li><b>Schneller finden:</b> Kompaktes Zahnrad, gruppiertes Mehr-Menü und direkter Mitgliederabgleich.</li>
-       <li><b>Änderungen nachvollziehen:</b> Planänderungen, gespeicherte Freigaben und Vize-Vorschläge im Verlauf.</li>
-       <li><b>Sicherungen:</b> Backup & Import an einem Ort; Zurück führt zum vorherigen Hauptbereich.</li>
+       <li><b>Mehr Übersicht:</b> Mitgliederliste und Kaderempfehlungen getrennt; volle Spielernamen und kompakte Kennzahlen.</li>
+       <li><b>PC und Smartphone:</b> Responsive Karten bis Ultrawide, übersichtliche Suche und Sortierung.</li>
+       <li><b>Kriegstage:</b> Größere Touchflächen, zweispaltige mobile Aufstellungen und klare Statusfarben.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5096,15 +5259,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.41.0"></script>
-<script src="./clan-management-missed-core.js?v=1.41.0"></script>
-<script src="./clan-management-cw-core.js?v=1.41.0"></script>
-<script src="./clan-management-cw-view.js?v=1.41.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.41.0"></script>
-<script src="./cwl-planning-core.js?v=1.41.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.41.0"></script>
+<script src="./clan-management-core.js?v=1.42.0"></script>
+<script src="./clan-management-missed-core.js?v=1.42.0"></script>
+<script src="./clan-management-cw-core.js?v=1.42.0"></script>
+<script src="./clan-management-cw-view.js?v=1.42.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.42.0"></script>
+<script src="./cwl-planning-core.js?v=1.42.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.42.0"></script>
 <script>
-const APP_VERSION="v1.41.0";
+const APP_VERSION="v1.42.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -5326,6 +5489,7 @@ function calculatePlan(){
     if(status){const mode={balanced:"Ausgewogen",performance:"Leistung",development:"Förderung"}[state.config.strategicMode]||"Ausgewogen";
       status.hidden=!window.CWLCloud?.active||(!planningProfile.strategicPlan&&!state.config.strategicMode&&!state.config.strategicAuto);
       status.className="statusline"+(resolved.status==="stale"?" strategic-notice is-warning":"");
+      status.dataset.planStatus=resolved.status==="published"?"published":resolved.status==="stale"?"stale":state.config.strategicAuto?"pending":"idle";
       status.textContent=resolved.status==="published"?"Intelligenter Planer · "+mode+(planningProfile.strategicPlan?.source==="collector"?" · Automatisch berechnet "+new Date(planningProfile.strategicPlan.observedAt).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):" · Übernommene Aufstellung"):
        resolved.status==="stale"?"⚠ Strategische Aufstellung nicht mehr passend. Standardplan angezeigt – bitte neu berechnen.":
        "Intelligenter Planer · "+mode+(state.config.strategicAuto?" · Automatische Berechnung ausstehend – Standardplan":" · Noch keine strategische Aufstellung übernommen.");
@@ -5486,6 +5650,7 @@ function renderPlan(){
  });root.querySelectorAll(".why-day-btn").forEach(b=>b.onclick=()=>openWhyModal(Number(b.dataset.day)));root.querySelectorAll(".lock-day").forEach(b=>b.onclick=()=>{if(lastPlan.ok===false){showToast("Bitte zuerst die Konflikte bei den Einsatzzielen oder Tagesregeln beheben.");return}openLineupModal(Number(b.dataset.day))});root.querySelectorAll(".edit-day").forEach(b=>b.onclick=()=>openLineupModal(Number(b.dataset.day)));root.querySelectorAll(".unlock-day").forEach(b=>b.onclick=()=>unlockDay(Number(b.dataset.day)));root.querySelectorAll(".copy-changes").forEach(b=>b.onclick=()=>copyChanges(Number(b.dataset.day)));root.querySelectorAll(".mobile-lineup-toggle").forEach(b=>b.onclick=()=>{mobileLineupsExpanded=!mobileLineupsExpanded;renderPlan()});renderMobileDays();window.CWLCloud?.renderLive?.()}
 function renderMobileDays(){
   const root=document.getElementById("mobileDayTabs");if(!root)return;
+  const focusedDay=root.contains(document.activeElement)?document.activeElement?.closest?.("button[data-day]")?.dataset.day:null;
   const days=state.config.days,next=Math.min(playedPrefixLength(),days-1);
   if(mobileSelectedDay===null||mobileSelectedDay>=days||mobileSelectedDay<0)mobileSelectedDay=next;
   const single=uiSettings.dayViewMode==="single";
@@ -5496,7 +5661,7 @@ function renderMobileDays(){
   }
   root.innerHTML=Array.from({length:days},(_,d)=>{
     const played=!!state.locks[d]?.locked,fixedFromApi=!!lastPlan.dayPlans[d]?.locked&&!played,active=d===mobileSelectedDay,status=played?"✓":fixedFromApi?"🔒":d===playedPrefixLength()?"●":"·",stateName=played?"Gespielt":fixedFromApi?"Aufstellung fix":d===playedPrefixLength()?"Nächster":"Geplant";
-    return `<button type="button" class="mobile-day-tab${active?" active":""}${played?" played":""}" data-day="${d}" aria-label="Tag ${d+1}${played?", gespielt":""}" aria-pressed="${active}"><span class="day-no">Tag <strong>${d+1}</strong></span><span class="day-state"><span class="day-short-status">${status}</span><span class="day-long-status">${stateName}</span></span></button>`;
+    return `<button type="button" class="mobile-day-tab${active?" active":""}${played?" played":""}" data-day="${d}" aria-label="Tag ${d+1}, ${stateName}" aria-pressed="${active}"><span class="day-no">Tag <strong>${d+1}</strong></span><span class="day-state"><span class="day-short-status">${status}</span><span class="day-long-status">${stateName}</span></span></button>`;
   }).join("");
   root.querySelectorAll("button").forEach(btn=>btn.onclick=()=>{
     const day=Number(btn.dataset.day);
@@ -5508,6 +5673,7 @@ function renderMobileDays(){
     if(nav && nav.getBoundingClientRect().top<0)nav.scrollIntoView({block:"start",behavior:"auto"});
   });
   document.querySelectorAll("#planDays .day-card").forEach((card,d)=>card.classList.toggle("mobile-day-hidden",single&&d!==mobileSelectedDay));
+  if(focusedDay!=null){const next=[...root.querySelectorAll("button[data-day]")].find(b=>b.dataset.day===focusedDay);next?.focus({preventScroll:true});}
 }
 
 function markRosterAbsenceEdit(m,field){
@@ -5662,9 +5828,12 @@ function memberCompactPerformance(m,progress=null){
 }
 function memberPerformance(m){
  if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
+ const mode=memberViewSort();
+ const sortHighlight=mode==="priority"?"Rotation: "+rotationWeightLabel(m):mode==="participating"?(m.participating?"Dabei"+(m.fixed?" · Fix":""):"Pause"):mode==="coc-order"&&Number.isInteger(m.cocOrder)?"Clash-Reihenfolge: "+m.cocOrder:"";
+ const sortMarkup=sortHighlight?"<span class='member-sort-highlight'>"+esc(sortHighlight)+"</span>":"";
  const all=m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag):null;
- if(!all)return "<span class='member-form-empty'>Formdaten werden geladen</span>";
- const mode=memberViewSort(),kind=memberFormMode(mode),b=all[kind];
+ if(!all)return sortMarkup+"<span class='member-form-empty'>Formdaten werden geladen</span>";
+ const kind=memberFormMode(mode),b=all[kind];
  const title={cw:"CW",cwl:"CWL",combined:"Kombi"}[kind];
  const value=b?.formIndex??b?.performanceIndex;
  const mainLabel=mode==="recent-stars"?"Ø Sterne":title+(b?.formIndex==null?"-Leistung":"-Form");
@@ -5683,10 +5852,13 @@ function memberPerformance(m){
  const origin=(b?.sourceClans||[]).length?"Quelle: "+b.sourceClans.join(", "):"";
  const quality=[b?.tier===4?"Keine vergleichbaren Angriffe":b?.formProvisional?"Vorläufige Daten":"",origin].filter(Boolean).join(" · ");
  const full=[mainLabel+" "+score,source,sub,compares,quality].filter(Boolean).join(" · ");
- return "<span class='member-form-summary' title='"+esc(full)+"' aria-label='"+esc(full)+"'>"+
+ const metrics="<span class='member-form-metrics'><span>3★-Quote <b>"+esc(b?.hitRate==null?"–":b.hitRate+" %")+"</b></span><span>Zuverlässigkeit <b>"+esc(reliability)+"</b></span>"+(missed?"<span class='member-form-missed'>"+esc(missed+" belegt verpasst")+"</span>":"")+"</span>";
+ const visibleQuality=b?.tier===4?"Keine vergleichbaren Angriffe":b?.formProvisional?"Vorläufige Daten":"";
+
+ return sortMarkup+"<span class='member-form-summary' title='"+esc(full)+"' aria-label='"+esc(full)+"'>"+
  "<span class='member-form-main'><strong>"+esc(mainLabel+" "+score)+"</strong><small>"+esc(source)+"</small></span>"+
- "<span class='member-form-sub'>"+esc(sub)+"</span>"+
- (compares?"<span class='member-form-compare'>"+esc(compares)+"</span>":"")+(quality?"<span class='member-form-compare'>"+esc(quality)+"</span>":"")+"</span>";
+ "<span class='member-form-sub'>"+metrics+"</span>"+
+ (compares?"<span class='member-form-compare'>"+esc(compares)+"</span>":"")+(visibleQuality?"<span class='member-form-compare member-form-quality'>"+esc(visibleQuality)+"</span>":"")+(origin?"<span class='member-form-compare'>"+esc(origin)+"</span>":"")+"</span>";
 }
 window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary()};
 async function editMemberNote(m){
@@ -5776,7 +5948,7 @@ function renderMembers(){if(memberSearchRenderTimer!==null){clearTimeout(memberS
  const coverage=document.getElementById("memberFormCoverage");if(coverage){const partial=!!window.CWLCloud?.active&&state.members.some(m=>m.playerTag&&window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.historyPartial);coverage.hidden=!partial;coverage.textContent=partial?"Formdaten teilweise unvollständig: nicht sicher abgleichbare oder nicht abrufbare Clanquellen sind ausgelassen.":"";}if(!state.members.length&&manualRosterRestricted()){
  root.innerHTML='<div class="empty">Noch keine Mitglieder.<div class="statusline">Nutze „Jetzt abgleichen“, um Mitglieder aus deinem Clash-Clan zu übernehmen. Bereits gesetzte Tagesregeln bleiben erhalten.</div></div>';
  return;
-}if(!state.members.length){root.innerHTML='<div class="empty">Noch keine Mitglieder.<div class="statusline">'+(window.CWLCloud?.active?'Nutze „Jetzt abgleichen“, um Spieler aus deinem Clash-Clan zu übernehmen.':'Füge einen Namen hinzu, mehrere Namen untereinander ein oder importiere eine Liste.')+'</div><div class="empty-actions"><button class="btn small primary" id="emptyMultiAdd">+ Mehrere Mitglieder</button><button class="btn small" id="emptyImport">Mitgliederliste importieren</button></div></div>';document.getElementById("emptyMultiAdd").onclick=openBulkModal;document.getElementById("emptyImport").onclick=()=>document.getElementById("membersFile").click();return}const display=getVisibleMembers();document.getElementById("memberVisibleCount").textContent=`${display.length} von ${state.members.length}`;if(!display.length){root.innerHTML='<div class="empty">Keine passenden Mitglieder. Suche oder Filter ändern.</div>';return}const manual=memberViewSort()==="manual",dups=duplicateNameKeys(),orderIndex=new Map(state.members.map((item,i)=>[item.id,i]));root.innerHTML=display.map(m=>{const rules=Array.from({length:state.config.days},(_,d)=>{const eff=effectiveStatus(m,d),played=!!state.locks[d]?.locked,disabled=played,title=played?"Tag abgeschlossen – für Änderungen die Aufstellung im Plan öffnen":"Antippen: AUTO → MUSS → RAUS";return`<button class="rulebtn ${eff}" data-day="${d}" ${disabled?`disabled title="${esc(title)}"`:""}>T${d+1}<br>${played?"🔒":eff==="auto"?"AUTO":eff==="must"?"MUSS":"RAUS"}</button>`}).join("");const thOpts=`<option value="">RH –</option>`+Array.from({length:17},(_,i)=>19-i).map(v=>`<option value="${v}" ${m.townHall===v?"selected":""}>RH ${v}</option>`).join("")+(m.townHall===20?`<option value="20" selected>RH20 (bestehend)</option>`:"");const strengthOpts=Object.entries(STRENGTH_LABELS).map(([k,label])=>`<option value="${k}" ${m.threeStar===k?"selected":""}>${label}</option>`).join("");const legacyWeight=m.rotationWeight==null&&m.priority>0;const apiManaged=!!(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()&&!window.CWLCloud?.isEmergencyEditing?.()&&m.playerTag&&Number.isInteger(m.cocOrder)&&m.cocSyncState!=="former");const hasAttackStats=!!(window.CWLCloud?.active&&m.playerTag&&window.CWLCloudStats?.getMemberForm?.(m.playerTag)?.preferred?.performed);const former=!!(window.CWLCloud?.active&&m.cocSyncState==="former");const idx=orderIndex.get(m.id)??-1,orderBtns=manual?`<span class="member-order"><button class="btn small order-btn move-up" ${idx===0?"disabled":""} title="Nach oben">↑</button><button class="btn small order-btn move-down" ${idx===state.members.length-1?"disabled":""} title="Nach unten">↓</button></span>`:"",dup=dups.has(m.name.trim().toLocaleLowerCase("de")),avail=availabilityLabel(m);return`<div class="member${openMemberDetails.has(m.id)?" member-expanded":""}${selectionMode?" member-selecting":""}${window.CWLCloud?.active&&m.cocSyncState==="former"?" member-former":""}${window.CWLCloud?.active&&m.cocSyncState==="new"?" member-new":""}" data-id="${m.id}"><div class="member-top"><input type="checkbox" class="member-select ${selectionMode?"":"hidden"}" ${selectedMembers.has(m.id)?"checked":""}><div class="name-wrap"><span class="member-name-label" title="${esc(m.name)}">${esc(m.name)}</span><input class="name-input member-name" value="${esc(m.name)}" placeholder="Name" aria-label="Spielername bearbeiten" readonly hidden><button type="button" class="member-note-btn${m.note?" has-note":""}" title="${m.note?"Spielernotiz bearbeiten":"Spielernotiz hinzufügen"}" aria-label="Notiz für ${esc(m.name)} ${m.note?"bearbeiten":"hinzufügen"}"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h10a2 2 0 0 1 2 2v10l-4 4H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM10 9h6M10 13h4M16 20v-4h4"/></svg><span class="member-note-caption">Notiz</span></button>${apiManaged||former?"":`<button type="button" class="member-name-edit" title="Namen bearbeiten" aria-label="Namen von ${esc(m.name)} bearbeiten"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4.5-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.5 16z"/></svg></button>`}${window.CWLCloud?.active&&m.cocSyncState==="new"?`<span class="cloud-roster-flag">NEU</span>`:window.CWLCloud?.active&&m.cocSyncState==="former"?`<span class="cloud-roster-flag former">AUSGETRETEN</span>`:""}${dup?`<button class="dup-warning" type="button" title="Doppelter Spielername" aria-label="Doppelter Spielername – Player-Tag öffnen">!</button>`:""}</div><label class="switch member-part"><input type="checkbox" ${former?"disabled ":""}${m.participating?"checked":""}> Dabei</label><label class="switch member-fixed"><input type="checkbox" ${former?"disabled ":""}${m.fixed?"checked":""}> Fix</label></div>${m.note?`<div class="member-note-preview">Notiz: ${esc(m.note)}</div>`:""}<div class="member-snapshot"><span class="member-brief"><span class="member-brief-desktop">${memberTownHallMarkup(m)} · ${memberPerformance(m)}${window.CWLCloud?.active?"":" · "+rotationWeightLabel(m)}</span><span class="member-brief-mobile">${memberTownHallMarkup(m)} · ${memberPerformance(m)}${window.CWLCloud?.active?"":" · "+rotationWeightLabel(m)}</span></span><span class="member-snapshot-actions"><span class="member-status-chip ${m.participating?"in":"off"}">${m.participating?"Dabei":"Pause"}</span>${m.fixed?`<span class="member-status-chip fixed">FIX</span>`:""}${orderBtns}${former?`<button class="btn small delete-member former-trash" type="button" aria-label="Ausgetretenen Spieler ${esc(m.name)} dauerhaft entfernen" title="Dauerhaft aus der Mitgliederliste entfernen">🗑 Löschen</button>`:""}<button class="btn small member-edit-toggle" type="button" aria-label="${esc(m.name)} ${openMemberDetails.has(m.id)?"schließen":window.CWLCloud?.isViewer?.()?"Details anzeigen":"bearbeiten"}" aria-expanded="${openMemberDetails.has(m.id)}" aria-controls="member-details-${esc(m.id)}">${openMemberDetails.has(m.id)?"Schließen ▴":window.CWLCloud?.isViewer?.()?"Details ▾":"Bearbeiten ▾"}</button></span></div>${dup?`<div class="duplicate-panel ${openDuplicatePanels.has(m.id)?"":"hidden"}"><div class="duplicate-text"><b>Doppelter Spielername:</b> Dieser Name kommt mehrfach vor. Das ist in Clash möglich. Zur eindeutigen Zuordnung wird ein Player-Tag empfohlen.</div><div class="duplicate-tag-row"><input class="name-input player-tag" value="${esc(m.playerTag||"")}" placeholder="#ABC123"><button class="btn small close-duplicate" type="button">Schließen</button></div></div>`:""}<div id="member-details-${esc(m.id)}" class="member-details ${openMemberDetails.has(m.id)?"":"hidden"}" role="group" aria-label="Einstellungen für ${esc(m.name)}"><div class="member-readonly-summary">Rotation: ${esc(rotationWeightLabel(m))} · Einsatzziel: ${m.fixed?"Fixspieler (alle verfügbaren Tage)":m.targetDays?"genau "+m.targetDays+" Tage":"automatische Verteilung"}<span> · Tagesregeln siehe unten</span></div><div class="member-tools">${apiManaged?`<span class="member-api-th" title="Rathausstufe automatisch aus dem verknüpften Clash-Clan übernommen">Rathausstufe ${m.townHall??"–"} · aus Clash übernommen</span>`:`<select class="name-input townhall member-th" title="Rathaus-Level (optional)">${thOpts}</select><button type="button" class="btn member-th-picker" aria-label="Rathaus für ${esc(m.name)} auswählen">RH ${m.townHall??"–"} ▾</button>`}${hasAttackStats?`<span class="member-stat-automatic" title="Aus den letzten erfassten Angriffen automatisch berechnet">✓ 3★-Werte aus Statistik</span>`:`<select class="name-input strength member-strength" title="3★-Stärke manuell festlegen">${strengthOpts}</select><button type="button" class="btn member-field-picker member-strength-picker" aria-label="3-Sterne-Stärke für ${esc(m.name)} manuell auswählen">${esc(STRENGTH_LABELS[m.threeStar]||"Unbekannt")} ▾</button>`}${m.fixed?`<span class="member-fixed-target" title="Fixspieler werden an allen verfügbaren Tagen gesetzt">Fix: alle verfügbaren Tage</span>`:`<label class="member-rotation-field">Rotation <select class="name-input member-rotation-weight" aria-label="Rotationsgewichtung für ${esc(m.name)}" title="Beeinflusst die Verteilung freier Einsätze, niemals ein genaues Einsatzziel">${legacyWeight?`<option value="__legacy__" selected>Alte Prio ${m.priority} (beibehalten)</option>`:""}<option value="preferred" ${m.rotationWeight==="preferred"?"selected":""}>Bevorzugt berücksichtigen</option><option value="balanced" ${m.rotationWeight==="balanced"||(!legacyWeight&&!m.rotationWeight)?"selected":""}>Ausgewogen</option><option value="less" ${m.rotationWeight==="less"?"selected":""}>Seltener berücksichtigen</option></select></label><label class="member-target-label">Einsatzziel <select class="name-input member-target-days" title="Genau so viele Einsätze über die gesamte CWL – der Planer verteilt die Tage automatisch"><option value="">Automatisch</option>${m.targetDays&&m.targetDays>=state.config.days?`<option value="${m.targetDays}" selected disabled>Altes Ziel: ${m.targetDays} Tage (bitte ändern)</option>`:""}${Array.from({length:Math.max(0,state.config.days-1)},(_,i)=>`<option value="${i+1}" ${m.targetDays===i+1?"selected":""}>Genau ${i+1} ${i===0?"Tag":"Tage"}</option>`).join("")}</select></label>`}<button class="btn small toggle-rules" type="button" aria-expanded="${openRulePanels.has(m.id)}">${openRulePanels.has(m.id)?"Tagesregeln schließen ▴":"Tagesregeln anzeigen ▾"}</button>${apiManaged?"":`<button class="btn small danger delete-member">Löschen</button>`}<span class="badge ${m.participating?"ok":"warn"}">${m.participating?"Dabei":"Pause"}</span>${avail?`<span class="availability-pill ${avail.startsWith("Keine")?"bad":""}">${esc(avail)}</span>`:""}</div><div class="rule-panel ${openRulePanels.has(m.id)?"open":""}"><div class="rule-explain"><b>Tippen:</b> AUTO → MUSS → RAUS. Fix und MUSS werden berücksichtigt. Ein RAUS-Tag wird bei automatischer Rotation nach Möglichkeit an anderen Tagen ausgeglichen. Feste Einsatzziele haben Vorrang.</div><div class="dayrules">${rules}</div></div><div class="member-details-footer"><button type="button" class="btn small member-config-help" title="Einstellungen für diesen Spieler erklären" aria-label="Bedeutung der Mitglieder-Einstellungen für ${esc(m.name)} erklären">ⓘ Hilfe zu den Einstellungen</button></div></div></div>`}).join("");root.querySelectorAll(".member").forEach(el=>{const id=el.dataset.id,m=memberById(id),sel=el.querySelector(".member-select");el.querySelector(".member-note-btn")?.addEventListener("click",()=>editMemberNote(m));el.querySelector(".member-edit-toggle").onclick=()=>toggleMemberCardDetails(el);sel.onchange=e=>{e.target.checked?selectedMembers.add(id):selectedMembers.delete(id);updateBulkBar()};el.querySelector(".member-name").onchange=e=>{if(m.cocSyncState==="former"||apiManagedRosterMember(m)){e.target.value=m.name;showToast("Name wird aus Clash übernommen");return}const next=e.target.value.trim();if(!next){e.target.value=m.name;showToast("Name darf nicht leer sein");return}m.name=next;renderAll("Änderungen gespeichert · Plan aktualisiert ✓")};el.querySelector(".dup-warning")?.addEventListener("click",()=>{
+}if(!state.members.length){root.innerHTML='<div class="empty">Noch keine Mitglieder.<div class="statusline">'+(window.CWLCloud?.active?'Nutze „Jetzt abgleichen“, um Spieler aus deinem Clash-Clan zu übernehmen.':'Füge einen Namen hinzu, mehrere Namen untereinander ein oder importiere eine Liste.')+'</div><div class="empty-actions"><button class="btn small primary" id="emptyMultiAdd">+ Mehrere Mitglieder</button><button class="btn small" id="emptyImport">Mitgliederliste importieren</button></div></div>';document.getElementById("emptyMultiAdd").onclick=openBulkModal;document.getElementById("emptyImport").onclick=()=>document.getElementById("membersFile").click();return}const display=getVisibleMembers();document.getElementById("memberVisibleCount").textContent=`${display.length} von ${state.members.length} im Plan`+(window.CWLCloud?.active&&state.members.some(m=>m.cocSyncState==="former")?" · inkl. Ausgetretene":"");if(!display.length){root.innerHTML='<div class="empty">Keine passenden Mitglieder. Suche oder Filter ändern.</div>';return}const manual=memberViewSort()==="manual",dups=duplicateNameKeys(),orderIndex=new Map(state.members.map((item,i)=>[item.id,i]));root.innerHTML=display.map(m=>{const rules=Array.from({length:state.config.days},(_,d)=>{const eff=effectiveStatus(m,d),played=!!state.locks[d]?.locked,disabled=played,title=played?"Tag abgeschlossen – für Änderungen die Aufstellung im Plan öffnen":"Antippen: AUTO → MUSS → RAUS";return`<button class="rulebtn ${eff}" data-day="${d}" ${disabled?`disabled title="${esc(title)}"`:""}>T${d+1}<br>${played?"🔒":eff==="auto"?"AUTO":eff==="must"?"MUSS":"RAUS"}</button>`}).join("");const thOpts=`<option value="">RH –</option>`+Array.from({length:17},(_,i)=>19-i).map(v=>`<option value="${v}" ${m.townHall===v?"selected":""}>RH ${v}</option>`).join("")+(m.townHall===20?`<option value="20" selected>RH20 (bestehend)</option>`:"");const strengthOpts=Object.entries(STRENGTH_LABELS).map(([k,label])=>`<option value="${k}" ${m.threeStar===k?"selected":""}>${label}</option>`).join("");const legacyWeight=m.rotationWeight==null&&m.priority>0;const apiManaged=!!(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()&&!window.CWLCloud?.isEmergencyEditing?.()&&m.playerTag&&Number.isInteger(m.cocOrder)&&m.cocSyncState!=="former");const hasAttackStats=!!(window.CWLCloud?.active&&m.playerTag&&window.CWLCloudStats?.getMemberForm?.(m.playerTag)?.preferred?.performed);const former=!!(window.CWLCloud?.active&&m.cocSyncState==="former");const idx=orderIndex.get(m.id)??-1,orderBtns=manual?`<span class="member-order"><button class="btn small order-btn move-up" ${idx===0?"disabled":""} title="Nach oben">↑</button><button class="btn small order-btn move-down" ${idx===state.members.length-1?"disabled":""} title="Nach unten">↓</button></span>`:"",dup=dups.has(m.name.trim().toLocaleLowerCase("de")),avail=availabilityLabel(m);return`<div class="member${openMemberDetails.has(m.id)?" member-expanded":""}${selectionMode?" member-selecting":""}${window.CWLCloud?.active&&m.cocSyncState==="former"?" member-former":""}${window.CWLCloud?.active&&m.cocSyncState==="new"?" member-new":""}" data-id="${m.id}"><div class="member-top"><input type="checkbox" class="member-select ${selectionMode?"":"hidden"}" ${selectedMembers.has(m.id)?"checked":""}><div class="name-wrap"><span class="member-name-label" title="${esc(m.name)}">${esc(m.name)}</span><input class="name-input member-name" value="${esc(m.name)}" placeholder="Name" aria-label="Spielername bearbeiten" readonly hidden><button type="button" class="member-note-btn${m.note?" has-note":""}" title="${m.note?"Spielernotiz bearbeiten":"Spielernotiz hinzufügen"}" aria-label="Notiz für ${esc(m.name)} ${m.note?"bearbeiten":"hinzufügen"}"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4h10a2 2 0 0 1 2 2v10l-4 4H8a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM10 9h6M10 13h4M16 20v-4h4"/></svg><span class="member-note-caption">Notiz</span></button>${apiManaged||former?"":`<button type="button" class="member-name-edit" title="Namen bearbeiten" aria-label="Namen von ${esc(m.name)} bearbeiten"><svg aria-hidden="true" viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="m15 5 4 4M4 20l4.5-1 10.4-10.4a2.1 2.1 0 0 0-3-3L5.5 16z"/></svg></button>`}${window.CWLCloud?.active&&m.cocSyncState==="new"?`<span class="cloud-roster-flag">NEU</span>`:window.CWLCloud?.active&&m.cocSyncState==="former"?`<span class="cloud-roster-flag former">AUSGETRETEN</span>`:""}${dup?`<button class="dup-warning" type="button" title="Doppelter Spielername" aria-label="Doppelter Spielername – Player-Tag öffnen">!</button>`:""}</div><label class="switch member-part"><input type="checkbox" ${former?"disabled ":""}${m.participating?"checked":""}> Dabei</label><label class="switch member-fixed"><input type="checkbox" ${former?"disabled ":""}${m.fixed?"checked":""}> Fix</label></div>${m.note?`<div class="member-note-preview">Notiz: ${esc(m.note)}</div>`:""}<div class="member-snapshot"><span class="member-brief"><span class="member-brief-desktop">${memberTownHallMarkup(m)} · ${memberPerformance(m)}${window.CWLCloud?.active?"":" · "+rotationWeightLabel(m)}</span><span class="member-brief-mobile">${memberTownHallMarkup(m)} · ${memberPerformance(m)}${window.CWLCloud?.active?"":" · "+rotationWeightLabel(m)}</span></span><span class="member-snapshot-actions"><span class="member-status-chip ${m.participating?"in":"off"}">${m.participating?"Dabei":"Pause"}</span>${m.fixed?`<span class="member-status-chip fixed">FIX</span>`:""}${orderBtns}${former?`<button class="btn small delete-member former-trash" type="button" aria-label="Ausgetretenen Spieler ${esc(m.name)} dauerhaft entfernen" title="Dauerhaft aus der Mitgliederliste entfernen">🗑 Löschen</button>`:""}<button class="btn small member-edit-toggle" type="button" aria-label="${esc(m.name)} ${openMemberDetails.has(m.id)?"schließen":window.CWLCloud?.isViewer?.()?"Details anzeigen":"bearbeiten"}" aria-expanded="${openMemberDetails.has(m.id)}" aria-controls="member-details-${esc(m.id)}">${openMemberDetails.has(m.id)?"Schließen ▴":window.CWLCloud?.isViewer?.()?"Details ▾":"Bearbeiten ▾"}</button></span></div>${dup?`<div class="duplicate-panel ${openDuplicatePanels.has(m.id)?"":"hidden"}"><div class="duplicate-text"><b>Doppelter Spielername:</b> Dieser Name kommt mehrfach vor. Das ist in Clash möglich. Zur eindeutigen Zuordnung wird ein Player-Tag empfohlen.</div><div class="duplicate-tag-row"><input class="name-input player-tag" value="${esc(m.playerTag||"")}" placeholder="#ABC123"><button class="btn small close-duplicate" type="button">Schließen</button></div></div>`:""}<div id="member-details-${esc(m.id)}" class="member-details ${openMemberDetails.has(m.id)?"":"hidden"}" role="group" aria-label="Einstellungen für ${esc(m.name)}"><div class="member-readonly-summary">Rotation: ${esc(rotationWeightLabel(m))} · Einsatzziel: ${m.fixed?"Fixspieler (alle verfügbaren Tage)":m.targetDays?"genau "+m.targetDays+" Tage":"automatische Verteilung"}<span> · Tagesregeln siehe unten</span></div><div class="member-tools">${apiManaged?`<span class="member-api-th" title="Rathausstufe automatisch aus dem verknüpften Clash-Clan übernommen">Rathausstufe ${m.townHall??"–"} · aus Clash übernommen</span>`:`<select class="name-input townhall member-th" title="Rathaus-Level (optional)">${thOpts}</select><button type="button" class="btn member-th-picker" aria-label="Rathaus für ${esc(m.name)} auswählen">RH ${m.townHall??"–"} ▾</button>`}${hasAttackStats?`<span class="member-stat-automatic" title="Aus den letzten erfassten Angriffen automatisch berechnet">✓ 3★-Werte aus Statistik</span>`:`<select class="name-input strength member-strength" title="3★-Stärke manuell festlegen">${strengthOpts}</select><button type="button" class="btn member-field-picker member-strength-picker" aria-label="3-Sterne-Stärke für ${esc(m.name)} manuell auswählen">${esc(STRENGTH_LABELS[m.threeStar]||"Unbekannt")} ▾</button>`}${m.fixed?`<span class="member-fixed-target" title="Fixspieler werden an allen verfügbaren Tagen gesetzt">Fix: alle verfügbaren Tage</span>`:`<label class="member-rotation-field">Rotation <select class="name-input member-rotation-weight" aria-label="Rotationsgewichtung für ${esc(m.name)}" title="Beeinflusst die Verteilung freier Einsätze, niemals ein genaues Einsatzziel">${legacyWeight?`<option value="__legacy__" selected>Alte Prio ${m.priority} (beibehalten)</option>`:""}<option value="preferred" ${m.rotationWeight==="preferred"?"selected":""}>Bevorzugt berücksichtigen</option><option value="balanced" ${m.rotationWeight==="balanced"||(!legacyWeight&&!m.rotationWeight)?"selected":""}>Ausgewogen</option><option value="less" ${m.rotationWeight==="less"?"selected":""}>Seltener berücksichtigen</option></select></label><label class="member-target-label">Einsatzziel <select class="name-input member-target-days" title="Genau so viele Einsätze über die gesamte CWL – der Planer verteilt die Tage automatisch"><option value="">Automatisch</option>${m.targetDays&&m.targetDays>=state.config.days?`<option value="${m.targetDays}" selected disabled>Altes Ziel: ${m.targetDays} Tage (bitte ändern)</option>`:""}${Array.from({length:Math.max(0,state.config.days-1)},(_,i)=>`<option value="${i+1}" ${m.targetDays===i+1?"selected":""}>Genau ${i+1} ${i===0?"Tag":"Tage"}</option>`).join("")}</select></label>`}<button class="btn small toggle-rules" type="button" aria-expanded="${openRulePanels.has(m.id)}">${openRulePanels.has(m.id)?"Tagesregeln schließen ▴":"Tagesregeln anzeigen ▾"}</button>${apiManaged?"":`<button class="btn small danger delete-member">Löschen</button>`}<span class="badge ${m.participating?"ok":"warn"}">${m.participating?"Dabei":"Pause"}</span>${avail?`<span class="availability-pill ${avail.startsWith("Keine")?"bad":""}">${esc(avail)}</span>`:""}</div><div class="rule-panel ${openRulePanels.has(m.id)?"open":""}"><div class="rule-explain"><b>Tippen:</b> AUTO → MUSS → RAUS. Fix und MUSS werden berücksichtigt. Ein RAUS-Tag wird bei automatischer Rotation nach Möglichkeit an anderen Tagen ausgeglichen. Feste Einsatzziele haben Vorrang.</div><div class="dayrules">${rules}</div></div><div class="member-details-footer"><button type="button" class="btn small member-config-help" title="Einstellungen für diesen Spieler erklären" aria-label="Bedeutung der Mitglieder-Einstellungen für ${esc(m.name)} erklären">ⓘ Hilfe zu den Einstellungen</button></div></div></div>`}).join("");root.querySelectorAll(".member").forEach(el=>{const id=el.dataset.id,m=memberById(id),sel=el.querySelector(".member-select");el.querySelector(".member-note-btn")?.addEventListener("click",()=>editMemberNote(m));el.querySelector(".member-edit-toggle").onclick=()=>toggleMemberCardDetails(el);sel.onchange=e=>{e.target.checked?selectedMembers.add(id):selectedMembers.delete(id);updateBulkBar()};el.querySelector(".member-name").onchange=e=>{if(m.cocSyncState==="former"||apiManagedRosterMember(m)){e.target.value=m.name;showToast("Name wird aus Clash übernommen");return}const next=e.target.value.trim();if(!next){e.target.value=m.name;showToast("Name darf nicht leer sein");return}m.name=next;renderAll("Änderungen gespeichert · Plan aktualisiert ✓")};el.querySelector(".dup-warning")?.addEventListener("click",()=>{
  const expanded=!openDuplicatePanels.has(id);
  expanded?openDuplicatePanels.add(id):openDuplicatePanels.delete(id);
  el.querySelector(".duplicate-panel")?.classList.toggle("hidden",!expanded);
@@ -7277,7 +7449,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.41.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.42.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -7418,7 +7590,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.41.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.42.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -7452,7 +7624,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.41.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.42.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -7476,7 +7648,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.41.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.42.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -7780,6 +7952,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.41.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.42.0"></script>
 </body>
 </html>
