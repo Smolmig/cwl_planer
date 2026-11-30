@@ -4018,6 +4018,10 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 
 /* December CWL: responsive member workspace, no planning or permission changes. */
 #view-members>.card{min-width:0}
+/* The old 1500px content cap defeated the responsive grid on ultrawide. */
+@media(min-width:1000px){main.content:has(>#view-members.active){width:100%;max-width:3200px}}
+#view-members #membersOverviewPanel[hidden]{display:none!important}
+#view-members .strategic-pilot[open]>summary{border-bottom:1px solid var(--line);margin-bottom:10px}
 #view-members .cloud-member-tools{margin:8px 0 12px}
 #view-members #cloudMembersSyncBtn,#view-members #guestImportMembersBtn{width:auto!important;max-width:100%;min-height:44px!important;padding-inline:16px}
 #view-members #cloudAutoRosterInfo:not([hidden]){min-width:0;flex:1 1 270px}
@@ -4046,7 +4050,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-members .member-form-main small,#view-members .member-form-sub{font-size:12px}
 #view-members .member-form-compare{display:none}
 #view-members .member-expanded .member-form-compare{display:block}
-#view-members .member-th-icon{width:30px;height:30px;object-fit:contain}
+#view-members .member-th-icon{width:24px;height:24px;object-fit:contain}
 #view-members .member-sort-highlight{display:block;font-size:14px;font-weight:750;color:var(--text);margin:2px 0}
 #view-members .member-sort-highlight+.member-form-summary .member-form-main strong{font-size:12px;color:var(--muted)}
 #view-members .member-edit-toggle{min-height:44px!important}
@@ -4066,7 +4070,9 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-members #memberList{grid-template-columns:minmax(0,1fr)!important;gap:8px!important}
  #view-members .member-filters{grid-template-columns:minmax(0,1fr) minmax(90px,130px)}
  #view-members #memberVisibleCount{grid-column:1/-1;text-align:left}
- #view-members .list-management-actions{justify-content:flex-start}
+ #view-members .list-management{padding:6px;gap:6px}
+ #view-members .list-management-head,#view-members .list-management-actions{flex:1 1 100%;width:100%;min-width:0;justify-content:flex-start}
+ #view-members .list-management-actions #memberSortSelect{flex:1 1 100%;width:100%!important;min-width:0;min-height:44px;font-size:14px}
  #view-members .member-top .member-part,#view-members .member-top .member-fixed{min-height:44px!important}
  #view-members .member-top .name-wrap{flex:1 1 100%;max-width:100%}
  #view-members .strategic-roster-controls,#view-members .strategic-roster-fields{grid-template-columns:minmax(0,1fr)}
@@ -4230,6 +4236,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="inline-member-add hidden" id="inlineMemberAdd"><input class="name-input" id="inlineMemberName" type="text" autocomplete="off" placeholder="Name des neuen Mitglieds"><button class="btn small primary" id="inlineMemberSave">Hinzufügen</button><button class="btn small" id="inlineMemberCancel">Abbrechen</button></div>
     
     <div id="membersStrategicAnchor" hidden></div>
+    <section id="membersOverviewPanel" aria-label="Mitgliederübersicht">
     <div class="list-management">
       <div class="list-management-head"><div><div class="list-management-title">Mitgliederübersicht</div><div class="list-management-sub">Teilnahme, Fixstatus und Einsatzziele bearbeiten.</div></div></div>
       <div class="list-management-actions">
@@ -4271,6 +4278,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     </div>
     <div id="memberList"></div>
     <div class="add-member-bottom"><button class="btn primary" id="addMemberBottomBtn">＋ Neues Mitglied hinzufügen</button></div>
+    </section>
   </div>
 </section>
 <section id="view-summary" class="view">
@@ -5722,9 +5730,12 @@ function memberCompactPerformance(m,progress=null){
 }
 function memberPerformance(m){
  if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
+ const mode=memberViewSort();
+ const sortHighlight=mode==="priority"?"Rotation: "+rotationWeightLabel(m):mode==="participating"?(m.participating?"Dabei"+(m.fixed?" · Fix":""):"Pause"):mode==="coc-order"&&Number.isInteger(m.cocOrder)?"Clash-Reihenfolge: "+m.cocOrder:"";
+ const sortMarkup=sortHighlight?"<span class='member-sort-highlight'>"+esc(sortHighlight)+"</span>":"";
  const all=m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag):null;
- if(!all)return "<span class='member-form-empty'>Formdaten werden geladen</span>";
- const mode=memberViewSort(),kind=memberFormMode(mode),b=all[kind];
+ if(!all)return sortMarkup+"<span class='member-form-empty'>Formdaten werden geladen</span>";
+ const kind=memberFormMode(mode),b=all[kind];
  const title={cw:"CW",cwl:"CWL",combined:"Kombi"}[kind];
  const value=b?.formIndex??b?.performanceIndex;
  const mainLabel=mode==="recent-stars"?"Ø Sterne":title+(b?.formIndex==null?"-Leistung":"-Form");
@@ -5743,8 +5754,8 @@ function memberPerformance(m){
  const origin=(b?.sourceClans||[]).length?"Quelle: "+b.sourceClans.join(", "):"";
  const quality=[b?.tier===4?"Keine vergleichbaren Angriffe":b?.formProvisional?"Vorläufige Daten":"",origin].filter(Boolean).join(" · ");
  const full=[mainLabel+" "+score,source,sub,compares,quality].filter(Boolean).join(" · ");
- const sortHighlight=mode==="priority"?"Rotation: "+rotationWeightLabel(m):mode==="participating"?(m.participating?"Dabei"+(m.fixed?" · Fix":""):"Pause"):mode==="coc-order"&&Number.isInteger(m.cocOrder)?"Clash-Reihenfolge: "+m.cocOrder:"";
- return (sortHighlight?"<span class='member-sort-highlight'>"+esc(sortHighlight)+"</span>":"")+"<span class='member-form-summary' title='"+esc(full)+"' aria-label='"+esc(full)+"'>"+
+
+ return sortMarkup+"<span class='member-form-summary' title='"+esc(full)+"' aria-label='"+esc(full)+"'>"+
  "<span class='member-form-main'><strong>"+esc(mainLabel+" "+score)+"</strong><small>"+esc(source)+"</small></span>"+
  "<span class='member-form-sub'>"+esc(sub)+"</span>"+
  (compares?"<span class='member-form-compare'>"+esc(compares)+"</span>":"")+(quality?"<span class='member-form-compare'>"+esc(quality)+"</span>":"")+"</span>";
