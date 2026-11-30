@@ -82,7 +82,7 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
   await entry.locator(":scope > summary").click();assert.equal(await calculate.isDisabled(),true);
   assert.equal(await page.evaluate(()=>JSON.stringify(window.__pilotProfile)===window.__pilotBefore&&localStorage.getItem("cwl_planer_mobile_v9")===window.__pilotStorage),true);
   // Real members host: same single panel, no second copy of plan controls.
-  await page.evaluate(()=>{window.__pilotContext={...window.__pilotContext,key:"clan-c",ready:true};window.__pilot.relocate(document.getElementById("membersStrategicAnchor"));window.__pilot.sync()});
+  await page.evaluate(()=>{window.__pilotDelay=false;window.__pilotContext={...window.__pilotContext,key:"clan-c",ready:true,candidates:window.__pilotProfile.members.map(m=>({id:m.id,tag:m.playerTag,name:m.name,fixed:false}))};window.__pilot.relocate(document.getElementById("membersStrategicAnchor"));window.__pilot.sync()});
   assert.equal(await entry.evaluate(n=>n.closest(".view")?.id),"view-members");
   assert.equal(await page.locator("#strategicPilotCalculate").count(),1);
   assert.match(await entry.locator(":scope > summary").textContent(),/Kaderempfehlungen/);
@@ -93,6 +93,27 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
   await rosterTab.click();await overview.waitFor({state:"hidden"});assert.equal(await rosterTab.getAttribute("aria-pressed"),"true");
   await listTab.click();await overview.waitFor({state:"visible"});assert.equal(await listTab.getAttribute("aria-pressed"),"true");
   await rosterTab.click();await overview.waitFor({state:"hidden"});
+  for(const width of [390,1440]){
+   await page.setViewportSize({width,height:844});await page.evaluate(()=>document.documentElement.dataset.theme="arena");
+   const steps=entry.locator("[data-roster-step]");
+   await steps.filter({hasText:"Konfiguration"}).click();
+   await steps.filter({hasText:"Teilnahme"}).click();
+   await entry.getByLabel("Teilnehmer suchen").fill("Testspieler 2");
+   await entry.getByLabel("Teilnahme Testspieler 2 "+profile.members[1].playerTag,{exact:true}).selectOption("yes");
+   assert.equal(await entry.locator(".strategic-roster-controls").isVisible(),false,"participation is a dedicated step");
+   if(dir)await page.screenshot({path:path.join(dir,"roster-step-participation-"+width+".png")});
+   await steps.filter({hasText:"Konfiguration"}).click();
+   assert.match(await entry.locator(".strategic-participation-count").innerText(),/1 zugesagt/);
+   if(dir)await page.screenshot({path:path.join(dir,"roster-step-config-"+width+".png")});
+   await calculate.click();await entry.getByText("Kadervergleich",{exact:true}).waitFor();
+   assert.equal(await steps.filter({hasText:"Ergebnis"}).getAttribute("aria-pressed"),"true");
+   assert.equal(await entry.locator("#strategicPilotDetails").evaluate(n=>n.open),true);
+   assert.equal(await entry.locator("tbody tr").count(),18);
+   assert.equal(await entry.locator("#strategicPilotDetails > summary").isVisible(),false);
+   if(width===390)assert.equal(await entry.locator(".strategic-roster-controls").isVisible(),false,"mobile results replace the form");
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"roster workflow overflow "+width);
+   if(dir)await page.screenshot({path:path.join(dir,"roster-step-result-"+width+".png")});
+  }
   await page.evaluate(()=>{window.__pilotContext=null;window.__pilot.sync()});await overview.waitFor({state:"visible"});
   assert.deepEqual(errors,[]);
   // External assets may be blocked by this synthetic shell; no real backend.

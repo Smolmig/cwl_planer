@@ -29,9 +29,42 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  const heading=el("h3","Kader konfigurieren");heading.hidden=true;
  controls.append(heading,field(label,mode),modeNote,autoButton,draftFields,button);
  const resultPane=el("div");resultPane.className="strategic-roster-result-pane";resultPane.append(status,results,details);
- subtitle.classList.add("strategic-roster-intro");inner.append(subtitle,controls,resultPane);
+ subtitle.classList.add("strategic-roster-intro");
+ const stepbar=el("div");stepbar.className="strategic-roster-stepbar";stepbar.hidden=true;stepbar.setAttribute("role","group");stepbar.setAttribute("aria-label","Kaderplanung Schritte");
+ const stepButtons=new Map();
+ for(const [key,text] of [["config","1 · Konfiguration"],["participation","2 · Teilnahme"],["result","3 · Ergebnis"]]){const b=el("button",text);b.type="button";b.dataset.rosterStep=key;b.setAttribute("aria-pressed",String(key==="config"));stepbar.append(b);stepButtons.set(key,b)}
+ const participationPane=el("section");participationPane.className="strategic-roster-participation-pane";participationPane.hidden=true;participationPane.append(el("h3","Teilnahme erfassen"));
+ const countPreview=el("p");countPreview.className="strategic-participation-count";countPreview.hidden=true;controls.insertBefore(countPreview,button);
+ const feedback=el("p");feedback.className="strategic-config-feedback";feedback.hidden=true;controls.append(feedback);
+ inner.append(subtitle,stepbar,controls,participationPane,resultPane);
  root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
- let scope=null,token=null,sequence=0,busy=false,stored=null,expiryTimer=null,candidates=[],candidateSignature="",answers=new Map();
+ let scope=null,token=null,sequence=0,busy=false,stored=null,expiryTimer=null,candidates=[],candidateSignature="",answers=new Map(),rosterStep="config";
+ function isRosterWorkspace(){return root.dataset.workspace==="roster"}
+ function syncRosterStep(){
+  const active=isRosterWorkspace();
+  stepbar.hidden=!active;countPreview.hidden=!active;feedback.hidden=!active;
+  if(active){
+   if(participation.parentElement!==participationPane)participationPane.append(participation);
+   participation.open=true;details.open=true;
+   inner.dataset.step=rosterStep;
+   controls.hidden=rosterStep==="participation";
+   participationPane.hidden=rosterStep!=="participation";
+   resultPane.hidden=rosterStep==="participation";
+   stepButtons.get("result").disabled=!stored;
+   for(const [key,b] of stepButtons)b.setAttribute("aria-pressed",String(key===rosterStep));
+   countPreview.textContent=counts.textContent;
+   feedback.textContent=status.textContent;
+  }else{
+   if(participation.parentElement!==draftFields){draftFields.append(participation);participation.open=false;details.open=false}
+   delete inner.dataset.step;controls.hidden=false;participationPane.hidden=true;resultPane.hidden=false;
+  }
+ }
+ function selectRosterStep(step,focus=false){
+  if(!isRosterWorkspace()||step==="result"&&!stored)return;
+  rosterStep=step;syncRosterStep();
+  if(focus&&root.open){stepButtons.get(step)?.focus({preventScroll:true});stepbar.scrollIntoView({block:"start",behavior:"auto"})}
+ }
+ for(const [step,b] of stepButtons)b.addEventListener("click",()=>selectRosterStep(step,true));
  // Native disclosure acts as a separate roster workspace. No additional
  // persistence or solver state; a context switch returns to the member list.
  function syncMemberWorkspace(){
@@ -46,6 +79,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   root.dataset.workspace=inMembers&&nav?"roster":"daily";
   inner.classList.toggle("strategic-roster-workspace",Boolean(inMembers&&nav));
   heading.hidden=!(inMembers&&nav);
+  syncRosterStep();
   if(inMembers)summary.setAttribute("aria-controls","membersOverviewPanel");
   else summary.removeAttribute("aria-controls");
  }
@@ -55,7 +89,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  doc.getElementById("membersRosterTab")?.addEventListener("click",()=>setWorkspace(true));
  function summarize(){
   let yes=0,no=0;for(const a of answers.values()){if(a==="yes")yes++;else if(a==="no")no++}
-  counts.textContent=yes+" zugesagt · "+no+" abgesagt · "+(candidates.length-yes-no)+" offen";
+  counts.textContent=yes+" zugesagt · "+no+" abgesagt · "+(candidates.length-yes-no)+" offen";countPreview.textContent=counts.textContent;
  }
  function invalidateDraft(){
   sequence++;busy=false;clear("Entwurf geändert. Bitte neu berechnen.");sync();
@@ -85,14 +119,14 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  format.addEventListener("change",invalidateDraft);days.addEventListener("change",invalidateDraft);
 
  const clock=()=>Date.now();
- function clear(message=""){status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message}
+ function clear(message=""){status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message;if(isRosterWorkspace()&&rosterStep==="result")rosterStep="config";syncRosterStep()}
  function armExpiry(){
   if(!stored)return;
   expiryTimer=setTimeout(()=>{expiryTimer=null;sync()},Math.max(0,stored.expiresAt-clock()));
  }
  function sync(){
   const c=getContext(),next=c?.key??null,nextToken=c?.token??null;
-  if(next!==scope){sequence++;busy=false;scope=next;token=nextToken;root.open=false;details.open=false;mode.value="balanced";
+  if(next!==scope){sequence++;busy=false;scope=next;token=nextToken;root.open=false;details.open=false;mode.value="balanced";rosterStep="config";
    answers.clear();candidates=[];candidateSignature="";answersHost.replaceChildren();counts.textContent="";search.value="";participation.open=false;
    if(c){format.value=String(c.slots);days.value=String(c.days)}clear()}
   else if(nextToken!==token||!c?.ready&&(busy||stored)){sequence++;busy=false;token=nextToken;clear("Planstand geändert oder nicht verfügbar. Bitte neu berechnen.")}
@@ -107,6 +141,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   autoButton.hidden=!c.sharedMode;autoButton.textContent=c.automatic?"Automatische Planung deaktivieren":"Automatische Planung aktivieren";autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
+  syncRosterStep();
  }
  function line(parent,a,b){const div=el("div");div.style.cssText="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere";div.append(el("span",a),el("strong",b));parent.append(div)}
  function notice(parent,kind,title,message){
@@ -195,7 +230,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
    if(!result||result.canApply!==false||result.mode!==expectedMode||result.kind!==c.phase||!Number.isFinite(result.expiresAt)||result.expiresAt<=clock())throw Error("invalid_result");
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
-   if(result.kind==="roster")renderRoster(result);else renderDaily(result);
+   if(result.kind==="roster"){renderRoster(result);if(isRosterWorkspace())selectRosterStep("result",root.open)}else renderDaily(result);
    armExpiry();
   }catch{if(ticket===sequence)clear("Vorschau nicht verfügbar. Bitte später erneut berechnen. Dein Plan bleibt unverändert.")}
   finally{if(ticket===sequence){busy=false;sync()}}
