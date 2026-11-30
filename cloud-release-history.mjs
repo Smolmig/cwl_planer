@@ -4,6 +4,14 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.42.0",
+      "releaseType": "minor",
+      "date": "2026-11-30",
+      "title": "Mitglieder und CWL auf Handy und Ultrawide",
+      "description": "Mitglieder und Kaderplanung getrennt, kompaktere Spielerkarten, bessere Flächennutzung bis Ultrawide und größere Touchflächen für Kriegstage. Einheitliche Statusfarben und vollständige Spielernamen."
+  },
+
+  {
       "version": "v1.41.0",
       "releaseType": "minor",
       "date": "2026-11-28",

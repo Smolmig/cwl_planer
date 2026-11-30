@@ -17,3 +17,6 @@ f446724: 3/3 Workflows erfolgreich. GitHub-Artifact 15415342199 (member-form-ux-
 
 ## Fünfter UI-Patch: Tagesnavigation und semantische Hinweise
 Tastaturfokus bleibt beim Neurendern der Tagesbuttons auf demselben Tag, auch bei einer Hintergrundaktualisierung. Statusflächen des intelligenten Planers unterscheiden veröffentlichte (grün), ausstehende (amber) und nicht mehr passende (rot) Aufstellungen, ohne die bestehende Statusberechnung oder Texte zu verändern. Warnungen nutzen Theme-Farben mit dezentem Rand; lange Teamüberschriften/Angriffszähler dürfen umbrechen. Der Browser-Test prüft Enter-Tastenbedienung, Fokus nach erneutem Rendern und Warnungsfläche. Keine Änderungen an Solver, Berechtigungen oder DB. Neue CI und Freigabe offen.
+
+## Release-Kandidat v1.42.0
+9b56045: alle 3 Workflows erfolgreich, 1088/1088 Regressionen. Artifact 15421195043 tatsächlich gesichtet (Arena Mitglieder 390/3440, Kriegstag 390); Namen vollständig, Flächennutzung deutlich verbessert. Tests verwenden synthetische Kader und keine produktiven Clans; keine echte Live-CWL validiert. Separates Minor-Release vorbereitet, Versionsreferenzen und Cache-Busting synchronisiert; neue CI vor Merge erforderlich. #365/#367 nicht enthalten. Release-Datum bei tatsächlicher Veröffentlichung prüfen.
