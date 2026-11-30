@@ -29,7 +29,9 @@ test("public update timeline covers every official Cloud release and correctly d
  }
  const groups=groupReleasesByDate();
  assert.equal(groups.flatMap(g=>g.items).length,releaseHistory.length);
- assert.equal(groups[0].date,"2026-11-28");
+ assert.equal(groups[0].date,version.released,"newest date must match release metadata");
+ assert.equal(releaseHistory[0].date,version.released);
+ assert.equal(releaseHistory.find(r=>r.version==="v1.41.0").date,"2026-11-28","previous official publication date remains unchanged");
 });
 
 test("history is discoverable from quick settings and retains the local More fallback",()=>{

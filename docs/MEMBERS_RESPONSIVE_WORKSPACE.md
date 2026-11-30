@@ -20,3 +20,5 @@ Tastaturfokus bleibt beim Neurendern der Tagesbuttons auf demselben Tag, auch be
 
 ## Release-Kandidat v1.42.0
 9b56045: alle 3 Workflows erfolgreich, 1088/1088 Regressionen. Artifact 15421195043 tatsächlich gesichtet (Arena Mitglieder 390/3440, Kriegstag 390); Namen vollständig, Flächennutzung deutlich verbessert. Tests verwenden synthetische Kader und keine produktiven Clans; keine echte Live-CWL validiert. Separates Minor-Release vorbereitet, Versionsreferenzen und Cache-Busting synchronisiert; neue CI vor Merge erforderlich. #365/#367 nicht enthalten. Release-Datum bei tatsächlicher Veröffentlichung prüfen.
+
+Release-Prüfung 9607b91: Safari/WebKit und Strategic Browser erfolgreich; allgemeine Regression 1086/1088, ausschließlich zwei veraltete Datumserwartungen (28.11. statt 30.11.). Korrigiert: aktuelles Datum, Changelog, Historie-/Metadaten-Konsistenz, unverändertes historisches Datum v1.41.0 und zusätzlicher Cache-Key-Test. Keine Änderung an der Anwendung. Erneute CI erforderlich.
