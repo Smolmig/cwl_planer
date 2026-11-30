@@ -12,16 +12,21 @@ async function fixture(){
  add("cwl_activity_member_marks",{clan_tag:"#PYP",player_tag:"#PYY",discord:false});
  add("cwl_activity_account_links",{clan_tag:"#PYP",player_tag:"#PYQ",primary_tag:"#PYY"});
  add("cwl_normal_war_details",{source_clash_tag:"#PYG",war_key:"normal:fixture",started_at:created,ended_at:"2026-11-30T00:00:00Z",captured_at:"2026-11-30T00:01:00Z",report:{source_clash_tag:"#PYG",war_key:"normal:fixture",complete:true}});
+ add("cwl_grind_donation_checkpoints",{source_clash_tag:"#PYG",player_tag:"#PYY",observed_from:created,observed_to:created,present:false,counter:null});
+ add("cwl_grind_donation_events",{source_clash_tag:"#PYG",player_tag:"#PYY",interval_from:created,interval_to:"2026-11-29T00:30:00Z",amount:800,reason:"increase"});
  return {core,snapshot:{kind:"cwl-cloud-app-backup",format_version:2,created_at:created,consistency:"server-stable-statement",clans:[{source_clan_id:clanId,name:" Fixture ",clash_tag:"#PYP",tables}]},serverReceipt:{id:"00000000-0000-4000-8000-000000000098",owner_user_id:owner,payload_sha256:"a".repeat(64),snapshot_at:created}};
 }
-test("Format 2 validates all 22 datasets, retains explicit false and official results without activating v1 restore",async()=>{
+test("Format 2 validates all 24 datasets, retains explicit false and official results without activating v1 restore",async()=>{
  const {core,snapshot,serverReceipt}=await fixture();
  const file=await core.createPortableCloudBackupV2({snapshot,serverReceipt});
  const checked=await core.verifyPortableCloudBackupV2(JSON.parse(JSON.stringify(file)));
  assert.equal(core.PORTABLE_CLOUD_BACKUP_FORMAT,1);
  assert.equal(core.PORTABLE_CLOUD_TABLES.length,17);
- assert.equal(core.PORTABLE_CLOUD_TABLES_V2.length,22);
+ assert.equal(core.PORTABLE_CLOUD_TABLES_V2.length,24);
  assert.equal(checked.clans[0].name," Fixture ");
+ assert.equal(checked.clans[0].tables.cwl_grind_donation_checkpoints[0].present,false);
+ assert.equal(checked.clans[0].tables.cwl_grind_donation_checkpoints[0].counter,null);
+ assert.equal(checked.clans[0].tables.cwl_grind_donation_events[0].amount,800);
  assert.equal(core.canonicalBackupJson(checked.clans[0].tables.cwl_normal_war_details),core.canonicalBackupJson(snapshot.clans[0].tables.cwl_normal_war_details));
  assert.equal(checked.clans[0].tables.cwl_activity_member_marks[0].discord,false);
  assert.equal(checked.clans[0].tables.cwl_goldpass_raffles[0].official.winner.tag,"#PYY");
@@ -35,6 +40,9 @@ test("Format 2 rejects missing dataset, extra column, duplicate campaign, unsafe
  const create=fn=>{const copy=structuredClone(snapshot);fn(copy.clans[0].tables,copy);return core.createPortableCloudBackupV2({snapshot:copy,serverReceipt});};
  await assert.rejects(create(t=>delete t.cwl_activity_member_marks),/Datensatz fehlt/);
  await assert.rejects(create(t=>delete t.cwl_normal_war_details),/Datensatz fehlt/);
+ await assert.rejects(create(t=>delete t.cwl_grind_donation_checkpoints),/Datensatz fehlt/);
+ await assert.rejects(create(t=>delete t.cwl_grind_donation_events),/Datensatz fehlt/);
+ await assert.rejects(create(t=>t.cwl_grind_donation_events.push({...t.cwl_grind_donation_events[0]})),/doppelter Primärschlüssel/);
  await assert.rejects(create(t=>t.cwl_normal_war_details.push({...t.cwl_normal_war_details[0]})),/doppelter Primärschlüssel/);
  await assert.rejects(create(t=>t.cwl_activity_account_links[0].secret="never"),/unerlaubtes Feld/);
  await assert.rejects(create(t=>t.cwl_activity_campaigns.push({...t.cwl_activity_campaigns[0]})),/doppelter Primärschlüssel/);

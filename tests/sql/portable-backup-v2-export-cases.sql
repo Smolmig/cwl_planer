@@ -1,3 +1,7 @@
+INSERT INTO public.cwl_grind_donation_checkpoints VALUES ('00000000-0000-4000-8000-000000000001','#PYP','#PYY','2026-11-15 01:00Z','2026-11-15 01:00Z',true,5300),('00000000-0000-4000-8000-000000000001','#PYG','#PYY','2026-11-14 01:00Z','2026-11-14 01:00Z',false,NULL);
+INSERT INTO public.cwl_grind_donation_events VALUES ('00000000-0000-4000-8000-000000000001','#PYP','#PYY','2026-11-15 00:30Z','2026-11-15 01:00Z',800,'increase'),('00000000-0000-4000-8000-000000000001','#PYG','#PYY','2026-11-14 00:30Z','2026-11-14 01:00Z',400,'increase');
+INSERT INTO public.cwl_grind_donation_checkpoints VALUES ('00000000-0000-4000-8000-000000000003','#PYC','#PYY','2026-11-15 01:00Z','2026-11-15 01:00Z',true,5300),('00000000-0000-4000-8000-000000000003','#PYG','#PYY','2026-11-14 01:00Z','2026-11-14 01:00Z',false,NULL);
+INSERT INTO public.cwl_grind_donation_events VALUES ('00000000-0000-4000-8000-000000000003','#PYC','#PYY','2026-11-15 00:30Z','2026-11-15 01:00Z',800,'increase'),('00000000-0000-4000-8000-000000000003','#PYG','#PYY','2026-11-14 00:30Z','2026-11-14 01:00Z',400,'increase');
 -- Run only after synthetic setup and private format-2 candidate.
 DO $test$
 DECLARE
@@ -18,8 +22,8 @@ BEGIN
  witness:=private.cwl_issue_owned_backup_witness_v2(ARRAY[b,a]);
  payload:=witness->'snapshot'; rid:=(witness#>>'{server_receipt,id}')::uuid;
  IF payload->>'format_version'<>'2' OR
- (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,0,tables}'))<>22 OR
- (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,1,tables}'))<>22 OR
+ (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,0,tables}'))<>24 OR
+ (SELECT count(*) FROM jsonb_object_keys(payload#>'{clans,1,tables}'))<>24 OR
  payload#>>'{clans,0,source_clan_id}'<>a::text THEN
   RAISE EXCEPTION 'Format-2 dataset selection failed';
  END IF;
@@ -38,7 +42,7 @@ BEGIN
    (SELECT report FROM public.cwl_normal_war_details WHERE clan_id=a)
  OR payload#>>'{clans,0,tables,cwl_normal_war_details,0,source_clash_tag}' IS DISTINCT FROM '#PYG'
  THEN RAISE EXCEPTION 'Historical archive report not preserved'; END IF;
- FOREACH t IN ARRAY ARRAY['cwl_goldpass_raffles','cwl_activity_campaigns','cwl_activity_member_marks','cwl_activity_account_links','cwl_normal_war_details'] LOOP
+ FOREACH t IN ARRAY ARRAY['cwl_goldpass_raffles','cwl_activity_campaigns','cwl_activity_member_marks','cwl_activity_account_links','cwl_grind_donation_checkpoints','cwl_grind_donation_events','cwl_normal_war_details'] LOOP
   IF payload#>ARRAY['clans','1','tables',t] IS DISTINCT FROM '[]'::jsonb THEN
     RAISE EXCEPTION 'Foreign dataset leaked: %',t;
   END IF;
@@ -88,6 +92,6 @@ BEGIN
  OR has_table_privilege('authenticated','private.cwl_portable_backup_v2_witnesses','SELECT')
  OR has_table_privilege('service_role','private.cwl_portable_backup_v2_witnesses','UPDATE')
  THEN RAISE EXCEPTION 'Private candidate is exposed'; END IF;
- RAISE NOTICE 'Format-2 22-area witness, original v1 export, feature values, tamper checks, isolation and grants passed';
+ RAISE NOTICE 'Format-2 24-area witness, original v1 export, feature values, tamper checks, isolation and grants passed';
 END;
 $test$;

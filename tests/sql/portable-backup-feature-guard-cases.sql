@@ -15,7 +15,7 @@ DECLARE
  cases integer:=0;
 BEGIN
  PERFORM set_config('fixture.actor',actor::text,true);
- FOREACH t IN ARRAY ARRAY['cwl_goldpass_raffles','cwl_activity_campaigns','cwl_activity_member_marks','cwl_activity_account_links','cwl_strategic_assignments','cwl_strategic_recompute_claims','cwl_normal_war_details'] LOOP
+ FOREACH t IN ARRAY ARRAY['cwl_goldpass_raffles','cwl_activity_campaigns','cwl_activity_member_marks','cwl_activity_account_links','cwl_strategic_assignments','cwl_strategic_recompute_claims','cwl_normal_war_details','cwl_grind_donation_checkpoints','cwl_grind_donation_events'] LOOP
   EXECUTE format('INSERT INTO public.%I VALUES ($1)',t) USING target;
   FOREACH apply IN ARRAY ARRAY[false,true] LOOP
    FOREACH multi IN ARRAY ARRAY[false,true] LOOP
@@ -37,7 +37,7 @@ BEGIN
   EXECUTE format('DELETE FROM public.%I WHERE clan_id=$1',t) USING target;
   EXECUTE format('INSERT INTO public.%I VALUES ($1)',t) USING other;
  END LOOP;
- -- A clean target must pass the guard even if another clan has all seven data types.
+ -- A clean target must pass the guard even if another clan has all nine data types.
  FOREACH apply IN ARRAY ARRAY[false,true] LOOP
   FOREACH multi IN ARRAY ARRAY[false,true] LOOP
    blocked:=false;
@@ -63,7 +63,7 @@ BEGIN
  EXCEPTION WHEN insufficient_privilege THEN blocked:=true;
  END;
  IF NOT blocked THEN RAISE EXCEPTION 'Foreign target accepted'; END IF;
- IF cases<>32 THEN RAISE EXCEPTION 'Unexpected case count %',cases; END IF;
- RAISE NOTICE '32 feature-guard cases and one foreign-owner case passed';
+ IF cases<>40 THEN RAISE EXCEPTION 'Unexpected case count %',cases; END IF;
+ RAISE NOTICE '40 feature-guard cases and one foreign-owner case passed';
 END;
 $test$;

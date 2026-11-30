@@ -34,3 +34,6 @@ INSERT INTO public.cwl_cloud_profiles SELECT id,1,'{}'::jsonb FROM public.cwl_cl
 INSERT INTO public.cwl_plan_review_state SELECT id FROM public.cwl_clans;
 
 CREATE TABLE public.cwl_normal_war_details(clan_id uuid REFERENCES public.cwl_clans(id));
+
+CREATE TABLE public.cwl_grind_donation_checkpoints(clan_id uuid REFERENCES public.cwl_clans(id));
+CREATE TABLE public.cwl_grind_donation_events(clan_id uuid REFERENCES public.cwl_clans(id));

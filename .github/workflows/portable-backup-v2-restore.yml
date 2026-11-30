@@ -2,6 +2,8 @@ name: Portable backup v2 full restore SQL
 on:
   pull_request:
     paths:
+      - 'scripts/cwl-grind-counter-transition.sql'
+      - 'scripts/cwl-grind-donation-ledger.sql'
       - 'scripts/cwl-portable-backup-v2-*.sql'
       - 'tests/sql/portable-backup-v2-restore-*.sql'
       - 'tests/sql/package6-large-report-fixture.sql'
@@ -26,12 +28,12 @@ jobs:
           --health-retries 10
     steps:
       - uses: actions/checkout@v4
-      - name: Verify signed 22-area multi-clan restore and rollback
+      - name: Verify signed 24-area multi-clan restore and rollback
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          cat tests/sql/portable-cloud-export-fixture.sql tests/sql/portable-cloud-restore-fixture.sql supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql tests/sql/portable-pristine-clan-restore-fixture.sql tests/sql/portable-backup-v2-restore-setup.sql scripts/cwl-portable-backup-v2-export.sql scripts/cwl-portable-backup-v2-restore.sql tests/sql/portable-backup-v2-restore-cases.sql scripts/cwl-portable-backup-v2-api.sql tests/sql/portable-backup-v2-api-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+          cat tests/sql/portable-cloud-export-fixture.sql tests/sql/portable-cloud-restore-fixture.sql supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql tests/sql/portable-pristine-clan-restore-fixture.sql tests/sql/portable-backup-v2-restore-setup.sql scripts/cwl-grind-counter-transition.sql scripts/cwl-grind-donation-ledger.sql scripts/cwl-portable-backup-v2-export.sql scripts/cwl-portable-backup-v2-restore.sql tests/sql/portable-backup-v2-restore-cases.sql scripts/cwl-portable-backup-v2-api.sql tests/sql/portable-backup-v2-api-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
       - name: Exercise witnessed export and restore of 240 full reports
         env:
           PG_CONTAINER: ${{ job.services.postgres.id }}

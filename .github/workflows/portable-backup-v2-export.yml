@@ -2,6 +2,8 @@ name: Portable backup v2 export SQL
 on:
   pull_request:
     paths:
+      - 'scripts/cwl-grind-counter-transition.sql'
+      - 'scripts/cwl-grind-donation-ledger.sql'
       - 'scripts/cwl-portable-backup-v2-export.sql'
       - 'tests/sql/portable-backup-v2-export-*.sql'
       - '.github/workflows/portable-backup-v2-export.yml'
@@ -28,4 +30,4 @@ jobs:
           PG_CONTAINER: ${{ job.services.postgres.id }}
         run: |
           set -euo pipefail
-          cat tests/sql/portable-backup-v2-export-setup.sql scripts/cwl-portable-backup-v2-export.sql tests/sql/portable-backup-v2-export-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+          cat tests/sql/portable-backup-v2-export-setup.sql scripts/cwl-grind-counter-transition.sql scripts/cwl-grind-donation-ledger.sql scripts/cwl-portable-backup-v2-export.sql tests/sql/portable-backup-v2-export-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1

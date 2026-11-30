@@ -172,6 +172,16 @@ BEGIN
        USING ERRCODE='40001';
    END IF;
  END IF;
+ IF pg_catalog.to_regclass('public.cwl_grind_donation_checkpoints') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM public.cwl_grind_donation_checkpoints WHERE clan_id=p_target_clan_id) THEN
+     RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data' USING ERRCODE='40001';
+   END IF;
+ END IF;
+ IF pg_catalog.to_regclass('public.cwl_grind_donation_events') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM public.cwl_grind_donation_events WHERE clan_id=p_target_clan_id) THEN
+     RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data' USING ERRCODE='40001';
+   END IF;
+ END IF;
  -- END FEATURE-EMPTY GUARD #178
  v_before:=public.cwl_export_owned_backup(ARRAY[p_target_clan_id]);
  v_target_digest:=pg_catalog.encode(pg_catalog.sha256(pg_catalog.convert_to(
@@ -631,6 +641,16 @@ BEGIN
    IF EXISTS (SELECT 1 FROM public.cwl_normal_war_details WHERE clan_id=p_target_clan_id) THEN
      RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data'
        USING ERRCODE='40001';
+   END IF;
+ END IF;
+ IF pg_catalog.to_regclass('public.cwl_grind_donation_checkpoints') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM public.cwl_grind_donation_checkpoints WHERE clan_id=p_target_clan_id) THEN
+     RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data' USING ERRCODE='40001';
+   END IF;
+ END IF;
+ IF pg_catalog.to_regclass('public.cwl_grind_donation_events') IS NOT NULL THEN
+   IF EXISTS (SELECT 1 FROM public.cwl_grind_donation_events WHERE clan_id=p_target_clan_id) THEN
+     RAISE EXCEPTION 'Replacement clan already contains raffle, member metadata or strategic planning data' USING ERRCODE='40001';
    END IF;
  END IF;
  -- END FEATURE-EMPTY GUARD #178

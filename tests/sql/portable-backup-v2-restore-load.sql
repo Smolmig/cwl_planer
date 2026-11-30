@@ -39,7 +39,7 @@ BEGIN
  SELECT load_witness.w INTO w FROM load_witness; rid:=(w#>>'{server_receipt,id}')::uuid;
  p:=public.cwl_backup_v2_restore(rid,w->'snapshot',ARRAY['f2222222-2222-4222-8222-222222222222'::uuid],ARRAY[1]::bigint[]);
  result:=public.cwl_backup_v2_restore(rid,w->'snapshot',ARRAY['f2222222-2222-4222-8222-222222222222'::uuid],ARRAY[1]::bigint[],ARRAY[p#>>'{previews,0,target_fingerprint}'],true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2');
- IF result->>'applied' IS DISTINCT FROM 'true' OR result#>>'{results,0,restored_table_count}' IS DISTINCT FROM '22' THEN RAISE EXCEPTION 'Large restore failed'; END IF;
+ IF result->>'applied' IS DISTINCT FROM 'true' OR result#>>'{results,0,restored_table_count}' IS DISTINCT FROM '24' THEN RAISE EXCEPTION 'Large restore failed'; END IF;
  RAISE NOTICE 'PASS: witnessed large restore preview and apply in % ms',round(extract(epoch FROM clock_timestamp()-t)*1000);
 END;
 $restore$;

@@ -20,7 +20,7 @@ RETURNS jsonb LANGUAGE plpgsql IMMUTABLE SET search_path='' AS $fn$
 DECLARE
  v_clan jsonb; v_key text; v_raw jsonb; v_arr jsonb; v_tables jsonb;
  v_clans jsonb:='[]'::jsonb; v_keys text[];
- v_expected CONSTANT text[]:=ARRAY['cwl_activity_account_links','cwl_activity_campaigns','cwl_activity_member_marks','cwl_change_events','cwl_clan_absence_observations','cwl_clan_cw_missed_decisions','cwl_clan_donation_observations','cwl_clan_management_rules','cwl_clan_member_tenure','cwl_clan_review_decisions','cwl_cloud_profiles','cwl_goldpass_raffles','cwl_group_archives','cwl_missed_owner_decisions','cwl_normal_war_details','cwl_own_lineup_archives','cwl_plan_review_state','cwl_plan_suggestions','cwl_profile_snapshots','cwl_stat_attacks','cwl_stat_missed','cwl_stat_wars'];
+ v_expected CONSTANT text[]:=ARRAY['cwl_activity_account_links','cwl_activity_campaigns','cwl_activity_member_marks','cwl_change_events','cwl_clan_absence_observations','cwl_clan_cw_missed_decisions','cwl_clan_donation_observations','cwl_clan_management_rules','cwl_clan_member_tenure','cwl_clan_review_decisions','cwl_cloud_profiles','cwl_goldpass_raffles','cwl_grind_donation_checkpoints','cwl_grind_donation_events','cwl_group_archives','cwl_missed_owner_decisions','cwl_normal_war_details','cwl_own_lineup_archives','cwl_plan_review_state','cwl_plan_suggestions','cwl_profile_snapshots','cwl_stat_attacks','cwl_stat_missed','cwl_stat_wars'];
 BEGIN
  IF pg_catalog.jsonb_typeof(p_payload) IS DISTINCT FROM 'object'
  OR p_payload->>'kind' IS DISTINCT FROM 'cwl-cloud-app-backup'
@@ -49,7 +49,7 @@ BEGIN
    SELECT pg_catalog.array_agg(k ORDER BY k COLLATE "C") INTO v_keys
      FROM pg_catalog.jsonb_object_keys(v_clan->'tables') k;
    IF v_keys IS DISTINCT FROM v_expected THEN
-     RAISE EXCEPTION 'Format 2 requires exactly the 22 named datasets' USING ERRCODE='22023';
+     RAISE EXCEPTION 'Format 2 requires exactly the 24 named datasets' USING ERRCODE='22023';
    END IF;
    v_tables:='{}'::jsonb;
    FOR v_key,v_raw IN SELECT key,value FROM pg_catalog.jsonb_each(v_clan->'tables') LOOP
@@ -100,6 +100,10 @@ BEGIN
       (SELECT clan_id, clan_tag, player_tag, discord, updated_at FROM public.cwl_activity_member_marks WHERE clan_id=v_id ORDER BY clan_tag, player_tag LIMIT 100001) item),'[]'::jsonb),
     'cwl_activity_account_links',COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(item)) FROM
       (SELECT clan_id, clan_tag, player_tag, primary_tag, updated_at FROM public.cwl_activity_account_links WHERE clan_id=v_id ORDER BY clan_tag, player_tag LIMIT 100001) item),'[]'::jsonb),
+    'cwl_grind_donation_checkpoints',COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(item)) FROM
+      (SELECT clan_id,source_clash_tag,player_tag,observed_from,observed_to,present,counter FROM public.cwl_grind_donation_checkpoints WHERE clan_id=v_id ORDER BY source_clash_tag,player_tag LIMIT 100001) item),'[]'::jsonb),
+    'cwl_grind_donation_events',COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(item)) FROM
+      (SELECT clan_id,source_clash_tag,player_tag,interval_from,interval_to,amount,reason FROM public.cwl_grind_donation_events WHERE clan_id=v_id ORDER BY source_clash_tag,player_tag,interval_to LIMIT 100001) item),'[]'::jsonb),
     'cwl_normal_war_details',COALESCE((SELECT pg_catalog.jsonb_agg(pg_catalog.to_jsonb(item)) FROM
       (SELECT clan_id, source_clash_tag, war_key, started_at, ended_at, report, captured_at FROM public.cwl_normal_war_details WHERE clan_id=v_id ORDER BY source_clash_tag, war_key LIMIT 100001) item),'[]'::jsonb)
   ) INTO v_extra;
