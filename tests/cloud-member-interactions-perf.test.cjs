@@ -226,6 +226,16 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
  for(const node of document.querySelectorAll(".view"))node.classList.toggle("active",node.id==="view-members");
  document.getElementById("view-members").classList.add("active");
  renderMembers();
+ window.__fullRoster=()=>{
+  const base=state.members.slice();
+  const chars="0289PYLQGRJCUV";
+  for(let i=4;i<55;i++){
+   const sample=base[i%4],tag="#Q"+chars[Math.floor(i/14)]+chars[i%14]+"2";
+   models[tag]=models[sample.playerTag];
+   state.members.push({...sample,id:"id"+i,playerTag:tag,name:i%7===0?"Sehr langer Spielername "+i:"Testspieler "+i,participating:i<50&&i%8!==0,fixed:i%9===0,cocOrder:i,cocSyncState:i>=50?"former":"active"});
+  }
+  renderMembers();
+ };
  `;
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
@@ -266,6 +276,23 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
     if(process.env.CWL_UX_SCREENSHOTS){
      const target=process.env.CWL_UX_SCREENSHOTS;fs.mkdirSync(target,{recursive:true});
      await page.locator("#view-members").screenshot({path:path.join(target,"members-"+width+".png"),animations:"disabled",timeout:10000});
+    }
+    if([320,390,1366,3440].includes(width)){
+     await page.evaluate(()=>window.__fullRoster());
+     for(const theme of ["arena","light"]){
+      await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.scrollTo(0,0)},theme);
+      const full=await page.evaluate(()=>{
+       const cards=[...document.querySelectorAll("#memberList>.member")],r=cards[0].getBoundingClientRect();
+       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
+      });
+      assert.equal(full.count,55);
+      assert.match(full.countText,/55 von 55 im Plan · inkl\. Ausgetretene/);
+      assert.ok(full.scroll<=width+2,"full roster page overflow "+theme+" "+width+" "+JSON.stringify(full));
+      assert.equal(full.overflow,false,"full roster card overflow "+theme+" "+width);
+      if(width===390)assert.ok(full.firstHeight<=280,"mobile card density "+JSON.stringify(full));
+      if(width===3440)assert.ok(full.sortWidth<=400&&full.filterWidth<2000,"oversized desktop controls "+JSON.stringify(full));
+      if(process.env.CWL_UX_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"members-full-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});
+     }
     }
    }finally{await page.close()}
   }
