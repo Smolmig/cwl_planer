@@ -61,7 +61,7 @@ BEGIN
  OR (SELECT count(DISTINCT m->>'tag') FROM pg_catalog.jsonb_array_elements(p_members) m)<>pg_catalog.jsonb_array_length(p_members)
  THEN RAISE EXCEPTION 'Invalid grind roster members' USING ERRCODE='22023'; END IF;
  -- Same advisory lock as current roster collector, and lock clan link.
- PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_clan::text,0));
+ IF NOT pg_catalog.pg_try_advisory_xact_lock(pg_catalog.hashtextextended(p_clan::text,0)) THEN RETURN 'busy'; END IF;
  PERFORM 1 FROM public.cwl_clans WHERE id=p_clan AND clash_tag=p_tag FOR SHARE;
  IF NOT FOUND THEN RAISE EXCEPTION 'Grind clan link changed' USING ERRCODE='42501'; END IF;
  SELECT max(observed_to) INTO v_watermark FROM public.cwl_grind_donation_checkpoints WHERE clan_id=p_clan AND source_clash_tag=p_tag;
