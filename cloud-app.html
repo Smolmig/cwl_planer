@@ -4331,6 +4331,26 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-members .strategic-roster-workspace .strategic-config-feedback:not(:empty){display:block;font-size:12px;color:var(--muted);margin:0}
 }
 
+
+/* Workflow acceptance: first result rows above the fold at 390×844. */
+#view-members .strategic-roster-workspace[data-step="result"] .strategic-roster-result-pane #strategicPilotStatus{font-size:11px;line-height:1.35;margin:0 0 6px}
+#view-members .strategic-roster-workspace .strategic-format-hint{font-size:12px;line-height:1.35;margin:4px 0 8px;color:var(--muted)}
+#view-members .strategic-roster-metrics{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px 8px;margin:6px 0 8px}
+#view-members .strategic-roster-metric{display:flex;flex-direction:column;gap:2px;min-width:0;padding:6px 8px;background:color-mix(in srgb,var(--line) 20%,var(--card));border-radius:6px}
+#view-members .strategic-roster-metric small{font-size:11px;line-height:1.2;color:var(--muted)}
+#view-members .strategic-roster-metric strong{font-size:18px;line-height:1.15;font-variant-numeric:tabular-nums}
+#view-members .strategic-roster-conditional{grid-column:1/-1;margin:2px 0;font-size:12px;line-height:1.3}
+#view-members .strategic-roster-notes{color:var(--muted);font-size:12px;line-height:1.45;margin-top:12px}
+#view-members .strategic-roster-workspace[data-step="result"] #strategicPilotDetails{margin-top:4px}
+#view-members .strategic-roster-workspace[data-step="result"] .strategic-roster-intro{display:none}
+@media(min-width:1200px){
+ #view-members .strategic-roster-metrics{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+@media(max-width:899px){
+ #view-members .strategic-roster-stepbar{position:sticky;top:var(--cwl-topbar-height,78px);z-index:16;background:var(--bg);padding:4px 0}
+ #view-members .strategic-roster-workspace[data-step="result"] .strategic-roster-result-pane{padding:10px}
+ #view-members .strategic-roster-comparison th,#view-members .strategic-roster-comparison td{font-size:12px}
+}
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">

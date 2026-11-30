@@ -110,7 +110,11 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
    assert.equal(await entry.locator("#strategicPilotDetails").evaluate(n=>n.open),true);
    assert.equal(await entry.locator("tbody tr").count(),18);
    assert.equal(await entry.locator("#strategicPilotDetails > summary").isVisible(),false);
-   if(width===390)assert.equal(await entry.locator(".strategic-roster-controls").isVisible(),false,"mobile results replace the form");
+   if(width===390){
+    assert.equal(await entry.locator(".strategic-roster-controls").isVisible(),false,"mobile results replace the form");
+    const visible=await entry.locator("tbody tr").first().evaluate(n=>{const r=n.getBoundingClientRect(),nav=document.querySelector(".bottomnav")?.getBoundingClientRect();return {top:r.top,bottom:r.bottom,limit:nav&&nav.top>0?nav.top:innerHeight}});
+    assert.ok(visible.top<visible.limit-20,"first result row must be visible after calculate, no extra scrolling "+JSON.stringify(visible));
+   }
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"roster workflow overflow "+width);
    if(dir)await page.screenshot({path:path.join(dir,"roster-step-result-"+width+".png")});
   }

@@ -159,18 +159,35 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   for(const [v,t] of [["all","Alle Spieler"],["changes","Nur Änderungen"],["review","Prüfbedarf"]]){const o=el("option",t);o.value=v;filter.append(o)}
   for(const sc of s.scenarios){const o=el("option",sc.size+" Spieler"+(sc.excluded.length?" · prüfen":" · alle"));o.value=String(sc.size);choice.append(o)}
   choice.style.maxWidth="480px";filter.style.maxWidth="480px";
-  results.append(el("h3","Kadervergleich"),el("p",formatText),choice,overview,el("p","Die Empfehlungen sind keine Teilnahmeentscheidung. Setze Dabei, Fix und Tagesregeln weiterhin in der Mitgliederliste."));
-  if(s.participation?.no)results.append(el("p",s.participation.no===1?"Eine Absage wurde nur für diesen Entwurf berücksichtigt.":s.participation.no+" Absagen wurden nur für diesen Entwurf berücksichtigt."));
-  if(s.oldSeason)results.append(el("p","Der bisherige CWL-Plan bleibt unverändert. Tagesregeln und Einsatzziele der alten Saison gelten nicht für diesen Entwurf. Fix-Spieler und allgemeine Einstellungen bleiben berücksichtigt."));
+  const resultHeading=el("h3","Kadervergleich"),formatHint=el("p",formatText);
+  formatHint.className="strategic-format-hint";
+  overview.className="strategic-roster-metrics";
+  const resultNotes=el("div");resultNotes.className="strategic-roster-notes";
+  resultNotes.append(el("p","Die Empfehlungen sind keine Teilnahmeentscheidung. Setze Dabei, Fix und Tagesregeln weiterhin in der Mitgliederliste."));
+  if(s.participation?.no)resultNotes.append(el("p",s.participation.no===1?"Eine Absage wurde nur für diesen Entwurf berücksichtigt.":s.participation.no+" Absagen wurden nur für diesen Entwurf berücksichtigt."));
+  if(s.oldSeason)resultNotes.append(el("p","Der bisherige CWL-Plan bleibt unverändert. Tagesregeln und Einsatzziele der alten Saison gelten nicht für diesen Entwurf. Fix-Spieler und allgemeine Einstellungen bleiben berücksichtigt."));
+  results.append(resultHeading,formatHint,choice,overview);
+  // Keep the decision caveats; put the full explanation after the table in the
+  // flat members workflow, not between the user and the results.
+  if(!isRosterWorkspace())results.append(resultNotes);
   function selected(){
    const sc=s.scenarios.find(x=>String(x.size)===choice.value)||s.scenarios[0],m=sc.metrics;
    overview.replaceChildren();rows.replaceChildren();rows.append(filter);
-   line(overview,"Geplante Einsätze pro Spieler",m.minAppearances+"–"+m.maxAppearances);
-   line(overview,"Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
-   line(overview,"Bestätigte Ersatzspieler je Tag (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
-   if(m.minimumConfirmedReserve<0)line(overview,"Noch benötigte Zusagen (am knappsten Tag)",String(-m.minimumConfirmedReserve));
-   if(m.conditional)overview.append(el("p",m.conditional+" Spieler mit offener Teilnahme."));
-   if(sc.excluded.length)overview.append(el("p","Einzeln prüfen: "+sc.excluded.join(", ")+". Keine automatische Ausladung."));
+   const metric=(label,value)=>{const box=el("div");box.className="strategic-roster-metric";box.append(el("small",label),el("strong",value));overview.append(box)};
+   if(isRosterWorkspace()){
+    metric("Einsätze je Spieler",m.minAppearances+"–"+m.maxAppearances);
+    metric("Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
+    metric("Bestätigte Reserve (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
+    metric(m.minimumConfirmedReserve<0?"Zusagen fehlen (mind.)":"Teilnahme offen",String(m.minimumConfirmedReserve<0?-m.minimumConfirmedReserve:m.conditional||0));
+    if(m.conditional&&m.minimumConfirmedReserve<0){const hint=el("small",m.conditional+" Spieler mit offener Teilnahme.");hint.className="strategic-roster-conditional";overview.append(hint)}
+   }else{
+    line(overview,"Geplante Einsätze pro Spieler",m.minAppearances+"–"+m.maxAppearances);
+    line(overview,"Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
+    line(overview,"Bestätigte Ersatzspieler je Tag (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
+    if(m.minimumConfirmedReserve<0)line(overview,"Noch benötigte Zusagen (am knappsten Tag)",String(-m.minimumConfirmedReserve));
+    if(m.conditional)overview.append(el("p",m.conditional+" Spieler mit offener Teilnahme."));
+   }
+   if(sc.excluded.length){const hint=el("p","Einzeln prüfen: "+sc.excluded.join(", ")+". Keine automatische Ausladung.");hint.className="strategic-roster-conditional";overview.append(hint)}
    const table=el("table");table.className="strategic-roster-comparison";table.setAttribute("aria-label","Geplante Einsätze vergleichen");table.style.cssText="width:100%;table-layout:fixed;border-collapse:collapse;font-size:inherit";
    const cols=el("colgroup");for(const w of ["58%","21%","21%"]){const col=el("col");col.style.width=w;cols.append(col)}table.append(cols);
    const head=el("thead"),hr=el("tr");for(const v of ["Spieler","Standard","Vorschau"]){const th=el("th",v);th.scope="col";th.style.cssText="text-align:left;overflow-wrap:normal;hyphens:auto;padding:6px 2px;font-size:.78rem";hr.append(th)}head.append(hr);table.append(head);
@@ -184,6 +201,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
     for(const n of [x.standard,x.proposed]){const td=el("td",String(n??"–"));td.style.cssText="padding:8px 2px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums";tr.append(td)}body.append(tr)}
    if(!shown.length){const tr=el("tr"),td=el("td","Keine Spieler für diese Auswahl.");td.colSpan=3;tr.append(td);body.append(tr)}
    table.append(body);rows.append(table);
+   if(isRosterWorkspace())rows.append(resultNotes);
   }
   choice.addEventListener("change",selected);filter.addEventListener("change",()=>{selected();filter.focus({preventScroll:true})});selected();
  }
