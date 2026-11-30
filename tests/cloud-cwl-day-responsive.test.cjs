@@ -15,7 +15,7 @@ test("CWL day navigation and expanded lineup remain usable on mobile and ultrawi
     const root=document.getElementById("planDays");
     for(let i=0;i<7;i++){
      const card=document.createElement("div");card.className="card day-card mobile-lineup-expanded";
-     card.innerHTML='<div class="day-head"><div><div class="day-title">Tag '+(i+1)+'</div><div class="statusline">30/30 Spieler · Aufstellung in Clash fix</div></div><span class="badge ok">IN CLASH FIX</span><button class="btn small why-day-btn">ⓘ</button></div><button class="btn small mobile-lineup-toggle">Aufstellung einklappen</button><div class="lineup"></div><div class="actions day-actions"><span class="statusline">Aufstellung durch Clash bestätigt · Krieg läuft.</span><button class="btn small">Plan-Rotation kopieren</button></div>';
+     card.innerHTML='<div class="day-head"><div><div class="day-title">Tag '+(i+1)+'</div><div class="statusline">30/30 Spieler · Aufstellung in Clash fix</div></div><span class="badge ok">IN CLASH FIX</span><button class="btn small why-day-btn">ⓘ</button></div><button class="btn small mobile-lineup-toggle">Aufstellung einklappen</button><div class="warntext">⚠ Testhinweis: Aufstellung prüfen</div><div class="lineup"></div><div class="actions day-actions"><span class="statusline">Aufstellung durch Clash bestätigt · Krieg läuft.</span><button class="btn small">Plan-Rotation kopieren</button></div>';
      for(let j=0;j<30;j++){const p=document.createElement("div");p.className="player-chip";p.textContent="LangerSpielername "+(j+1);card.querySelector(".lineup").append(p)}
      root.append(card);
     }
@@ -25,14 +25,18 @@ test("CWL day navigation and expanded lineup remain usable on mobile and ultrawi
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
     const buttons=page.locator("#mobileDayTabs button");
     assert.equal(await buttons.count(),7);assert.equal(await buttons.nth(1).getAttribute("aria-label"),"Tag 2, Aufstellung fix");
-    await buttons.nth(3).click();
+    await buttons.nth(3).focus();await buttons.nth(3).press("Enter");
     assert.equal(await buttons.nth(3).getAttribute("aria-pressed"),"true");
+    assert.equal(await buttons.nth(3).evaluate(b=>document.activeElement===b),true,"keyboard focus lost after rerender");
+    await page.evaluate(()=>renderMobileDays());
+    assert.equal(await buttons.nth(3).evaluate(b=>document.activeElement===b),true,"background redraw lost focus");
     assert.equal(await page.locator("#planDays .day-card:not(.mobile-day-hidden)").count(),1);
     const info=await page.evaluate(()=>{
      const card=document.querySelector("#planDays .day-card:not(.mobile-day-hidden)"),lineup=card.querySelector(".lineup");
-     return {scroll:document.documentElement.scrollWidth,buttonHeight:document.querySelector("#mobileDayTabs button").getBoundingClientRect().height,cols:getComputedStyle(lineup).gridTemplateColumns.split(/\s+/).length,overflow:[...lineup.children].some(n=>n.scrollWidth>n.clientWidth+2)};
+     const warning=getComputedStyle(card.querySelector(".warntext"));
+     return {warningBorder:warning.borderLeftWidth,warningColor:warning.color,scroll:document.documentElement.scrollWidth,buttonHeight:document.querySelector("#mobileDayTabs button").getBoundingClientRect().height,cols:getComputedStyle(lineup).gridTemplateColumns.split(/\s+/).length,overflow:[...lineup.children].some(n=>n.scrollWidth>n.clientWidth+2)};
     });
-    assert.ok(info.scroll<=width+2,JSON.stringify(info));assert.ok(info.buttonHeight>=44);assert.equal(info.overflow,false);
+    assert.ok(info.scroll<=width+2,JSON.stringify(info));assert.ok(info.buttonHeight>=44);assert.equal(info.overflow,false);assert.equal(info.warningBorder,"3px");
     if(width<700)assert.equal(info.cols,2);
     if(process.env.CWL_UX_SCREENSHOTS){fs.mkdirSync(process.env.CWL_UX_SCREENSHOTS,{recursive:true});await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"cwl-day-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});}
    }

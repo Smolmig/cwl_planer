@@ -4155,6 +4155,27 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-plan .day-actions{gap:7px}
 }
 
+
+/* Semantic status surfaces: gold remains selection, amber review, red conflict, green confirmed. */
+#view-plan .day-card .warntext{
+ background:color-mix(in srgb,var(--amber) 9%,var(--card));
+ color:var(--text);border:1px solid color-mix(in srgb,var(--amber) 36%,var(--line));
+ border-left:3px solid var(--amber);border-radius:8px;font-size:12px;
+ font-weight:600;line-height:1.45;overflow-wrap:anywhere
+}
+#view-plan .day-warnings-more>summary{min-height:44px;padding:10px 6px;cursor:pointer;color:var(--amber);overflow-wrap:anywhere}
+#view-plan #strategicPublishedStatus[data-plan-status="published"]{
+ border-color:color-mix(in srgb,var(--green) 36%,var(--line));background:color-mix(in srgb,var(--green) 8%,var(--card));color:var(--green)
+}
+#view-plan #strategicPublishedStatus[data-plan-status="pending"]{
+ border-color:color-mix(in srgb,var(--amber) 36%,var(--line));background:color-mix(in srgb,var(--amber) 8%,var(--card));color:var(--text)
+}
+#view-plan #strategicPublishedStatus[data-plan-status="stale"]{
+ border-color:color-mix(in srgb,var(--red) 36%,var(--line));background:color-mix(in srgb,var(--red) 8%,var(--card));color:var(--red)
+}
+#view-plan .cwl-live-team-details>summary .cwl-live-attack-count{white-space:normal;overflow-wrap:anywhere;min-width:0}
+#view-plan .cwl-live-team-details>summary .cwl-team-summary-title{white-space:normal;overflow-wrap:anywhere;min-width:0}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
@@ -5468,6 +5489,7 @@ function calculatePlan(){
     if(status){const mode={balanced:"Ausgewogen",performance:"Leistung",development:"Förderung"}[state.config.strategicMode]||"Ausgewogen";
       status.hidden=!window.CWLCloud?.active||(!planningProfile.strategicPlan&&!state.config.strategicMode&&!state.config.strategicAuto);
       status.className="statusline"+(resolved.status==="stale"?" strategic-notice is-warning":"");
+      status.dataset.planStatus=resolved.status==="published"?"published":resolved.status==="stale"?"stale":state.config.strategicAuto?"pending":"idle";
       status.textContent=resolved.status==="published"?"Intelligenter Planer · "+mode+(planningProfile.strategicPlan?.source==="collector"?" · Automatisch berechnet "+new Date(planningProfile.strategicPlan.observedAt).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):" · Übernommene Aufstellung"):
        resolved.status==="stale"?"⚠ Strategische Aufstellung nicht mehr passend. Standardplan angezeigt – bitte neu berechnen.":
        "Intelligenter Planer · "+mode+(state.config.strategicAuto?" · Automatische Berechnung ausstehend – Standardplan":" · Noch keine strategische Aufstellung übernommen.");
@@ -5628,6 +5650,7 @@ function renderPlan(){
  });root.querySelectorAll(".why-day-btn").forEach(b=>b.onclick=()=>openWhyModal(Number(b.dataset.day)));root.querySelectorAll(".lock-day").forEach(b=>b.onclick=()=>{if(lastPlan.ok===false){showToast("Bitte zuerst die Konflikte bei den Einsatzzielen oder Tagesregeln beheben.");return}openLineupModal(Number(b.dataset.day))});root.querySelectorAll(".edit-day").forEach(b=>b.onclick=()=>openLineupModal(Number(b.dataset.day)));root.querySelectorAll(".unlock-day").forEach(b=>b.onclick=()=>unlockDay(Number(b.dataset.day)));root.querySelectorAll(".copy-changes").forEach(b=>b.onclick=()=>copyChanges(Number(b.dataset.day)));root.querySelectorAll(".mobile-lineup-toggle").forEach(b=>b.onclick=()=>{mobileLineupsExpanded=!mobileLineupsExpanded;renderPlan()});renderMobileDays();window.CWLCloud?.renderLive?.()}
 function renderMobileDays(){
   const root=document.getElementById("mobileDayTabs");if(!root)return;
+  const focusedDay=root.contains(document.activeElement)?document.activeElement?.closest?.("button[data-day]")?.dataset.day:null;
   const days=state.config.days,next=Math.min(playedPrefixLength(),days-1);
   if(mobileSelectedDay===null||mobileSelectedDay>=days||mobileSelectedDay<0)mobileSelectedDay=next;
   const single=uiSettings.dayViewMode==="single";
@@ -5650,6 +5673,7 @@ function renderMobileDays(){
     if(nav && nav.getBoundingClientRect().top<0)nav.scrollIntoView({block:"start",behavior:"auto"});
   });
   document.querySelectorAll("#planDays .day-card").forEach((card,d)=>card.classList.toggle("mobile-day-hidden",single&&d!==mobileSelectedDay));
+  if(focusedDay!=null){const next=[...root.querySelectorAll("button[data-day]")].find(b=>b.dataset.day===focusedDay);next?.focus({preventScroll:true});}
 }
 
 function markRosterAbsenceEdit(m,field){
