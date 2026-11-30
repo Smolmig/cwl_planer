@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.43.0] - 2026-11-30
+
+- Kompakte, ausgerichtete Spielerzeilen statt Kartenwand; Such-/Sortierleiste, Teilnahme, Fix und direkte Spielerdetails. Tagesregeln ohne weiteres Aufklappen, jeweils ein geöffneter Spieler.
+- Eigenständige Kaderplanung mit Konfiguration, Teilnahme und sofort sichtbarem Ergebnis. Mobiler Rückweg zur Liste ohne Vorschauverlust; keine verschachtelten Scrollbereiche. Bestehende Vorgaben und Vorschlagsrechte bleiben geschützt.
+- Abnahme mit 55 synthetischen Mitgliedern, 320–3440 CSS-px, hell/dunkel, Chromium und WebKit. Keine Änderung an Solver, Datenbank oder Offline-PWA.
+
 ## [1.42.0] - 2026-11-30
 
 - Responsive Mitgliederliste bis Ultrawide, kompakte Sortierung und Suche, vollständige Spielernamen und Kennzahlen; Kaderempfehlungen als separate Ansicht.

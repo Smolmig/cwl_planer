@@ -1,5 +1,5 @@
 {
-  "version": "v1.42.0",
+  "version": "v1.43.0",
   "released": "2026-11-30",
-  "summary": "Mitglieder und Kaderplanung getrennt, kompaktere Spielerkarten, bessere Flächennutzung bis Ultrawide und größere Touchflächen für Kriegstage. Einheitliche Statusfarben und vollständige Spielernamen."
+  "summary": "Mitglieder als kompakte Vergleichsliste statt Karten. Kaderplanung mit getrennten Schritten für Konfiguration, Teilnahme und Ergebnis; direkter Rückweg und Tagesregeln ohne weiteres Aufklappen."
 }
