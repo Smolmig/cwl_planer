@@ -4,6 +4,14 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.43.0",
+      "releaseType": "minor",
+      "date": "2026-11-30",
+      "title": "Mitglieder und Kaderplanung neu aufgebaut",
+      "description": "Mitglieder als kompakte Vergleichsliste statt Karten. Kaderplanung mit getrennten Schritten für Konfiguration, Teilnahme und Ergebnis; direkter Rückweg und Tagesregeln ohne weiteres Aufklappen."
+  },
+
+  {
       "version": "v1.42.0",
       "releaseType": "minor",
       "date": "2026-11-30",

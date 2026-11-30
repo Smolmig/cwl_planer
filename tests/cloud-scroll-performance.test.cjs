@@ -121,8 +121,11 @@ test("Large lists: viewport paint skipping, no fixed Gold gradient, mobile hit t
      const member=root.querySelector(".member");
      const note=member.querySelector(".member-note-btn"),order=member.querySelector(".order-btn"),
       edit=member.querySelector(".member-edit-toggle"),pencil=member.querySelector(".member-name-edit");
+     const collapsedPaint=getComputedStyle(member).contentVisibility;
+     const collapsedTools=[note,pencil].every(n=>n.getClientRects().length===0);
+     member.classList.add("member-expanded");
      const metrics={
-      memberPaint:getComputedStyle(member).contentVisibility,
+      memberPaint:collapsedPaint,collapsedTools,
       rowPaint:getComputedStyle(rows.firstElementChild).contentVisibility,
       memberShadow:getComputedStyle(member).boxShadow,
       backgroundAttachment:getComputedStyle(document.body).backgroundAttachment,
@@ -132,7 +135,7 @@ test("Large lists: viewport paint skipping, no fixed Gold gradient, mobile hit t
      return {...metrics,scrollWidth:document.documentElement.scrollWidth,
        viewport:innerWidth,scrollY:window.scrollY};
     });
-    assert.equal(layout.memberPaint,"auto");
+    assert.equal(layout.memberPaint,"auto");assert.equal(layout.collapsedTools,true,"secondary editing tools belong to expanded details");
     assert.equal(layout.rowPaint,"auto");
     assert.equal(layout.memberShadow,"none");
     assert.ok(layout.backgroundAttachment.split(",").every(value=>value.trim()==="scroll"),

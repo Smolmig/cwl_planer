@@ -22,7 +22,7 @@ test("pilot view ignores old-clan responses, preserves same-context disclosure, 
  const root=d.querySelector("#planStrategicPilot"),button=root.querySelector("#strategicPilotCalculate");root.open=true;button.click();assert.match(root.textContent,/berechnet/);
  p.sync();assert.equal(root.open,true);c={...c,key:"new-clan"};p.sync();assert.equal(root.open,false);
  resolve({kind:"roster",mode:"balanced",canApply:false,historyNote:"old private name",scenarios:[]});await new Promise(r=>setImmediate(r));assert.doesNotMatch(root.textContent,/old private name/);
- c=null;p.sync();assert.equal(root.hidden,true);assert.equal(root.querySelectorAll("button").length,2);assert.ok(root.querySelector("#strategicAutoToggle").hidden);dom.window.close();
+ c=null;p.sync();assert.equal(root.hidden,true);assert.deepEqual([...root.querySelectorAll("button:not([data-roster-step]):not([data-roster-back])")].map(b=>b.id).sort(),["strategicAutoToggle","strategicPilotCalculate"]);assert.ok(root.querySelector(".strategic-roster-stepbar").hidden);assert.equal(root.querySelectorAll("tbody tr").length,0);assert.ok(root.querySelector("#strategicAutoToggle").hidden);dom.window.close();
 });
 test("cloud pilot is default off and read only with existing membership verification",()=>{
  const s=fs.readFileSync(path.join(__dirname,"../cloud-sync.mjs"),"utf8"),begin=s.indexOf("const strategicPilotEnabled="),end=s.indexOf("const cloud={",begin),block=s.slice(begin,end);
