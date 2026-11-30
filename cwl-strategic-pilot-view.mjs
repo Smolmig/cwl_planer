@@ -15,7 +15,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  search.type="search";search.name="cwl_participation_filter_query";search.autocomplete="off";search.setAttribute("data-1p-ignore","");search.setAttribute("data-lpignore","true");search.placeholder="Spieler suchen";search.setAttribute("aria-label","Teilnehmer suchen");search.style.cssText="appearance:none;-webkit-appearance:none;width:100%;min-height:44px;max-width:100%;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px";
  counts.setAttribute("role","status");
  participation.append(ps,el("p","Übertrage bekannte Antworten aus eurer Abstimmung. Nicht beantwortete Spieler bleiben offen. Nur für diesen Entwurf."),counts,search,answersHost);
- draftFields.className="strategic-roster-fields";answersHost.className="strategic-participation-answers";draftFields.style.cssText="display:grid;gap:6px";draftFields.append(formatLabel,format,daysLabel,days,participation);
+ draftFields.className="strategic-roster-fields";answersHost.className="strategic-participation-answers";draftFields.style.cssText="display:grid;gap:6px";const field=(label,control)=>{const group=el("div");group.className="strategic-field";group.append(label,control);return group};
+ draftFields.append(field(formatLabel,format),field(daysLabel,days),participation);
  for(const [v,t] of [["balanced","Ausgewogen"],["performance","Leistung"],["development","Förderung"]]){const o=el("option",t);o.value=v;mode.append(o)}
  mode.style.cssText="appearance:none;-webkit-appearance:none;display:block;min-height:44px;width:100%;color:var(--text);background-color:var(--card);background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;border:1px solid var(--line);border-radius:10px;padding:8px 28px 8px 10px";
  format.style.cssText=mode.style.cssText;days.style.cssText=mode.style.cssText;
@@ -24,18 +25,34 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  status.id="strategicPilotStatus";results.id="strategicPilotResults";details.id="strategicPilotDetails";button.id="strategicPilotCalculate";
  button.setAttribute("aria-describedby",status.id);
  status.setAttribute("role","status");status.className="statusline";ds.style.cssText="min-height:44px;padding:10px 0";
- details.append(ds,rows);controls.append(label,mode,modeNote,autoButton,draftFields,button);inner.append(subtitle,controls,status,results,details);root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
+ details.append(ds,rows);
+ const heading=el("h3","Kader konfigurieren");heading.hidden=true;
+ controls.append(heading,field(label,mode),modeNote,autoButton,draftFields,button);
+ const resultPane=el("div");resultPane.className="strategic-roster-result-pane";resultPane.append(status,results,details);
+ subtitle.classList.add("strategic-roster-intro");inner.append(subtitle,controls,resultPane);
+ root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
  let scope=null,token=null,sequence=0,busy=false,stored=null,expiryTimer=null,candidates=[],candidateSignature="",answers=new Map();
  // Native disclosure acts as a separate roster workspace. No additional
  // persistence or solver state; a context switch returns to the member list.
  function syncMemberWorkspace(){
-  const panel=doc.getElementById("membersOverviewPanel");
-  const inMembers=root.closest(".view")?.id==="view-members";
-  if(panel)panel.hidden=Boolean(inMembers&&!root.hidden&&root.open&&getContext()?.phase==="roster");
+  const panel=doc.getElementById("membersOverviewPanel"),nav=doc.getElementById("membersWorkspaceNav");
+  const listTab=doc.getElementById("membersOverviewTab"),rosterTab=doc.getElementById("membersRosterTab");
+  const inMembers=root.closest(".view")?.id==="view-members"&&!root.hidden&&getContext()?.phase==="roster";
+  const rosterOpen=Boolean(inMembers&&root.open);
+  if(panel)panel.hidden=rosterOpen;
+  if(nav)nav.hidden=!inMembers;
+  if(listTab)listTab.setAttribute("aria-pressed",String(!rosterOpen));
+  if(rosterTab)rosterTab.setAttribute("aria-pressed",String(rosterOpen));
+  root.dataset.workspace=inMembers&&nav?"roster":"daily";
+  inner.classList.toggle("strategic-roster-workspace",Boolean(inMembers&&nav));
+  heading.hidden=!(inMembers&&nav);
   if(inMembers)summary.setAttribute("aria-controls","membersOverviewPanel");
   else summary.removeAttribute("aria-controls");
  }
  root.addEventListener("toggle",syncMemberWorkspace);
+ const setWorkspace=open=>{if(root.hidden||root.closest(".view")?.id!=="view-members"||getContext()?.phase!=="roster")return;root.open=open;syncMemberWorkspace()};
+ doc.getElementById("membersOverviewTab")?.addEventListener("click",()=>setWorkspace(false));
+ doc.getElementById("membersRosterTab")?.addEventListener("click",()=>setWorkspace(true));
  function summarize(){
   let yes=0,no=0;for(const a of answers.values()){if(a==="yes")yes++;else if(a==="no")no++}
   counts.textContent=yes+" zugesagt · "+no+" abgesagt · "+(candidates.length-yes-no)+" offen";
@@ -120,14 +137,14 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    if(m.conditional)overview.append(el("p",m.conditional+" Spieler mit offener Teilnahme."));
    if(sc.excluded.length)overview.append(el("p","Einzeln prüfen: "+sc.excluded.join(", ")+". Keine automatische Ausladung."));
    const table=el("table");table.className="strategic-roster-comparison";table.setAttribute("aria-label","Geplante Einsätze vergleichen");table.style.cssText="width:100%;table-layout:fixed;border-collapse:collapse;font-size:inherit";
-   const cols=el("colgroup");for(const w of ["48%","26%","26%"]){const col=el("col");col.style.width=w;cols.append(col)}table.append(cols);
+   const cols=el("colgroup");for(const w of ["58%","21%","21%"]){const col=el("col");col.style.width=w;cols.append(col)}table.append(cols);
    const head=el("thead"),hr=el("tr");for(const v of ["Spieler","Standard","Vorschau"]){const th=el("th",v);th.scope="col";th.style.cssText="text-align:left;overflow-wrap:normal;hyphens:auto;padding:6px 2px;font-size:.78rem";hr.append(th)}head.append(hr);table.append(head);
    const body=el("tbody");
    const shown=sc.rows.filter(x=>filter.value==="all"||filter.value==="changes"&&x.changed||filter.value==="review"&&x.review);
-   for(const x of shown){const tr=el("tr"),th=el("th",x.name);th.scope="row";th.style.cssText="text-align:left;overflow-wrap:anywhere;padding:8px 2px;font-weight:600;border-bottom:1px solid var(--line)";
+   for(const x of shown){const tr=el("tr"),th=el("th");tr.dataset.change=String(Boolean(x.changed));th.scope="row";th.style.cssText="text-align:left;overflow-wrap:anywhere;padding:8px 2px;font-weight:600;border-bottom:1px solid var(--line)";
     const small=el("small","RH"+x.townHall+" · "+(x.n?x.n+" passende Angriffe":"Keine passenden Angriffe")+(x.reason?" · "+x.reason:""));small.style.cssText="display:block;color:var(--muted);font-weight:400";th.append(small);
     if(x.suitability){const hint=el("small",x.suitability);hint.style.cssText="display:block;font-weight:600;margin-top:3px";th.append(hint)}
-    if(typeof showMember==="function"){const jump=el("button","Spieler anzeigen");jump.type="button";jump.className="btn small strategic-roster-jump";jump.style.cssText="display:inline-flex;max-width:100%;white-space:normal;min-height:44px;margin-top:2px";jump.setAttribute("aria-label",x.name+" in Mitgliederliste anzeigen");jump.addEventListener("click",()=>{const c=getContext();if(stored===s&&c?.key===scope&&c?.token===token&&s.expiresAt>clock()){root.open=false;syncMemberWorkspace();showMember(x.id,c)}});th.append(jump)}
+    if(typeof showMember==="function"){const jump=el("button",x.name);jump.type="button";jump.className="btn small strategic-roster-jump";jump.style.cssText="display:inline-flex;max-width:100%;white-space:normal;min-height:44px;margin-top:2px";jump.setAttribute("aria-label",x.name+" in Mitgliederliste anzeigen");jump.addEventListener("click",()=>{const c=getContext();if(stored===s&&c?.key===scope&&c?.token===token&&s.expiresAt>clock()){root.open=false;syncMemberWorkspace();showMember(x.id,c)}});th.prepend(jump)}else th.prepend(el("span",x.name));
     tr.append(th);
     for(const n of [x.standard,x.proposed]){const td=el("td",String(n??"–"));td.style.cssText="padding:8px 2px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums";tr.append(td)}body.append(tr)}
    if(!shown.length){const tr=el("tr"),td=el("td","Keine Spieler für diese Auswahl.");td.colSpan=3;tr.append(td);body.append(tr)}

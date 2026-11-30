@@ -89,9 +89,10 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
   const overview=page.locator("#membersOverviewPanel");
   await page.evaluate(()=>{document.querySelectorAll(".view").forEach(n=>n.classList.toggle("active",n.id==="view-members"))});
   assert.equal(await overview.isVisible(),true);
-  await entry.locator(":scope > summary").click();await overview.waitFor({state:"hidden"});
-  await entry.locator(":scope > summary").click();await overview.waitFor({state:"visible"});
-  await entry.locator(":scope > summary").click();await overview.waitFor({state:"hidden"});
+  const listTab=page.locator("#membersOverviewTab"),rosterTab=page.locator("#membersRosterTab");
+  await rosterTab.click();await overview.waitFor({state:"hidden"});assert.equal(await rosterTab.getAttribute("aria-pressed"),"true");
+  await listTab.click();await overview.waitFor({state:"visible"});assert.equal(await listTab.getAttribute("aria-pressed"),"true");
+  await rosterTab.click();await overview.waitFor({state:"hidden"});
   await page.evaluate(()=>{window.__pilotContext=null;window.__pilot.sync()});await overview.waitFor({state:"visible"});
   assert.deepEqual(errors,[]);
   // External assets may be blocked by this synthetic shell; no real backend.

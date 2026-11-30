@@ -260,8 +260,9 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
      const sortWidth=select.getBoundingClientRect().width;
      const listWidth=document.getElementById("memberList").getBoundingClientRect().width;
      const contentWidth=document.querySelector("main.content").getBoundingClientRect().width;
-     const columns=getComputedStyle(document.getElementById("memberList")).gridTemplateColumns.split(/\s+/).length;
-     return {cw,cwValue,cwl,cwlValue,combined,combinedValue,overflow,coverageVisible:coverage.getBoundingClientRect().height>0,briefWidth:brief.getBoundingClientRect().width,snapshotWidth:snapshot.getBoundingClientRect().width,sortWidth,listWidth,contentWidth,columns,shared:window.__getRenderAllCalls(),formText:document.getElementById("memberList").textContent};
+     const columns=getComputedStyle(cards[0]).gridTemplateColumns.split(/\s+/).length;
+     const rowYs=cards.map(c=>c.getBoundingClientRect().top);
+     return {cw,cwValue,cwl,cwlValue,combined,combinedValue,overflow,coverageVisible:coverage.getBoundingClientRect().height>0,briefWidth:brief.getBoundingClientRect().width,snapshotWidth:snapshot.getBoundingClientRect().width,sortWidth,listWidth,contentWidth,columns,rowYs,shared:window.__getRenderAllCalls(),formText:document.getElementById("memberList").textContent};
     });
     assert.deepEqual(result.cw,["id0","id1","id2","id3"]);
     assert.match(result.cwValue,/CW-Form 84\/100/);
@@ -271,8 +272,9 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
     assert.equal(result.shared,0);assert.equal(result.overflow,false,"member card overflow at "+width);
     assert.match(result.formText,/UF 2/);assert.match(result.formText,/Ältere Daten/);
     assert.equal(result.coverageVisible,true,"partial-source warning must be visible at "+width);
-    if(width<=430){assert.ok(result.briefWidth>=result.snapshotWidth-2,"form must use the full snapshot width");assert.ok(result.sortWidth>=width-60,"sort label needs sufficient width");assert.equal(result.columns,1);}
-    if(width===3440){assert.ok(result.contentWidth>=2500,"ultrawide content still capped: "+JSON.stringify(result));assert.ok(result.listWidth>=2400,"ultrawide member grid still capped");assert.ok(result.columns>=5,"ultrawide should fit at least five card columns");}
+    assert.ok(result.rowYs.every((y,i,a)=>i===0||y>a[i-1]),"one player per aligned row");
+    if(width<=430){assert.ok(result.sortWidth>=width-60,"sort label needs sufficient width");assert.equal(result.columns,3);}
+    if(width===3440){assert.ok(result.contentWidth>=1500&&result.contentWidth<=1900,"bounded comparison workspace: "+JSON.stringify(result));assert.ok(result.listWidth>=1400,"desktop roster has enough space");assert.equal(result.columns,5);}
     if(process.env.CWL_UX_SCREENSHOTS){
      const target=process.env.CWL_UX_SCREENSHOTS;fs.mkdirSync(target,{recursive:true});
      await page.locator("#view-members").screenshot({path:path.join(target,"members-"+width+".png"),animations:"disabled",timeout:10000});
@@ -290,8 +292,8 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
       assert.ok(full.scroll<=width+2,"full roster page overflow "+theme+" "+width+" "+JSON.stringify(full));
       assert.equal(full.overflow,false,"full roster card overflow "+theme+" "+width);
       assert.equal(full.nameClipped,false,"visible player name truncated "+theme+" "+width);
-      if(width===390)assert.ok(full.firstHeight<=280,"mobile card density "+JSON.stringify(full));
-      if(width===3440)assert.ok(full.sortWidth<=400&&full.filterWidth<2000,"oversized desktop controls "+JSON.stringify(full));
+      if(width===390)assert.ok(full.firstHeight<=150,"mobile compact row density "+JSON.stringify(full));
+      if(width===3440){assert.ok(full.sortWidth<=400&&full.filterWidth<1000,"oversized desktop controls "+JSON.stringify(full));assert.ok(full.firstHeight<=120,"desktop row density "+JSON.stringify(full));}
       if(process.env.CWL_UX_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"members-full-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});
      }
     }
