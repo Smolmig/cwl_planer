@@ -111,3 +111,11 @@ test("daily UI renders only one primary proposal when global plan is available",
  assert.match(root.textContent,/Global A/);assert.doesNotMatch(root.textContent,/Lokal A|Keine Wechsel empfohlen/);
  dom.window.close();
 });
+
+test("roster preview discloses linked history scope and incomplete data",async()=>{
+ const {preparePilotInput,buildPilotPreview}=await mod,s=data();
+ const input=preparePilotInput(s),history={kind:"current_snapshot_war_start_proxy",asOf:at,facts:[],obligations:[],audit:{sourcePartial:true},sourceClanCount:2};
+ const run=h=>buildPilotPreview({input,history:h,mode:"balanced",planStandard:planCwl,now:at});
+ assert.match(run(history).historyNote,/teilweise unvollständig.*Eigener Clan und 1 weitere freigegebene Clan-Historien/);
+ assert.match(run({...history,sourceClanCount:1}).historyNote,/Eigener Clan\./);
+});
