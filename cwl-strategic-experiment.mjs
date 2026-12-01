@@ -10,7 +10,18 @@ const modeRules=Object.freeze({
  balanced:Object.freeze({rotation:.12,medal:.32,development:.03}),
  development:Object.freeze({rotation:.19,medal:.42,development:.16})
 });
-export const EXPERIMENT_MODEL_VERSION="shadow-3";
+export const EXPERIMENT_MODEL_VERSION="shadow-4";
+// Bounded planning penalty, not a probability or a replacement for raw
+// attack form. Four neutral pseudo-slots damp isolated misses. No bonus
+// for a perfect but incomplete log; unknown data has no penalty.
+const reliabilityWeights=Object.freeze({performance:.9,balanced:.65,development:.4});
+export function strategicReliabilityPenalty(profile,mode){
+ const r=profile?.reliability,weight=Object.hasOwn(reliabilityWeights,mode)?reliabilityWeights[mode]:0;
+ if(!r||!Number.isSafeInteger(r.performed)||r.performed<0||
+  !Number.isSafeInteger(r.missed)||r.missed<0||
+  !Number.isSafeInteger(r.verifiedSlots)||r.verifiedSlots!==r.performed+r.missed)return 0;
+ return weight*r.missed/(r.verifiedSlots+4);
+}
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
 function rosterOf(members,includeFormer=false){
  if(!Array.isArray(members)||members.length>(includeFormer?500:50)||includeFormer&&members.filter(m=>!["former","kept"].includes(m?.cocSyncState)).length>50)throw Error("invalid_roster");
@@ -157,7 +168,7 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
   const score=p.n>=4?p.score:2;
   const prefer=m.rotationWeight==="preferred"?.04:m.rotationWeight==="less"?-.04:0;
   const dev=p.n>=4?Math.max(0,2.6-p.score):0;
-  return score*n-rules.rotation*n*n+rules.medal*Math.min(3,n)+rules.development*dev*Math.min(3,n)+prefer*n;
+  return (score-strategicReliabilityPenalty(p,mode))*n-rules.rotation*n*n+rules.medal*Math.min(3,n)+rules.development*dev*Math.min(3,n)+prefer*n;
  };
  // Every feasible player keeps at least one appearance; do not worsen a
  // standard 0 caused by real availability/capacity and never propose exclusion.
@@ -174,7 +185,8 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
      if(set.has(incoming)||!legal(recipient,d)||recipient.townHall!==donor.townHall||pr.n<4)continue;
      // A small/noisy difference is not worth reducing participation.
      // Fixed prototype deadband; calibrate using held-out CWL seasons.
-     if(pr.score>pd.score&&pr.score-pd.score<.08&&counts[incoming]>=counts[out]-1)continue;
+     const delta=(pr.score-strategicReliabilityPenalty(pr,mode))-(pd.score-strategicReliabilityPenalty(pd,mode));
+     if(delta>0&&delta<.08&&counts[incoming]>=counts[out]-1)continue;
      const gain=value(out,counts[out]-1)+value(incoming,counts[incoming]+1)-value(out,counts[out])-value(incoming,counts[incoming]);
      if(gain>1e-9&&(!best||gain>best.gain+1e-9))best={d,out,incoming,gain};
     }
