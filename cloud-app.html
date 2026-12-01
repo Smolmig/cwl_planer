@@ -4391,6 +4391,28 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
+/* Compact, independently selected member metric. No second statistics card. */
+#view-members #memberMetricSelect[hidden]{display:none!important}
+#view-members #memberMetricSelect{min-width:0;width:100%;min-height:44px}
+.cloud-mode #view-members .members-toolbar .list-management-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px!important;display:grid!important;gap:6px}
+.cloud-mode #view-members .members-toolbar .list-management-actions:has(#selectMembersBtn[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+#view-members #memberList .member-metric{display:flex;flex-direction:column;gap:1px;align-items:flex-start;min-width:0}
+#view-members #memberList .member-metric .member-form-main{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
+#view-members #memberList .member-metric .member-form-main strong{font-size:18px;font-variant-numeric:tabular-nums}
+#view-members #memberList .member-metric[data-metric-tone="good"] strong{color:var(--green)}
+#view-members #memberList .member-metric[data-metric-tone="medium"] strong{color:var(--amber)}
+#view-members #memberList .member-metric[data-metric-tone="low"] strong{color:var(--red)}
+#view-members #memberList .member-metric[data-metric-tone="unknown"] strong{color:var(--muted)}
+#view-members #memberList .member-metric .member-metric-unit,#view-members #memberList .member-metric-quality{font-size:10px;color:var(--muted);line-height:1.2}
+#view-members #memberList .member-metric-quality{color:var(--amber)}
+#view-members #memberList .member-metric .member-form-source{display:none}
+#view-members #memberList .member-expanded .member-metric .member-form-source{display:block}
+@media(max-width:899px){
+ #view-members #memberList .member-metric{flex:1 1 60px}
+ #view-members #memberList .member-metric .member-form-main strong{font-size:17px}
+ #view-members #memberList .member-metric .member-form-main{gap:2px}
+ #view-members #memberMetricSelect,#view-members #memberSortSelect{font-size:12px}
+}
 /* Phase-aware workspace: show one task at a time for an available Clash round.
    Unavailable rounds retain the existing plan. */
 #view-plan .cwl-day-jumps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
@@ -4571,7 +4593,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     </section>
     <nav id="membersWorkspaceNav" class="members-workspace-nav" aria-label="Mitgliederbereiche" hidden>
       <button type="button" id="membersOverviewTab" aria-pressed="true" aria-controls="membersOverviewPanel">Mitgliederliste</button>
-      <button type="button" id="membersRosterTab" aria-pressed="false" aria-controls="planStrategicPilot">Kaderplanung <small>Beta</small></button>
+      <button type="button" id="membersRosterTab" aria-pressed="false" aria-controls="planStrategicPilot">Intelligenter Planer <small>Beta</small></button>
     </nav>
     <div id="membersStrategicAnchor" hidden></div>
     <section id="membersOverviewPanel" aria-label="Mitgliederübersicht">
@@ -4623,15 +4645,16 @@ html[data-theme] #view-more .more-menu{max-width:900px}
           <option value="manual">Eigene Reihenfolge</option><option value="coc-order">Clash-Reihenfolge</option>
           <option value="name">Name A–Z</option>
           <option value="th-desc">Rathaus hoch → niedrig</option>
-          <option value="th-asc">Rathaus niedrig → hoch</option>
-          <option value="priority">Rotation: bevorzugt → seltener</option>
+          <option value="th-asc" class="legacy-member-sort">Rathaus niedrig → hoch</option><option value="performance" class="cloud-performance-sort">Leistung ↓</option>
+          <option value="priority" class="legacy-member-sort">Rotation: bevorzugt → seltener</option>
           <option value="strength">3★-Stärke hoch → niedrig</option>
           <option value="form-cw" class="cloud-form-sort">CW-Form · 30 Tage</option>
           <option value="form-cwl" class="cloud-form-sort">CWL-Form · letzte Liga</option>
           <option value="form-combined" class="cloud-form-sort">Kombi-Form · 30 Tage</option>
           <option value="recent-stars" class="cloud-recent-sort">Ø Sterne · CW/CWL · 30 Tage</option>
-          <option value="participating">Teilnahme: dabei, dann fix</option>
+          <option value="participating" class="legacy-member-sort">Teilnahme: dabei, dann fix</option>
         </select>
+        <select id="memberMetricSelect" class="sort-select" aria-label="Leistungsanzeige" title="Leistungsanzeige (persönlich)" hidden><option value="cwl">CWL-Form</option><option value="cw">CW-Form</option><option value="combined">Kombi-Form</option><option value="stars">Ø Sterne</option><option value="triples">3★-Quote</option><option value="reliability">Zuverlässigkeit</option></select>
         <button class="btn small" id="selectMembersBtn" type="button" aria-pressed="false">☑ Mehrfachauswahl</button>
       </div>
       <div id="memberFormCoverage" class="list-management-sub" role="status" hidden></div>
@@ -5971,20 +5994,35 @@ function markRosterAbsenceEdit(m,field){
 function memberViewSort(){
  const raw=window.CWLCloud?.active?(window.CWLCloud.getMemberSortPreference?.()||state.config.memberSort||"manual"):state.config.memberSort||"manual";
  if(!window.CWLCloud?.active)return raw;
- const mode=raw==="strength"?"form-cwl":raw;
- return ["manual","coc-order","name","th-desc","th-asc","priority","form-cw","form-cwl","form-combined","recent-stars","participating"].includes(mode)?mode:"manual";
+ if(["strength","form-cw","form-cwl","form-combined","recent-stars"].includes(raw))return "performance";
+ if(raw==="th-asc")return "th-desc";
+ return ["manual","coc-order","name","th-desc","performance"].includes(raw)?raw:"coc-order";
 }
-function memberFormMode(mode=memberViewSort()){
- return mode==="form-cwl"?"cwl":mode==="form-combined"||mode==="recent-stars"?"combined":"cw";
+function memberMetric(){
+ const cloud=window.CWLCloud,raw=cloud?.getMemberMetricPreference?.();
+ if(["cw","cwl","combined","stars","triples","reliability"].includes(raw))return raw;
+ const old=cloud?.getMemberSortPreference?.()||state.config.memberSort;
+ return ({"form-cw":"cw","form-combined":"combined","recent-stars":"stars"})[old]||"cwl";
 }
-function memberSelectedForm(m,mode=memberViewSort()){
- return m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.[memberFormMode(mode)]:null;
+function memberFormMode(metric=memberMetric()){
+ return ["cw","cwl","combined"].includes(metric)?metric:"combined";
+}
+function memberSelectedForm(m,metric=memberMetric()){
+ return m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.[memberFormMode(metric)]:null;
+}
+// Display metric only; historical and previous-RH fallback is details only.
+function memberMetricValue(b,metric=memberMetric()){
+ if(!b)return null;
+ if(metric==="reliability")return Number.isFinite(b.currentReliability)?b.currentReliability:null;
+ if(b.tier>1||!(b.attacks>0)||b.historical||b.previousRh)return null;
+ const n=metric==="stars"?b.averageStars:metric==="triples"?b.hitRate:b.formIndex??b.performanceIndex;
+ return Number.isFinite(n)?(metric==="stars"?Math.round(n*100)/100:Math.round(n)):null;
 }
 function getDisplayMembers(){
  const list=[...state.members],mode=memberViewSort();
  const byName=(a,b)=>a.name.localeCompare(b.name,"de",{sensitivity:"base"});
  if(mode==="manual")return list;
- if(mode==="coc-order")return list.sort((a,b)=>(a.cocOrder??999)-(b.cocOrder??999));
+ if(mode==="coc-order")return list.sort((a,b)=>(a.cocOrder??999)-(b.cocOrder??999)||byName(a,b));
  if(mode==="name")return list.sort(byName);
  if(mode==="th-desc")return list.sort((a,b)=>(b.townHall||0)-(a.townHall||0)||byName(a,b));
  if(mode==="th-asc")return list.sort((a,b)=>(a.townHall??99)-(b.townHall??99)||byName(a,b));
@@ -5993,12 +6031,12 @@ function getDisplayMembers(){
      m.rotationWeight==="balanced"?1:1+(m.priority||0)/10;
    return score(b)-score(a)||byName(a,b);
  });
- if(window.CWLCloud?.active&&["form-cw","form-cwl","form-combined","recent-stars"].includes(mode)){
-   return list.sort((a,b)=>(window.CWLCloudStats?.compareMemberFormV2?.(memberSelectedForm(a,mode),memberSelectedForm(b,mode),{metric:mode==="recent-stars"?"stars":"form"})||0)||byName(a,b));
+ if(window.CWLCloud?.active&&mode==="performance"){
+   const metric=memberMetric(),scores=new Map(list.map(m=>[m.id,memberMetricValue(memberSelectedForm(m,metric),metric)]));
+   return list.sort((a,b)=>{const x=scores.get(a.id),y=scores.get(b.id);return Number(x===null)-Number(y===null)||(y??0)-(x??0)||byName(a,b)});
  }
  if(mode==="strength")return list.sort((a,b)=>(STRENGTH_RANK[b.threeStar]||0)-(STRENGTH_RANK[a.threeStar]||0)||byName(a,b));
- if(mode==="participating")return list.sort((a,b)=>Number(b.participating)-Number(a.participating)||
-   Number(b.fixed)-Number(a.fixed)||byName(a,b));
+ if(mode==="participating")return list.sort((a,b)=>Number(b.participating)-Number(a.participating)||Number(b.fixed)-Number(a.fixed)||byName(a,b));
  return list;
 }
 function availabilityLabel(m){return m.targetDays&&!m.fixed?`Ziel: ${Math.min(m.targetDays,state.config.days)} Einsätze`:""}
@@ -6116,37 +6154,22 @@ function memberCompactPerformance(m,progress=null){
 }
 function memberPerformance(m){
  if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
- const mode=memberViewSort();
- const sortHighlight=mode==="priority"?"Rotation: "+rotationWeightLabel(m):mode==="participating"?(m.participating?"Dabei"+(m.fixed?" · Fix":""):"Pause"):mode==="coc-order"&&Number.isInteger(m.cocOrder)?"Clash-Reihenfolge: "+m.cocOrder:"";
- const sortMarkup=sortHighlight?"<span class='member-sort-highlight'>"+esc(sortHighlight)+"</span>":"";
- const all=m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag):null;
- if(!all)return sortMarkup+"<span class='member-form-empty'>Formdaten werden geladen</span>";
- const kind=memberFormMode(mode),b=all[kind];
- const title={cw:"CW",cwl:"CWL",combined:"Kombi"}[kind];
- const value=b?.formIndex??b?.performanceIndex;
- const mainLabel=mode==="recent-stars"?"Ø Sterne":title+(b?.formIndex==null?"-Leistung":"-Form");
- const score=mode==="recent-stars"?(b?.averageStars==null?"–":b.averageStars.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2})+"★"):
-  value==null?"–":(b.formProvisional?"≈ ":"")+value+"/100";
- const period=b?.historical?"Rückblick":kind==="cwl"?(b?.season||"Keine dokumentierte Liga"):"30 Tage";
- const fallback=b?.historical?"Ältere Daten"+(b.newest?" · bis "+new Date(b.newest).toLocaleDateString("de-AT"):""):b?.previousRh?"Früheres RH":"";
- const source=[period,b?.tier===1?"Kleine Stichprobe":"",fallback,(b?.attacks||0)+" AG gegen gleiches RH"+(b?.warCount?" · "+b.warCount+" Kriege":"")].filter(Boolean).join(" · ");
- const reliability=b?.currentReliability==null?"–":(b.currentReliabilityProvisional?"≈ ":"")+b.currentReliability+" %";
- const missed=b?.currentMissedKnown||0;
- const sub=["3★-Quote "+(b?.hitRate==null?"–":b.hitRate+" %"),"Zuverlässigkeit im gewählten Zeitraum "+reliability,missed?missed+" belegt verpasst":""].filter(Boolean).join(" · ");
- const compares=["cw","cwl","combined"].filter(k=>k!==kind).map(k=>{
-  const x=all[k],v=x?.formIndex??x?.performanceIndex;
-  return v==null?null:({cw:"CW",cwl:"CWL",combined:"Kombi"}[k])+" "+(x.tier>=2?"(älter) ":"")+v+"/100";
- }).filter(Boolean).join(" · ");
- const origin=(b?.sourceClans||[]).length?"Quelle: "+b.sourceClans.join(", "):"";
- const quality=[b?.tier===4?"Keine vergleichbaren Angriffe":b?.formProvisional?"Vorläufige Daten":"",origin].filter(Boolean).join(" · ");
- const full=[mainLabel+" "+score,source,sub,compares,quality].filter(Boolean).join(" · ");
- const metrics="<span class='member-form-metrics'><span>3★-Quote <b>"+esc(b?.hitRate==null?"–":b.hitRate+" %")+"</b></span><span>Zuverlässigkeit <b>"+esc(reliability)+"</b></span>"+(missed?"<span class='member-form-missed'>"+esc(missed+" belegt verpasst")+"</span>":"")+"</span>";
- const visibleQuality=[b?.tier===4?"Keine vergleichbaren Angriffe":b?.formProvisional?"Vorläufige Daten":"",b?.historical?"Ältere Daten":b?.previousRh?"Früheres RH":"",b?.tier===1?"Kleine Stichprobe":""].filter(Boolean).join(" · ");
-
- return sortMarkup+"<span class='member-form-summary' title='"+esc(full)+"' aria-label='"+esc(full)+"'>"+
- "<span class='member-form-main'><strong>"+esc(mainLabel+" "+score)+"</strong><small class='member-form-source'>"+esc(source)+"</small></span>"+
- "<span class='member-form-sub'>"+metrics+"</span>"+
- (compares?"<span class='member-form-compare'>"+esc(compares)+"</span>":"")+(visibleQuality?"<span class='member-form-compare member-form-quality'>"+esc(visibleQuality)+"</span>":"")+(origin?"<span class='member-form-compare'>"+esc(origin)+"</span>":"")+"</span>";
+ const metric=memberMetric(),kind=memberFormMode(metric),b=memberSelectedForm(m,metric),value=memberMetricValue(b,metric);
+ const title={cw:"CW-Form",cwl:"CWL-Form",combined:"Kombi-Form",stars:"Ø Sterne",triples:"3★-Quote",reliability:"Zuverlässigkeit"}[metric];
+ const period=kind==="cwl"?(b?.season||"Letzte dokumentierte Liga"):"30 Tage";
+ const isPercent=["triples","reliability"].includes(metric),unit=metric==="stars"?"★":isPercent?"%":"/100";
+ const provisional=metric==="reliability"?b?.currentReliabilityProvisional:b?.formProvisional||b?.tier===1;
+ const score=value===null?"–":(provisional?"≈ ":"")+(metric==="stars"?value.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2}):value);
+ const quality=value===null?(!b?"Keine Daten":b.historical?"Nur ältere Daten":b.previousRh?"Kein aktuelles RH":"Keine vergleichbaren Daten"):provisional?"Vorläufig":"";
+ const normalized=metric==="stars"?value/3*100:value;
+ const tone=value===null?"unknown":normalized>=80?"good":normalized>=60?"medium":"low";
+ const historical=b?.historical||b?.previousRh;
+ const sample=metric==="reliability"?"Belegte Teilnahme":value!==null?(b?.attacks||0)+" AG":"";
+ const source=[period,sample,quality,historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");
+ return "<span class='member-form-summary member-metric' data-metric-tone='"+tone+"' title='"+esc(title+" · "+source)+"' aria-label='"+esc(title+" "+score+(value===null?"":unit)+" · "+source)+"'>"+
+ "<span class='member-form-main'><strong>"+esc(score)+"</strong><small class='member-metric-unit'>"+esc(value===null?"Keine Daten":unit)+"</small></span>"+
+ (provisional&&value!==null?"<small class='member-metric-quality'>"+esc(b?.tier===1?"Kleine Stichprobe":"Vorläufig")+"</small>":"")+
+ "<small class='member-form-source'>"+esc(title+" · "+source)+"</small></span>";
 }
 window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary()};
 async function editMemberNote(m){
@@ -6232,7 +6255,7 @@ function renderMembers(){if(memberSearchRenderTimer!==null){clearTimeout(memberS
    ].find(selector=>activeControl.matches(selector))
  ):null;
  root.dataset.profileContext=memberContext;
- updateBulkBar();const sortSel=document.getElementById("memberSortSelect");if(sortSel){sortSel.value=memberViewSort();const strengthOption=sortSel.querySelector('option[value="strength"]');if(strengthOption)strengthOption.hidden=!!window.CWLCloud?.active;for(const opt of sortSel.querySelectorAll(".cloud-form-sort,.cloud-recent-sort"))opt.hidden=!window.CWLCloud?.active;}
+ updateBulkBar();const sortSel=document.getElementById("memberSortSelect");if(sortSel){sortSel.value=memberViewSort();const strengthOption=sortSel.querySelector('option[value="strength"]');if(strengthOption)strengthOption.hidden=!!window.CWLCloud?.active;for(const opt of sortSel.querySelectorAll(".cloud-form-sort,.cloud-recent-sort"))opt.hidden=true;for(const opt of sortSel.querySelectorAll(".legacy-member-sort"))opt.hidden=!!window.CWLCloud?.active;for(const opt of sortSel.querySelectorAll(".cloud-performance-sort"))opt.hidden=!window.CWLCloud?.active;const metric=document.getElementById("memberMetricSelect");if(metric){metric.hidden=!window.CWLCloud?.active;if(!metric.hidden&&typeof memberMetric==="function")metric.value=memberMetric()}}
  const coverage=document.getElementById("memberFormCoverage");if(coverage){const partial=!!window.CWLCloud?.active&&state.members.some(m=>m.playerTag&&window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.historyPartial);coverage.hidden=!partial;coverage.textContent=partial?"Formdaten teilweise unvollständig: nicht sicher abgleichbare oder nicht abrufbare Clanquellen sind ausgelassen.":"";}if(!state.members.length&&manualRosterRestricted()){
  root.innerHTML='<div class="empty">Noch keine Mitglieder.<div class="statusline">Nutze „Jetzt abgleichen“, um Mitglieder aus deinem Clash-Clan zu übernehmen. Bereits gesetzte Tagesregeln bleiben erhalten.</div></div>';
  return;
@@ -8065,7 +8088,8 @@ document.getElementById("summaryList").addEventListener("click",event=>{
  summaryOpenMemberId=summaryOpenMemberId===id?null:id;
  renderSummary();
 });
-document.getElementById("memberSortSelect").onchange=e=>{if(window.CWLCloud?.active){window.CWLCloud.setMemberSortPreference?.(e.target.value);renderMembers();return}state.config.memberSort=e.target.value;renderAll("Sortierung gespeichert ✓")};
+document.getElementById("memberMetricSelect").onchange=e=>{if(window.CWLCloud?.active){window.CWLCloud.setMemberMetricPreference?.(e.target.value);renderMembers()}};
+document.getElementById("memberSortSelect").onchange=e=>{if(window.CWLCloud?.active){const legacy={"form-cw":"cw","form-cwl":"cwl","form-combined":"combined","recent-stars":"stars"}[e.target.value];if(legacy)window.CWLCloud.setMemberMetricPreference?.(legacy);window.CWLCloud.setMemberSortPreference?.(legacy?"performance":e.target.value);renderMembers();return}state.config.memberSort=e.target.value;renderAll("Sortierung gespeichert ✓")};
 document.getElementById("helpBtn").onclick=openHelpPage;
 const bulkTh=document.getElementById("bulkTownHallSelect");for(let v=19;v>=3;v--){const o=document.createElement("option");o.value=String(v);o.textContent=`RH ${v}`;bulkTh.appendChild(o)}document.getElementById("bulkRotationSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("rotationWeight",e.target.value);e.target.value=""}};document.getElementById("bulkTownHallSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("townHall",e.target.value==="none"?null:Number(e.target.value));e.target.value=""}};document.getElementById("bulkTownHallPicker").onclick=()=>openTownHallPicker(null,value=>applyBulkValue("townHall",value));document.getElementById("bulkStrengthSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("threeStar",e.target.value);e.target.value=""}};document.getElementById("selectAllBtn").onclick=()=>{getVisibleMembers().forEach(m=>selectedMembers.add(m.id));renderMembers()};document.getElementById("selectNoneBtn").onclick=()=>{selectedMembers.clear();renderMembers()};document.getElementById("bulkParticipatingOnBtn").onclick=()=>applyBulkValue("participating",true);document.getElementById("bulkParticipatingOffBtn").onclick=()=>applyBulkValue("participating",false);document.getElementById("bulkFixedOnBtn").onclick=()=>applyBulkValue("fixed",true);document.getElementById("bulkFixedOffBtn").onclick=()=>applyBulkValue("fixed",false);document.getElementById("deleteSelectedBtn").onclick=async()=>{if(!selectedMembers.size)return;const used=[...selectedMembers].filter(usedInLockedDay).length,msg=used?`${used} davon wurden bereits eingesetzt; ihre gespielten Line-ups bleiben erhalten.`:"Diese Aktion entfernt die ausgewählten Spieler aus der aktuellen Mitgliederliste.";if(!await confirmInline(msg,{title:`${selectedMembers.size} Mitglieder entfernen?`,confirmText:"Mitglieder entfernen",danger:true}))return;const r=removeMembers(new Set(selectedMembers));if(r.blocked)return;selectedMembers.clear();renderAll(r.archived?`${r.archived} historische Spieler erhalten · Mitglieder entfernt ✓`:"Mitglieder gelöscht ✓")};document.getElementById("deleteAllBtn").onclick=async()=>{if(!state.members.length)return;if(!await confirmInline("Spieler aus bereits gespielten Tagen bleiben in der Historie erhalten.",{title:`Alle ${state.members.length} aktuellen Mitglieder entfernen?`,confirmText:"Alle entfernen",danger:true}))return;const r=removeMembers(new Set(state.members.map(m=>m.id)));if(r.blocked)return;selectedMembers.clear();renderAll(r.archived?"Aktuelle Mitglieder entfernt · gespielte Historie erhalten ✓":"Alle Mitglieder gelöscht ✓")};
 // Profiles
