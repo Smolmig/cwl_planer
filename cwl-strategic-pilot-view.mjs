@@ -37,7 +37,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  for(const [key,text] of [["config","1 · Konfiguration"],["participation","2 · Teilnahme"],["result","3 · Ergebnis"]]){const b=el("button",text);b.type="button";b.dataset.rosterStep=key;b.setAttribute("aria-pressed",String(key==="config"));stepbar.append(b);stepButtons.set(key,b)}
  const participationPane=el("section");participationPane.className="strategic-roster-participation-pane";participationPane.hidden=true;participationPane.append(el("h3","Teilnahme erfassen"));
  const countPreview=el("p");countPreview.className="strategic-participation-count";countPreview.hidden=true;controls.insertBefore(countPreview,button);
- const sharedLink=el("button","Mitgliedervorgaben bearbeiten");sharedLink.type="button";sharedLink.className="btn small";sharedLink.hidden=true;controls.insertBefore(sharedLink,button);
+ const sharedLink=el("button","Mitgliedervorgaben bearbeiten");sharedLink.id="strategicSharedMembers";sharedLink.type="button";sharedLink.className="btn small";sharedLink.hidden=true;controls.insertBefore(sharedLink,button);
  const feedback=el("p");feedback.className="strategic-config-feedback";feedback.hidden=true;controls.append(feedback);
  inner.append(subtitle,stepbar,controls,participationPane,resultPane);
  root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
@@ -192,9 +192,11 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    if(isRosterWorkspace()){
     metric("Einsätze je Spieler",m.minAppearances+"–"+m.maxAppearances);
     metric("Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
+    if(getContext()?.sharedParticipation){metric("Geplante Reserve",String(Math.max(0,sc.size-s.format.slots)));metric("Clash-Anmeldung","Offen");}else{
     metric("Bestätigte Reserve (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
     metric(m.minimumConfirmedReserve<0?"Zusagen fehlen (mind.)":"Teilnahme offen",String(m.minimumConfirmedReserve<0?-m.minimumConfirmedReserve:m.conditional||0));
     if(m.conditional&&m.minimumConfirmedReserve<0){const hint=el("small",m.conditional+" Spieler mit offener Teilnahme.");hint.className="strategic-roster-conditional";overview.append(hint)}
+    }
    }else{
     line(overview,"Geplante Einsätze pro Spieler",m.minAppearances+"–"+m.maxAppearances);
     line(overview,"Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
