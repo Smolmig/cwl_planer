@@ -249,7 +249,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
      const ids=()=>Array.from(document.querySelectorAll("#memberList .member"),x=>x.dataset.id);
      const main=()=>document.querySelector("#memberList .member .member-form-main strong")?.textContent;
      const cw=ids(),cwValue=main();
-     const select=document.getElementById("memberSortSelect"),metric=document.getElementById("memberMetricSelect");metric.value="cwl";metric.dispatchEvent(new Event("change",{bubbles:true}));
+     const select=document.getElementById("memberSortSelect"),metric=document.getElementById("memberMetricSelect");if([...select.options].map(x=>x.value).join(",")!=="manual,coc-order,name,th-desc,performance")throw Error("native menu must contain exactly five options");metric.value="cwl";metric.dispatchEvent(new Event("change",{bubbles:true}));
      const cwl=ids(),cwlValue=main();
      metric.value="combined";metric.dispatchEvent(new Event("change",{bubbles:true}));
      const combined=ids(),combinedValue=main();metric.value="stars";metric.dispatchEvent(new Event("change",{bubbles:true}));const stars=ids(),starsValue=main();metric.value="combined";metric.dispatchEvent(new Event("change",{bubbles:true}));

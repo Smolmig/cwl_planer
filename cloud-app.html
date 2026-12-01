@@ -4426,6 +4426,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #strategicAutoToggle[role="switch"]{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left}
 #strategicAutoToggle[role="switch"]::after{content:"";flex:0 0 42px;height:24px;border-radius:20px;border:1px solid var(--line);background:radial-gradient(circle at 12px 50%,var(--muted) 0 7px,transparent 8px),var(--card)}
 #strategicAutoToggle[aria-checked="true"]::after{background:radial-gradient(circle at 29px 50%,var(--card) 0 7px,transparent 8px),var(--green)}
+ #view-members .strategic-roster-stepbar [data-roster-back][hidden]{display:none!important}
 /* Phase-aware workspace: show one task at a time for an available Clash round.
    Unavailable rounds retain the existing plan. */
 #view-plan .cwl-day-jumps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
@@ -4885,9 +4886,9 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.44.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.44.1</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.44.0</strong><span>CWL-Kriegstage</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.44.1</strong><span>CWL-Kriegstage</span></div>
       <ul>
        <li><b>Vorbereitung:</b> Aufstellung und Wechselabgleich direkt sichtbar.</li>
        <li><b>Krieg:</b> Offene Angriffe, eigenes Team und Gegner mit direkter Auswahl.</li>
@@ -5204,7 +5205,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>Planfreigabe zwischen den CWLs</b><div>Im verknüpften Cloud-Clan kann der Clanführer die aktuelle Planung während der Vorbereitung und laufenden CWL freigeben. Nach einem durch Clash bestätigten Saisonende oder während einer bestätigten Pause zeigt „Mitglieder“ stattdessen einen kurzen Hinweis. Sobald eine neue CWL offiziell erkannt und der neue Plan eröffnet ist, steht die Freigabe wieder bereit. Alte Freigaben und Vorschläge bleiben bei ihrer Saison. Bei unklaren Clash-Daten wird kein Saisonende angenommen. Im Gastmodus ändert sich nichts. Serverseitig werden Freigaben und Vorschläge außerdem an Saison und Planzyklus gebunden. Ein alter Tab muss nach einem Zykluswechsel neu laden. Ist der letzte CWL-Krieg durch Clash als beendet belegt, sperrt der Server weitere Freigaben für diese Saison. Fehlen Abschlussnachweise, wird kein Ende erfunden.</div></div>
      <div class="help-item"><b>Einsätze zwischen den CWLs</b><div>Nach einer durch Clash bestätigten beendeten CWL oder in einer bestätigten CWL-Pause zeigt „Einsätze“ keine alten Balken, Filter oder 8-Sterne-Ziele mehr als aktuell. Stattdessen öffnet „Letzte CWL im Archiv ansehen“ direkt den jüngsten verfügbaren Archiv-Eintrag im Tab „Einsätze“. Wenn kein Archiv vorliegt, erscheint die normale Archiv-Leermeldung. Im Archiv unterscheidet die Einsatzübersicht damalige <b>Planaufstellungen</b> (P) von <b>nachweislich in Clash aufgestellten Teams</b> (✓) und nur bei beendetem Krieg belegten Angriffs-Sternen. Die 8★-Anzeige ist bei Datenlücken ausdrücklich unklar. Einsatzziel und Fix-/Rotationsstatus werden erst für neu archivierte CWLs als Stand beim Archivieren gespeichert; ältere Ziele bleiben „nicht überliefert“. Fehlende Sterne oder Einsätze werden nicht nachträglich berechnet. Sobald Clash eine neue CWL meldet, erscheinen die neuen Einsätze bereits in der Vorbereitung vor Tag 1. Bei unklaren oder verzögerten Clash-Daten bleibt der bekannte Stand geschützt.</div></div>
     <div class="help-item"><b>Filter in Einsätze</b><div>Mit <b>＋ Filter</b> wählst du beispielsweise <b>Rotierende Spieler</b>, <b>Ziel offen</b> oder <b>8 Sterne offen</b>. Jeder Filter erscheint als Chip und lässt sich mit <b>×</b> einzeln entfernen. Verschiedene Filter kannst du kombinieren; eine andere Auswahl innerhalb derselben Gruppe ersetzt die vorige. <b>Ziel offen</b> zeigt Spieler, denen laut Plan oder persönlichem Einsatzziel noch bestätigte Angriffe fehlen – beispielsweise <b>3/4</b> oder <b>1/5</b>. <b>Ziel erreicht</b> bedeutet, dass die entsprechende Zahl bestätigt ist. <b>Im Plan: 3/4 Einsätze</b> meint die aktuell vorgesehenen Einsätze, <b>Ziel: 3/4 Einsätze</b> ein ausdrücklich festgelegtes Einsatzziel. Nur echte Angriffe zählen als ausgeführt. <b>8 Sterne offen</b> und <b>8 Sterne erreicht</b> beziehen sich auf die bestätigten Sterne dieser CWL. Bei unvollständigen Clash-Daten bleibt der Status ungeklärt, statt fehlende Angriffe zu erfinden. Mit der Suche kannst du einen Spieler direkt finden.</div></div>
-    <div class="help-item"><b>Mitglieder und Leistungsanzeige</b><div>Die Mitgliederliste ist die einzige verbindliche Quelle für Dabei, Fix, Tagesregeln und Einsatzziele. Die persönliche Leistungsanzeige ist unabhängig von der Sortierung. Sortiere nach Leistung, um exakt nach dem ausgewählten Wert zu ordnen. CW-Form und kombinierte Kennzahlen verwenden die letzten 30 Tage; CWL-Form die letzte dokumentierte Liga. Ältere oder frühere Rathausdaten bleiben in den Details, fehlende aktuelle Vergleichsdaten erscheinen als Strich und werden nicht als null bewertet. Die Anzeige verändert keine Planungsformel. Im intelligenten Planer siehst du, ob die Automatik aktiviert ist; im Plan siehst du, ob die strategische Aufstellung tatsächlich angewendet wird.</div></div>
+    <div class="help-item"><b>Mitglieder und Leistungsanzeige</b><div>Die Mitgliederliste ist die einzige verbindliche Quelle für Dabei, Fix, Tagesregeln und Einsatzziele. Die persönliche Leistungsanzeige ist unabhängig von der Sortierung. Sortiere nach Leistung, um exakt nach dem ausgewählten Wert zu ordnen. CW-Form und kombinierte Kennzahlen verwenden die letzten 30 Tage; CWL-Form die letzte dokumentierte Liga. CWL-Form bleibt bis zur nächsten abgeschlossenen Liga gültig, auch nach einem Rathaus-Upgrade. Für CW-Form und kombinierte Kennzahlen bleiben ältere oder frühere Rathausdaten in den Details. Fehlende vergleichbare Angriffe erscheinen als Strich; die CWL-Form greift nicht auf eine ältere Liga zurück. Die Anzeige verändert keine Planungsformel. Im intelligenten Planer siehst du, ob die Automatik aktiviert ist; im Plan siehst du, ob die strategische Aufstellung tatsächlich angewendet wird.</div></div>
     <div class="help-item"><b>Kriegstag direkt bedienen</b><div>Unter Plan führt die Schnellwahl bei eindeutigem aktuellem Clash-Stand zum laufenden Krieg oder zur Vorbereitung. In der Vorbereitung stehen die geplante Aufstellung und der Abgleich zuerst; „In Clash“ und „Gegner“ zeigen die gemeldeten Teams. Im laufenden Krieg stehen offene Angriffe zuerst, nach Kriegsende die Ergebnisse. Über die Reiter wechselst du zwischen den Ansichten. Gespeicherte oder unvollständige Daten sind gekennzeichnet. Die Aufstellung in Clash ändert sich dadurch nicht.</div></div>
     <div class="help-item"><b>Letzte Stunde im CWL-Krieg</b><div>Bei frischem Clash-Datenstand und belegter Kriegsendzeit erinnert der Plan an offene Angriffe innerhalb der letzten 60 Minuten. Das bedeutet <b>noch nicht angegriffen laut letztem Abruf</b>, nicht „vergessen“. Ist der Datenstand veraltet, erscheint nur ein neutraler Prüfhinweis. Berechtigte Clanführer können „Im Spiel erinnert“ auf <b>diesem Gerät</b> quittieren: Das markiert keinen Angriff, ändert keine Aufstellung und wird nicht mit anderen Geräten synchronisiert. Neue offene Spieler werden erneut angezeigt. Bei geschlossener App gibt es damit keine Push-Erinnerung; nach Kriegsende bleibt eine spätere Entscheidung über weitere Einsätze manuell.</div></div>
     <div class="help-item"><b>Verpasster CWL-Angriff – weitere Einsätze</b><div>Nur wenn ein CWL-Krieg laut vollständiger, frischer Clash-Datenlage abgeschlossen ist und der Angriff tatsächlich nicht erfolgte, zeigt der Plan eine <b>schreibgeschützte Prüfempfehlung</b> je Spieler. Dabei unterscheidet er spätere noch prüfbare Plan-Tage von bereits gesperrten oder laufenden Clash-Kriegen und nennt Fix/MUSS-Regeln sowie feste Einsatzziele. Die <b>Prüfempfehlung allein</b> verändert weder Spieler noch Aufstellungen. Der Clanführer kann bei zusätzlich bestätigtem Collector-Nachweis eine Entscheidung mit gemeinsamer Historie dokumentieren und einen noch änderbaren Vorbereitungstag anschließend <b>einzeln</b> zur Übernahme prüfen. Ältere belegte Vorfälle bleiben auch während neuer Erinnerungen über die Tagesauswahl erreichbar. Es gibt keinen automatischen Ersatzwechsel in Clash.</div></div>
@@ -5584,15 +5585,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.44.0"></script>
-<script src="./clan-management-missed-core.js?v=1.44.0"></script>
-<script src="./clan-management-cw-core.js?v=1.44.0"></script>
-<script src="./clan-management-cw-view.js?v=1.44.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.44.0"></script>
-<script src="./cwl-planning-core.js?v=1.44.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.44.0"></script>
+<script src="./clan-management-core.js?v=1.44.1"></script>
+<script src="./clan-management-missed-core.js?v=1.44.1"></script>
+<script src="./clan-management-cw-core.js?v=1.44.1"></script>
+<script src="./clan-management-cw-view.js?v=1.44.1"></script>
+<script src="./cwl-deployment-filters.js?v=1.44.1"></script>
+<script src="./cwl-planning-core.js?v=1.44.1"></script>
+<script src="./cwl-plan-whatif.js?v=1.44.1"></script>
 <script>
-const APP_VERSION="v1.44.0";
+const APP_VERSION="v1.44.1";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -6012,6 +6013,14 @@ function memberViewSort(){
  if(raw==="th-asc")return "th-desc";
  return ["manual","coc-order","name","th-desc","performance"].includes(raw)?raw:"coc-order";
 }
+function syncMemberSortOptions(select){
+ const cloud=!!window.CWLCloud?.active;
+ const choices=[["manual","Eigene Reihenfolge"],["coc-order","Clash-Reihenfolge"],["name","Name A–Z"],["th-desc","Rathaus ↓"],...(cloud?[["performance","Leistung ↓"]]:[["th-asc","Rathaus ↑"],["priority","Rotation"],["strength","3★-Stärke"],["participating","Teilnahme"]])];
+ if(select.options.length!==choices.length||choices.some(([key,label],i)=>select.options[i]?.value!==key||select.options[i]?.textContent!==label)){
+  select.replaceChildren(...choices.map(([key,label])=>{const option=select.ownerDocument.createElement("option");option.value=key;option.textContent=label;return option}));
+ }
+ select.value=memberViewSort();
+}
 function memberMetric(){
  const cloud=window.CWLCloud,raw=cloud?.getMemberMetricPreference?.();
  if(["cw","cwl","combined","stars","triples","reliability"].includes(raw))return raw;
@@ -6028,7 +6037,7 @@ function memberSelectedForm(m,metric=memberMetric()){
 function memberMetricValue(b,metric=memberMetric()){
  if(!b)return null;
  if(metric==="reliability")return Number.isFinite(b.currentReliability)?b.currentReliability:null;
- if(b.tier>1||!(b.attacks>0)||b.historical||b.previousRh)return null;
+ if(!(b.attacks>0)||b.historical||metric!=="cwl"&&(b.tier>1||b.previousRh)||metric==="cwl"&&b.tier>2)return null;
  const n=metric==="stars"?b.averageStars:metric==="triples"?b.hitRate:b.formIndex??b.performanceIndex;
  return Number.isFinite(n)?(metric==="stars"?Math.round(n*100)/100:Math.round(n)):null;
 }
@@ -6173,17 +6182,18 @@ function memberPerformance(m){
  const title={cw:"CW-Form",cwl:"CWL-Form",combined:"Kombi-Form",stars:"Ø Sterne",triples:"3★-Quote",reliability:"Zuverlässigkeit"}[metric];
  const period=kind==="cwl"?(b?.season||"Letzte dokumentierte Liga"):"30 Tage";
  const isPercent=["triples","reliability"].includes(metric),unit=metric==="stars"?"★":isPercent?"%":"/100";
- const provisional=metric==="reliability"?b?.currentReliabilityProvisional:b?.formProvisional||b?.tier===1;
+ const provisional=metric==="reliability"?b?.currentReliabilityProvisional:b?.formProvisional||b?.tier===1||metric==="cwl"&&b?.previousRh;
  const score=value===null?"–":(provisional?"≈ ":"")+(metric==="stars"?value.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2}):value);
- const quality=value===null?(!b?"Keine Daten":b.historical?"Nur ältere Daten":b.previousRh?"Kein aktuelles RH":"Keine vergleichbaren Daten"):provisional?"Vorläufig":"";
+ const missing=!b?"Daten fehlen":kind==="cwl"&&!b.season?"Keine abgeschlossene CWL":b.performed>0?"Keine Vergleichs-AG":kind==="cwl"?"Keine CWL-AG": "Keine Daten";
+ const quality=value===null?(!b?"Keine Daten":b.historical?"Nur ältere Daten":b.previousRh?"Kein aktuelles RH":b.performed>0?"Keine vergleichbaren Angriffe":"Keine vergleichbaren Daten"):provisional?"Vorläufig":"";
  const normalized=metric==="stars"?value/3*100:value;
  const tone=value===null?"unknown":normalized>=80?"good":normalized>=60?"medium":"low";
- const historical=b?.historical||b?.previousRh;
+ const historical=b?.historical||kind!=="cwl"&&b?.previousRh;
  const sample=metric==="reliability"?"Belegte Teilnahme":value!==null?(b?.attacks||0)+" AG":"";
- const source=[period,sample,quality,historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");
+ const source=[period,sample,quality,kind==="cwl"&&b?.previousRh?"RH während der Liga berücksichtigt":"",historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");
  return "<span class='member-form-summary member-metric' data-metric-tone='"+tone+"' title='"+esc(title+" · "+source)+"' aria-label='"+esc(title+" "+score+(value===null?"":unit)+" · "+source)+"'>"+
- "<span class='member-form-main'><strong>"+esc(score)+"</strong><small class='member-metric-unit'>"+esc(value===null?"Keine Daten":unit)+"</small></span>"+
- (provisional&&value!==null?"<small class='member-metric-quality'>"+esc(b?.tier===1?"Kleine Stichprobe":"Vorläufig")+"</small>":"")+
+ "<span class='member-form-main'><strong>"+esc(score)+"</strong><small class='member-metric-unit'>"+esc(value===null?missing:unit)+"</small></span>"+
+ (provisional&&value!==null?"<small class='member-metric-quality'>"+esc(kind==="cwl"&&b?.previousRh?"Früheres RH":b?.tier===1?"Kleine Stichprobe":"Vorläufig")+"</small>":"")+
  "<small class='member-form-source'>"+esc(title+" · "+source)+"</small></span>";
 }
 window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary()};
@@ -6270,7 +6280,8 @@ function renderMembers(){if(memberSearchRenderTimer!==null){clearTimeout(memberS
    ].find(selector=>activeControl.matches(selector))
  ):null;
  root.dataset.profileContext=memberContext;
- updateBulkBar();const sortSel=document.getElementById("memberSortSelect");if(sortSel){sortSel.value=memberViewSort();const strengthOption=sortSel.querySelector('option[value="strength"]');if(strengthOption)strengthOption.hidden=strengthOption.disabled=!!window.CWLCloud?.active;for(const opt of sortSel.querySelectorAll(".cloud-form-sort,.cloud-recent-sort"))opt.hidden=opt.disabled=true;for(const opt of sortSel.querySelectorAll(".legacy-member-sort"))opt.hidden=opt.disabled=!!window.CWLCloud?.active;for(const opt of sortSel.querySelectorAll(".cloud-performance-sort"))opt.hidden=opt.disabled=!window.CWLCloud?.active;const metric=document.getElementById("memberMetricSelect");if(metric){metric.hidden=!window.CWLCloud?.active;if(!metric.hidden&&typeof memberMetric==="function")metric.value=memberMetric()}}
+ updateBulkBar();const sortSel=document.getElementById("memberSortSelect");if(sortSel)syncMemberSortOptions(sortSel);
+ const metric=document.getElementById("memberMetricSelect");if(metric){metric.hidden=!window.CWLCloud?.active;if(!metric.hidden)metric.value=memberMetric()}
  const coverage=document.getElementById("memberFormCoverage");if(coverage){const partial=!!window.CWLCloud?.active&&state.members.some(m=>m.playerTag&&window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.historyPartial);coverage.hidden=!partial;coverage.textContent=partial?"Formdaten teilweise unvollständig: nicht sicher abgleichbare oder nicht abrufbare Clanquellen sind ausgelassen.":"";}if(!state.members.length&&manualRosterRestricted()){
  root.innerHTML='<div class="empty">Noch keine Mitglieder.<div class="statusline">Nutze „Jetzt abgleichen“, um Mitglieder aus deinem Clash-Clan zu übernehmen. Bereits gesetzte Tagesregeln bleiben erhalten.</div></div>';
  return;
@@ -7783,7 +7794,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.44.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.44.1");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -7924,7 +7935,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.44.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.44.1");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -7958,7 +7969,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.44.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.44.1");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -7982,7 +7993,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.44.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.44.1");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8287,6 +8298,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.44.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.44.1"></script>
 </body>
 </html>

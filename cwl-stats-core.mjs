@@ -464,7 +464,7 @@ export function computeMemberFormSummary(wars,attacks,{
  * Older/current-other-TH results are explicitly separate fallback tiers.
  */
 export function computeMemberFormV2(wars,attacks,{
- asOf=Date.now(),memberTags=[],memberProfiles=[],missedEvents=[],recentDays=30
+ asOf=Date.now(),memberTags=[],memberProfiles=[],missedEvents=[],recentDays=30,cwlSnapshot=null
 }={}){
  const now=new Date(asOf).getTime();
  if(!Number.isFinite(now)||!Number.isInteger(recentDays)||recentDays<1||recentDays>90)throw Error("Ungültiges Formfenster.");
@@ -477,13 +477,25 @@ export function computeMemberFormV2(wars,attacks,{
  // at least five distinct war dates have been documented; otherwise label
  // the previous season as the latest known closed one.
  const month=w=>cwlSeasonOf(w);
- const groups=[...new Set(ended.filter(w=>w.war_type==="cwl").map(month))].filter(Boolean).sort().reverse();
  const currentMonth=new Date(now).toISOString().slice(0,7);
- const season=groups.find(s=>s!==currentMonth||(
-  !wars.some(w=>w.war_type==="cwl"&&month(w)===s&&w.finalized!==true)&&
-  new Set(ended.filter(w=>w.war_type==="cwl"&&month(w)===s).map(w=>w.started_at.slice(0,10))).size>=5&&
-  now-Math.max(...ended.filter(w=>w.war_type==="cwl"&&month(w)===s).map(w=>Date.parse(w.started_at)))>=2*86400000
- ))||null;
+ const snapshotSeason=/^20\d\d-(0[1-9]|1[0-2])$/.test(cwlSnapshot?.season||"")?cwlSnapshot.season:null;
+ const snapshotCount=cwlSnapshot?.warCount===5?5:7;
+ const snapshotComplete=!!snapshotSeason&&cwlSnapshot.rounds?.length===snapshotCount&&cwlSnapshot.rounds.every((r,i)=>r.available===true&&r.day===i+1&&r.state==="warEnded");
+ const groups=[...new Set([...ended.filter(w=>w.war_type==="cwl").map(month),...(snapshotComplete?[snapshotSeason]:[])])].filter(Boolean).sort().reverse();
+ const season=groups.find(s=>{
+  if(s>currentMonth)return false;
+  if(s===snapshotSeason)return snapshotComplete;
+  if(wars.some(w=>w.war_type==="cwl"&&month(w)===s&&w.finalized!==true))return false;
+  if(s!==currentMonth)return true;
+  // Without a complete live snapshot, five finished days alone do not
+  // prove that a seven-day CWL is over. Require seven distinct dates
+  // from a single clan (not summed across linked clans).
+  const byClan=new Map();
+  for(const w of ended.filter(w=>w.war_type==="cwl"&&month(w)===s)){
+   const k=w.formClanTag||w.clan_id||"local";if(!byClan.has(k))byClan.set(k,new Set());byClan.get(k).add(w.started_at.slice(0,10));
+  }
+  return [...byClan.values()].some(days=>days.size>=7);
+ })||null;
  const scopes={cw:recent.filter(w=>w.war_type==="normal"),cwl:ended.filter(w=>w.war_type==="cwl"&&season&&month(w)===season),combined:recent};
  const older=ended.filter(w=>now-Date.parse(w.started_at)<=180*86400000);
  const shared={asOf,memberTags,memberProfiles,missedEvents,windows:[730]};
@@ -498,11 +510,15 @@ export function computeMemberFormV2(wars,attacks,{
    const usable=x=>x?.attacks>0;
    // Old RH in the selected window is not a present-RH result. Never
    // use an older score to replace current miss-only reliability.
-   const chosen=usable(a)?a:usable(b)?b:usable(h)?h:a||b||h||null;
-   const tier=usable(a)?(a.attacks>=6?0:1):usable(b)?2:usable(h)?3:4;
+   // CWL form describes the selected completed league, not current RH.
+   // All same-RH hits at the time of the attack remain valid; never use
+   // a different season to fill a missing CWL value.
+   const league=key==="cwl";
+   const chosen=league?(b||a||null):usable(a)?a:usable(b)?b:usable(h)?h:a||b||h||null;
+   const tier=league?(usable(b)?(usable(a)?(b.attacks>=6?0:1):2):4):usable(a)?(a.attacks>=6?0:1):usable(b)?2:usable(h)?3:4;
    return [tag,{...chosen,tier,scope:key,season:key==="cwl"?season:null,recentDays,
      currentReliability:a?.reliability??null,currentMissedKnown:a?.missedKnown??0,currentReliabilityProvisional:!!a?.reliabilityProvisional,
-     historical:tier===3,previousRh:tier===2,selectedWars:rows.length}];
+     historical:tier===3,previousRh:league?!!a?.excludedPreviousRH:tier===2,selectedWars:rows.length}];
   }));
  }
  return {latestCwl:season,recentDays,players:tags.map(tag=>({tag,cw:models.cw.get(tag),

@@ -37,6 +37,8 @@ test("Member badge follows selected metric, does not rank historical or missing 
  assert.doesNotMatch(render(),/<strong>99/);
  model.cw={tier:4,attacks:0};assert.match(render(),/Keine vergleichbaren Daten/);
  model.cw={tier:2,previousRh:true,attacks:10,formIndex:99};assert.match(render(),/data-metric-tone='unknown'/);
+ metric="cwl";model.cwl={tier:2,previousRh:true,season:"2026-11",attacks:7,formIndex:91};assert.match(render(),/CWL-Form ≈ 91\/100/);assert.match(render(),/Früheres RH/);
+ model.cwl={tier:4,season:"2026-12",attacks:0,performed:0};assert.match(render(),/Keine CWL-AG/);
 });
 test("Member help explains same-RH sample, verified missed attacks and Clash town hall",()=>{
  assert.match(html,/Rathausstufe \$\{m\.townHall\?\?"–"\} · aus Clash übernommen/);
@@ -72,5 +74,5 @@ test("Plan rebuild immediately re-attaches live CWL war cards",()=>{
 });
 test("Desktop theme and version notes are stacked while mobile remains unchanged",()=>{
  assert.match(html,/@media \(min-width:700px\)\{[\s\S]*?#view-settings \.settings-row:has\(#themeSelect\)/);
- assert.match(html,/Neu in v1\.44\.0/);
+ assert.match(html,/Neu in v1\.44\.1/);
 });
