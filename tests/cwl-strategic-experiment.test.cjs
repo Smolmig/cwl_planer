@@ -89,3 +89,15 @@ test("stored former members may exceed 50 but current candidate roster may not",
  assert.equal(buildStrategicEvidence({members,asOf:now}).profiles.length,59);
  assert.throws(()=>buildStrategicEvidence({members:members.map(m=>({...m,cocSyncState:"new"})),asOf:now}),/invalid_roster/);
 });
+
+test("candidate preview and size comparison accept 59 stored members, never select former members",async()=>{
+ const {previewSeasonCandidates,compareSeasonRosterSizes}=await mod;
+ const members=Array.from({length:59},(_,i)=>member(i,i>=46?{cocSyncState:"former",participating:false}:{}));
+ const args={members,asOf:now,mode:"balanced",slots:30,days:7,planStandard:planCwl};
+ const p=previewSeasonCandidates(args);assert.ok(p.ok);assert.equal(p.rows.length,59);
+ assert.ok(p.preview.every(d=>d.lineup.length===30&&d.lineup.every(id=>Number(id.slice(1))<46)));
+ assert.ok(p.rows.slice(46).every(r=>r.scenarioAppearances===null));
+ const sizes=compareSeasonRosterSizes(args);assert.ok(sizes.ok);assert.equal(sizes.scenarios[0].size,46);
+ const over=members.map(m=>({...m,cocSyncState:"kept",participating:true}));
+ assert.throws(()=>previewSeasonCandidates({...args,members:over}),/invalid_roster/);
+});
