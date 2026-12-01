@@ -22,6 +22,7 @@ function showToast(){}
 function manualRosterRestricted(){return false}
 function memberById(id){return state.members.find(m=>m.id===id)}
 function memberViewSort(){return state.config.memberSort}
+function memberMetric(){return "cwl"}
 function getVisibleMembers(){return state.members}
 function effectiveStatus(m,d){return m.statuses[d]||"auto"}
 function duplicateNameKeys(){
@@ -206,6 +207,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
  const binding=html.match(/document\.getElementById\("memberMetricSelect"\)\.onchange=e=>[^\n]+/)[0]+"\n"+html.match(/document\.getElementById\("memberSortSelect"\)\.onchange=e=>[^\n]+/)[0];
  const fixture=code
    .replace('function memberViewSort(){return state.config.memberSort}','')
+   .replace('function memberMetric(){return "cwl"}','')
    .replace('function getVisibleMembers(){return state.members}','function getVisibleMembers(){return getDisplayMembers()}')
    .replace('function memberTownHallMarkup(m){return "RH "+(m.townHall||"–")}','')
    .replace('function memberPerformance(){return "Noch keine Angriffe erfasst"}','')
