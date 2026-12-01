@@ -243,12 +243,14 @@ export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asO
    theoreticalMedalOpportunities:counts.filter(n=>n>=3).length,
    knownSlots:known.reduce((s,x)=>s+x.scenarioAppearances,0),
    comparableStarIndex:known.reduce((s,x)=>s+profiles.get(x.id).score*x.scenarioAppearances,0),
+   reliabilityAdjustedIndex:known.reduce((s,x)=>{const p=profiles.get(x.id);return s+(p.score-strategicReliabilityPenalty(p,mode))*x.scenarioAppearances},0),
    unknownOrLimited:actual.filter(x=>profiles.get(x.id).n<4).length};
  };
  const original=metrics(full,active);
  const scenarios=[{kind:"all_candidates",size:active.length,excluded:[],metrics:original,plan:full}];
  let current=active,previous=full,removed=[];
- const robustAdvantage=(a,b)=>!a?.previousRhN&&!b?.previousRhN&&a?.sensitivity?.wars>=4&&b?.sensitivity?.wars>=4&&a.n>=8&&b.n>=8&&a.sensitivity.low-b.sensitivity.high>=.25;
+ const robustAdvantage=(a,b)=>!a?.previousRhN&&!b?.previousRhN&&a?.sensitivity?.wars>=4&&b?.sensitivity?.wars>=4&&a.n>=8&&b.n>=8&&a.sensitivity.low-b.sensitivity.high>=.25&&
+  a.sensitivity.low-strategicReliabilityPenalty(a,mode)-(b.sensitivity.high-strategicReliabilityPenalty(b,mode))>=.25;
  const protectedMember=m=>m.fixed||m.targetDays!=null&&m.targetDays!==""||m.statuses.includes("must")||
   m.rotationWeight==="preferred"||m.participationIntent!=="yes"||profiles.get(m.id).n<8||profiles.get(m.id).previousRhN>0;
  // Keep at least one conditional reserve per day in a smaller scenario.
@@ -301,6 +303,7 @@ export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asO
    // Never prefer a weaker comparable performance index. This is an
    // internal additive comparison on the same TH composition, NOT a score forecast.
    if(m.comparableStarIndex+1e-9<original.comparableStarIndex)continue;
+   if(m.reliabilityAdjustedIndex+1e-9<original.reliabilityAdjustedIndex)continue;
    const candidateResult={candidate,selected,p,m};
    if(!best||m.comparableStarIndex>best.m.comparableStarIndex+1e-9||
       Math.abs(m.comparableStarIndex-best.m.comparableStarIndex)<1e-9&&m.theoreticalMedalOpportunities>best.m.theoreticalMedalOpportunities)best=candidateResult;
