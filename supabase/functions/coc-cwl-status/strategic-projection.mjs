@@ -109,7 +109,7 @@ export function projectStrategicGroup({group,results,clanTag,season,observedAt,r
  // full schedule completeness flag separately for consumers that need it.
  const knownDays=[...ownWars,...analyzed.upcoming].map(w=>w.day);
  const horizon=Math.max(0,...knownDays),uniqueDays=new Set(knownDays);
- const progressComplete=horizon>0&&uniqueDays.size===knownDays.length&&
+ const progressComplete=horizon>0&&(analyzed.ownMedals.complete||analyzed.upcoming.some(w=>w.day===horizon)||ownWars.some(w=>w.day===horizon&&w.state==="inWar"))&&uniqueDays.size===knownDays.length&&
   Array.from({length:horizon},(_,i)=>i+1).every(d=>uniqueDays.has(d))&&
   ownWars.every(w=>w.completeAttackLists)&&counters;
  const groupView={...analyzed,liveTargets,clanStrength:summarizeGroupStrength({clans:group.clans,analyzed,teamSize,own}),profiles:relevant,wars:ownWars,ownMedals:{...analyzed.ownMedals,complete:analyzed.ownMedals.complete&&counters,progressComplete}};
