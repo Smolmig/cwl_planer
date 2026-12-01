@@ -46,7 +46,7 @@ function setFirstDay(){}
 function setOutFromDay(){}
 function moveMember(){}
 function deleteMember(){}
-`+html.slice(start,end)+`
+`+html.slice(html.indexOf("function syncMemberSortOptions("),html.indexOf("function memberMetric(){"))+`\n`+html.slice(start,end)+`
 window.__setMembers=(count,duplicates=false)=>{
  state.members=Array.from({length:count},(_,i)=>({
   id:"id"+i,name:duplicates&&i<2?"Duplikat":"Spieler "+i,

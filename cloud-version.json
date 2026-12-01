@@ -1,5 +1,5 @@
 {
-  "version": "v1.44.0",
+  "version": "v1.44.1",
   "released": "2026-12-01",
-  "summary": "CWL-Kriegstage mit direkter Navigation zwischen Vorbereitung, Aufstellung, offenen Angriffen und Ergebnissen. Mobile Schnellwahl und kompakte Listen."
+  "summary": "CWL-Form bleibt bis zur nächsten abgeschlossenen Liga gültig; gleichwertige Angriffe bleiben bei Rathaus-Upgrades erhalten. Mobile Sortierung und Navigation bereinigt."
 }

@@ -36,8 +36,8 @@ test("Member badge follows selected metric, does not rank historical or missing 
  assert.match(render(),/data-metric-tone='unknown'/);assert.match(render(),/Nur ältere Daten/);assert.match(render(),/Rückblick: 99\/100/);
  assert.doesNotMatch(render(),/<strong>99/);
  model.cw={tier:4,attacks:0};assert.match(render(),/Keine vergleichbaren Daten/);
- model.cw={tier:2,previousRh:true,attacks:10,formIndex:99};assert.match(render(),/data-metric-tone='unknown'/);
- metric="cwl";model.cwl={tier:2,previousRh:true,season:"2026-11",attacks:7,formIndex:91};assert.match(render(),/CWL-Form ≈ 91\/100/);assert.match(render(),/Früheres RH/);
+ model.cw={tier:2,previousRh:true,attacks:10,formIndex:99};assert.match(render(),/CW-Form ≈ 99\/100/);assert.match(render(),/Vor RH-Upgrade/);
+ metric="cwl";model.cwl={tier:2,previousRh:true,season:"2026-11",attacks:7,formIndex:91};assert.match(render(),/CWL-Form ≈ 91\/100/);assert.match(render(),/Vor RH-Upgrade/);
  model.cwl={tier:4,season:"2026-12",attacks:0,performed:0};assert.match(render(),/Keine CWL-AG/);
 });
 test("Member help explains same-RH sample, verified missed attacks and Clash town hall",()=>{

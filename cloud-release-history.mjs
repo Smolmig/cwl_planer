@@ -3,6 +3,7 @@
 // Bei jedem neuen Cloud-App-Release eine verständliche neue Version vorn ergänzen.
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
+  {"version":"v1.44.1","releaseType":"patch","date":"2026-12-01","title":"Formwerte nach Rathaus-Upgrades","description":"Letzte abgeschlossene CWL statt älterer Ersatzdaten; gleichwertige Angriffe innerhalb des gewählten Zeitraums bleiben nach RH-Upgrades gültig. Mobile Sortierauswahl und Navigation bereinigt."},
   {
       "version": "v1.44.0",
       "releaseType": "minor",

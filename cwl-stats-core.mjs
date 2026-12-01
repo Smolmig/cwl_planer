@@ -471,11 +471,9 @@ export function computeMemberFormV2(wars,attacks,{
  const ended=(wars||[]).filter(w=>w.finalized===true&&["normal","cwl"].includes(w.war_type)&&
   Number.isFinite(Date.parse(w.started_at))&&Date.parse(w.started_at)<=now);
  const recent=ended.filter(w=>now-Date.parse(w.started_at)<=recentDays*86400000);
- // A month may contain CWL in several authorized clans. Select by season,
- // not by a seven-war cap across all those clans. Current-month CWL is only
- // included if no observed round in that season is still unfinished and
- // at least five distinct war dates have been documented; otherwise label
- // the previous season as the latest known closed one.
+ // Select the latest completed season, not a rolling age limit or an
+ // arbitrary cap across authorized clans. A known live snapshot controls
+ // completion; a seven-day history is the conservative current-month fallback.
  const month=w=>cwlSeasonOf(w);
  const currentMonth=new Date(now).toISOString().slice(0,7);
  const snapshotSeason=/^20\d\d-(0[1-9]|1[0-2])$/.test(cwlSnapshot?.season||"")?cwlSnapshot.season:null;
@@ -508,17 +506,15 @@ export function computeMemberFormV2(wars,attacks,{
   models[key]=new Map(tags.map(tag=>{
    const a=strict.get(tag),b=all.get(tag),h=old.get(tag);
    const usable=x=>x?.attacks>0;
-   // Old RH in the selected window is not a present-RH result. Never
-   // use an older score to replace current miss-only reliability.
-   // CWL form describes the selected completed league, not current RH.
-   // All same-RH hits at the time of the attack remain valid; never use
-   // a different season to fill a missing CWL value.
+   // Compare the attacker/defender RH AT THE ATTACK. Upgrading does not
+   // invalidate an equal-RH hit within the chosen period. Strict RH is
+   // used only for the explanatory previous-RH label; no older CWL fallback.
    const league=key==="cwl";
-   const chosen=league?(b||a||null):usable(a)?a:usable(b)?b:usable(h)?h:a||b||h||null;
-   const tier=league?(usable(b)?(usable(a)?(b.attacks>=6?0:1):2):4):usable(a)?(a.attacks>=6?0:1):usable(b)?2:usable(h)?3:4;
+   const chosen=usable(b)?b:!league&&usable(h)?h:b||a||null;
+   const tier=usable(b)?(usable(a)?(b.attacks>=6?0:1):2):!league&&usable(h)?3:4;
    return [tag,{...chosen,tier,scope:key,season:key==="cwl"?season:null,recentDays,
      currentReliability:a?.reliability??null,currentMissedKnown:a?.missedKnown??0,currentReliabilityProvisional:!!a?.reliabilityProvisional,
-     historical:tier===3,previousRh:league?!!a?.excludedPreviousRH:tier===2,selectedWars:rows.length}];
+     historical:tier===3,previousRh:tier!==3&&!!a?.excludedPreviousRH,selectedWars:rows.length}];
   }));
  }
  return {latestCwl:season,recentDays,players:tags.map(tag=>({tag,cw:models.cw.get(tag),

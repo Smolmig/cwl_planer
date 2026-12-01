@@ -115,7 +115,7 @@ test("Member form does not blend unfinished API CWL or a foreign player's identi
  assert.equal(result.players.find(x=>x.tag==="#PQLV").source,"cwl");
 });
 
-test("Form 2.0 separates 30-day CW, documented CWL and combined windows; same current RH first",async()=>{
+test("Form 2.0 separates 30-day CW, documented CWL and combined windows; all equal-RH attacks in the selected window survive upgrades",async()=>{
  const {computeMemberFormV2,compareMemberFormV2,computePlayerFormWindows}=await core();
  const now="2026-11-26T12:00:00Z";
  const wars=[
@@ -138,14 +138,15 @@ test("Form 2.0 separates 30-day CW, documented CWL and combined windows; same cu
  const a=player(r,"#PYYY"),b=player(r,"#PQLV"),old=player(r,"#8PYL"),prev=player(r,"#QPYL"),none=player(r,"#2PYL");
  assert.equal(a.cw.attacks,6);assert.equal(a.cw.tier,0);
  assert.equal(a.cwl.attacks,5);assert.equal(a.cwl.previousRh,true);
- assert.equal(a.combined.attacks,6);
- assert.equal(b.cw.attacks,1);assert.equal(b.cw.tier,1);assert.equal(b.cw.currentMissedKnown,1);
+ assert.equal(a.combined.attacks,11);
+ assert.equal(b.cw.attacks,2);assert.equal(b.cw.tier,1);assert.equal(b.cw.currentMissedKnown,1);
  assert.equal(b.cw.currentReliability,67);
  assert.equal(old.cw.historical,true);assert.equal(prev.cw.previousRh,true);assert.equal(none.cw.tier,4);
  assert.ok(compareMemberFormV2(a.cw,b.cw)<0);assert.ok(compareMemberFormV2(b.cw,old.cw)<0);
  assert.ok(compareMemberFormV2(prev.cw,old.cw)<0);assert.ok(compareMemberFormV2(old.cw,none.cw)<0);
- const stats=computePlayerFormWindows(wars.filter(w=>w.finalized),attacks,{asOf:now,windows:[30],warType:"normal",memberTags:tags,memberProfiles:profiles,currentThOnly:true});
+ const stats=computePlayerFormWindows(wars.filter(w=>w.finalized),attacks,{asOf:now,windows:[30],warType:"normal",memberTags:tags,memberProfiles:profiles,currentThOnly:false});
  assert.equal(a.cw.formIndex,player(stats,"#PYYY").windows[30].formIndex);
+ assert.equal(b.cw.previousRh,true);assert.equal(prev.cw.attacks,1);assert.ok(prev.cw.formIndex!==null);
 });
 test("Unfinished current-month CWL cannot replace the last documented season",async()=>{
  const {computeMemberFormV2}=await core();
