@@ -1582,7 +1582,8 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
     if(error||!Array.isArray(visible)||!valid()||captured.sourceIds.some(id=>!visible.some(c=>c.id===id)))throw Error("strategic_history_scope");
     const {adaptStrategicHistory}=await import("./cwl-strategic-history-adapter.mjs");
     if(!valid())throw Error("strategic_history_scope");
-    return adaptStrategicHistory({history,members,selectedClanId:ctx.clanId,authorizedClanIds:captured.sourceIds,snapshotAt:captured.at,asOf:captured.at});
+    const result=adaptStrategicHistory({history,members,selectedClanId:ctx.clanId,authorizedClanIds:captured.sourceIds,snapshotAt:captured.at,asOf:captured.at});
+    return {...result,sourceClanCount:new Set(captured.sourceIds).size};
   }
   return {load,reset,render,captureCwl,readStrategicHistory};
 }
