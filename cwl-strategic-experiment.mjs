@@ -10,10 +10,10 @@ const modeRules=Object.freeze({
  balanced:Object.freeze({rotation:.12,medal:.32,development:.03}),
  development:Object.freeze({rotation:.19,medal:.42,development:.16})
 });
-export const EXPERIMENT_MODEL_VERSION="shadow-2";
+export const EXPERIMENT_MODEL_VERSION="shadow-3";
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
-function rosterOf(members){
- if(!Array.isArray(members)||members.length>50)throw Error("invalid_roster");
+function rosterOf(members,includeFormer=false){
+ if(!Array.isArray(members)||members.length>(includeFormer?500:50)||includeFormer&&members.filter(m=>!["former","kept"].includes(m?.cocSyncState)).length>50)throw Error("invalid_roster");
  const ids=new Set(),tags=new Set();
  return members.map(m=>{
   const id=m?.id,t=tag(m?.playerTag);
@@ -27,8 +27,8 @@ function rosterOf(members){
 // Unknown observation dates are deliberately excluded (avoid hindsight in backtests).
 export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}={}){
  if(!validTime(asOf)||!Array.isArray(facts)||!Array.isArray(obligations))throw Error("invalid_evidence");
- const roster=rosterOf(members),byTag=new Map(roster.map(m=>[m.playerTag,m]));
- const audit={outsideWindow:0,unavailableAtCutoff:0,invalid:0,duplicates:0,conflicting:0,olderTownHall:0};
+ const roster=rosterOf(members,true),byTag=new Map(roster.map(m=>[m.playerTag,m]));
+ const audit={outsideWindow:0,unavailableAtCutoff:0,invalid:0,duplicates:0,conflicting:0,olderTownHall:0,retainedOlderEqual:0};
  const unique=new Map(),conflicts=new Set();
  for(const f of facts){
   const p=byTag.get(tag(f?.playerTag));
@@ -50,7 +50,9 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
   }else unique.set(key,row);
  }
  const rows=[...unique.entries()].filter(([k])=>!conflicts.has(k)).map(([,v])=>v).filter(f=>{
-  if(f.attackerTh!==byTag.get(f.playerTag).townHall){audit.olderTownHall++;return false}
+  const current=byTag.get(f.playerTag).townHall;
+  if(f.attackerTh>current){audit.invalid++;return false}
+  if(f.attackerTh<current){audit.olderTownHall++;if(f.attackerTh!==f.defenderTh)return false;audit.retainedOlderEqual++}
   return true;
  });
  const contexts=new Map();
@@ -79,7 +81,7 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
   const cells=[];
   for(const [key,rs] of contexts){
    const [kind,attackerTh,defenderTh]=JSON.parse(key);
-   if(attackerTh!==m.townHall)continue;
+   if(attackerTh!==m.townHall&&attackerTh!==defenderTh)continue;
    const localRows=rs.filter(r=>r.playerTag===m.playerTag),local=summary(localRows);
    if(!local.n)continue;
    const peers=rs.filter(r=>r.playerTag!==m.playerTag),peer=summary(peers);
@@ -101,20 +103,23 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
     smoothedTripleShare:(local.triples+priorN*priorTriple)/(local.n+priorN)});
   }
   cells.sort((a,b)=>cmp(a.kind,b.kind)||a.defenderTh-b.defenderTh);
-  const equal=cells.filter(c=>c.defenderTh===m.townHall);
+  // General form compares equal TH at the attack, not today. Current
+  // matchup contexts below remain separate from earlier TH evidence.
+  const equal=cells.filter(c=>c.defenderTh===c.attackerTh);
+  const previousRhN=equal.filter(c=>c.attackerTh<m.townHall).reduce((s,c)=>s+c.n,0);
   const n=equal.reduce((s,c)=>s+c.n,0);
   const weight=equal.reduce((s,c)=>s+c.n*(c.kind==="cwl"?2:1),0);
   const score=weight?equal.reduce((s,c)=>s+c.smoothedStars*c.n*(c.kind==="cwl"?2:1),0)/weight:null;
   // Fixed observed context weights, independent conservative extrema.
   // No cross-context compensation for a high-stakes exclusion.
-  const sensitivity=weight?{wars:new Set(own.filter(f=>f.defenderTh===m.townHall).map(f=>f.warKey)).size,
+  const sensitivity=weight?{wars:new Set(own.filter(f=>f.defenderTh===f.attackerTh).map(f=>f.warKey)).size,
    low:equal.reduce((s,c)=>s+c.sensitivity.low*c.n*(c.kind==="cwl"?2:1),0)/weight,
    high:equal.reduce((s,c)=>s+c.sensitivity.high*c.n*(c.kind==="cwl"?2:1),0)/weight}:null;
   const verified=[...slots.entries()].filter(([k,o])=>!badSlots.has(k)&&o.playerTag===m.playerTag).map(([,o])=>o);
   const performed=verified.filter(o=>o.result==="performed").length,missed=verified.length-performed;
-  return {id:m.id,playerTag:m.playerTag,townHall:m.townHall,n,score,sensitivity,
+  return {id:m.id,playerTag:m.playerTag,townHall:m.townHall,n,score,sensitivity,previousRhN,currentRhN:n-previousRhN,
    evidence:n===0?"unknown":n<4?"limited":n<8?"trend":"observed",
-   contexts:cells,reliability:{performed,missed,verifiedSlots:verified.length,observedRate:verified.length?performed/verified.length:null}};
+   contexts:cells.filter(c=>c.attackerTh===m.townHall),previousRhContexts:equal.filter(c=>c.attackerTh<m.townHall),reliability:{performed,missed,verifiedSlots:verified.length,observedRate:verified.length?performed/verified.length:null}};
  });
  return {model:EXPERIMENT_MODEL_VERSION,asOf,windowDays:30,calibrated:false,profiles,audit};
 }
@@ -230,9 +235,9 @@ export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asO
  const original=metrics(full,active);
  const scenarios=[{kind:"all_candidates",size:active.length,excluded:[],metrics:original,plan:full}];
  let current=active,previous=full,removed=[];
- const robustAdvantage=(a,b)=>a?.sensitivity?.wars>=4&&b?.sensitivity?.wars>=4&&a.n>=8&&b.n>=8&&a.sensitivity.low-b.sensitivity.high>=.25;
+ const robustAdvantage=(a,b)=>!a?.previousRhN&&!b?.previousRhN&&a?.sensitivity?.wars>=4&&b?.sensitivity?.wars>=4&&a.n>=8&&b.n>=8&&a.sensitivity.low-b.sensitivity.high>=.25;
  const protectedMember=m=>m.fixed||m.targetDays!=null&&m.targetDays!==""||m.statuses.includes("must")||
-  m.rotationWeight==="preferred"||m.participationIntent!=="yes"||profiles.get(m.id).n<8;
+  m.rotationWeight==="preferred"||m.participationIntent!=="yes"||profiles.get(m.id).n<8||profiles.get(m.id).previousRhN>0;
  // Keep at least one conditional reserve per day in a smaller scenario.
  // This is a shadow safety heuristic, not a guaranteed actual substitute.
  for(let step=0;step<3;step++){
