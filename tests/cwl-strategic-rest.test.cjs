@@ -66,3 +66,14 @@ test("prior-RH general form influences lineup only; unknown uses comparable medi
  assert.equal(cost("p3"),54);assert.equal(cost("p4"),36);
  assert.ok(!result.warnings.some(w=>w.id==="p3"||w.alternative==="p3"||w.id==="p4"||w.alternative==="p4"));
 });
+
+test("confirmed opponent uses current matchup instead of older-RH general form",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs"),s=fixture(),p=s.evidence.profiles[3];
+ Object.assign(p,{n:20,score:2.8,previousRhN:12,contexts:[{kind:"cwl",attackerTh:19,defenderTh:19,n:8,smoothedStars:1.9}]});
+ let objective;
+ const plan=planStrategicRest({...s,mode:"performance",planStandard:a=>{if(a.strategicObjective)objective=a.strategicObjective;return planCwl(a)}});
+ assert.ok(plan.ok);
+ const row=objective.dayCosts.find(m=>m.id==="p3");
+ const cost=i=>row.costs[i]-(s.currentPlan[i].lineup.includes("p3")?0:8);
+ assert.equal(cost(0),198);assert.equal(cost(1),36);
+});
