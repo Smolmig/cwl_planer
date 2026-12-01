@@ -104,7 +104,15 @@ export function projectStrategicGroup({group,results,clanTag,season,observedAt,r
    attackers:a.members.filter(m=>m.attacks?.length===0).map(m=>({tag:m.tag,townHall:m.townHallLevel,mapPosition:m.mapPosition})),
    targets:b.members.map(m=>({townHall:m.townHallLevel,mapPosition:m.mapPosition,...best.get(m.tag)}))});
  }
- const groupView={...analyzed,liveTargets,clanStrength:summarizeGroupStrength({clans:group.clans,analyzed,teamSize,own}),profiles:relevant,wars:ownWars,ownMedals:{...analyzed.ownMedals,complete:analyzed.ownMedals.complete&&counters}};
+ // A verified contiguous prefix is sufficient for the current personal
+ // star total even while later pairings have not been disclosed. Keep the
+ // full schedule completeness flag separately for consumers that need it.
+ const knownDays=[...ownWars,...analyzed.upcoming].map(w=>w.day);
+ const horizon=Math.max(0,...knownDays),uniqueDays=new Set(knownDays);
+ const progressComplete=horizon>0&&uniqueDays.size===knownDays.length&&
+  Array.from({length:horizon},(_,i)=>i+1).every(d=>uniqueDays.has(d))&&
+  ownWars.every(w=>w.completeAttackLists)&&counters;
+ const groupView={...analyzed,liveTargets,clanStrength:summarizeGroupStrength({clans:group.clans,analyzed,teamSize,own}),profiles:relevant,wars:ownWars,ownMedals:{...analyzed.ownMedals,complete:analyzed.ownMedals.complete&&counters,progressComplete}};
  const consistent=registered&&registered.tags.length>=teamSize&&[...ownWars,...analyzed.upcoming].every(w=>w.ownRoster.every(p=>registered.tags.includes(p.tag)));
  const scores={...snapshot,rounds:rounds.map(r=>({day:r.day,matches:r.matches.map(w=>{
  if(!w.available)return {available:false};
