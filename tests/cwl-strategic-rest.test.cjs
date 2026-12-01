@@ -100,3 +100,34 @@ test("daily assignment applies mode-specific reliability costs, leaves unknown n
  }
  assert.deepEqual(differences,[54,39,24]);
 });
+
+test("medal weighting uses verified progress and future manual locks consume rather than extend opportunity",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs"),s=fixture();
+ const m=s.members.find(m=>!m.fixed&&m.targetDays==null&&s.currentPlan[4].lineup.includes(m.id));
+ s.manualLocks=[s.currentPlan[4]];
+ const costs=(stars,progressComplete)=>{
+  let obj;
+  const p=planStrategicRest({...s,group:{...s.group,ownMedals:{complete:false,progressComplete,stars:[{playerTag:m.playerTag,stars}]}},mode:"balanced",planStandard:a=>{if(a.strategicObjective)obj=a.strategicObjective;return planCwl(a)}});
+  assert.ok(p.ok,p.reason);assert.deepEqual(p.plan[4].lineup,s.currentPlan[4].lineup);
+  return obj.countCosts.find(x=>x.id===m.id).costs;
+ };
+ const unknown=costs(0,false),zero=costs(0,true),six=costs(6,true),achieved=costs(8,true);
+ assert.equal(zero[2],unknown[2]);assert.equal(zero[3]-unknown[3],110);
+ assert.equal(six[1]-unknown[1],110);assert.equal(achieved[1]-unknown[1],110);
+ assert.ok(zero.every((n,i)=>i===0||n>=zero[i-1]));
+});
+test("verified open live attack reduces remaining medal need exactly once",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs"),s=fixture();
+ const m=s.members.find(m=>!m.fixed&&m.targetDays==null&&s.currentPlan[0].lineup.includes(m.id));
+ s.group.wars=[{day:1,warTag:tag(101),state:"inWar",teamSize:15,ownRoster:s.currentPlan[0].lineup.map(id=>({tag:s.members.find(m=>m.id===id).playerTag}))}];
+ s.group.upcoming[0].day=2;
+ s.group.ownMedals={complete:false,progressComplete:true,stars:[{playerTag:m.playerTag,stars:5}]};
+ const run=liveTargets=>{
+  let obj;
+  const p=planStrategicRest({...s,group:{...s.group,liveTargets},mode:"balanced",planStandard:a=>{if(a.strategicObjective)obj=a.strategicObjective;return planCwl(a)}});
+  assert.ok(p.ok,p.reason);return obj.countCosts.find(x=>x.id===m.id).costs;
+ };
+ const live={day:1,warTag:tag(101),observedAt:now,attackers:[{tag:m.playerTag}]};
+ const no=run([]),one=run([live]),dup=run([live,live]),stale=run([{...live,observedAt:now-1}]);
+ assert.equal(one[1]-no[1],110);assert.deepEqual(dup,one);assert.deepEqual(stale,no);
+});
