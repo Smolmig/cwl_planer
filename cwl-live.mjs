@@ -88,7 +88,7 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   const note=doc.createElement("p");note.className="cwl-attack-workspace-note";note.setAttribute("role","status");
   const empty=doc.createElement("p");empty.className="cwl-attack-workspace-empty cwl-live-attack-empty";empty.hidden=true;
   const buttons=new Map();
-  const labels=[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegnerteam"],["plan","Aufstellung"]];
+  const labels=[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]];
   for(const [key,label] of labels){
     const b=doc.createElement("button");b.type="button";b.dataset.attackView=key;b.textContent=label;
     b.setAttribute("aria-pressed","false");
