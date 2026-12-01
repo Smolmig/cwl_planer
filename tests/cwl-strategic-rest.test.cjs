@@ -77,3 +77,26 @@ test("confirmed opponent uses current matchup instead of older-RH general form",
  const cost=i=>row.costs[i]-(s.currentPlan[i].lineup.includes("p3")?0:8);
  assert.equal(cost(0),198);assert.equal(cost(1),36);
 });
+
+test("daily assignment applies mode-specific reliability costs, leaves unknown neutral and honors hard rules",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs"),s=fixture();
+ s.evidence.profiles[3].reliability={performed:4,missed:4,verifiedSlots:8};
+ s.evidence.profiles[4].reliability={performed:12,missed:0,verifiedSlots:12};
+ s.evidence.profiles[0].reliability={performed:0,missed:8,verifiedSlots:8};
+ s.manualLocks=[{day:5,lineup:s.currentPlan[4].lineup}];
+ const differences=[];
+ for(const mode of ["performance","balanced","development"]){
+  let obj;
+  const result=planStrategicRest({...s,mode,planStandard:a=>{if(a.strategicObjective)obj=a.strategicObjective;return planCwl(a)}});
+  assert.ok(result.ok,result.reason);
+  const cost=id=>obj.dayCosts.find(m=>m.id===id).costs[0]-(s.currentPlan[0].lineup.includes(id)?0:8);
+  assert.equal(cost("p4"),cost("p5"));
+  differences.push(cost("p3")-cost("p4"));
+  assert.deepEqual(result.plan[4].lineup,s.currentPlan[4].lineup);
+  assert.ok(result.plan.every(d=>d.lineup.includes("p0")&&d.lineup.length===15));
+  assert.ok(!result.plan[2].lineup.includes("p1"));
+  assert.equal(result.plan.filter(d=>d.lineup.includes("p2")).length,3);
+  assert.ok(s.members.every(m=>result.plan.some(d=>d.lineup.includes(m.id))));
+ }
+ assert.deepEqual(differences,[54,39,24]);
+});
