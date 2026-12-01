@@ -13,9 +13,9 @@ test("Linked CWL uses the second clan's same-RH attacks without duplicating war 
   attacks:[hit("same",player),hit("next",player,2),hit("next2",player,3,18)],missedEvents:[{war_key:"next3",player_tag:player,missed_count:1}]};
  const merged=mergeMemberFormClans(local,[linked]);
  assert.equal(merged.wars.length,6);assert.equal(new Set(merged.wars.map(w=>w.war_key)).size,6);
- const m=computeMemberFormV2(merged.wars,merged.attacks,{asOf:"2026-11-26T12:00:00Z",memberTags:[player,other],memberProfiles:[{playerTag:player,townHall:19}],missedEvents:merged.missedEvents}).players.find(p=>p.tag===player);
- assert.equal(m.cwl.attacks,2);assert.equal(m.cwl.currentMissedKnown,1);assert.equal(m.cwl.currentReliability,75);
- assert.deepEqual(m.cwl.sourceClans,["Second"]);assert.equal(m.cwl.warCount,2);
+ const m=computeMemberFormV2(merged.wars,merged.attacks,{asOf:"2026-11-26T12:00:00Z",memberTags:[player,other],memberProfiles:[{playerTag:player,townHall:19}],missedEvents:merged.missedEvents,cwlSnapshot:{season:"2026-11",warCount:5,rounds:Array.from({length:5},(_,i)=>({day:i+1,available:true,state:"warEnded"}))}}).players.find(p=>p.tag===player);
+ assert.equal(m.cwl.attacks,3);assert.equal(m.cwl.previousRh,true);assert.equal(m.cwl.currentMissedKnown,1);assert.equal(m.cwl.currentReliability,75);
+ assert.deepEqual(m.cwl.sourceClans,["Second"]);assert.equal(m.cwl.warCount,3);
 });
 test("Duplicate clan profiles and ambiguous overlapping player-war evidence cannot inflate form",async()=>{
  const {mergeMemberFormClans}=await load();
