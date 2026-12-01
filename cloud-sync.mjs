@@ -504,6 +504,7 @@ function strategicContext(){
    sharedMode:strategicPilotEnabled?null:sharedStrategicMode(profile),canSetMode:!strategicPilotEnabled&&!(role==="editor"&&planIsLocked()&&phase==="roster"),modeDraft:role==="editor"&&planIsLocked()&&!!changedSerial,
    automatic:profile.config.strategicAuto===true,
    canPublish:!strategicPilotEnabled&&profile.config.strategicAuto!==true&&phase==="daily"&&!!planReview&&planReview.season===season&&!saving&&revision!=null&&(!changedSerial||role==="editor"&&planIsLocked()),
+   sharedParticipation:true,
    candidates:phase==="roster"?profile.members.filter(m=>!["former","kept"].includes(m.cocSyncState)&&m.participating!==false).map(m=>({id:m.id,tag:m.playerTag,name:m.name,fixed:!!m.fixed})):[],
    ready:ready&&!blocked&&!hydrating&&!manualRosterPending()&&navigator.onLine};
 }
@@ -571,6 +572,14 @@ const cloud={
  setMemberSortPreference(value){
   if(!user?.id||!clanId)return;
   try{localStorage.setItem("cwl-member-sort:"+user.id+":"+clanId,value)}catch{}
+ },
+ getMemberMetricPreference(){
+  if(!user?.id||!clanId)return null;
+  try{return localStorage.getItem("cwl-member-metric:"+user.id+":"+clanId)}catch{return null}
+ },
+ setMemberMetricPreference(value){
+  if(!user?.id||!clanId||!["cw","cwl","combined","stars","triples","reliability"].includes(value))return;
+  try{localStorage.setItem("cwl-member-metric:"+user.id+":"+clanId,value)}catch{}
  },
  getActiveClanTag:()=>clans.find(c=>c.id===clanId)?.clash_tag||null,
  getActivitySession:()=>accountEpoch,
