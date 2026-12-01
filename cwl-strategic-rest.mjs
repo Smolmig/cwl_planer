@@ -55,6 +55,7 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  const maxRh=Math.max(...active.map(m=>m.townHall)),rules=MODES[mode],match=new Map(),warnings=[];
  const stars=new Map((group.ownMedals?.stars||[]).map(x=>[x.playerTag,x.stars]));
  const complete=group.ownMedals?.complete===true;
+ const peerIndices=new Map();
  for(const m of active)for(let d=1;d<=days;d++){
   const w=known.get(d),p=profiles.get(m.id),dist=new Map();
   if(w)for(const o of w.roster)dist.set(o.townHall,(dist.get(o.townHall)||0)+1);
@@ -63,8 +64,17 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   // Missing evidence receives neutral form, not a zero. RH mismatch is a
   // modest heuristic, not an expected star forecast. Actual target capacity
   // and primary target matching remain a separate step.
-  const index=(cell?.index??2.5)-Math.max(0,ref-m.townHall)*.35;
-  match.set(m.id+"|"+d,{cell,ref,index,pressure});
+  const general=ref===m.townHall&&p?.previousRhN>0&&p.n>=4&&Number.isFinite(p.score)&&p.score>=0&&p.score<=3?p.score:null;
+  const observed=general??cell?.index??null,key=d+"|"+m.townHall+"|"+ref;
+  if(observed!==null){if(!peerIndices.has(key))peerIndices.set(key,[]);peerIndices.get(key).push(observed)}
+  match.set(m.id+"|"+d,{cell,ref,observed,key,pressure});
+ }
+ // Missing evidence receives the same-RH peer median when available.
+ // General prior-RH form is for lineup costs, not target-specific claims.
+ for(const m of active)for(let d=1;d<=days;d++){
+  const x=match.get(m.id+"|"+d),peers=(peerIndices.get(x.key)||[]).slice().sort((a,b)=>a-b);
+  const median=peers.length?(peers[Math.floor((peers.length-1)/2)]+peers[Math.floor(peers.length/2)])/2:2.5;
+  x.index=(x.observed??median)-Math.max(0,x.ref-m.townHall)*.35;
  }
  const stable=new Set(stableDays.filter(d=>Number.isInteger(d)&&d>=1&&d<=days));
  const dayCosts=active.map(m=>({id:m.id,costs:Array.from({length:days},(_,i)=>{
