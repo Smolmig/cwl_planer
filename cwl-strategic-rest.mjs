@@ -65,7 +65,10 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   // modest heuristic, not an expected star forecast. Actual target capacity
   // and primary target matching remain a separate step.
   const general=ref===m.townHall&&p?.previousRhN>0&&p.n>=4&&Number.isFinite(p.score)&&p.score>=0&&p.score<=3?p.score:null;
-  const observed=general??cell?.index??null,key=d+"|"+m.townHall+"|"+ref;
+  // On a revealed opponent day, prefer an adequately sampled current
+  // RH matchup. Old equal-RH history still informs general lineup form
+  // when current matchup evidence is unavailable or the day is unknown.
+  const observed=(w?cell?.index??general:general??cell?.index)??null,key=d+"|"+m.townHall+"|"+ref;
   if(observed!==null){if(!peerIndices.has(key))peerIndices.set(key,[]);peerIndices.get(key).push(observed)}
   match.set(m.id+"|"+d,{cell,ref,observed,key,pressure});
  }
