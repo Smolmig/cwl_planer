@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.44.1] - 2026-12-01
+
+- CWL-Form bleibt bis zum Abschluss der nächsten Liga gültig. Keine Ersatzbewertung aus älteren CWLs bei fehlender Teilnahme.
+- CW-, CWL- und kombinierte Form verwenden die Rathausstufen zum Angriffszeitpunkt; gleichwertige Angriffe bleiben nach Upgrades innerhalb des Zeitfensters gültig.
+- Cloud-Dropdown enthält tatsächlich nur fünf Sortierungen; redundanter Rückpfeil im intelligenten Planer entfällt.
+- Strategischer Solver, Datenbank und gespeicherte Aufstellungen unverändert.
+
 ## [1.44.0] - 2026-12-01
 
 - Gemeinsamer Kriegstags-Arbeitsbereich für Vorbereitung, laufende und beendete Kriege. Direkter Wechsel zwischen Aufstellung, Clash-Team, Gegnern und offenen Angriffen je nach Phase.

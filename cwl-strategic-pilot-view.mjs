@@ -47,6 +47,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   const active=isRosterWorkspace();
   stepbar.hidden=!active;countPreview.hidden=!active;feedback.hidden=!active;
   const shared=getContext()?.sharedParticipation===true;
+  back.hidden=shared;
   stepButtons.get("participation").hidden=shared;
   stepButtons.get("config").textContent=shared?"Konfiguration":"1 · Konfiguration";stepButtons.get("result").textContent=shared?"Ergebnis":"3 · Ergebnis";
   sharedLink.hidden=!(active&&shared);

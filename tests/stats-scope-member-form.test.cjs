@@ -115,7 +115,7 @@ test("Member form does not blend unfinished API CWL or a foreign player's identi
  assert.equal(result.players.find(x=>x.tag==="#PQLV").source,"cwl");
 });
 
-test("Form 2.0 separates 30-day CW, documented CWL and combined windows; same current RH first",async()=>{
+test("Form 2.0 separates 30-day CW, documented CWL and combined windows; all equal-RH attacks in the selected window survive upgrades",async()=>{
  const {computeMemberFormV2,compareMemberFormV2,computePlayerFormWindows}=await core();
  const now="2026-11-26T12:00:00Z";
  const wars=[
@@ -133,23 +133,43 @@ test("Form 2.0 separates 30-day CW, documented CWL and combined windows; same cu
   hit("old","#8PYL",3),hit("cw1","#QPYL",3,1,18),
   hit("unfinished","#2PYL",3)
  ];
- const r=computeMemberFormV2(wars,attacks,{asOf:now,memberTags:tags,memberProfiles:profiles,missedEvents:[{war_key:"cw0",player_tag:"#PQLV",missed_count:1}]});
+ const r=computeMemberFormV2(wars,attacks,{asOf:now,memberTags:tags,memberProfiles:profiles,cwlSnapshot:{season:"2026-11",warCount:5,rounds:Array.from({length:5},(_,i)=>({day:i+1,available:true,state:"warEnded"}))},missedEvents:[{war_key:"cw0",player_tag:"#PQLV",missed_count:1}]});
  assert.equal(r.latestCwl,"2026-11");
  const a=player(r,"#PYYY"),b=player(r,"#PQLV"),old=player(r,"#8PYL"),prev=player(r,"#QPYL"),none=player(r,"#2PYL");
  assert.equal(a.cw.attacks,6);assert.equal(a.cw.tier,0);
  assert.equal(a.cwl.attacks,5);assert.equal(a.cwl.previousRh,true);
- assert.equal(a.combined.attacks,6);
- assert.equal(b.cw.attacks,1);assert.equal(b.cw.tier,1);assert.equal(b.cw.currentMissedKnown,1);
+ assert.equal(a.combined.attacks,11);
+ assert.equal(b.cw.attacks,2);assert.equal(b.cw.tier,1);assert.equal(b.cw.currentMissedKnown,1);
  assert.equal(b.cw.currentReliability,67);
  assert.equal(old.cw.historical,true);assert.equal(prev.cw.previousRh,true);assert.equal(none.cw.tier,4);
  assert.ok(compareMemberFormV2(a.cw,b.cw)<0);assert.ok(compareMemberFormV2(b.cw,old.cw)<0);
  assert.ok(compareMemberFormV2(prev.cw,old.cw)<0);assert.ok(compareMemberFormV2(old.cw,none.cw)<0);
- const stats=computePlayerFormWindows(wars.filter(w=>w.finalized),attacks,{asOf:now,windows:[30],warType:"normal",memberTags:tags,memberProfiles:profiles,currentThOnly:true});
+ const stats=computePlayerFormWindows(wars.filter(w=>w.finalized),attacks,{asOf:now,windows:[30],warType:"normal",memberTags:tags,memberProfiles:profiles,currentThOnly:false});
  assert.equal(a.cw.formIndex,player(stats,"#PYYY").windows[30].formIndex);
+ assert.equal(b.cw.previousRh,true);assert.equal(prev.cw.attacks,1);assert.ok(prev.cw.formIndex!==null);
 });
 test("Unfinished current-month CWL cannot replace the last documented season",async()=>{
  const {computeMemberFormV2}=await core();
  const wars=[mkWar("oct","cwl","2026-10-05T12:00:00Z"),mkWar("nov","cwl","2026-11-05T12:00:00Z",{source:"api",finalized:false})];
  const v=computeMemberFormV2(wars,[attack("oct","#PYYY",3),attack("nov","#PYYY",3)],{asOf:"2026-11-06T12:00:00Z",memberTags:["#PYYY"]});
  assert.equal(v.latestCwl,"2026-10");assert.equal(player(v,"#PYYY").cwl.attacks,1);
+});
+
+test("last completed CWL survives upgrades, then expires for absent players only when next league finishes",async()=>{
+ const {computeMemberFormV2}=await core(),tags=["#PYYY","#PQLV","#8PYL"];
+ const profiles=tags.map(playerTag=>({playerTag,townHall:19}));
+ const november=Array.from({length:7},(_,i)=>mkWar("n"+i,"cwl","2026-11-0"+(i+3>9?"9":i+3)+"T12:00:00Z"));
+ const december=Array.from({length:7},(_,i)=>mkWar("d"+i,"cwl","2026-12-0"+(i+2)+"T12:00:00Z"));
+ const events=[...november.map(w=>attack(w.war_key,tags[0],3)),...november.map(w=>attack(w.war_key,tags[1],2)),...december.map(w=>({...attack(w.war_key,tags[1],3),attacker_th:19,defender_th:19}))];
+ const snapshot=(ended,count=7)=>({season:"2026-12",warCount:count,rounds:Array.from({length:count},(_,i)=>({day:i+1,available:true,state:i<ended?"warEnded":"inWar"}))});
+ const compute=(wars,cwlSnapshot,asOf="2026-12-10T12:00:00Z")=>computeMemberFormV2(wars,events,{asOf,memberTags:tags,memberProfiles:profiles,cwlSnapshot});
+ const initial=compute(november,null,"2026-12-01T12:00:00Z");
+ assert.equal(initial.latestCwl,"2026-11");assert.equal(player(initial,tags[0]).cwl.attacks,7);assert.equal(player(initial,tags[0]).cwl.previousRh,true);
+ const partial=compute([...november,...december.slice(0,5)],snapshot(5));
+ assert.equal(partial.latestCwl,"2026-11");assert.equal(player(partial,tags[0]).cwl.attacks,7);
+ const complete=compute([...november,...december],snapshot(7));
+ assert.equal(complete.latestCwl,"2026-12");assert.equal(player(complete,tags[0]).cwl.attacks,0);assert.equal(player(complete,tags[0]).cwl.historical,false);assert.equal(player(complete,tags[1]).cwl.attacks,7);
+ const short=compute([...november,...december.slice(0,5)],snapshot(5,5));
+ assert.equal(short.latestCwl,"2026-12");assert.equal(player(short,tags[1]).cwl.attacks,5);
+ assert.equal(compute([...november,...december.slice(0,5)],null).latestCwl,"2026-11");
 });

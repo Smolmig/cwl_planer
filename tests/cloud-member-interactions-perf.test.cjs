@@ -22,6 +22,7 @@ function showToast(){}
 function manualRosterRestricted(){return false}
 function memberById(id){return state.members.find(m=>m.id===id)}
 function memberViewSort(){return state.config.memberSort}
+function memberMetric(){return "cwl"}
 function getVisibleMembers(){return state.members}
 function effectiveStatus(m,d){return m.statuses[d]||"auto"}
 function duplicateNameKeys(){
@@ -46,7 +47,7 @@ function setFirstDay(){}
 function setOutFromDay(){}
 function moveMember(){}
 function deleteMember(){}
-`+html.slice(start,end)+`
+`+html.slice(html.indexOf("function syncMemberSortOptions("),html.indexOf("function memberMetric(){"))+`\n`+html.slice(start,end)+`
 window.__setMembers=(count,duplicates=false)=>{
  state.members=Array.from({length:count},(_,i)=>({
   id:"id"+i,name:duplicates&&i<2?"Duplikat":"Spieler "+i,
@@ -206,6 +207,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
  const binding=html.match(/document\.getElementById\("memberMetricSelect"\)\.onchange=e=>[^\n]+/)[0]+"\n"+html.match(/document\.getElementById\("memberSortSelect"\)\.onchange=e=>[^\n]+/)[0];
  const fixture=code
    .replace('function memberViewSort(){return state.config.memberSort}','')
+   .replace('function memberMetric(){return "cwl"}','')
    .replace('function getVisibleMembers(){return state.members}','function getVisibleMembers(){return getDisplayMembers()}')
    .replace('function memberTownHallMarkup(m){return "RH "+(m.townHall||"–")}','')
    .replace('function memberPerformance(){return "Noch keine Angriffe erfasst"}','')
@@ -249,7 +251,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
      const ids=()=>Array.from(document.querySelectorAll("#memberList .member"),x=>x.dataset.id);
      const main=()=>document.querySelector("#memberList .member .member-form-main strong")?.textContent;
      const cw=ids(),cwValue=main();
-     const select=document.getElementById("memberSortSelect"),metric=document.getElementById("memberMetricSelect");metric.value="cwl";metric.dispatchEvent(new Event("change",{bubbles:true}));
+     const select=document.getElementById("memberSortSelect"),metric=document.getElementById("memberMetricSelect");if([...select.options].map(x=>x.value).join(",")!=="manual,coc-order,name,th-desc,performance")throw Error("native menu must contain exactly five options");metric.value="cwl";metric.dispatchEvent(new Event("change",{bubbles:true}));
      const cwl=ids(),cwlValue=main();
      metric.value="combined";metric.dispatchEvent(new Event("change",{bubbles:true}));
      const combined=ids(),combinedValue=main();metric.value="stars";metric.dispatchEvent(new Event("change",{bubbles:true}));const stars=ids(),starsValue=main();metric.value="combined";metric.dispatchEvent(new Event("change",{bubbles:true}));
