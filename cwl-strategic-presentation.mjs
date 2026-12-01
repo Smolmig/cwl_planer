@@ -65,7 +65,7 @@ export function presentDailyStrategy({preview,standings,group,members,role,asOf,
   const m=map.get(x.id);if(!m||!int(x.observedStarsLowerBound,0,21)||!int(x.confirmedPreparationAppearances,0,7))throw Error("invalid_medal_row");
   const lower=x.observedStarsLowerBound;
   const stars=x.medalStatus==="unknown"?(lower>0?"Mind. "+lower+" ★":"Unbekannt"):x.medalStatus==="achieved"?lower+" ★ · erreicht":lower+" / 8 ★";
-  return {id:x.id,name:label(m),stars,detail:x.confirmedPreparationAppearances+" bestätigte Vorbereitungseinsätze"};
+  return {id:x.id,name:label(m),stars,detail:x.confirmedPreparationAppearances+" bestätigte Vorbereitungseinsätze"+(int(x.openLiveAttacks,1,7)?" · "+x.openLiveAttacks+" offene Live-AG":"")};
  });
  return {tableStatus,dataStatus,recommendation,medals,canApply:false};
 }
