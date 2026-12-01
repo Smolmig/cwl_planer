@@ -4412,6 +4412,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-members #memberList .member-metric[data-metric-tone="unknown"] strong{color:var(--muted)}
 #view-members #memberList .member-metric .member-metric-unit,#view-members #memberList .member-metric-quality{font-size:10px;color:var(--muted);line-height:1.2}
 #view-members #memberList .member-metric-quality{color:var(--amber)}
+#view-members #memberList .member-metric-basis{font-size:10px;color:var(--muted);line-height:1.2;overflow-wrap:anywhere;white-space:normal}
 #view-members #memberList .member-metric .member-form-source{display:none}
 #view-members #memberList .member-expanded .member-metric .member-form-source{display:block}
 @media(max-width:899px){
@@ -4888,11 +4889,11 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
 </div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.44.1</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.44.2</strong><span>Strategische CWL-Planung</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.44.3</strong><span>Rathaus-Basis der Formwerte</span></div>
       <ul>
-       <li><b>Planung:</b> Nachgewiesene vergessene Angriffe beeinflussen zusätzliche Einsätze.</li>
-       <li><b>8 Sterne:</b> Gespielte, offene und zukünftige Angriffe werden getrennt berücksichtigt.</li>
-       <li><b>Datengrundlage:</b> Verifizierte Altbestände, Rathaus-Upgrades und globale Aufstellung korrekt berücksichtigt; Datenumfang sichtbar.</li>
+       <li><b>Mitglieder:</b> „Basis: RH18“ oder „Basis: RH18 + 19“ nur bei berücksichtigten früheren Rathausstufen.</li>
+       <li><b>Details:</b> Anzahl der gleichwertigen Angriffe je RH-Stufe in der aufgeklappten Karte.</li>
+       <li><b>Form:</b> Ein Rathauswechsel allein macht die Bewertung nicht vorläufig. Berechnung unverändert.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5194,7 +5195,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>Rotation & Einsatzziel</b><div>Für Rotationsspieler wählst du „Bevorzugt“, „Ausgewogen“ oder „Seltener“. Ein genaues Einsatzziel hat Vorrang; die wählbaren Tage passen zur aktuellen CWL-Länge. Wer an allen verfügbaren Tagen spielen soll, wird als Fixspieler markiert. Alte Prioritäten bleiben erhalten, bis du sie bewusst umstellst.</div></div>
     <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
     <div class="help-item"><b>Rathaus &amp; Planung</b><div>RH bedeutet Rathausstufe. Im verbundenen Cloud-Clan stammt die aktuelle Stufe aus Clash, nicht aus einer manuellen Eingabe. Historische Angriffe behalten ihre damalige Rathausstufe. In der Offline-Planung kann die Stärke manuell geschätzt werden. Die automatische CWL-Einteilung nutzt weiterhin Fairness, Einsatzziele und Tagesregeln; der Formwert ist keine automatische Einsatzgarantie.</div></div>
-    <div class="help-item"><b>Formwerte in Mitglieder</b><div>Wähle CW-Form (30 Tage), CWL-Form (letzte dokumentierte Liga) oder Kombi-Form (CW und CWL in 30 Tagen). Der gewählte Wert steht groß auf der Karte. Angriffe gegen dasselbe Rathaus zum Zeitpunkt des Angriffs zählen für die Leistung. Auch nach einem Upgrade bleiben diese Angriffe im jeweiligen Zeitraum gültig; frühere Rathausstufen werden gekennzeichnet. Die Sortierung nach Leistung verwendet genau den angezeigten Wert. Kleine Stichproben sind vorläufig. Die 3★-Quote umfasst nur vergleichbare ausgeführte Angriffe. Zuverlässigkeit berücksichtigt alle belegten ausgeführten und verpassten Pflichtangriffe im gewählten Zeitraum, unabhängig vom RH. Die Form kombiniert 65 % Leistung und 35 % Zuverlässigkeit. Ist die Zuverlässigkeit nicht ausreichend belegt, erscheint nur der Leistungsindex mit „≈“ und „Nur Leistung“. Unvollständige Nachweise bleiben vorläufig oder unbekannt. Die Sortierung ist deine persönliche Ansicht und verändert nicht die Planung. Bei weiteren verknüpften Clans, für die du bereits Leserechte hast, zählen dokumentierte Angriffe desselben Spielertags mit. Die Quellen stehen auf der Karte. Nicht sicher abgleichbare Doppelimporte werden für diese Form ausgelassen.</div></div>
+    <div class="help-item"><b>Formwerte in Mitglieder</b><div>Wähle CW-Form (30 Tage), CWL-Form (letzte abgeschlossene Liga) oder Kombi-Form (CW und CWL in 30 Tagen). Der gewählte Wert steht groß auf der Karte. Angriffe gegen dasselbe Rathaus zum Zeitpunkt des Angriffs zählen für die Leistung. Auch nach einem Upgrade bleiben diese Angriffe im jeweiligen Zeitraum gültig. Nur wenn frühere Rathausstufen einfließen, zeigt die Liste die tatsächliche Basis (z. B. Basis: RH18 + 19). In der geöffneten Karte stehen die Angriffszahlen je Rathausstufe. Ein Upgrade allein macht den Wert nicht vorläufig. Die Sortierung nach Leistung verwendet genau den angezeigten Wert. Kleine Stichproben sind vorläufig. Die 3★-Quote umfasst nur vergleichbare ausgeführte Angriffe. Zuverlässigkeit berücksichtigt alle belegten ausgeführten und verpassten Pflichtangriffe im gewählten Zeitraum, unabhängig vom RH. Die Form kombiniert 65 % Leistung und 35 % Zuverlässigkeit. Ist die Zuverlässigkeit nicht ausreichend belegt, erscheint nur der Leistungsindex mit „≈“ und „Nur Leistung“. Unvollständige Nachweise bleiben vorläufig oder unbekannt. Die Sortierung ist deine persönliche Ansicht und verändert nicht die Planung. Bei weiteren verknüpften Clans, für die du bereits Leserechte hast, zählen dokumentierte Angriffe desselben Spielertags mit. Die Quellen stehen auf der Karte. Nicht sicher abgleichbare Doppelimporte werden für diese Form ausgelassen.</div></div>
     <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>In <b>Spielerstatistik</b> wählst du CW/CWL sowie Gesamt/30/90/180/365 Tage direkt; unter „Erweiterte Auswahl“ alternativ die letzten X CWs oder CWL-Durchgänge. Zeitraum und Anzahl begrenzen nicht heimlich gleichzeitig. <b>Spielerform</b> ist davon unabhängig: „Gesamtform“ (CW + CWL) und „CWL-Form“ (nur CWL), jeweils 30/90/180 Tage. Im Formtab zählen vergleichbare Angriffe derselben Rathausstufe; andere RH findest du in Angriffsdetails. Sortierung nach Formwert ist nicht dasselbe wie Sortierung nach 3★-Quote. Bei gleichem Formwert werden Ø Sterne und danach Ø Zerstörung als zusätzliche Entscheidung verwendet, sofern die Zerstörungsprozente bei beiden Spielern vollständig belegt sind. Fehlen Prozentwerte, gelten sie als unbekannt und nicht als 0 %. Ein Listenplatz ist keine garantierte Spielstärke.</div></div>
     <div class="help-item"><b>Nachweise &amp; andere Clans</b><div>Unbekannte Angriffe werden nicht als verpasst angenommen. Importierte und über Clash erfasste Angriffe bleiben mit ihrer Herkunft und Datenabdeckung nachvollziehbar. Bei berechtigtem Zugriff kannst du in „Angriffsdetails“ auch dokumentierte Angriffe eines Spielers aus anderen eigenen Clans gezielt anzeigen; sie werden nicht ungeprüft addiert. Das <b>aktuelle öffentliche Clash-Profil</b> kann mit Prüfzeitpunkt gesondert abgerufen werden und verändert historische Angriffe nicht.</div></div>
     <div class="help-item"><b>Mehr: Goldpass-Verlosung</b><div>Der Clanbesitzer kann je CWL-Saison eine optionale Verlosung vorbereiten. Drei Losvorlagen helfen beim fairen Einstieg: ausgewogen, leistungsbetont oder teilnahmebetont. Die ausgewogene Vorlage zählt je durchgeführtem Angriff und Dreier ein Los sowie je ein Extra ab 19 und 21 Sternen (bei fünf Runden 14 und 15). Startlose gelten einmal je Teilnehmer. Mindestleistung und eigene Regeln bleiben einstellbar. Eine unverbindliche Testziehung mit Glücksrad ist jederzeit möglich, sobald gültige Lose vorhanden sind. Während der CWL ist die Vorschau vorläufig. Der Server bestätigt die vollständigen Aufstellungen und Angriffszahlen, bevor die offizielle Ziehung möglich ist. Speichere die Regeln und prüfe den Veranstalter. Erst die ausdrückliche Bestätigung zieht einen Gewinner entsprechend den Losen. Das Ergebnis ist einmalig und bleibt mit seinen Regeln und Teilnehmerdaten erhalten. Kein automatischer Kauf oder Versand.</div></div>\n    <div class="help-item"><b>Mehr: Clan &amp; Konto, Archiv und Sicherungen</b><div>Unter <b>Clan &amp; Konto</b> wechselst du zwischen deinen verbundenen Clans und siehst deine <b>App-Rolle</b>. Beobachter können lesen, aber nicht den CWL-Plan oder die Clanregeln bearbeiten. Vizes können je nach Planfreigabe mitplanen; der Besitzer verwaltet die wichtigsten Rechte. Diese App-Rollen sind keine Clash-Ränge. Im <b>CWL-Archiv</b> erscheint jede offiziell zugeordnete Saison nur einmal. Öffne den Monat und wechsle zwischen <b>Kriegstage, Tabelle, Spieler und Einsätze</b>. Die <b>Gruppenergebnisse aus Clash</b> und deine <b>archivierten CWL-Pläne</b> bleiben technisch unabhängig, werden aber innerhalb desselben Saisonrückblicks angezeigt. Manuelle und importierte Pläne ohne sichere Clan-Zuordnung behalten einen eigenen Eintrag – allein derselbe Monatsname reicht nicht für eine Zusammenführung. Bei fehlenden Clash-Ergebnissen bleiben gesicherte <b>Planaufstellungen</b> sichtbar, ohne als tatsächliche Einsätze zu gelten. Unter <b>Einsätze</b> gibt es eine Übersicht mit geplanter Aufstellung, bestätigter Clash-Aufstellung, Angriffs-/Sternbelegen und einer ausklappbaren Tagesmatrix. Über <b>Mit Clash abgleichen</b> kannst du bekannte Endstände erneut prüfen; unbekannte Ergebnisse werden nicht geschätzt. Nur mit Bearbeitungsrecht lassen sich einzelne gespeicherte Pläne im Reiter Einsätze löschen. <b>Automatische Plan-Sicherungspunkte</b> unter Backup &amp; Import → Erweiterte Wiederherstellung enthalten frühere CWL-Planstände, nicht die Statistik oder Benutzerkonten; nur der Besitzer kann sie wiederherstellen. Unter <b>Backup &amp; Import</b> kannst du zusätzlich eine JSON-Datei exportieren. Vor dem Löschen eines Archivplans solltest du eine eigene Sicherung anlegen.</div></div>
@@ -5584,15 +5585,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.44.2"></script>
-<script src="./clan-management-missed-core.js?v=1.44.2"></script>
-<script src="./clan-management-cw-core.js?v=1.44.2"></script>
-<script src="./clan-management-cw-view.js?v=1.44.2"></script>
-<script src="./cwl-deployment-filters.js?v=1.44.2"></script>
-<script src="./cwl-planning-core.js?v=1.44.2"></script>
-<script src="./cwl-plan-whatif.js?v=1.44.2"></script>
+<script src="./clan-management-core.js?v=1.44.3"></script>
+<script src="./clan-management-missed-core.js?v=1.44.3"></script>
+<script src="./clan-management-cw-core.js?v=1.44.3"></script>
+<script src="./clan-management-cw-view.js?v=1.44.3"></script>
+<script src="./cwl-deployment-filters.js?v=1.44.3"></script>
+<script src="./cwl-planning-core.js?v=1.44.3"></script>
+<script src="./cwl-plan-whatif.js?v=1.44.3"></script>
 <script>
-const APP_VERSION="v1.44.2";
+const APP_VERSION="v1.44.3";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -6182,7 +6183,10 @@ function memberPerformance(m){
  const period=kind==="cwl"?(b?.season||"Letzte dokumentierte Liga"):"30 Tage";
  const isPercent=["triples","reliability"].includes(metric),unit=metric==="stars"?"★":isPercent?"%":"/100";
  const performanceOnly=["cw","cwl","combined"].includes(metric)&&value!==null&&b?.formIndex==null&&Number.isFinite(b?.performanceIndex);
- const provisional=metric==="reliability"?b?.currentReliabilityProvisional:b?.formProvisional||b?.attacks<6&&b?.attacks>0||b?.previousRh||performanceOnly;
+ const provisional=metric==="reliability"?b?.currentReliabilityProvisional:b?.formProvisional||b?.attacks<6&&b?.attacks>0||performanceOnly;
+ const rhBasis=metric!=="reliability"&&value!==null&&!b?.historical&&Array.isArray(b?.rhBasis)?b.rhBasis.filter(x=>Number.isInteger(x?.townHall)&&x.townHall>=3&&x.townHall<=30&&Number.isInteger(x.attacks)&&x.attacks>0):[];
+ const basis= b?.previousRh&&rhBasis.length?"Basis: RH"+rhBasis.map(x=>x.townHall).join(" + "):"";
+ const basisDetail=rhBasis.length?"Gleich-RH-Angriffe: "+rhBasis.map(x=>"RH"+x.townHall+" · "+x.attacks+" AG").join(" / "):"";
  const score=value===null?"–":(provisional?"≈ ":"")+(metric==="stars"?value.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2}):value);
  const missing=!b?"Daten fehlen":b.historical?"Nur ältere Daten":kind==="cwl"&&!b.season?"Keine abgeschlossene CWL":b.performed>0?"Keine Vergleichs-AG":kind==="cwl"?"Keine CWL-AG": "Keine Daten";
  const quality=value===null?(!b?"Keine Daten":b.historical?"Nur ältere Daten":b.performed>0?"Keine vergleichbaren Angriffe":"Keine vergleichbaren Daten"):provisional?"Vorläufig":"";
@@ -6190,11 +6194,12 @@ function memberPerformance(m){
  const tone=value===null?"unknown":normalized>=80?"good":normalized>=60?"medium":"low";
  const historical=b?.historical;
  const sample=metric==="reliability"?"Belegte Teilnahme":value!==null?(b?.attacks||0)+" AG":"";
- const source=[period,sample,quality,performanceOnly?"Nur Leistung – Zuverlässigkeit nicht ausreichend belegt":"",b?.previousRh?"Rathaus zum Angriffszeitpunkt berücksichtigt":"",historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");
+ const source=[period,sample,quality,performanceOnly?"Nur Leistung – Zuverlässigkeit nicht ausreichend belegt":"",basis,historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");
  return "<span class='member-form-summary member-metric' data-metric-tone='"+tone+"' title='"+esc(title+" · "+source)+"' aria-label='"+esc(title+" "+score+(value===null?"":unit)+" · "+source)+"'>"+
  "<span class='member-form-main'><strong>"+esc(score)+"</strong><small class='member-metric-unit'>"+esc(value===null?missing:unit)+"</small></span>"+
- (provisional&&value!==null?"<small class='member-metric-quality'>"+esc(performanceOnly?"Nur Leistung":b?.previousRh?"Vor RH-Upgrade":b?.attacks<6?"Kleine Stichprobe":"Vorläufig")+"</small>":"")+
- "<small class='member-form-source'>"+esc(title+" · "+source)+"</small></span>";
+ (provisional&&value!==null?"<small class='member-metric-quality'>"+esc(performanceOnly?"Nur Leistung":metric!=="reliability"&&b?.attacks<6?"Kleine Stichprobe":"Vorläufig")+"</small>":"")+
+ (basis?"<small class='member-metric-basis'>"+esc(basis)+"</small>":"")+
+ "<small class='member-form-source'>"+esc(title+" · "+[source,basisDetail].filter(Boolean).join(" · "))+"</small></span>";
 }
 window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary()};
 async function editMemberNote(m){
@@ -7794,7 +7799,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.44.2");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.44.3");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -7935,7 +7940,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.44.2");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.44.3");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -7969,7 +7974,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.44.2");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.44.3");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -7993,7 +7998,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.44.2");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.44.3");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8298,6 +8303,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.44.2"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.44.3"></script>
 </body>
 </html>
