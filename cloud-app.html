@@ -4390,9 +4390,24 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
-/* Active-war workspace: show one task at a time instead of stacked team/plan disclosures.
-   Only applies to an actual API inWar round, never a speculative plan. */
-#view-plan #cwlCurrentDayBtn:not([hidden]){display:inline-flex;align-items:center;min-height:44px;color:var(--primary);white-space:normal}
+/* Phase-aware workspace: show one task at a time for an available Clash round.
+   Unavailable rounds retain the existing plan. */
+#view-plan .cwl-day-jumps{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:6px}
+#view-plan .cwl-day-jumps:not(:has(button:not([hidden]))){display:none}
+#view-plan .cwl-day-jumps button[hidden]{display:none!important}
+#view-plan .cwl-day-jumps button:not([hidden]){display:inline-flex;align-items:center;justify-content:center;min-height:44px;color:var(--primary);white-space:normal;flex:0 1 auto}
+#view-plan .cwl-live-workspace .cwl-prep-review[hidden],#view-plan .cwl-attack-workspace-counts[hidden]{display:none!important}
+#view-plan .cwl-attack-workspace-nav[data-phase="preparation"],#view-plan .cwl-attack-workspace-nav[data-phase="warEnded"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#view-plan .cwl-live-workspace .cwl-roster-list{max-height:none;overflow:visible;margin-inline:0;padding:0}
+#view-plan .cwl-live-workspace .cwl-roster-member{min-height:40px;padding:6px 4px;box-sizing:border-box}
+#view-plan .cwl-live-workspace .cwl-roster-name{min-width:0;overflow-wrap:anywhere}
+#view-plan .cwl-live-workspace .cwl-prep-review{padding:10px 0;border:0;border-bottom:1px solid var(--line);border-radius:0;background:transparent}
+@media(min-width:1000px){
+ #view-plan .day-card[data-attack-workspace="open"] .cwl-live-team-own>.cwl-live-attack.pending>.cwl-live-fight{max-width:760px}
+}
+@media(max-width:699px){
+ #view-plan .cwl-day-jumps button:not([hidden]){flex:1 1 130px}
+}
 #view-plan .day-switcher-header{flex-wrap:wrap;gap:6px 10px}
 #view-plan .day-card[data-attack-workspace] .cwl-live-day{background:transparent!important;border:0!important;padding:0!important;margin:8px 0}
 #view-plan .day-card[data-attack-workspace] .cwl-live-header{margin-bottom:4px}
@@ -4522,7 +4537,8 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     </details>
   </section>
   <div class="mobile-day-switcher" id="mobileDaySwitcher" aria-label="CWL-Tag wählen">
-  <div class="day-switcher-header"><span class="day-switcher-label">Kriegstag wählen</span><button type="button" class="btn small" id="cwlCurrentDayBtn" hidden>Aktueller Krieg</button><div class="desktop-day-mode" role="group" aria-label="Tagesansicht"><button type="button" class="btn small" id="singleDayMode" aria-pressed="false">Einzeltag</button><button type="button" class="btn small" id="allDaysMode" aria-pressed="true">Alle Tage</button></div></div>
+  <div class="day-switcher-header"><span class="day-switcher-label">Kriegstag wählen</span><div class="desktop-day-mode" role="group" aria-label="Tagesansicht"><button type="button" class="btn small" id="singleDayMode" aria-pressed="false">Einzeltag</button><button type="button" class="btn small" id="allDaysMode" aria-pressed="true">Alle Tage</button></div></div>
+  <div class="cwl-day-jumps" role="group" aria-label="Aktuelle CWL-Tage"><button type="button" class="btn small" id="cwlCurrentDayBtn" hidden>Aktueller Krieg</button><button type="button" class="btn small" id="cwlPrepDayBtn" hidden>Vorbereitung</button></div>
   <div class="mobile-day-tabs" id="mobileDayTabs"></div>
 </div>
   <div id="planDays"></div>
