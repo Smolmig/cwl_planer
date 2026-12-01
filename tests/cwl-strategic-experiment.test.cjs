@@ -101,3 +101,32 @@ test("candidate preview and size comparison accept 59 stored members, never sele
  const over=members.map(m=>({...m,cocSyncState:"kept",participating:true}));
  assert.throws(()=>previewSeasonCandidates({...args,members:over}),/invalid_roster/);
 });
+
+test("reliability penalty uses only consistent verified counts, dampens small samples and respects modes",async()=>{
+ const {strategicReliabilityPenalty:penalty}=await mod;
+ const p=(performed,missed,verifiedSlots=performed+missed)=>({reliability:{performed,missed,verifiedSlots}});
+ assert.equal(penalty({}, "performance"),0);
+ assert.equal(penalty(p(20,0),"performance"),0);
+ assert.equal(penalty(p(4,4,99),"performance"),0);
+ assert.equal(penalty(p(4,-1),"performance"),0);
+ assert.equal(penalty(p(4,4),"toString"),0);
+ assert.ok(Math.abs(penalty(p(4,4),"performance")-.3)<1e-12);
+ assert.ok(penalty(p(4,4),"performance")>penalty(p(4,4),"balanced"));
+ assert.ok(penalty(p(4,4),"balanced")>penalty(p(4,4),"development"));
+ assert.ok(penalty(p(0,1),"performance")<penalty(p(0,4),"performance"));
+});
+test("registration assigns fewer optional appearances for repeated verified misses, without changing raw form",async()=>{
+ const {previewSeasonCandidates}=await mod;
+ const members=Array.from({length:16},(_,i)=>member(i));
+ const facts=members.flatMap(m=>Array.from({length:12},(_,i)=>fact(m,i,3)));
+ const obligations=Array.from({length:8},(_,i)=>({playerTag:members[0].playerTag,slotKey:"miss"+i,result:"missed",eventAt:now-day,observedAt:now-day,verified:true}));
+ const args={members,facts,asOf:now,mode:"performance",slots:15,days:7,planStandard:planCwl};
+ const baseline=previewSeasonCandidates(args),actual=previewSeasonCandidates({...args,obligations});
+ assert.ok(actual.ok);assert.equal(actual.evidence.profiles[0].score,baseline.evidence.profiles[0].score);
+ assert.ok(actual.rows[0].scenarioAppearances<baseline.rows[0].scenarioAppearances);
+ assert.ok(actual.rows.every(r=>r.scenarioAppearances>=1));
+ const unverified=previewSeasonCandidates({...args,obligations:obligations.map(o=>({...o,verified:false}))});
+ assert.deepEqual(unverified.preview,baseline.preview);
+ const fixed=previewSeasonCandidates({...args,members:members.map((m,i)=>i===0?{...m,fixed:true}:m),obligations});
+ assert.equal(fixed.rows[0].scenarioAppearances,7);
+});
