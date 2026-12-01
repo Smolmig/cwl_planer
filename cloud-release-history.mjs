@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.44.0",
+      "releaseType": "minor",
+      "date": "2026-12-01",
+      "title": "CWL-Kriegstage als direkte Arbeitsbereiche",
+      "description": "Vorbereitung, laufende und beendete Kriege mit phasengerechten Ansichten. Offene Angriffe, Aufstellungsabgleich und Gegner direkt erreichbar; aktuelle Tage auch mobil per Schnellwahl."
+  },
+  {
       "version": "v1.43.0",
       "releaseType": "minor",
       "date": "2026-11-30",

@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.44.0] - 2026-12-01
+
+- Gemeinsamer Kriegstags-Arbeitsbereich für Vorbereitung, laufende und beendete Kriege. Direkter Wechsel zwischen Aufstellung, Clash-Team, Gegnern und offenen Angriffen je nach Phase.
+- Schnelleinstieg zu eindeutig gemeldeten laufenden Kriegen und Vorbereitungstagen, auch mobil. Kompakte Listen ohne verschachtelte Scrollflächen; unbekannte oder gespeicherte Stände bleiben gekennzeichnet.
+- Bestehende Wechselprüfung, Kopierfunktion, Aufstellungssperren, Rollen und Solver bleiben unverändert.
+
 ## [1.43.0] - 2026-11-30
 
 - Kompakte, ausgerichtete Spielerzeilen statt Kartenwand; Such-/Sortierleiste, Teilnahme, Fix und direkte Spielerdetails. Tagesregeln ohne weiteres Aufklappen, jeweils ein geöffneter Spieler.

@@ -1,5 +1,5 @@
 {
-  "version": "v1.43.0",
-  "released": "2026-11-30",
-  "summary": "Mitglieder als kompakte Vergleichsliste statt Karten. Kaderplanung mit getrennten Schritten für Konfiguration, Teilnahme und Ergebnis; direkter Rückweg und Tagesregeln ohne weiteres Aufklappen."
+  "version": "v1.44.0",
+  "released": "2026-12-01",
+  "summary": "CWL-Kriegstage mit direkter Navigation zwischen Vorbereitung, Aufstellung, offenen Angriffen und Ergebnissen. Mobile Schnellwahl und kompakte Listen."
 }
