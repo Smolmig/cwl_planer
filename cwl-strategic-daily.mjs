@@ -2,6 +2,7 @@
 // in-game attack automatically. Callers must independently enforce RLS,
 // verify the season roster and authorize any later application with CAS.
 import {previewStrategicTargets} from "./cwl-strategic-targets.mjs";
+import {strategicReliabilityPenalty} from "./cwl-strategic-experiment.mjs";
 const TAG=/^#[0289PYLQGRJCUV]{3,15}$/;
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const finite=x=>typeof x==="number"&&Number.isFinite(x);
@@ -88,7 +89,18 @@ export function previewDailyStrategy({group,standings,evidence,members=[],regist
  const allIds=[...ids.keys()],original=counts(base,allIds);
  for(const m of ids.values())if(!m.fixed&&exact(m)&&(!Number.isInteger(Number(m.targetDays))||Number(m.targetDays)<0||Number(m.targetDays)>days||original.get(m.id)!==Number(m.targetDays)))return blocked("exact_target_conflict",[m.id]);
  const editable=new Set(preparation.keys()),futureDays=new Set(group.upcoming.filter(w=>!held.some(h=>h.day===w.day)).map(w=>w.day));
- const medalStars=new Map(),medalComplete=group.ownMedals?.complete===true&&dayStates.size===days;
+ const medalStars=new Map(),medalComplete=group.ownMedals?.progressComplete===true||group.ownMedals?.complete===true&&dayStates.size===days;
+ const pendingById=new Map(),pendingKeys=new Set();
+ for(const w of group.liveTargets||[]){
+  const actual=dayStates.get(w.day);
+  if(actual?.state!=="inWar"||actual.warTag!==w.warTag||w.observedAt!==group.observedAt)continue;
+  for(const a of w.attackers||[]){
+   const id=tags.get(tag(a.tag)),key=w.day+"|"+id;
+   if(id&&base[w.day-1].lineup.includes(id)&&!pendingKeys.has(key)){
+    pendingKeys.add(key);pendingById.set(id,(pendingById.get(id)||0)+1);
+   }
+  }
+ }
  if(Array.isArray(group.ownMedals?.stars))for(const e of group.ownMedals.stars){
   const t=tag(e.playerTag);
   if(!TAG.test(t)||medalStars.has(t)||!Number.isInteger(e.stars)||e.stars<0||e.stars>days*3)return blocked("invalid_medal_evidence");
@@ -99,7 +111,7 @@ export function previewDailyStrategy({group,standings,evidence,members=[],regist
   // A known achieved 8 stars never needs another medal slot. An incomplete
   // log is not a known zero; suppress negative/opportunity judgments.
   if(lower>=8||!medalComplete)return 0;
-  return Math.min(Math.ceil((8-lower)/3),n);
+  return Math.min(Math.max(0,Math.ceil((8-lower)/3)-(pendingById.get(id)||0)),n);
  };
  const contexts=new Map(),difficulty=[];
  for(const [day,w] of preparation){
@@ -146,10 +158,11 @@ export function previewDailyStrategy({group,standings,evidence,members=[],regist
       const incoming=b.id,bc=contexts.get(p.day+"|"+incoming);
       if(set.has(incoming)||!legal(b,d)||!bc||a.townHall!==b.townHall||ac.targetTh!==bc.targetTh)continue;
       const x=total.get(out),y=total.get(incoming),rx=remaining.get(out),ry=remaining.get(incoming);
-      const delta=(bc.index-ac.index)*ac.pressure;
+      const adjustedDifference=bc.index-ac.index-strategicReliabilityPenalty(profiles.get(b.playerTag),which)+strategicReliabilityPenalty(profiles.get(a.playerTag),which);
+      const delta=adjustedDifference*ac.pressure;
       // No cliff for small performance differences; balanced/fostering
       // still may rotate toward underserved players.
-      if(which==="performance"&&bc.index>ac.index&&bc.index-ac.index<.08&&y>=x-1)continue;
+      if(which==="performance"&&adjustedDifference>0&&adjustedDifference<.08&&y>=x-1)continue;
       const gain=delta+value(out,x-1,rx-1)+value(incoming,y+1,ry+1)-value(out,x,rx)-value(incoming,y,ry);
       if(gain>1e-9&&(!best||gain>best.gain+1e-9))best={day:p.day,out,incoming,gain};
      }
@@ -173,12 +186,12 @@ export function previewDailyStrategy({group,standings,evidence,members=[],regist
   let knownSlots=0,index=0,medalOpportunities=0;
   for(const p of plan.filter(p=>editable.has(p.day)))for(const id of p.lineup){
    const c=contexts.get(p.day+"|"+id);
-   if(c){knownSlots++;index+=c.index*c.pressure}
+   if(c){knownSlots++;index+=(c.index-strategicReliabilityPenalty(profiles.get(ids.get(id).playerTag),mode))*c.pressure}
   }
   const active=[...ids.values()].filter(eligible);
   if(medalComplete)for(const m of active){
    const stars=medalStars.get(m.playerTag)||0;
-   if(stars<8&&stars+3*remaining.get(m.id)>=8)medalOpportunities++;
+   if(stars<8&&stars+3*(remaining.get(m.id)+(pendingById.get(m.id)||0))>=8)medalOpportunities++;
   }
   return {knownSlots,index,medalOpportunities:medalComplete?medalOpportunities:null,rotationCost:active.reduce((s,m)=>s+total.get(m.id)**2,0)};
  }
@@ -224,6 +237,6 @@ export function previewDailyStrategy({group,standings,evidence,members=[],regist
    const remaining=counts(current,allIds,p=>futureDays.has(p.day)).get(m.id);
    const lower=medalStars.get(m.playerTag)||0;
    return {id:m.id,observedStarsLowerBound:lower,confirmedPreparationAppearances:remaining,
-    theoreticalAdditionalStars:3*remaining,medalStatus:lower>=8?"achieved":medalComplete?"open":"unknown"};
+    openLiveAttacks:pendingById.get(m.id)||0,theoreticalAdditionalStars:3*(remaining+(pendingById.get(m.id)||0)),medalStatus:lower>=8?"achieved":medalComplete?"open":"unknown"};
   }),limitations:["shadow_only","confirmed_preparation_only","same_th_replacement","uncalibrated_context_index","no_win_probability","no_automatic_change"]};
 }

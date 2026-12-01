@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.44.2] - 2026-12-01
+
+- Strategische Aufstellung berücksichtigt nachgewiesene vergessene Angriffe, bestätigte 8-Sterne-Fortschritte und offene Live-Angriffe; zukünftige Locks zählen nicht als gespielte Tage.
+- Historische gleichwertige Angriffe nach Rathaus-Upgrades bleiben erhalten; verifizierte Altbestände und doppelte Kriegsimporte werden korrekt berücksichtigt.
+- Leistungsorientierter, ausgewogener und Fördermodus anhand 15er- und 30er-Szenarien geprüft. Globaler Plan ist die Hauptempfehlung, Datenumfang sichtbar.
+- Keine neue Datenmigration; Fix/MUSS/RAUS, Plansperren und Berechtigungen bleiben erhalten.
+
 ## [1.44.1] - 2026-12-01
 
 - CWL-Form bleibt bis zum Abschluss der nächsten Liga gültig. Keine Ersatzbewertung aus älteren CWLs bei fehlender Teilnahme.

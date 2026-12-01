@@ -55,12 +55,27 @@ export function preparePilotInput({context:c,profile,currentPlan,draft=null}={})
  return {context:{...c,slots,days},members,issues,plan:c.phase==="roster"?[]:currentPlan.map(p=>({day:p.day,lineup:[...p.lineup]})),
    locks:c.phase==="roster"?[]:profile.locks.slice(0,c.days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:[...l.lineup]}]:[]),oldSeason:!!oldSeason};
 }
+// Display the global plan where it exists; the smaller daily optimization
+// remains a separate what-if for confirmed preparation days only.
+export function alignDailyPreviewToRest(preview,rest,group){
+ if(!preview?.ok||!rest?.ok)return preview;
+ const held=new Set((preview.held||[]).map(h=>h.day));
+ const confirmed=new Set((group.upcoming||[]).map(w=>w.day).filter(d=>!held.has(d)));
+ const changed=new Set(rest.changes.map(c=>c.day));
+ return {...preview,players:preview.players.map(x=>{
+  const n=rest.plan.filter(p=>confirmed.has(p.day)&&p.lineup.includes(x.id)).length;
+  return {...x,confirmedPreparationAppearances:n,theoreticalAdditionalStars:3*(n+(x.openLiveAttacks||0))};
+ }),targetPreviews:preview.targetPreviews.map(t=>changed.has(t.day)?{day:t.day,ok:false,reason:"refresh_actual_preparation_roster"}:t)};
+}
 export function buildPilotPreview({input,history,projection,mode,planStandard,now}={}){
  if(!input||!history||!["performance","balanced","development"].includes(mode)||typeof planStandard!=="function"||
  !Number.isFinite(now)||!Number.isFinite(history.asOf)||history.asOf>now||now-history.asOf>300000||
  !Array.isArray(history.facts)||!Array.isArray(history.obligations)||history.kind!=="current_snapshot_war_start_proxy")throw Error("pilot_history_unavailable");
  const {context:c,members,plan,locks}=input;
- const historyNote=history.audit?.sourcePartial?"Formdaten teilweise unvollständig.":"Formdaten: letzte 30 Tage, soweit erfasst.";
+ const sourceCount=Number.isInteger(history.sourceClanCount)&&history.sourceClanCount>=1?history.sourceClanCount:null;
+ const historyNote=(history.audit?.sourcePartial?"Formdaten teilweise unvollständig.":"Formdaten: letzte 30 Tage, soweit erfasst.")+
+  (sourceCount!==null?" · "+(sourceCount===1?"Eigener Clan":"Eigener Clan und "+(sourceCount-1)+" weitere freigegebene Clan-Historien")+".":"")+
+  (c.automatic&&c.phase==="daily"?" · Manueller Vergleich; Serverautomatik nutzt ausschließlich verifizierte eigene Clan-Daten.":"");
  if(c.phase==="roster"){
   const active=members.filter(m=>m.participating!==false&&m.participationIntent!=="no"),declined=members.filter(m=>m.participating!==false&&m.participationIntent==="no");
   const base={kind:"roster",mode,historyNote,oldSeason:input.oldSeason,format:{slots:c.slots,days:c.days},expiresAt:history.asOf+300000,
@@ -88,8 +103,9 @@ export function buildPilotPreview({input,history,projection,mode,planStandard,no
  if(!p.ok)return {kind:"daily",mode,historyNote,expiresAt:Math.min(history.asOf+300000,validUntil,...liveTargets.map(w=>w.expiresAt)),
   display:{tableStatus:"Aufstellung bitte prüfen",dataStatus:"Angriffsziele anhand der bestätigten laufenden Aufstellung.",recommendation:null,medals:[]},groupStrength:group.clanStrength||[],
   rest:{ok:false,reason:p.reason},publication:null,liveTargets,editableDays:[],changes:[],targets:[],canApply:false};
- const display=presentDailyStrategy({preview:p,standings:projection.standings,group,members,role:c.role,asOf,season:c.season,selectedClanTag:c.clanTag});
+ const aligned=alignDailyPreviewToRest(p,rest,group);
+ const display=presentDailyStrategy({preview:aligned,standings:projection.standings,group,members,role:c.role,asOf,season:c.season,selectedClanTag:c.clanTag});
  const names=ids=>ids.map(id=>members.find(m=>m.id===id)?.name||"Unbekannter Spieler");
- return {kind:"daily",mode,historyNote,expiresAt:Math.min(history.asOf+300000,validUntil,...liveTargets.map(w=>w.expiresAt)),display,liveTargets,groupStrength:group.clanStrength||[],publication:rest.ok?{season:c.season,clanTag:c.clanTag,registeredTags:[...projection.registered.tags],anchorWarTag:[...group.wars,...group.upcoming].find(w=>w.ownRoster)?.warTag||null}:null,rest:rest.ok?{...rest,changes:rest.changes.map(d=>({day:d.day,removed:names(d.removed),added:names(d.added)})),warnings:rest.warnings.map(w=>({day:w.day,name:names([w.id])[0],alternative:names([w.alternative])[0]}))}:{ok:false,reason:rest.reason},editableDays:p.editableDays,changes:p.current.changes.map(d=>({day:d.day,removed:names(d.removed),added:names(d.added)})),
-  targets:p.targetPreviews.map(t=>({day:t.day,ok:t.ok,swaps:t.ok?t.proposal.filter(x=>x.attackerPosition!==x.targetPosition).map(x=>({from:x.attackerPosition,to:x.targetPosition,n:x.evidenceN})):[]})),canApply:false};
+ return {kind:"daily",mode,historyNote,expiresAt:Math.min(history.asOf+300000,validUntil,...liveTargets.map(w=>w.expiresAt)),display,liveTargets,groupStrength:group.clanStrength||[],publication:rest.ok?{season:c.season,clanTag:c.clanTag,registeredTags:[...projection.registered.tags],anchorWarTag:[...group.wars,...group.upcoming].find(w=>w.ownRoster)?.warTag||null}:null,rest:rest.ok?{...rest,changes:rest.changes.map(d=>({day:d.day,removed:names(d.removed),added:names(d.added)})),warnings:rest.warnings.map(w=>({day:w.day,name:names([w.id])[0],alternative:names([w.alternative])[0]}))}:{ok:false,reason:rest.reason},editableDays:p.editableDays,changes:rest.ok?[]:p.current.changes.map(d=>({day:d.day,removed:names(d.removed),added:names(d.added)})),
+  targets:aligned.targetPreviews.map(t=>({day:t.day,ok:t.ok,swaps:t.ok?t.proposal.filter(x=>x.attackerPosition!==x.targetPosition).map(x=>({from:x.attackerPosition,to:x.targetPosition,n:x.evidenceN})):[]})),canApply:false};
 }

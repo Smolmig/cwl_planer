@@ -1,5 +1,6 @@
 // Global strategic assignment using the existing hard-constraint min-cost
 // solver. Unknown future pairings are provisional, not actual attack targets.
+import {strategicReliabilityPenalty} from "./cwl-strategic-experiment.mjs";
 const MODES={performance:{rotation:24,medal:8,development:0},balanced:{rotation:90,medal:110,development:12},development:{rotation:100,medal:135,development:65}};
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(x=>b.includes(x));
@@ -53,8 +54,27 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  const active=roster.filter(m=>m.participating);
  const profiles=new Map(evidence.profiles.map(p=>[p.id,p])),strength=new Map((group.clanStrength||[]).map(x=>[x.clanTag,x]));
  const maxRh=Math.max(...active.map(m=>m.townHall)),rules=MODES[mode],match=new Map(),warnings=[];
- const stars=new Map((group.ownMedals?.stars||[]).map(x=>[x.playerTag,x.stars]));
- const complete=group.ownMedals?.complete===true;
+ const stars=new Map();
+ for(const x of group.ownMedals?.stars||[]){
+  const t=tag(x.playerTag);
+  if(!reg.has(t)||stars.has(t)||!Number.isInteger(x.stars)||x.stars<0||x.stars>days*3)return fail("medal_evidence");
+  stars.set(t,x.stars);
+ }
+ // Unknown future rounds are not missing historical stars. Only the
+ // independently verified prefix may establish a complete current total.
+ const complete=group.ownMedals?.progressComplete===true||group.ownMedals?.complete===true;
+ const pending=new Map(),pendingKeys=new Set();
+ for(const w of group.liveTargets||[]){
+  if(!group.wars.some(a=>a.day===w.day&&a.warTag===w.warTag&&a.state==="inWar")||w.observedAt!==group.observedAt)continue;
+  for(const a of w.attackers||[]){
+   const id=byTag.get(tag(a.tag));
+   const key=w.day+"|"+id;
+   if(id&&base[w.day-1].lineup.includes(id)&&!pendingKeys.has(key)){
+    pendingKeys.add(key);pending.set(id,(pending.get(id)||0)+1);
+   }
+  }
+ }
+ const peerIndices=new Map();
  for(const m of active)for(let d=1;d<=days;d++){
   const w=known.get(d),p=profiles.get(m.id),dist=new Map();
   if(w)for(const o of w.roster)dist.set(o.townHall,(dist.get(o.townHall)||0)+1);
@@ -63,13 +83,25 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   // Missing evidence receives neutral form, not a zero. RH mismatch is a
   // modest heuristic, not an expected star forecast. Actual target capacity
   // and primary target matching remain a separate step.
-  const index=(cell?.index??2.5)-Math.max(0,ref-m.townHall)*.35;
-  match.set(m.id+"|"+d,{cell,ref,index,pressure});
+  const general=ref===m.townHall&&p?.previousRhN>0&&p.n>=4&&Number.isFinite(p.score)&&p.score>=0&&p.score<=3?p.score:null;
+  // On a revealed opponent day, prefer an adequately sampled current
+  // RH matchup. Old equal-RH history still informs general lineup form
+  // when current matchup evidence is unavailable or the day is unknown.
+  const observed=(w?cell?.index??general:general??cell?.index)??null,key=d+"|"+m.townHall+"|"+ref;
+  if(observed!==null){if(!peerIndices.has(key))peerIndices.set(key,[]);peerIndices.get(key).push(observed)}
+  match.set(m.id+"|"+d,{cell,ref,observed,key,pressure});
+ }
+ // Missing evidence receives the same-RH peer median when available.
+ // General prior-RH form is for lineup costs, not target-specific claims.
+ for(const m of active)for(let d=1;d<=days;d++){
+  const x=match.get(m.id+"|"+d),peers=(peerIndices.get(x.key)||[]).slice().sort((a,b)=>a-b);
+  const median=peers.length?(peers[Math.floor((peers.length-1)/2)]+peers[Math.floor(peers.length/2)])/2:2.5;
+  x.index=(x.observed??median)-Math.max(0,x.ref-m.townHall)*.35;
  }
  const stable=new Set(stableDays.filter(d=>Number.isInteger(d)&&d>=1&&d<=days));
  const dayCosts=active.map(m=>({id:m.id,costs:Array.from({length:days},(_,i)=>{
   const d=i+1,x=match.get(m.id+"|"+d),existing=base[i].lineup.includes(m.id);
-  const value=(3-x.index)*180*x.pressure+Math.max(0,maxRh-m.townHall)*(known.has(d)?24:12);
+  const value=(3-x.index+strategicReliabilityPenalty(profiles.get(m.id),mode))*180*x.pressure+Math.max(0,maxRh-m.townHall)*(known.has(d)?24:12);
   // Only penalize changes to a previously valid published schedule,
   // not a newly constructed standard plan. A confirmed preparation day
   // is more sensitive than a distant provisional slot.
@@ -77,12 +109,14 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   return Math.max(0,Math.round(value)+(existing?0:stability));
  })}));
  const countCosts=active.map(m=>({id:m.id,costs:Array.from({length:days},(_,i)=>{
-  const n=i+1,lower=stars.get(m.playerTag)||0,need=complete?Math.ceil(Math.max(0,8-lower)/3):3;
+  const n=i+1,lower=stars.get(tag(m.playerTag))||0,need=Math.max(0,Math.ceil(Math.max(0,8-lower)/3)-(pending.get(m.id)||0));
   const observed=profiles.get(m.id),development=observed?.n>=4&&Number.isFinite(observed.score)?Math.max(0,2.6-observed.score):0;
-  const played=locks.filter(l=>l.locked&&l.lineup.includes(m.id)).length;
+  // Only started wars count as past appearances. Future manual locks
+  // already consume ordinal slots in the solver, never add extra medal credit.
+  const played=[...actualDays].filter(day=>base[day-1].lineup.includes(m.id)).length;
   // Protect an ordinary first appearance whenever feasible; increasing
   // marginal costs preserve the solver's ordered nth-assignment invariant.
-  return n===1?0:Math.round(1600+rules.rotation*(2*n-1)+(n>played+need?rules.medal:0)-(n<=3?rules.development*development:0));
+  return n===1?0:Math.round(1600+rules.rotation*(2*n-1)+(complete&&n>played+need?rules.medal:0)-(n<=3?rules.development*development:0));
  })}));
  // Warn only on a clear comparable disadvantage; respect FIX/MUSS regardless.
  if(mode==="performance")for(const m of active)for(const [day] of known){

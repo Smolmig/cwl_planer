@@ -212,7 +212,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    const body=el("tbody");
    const shown=sc.rows.filter(x=>filter.value==="all"||filter.value==="changes"&&x.changed||filter.value==="review"&&x.review);
    for(const x of shown){const tr=el("tr"),th=el("th");tr.dataset.change=String(Boolean(x.changed));th.scope="row";th.style.cssText="text-align:left;overflow-wrap:anywhere;padding:8px 2px;font-weight:600;border-bottom:1px solid var(--line)";
-    const small=el("small","RH"+x.townHall+" · "+(x.n?x.n+" passende Angriffe":"Keine passenden Angriffe")+(x.reason?" · "+x.reason:""));small.style.cssText="display:block;color:var(--muted);font-weight:400";th.append(small);
+    const small=el("small","RH"+x.townHall+" · "+(x.n?x.n+" gleich-RH-Angriffe":"Keine passenden Angriffe")+(x.previousRhN?" · "+x.previousRhN+" vor RH-Upgrade":"")+(x.missedKnown>0?" · "+x.missedKnown+" nachgewiesen verpasste AG":"")+(x.reason?" · "+x.reason:""));small.style.cssText="display:block;color:var(--muted);font-weight:400";th.append(small);
     if(x.suitability){const hint=el("small",x.suitability);hint.style.cssText="display:block;font-weight:600;margin-top:3px";th.append(hint)}
     if(typeof showMember==="function"){const jump=el("button",x.name);jump.type="button";jump.className="btn small strategic-roster-jump";jump.style.cssText="display:inline-flex;max-width:100%;white-space:normal;min-height:44px;margin-top:2px";jump.setAttribute("aria-label",x.name+" in Mitgliederliste anzeigen");jump.addEventListener("click",()=>{const c=getContext();if(stored===s&&c?.key===scope&&c?.token===token&&s.expiresAt>clock()){root.open=false;syncMemberWorkspace();showMember(x.id,c)}});th.prepend(jump)}else th.prepend(el("span",x.name));
     tr.append(th);
@@ -250,9 +250,11 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
     });results.append(apply,el("p","Die Aufstellung wird in den normalen Plan übernommen. Änderungen im Spiel erfolgen weiterhin manuell."));
    }
   }
-  if(v.recommendation){results.append(el("strong","Moduswechsel prüfen"),el("p",v.recommendation.reason));for(const c of v.recommendation.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));results.append(el("p",v.recommendation.medals))}
+  if(v.recommendation){results.append(el("strong","Moduswechsel prüfen"),el("p",v.recommendation.reason),el("small","Separater Vergleich für bestätigte Vorbereitungstage – keine Änderung des Gesamtplans."));for(const c of v.recommendation.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));results.append(el("p",v.recommendation.medals))}
+  if(!s.rest?.ok){
   if(!s.changes.length){if(s.editableDays.length)notice(results,"positive","Keine Wechsel empfohlen","Für die geprüften Tage ist im gewählten Modus keine Änderung vorgeschlagen.");else results.append(el("p","Kein bestätigter, bearbeitbarer Vorbereitungstag."))}
   for(const c of s.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));
+  }
   rows.append(el("h4","8-Sterne-Ziele"));for(const m of v.medals)line(rows,m.name+" · "+m.detail,m.stars);
   rows.append(el("h4","Angriffsziele"));for(const t of s.targets){line(rows,"Tag "+t.day,t.ok?t.swaps.length+" Zieltausch-Vorschläge":"Keine Zielvorschau");for(const sw of t.swaps)line(rows,"Angreifer "+sw.from+" → Ziel "+sw.to,sw.n+" passende Angriffe")}
  }

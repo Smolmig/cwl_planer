@@ -73,3 +73,73 @@ test("different town halls are never traded on equal-TH score alone; malformed m
  assert.ok(p.preview.every((d,i)=>ths(d.lineup)===ths(p.standard[i].lineup)));
  assert.throws(()=>previewSeasonCandidates({members,asOf:now,mode:"toString",planStandard:planCwl}),/invalid_scenario/);
 });
+
+test("general form retains previous equal RH without inventing current matchup evidence",async()=>{
+ const {buildStrategicEvidence}=await mod,m=member(0);
+ const old=Array.from({length:7},(_,i)=>fact(m,i,3,{kind:"cwl",attackerTh:18,defenderTh:18}));
+ const e=buildStrategicEvidence({members:[m],asOf:now,facts:[...old,fact(m,8,2),fact(m,9,3,{attackerTh:18,defenderTh:17})]});
+ const p=e.profiles[0];assert.equal(p.n,8);assert.equal(p.previousRhN,7);assert.equal(p.currentRhN,1);
+ assert.equal(p.contexts.length,1);assert.equal(p.contexts[0].n,1);assert.equal(p.previousRhContexts[0].n,7);
+ assert.equal(e.audit.retainedOlderEqual,7);assert.equal(e.audit.olderTownHall,8);
+ assert.ok(p.score>2);assert.equal(p.evidence,"observed");
+});
+test("stored former members may exceed 50 but current candidate roster may not",async()=>{
+ const {buildStrategicEvidence}=await mod;
+ const members=Array.from({length:59},(_,i)=>member(i,i>=46?{cocSyncState:"former",participating:false}:{}));
+ assert.equal(buildStrategicEvidence({members,asOf:now}).profiles.length,59);
+ assert.throws(()=>buildStrategicEvidence({members:members.map(m=>({...m,cocSyncState:"new"})),asOf:now}),/invalid_roster/);
+});
+
+test("candidate preview and size comparison accept 59 stored members, never select former members",async()=>{
+ const {previewSeasonCandidates,compareSeasonRosterSizes}=await mod;
+ const members=Array.from({length:59},(_,i)=>member(i,i>=46?{cocSyncState:"former",participating:false}:{}));
+ const args={members,asOf:now,mode:"balanced",slots:30,days:7,planStandard:planCwl};
+ const p=previewSeasonCandidates(args);assert.ok(p.ok);assert.equal(p.rows.length,59);
+ assert.ok(p.preview.every(d=>d.lineup.length===30&&d.lineup.every(id=>Number(id.slice(1))<46)));
+ assert.ok(p.rows.slice(46).every(r=>r.scenarioAppearances===null));
+ const sizes=compareSeasonRosterSizes(args);assert.ok(sizes.ok);assert.equal(sizes.scenarios[0].size,46);
+ const over=members.map(m=>({...m,cocSyncState:"kept",participating:true}));
+ assert.throws(()=>previewSeasonCandidates({...args,members:over}),/invalid_roster/);
+});
+
+test("reliability penalty uses only consistent verified counts, dampens small samples and respects modes",async()=>{
+ const {strategicReliabilityPenalty:penalty}=await mod;
+ const p=(performed,missed,verifiedSlots=performed+missed)=>({reliability:{performed,missed,verifiedSlots}});
+ assert.equal(penalty({}, "performance"),0);
+ assert.equal(penalty(p(20,0),"performance"),0);
+ assert.equal(penalty(p(4,4,99),"performance"),0);
+ assert.equal(penalty(p(4,-1),"performance"),0);
+ assert.equal(penalty(p(4,4),"toString"),0);
+ assert.ok(Math.abs(penalty(p(4,4),"performance")-.3)<1e-12);
+ assert.ok(penalty(p(4,4),"performance")>penalty(p(4,4),"balanced"));
+ assert.ok(penalty(p(4,4),"balanced")>penalty(p(4,4),"development"));
+ assert.ok(penalty(p(0,1),"performance")<penalty(p(0,4),"performance"));
+});
+test("registration assigns fewer optional appearances for repeated verified misses, without changing raw form",async()=>{
+ const {previewSeasonCandidates}=await mod;
+ const members=Array.from({length:16},(_,i)=>member(i));
+ const facts=members.flatMap(m=>Array.from({length:12},(_,i)=>fact(m,i,3)));
+ const obligations=Array.from({length:8},(_,i)=>({playerTag:members[0].playerTag,slotKey:"miss"+i,result:"missed",eventAt:now-day,observedAt:now-day,verified:true}));
+ const args={members,facts,asOf:now,mode:"performance",slots:15,days:7,planStandard:planCwl};
+ const baseline=previewSeasonCandidates(args),actual=previewSeasonCandidates({...args,obligations});
+ assert.ok(actual.ok);assert.equal(actual.evidence.profiles[0].score,baseline.evidence.profiles[0].score);
+ assert.ok(actual.rows[0].scenarioAppearances<baseline.rows[0].scenarioAppearances);
+ assert.ok(actual.rows.every(r=>r.scenarioAppearances>=1));
+ const unverified=previewSeasonCandidates({...args,obligations:obligations.map(o=>({...o,verified:false}))});
+ assert.deepEqual(unverified.preview,baseline.preview);
+ const fixed=previewSeasonCandidates({...args,members:members.map((m,i)=>i===0?{...m,fixed:true}:m),obligations});
+ assert.equal(fixed.rows[0].scenarioAppearances,7);
+});
+
+test("smaller registration scenario cannot trade away reliable members for a worse adjusted advantage",async()=>{
+ const {compareSeasonRosterSizes}=await mod;
+ const members=Array.from({length:20},(_,i)=>member(i));
+ const facts=members.flatMap((m,i)=>Array.from({length:12},(_,j)=>fact(m,j,i<18?3:2)));
+ const args={members,facts,asOf:now,mode:"performance",slots:15,days:7,planStandard:planCwl};
+ const baseline=compareSeasonRosterSizes(args);
+ assert.ok(baseline.ok);
+ assert.ok(baseline.scenarios.length>1,"without reliability disadvantage a smaller scenario can be reviewed");
+ const obligations=members.flatMap((m,i)=>Array.from({length:i<18?28:12},(_,j)=>({playerTag:m.playerTag,slotKey:"slot"+j,result:j<12?"performed":"missed",eventAt:now-day,observedAt:now-day,verified:true})));
+ const actual=compareSeasonRosterSizes({...args,obligations});
+ assert.ok(actual.ok);assert.equal(actual.scenarios.length,1);
+});
