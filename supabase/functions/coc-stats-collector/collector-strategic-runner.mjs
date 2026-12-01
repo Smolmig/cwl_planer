@@ -32,7 +32,8 @@ async function readAll(rest,settings,table,query,max){
 export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  if(Date.now()>deadline-35000||!scan.strategicGroup||!(scan.strategicResults instanceof Map))return {ok:false,reason:"budget_or_group"};
  const {clanId,clanTag}=context,scope="clan_id=eq."+encodeURIComponent(clanId);
- const cutoff=encodeURIComponent(new Date(Date.now()-30*86400000).toISOString());
+ if(!Number.isFinite(scan.strategicObservedAt))return {ok:false,reason:"history_cutoff"};
+ const cutoff=encodeURIComponent(new Date(scan.strategicObservedAt-30*86400000).toISOString());
  // Only this one app tenant. Legacy null-origin CWL rows require an
  // exact finished group/own-lineup witness; wrong non-null origin stays out.
  const allWars=await readAll(rest,settings,"cwl_stat_wars",scope+"&select=clan_id,war_key,war_type,started_at,source,source_clash_tag,updated_at,finalized,missed_log_complete,team_size,opponent_tag,roster_tags&finalized=eq.true&started_at=gte."+cutoff+"&order=war_key.asc",500);
