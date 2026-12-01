@@ -37,6 +37,7 @@ test("Member badge follows selected metric, does not rank historical or missing 
  assert.doesNotMatch(render(),/<strong>99/);
  model.cw={tier:4,attacks:0};assert.match(render(),/Keine vergleichbaren Daten/);
  model.cw={tier:2,previousRh:true,attacks:10,formIndex:99};assert.match(render(),/CW-Form ≈ 99\/100/);assert.match(render(),/Vor RH-Upgrade/);
+ metric="cw";model.cw={tier:0,attacks:12,formIndex:null,performanceIndex:80,currentReliability:null};assert.match(render(),/CW-Form ≈ 80\/100/);assert.match(render(),/Nur Leistung – Zuverlässigkeit nicht ausreichend belegt/);
  metric="cwl";model.cwl={tier:2,previousRh:true,season:"2026-11",attacks:7,formIndex:91};assert.match(render(),/CWL-Form ≈ 91\/100/);assert.match(render(),/Vor RH-Upgrade/);
  model.cwl={tier:4,season:"2026-12",attacks:0,performed:0};assert.match(render(),/Keine CWL-AG/);
 });
