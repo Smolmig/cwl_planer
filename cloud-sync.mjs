@@ -1,12 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.44.2";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.44.2";
-import { createCwlLive } from "./cwl-live.mjs?v=1.44.2";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.44.2";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.44.2";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.44.2";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.44.2";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.44.2";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.44.3";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.44.3";
+import { createCwlLive } from "./cwl-live.mjs?v=1.44.3";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.44.3";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.44.3";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.44.3";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.44.3";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.44.3";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -541,7 +541,7 @@ function syncStrategicPilot(){
  const c=strategicContext();
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.44.2").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.44.3").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:strategicContext,load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});

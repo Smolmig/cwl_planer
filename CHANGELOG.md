@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.44.3] - 2026-12-01
+
+- Mitgliederform zeigt die tatsächlichen RH-Stufen ausschließlich bei einem Wechsel (z. B. Basis: RH18 + 19).
+- Aufgeklappte Karte zeigt die Anzahl vergleichbarer Angriffe je RH. Zuverlässigkeit bleibt RH-unabhängig.
+- Keine vorläufige Kennzeichnung allein durch einen Rathauswechsel; Formberechnung und Sortierung bleiben unverändert.
+
 ## [1.44.2] - 2026-12-01
 
 - Strategische Aufstellung berücksichtigt nachgewiesene vergessene Angriffe, bestätigte 8-Sterne-Fortschritte und offene Live-Angriffe; zukünftige Locks zählen nicht als gespielte Tage.

@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.44.3",
+      "releaseType": "patch",
+      "date": "2026-12-01",
+      "title": "Rathaus-Basis der Formwerte",
+      "description": "Mitglieder: Formwerte zeigen die tatsächliche Rathaus-Basis nur bei einem RH-Wechsel. Aufgeklappt sind die gleichwertigen Angriffe je RH sichtbar. Ein Rathauswechsel allein führt nicht mehr zu einem vorläufigen Wert."
+  },
+  {
       "version": "v1.44.2",
       "releaseType": "patch",
       "date": "2026-12-01",

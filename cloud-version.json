@@ -1,5 +1,5 @@
 {
-  "version": "v1.44.2",
+  "version": "v1.44.3",
   "released": "2026-12-01",
-  "summary": "CWL-Planung: Zuverlässigkeit, 8-Sterne-Ziele, historische Angriffe und alle drei Planungsmodi korrigiert. Einheitlicher Gesamtplan und transparenter Datenumfang."
+  "summary": "Mitglieder: Formwerte zeigen die tatsächliche Rathaus-Basis nur bei einem RH-Wechsel. Aufgeklappt sind die gleichwertigen Angriffe je RH sichtbar."
 }
