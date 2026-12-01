@@ -54,6 +54,58 @@ test("active CWL workspace directly shows open attacks and switches team and pla
    assert.match(await page.locator(".cwl-attack-workspace-note").innerText(),/unvollständig.*Gespeicherter Stand/);
    assert.match(await page.locator(".cwl-attack-workspace-empty").innerText(),/Keine vollständigen Angaben/);
    assert.equal(await page.locator('[data-attack-view="open"]').innerText(),"Offen · ?");
+   // Rebuild the same section just as an API update would. The selected view must
+   // not persist from preparation into active attacks or from active into results.
+   await page.evaluate(()=>{
+     const card=document.getElementById("day-card-0"),section=card.querySelector(".cwl-live-day");
+     const grid=section.querySelector(".cwl-live-team-grid");
+     section.querySelectorAll(".cwl-attack-workspace-nav,.cwl-attack-workspace-note,.cwl-attack-workspace-empty,.cwl-attack-workspace-counts").forEach(n=>n.remove());
+     const review=document.createElement("div");review.className="cwl-prep-review";review.innerHTML='<b>Wechsel nötig</b><button type="button" class="cwl-copy-live-swaps">Aufstellungswechsel kopieren</button>';grid.before(review);
+     for(const side of ["own","enemy"]){
+       const team=grid.querySelector(".cwl-live-team-"+side);
+       team.querySelectorAll(".cwl-live-attack").forEach(n=>n.remove());
+       const roster=document.createElement("ol");roster.className="cwl-roster-list";
+       for(let i=0;i<30;i++){const li=document.createElement("li");li.className="cwl-roster-member";li.textContent="RH 18 Spieler "+(i+1);roster.append(li)}
+       team.append(roster);
+     }
+     window.mountAttack(section,card,{phase:"preparation",fresh:true,complete:true,preferred:"open"});
+     document.getElementById("cwlCurrentDayBtn").hidden=false;
+     document.getElementById("cwlPrepDayBtn").hidden=false;
+   });
+   const prep=page.locator("#day-card-0"),tabs=prep.locator("[data-attack-view]");
+   assert.equal(await tabs.count(),3);
+   assert.equal(await prep.locator(".lineup").isVisible(),true);
+   assert.equal(await prep.locator(".cwl-copy-live-swaps").isVisible(),true);
+   assert.equal(await prep.locator(".cwl-attack-workspace-counts").isVisible(),false);
+   assert.equal(await prep.locator('.cwl-attack-workspace-nav [data-attack-view="plan"]').getAttribute("aria-pressed"),"true");
+   assert.equal(await page.locator("#cwlCurrentDayBtn").isVisible(),true);
+   assert.equal(await page.locator("#cwlPrepDayBtn").isVisible(),true);
+   await tabs.filter({hasText:"In Clash"}).click();
+   assert.equal(await prep.locator(".cwl-live-team-own .cwl-roster-member:visible").count(),30);
+   assert.equal(await prep.locator(".cwl-prep-review").isVisible(),false);
+   assert.equal(await prep.locator(".lineup").isVisible(),false);
+   assert.equal(await prep.locator(".cwl-roster-list:visible").evaluate(el=>el.scrollHeight<=el.clientHeight+1),true,"no inner roster scroll");
+   await tabs.filter({hasText:"Gegner"}).click();
+   assert.equal(await prep.locator(".cwl-live-team-enemy .cwl-roster-member:visible").count(),30);
+   assert.equal(await prep.locator(".cwl-live-team-own").isVisible(),false);
+   await tabs.filter({hasText:"Aufstellung"}).click();
+   assert.equal(await prep.locator(".cwl-copy-live-swaps").isVisible(),true);
+   if(process.env.CWL_UX_SCREENSHOTS){await prep.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"preparation-plan-"+width+".png"),animations:"disabled",timeout:10000});}
+   await page.evaluate(()=>{
+     const card=document.getElementById("day-card-0"),section=card.querySelector(".cwl-live-day");
+     section.querySelectorAll(".cwl-attack-workspace-nav,.cwl-attack-workspace-note,.cwl-attack-workspace-empty,.cwl-attack-workspace-counts,.cwl-prep-review,.cwl-roster-list").forEach(n=>n.remove());
+     const team=section.querySelector(".cwl-live-team-own");
+     for(let i=0;i<15;i++){const row=document.createElement("div");row.className="cwl-live-attack"+(i===14?" pending":"");row.textContent=i===14?"Kein Angriff erfasst":"Angriff ausgeführt";team.append(row)}
+     window.mountAttack(section,card,{phase:"warEnded",fresh:true,complete:true,missing:1,attacks:14,enemyAttacks:15,slots:15,preferred:"open"});
+   });
+   assert.equal(await tabs.count(),3);
+   assert.equal(await prep.locator('[data-attack-view="open"]').count(),0);
+   assert.equal(await prep.locator('[data-attack-view="own"]').getAttribute("aria-pressed"),"true");
+   assert.equal(await prep.locator(".cwl-live-team-own .cwl-live-attack:visible").count(),15);
+   assert.match(await prep.locator(".cwl-attack-workspace-note").innerText(),/Krieg beendet/);
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+   if(process.env.CWL_UX_SCREENSHOTS){await prep.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"completed-war-"+width+".png"),animations:"disabled",timeout:10000});}
+
   }finally{await page.close()}
  }
  }finally{await browser.close()}
