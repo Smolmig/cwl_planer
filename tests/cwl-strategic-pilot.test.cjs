@@ -22,7 +22,7 @@ test("pilot view ignores old-clan responses, preserves same-context disclosure, 
  const root=d.querySelector("#planStrategicPilot"),button=root.querySelector("#strategicPilotCalculate");root.open=true;button.click();assert.match(root.textContent,/berechnet/);
  p.sync();assert.equal(root.open,true);c={...c,key:"new-clan"};p.sync();assert.equal(root.open,false);
  resolve({kind:"roster",mode:"balanced",canApply:false,historyNote:"old private name",scenarios:[]});await new Promise(r=>setImmediate(r));assert.doesNotMatch(root.textContent,/old private name/);
- c=null;p.sync();assert.equal(root.hidden,true);assert.equal(root.querySelectorAll("button").length,2);assert.ok(root.querySelector("#strategicAutoToggle").hidden);dom.window.close();
+ c=null;p.sync();assert.equal(root.hidden,true);assert.deepEqual([...root.querySelectorAll("button:not([data-roster-step]):not([data-roster-back])")].map(b=>b.id).sort(),["strategicAutoToggle","strategicPilotCalculate","strategicSharedMembers"]);assert.ok(root.querySelector(".strategic-roster-stepbar").hidden);assert.equal(root.querySelectorAll("tbody tr").length,0);assert.ok(root.querySelector("#strategicAutoToggle").hidden);dom.window.close();
 });
 test("cloud pilot is default off and read only with existing membership verification",()=>{
  const s=fs.readFileSync(path.join(__dirname,"../cloud-sync.mjs"),"utf8"),begin=s.indexOf("const strategicPilotEnabled="),end=s.indexOf("const cloud={",begin),block=s.slice(begin,end);
@@ -89,4 +89,33 @@ test("roster suitability never turns missing form or open participation into an 
   assert.equal(rows.find(x=>x.id==="p2").suitability,"Form noch offen");
   assert.equal(result.canApply,false);
  }
+});
+
+test("daily medal and target presentation follow the publishable global plan rather than local swaps",async()=>{
+ const {alignDailyPreviewToRest}=await mod;
+ const daily={ok:true,held:[],players:[{id:"a",confirmedPreparationAppearances:1,openLiveAttacks:1,theoreticalAdditionalStars:6},{id:"b",confirmedPreparationAppearances:0,openLiveAttacks:0,theoreticalAdditionalStars:0}],targetPreviews:[{day:2,ok:true,proposal:[]}]};
+ const rest={ok:true,plan:[{day:1,lineup:["a"]},{day:2,lineup:["b"]},{day:3,lineup:["a"]}],changes:[{day:2,removed:["a"],added:["b"]}]};
+ const group={upcoming:[{day:2}]},before=JSON.stringify(daily);
+ const aligned=alignDailyPreviewToRest(daily,rest,group);
+ assert.equal(aligned.players[0].confirmedPreparationAppearances,0);assert.equal(aligned.players[0].theoreticalAdditionalStars,3);
+ assert.equal(aligned.players[1].confirmedPreparationAppearances,1);assert.equal(aligned.players[1].theoreticalAdditionalStars,3);
+ assert.equal(aligned.targetPreviews[0].reason,"refresh_actual_preparation_roster");assert.equal(JSON.stringify(daily),before);
+ assert.equal(alignDailyPreviewToRest(daily,{ok:false},group),daily);
+});
+test("daily UI renders only one primary proposal when global plan is available",async()=>{
+ const {createStrategicPilotView}=await view,dom=new JSDOM('<main id="view-plan"><div id="anchor"></div></main>'),d=dom.window.document;
+ const c={...data().context,phase:"daily",season:"2026-11"};
+ const payload={kind:"daily",mode:"balanced",canApply:false,expiresAt:Date.now()+60000,historyNote:"Test",display:{tableStatus:"Tabelle",dataStatus:"Daten",recommendation:null,medals:[]},rest:{ok:true,provisionalDays:[],warnings:[],changes:[{day:2,removed:["Global A"],added:["Global B"]}]},changes:[{day:2,removed:["Lokal A"],added:["Lokal B"]}],editableDays:[2],targets:[]};
+ createStrategicPilotView({anchor:d.querySelector("#anchor"),getContext:()=>c,load:async()=>payload});
+ const root=d.querySelector("#planStrategicPilot");root.open=true;root.querySelector("#strategicPilotCalculate").click();await new Promise(r=>setImmediate(r));
+ assert.match(root.textContent,/Global A/);assert.doesNotMatch(root.textContent,/Lokal A|Keine Wechsel empfohlen/);
+ dom.window.close();
+});
+
+test("roster preview discloses linked history scope and incomplete data",async()=>{
+ const {preparePilotInput,buildPilotPreview}=await mod,s=data();
+ const input=preparePilotInput(s),history={kind:"current_snapshot_war_start_proxy",asOf:at,facts:[],obligations:[],audit:{sourcePartial:true},sourceClanCount:2};
+ const run=h=>buildPilotPreview({input,history:h,mode:"balanced",planStandard:planCwl,now:at});
+ assert.match(run(history).historyNote,/teilweise unvollständig.*Eigener Clan und 1 weitere freigegebene Clan-Historien/);
+ assert.match(run({...history,sourceClanCount:1}).historyNote,/Eigener Clan\./);
 });

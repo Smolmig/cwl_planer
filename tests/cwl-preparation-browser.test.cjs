@@ -26,7 +26,7 @@ function serve(){
   res.end(u==="/test.html"?app:u==="/cwl-live.mjs"?live:u==="/cwl-live-core.mjs"?core:u==="/cwl-medal-goals.mjs"?medal:u==="/cwl-verified-pause.mjs"?pause:u==="/cwl-season-lifecycle.mjs"?lifecycle:u==="/cwl-season-view.mjs"?seasonView:u==="/cwl-season-core.mjs"?seasonCore:u==="/cwl-group-core.mjs"?groupCore:"");
  });
 }
-test("Chromium: mobile/desktop preparation swaps and opponent dropdown fit the viewport",{timeout:150000},async()=>{
+test("Chromium: real CWL phase workspaces, read-only preparation swaps and refresh preserve task",{timeout:150000},async()=>{
  const server=serve();await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  let browser;
  try{
@@ -62,9 +62,10 @@ test("Chromium: mobile/desktop preparation swaps and opponent dropdown fit the v
        return '<div class="player-chip" data-player-tag="'+m.playerTag+'">'+m.name+'</div>';
       }).join("")+'</div></div>';
      const {createCwlLive}=await import("/cwl-live.mjs");
+     window.__round=round;window.__profile=profile;window.__ctx={active:true,hasClanTag:true,clanId:"fixture",role:"viewer",profile};
      window.__reviewLive=createCwlLive({
-      sb:{functions:{invoke:async()=>({data:{ok:true,active:true,season,clanTag:"#2PYG",rounds:[round]}})}},
-      context:()=>({active:true,hasClanTag:true,clanId:"fixture",role:"viewer",profile}),
+      sb:{functions:{invoke:async()=>({data:{ok:true,active:true,season,clanTag:"#2PYG",rounds:[window.__round]}})}},
+      context:()=>window.__ctx,
       storage:{getPlannedLineups:()=>[dayPlan],getPlanningState:()=>({ok:true}),
        createPlanPlayerChip:member=>{
         const el=document.createElement("div");el.className="player-chip";
@@ -113,11 +114,40 @@ test("Chromium: mobile/desktop preparation swaps and opponent dropdown fit the v
       "floating candidate list stays inside the screen on "+width);
     await page.keyboard.press("Escape");
     assert.equal(await page.locator(".cwl-swap-popover").count(),0,"Escape dismisses the overlay");
-    await page.locator(".cwl-opponent-details > summary").click();
-    assert.equal(await page.locator(".cwl-opponent-details .cwl-roster-member").count(),15);
-    assert.equal(await page.locator(".cwl-opponent-details").evaluate(n=>n.open),true);
+    const card=page.locator("#day-card-0");
+    assert.equal(await card.locator(".mobile-lineup-toggle").isVisible(),false);
+    assert.equal(await page.locator("#cwlPrepDayBtn").isVisible(),true);
+    assert.equal(await page.locator("#cwlCurrentDayBtn").isVisible(),false);
+    await card.locator('[data-attack-view="enemy"]').click();
+    assert.equal(await card.locator(".cwl-opponent-details .cwl-roster-member:visible").count(),15);
+    assert.equal(await card.locator(".lineup").isVisible(),false);
     await page.evaluate(()=>window.__reviewLive.render());
-    assert.equal(await page.locator(".cwl-opponent-details").evaluate(n=>n.open),true);
+    assert.equal(await card.locator('[data-attack-view="enemy"]').getAttribute("aria-pressed"),"true");
+    assert.equal(await card.locator(".cwl-opponent-details .cwl-roster-member:visible").count(),15);
+    await page.evaluate(async()=>{
+      window.__round={...window.__round,state:"inWar",clan:{...window.__round.clan,stars:0,members:window.__round.clan.members.map((m,i)=>({...m,attacks:i===0?[{attackerTag:m.tag,defenderTag:window.__round.opponent.members[0].tag,stars:0,destructionPercentage:12,order:1}]:[]}))}};
+      await window.__reviewLive.refresh();
+    });
+    assert.equal(await card.locator('[data-attack-view="open"]').getAttribute("aria-pressed"),"true");
+    assert.equal(await card.locator(".cwl-live-team-own .cwl-live-attack:visible").count(),14,"a zero-star attack is not open");
+    assert.equal(await page.locator("#cwlPrepDayBtn").isVisible(),false);
+    assert.equal(await page.locator("#cwlCurrentDayBtn").isVisible(),true);
+    await card.locator('[data-attack-view="own"]').click();
+    assert.equal(await card.locator(".cwl-live-team-own .cwl-live-attack:visible").count(),15);
+    await page.evaluate(()=>window.__reviewLive.render());
+    assert.equal(await card.locator('[data-attack-view="own"]').getAttribute("aria-pressed"),"true");
+    await page.evaluate(async()=>{
+      window.__round={...window.__round,state:"warEnded"};
+      await window.__reviewLive.refresh();
+    });
+    assert.equal(await card.locator('[data-attack-view="open"]').count(),0);
+    assert.equal(await card.locator('[data-attack-view="own"]').getAttribute("aria-pressed"),"true");
+    assert.equal(await page.locator("#cwlCurrentDayBtn").isVisible(),false);
+    assert.equal(await card.locator(".cwl-live-team-own .cwl-live-attack:visible").count(),15);
+    await page.evaluate(()=>{window.__ctx.active=false;window.__reviewLive.render()});
+    assert.equal(await card.locator(".cwl-live-day").count(),0);
+    assert.equal(await card.getAttribute("data-attack-workspace"),null);
+    assert.equal(await page.locator("#cwlPrepDayBtn").isVisible(),false);
    }finally{await page.close()}
   }
  }finally{if(browser)await browser.close();await new Promise(resolve=>server.close(resolve))}

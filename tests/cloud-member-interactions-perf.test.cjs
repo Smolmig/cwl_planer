@@ -22,6 +22,7 @@ function showToast(){}
 function manualRosterRestricted(){return false}
 function memberById(id){return state.members.find(m=>m.id===id)}
 function memberViewSort(){return state.config.memberSort}
+function memberMetric(){return "cwl"}
 function getVisibleMembers(){return state.members}
 function effectiveStatus(m,d){return m.statuses[d]||"auto"}
 function duplicateNameKeys(){
@@ -46,7 +47,7 @@ function setFirstDay(){}
 function setOutFromDay(){}
 function moveMember(){}
 function deleteMember(){}
-`+html.slice(start,end)+`
+`+html.slice(html.indexOf("function syncMemberSortOptions("),html.indexOf("function memberMetric(){"))+`\n`+html.slice(start,end)+`
 window.__setMembers=(count,duplicates=false)=>{
  state.members=Array.from({length:count},(_,i)=>({
   id:"id"+i,name:duplicates&&i<2?"Duplikat":"Spieler "+i,
@@ -203,21 +204,22 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
  const formHelpers=html.slice(html.indexOf("function memberViewSort(){"),html.indexOf("function availabilityLabel("));
  const th=html.slice(html.indexOf("function memberTownHallMarkup("),html.indexOf("function rotationWeightLabel("));
  const form=html.slice(html.indexOf("function memberPerformance(m){"),html.indexOf("window.CWLRefreshMembers="));
- const binding=html.match(/document\.getElementById\("memberSortSelect"\)\.onchange=e=>[^\n]+/)[0];
+ const binding=html.match(/document\.getElementById\("memberMetricSelect"\)\.onchange=e=>[^\n]+/)[0]+"\n"+html.match(/document\.getElementById\("memberSortSelect"\)\.onchange=e=>[^\n]+/)[0];
  const fixture=code
    .replace('function memberViewSort(){return state.config.memberSort}','')
+   .replace('function memberMetric(){return "cwl"}','')
    .replace('function getVisibleMembers(){return state.members}','function getVisibleMembers(){return getDisplayMembers()}')
    .replace('function memberTownHallMarkup(m){return "RH "+(m.townHall||"–")}','')
    .replace('function memberPerformance(){return "Noch keine Angriffe erfasst"}','')
    +formHelpers+th+form+"\n"+binding+"\n"+`
- let preference="form-cw";
+ let preference="performance",metricPreference="cw";
  const models={};
- window.CWLCloud={active:true,getActiveClanId:()=>"fixture",hasApiClan:()=>true,isViewer:()=>false,getMemberSortPreference:()=>preference,setMemberSortPreference:v=>{preference=v}};
+ window.CWLCloud={active:true,getActiveClanId:()=>"fixture",hasApiClan:()=>true,isViewer:()=>false,getMemberSortPreference:()=>preference,setMemberSortPreference:v=>{preference=v},getMemberMetricPreference:()=>metricPreference,setMemberMetricPreference:v=>{metricPreference=v}};
  window.CWLCloudStats={getMemberFormV2:tag=>models[tag],compareMemberFormV2:`+compare+`};
  const m=(tag,name,score,cwl,quality,clan)=>({tag,name,score,cwl,quality,clan});
  const people=[m("#PYYY","Aktuell sehr gut",84,68,0,"United Fighters"),m("#PQLV","Zweitclan-Spieler",76,92,1,"UF 2"),m("#8PYL","Ältere Daten",98,82,3,"United Fighters"),m("#QPYL","Noch keine Daten",null,null,4,"")];
  for(const p of people){
-  const v=(score,tier,season)=>({formIndex:score,performanceIndex:score,hitRate:score===null?null:90,attacks:tier===0?12:tier===1?4:tier===3?10:0,warCount:tier===0?6:tier===1?2:0,
+  const v=(score,tier,season)=>({formIndex:score,performanceIndex:score,averageStars:score===null?null:score/100*3,hitRate:score===null?null:score,attacks:tier===0?12:tier===1?4:tier===3?10:0,warCount:tier===0?6:tier===1?2:0,
    currentReliability:score===null||tier===3?null:tier===1?80:100,currentMissedKnown:tier===1?1:0,tier,season,historical:tier===3,newest:"2026-09-10",sourceClans:p.clan?[p.clan]:[]});
   models[p.tag]={cw:v(p.score,p.quality),cwl:v(p.cwl,p.cwl===null?4:0,"2026-11"),combined:v(p.score,p.quality),historyPartial:p.quality===1};
  }
@@ -226,10 +228,20 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
  for(const node of document.querySelectorAll(".view"))node.classList.toggle("active",node.id==="view-members");
  document.getElementById("view-members").classList.add("active");
  renderMembers();
+ window.__fullRoster=()=>{
+  const base=state.members.slice();
+  const chars="0289PYLQGRJCUV";
+  for(let i=4;i<55;i++){
+   const sample=base[i%4],tag="#Q"+chars[Math.floor(i/14)]+chars[i%14]+"2";
+   models[tag]=models[sample.playerTag];
+   state.members.push({...sample,id:"id"+i,playerTag:tag,name:i%7===0?"Sehr langer Spielername "+i:"Testspieler "+i,participating:i<50&&i%8!==0,fixed:i%9===0,cocOrder:i,cocSyncState:i>=50?"former":"active"});
+  }
+  renderMembers();
+ };
  `;
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
-  for(const width of [320,390,430,1366,1440]){
+  for(const width of [320,390,430,768,1366,1440,1920,2560,3440]){
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.route("https://assets.clashk.ing/**",route=>route.abort());
@@ -239,31 +251,93 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
      const ids=()=>Array.from(document.querySelectorAll("#memberList .member"),x=>x.dataset.id);
      const main=()=>document.querySelector("#memberList .member .member-form-main strong")?.textContent;
      const cw=ids(),cwValue=main();
-     const select=document.getElementById("memberSortSelect");select.value="form-cwl";select.dispatchEvent(new Event("change",{bubbles:true}));
+     const select=document.getElementById("memberSortSelect"),metric=document.getElementById("memberMetricSelect");if([...select.options].map(x=>x.value).join(",")!=="manual,coc-order,name,th-desc,performance")throw Error("native menu must contain exactly five options");metric.value="cwl";metric.dispatchEvent(new Event("change",{bubbles:true}));
      const cwl=ids(),cwlValue=main();
-     select.value="form-combined";select.dispatchEvent(new Event("change",{bubbles:true}));
-     const combined=ids(),combinedValue=main();
+     metric.value="combined";metric.dispatchEvent(new Event("change",{bubbles:true}));
+     const combined=ids(),combinedValue=main();metric.value="stars";metric.dispatchEvent(new Event("change",{bubbles:true}));const stars=ids(),starsValue=main();metric.value="combined";metric.dispatchEvent(new Event("change",{bubbles:true}));
      const cards=Array.from(document.querySelectorAll("#memberList .member"));
      const overflow=cards.some(x=>x.scrollWidth>x.clientWidth+2);
      const coverage=document.getElementById("memberFormCoverage");
      const brief=cards[0].querySelector(".member-brief"),snapshot=cards[0].querySelector(".member-snapshot");
      const sortWidth=select.getBoundingClientRect().width;
-     return {cw,cwValue,cwl,cwlValue,combined,combinedValue,overflow,coverageVisible:coverage.getBoundingClientRect().height>0,briefWidth:brief.getBoundingClientRect().width,snapshotWidth:snapshot.getBoundingClientRect().width,sortWidth,shared:window.__getRenderAllCalls(),formText:document.getElementById("memberList").textContent};
+     const listWidth=document.getElementById("memberList").getBoundingClientRect().width;
+     const contentWidth=document.querySelector("main.content").getBoundingClientRect().width;
+     const columns=getComputedStyle(cards[0]).gridTemplateColumns.split(/\s+/).length;
+     const rowYs=cards.map(c=>c.getBoundingClientRect().top);
+     return {cw,cwValue,cwl,cwlValue,combined,combinedValue,stars,starsValue,overflow,coverageVisible:coverage.getBoundingClientRect().height>0,briefWidth:brief.getBoundingClientRect().width,snapshotWidth:snapshot.getBoundingClientRect().width,sortWidth,listWidth,contentWidth,columns,rowYs,shared:window.__getRenderAllCalls(),formText:document.getElementById("memberList").textContent};
     });
     assert.deepEqual(result.cw,["id0","id1","id2","id3"]);
-    assert.match(result.cwValue,/CW-Form 84\/100/);
+    assert.equal(result.cwValue,"84");
     assert.deepEqual(result.cwl,["id1","id2","id0","id3"]);
-    assert.match(result.cwlValue,/CWL-Form 92\/100/);
-    assert.deepEqual(result.combined,result.cw);assert.match(result.combinedValue,/Kombi-Form 84\/100/);
+    assert.equal(result.cwlValue,"92");
+    assert.deepEqual(result.combined,result.cw);assert.equal(result.combinedValue,"84");
+    assert.deepEqual(result.stars,result.cw);assert.equal(result.starsValue,"2,52");
     assert.equal(result.shared,0);assert.equal(result.overflow,false,"member card overflow at "+width);
-    assert.match(result.formText,/UF 2/);assert.match(result.formText,/Ältere Daten/);
+    assert.match(result.formText,/UF 2/);assert.match(result.formText,/Nur ältere Daten/);
     assert.equal(result.coverageVisible,true,"partial-source warning must be visible at "+width);
-    if(width<=430){assert.ok(result.briefWidth>=result.snapshotWidth-2,"form must use the full snapshot width");assert.ok(result.sortWidth>=width-60,"sort label needs sufficient width");}
+    assert.ok(result.rowYs.every((y,i,a)=>i===0||y>a[i-1]),"one player per aligned row");
+    if(width<=430){assert.ok(result.sortWidth>=90,"sort label needs sufficient width beside metric selector and compact multi-select");assert.equal(result.columns,3);}
+    if(width===3440){assert.ok(result.contentWidth>=1500&&result.contentWidth<=1900,"bounded comparison workspace: "+JSON.stringify(result));assert.ok(result.listWidth>=1400,"desktop roster has enough space");assert.equal(result.columns,5);}
     if(process.env.CWL_UX_SCREENSHOTS){
      const target=process.env.CWL_UX_SCREENSHOTS;fs.mkdirSync(target,{recursive:true});
      await page.locator("#view-members").screenshot({path:path.join(target,"members-"+width+".png"),animations:"disabled",timeout:10000});
     }
+    if([320,390,1366,3440].includes(width)){
+     await page.evaluate(()=>window.__fullRoster());
+     for(const theme of ["arena","light"]){
+      await page.evaluate(theme=>{document.documentElement.dataset.theme=theme;window.scrollTo(0,0)},theme);
+      const full=await page.evaluate(()=>{
+       const cards=[...document.querySelectorAll("#memberList>.member")],r=cards[0].getBoundingClientRect();
+       const toolbar=document.querySelector(".members-toolbar").getBoundingClientRect();
+       const sortRect=document.getElementById("memberSortSelect").getBoundingClientRect(),multiRect=document.getElementById("selectMembersBtn").getBoundingClientRect();
+       const metricRect=document.getElementById("memberMetricSelect").getBoundingClientRect();const sameActionRow=Math.abs(sortRect.top-multiRect.top)<=4&&metricRect.left>=sortRect.right-1&&multiRect.left>=metricRect.right-1&&multiRect.width>=44;
+       const nav=document.querySelector(".bottomnav")?.getBoundingClientRect();
+       const limit=nav&&nav.top>0?nav.top:innerHeight;
+       const visibleRows=cards.filter(c=>{const b=c.getBoundingClientRect();return b.top>=0&&b.bottom<=limit}).length;
+       return {count:cards.length,scroll:document.documentElement.scrollWidth,width:innerWidth,firstHeight:r.height,toolbarHeight:toolbar.height,visibleRows,sameActionRow,nameClipped:cards.filter(c=>c.getBoundingClientRect().top<innerHeight&&c.getBoundingClientRect().bottom>0).some(c=>{const n=c.querySelector(".member-name-label");return n&&n.clientWidth>0&&(n.scrollWidth>n.clientWidth+2||getComputedStyle(n).textOverflow==="ellipsis")}),sortWidth:document.getElementById("memberSortSelect").getBoundingClientRect().width,filterWidth:document.querySelector(".member-filters").getBoundingClientRect().width,overflow:cards.some(c=>c.scrollWidth>c.clientWidth+2),countText:document.getElementById("memberVisibleCount").textContent};
+      });
+      assert.equal(full.count,55);
+      assert.match(full.countText,/55 von 55 im Plan · inkl\. Ausgetretene/);
+      assert.ok(full.scroll<=width+2,"full roster page overflow "+theme+" "+width+" "+JSON.stringify(full));
+      assert.equal(full.overflow,false,"full roster card overflow "+theme+" "+width);
+      assert.equal(full.nameClipped,false,"visible player name truncated "+theme+" "+width);
+      if(width===390){assert.ok(full.firstHeight<=115,"mobile compact row density "+JSON.stringify(full));assert.ok(full.toolbarHeight<=155,"toolbar must not dominate the viewport "+JSON.stringify(full));assert.equal(full.sameActionRow,true,"sort and multi-select must share a row");assert.ok(full.visibleRows>=4,"at least four complete player rows initially visible "+JSON.stringify(full));}
+      if(width===3440){assert.ok(full.sortWidth<=400&&full.filterWidth<1000,"oversized desktop controls "+JSON.stringify(full));assert.ok(full.firstHeight<=120,"desktop row density "+JSON.stringify(full));}
+      if(process.env.CWL_UX_SCREENSHOTS)await page.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"members-full-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});
+     }
+    }
    }finally{await page.close()}
   }
+ }finally{await browser.close()}
+});
+
+test("linked-clan identical names with unique valid tags are distinguished without warnings; real identity gaps remain",{timeout:90000},async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  try{
+   await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:code});
+   const result=await page.evaluate(()=>{
+    window.__setMembers(4,true);
+    const root=document.getElementById("memberList");
+    const a=state.members[0],b=state.members[1];
+    a.playerTag="#2PYQ";b.playerTag="#2PYV";
+    renderMembers();
+    const local=root.querySelectorAll(".dup-warning").length;
+    window.CWLCloud={active:true,hasApiClan:()=>true};
+    renderMembers();
+    const resolved=root.querySelectorAll(".dup-warning").length;
+    const tags=[...root.querySelectorAll(".member-identity-tag")].map(e=>e.textContent);
+    b.playerTag="";renderMembers();
+    const missing=[...root.querySelectorAll(".member:has(.dup-warning)")].map(e=>e.dataset.id);
+    b.playerTag="#2PYQ";renderMembers();
+    const conflict=root.querySelectorAll(".dup-warning").length;
+    b.playerTag="#2PYV";renderMembers();
+    const recovered=root.querySelectorAll(".dup-warning").length;
+    return {local,resolved,tags,missing,conflict,recovered};
+   });
+   assert.deepEqual(result,{local:2,resolved:0,tags:["#2PYQ","#2PYV"],missing:["id1"],conflict:2,recovered:0});
+  }finally{await page.close()}
  }finally{await browser.close()}
 });

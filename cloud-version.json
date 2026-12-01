@@ -1,5 +1,5 @@
 {
-  "version": "v1.41.0",
-  "released": "2026-11-28",
-  "summary": "Kompaktes Zahnrad und neu gruppiertes Mehr-Menü. Mitgliederabgleich direkt im Mitgliederbereich, Freigaben und Vorschläge im Änderungsverlauf, Sicherungen zentral unter Backup & Import und verbesserte Rücknavigation."
+  "version": "v1.44.3",
+  "released": "2026-12-01",
+  "summary": "Mitglieder: Formwerte zeigen die tatsächliche Rathaus-Basis nur bei einem RH-Wechsel. Aufgeklappt sind die gleichwertigen Angriffe je RH sichtbar."
 }

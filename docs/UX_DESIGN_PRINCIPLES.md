@@ -13,6 +13,19 @@ Für alle nutzerseitigen Texte zusätzlich [Textstandard und laufendes Audit #22
 - **Besitzer einer API-verknüpften Cloud** sollen keine manuell zu startende CWL sehen: offizielle Saisonkennung statt Datumsannahmen, Archiv mit belegten unvollständigen Ergebnissen vor sicherem neuen Zyklus. Ohne berechtigten Owner darf die App einen Cloud-Zyklus nicht vorgeben; Offline bleibt bewusst manuell.
 - **Textprüfung bei jedem Feature:** Sichtbare Hauptüberschriften und Aktionen brauchen Alltagssprache, nicht Codewörter, Privatszenarien, API-Datenqualitäts- oder Release-Begriffe. Erklärung der Berechnung gehört hinter Hilfe/Info. Niemals offiziell nicht verfügbare Clash-Metriken wie `Most Heroic Attack` als echten API-Wert ausgeben.
 
+## Verbindliche Designreferenz seit 02.12.2026: Mitglieder v1.44.3
+
+Der Nutzer hat den aktuellen Mitglieder-Tab ausdrücklich als solide Designbasis für weitere App-Bereiche bestätigt. Nicht erneut grundsätzlich umbauen. Diese Referenz ergänzt die folgenden Regeln und hat Vorrang vor früheren, rein kosmetischen Entwürfen.
+
+- **Anwendungsfall zuerst:** Mitglieder, Einsätze, Teilnehmerlisten, Archivlisten und vergleichende Statistiken verwenden ausgerichtete, kompakte Zeilen. Kriegstag-Workflows erhalten phasengerechte direkte Ansichten; Einstellungen und Konfigurationen zusammenhängende Feldgruppen, Diagramme dort, wo sie Erkenntnis liefern. Nicht jede Seite zwanghaft in eine Mitgliederliste verwandeln.
+- **Eine primäre Aufgabe je Ansicht:** kompakte Aktionen/Filter, klare aktive Ansicht, kein verschachteltes Fenster-in-Fenster, keine inneren Scrollflächen. Sekundäre Informationen erst beim Öffnen einer einzelnen Detailebene; echte separate Aufgaben über Tabs oder Unteransichten.
+- **Vergleichbarkeit:** gemeinsame Spalten, ein primärer Wert, eindeutige Einheit, Name vollständig lesbar. Keine redundanten Badges oder standardmäßig aufgeblähten Erklärungen. Ausnahmehinweise (z. B. Basis: RH18 + 19) nur wenn tatsächlich relevant; neutral bei reinen Datenhinweisen.
+- **Responsive:** Desktop/Ultrawide sinnvoll für parallele Information verwenden, Eingabefelder und lange Texte begrenzen. Mobil kompakte vollständige Zeilen, mindestens 44px für wichtige Aktionen, keine horizontalen Überläufe oder abgeschnittenen Namen.
+- **Wiederverwendung statt Sonderdesign:** bestehende Typografie, Theme-Tokens, Button-/Filter-/Tab-/Disclosure-Muster verwenden. Grün/Orange/Rot ausschließlich semantisch, kein neuer flächiger Kartenstil.
+- **Abnahme:** repräsentative echte Browser-Screenshots bei 320/390/430/1366/3440 CSS-px, Dark/Light, realistische Inhalte, Scroll-/Fokus-Erhalt und Touch/Tastatur. Bei Listen mit vergleichbarer Informationsdichte gelten die Mitglieder-Referenztests als Mindeststandard; abweichende Anwendungsfälle mit eigenem begründetem Layout-Gate. Keine Verschlechterung der bereits bestätigten Mitgliederansicht.
+
+Referenz: [Neuentwurf der Mitglieder/Kaderplanung](ROSTER_WORKSPACE_REDESIGN.md), [responsive Abnahme](MEMBERS_RESPONSIVE_WORKSPACE.md), PR #370/#371/#372/#373. Das Nutzerfeedback ist eine Designfreigabe der aktuellen Mitgliederansicht, keine pauschale Abnahme aller App-Bereiche.
+
 ## 1. Informationsarchitektur & Navigation
 
 - Täglich relevante Aktionen und aktuelle CWL-Informationen gehören in den zugehörigen Haupt-Workflow. Seltene Verwaltung, historische Daten, Import/Export und Kontoeinstellungen gehören unter „Mehr“.

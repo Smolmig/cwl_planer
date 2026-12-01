@@ -70,3 +70,18 @@ test("unknown medals never become zero-star verdict and target preview uses only
  assert.ok(p.players.every(r=>r.medalStatus==="unknown"));assert.equal(p.targetPreviews[0].reason,"refresh_actual_preparation_roster");
  const viewer=previewDailyStrategy({...s,role:"viewer"});assert.equal(viewer.action,"read_only");assert.equal(viewer.canApply,false);
 });
+
+test("partial future schedule does not hide verified star progress; live attacks counted separately and once",async()=>{
+ const {previewDailyStrategy}=await mod,s=data();
+ s.group.ownMedals.progressComplete=true;
+ s.group.wars[1].state="inWar";
+ const m=s.members[0];s.group.ownMedals.stars.find(x=>x.playerTag===m.playerTag).stars=3;
+ const live={day:2,warTag:s.group.wars[1].warTag,observedAt:now,attackers:[{tag:m.playerTag}]};
+ s.group.liveTargets=[live,live,{...live,observedAt:now-1}];
+ const p=previewDailyStrategy(s),row=p.players.find(x=>x.id===m.id);
+ assert.ok(p.ok);assert.equal(p.medalCoverageComplete,true);assert.equal(row.observedStarsLowerBound,3);
+ assert.equal(row.openLiveAttacks,1);assert.equal(row.theoreticalAdditionalStars,3*(1+row.confirmedPreparationAppearances));
+ assert.equal(row.medalStatus,"open");
+ s.group.ownMedals.progressComplete=false;
+ assert.equal(previewDailyStrategy(s).medalCoverageComplete,false);
+});

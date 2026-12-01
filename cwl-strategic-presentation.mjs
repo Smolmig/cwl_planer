@@ -28,7 +28,8 @@ export function presentRosterRows({scenario,members,filter="all"}={}){
    proposed===null?"Nicht im Entwurf":proposed===0?"Einsatzmöglichkeit prüfen":m.fixed?"Fix-Vorgabe":
    e.n<4?"Form noch offen":x.recommendation==="strong_candidate"?"Viele Einsätze empfohlen":
    x.recommendation==="limited_opportunity_review"?"Wenige Einsätze – prüfen":"Geeignet für den Entwurf";
-  return {id:x.id,name:label(m),townHall:m.townHall,n:e.n,standard,proposed,changed,review,reason,suitability};
+  const r=e.reliability,valid=int(r?.performed,0,10000)&&int(r?.missed,0,10000)&&r.verifiedSlots===r.performed+r.missed;
+  return {id:x.id,name:label(m),townHall:m.townHall,n:e.n,previousRhN:int(e.previousRhN,0,e.n)?e.previousRhN:0,missedKnown:valid?r.missed:null,standard,proposed,changed,review,reason,suitability};
  }).sort((a,b)=>Number(b.review)-Number(a.review)||Number(b.changed)-Number(a.changed)||(b.proposed??-1)-(a.proposed??-1)||a.id.localeCompare(b.id));
  return {rows,shown:rows.filter(x=>filter==="all"||filter==="changes"&&x.changed||filter==="review"&&x.review)};
 }
@@ -64,7 +65,7 @@ export function presentDailyStrategy({preview,standings,group,members,role,asOf,
   const m=map.get(x.id);if(!m||!int(x.observedStarsLowerBound,0,21)||!int(x.confirmedPreparationAppearances,0,7))throw Error("invalid_medal_row");
   const lower=x.observedStarsLowerBound;
   const stars=x.medalStatus==="unknown"?(lower>0?"Mind. "+lower+" ★":"Unbekannt"):x.medalStatus==="achieved"?lower+" ★ · erreicht":lower+" / 8 ★";
-  return {id:x.id,name:label(m),stars,detail:x.confirmedPreparationAppearances+" bestätigte Vorbereitungseinsätze"};
+  return {id:x.id,name:label(m),stars,detail:x.confirmedPreparationAppearances+" bestätigte Vorbereitungseinsätze"+(int(x.openLiveAttacks,1,7)?" · "+x.openLiveAttacks+" offene Live-AG":"")};
  });
  return {tableStatus,dataStatus,recommendation,medals,canApply:false};
 }

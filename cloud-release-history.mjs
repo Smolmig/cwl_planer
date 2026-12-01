@@ -4,6 +4,50 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.44.3",
+      "releaseType": "patch",
+      "date": "2026-12-01",
+      "title": "Rathaus-Basis der Formwerte",
+      "description": "Mitglieder: Formwerte zeigen die tatsächliche Rathaus-Basis nur bei einem RH-Wechsel. Aufgeklappt sind die gleichwertigen Angriffe je RH sichtbar. Ein Rathauswechsel allein führt nicht mehr zu einem vorläufigen Wert."
+  },
+  {
+      "version": "v1.44.2",
+      "releaseType": "patch",
+      "date": "2026-12-01",
+      "title": "Strategische CWL-Planung korrigiert",
+      "description": "Zuverlässigkeit, 8-Sterne-Ziele, historische Angriffe und alle drei Planungsmodi korrigiert. Einheitlicher Gesamtplan und transparenter Datenumfang."
+  },
+  {
+      "version": "v1.44.1",
+      "releaseType": "patch",
+      "date": "2026-12-01",
+      "title": "Formwerte nach Rathaus-Upgrades",
+      "description": "Letzte abgeschlossene CWL statt älterer Ersatzdaten; gleichwertige Angriffe innerhalb des gewählten Zeitraums bleiben nach RH-Upgrades gültig. Mobile Sortierauswahl und Navigation bereinigt."
+  },
+  {
+      "version": "v1.44.0",
+      "releaseType": "minor",
+      "date": "2026-12-01",
+      "title": "CWL-Kriegstage als direkte Arbeitsbereiche",
+      "description": "Vorbereitung, laufende und beendete Kriege mit phasengerechten Ansichten. Offene Angriffe, Aufstellungsabgleich und Gegner direkt erreichbar; aktuelle Tage auch mobil per Schnellwahl."
+  },
+  {
+      "version": "v1.43.0",
+      "releaseType": "minor",
+      "date": "2026-11-30",
+      "title": "Mitglieder und Kaderplanung neu aufgebaut",
+      "description": "Mitglieder als kompakte Vergleichsliste statt Karten. Kaderplanung mit getrennten Schritten für Konfiguration, Teilnahme und Ergebnis; direkter Rückweg und Tagesregeln ohne weiteres Aufklappen."
+  },
+
+  {
+      "version": "v1.42.0",
+      "releaseType": "minor",
+      "date": "2026-11-30",
+      "title": "Mitglieder und CWL auf Handy und Ultrawide",
+      "description": "Mitglieder und Kaderplanung getrennt, kompaktere Spielerkarten, bessere Flächennutzung bis Ultrawide und größere Touchflächen für Kriegstage. Einheitliche Statusfarben und vollständige Spielernamen."
+  },
+
+  {
       "version": "v1.41.0",
       "releaseType": "minor",
       "date": "2026-11-28",

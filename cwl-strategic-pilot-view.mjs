@@ -4,18 +4,20 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  const root=el("details");root.id="planStrategicPilot";root.hidden=true;root.className="strategic-pilot";root.style.cssText="border-block:1px solid var(--line);margin:10px 0;padding:0 4px;min-width:0;overflow-wrap:anywhere";
  const summary=el("summary","Intelligenter Planer · Beta");summary.style.cssText="min-height:44px;padding:10px 0;font-weight:750";
  const inner=el("div"),subtitle=el("p"),label=el("label","Leistungsmodus"),mode=el("select"),modeNote=el("small");modeNote.className="statusline";subtitle.className="statusline";mode.id="strategicPilotMode";label.htmlFor=mode.id;
+ const autoStatus=el("p");autoStatus.className="strategic-auto-status";autoStatus.setAttribute("role","status");
  const autoButton=el("button");autoButton.type="button";autoButton.className="btn";autoButton.style.cssText="min-height:44px";autoButton.id="strategicAutoToggle";
- const controls=el("div");controls.style.cssText="max-width:480px;min-width:0;display:grid;gap:6px";
+ const controls=el("div");controls.className="strategic-roster-controls";controls.style.cssText="max-width:480px;min-width:0;display:grid;gap:6px";
  const draftFields=el("div"),format=el("select"),days=el("select"),formatLabel=el("label","CWL-Format"),daysLabel=el("label","Angenommene Kriegstage");
  format.id="strategicDraftFormat";days.id="strategicDraftDays";formatLabel.htmlFor=format.id;daysLabel.htmlFor=days.id;
  for(const n of [15,30]){const o=el("option",n+" gegen "+n);o.value=String(n);format.append(o)}
  for(const n of [5,7]){const o=el("option",n+" Tage");o.value=String(n);days.append(o)}
  const participation=el("details"),ps=el("summary","Teilnahme erfassen (optional)"),counts=el("p"),search=el("input"),answersHost=el("div");
  ps.style.cssText="min-height:44px;padding:10px 0;font-weight:650";
- search.type="search";search.placeholder="Spieler suchen";search.setAttribute("aria-label","Teilnehmer suchen");search.style.cssText="appearance:none;-webkit-appearance:none;width:100%;min-height:44px;max-width:100%;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px";
+ search.type="search";search.name="cwl_participation_filter_query";search.autocomplete="off";search.setAttribute("data-1p-ignore","");search.setAttribute("data-lpignore","true");search.placeholder="Spieler suchen";search.setAttribute("aria-label","Teilnehmer suchen");search.style.cssText="appearance:none;-webkit-appearance:none;width:100%;min-height:44px;max-width:100%;color:var(--text);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px";
  counts.setAttribute("role","status");
  participation.append(ps,el("p","Übertrage bekannte Antworten aus eurer Abstimmung. Nicht beantwortete Spieler bleiben offen. Nur für diesen Entwurf."),counts,search,answersHost);
- draftFields.style.cssText="display:grid;gap:6px";draftFields.append(formatLabel,format,daysLabel,days,participation);
+ draftFields.className="strategic-roster-fields";answersHost.className="strategic-participation-answers";draftFields.style.cssText="display:grid;gap:6px";const field=(label,control)=>{const group=el("div");group.className="strategic-field";group.append(label,control);return group};
+ draftFields.append(field(formatLabel,format),field(daysLabel,days),participation);
  for(const [v,t] of [["balanced","Ausgewogen"],["performance","Leistung"],["development","Förderung"]]){const o=el("option",t);o.value=v;mode.append(o)}
  mode.style.cssText="appearance:none;-webkit-appearance:none;display:block;min-height:44px;width:100%;color:var(--text);background-color:var(--card);background-image:linear-gradient(45deg,transparent 50%,var(--muted) 50%),linear-gradient(135deg,var(--muted) 50%,transparent 50%);background-position:calc(100% - 17px) 50%,calc(100% - 12px) 50%;background-size:5px 5px;background-repeat:no-repeat;border:1px solid var(--line);border-radius:10px;padding:8px 28px 8px 10px";
  format.style.cssText=mode.style.cssText;days.style.cssText=mode.style.cssText;
@@ -24,11 +26,85 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  status.id="strategicPilotStatus";results.id="strategicPilotResults";details.id="strategicPilotDetails";button.id="strategicPilotCalculate";
  button.setAttribute("aria-describedby",status.id);
  status.setAttribute("role","status");status.className="statusline";ds.style.cssText="min-height:44px;padding:10px 0";
- details.append(ds,rows);controls.append(label,mode,modeNote,autoButton,draftFields,button);inner.append(subtitle,controls,status,results,details);root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
- let scope=null,token=null,sequence=0,busy=false,stored=null,expiryTimer=null,candidates=[],candidateSignature="",answers=new Map();
+ details.append(ds,rows);
+ const heading=el("h3","Intelligenten Planer konfigurieren");heading.hidden=true;
+ controls.append(heading,autoStatus,autoButton,field(label,mode),modeNote,draftFields,button);
+ const resultPane=el("div");resultPane.className="strategic-roster-result-pane";resultPane.append(status,results,details);
+ subtitle.classList.add("strategic-roster-intro");
+ const stepbar=el("div");stepbar.className="strategic-roster-stepbar";stepbar.hidden=true;stepbar.setAttribute("role","group");stepbar.setAttribute("aria-label","Kaderplanung Schritte");
+ const stepButtons=new Map();
+ const back=el("button","←");back.type="button";back.setAttribute("data-roster-back","");back.setAttribute("aria-label","Zur Mitgliederliste");back.title="Zur Mitgliederliste";stepbar.append(back);
+ for(const [key,text] of [["config","1 · Konfiguration"],["participation","2 · Teilnahme"],["result","3 · Ergebnis"]]){const b=el("button",text);b.type="button";b.dataset.rosterStep=key;b.setAttribute("aria-pressed",String(key==="config"));stepbar.append(b);stepButtons.set(key,b)}
+ const participationPane=el("section");participationPane.className="strategic-roster-participation-pane";participationPane.hidden=true;participationPane.append(el("h3","Teilnahme erfassen"));
+ const countPreview=el("p");countPreview.className="strategic-participation-count";countPreview.hidden=true;controls.insertBefore(countPreview,button);
+ const sharedLink=el("button","Mitgliedervorgaben bearbeiten");sharedLink.id="strategicSharedMembers";sharedLink.type="button";sharedLink.className="btn small";sharedLink.hidden=true;controls.insertBefore(sharedLink,button);
+ const feedback=el("p");feedback.className="strategic-config-feedback";feedback.hidden=true;controls.append(feedback);
+ inner.append(subtitle,stepbar,controls,participationPane,resultPane);
+ root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
+ let scope=null,token=null,sequence=0,busy=false,stored=null,expiryTimer=null,candidates=[],candidateSignature="",answers=new Map(),rosterStep="config";
+ function isRosterWorkspace(){return root.dataset.workspace==="roster"}
+ function syncRosterStep(){
+  const active=isRosterWorkspace();
+  stepbar.hidden=!active;countPreview.hidden=!active;feedback.hidden=!active;
+  const shared=getContext()?.sharedParticipation===true;
+  back.hidden=shared;
+  stepButtons.get("participation").hidden=shared;
+  stepButtons.get("config").textContent=shared?"Konfiguration":"1 · Konfiguration";stepButtons.get("result").textContent=shared?"Ergebnis":"3 · Ergebnis";
+  sharedLink.hidden=!(active&&shared);
+  if(shared&&rosterStep==="participation")rosterStep="config";
+  if(active){
+   if(participation.parentElement!==participationPane)participationPane.append(participation);
+   participation.open=true;details.open=true;
+   inner.dataset.step=rosterStep;
+   controls.hidden=rosterStep==="participation";
+   participationPane.hidden=rosterStep!=="participation";
+   resultPane.hidden=rosterStep==="participation";
+   stepButtons.get("result").disabled=!stored;
+   for(const [key,b] of stepButtons)b.setAttribute("aria-pressed",String(key===rosterStep));
+   countPreview.textContent=shared?candidates.length+" dabei · "+candidates.filter(m=>m.fixed).length+" Fixspieler · aus Mitgliederliste":counts.textContent;
+   feedback.textContent=status.textContent;
+  }else{
+   if(participation.parentElement!==draftFields){draftFields.append(participation);participation.open=false;details.open=false}
+   delete inner.dataset.step;controls.hidden=false;participationPane.hidden=true;resultPane.hidden=false;
+  }
+ }
+ function selectRosterStep(step,focus=false){
+  if(!isRosterWorkspace()||step==="result"&&!stored||step==="participation"&&getContext()?.sharedParticipation===true)return;
+  rosterStep=step;syncRosterStep();
+  if(focus&&root.open){stepButtons.get(step)?.focus({preventScroll:true});stepbar.scrollIntoView({block:"start",behavior:"auto"})}
+ }
+ for(const [step,b] of stepButtons)b.addEventListener("click",()=>selectRosterStep(step,true));
+ // Native disclosure acts as a separate roster workspace. No additional
+ // persistence or solver state; a context switch returns to the member list.
+ function syncMemberWorkspace(){
+  const panel=doc.getElementById("membersOverviewPanel"),nav=doc.getElementById("membersWorkspaceNav");
+  const listTab=doc.getElementById("membersOverviewTab"),rosterTab=doc.getElementById("membersRosterTab");
+  const inMembers=root.closest(".view")?.id==="view-members"&&!root.hidden&&getContext()?.phase==="roster";
+  const rosterOpen=Boolean(inMembers&&root.open);
+  if(panel)panel.hidden=rosterOpen;
+  if(nav)nav.hidden=!inMembers;
+  if(listTab)listTab.setAttribute("aria-pressed",String(!rosterOpen));
+  if(rosterTab)rosterTab.setAttribute("aria-pressed",String(rosterOpen));
+  root.dataset.workspace=inMembers&&nav?"roster":"daily";
+  inner.classList.toggle("strategic-roster-workspace",Boolean(inMembers&&nav));
+  heading.hidden=!(inMembers&&nav);
+  syncRosterStep();
+  if(inMembers)summary.setAttribute("aria-controls","membersOverviewPanel");
+  else summary.removeAttribute("aria-controls");
+ }
+ root.addEventListener("toggle",syncMemberWorkspace);
+ const setWorkspace=open=>{if(root.hidden||root.closest(".view")?.id!=="view-members"||getContext()?.phase!=="roster")return;root.open=open;syncMemberWorkspace()};
+ doc.getElementById("membersOverviewTab")?.addEventListener("click",()=>setWorkspace(false));
+ doc.getElementById("membersRosterTab")?.addEventListener("click",()=>setWorkspace(true));
+ sharedLink.addEventListener("click",()=>{setWorkspace(false);doc.getElementById("membersOverviewTab")?.focus({preventScroll:true});doc.getElementById("membersOverviewTab")?.scrollIntoView?.({block:"start",behavior:"auto"})});
+ back.addEventListener("click",()=>{
+  setWorkspace(false);
+  const tab=doc.getElementById("membersOverviewTab");
+  tab?.focus({preventScroll:true});tab?.scrollIntoView?.({block:"start",behavior:"auto"});
+ });
  function summarize(){
   let yes=0,no=0;for(const a of answers.values()){if(a==="yes")yes++;else if(a==="no")no++}
-  counts.textContent=yes+" zugesagt · "+no+" abgesagt · "+(candidates.length-yes-no)+" offen";
+  counts.textContent=yes+" zugesagt · "+no+" abgesagt · "+(candidates.length-yes-no)+" offen";countPreview.textContent=counts.textContent;
  }
  function invalidateDraft(){
   sequence++;busy=false;clear("Entwurf geändert. Bitte neu berechnen.");sync();
@@ -58,28 +134,30 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  format.addEventListener("change",invalidateDraft);days.addEventListener("change",invalidateDraft);
 
  const clock=()=>Date.now();
- function clear(message=""){status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message}
+ function clear(message=""){status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message;if(isRosterWorkspace()&&rosterStep==="result")rosterStep="config";syncRosterStep()}
  function armExpiry(){
   if(!stored)return;
   expiryTimer=setTimeout(()=>{expiryTimer=null;sync()},Math.max(0,stored.expiresAt-clock()));
  }
  function sync(){
   const c=getContext(),next=c?.key??null,nextToken=c?.token??null;
-  if(next!==scope){sequence++;busy=false;scope=next;token=nextToken;root.open=false;details.open=false;mode.value="balanced";
+  if(next!==scope){sequence++;busy=false;scope=next;token=nextToken;root.open=false;details.open=false;mode.value="balanced";rosterStep="config";
    answers.clear();candidates=[];candidateSignature="";answersHost.replaceChildren();counts.textContent="";search.value="";participation.open=false;
    if(c){format.value=String(c.slots);days.value=String(c.days)}clear()}
   else if(nextToken!==token||!c?.ready&&(busy||stored)){sequence++;busy=false;token=nextToken;clear("Planstand geändert oder nicht verfügbar. Bitte neu berechnen.")}
   if(stored&&stored.expiresAt<=clock())clear("Die Vorschau ist nicht mehr aktuell. Bitte neu berechnen.");
-  root.hidden=!c;if(!c)return;
+  root.hidden=!c;syncMemberWorkspace();if(!c)return;
   summary.textContent=c.phase==="roster"?"CWL-Kaderempfehlungen · Beta":"Intelligenter Planer · Beta";
   draftFields.hidden=c.phase!=="roster";draftFields.style.display=c.phase==="roster"?"grid":"none";setCandidates(c.phase==="roster"?c.candidates:[]);
   format.disabled=days.disabled=search.disabled=!c.ready||busy;
   for(const select of answersHost.querySelectorAll("select"))select.disabled=!c.ready||busy;
-  subtitle.textContent=c.phase==="roster"?"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt.":"Aktuelle CWL · nur bestätigte Vorbereitungstage.";
+  subtitle.textContent=c.phase==="roster"?(c.sharedParticipation?"Kaderempfehlung aus euren gemeinsamen Mitgliedervorgaben. Anmeldung in Clash noch nicht bestätigt.":"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt."):"Aktuelle CWL · nur bestätigte Vorbereitungstage.";
   if(c.sharedMode){mode.value=c.sharedMode;modeNote.textContent=c.modeDraft?"Dein Vorschlag · noch nicht gemeinsam gespeichert.":c.canSetMode?"Gemeinsame Clan-Einstellung · gilt bis zur nächsten Änderung.":"Gemeinsamer Modus · aktuell nicht bearbeitbar."}else modeNote.textContent="";
-  autoButton.hidden=!c.sharedMode;autoButton.textContent=c.automatic?"Automatische Planung deaktivieren":"Automatische Planung aktivieren";autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
+  autoStatus.hidden=!c.sharedMode;autoStatus.dataset.active=String(c.automatic===true);autoStatus.textContent=c.modeDraft?"Änderung vorgeschlagen · noch nicht gemeinsam freigegeben":c.automatic?"Automatische Planung aktiv · beeinflusst künftige Aufstellungen nach Freigabe und Datenprüfung.":"Automatische Planung aus · Standardplan; strategische Vorschau optional.";
+  autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
+  syncRosterStep();
  }
  function line(parent,a,b){const div=el("div");div.style.cssText="display:flex;gap:8px;justify-content:space-between;flex-wrap:wrap;padding:8px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere";div.append(el("span",a),el("strong",b));parent.append(div)}
  function notice(parent,kind,title,message){
@@ -97,31 +175,51 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   for(const [v,t] of [["all","Alle Spieler"],["changes","Nur Änderungen"],["review","Prüfbedarf"]]){const o=el("option",t);o.value=v;filter.append(o)}
   for(const sc of s.scenarios){const o=el("option",sc.size+" Spieler"+(sc.excluded.length?" · prüfen":" · alle"));o.value=String(sc.size);choice.append(o)}
   choice.style.maxWidth="480px";filter.style.maxWidth="480px";
-  results.append(el("h3","Kadervergleich"),el("p",formatText),choice,overview,el("p","Die Empfehlungen sind keine Teilnahmeentscheidung. Setze Dabei, Fix und Tagesregeln weiterhin in der Mitgliederliste."));
-  if(s.participation?.no)results.append(el("p",s.participation.no===1?"Eine Absage wurde nur für diesen Entwurf berücksichtigt.":s.participation.no+" Absagen wurden nur für diesen Entwurf berücksichtigt."));
-  if(s.oldSeason)results.append(el("p","Der bisherige CWL-Plan bleibt unverändert. Tagesregeln und Einsatzziele der alten Saison gelten nicht für diesen Entwurf. Fix-Spieler und allgemeine Einstellungen bleiben berücksichtigt."));
+  const resultHeading=el("h3","Kadervergleich"),formatHint=el("p",formatText);
+  formatHint.className="strategic-format-hint";
+  overview.className="strategic-roster-metrics";
+  const resultNotes=el("div");resultNotes.className="strategic-roster-notes";
+  resultNotes.append(el("p",getContext()?.sharedParticipation?"Dabei, Fix und Tagesregeln stammen aus der gemeinsamen Mitgliederliste. Eine Kaderempfehlung meldet niemanden in Clash an.":"Die Empfehlungen sind keine Teilnahmeentscheidung. Setze Dabei, Fix und Tagesregeln weiterhin in der Mitgliederliste."));
+  if(s.participation?.no)resultNotes.append(el("p",s.participation.no===1?"Eine Absage wurde nur für diesen Entwurf berücksichtigt.":s.participation.no+" Absagen wurden nur für diesen Entwurf berücksichtigt."));
+  if(s.oldSeason)resultNotes.append(el("p","Der bisherige CWL-Plan bleibt unverändert. Tagesregeln und Einsatzziele der alten Saison gelten nicht für diesen Entwurf. Fix-Spieler und allgemeine Einstellungen bleiben berücksichtigt."));
+  results.append(resultHeading,formatHint,choice,overview);
+  // Keep the decision caveats; put the full explanation after the table in the
+  // flat members workflow, not between the user and the results.
+  if(!isRosterWorkspace())results.append(resultNotes);
   function selected(){
    const sc=s.scenarios.find(x=>String(x.size)===choice.value)||s.scenarios[0],m=sc.metrics;
    overview.replaceChildren();rows.replaceChildren();rows.append(filter);
-   line(overview,"Geplante Einsätze pro Spieler",m.minAppearances+"–"+m.maxAppearances);
-   line(overview,"Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
-   line(overview,"Bestätigte Ersatzspieler je Tag (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
-   if(m.minimumConfirmedReserve<0)line(overview,"Noch benötigte Zusagen (am knappsten Tag)",String(-m.minimumConfirmedReserve));
-   if(m.conditional)overview.append(el("p",m.conditional+" Spieler mit offener Teilnahme."));
-   if(sc.excluded.length)overview.append(el("p","Einzeln prüfen: "+sc.excluded.join(", ")+". Keine automatische Ausladung."));
-   const table=el("table");table.setAttribute("aria-label","Geplante Einsätze vergleichen");table.style.cssText="width:100%;table-layout:fixed;border-collapse:collapse;font-size:inherit";
-   const cols=el("colgroup");for(const w of ["48%","26%","26%"]){const col=el("col");col.style.width=w;cols.append(col)}table.append(cols);
+   const metric=(label,value)=>{const box=el("div");box.className="strategic-roster-metric";box.append(el("small",label),el("strong",value));overview.append(box)};
+   if(isRosterWorkspace()){
+    metric("Einsätze je Spieler",m.minAppearances+"–"+m.maxAppearances);
+    metric("Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
+    if(getContext()?.sharedParticipation){metric("Geplante Reserve",String(Math.max(0,sc.size-s.format.slots)));metric("Clash-Anmeldung","Offen");}else{
+    metric("Bestätigte Reserve (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
+    metric(m.minimumConfirmedReserve<0?"Zusagen fehlen (mind.)":"Teilnahme offen",String(m.minimumConfirmedReserve<0?-m.minimumConfirmedReserve:m.conditional||0));
+    if(m.conditional&&m.minimumConfirmedReserve<0){const hint=el("small",m.conditional+" Spieler mit offener Teilnahme.");hint.className="strategic-roster-conditional";overview.append(hint)}
+    }
+   }else{
+    line(overview,"Geplante Einsätze pro Spieler",m.minAppearances+"–"+m.maxAppearances);
+    line(overview,"Spieler mit 3+ Einsätzen",String(m.theoreticalMedalOpportunities));
+    line(overview,"Bestätigte Ersatzspieler je Tag (mind.)",String(Math.max(0,m.minimumConfirmedReserve)));
+    if(m.minimumConfirmedReserve<0)line(overview,"Noch benötigte Zusagen (am knappsten Tag)",String(-m.minimumConfirmedReserve));
+    if(m.conditional)overview.append(el("p",m.conditional+" Spieler mit offener Teilnahme."));
+   }
+   if(sc.excluded.length){const hint=el("p","Einzeln prüfen: "+sc.excluded.join(", ")+". Keine automatische Ausladung.");hint.className="strategic-roster-conditional";overview.append(hint)}
+   const table=el("table");table.className="strategic-roster-comparison";table.setAttribute("aria-label","Geplante Einsätze vergleichen");table.style.cssText="width:100%;table-layout:fixed;border-collapse:collapse;font-size:inherit";
+   const cols=el("colgroup");for(const w of ["58%","21%","21%"]){const col=el("col");col.style.width=w;cols.append(col)}table.append(cols);
    const head=el("thead"),hr=el("tr");for(const v of ["Spieler","Standard","Vorschau"]){const th=el("th",v);th.scope="col";th.style.cssText="text-align:left;overflow-wrap:normal;hyphens:auto;padding:6px 2px;font-size:.78rem";hr.append(th)}head.append(hr);table.append(head);
    const body=el("tbody");
    const shown=sc.rows.filter(x=>filter.value==="all"||filter.value==="changes"&&x.changed||filter.value==="review"&&x.review);
-   for(const x of shown){const tr=el("tr"),th=el("th",x.name);th.scope="row";th.style.cssText="text-align:left;overflow-wrap:anywhere;padding:8px 2px;font-weight:600;border-bottom:1px solid var(--line)";
-    const small=el("small","RH"+x.townHall+" · "+(x.n?x.n+" passende Angriffe":"Keine passenden Angriffe")+(x.reason?" · "+x.reason:""));small.style.cssText="display:block;color:var(--muted);font-weight:400";th.append(small);
+   for(const x of shown){const tr=el("tr"),th=el("th");tr.dataset.change=String(Boolean(x.changed));th.scope="row";th.style.cssText="text-align:left;overflow-wrap:anywhere;padding:8px 2px;font-weight:600;border-bottom:1px solid var(--line)";
+    const small=el("small","RH"+x.townHall+" · "+(x.n?x.n+" gleich-RH-Angriffe":"Keine passenden Angriffe")+(x.previousRhN?" · "+x.previousRhN+" vor RH-Upgrade":"")+(x.missedKnown>0?" · "+x.missedKnown+" nachgewiesen verpasste AG":"")+(x.reason?" · "+x.reason:""));small.style.cssText="display:block;color:var(--muted);font-weight:400";th.append(small);
     if(x.suitability){const hint=el("small",x.suitability);hint.style.cssText="display:block;font-weight:600;margin-top:3px";th.append(hint)}
-    if(typeof showMember==="function"){const jump=el("button","Spieler anzeigen");jump.type="button";jump.className="btn small";jump.style.cssText="display:block;max-width:100%;white-space:normal;min-height:44px;margin-top:5px";jump.setAttribute("aria-label",x.name+" in Mitgliederliste anzeigen");jump.addEventListener("click",()=>{const c=getContext();if(stored===s&&c?.key===scope&&c?.token===token&&s.expiresAt>clock())showMember(x.id,c)});th.append(jump)}
+    if(typeof showMember==="function"){const jump=el("button",x.name);jump.type="button";jump.className="btn small strategic-roster-jump";jump.style.cssText="display:inline-flex;max-width:100%;white-space:normal;min-height:44px;margin-top:2px";jump.setAttribute("aria-label",x.name+" in Mitgliederliste anzeigen");jump.addEventListener("click",()=>{const c=getContext();if(stored===s&&c?.key===scope&&c?.token===token&&s.expiresAt>clock()){root.open=false;syncMemberWorkspace();showMember(x.id,c)}});th.prepend(jump)}else th.prepend(el("span",x.name));
     tr.append(th);
     for(const n of [x.standard,x.proposed]){const td=el("td",String(n??"–"));td.style.cssText="padding:8px 2px;border-bottom:1px solid var(--line);text-align:center;font-variant-numeric:tabular-nums";tr.append(td)}body.append(tr)}
    if(!shown.length){const tr=el("tr"),td=el("td","Keine Spieler für diese Auswahl.");td.colSpan=3;tr.append(td);body.append(tr)}
    table.append(body);rows.append(table);
+   if(isRosterWorkspace())rows.append(resultNotes);
   }
   choice.addEventListener("change",selected);filter.addEventListener("change",()=>{selected();filter.focus({preventScroll:true})});selected();
  }
@@ -152,9 +250,11 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
     });results.append(apply,el("p","Die Aufstellung wird in den normalen Plan übernommen. Änderungen im Spiel erfolgen weiterhin manuell."));
    }
   }
-  if(v.recommendation){results.append(el("strong","Moduswechsel prüfen"),el("p",v.recommendation.reason));for(const c of v.recommendation.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));results.append(el("p",v.recommendation.medals))}
+  if(v.recommendation){results.append(el("strong","Moduswechsel prüfen"),el("p",v.recommendation.reason),el("small","Separater Vergleich für bestätigte Vorbereitungstage – keine Änderung des Gesamtplans."));for(const c of v.recommendation.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));results.append(el("p",v.recommendation.medals))}
+  if(!s.rest?.ok){
   if(!s.changes.length){if(s.editableDays.length)notice(results,"positive","Keine Wechsel empfohlen","Für die geprüften Tage ist im gewählten Modus keine Änderung vorgeschlagen.");else results.append(el("p","Kein bestätigter, bearbeitbarer Vorbereitungstag."))}
   for(const c of s.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));
+  }
   rows.append(el("h4","8-Sterne-Ziele"));for(const m of v.medals)line(rows,m.name+" · "+m.detail,m.stars);
   rows.append(el("h4","Angriffsziele"));for(const t of s.targets){line(rows,"Tag "+t.day,t.ok?t.swaps.length+" Zieltausch-Vorschläge":"Keine Zielvorschau");for(const sw of t.swaps)line(rows,"Angreifer "+sw.from+" → Ziel "+sw.to,sw.n+" passende Angriffe")}
  }
@@ -162,13 +262,13 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   sync();const c=getContext();if(!c?.ready||busy||root.hidden)return;
   const ticket=++sequence,expectedMode=mode.value;busy=true;clear("Vorschau wird berechnet …");button.disabled=true;mode.disabled=true;root.setAttribute("aria-busy","true");
   try{
-   const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
+   const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:c.sharedParticipation?[]:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
    sync();
    const result=await load(expectedMode,c,draft),latest=getContext();
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
    if(!result||result.canApply!==false||result.mode!==expectedMode||result.kind!==c.phase||!Number.isFinite(result.expiresAt)||result.expiresAt<=clock())throw Error("invalid_result");
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
-   if(result.kind==="roster")renderRoster(result);else renderDaily(result);
+   if(result.kind==="roster"){renderRoster(result);if(isRosterWorkspace())selectRosterStep("result",root.open)}else renderDaily(result);
    armExpiry();
   }catch{if(ticket===sequence)clear("Vorschau nicht verfügbar. Bitte später erneut berechnen. Dein Plan bleibt unverändert.")}
   finally{if(ticket===sequence){busy=false;sync()}}
@@ -181,5 +281,5 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   try{await setMode(value,c,c.automatic===true)}
   catch{if(getContext()?.key===c.key){clear("Modus konnte nicht sicher gespeichert werden. Bitte Cloud-Stand prüfen.");status.classList.add("strategic-notice","is-warning")}}
   finally{if(ticket===sequence){busy=false;sync()}}
- });sync();return {sync,relocate(nextAnchor){if(nextAnchor&&root.previousElementSibling!==nextAnchor)nextAnchor.insertAdjacentElement("afterend",root)}};
+ });sync();return {sync,relocate(nextAnchor){if(nextAnchor&&root.previousElementSibling!==nextAnchor){nextAnchor.insertAdjacentElement("afterend",root);syncMemberWorkspace()}}};
 }

@@ -10,10 +10,21 @@ const modeRules=Object.freeze({
  balanced:Object.freeze({rotation:.12,medal:.32,development:.03}),
  development:Object.freeze({rotation:.19,medal:.42,development:.16})
 });
-export const EXPERIMENT_MODEL_VERSION="shadow-2";
+export const EXPERIMENT_MODEL_VERSION="shadow-4";
+// Bounded planning penalty, not a probability or a replacement for raw
+// attack form. Four neutral pseudo-slots damp isolated misses. No bonus
+// for a perfect but incomplete log; unknown data has no penalty.
+const reliabilityWeights=Object.freeze({performance:.9,balanced:.65,development:.4});
+export function strategicReliabilityPenalty(profile,mode){
+ const r=profile?.reliability,weight=Object.hasOwn(reliabilityWeights,mode)?reliabilityWeights[mode]:0;
+ if(!r||!Number.isSafeInteger(r.performed)||r.performed<0||
+  !Number.isSafeInteger(r.missed)||r.missed<0||
+  !Number.isSafeInteger(r.verifiedSlots)||r.verifiedSlots!==r.performed+r.missed)return 0;
+ return weight*r.missed/(r.verifiedSlots+4);
+}
 const cmp=(a,b)=>a<b?-1:a>b?1:0;
-function rosterOf(members){
- if(!Array.isArray(members)||members.length>50)throw Error("invalid_roster");
+function rosterOf(members,includeFormer=false){
+ if(!Array.isArray(members)||members.length>(includeFormer?500:50)||includeFormer&&members.filter(m=>!["former","kept"].includes(m?.cocSyncState)).length>50)throw Error("invalid_roster");
  const ids=new Set(),tags=new Set();
  return members.map(m=>{
   const id=m?.id,t=tag(m?.playerTag);
@@ -27,8 +38,8 @@ function rosterOf(members){
 // Unknown observation dates are deliberately excluded (avoid hindsight in backtests).
 export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}={}){
  if(!validTime(asOf)||!Array.isArray(facts)||!Array.isArray(obligations))throw Error("invalid_evidence");
- const roster=rosterOf(members),byTag=new Map(roster.map(m=>[m.playerTag,m]));
- const audit={outsideWindow:0,unavailableAtCutoff:0,invalid:0,duplicates:0,conflicting:0,olderTownHall:0};
+ const roster=rosterOf(members,true),byTag=new Map(roster.map(m=>[m.playerTag,m]));
+ const audit={outsideWindow:0,unavailableAtCutoff:0,invalid:0,duplicates:0,conflicting:0,olderTownHall:0,retainedOlderEqual:0};
  const unique=new Map(),conflicts=new Set();
  for(const f of facts){
   const p=byTag.get(tag(f?.playerTag));
@@ -50,7 +61,9 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
   }else unique.set(key,row);
  }
  const rows=[...unique.entries()].filter(([k])=>!conflicts.has(k)).map(([,v])=>v).filter(f=>{
-  if(f.attackerTh!==byTag.get(f.playerTag).townHall){audit.olderTownHall++;return false}
+  const current=byTag.get(f.playerTag).townHall;
+  if(f.attackerTh>current){audit.invalid++;return false}
+  if(f.attackerTh<current){audit.olderTownHall++;if(f.attackerTh!==f.defenderTh)return false;audit.retainedOlderEqual++}
   return true;
  });
  const contexts=new Map();
@@ -79,7 +92,7 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
   const cells=[];
   for(const [key,rs] of contexts){
    const [kind,attackerTh,defenderTh]=JSON.parse(key);
-   if(attackerTh!==m.townHall)continue;
+   if(attackerTh!==m.townHall&&attackerTh!==defenderTh)continue;
    const localRows=rs.filter(r=>r.playerTag===m.playerTag),local=summary(localRows);
    if(!local.n)continue;
    const peers=rs.filter(r=>r.playerTag!==m.playerTag),peer=summary(peers);
@@ -101,20 +114,23 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
     smoothedTripleShare:(local.triples+priorN*priorTriple)/(local.n+priorN)});
   }
   cells.sort((a,b)=>cmp(a.kind,b.kind)||a.defenderTh-b.defenderTh);
-  const equal=cells.filter(c=>c.defenderTh===m.townHall);
+  // General form compares equal TH at the attack, not today. Current
+  // matchup contexts below remain separate from earlier TH evidence.
+  const equal=cells.filter(c=>c.defenderTh===c.attackerTh);
+  const previousRhN=equal.filter(c=>c.attackerTh<m.townHall).reduce((s,c)=>s+c.n,0);
   const n=equal.reduce((s,c)=>s+c.n,0);
   const weight=equal.reduce((s,c)=>s+c.n*(c.kind==="cwl"?2:1),0);
   const score=weight?equal.reduce((s,c)=>s+c.smoothedStars*c.n*(c.kind==="cwl"?2:1),0)/weight:null;
   // Fixed observed context weights, independent conservative extrema.
   // No cross-context compensation for a high-stakes exclusion.
-  const sensitivity=weight?{wars:new Set(own.filter(f=>f.defenderTh===m.townHall).map(f=>f.warKey)).size,
+  const sensitivity=weight?{wars:new Set(own.filter(f=>f.defenderTh===f.attackerTh).map(f=>f.warKey)).size,
    low:equal.reduce((s,c)=>s+c.sensitivity.low*c.n*(c.kind==="cwl"?2:1),0)/weight,
    high:equal.reduce((s,c)=>s+c.sensitivity.high*c.n*(c.kind==="cwl"?2:1),0)/weight}:null;
   const verified=[...slots.entries()].filter(([k,o])=>!badSlots.has(k)&&o.playerTag===m.playerTag).map(([,o])=>o);
   const performed=verified.filter(o=>o.result==="performed").length,missed=verified.length-performed;
-  return {id:m.id,playerTag:m.playerTag,townHall:m.townHall,n,score,sensitivity,
+  return {id:m.id,playerTag:m.playerTag,townHall:m.townHall,n,score,sensitivity,previousRhN,currentRhN:n-previousRhN,
    evidence:n===0?"unknown":n<4?"limited":n<8?"trend":"observed",
-   contexts:cells,reliability:{performed,missed,verifiedSlots:verified.length,observedRate:verified.length?performed/verified.length:null}};
+   contexts:cells.filter(c=>c.attackerTh===m.townHall),previousRhContexts:equal.filter(c=>c.attackerTh<m.townHall),reliability:{performed,missed,verifiedSlots:verified.length,observedRate:verified.length?performed/verified.length:null}};
  });
  return {model:EXPERIMENT_MODEL_VERSION,asOf,windowDays:30,calibrated:false,profiles,audit};
 }
@@ -128,13 +144,14 @@ function count(plans,ids){
 // This is a bounded local search, not globally optimal nor a real win prediction.
 export function previewSeasonCandidates({members=[],facts=[],obligations=[],asOf,mode,slots=15,days=7,planStandard}={}){
  if(!Object.hasOwn(modeRules,mode)||![15,30].includes(slots)||![5,7].includes(days)||typeof planStandard!=="function")throw Error("invalid_scenario");
- const roster=rosterOf(members);
+ const roster=rosterOf(members,true);
  const evidence=buildStrategicEvidence({members:roster,facts,obligations,asOf});
  return previewWithEvidence({roster,evidence,mode,slots,days,planStandard});
 }
 function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
  const profiles=new Map(evidence.profiles.map(p=>[p.id,p]));
  const active=roster.filter(m=>m.cocSyncState!=="former"&&m.participationIntent!=="no"&&m.participating!==false);
+ if(active.length>50)throw Error("invalid_roster");
  const activeIds=active.map(m=>m.id),byId=new Map(active.map(m=>[m.id,m]));
  const conditional=active.filter(m=>m.participationIntent!=="yes").map(m=>m.id);
  const baseline=planStandard({members:active.map(m=>({...m,participating:true,statuses:[...m.statuses]})),slots,days});
@@ -151,7 +168,7 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
   const score=p.n>=4?p.score:2;
   const prefer=m.rotationWeight==="preferred"?.04:m.rotationWeight==="less"?-.04:0;
   const dev=p.n>=4?Math.max(0,2.6-p.score):0;
-  return score*n-rules.rotation*n*n+rules.medal*Math.min(3,n)+rules.development*dev*Math.min(3,n)+prefer*n;
+  return (score-strategicReliabilityPenalty(p,mode))*n-rules.rotation*n*n+rules.medal*Math.min(3,n)+rules.development*dev*Math.min(3,n)+prefer*n;
  };
  // Every feasible player keeps at least one appearance; do not worsen a
  // standard 0 caused by real availability/capacity and never propose exclusion.
@@ -168,7 +185,8 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
      if(set.has(incoming)||!legal(recipient,d)||recipient.townHall!==donor.townHall||pr.n<4)continue;
      // A small/noisy difference is not worth reducing participation.
      // Fixed prototype deadband; calibrate using held-out CWL seasons.
-     if(pr.score>pd.score&&pr.score-pd.score<.08&&counts[incoming]>=counts[out]-1)continue;
+     const delta=(pr.score-strategicReliabilityPenalty(pr,mode))-(pd.score-strategicReliabilityPenalty(pd,mode));
+     if(delta>0&&delta<.08&&counts[incoming]>=counts[out]-1)continue;
      const gain=value(out,counts[out]-1)+value(incoming,counts[incoming]+1)-value(out,counts[out])-value(incoming,counts[incoming]);
      if(gain>1e-9&&(!best||gain>best.gain+1e-9))best={d,out,incoming,gain};
     }
@@ -208,7 +226,7 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
 export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asOf,mode,slots=15,days=7,planStandard}={}){
  const full=previewSeasonCandidates({members,facts,obligations,asOf,mode,slots,days,planStandard});
  if(!full.ok)return {ok:false,calibrated:false,conflicts:full.conflicts,scenarios:[],recommendation:null};
- const roster=rosterOf(members),profiles=new Map(full.evidence.profiles.map(p=>[p.id,p]));
+ const roster=rosterOf(members,true),profiles=new Map(full.evidence.profiles.map(p=>[p.id,p]));
  const byId=new Map(roster.map(m=>[m.id,m]));
  const active=roster.filter(m=>m.cocSyncState!=="former"&&m.participationIntent!=="no"&&m.participating!==false);
  const available=(m,d)=>m.statuses[d]!=="out";
@@ -225,14 +243,16 @@ export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asO
    theoreticalMedalOpportunities:counts.filter(n=>n>=3).length,
    knownSlots:known.reduce((s,x)=>s+x.scenarioAppearances,0),
    comparableStarIndex:known.reduce((s,x)=>s+profiles.get(x.id).score*x.scenarioAppearances,0),
+   reliabilityAdjustedIndex:known.reduce((s,x)=>{const p=profiles.get(x.id);return s+(p.score-strategicReliabilityPenalty(p,mode))*x.scenarioAppearances},0),
    unknownOrLimited:actual.filter(x=>profiles.get(x.id).n<4).length};
  };
  const original=metrics(full,active);
  const scenarios=[{kind:"all_candidates",size:active.length,excluded:[],metrics:original,plan:full}];
  let current=active,previous=full,removed=[];
- const robustAdvantage=(a,b)=>a?.sensitivity?.wars>=4&&b?.sensitivity?.wars>=4&&a.n>=8&&b.n>=8&&a.sensitivity.low-b.sensitivity.high>=.25;
+ const robustAdvantage=(a,b)=>!a?.previousRhN&&!b?.previousRhN&&a?.sensitivity?.wars>=4&&b?.sensitivity?.wars>=4&&a.n>=8&&b.n>=8&&a.sensitivity.low-b.sensitivity.high>=.25&&
+  a.sensitivity.low-strategicReliabilityPenalty(a,mode)-(b.sensitivity.high-strategicReliabilityPenalty(b,mode))>=.25;
  const protectedMember=m=>m.fixed||m.targetDays!=null&&m.targetDays!==""||m.statuses.includes("must")||
-  m.rotationWeight==="preferred"||m.participationIntent!=="yes"||profiles.get(m.id).n<8;
+  m.rotationWeight==="preferred"||m.participationIntent!=="yes"||profiles.get(m.id).n<8||profiles.get(m.id).previousRhN>0;
  // Keep at least one conditional reserve per day in a smaller scenario.
  // This is a shadow safety heuristic, not a guaranteed actual substitute.
  for(let step=0;step<3;step++){
@@ -283,6 +303,7 @@ export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asO
    // Never prefer a weaker comparable performance index. This is an
    // internal additive comparison on the same TH composition, NOT a score forecast.
    if(m.comparableStarIndex+1e-9<original.comparableStarIndex)continue;
+   if(m.reliabilityAdjustedIndex+1e-9<original.reliabilityAdjustedIndex)continue;
    const candidateResult={candidate,selected,p,m};
    if(!best||m.comparableStarIndex>best.m.comparableStarIndex+1e-9||
       Math.abs(m.comparableStarIndex-best.m.comparableStarIndex)<1e-9&&m.theoreticalMedalOpportunities>best.m.theoreticalMedalOpportunities)best=candidateResult;

@@ -29,3 +29,10 @@ test("presentation scope mismatch rejects stale/foreign data and unsafe apply",a
  assert.throws(()=>presentDailyStrategy({...s,preview:{...s.preview,selectedClanTag:"#P08"}}),/invalid_daily_presentation_scope/);
  assert.throws(()=>presentDailyStrategy({...s,preview:{...s.preview,canApply:true}}),/invalid_daily_presentation_scope/);
 });
+
+test("roster presentation distinguishes proven missed counts from unknown or inconsistent evidence",async()=>{
+ const {presentRosterRows}=await mod;
+ const profiles=[{id:"a",n:12,reliability:{performed:12,missed:3,verifiedSlots:15}},{id:"b",n:0,reliability:{performed:0,missed:5,verifiedSlots:2}}];
+ const scenario={plan:{ok:true,evidence:{profiles},rows:members.map(m=>({id:m.id,participation:"confirmed",standardAppearances:3,scenarioAppearances:3}))}};
+ const p=presentRosterRows({scenario,members});assert.equal(p.rows.find(r=>r.id==="a").missedKnown,3);assert.equal(p.rows.find(r=>r.id==="b").missedKnown,null);
+});

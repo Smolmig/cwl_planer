@@ -6,6 +6,44 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.44.3] - 2026-12-01
+
+- Mitgliederform zeigt die tatsächlichen RH-Stufen ausschließlich bei einem Wechsel (z. B. Basis: RH18 + 19).
+- Aufgeklappte Karte zeigt die Anzahl vergleichbarer Angriffe je RH. Zuverlässigkeit bleibt RH-unabhängig.
+- Keine vorläufige Kennzeichnung allein durch einen Rathauswechsel; Formberechnung und Sortierung bleiben unverändert.
+
+## [1.44.2] - 2026-12-01
+
+- Strategische Aufstellung berücksichtigt nachgewiesene vergessene Angriffe, bestätigte 8-Sterne-Fortschritte und offene Live-Angriffe; zukünftige Locks zählen nicht als gespielte Tage.
+- Historische gleichwertige Angriffe nach Rathaus-Upgrades bleiben erhalten; verifizierte Altbestände und doppelte Kriegsimporte werden korrekt berücksichtigt.
+- Leistungsorientierter, ausgewogener und Fördermodus anhand 15er- und 30er-Szenarien geprüft. Globaler Plan ist die Hauptempfehlung, Datenumfang sichtbar.
+- Keine neue Datenmigration; Fix/MUSS/RAUS, Plansperren und Berechtigungen bleiben erhalten.
+
+## [1.44.1] - 2026-12-01
+
+- CWL-Form bleibt bis zum Abschluss der nächsten Liga gültig. Keine Ersatzbewertung aus älteren CWLs bei fehlender Teilnahme.
+- CW-, CWL- und kombinierte Form verwenden die Rathausstufen zum Angriffszeitpunkt; gleichwertige Angriffe bleiben nach Upgrades innerhalb des Zeitfensters gültig.
+- Cloud-Dropdown enthält tatsächlich nur fünf Sortierungen; redundanter Rückpfeil im intelligenten Planer entfällt.
+- Strategischer Solver, Datenbank und gespeicherte Aufstellungen unverändert.
+
+## [1.44.0] - 2026-12-01
+
+- Gemeinsamer Kriegstags-Arbeitsbereich für Vorbereitung, laufende und beendete Kriege. Direkter Wechsel zwischen Aufstellung, Clash-Team, Gegnern und offenen Angriffen je nach Phase.
+- Schnelleinstieg zu eindeutig gemeldeten laufenden Kriegen und Vorbereitungstagen, auch mobil. Kompakte Listen ohne verschachtelte Scrollflächen; unbekannte oder gespeicherte Stände bleiben gekennzeichnet.
+- Bestehende Wechselprüfung, Kopierfunktion, Aufstellungssperren, Rollen und Solver bleiben unverändert.
+
+## [1.43.0] - 2026-11-30
+
+- Kompakte, ausgerichtete Spielerzeilen statt Kartenwand; Such-/Sortierleiste, Teilnahme, Fix und direkte Spielerdetails. Tagesregeln ohne weiteres Aufklappen, jeweils ein geöffneter Spieler.
+- Eigenständige Kaderplanung mit Konfiguration, Teilnahme und sofort sichtbarem Ergebnis. Mobiler Rückweg zur Liste ohne Vorschauverlust; keine verschachtelten Scrollbereiche. Bestehende Vorgaben und Vorschlagsrechte bleiben geschützt.
+- Abnahme mit 55 synthetischen Mitgliedern, 320–3440 CSS-px, hell/dunkel, Chromium und WebKit. Keine Änderung an Solver, Datenbank oder Offline-PWA.
+
+## [1.42.0] - 2026-11-30
+
+- Responsive Mitgliederliste bis Ultrawide, kompakte Sortierung und Suche, vollständige Spielernamen und Kennzahlen; Kaderempfehlungen als separate Ansicht.
+- CWL-Tagesnavigation mit größeren Touchzielen, zweispaltigen mobilen Aufstellungen, Fokus-Erhalt bei Aktualisierung und semantischen Statusfarben.
+- Browser-Abnahme mit 55 Testmitgliedern, sieben Kriegstagen und 30 Spielern je Aufstellung, 320 bis 3440 CSS-px. Keine Änderung der Planungslogik, Berechtigungen, Datenbank oder Offline-PWA.
+
 ## [1.41.0] - 2026-11-28
 
 - Kompaktes Zahnrad, gruppiertes Mehr-Menü, Installationshilfe und Update-Verlauf am passenden Ort; verbesserte Rücknavigation.

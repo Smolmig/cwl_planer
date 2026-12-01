@@ -197,7 +197,11 @@ test("Raw statistics never inherit hidden form ranking or a nested last-ten-war 
  assert.match(html,/data-stats-section="form"/);
  assert.match(html,/statsFormSearch/);
  assert.match(html,/stats-player-details/);
- assert.doesNotMatch(html,/option value="performance"/);
+ const statsStart=html.indexOf('id="view-stats"'),nextView=html.indexOf('<section id="view-',statsStart+1);
+ assert.ok(statsStart>=0);
+ const statsView=html.slice(statsStart,nextView<0?html.indexOf('</main>',statsStart):nextView);
+ assert.match(statsView,/statsFormSearch/);
+ assert.doesNotMatch(statsView,/option value="performance"/);
  assert.doesNotMatch(html,/option value="lastTen"/);
  assert.match(ui,/describeWarSelection\(wars,\{type,last,cwlSeasons,days:playerDays\}\)/);
  assert.match(ui,/computePlayerFormWindows/);
