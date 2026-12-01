@@ -39,7 +39,8 @@ jobs:
           required_backup = (
             '--schema private -f', '--schema private --data-only --use-copy',
             'verify_portable_witness_archive.py capture', 'gpg --batch',
-            'upload-artifact@v4', 'retention-days: 30',
+            'upload-artifact@v4', 'retention-days: 30', 'grind-catalog.txt',
+            'cwl_grind_donation_checkpoints', 'cwl_grind_donation_events',
           )
           required_restore = (
             'verify_portable_witness_archive.py prepare',
@@ -134,6 +135,15 @@ jobs:
           ALTER TABLE private.cwl_portable_backup_v2_release ENABLE ROW LEVEL SECURITY;
           ALTER TABLE private.cwl_normal_war_archive_release ENABLE ROW LEVEL SECURITY;
           ALTER TABLE public.cwl_normal_war_details ENABLE ROW LEVEL SECURITY;
+          CREATE TABLE public.cwl_grind_donation_checkpoints(clan_id uuid, source_clash_tag text, player_tag text, observed_from timestamptz, observed_to timestamptz, present boolean, counter integer, PRIMARY KEY(clan_id,source_clash_tag,player_tag));
+          CREATE TABLE public.cwl_grind_donation_events(clan_id uuid, source_clash_tag text, player_tag text, interval_from timestamptz, interval_to timestamptz, amount bigint, reason text, PRIMARY KEY(clan_id,source_clash_tag,player_tag,interval_to));
+          CREATE TABLE private.cwl_grind_donation_release(singleton boolean PRIMARY KEY, enabled boolean, rejoin_reset_verified boolean);
+          ALTER TABLE public.cwl_grind_donation_checkpoints ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE public.cwl_grind_donation_events ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE private.cwl_grind_donation_release ENABLE ROW LEVEL SECURITY;
+          INSERT INTO private.cwl_grind_donation_release VALUES(true,false,false);
+          INSERT INTO public.cwl_grind_donation_checkpoints VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','#PYG','#PYY','2026-11-21T11:00:00Z','2026-11-21T11:00:01Z',true,200),('cccccccc-cccc-4ccc-8ccc-cccccccccccc','#PYG','#PYP','2026-11-21T11:00:00Z','2026-11-21T11:00:01Z',false,NULL);
+          INSERT INTO public.cwl_grind_donation_events VALUES('cccccccc-cccc-4ccc-8ccc-cccccccccccc','#PYG','#PYY','2026-11-21T10:00:00Z','2026-11-21T10:01:00Z',800,'increase'),('cccccccc-cccc-4ccc-8ccc-cccccccccccc','#PYG','#PYY','2026-11-21T10:30:00Z','2026-11-21T11:00:01Z',200,'verified_rejoin');
           GRANT SELECT ON public.cwl_normal_war_details TO authenticated;
           INSERT INTO private.cwl_portable_backup_v2_release VALUES(true,false);
           INSERT INTO private.cwl_normal_war_archive_release VALUES(true,false);
@@ -147,11 +157,12 @@ jobs:
           export CWL_AUDIT_TMP="$(mktemp -d)"
           echo "CWL_AUDIT_TMP=$CWL_AUDIT_TMP" >> "$GITHUB_ENV"
           printf '5\n' > "$CWL_AUDIT_TMP/package6-catalog.txt"
+          printf '3\n' > "$CWL_AUDIT_TMP/grind-catalog.txt"
           printf 'COPY auth.users (id) FROM stdin;\n123\n\\.\n' > "$CWL_AUDIT_TMP/auth-data.sql"
           cid="$(docker ps --filter ancestor=postgres:17 --format '{{.ID}}' | head -n 1)"
           test -n "$cid"
-          docker exec "$cid" pg_dump -U postgres --table public.cwl_normal_war_details --schema-only postgres > "$CWL_AUDIT_TMP/schema.sql"
-          docker exec "$cid" pg_dump -U postgres --table public.cwl_normal_war_details --data-only postgres > "$CWL_AUDIT_TMP/data.sql"
+          docker exec "$cid" pg_dump -U postgres --table public.cwl_normal_war_details --table public.cwl_grind_donation_checkpoints --table public.cwl_grind_donation_events --schema-only postgres > "$CWL_AUDIT_TMP/schema.sql"
+          docker exec "$cid" pg_dump -U postgres --table public.cwl_normal_war_details --table public.cwl_grind_donation_checkpoints --table public.cwl_grind_donation_events --data-only postgres > "$CWL_AUDIT_TMP/data.sql"
           docker exec "$cid" pg_dump -U postgres --schema private --schema-only postgres > "$CWL_AUDIT_TMP/private-schema.sql"
           docker exec "$cid" pg_dump -U postgres --schema private --data-only postgres > "$CWL_AUDIT_TMP/private-data.sql"
           python3 scripts/verify_portable_witness_archive.py capture "$CWL_AUDIT_TMP"
@@ -180,6 +191,21 @@ jobs:
             exit 1
           fi
           psql -X -v ON_ERROR_STOP=1 -c "REVOKE INSERT ON public.cwl_normal_war_details FROM authenticated;" >/dev/null
+          python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP"
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_grind_donation_events SET amount=amount+1 WHERE reason='verified_rejoin';" >/dev/null
+          if python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP" > /dev/null 2>&1; then
+            echo "::error::Altered Grind event passed the recovery gate"; exit 1
+          fi
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_grind_donation_events SET amount=amount-1 WHERE reason='verified_rejoin';" >/dev/null
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_grind_donation_checkpoints SET counter=0 WHERE present;" >/dev/null
+          if python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP" > /dev/null 2>&1; then
+            echo "::error::Altered Grind checkpoint passed the recovery gate"; exit 1
+          fi
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_grind_donation_checkpoints SET counter=200 WHERE present; GRANT SELECT ON public.cwl_grind_donation_events TO authenticated;" >/dev/null
+          if python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP" > /dev/null 2>&1; then
+            echo "::error::Unsafe Grind grant passed the recovery gate"; exit 1
+          fi
+          psql -X -v ON_ERROR_STOP=1 -c "REVOKE SELECT ON public.cwl_grind_donation_events FROM authenticated;" >/dev/null
           python3 scripts/verify_portable_witness_archive.py verify-db "$CWL_AUDIT_TMP"
           psql -X -v ON_ERROR_STOP=1 -c \
             "UPDATE private.cwl_portable_backup_witnesses SET payload_sha256=repeat('f',64);" >/dev/null

@@ -58,6 +58,17 @@ PACKAGE6_COLUMNS = {
     ARCHIVE_TABLE: "clan_id source_clash_tag war_key started_at ended_at report captured_at",
 }
 PACKAGE6_COLUMNS = {k: set(v.split()) for k, v in PACKAGE6_COLUMNS.items()}
+GRIND_CATALOG = "grind-catalog.txt"
+GRIND_RELEASE = "private.cwl_grind_donation_release"
+GRIND_PUBLIC = (
+    "public.cwl_grind_donation_checkpoints",
+    "public.cwl_grind_donation_events",
+)
+GRIND_COLUMNS = {
+    GRIND_PUBLIC[0]: set("clan_id source_clash_tag player_tag observed_from observed_to present counter".split()),
+    GRIND_PUBLIC[1]: set("clan_id source_clash_tag player_tag interval_from interval_to amount reason".split()),
+    GRIND_RELEASE: set("singleton enabled rejoin_reset_verified".split()),
+}
 
 
 class AuditError(Exception):
@@ -132,7 +143,7 @@ def paths(root):
     return {n: root / n for n in (
         "schema.sql", "data.sql", "auth-data.sql",
         "private-schema.sql", "private-data.sql", MANIFEST,
-        "private-schema-local.sql", "private-data-local.sql", CATALOG,
+        "private-schema-local.sql", "private-data-local.sql", CATALOG, GRIND_CATALOG,
     )}
 
 
@@ -217,6 +228,40 @@ def inventory(root):
             },
             "private_tables": sorted(PACKAGE6_PRIVATE),
         }
+    # Separate all-or-none ledger family, including empty checkpoints/events.
+    # Older sealed artifacts without this family retain their exact manifest.
+    detected_grind = set(GRIND_COLUMNS) & (private_schema | primary_schema | set(extra) | set(primary))
+    grind_count = None
+    if files[GRIND_CATALOG].exists():
+        raw = files[GRIND_CATALOG].read_text(encoding="utf-8").strip()
+        if raw not in ("0", "3"):
+            fail("Grind ledger catalog is incomplete or changed during capture")
+        grind_count = int(raw)
+        manifest["grind_catalog_sha256"] = sha_file(files[GRIND_CATALOG])
+    if detected_grind or grind_count == 3:
+        if grind_count != 3:
+            fail("Grind ledger dump does not match the independent source catalog")
+        if GRIND_RELEASE not in private_schema or GRIND_RELEASE not in extra:
+            fail("Grind release schema or COPY missing")
+        if not set(GRIND_PUBLIC).issubset(primary_schema & set(primary)):
+            fail("Grind checkpoint or event schema or COPY missing")
+        for table, expected_columns in GRIND_COLUMNS.items():
+            section = extra[table] if table == GRIND_RELEASE else primary[table]
+            columns = section["columns"]
+            if len(columns) != len(set(columns)) or set(columns) != expected_columns:
+                fail("Grind incomplete COPY projection: " + table)
+        if len(extra[GRIND_RELEASE]["rows"]) != 1:
+            fail("Grind release singleton missing or duplicated")
+        manifest["grind"] = {
+            "public_tables": {
+                table: {
+                    "columns": primary[table]["columns"],
+                    "rows": len(primary[table]["rows"]),
+                    "sha256": fingerprint(primary[table]["columns"], primary[table]["rows"]),
+                } for table in GRIND_PUBLIC
+            },
+            "private_tables": [GRIND_RELEASE],
+        }
     return files, primary_schema, private_schema, primary, extra, selected, manifest
 
 
@@ -300,7 +345,7 @@ def prepare(root):
           "older private COPY blocks removed: " + str(removed))
 
 def read_restored_rows(table, columns):
-    if not (table.startswith("private.") or table == ARCHIVE_TABLE) or not all(SAFE_IDENT.fullmatch(c) for c in columns):
+    if not (table.startswith("private.") or table == ARCHIVE_TABLE or table in GRIND_PUBLIC) or not all(SAFE_IDENT.fullmatch(c) for c in columns):
         fail("Unsafe private SQL comparison identifiers")
     if not all(SAFE_IDENT.fullmatch(part) for part in table.split(".")):
         fail("Unsafe private SQL table identifier")
@@ -336,8 +381,8 @@ def verify_private_rls(table):
 
 
 def verify_package6_rls(table):
-    if table not in PACKAGE6_COLUMNS:
-        fail("Unexpected package 6 security relation")
+    if table not in PACKAGE6_COLUMNS and table not in GRIND_COLUMNS:
+        fail("Unexpected package 6 or Grind security relation")
     all_priv = "SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER"
     auth_priv = "INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER" if table == ARCHIVE_TABLE else all_priv
     query = (
@@ -375,6 +420,14 @@ def verify_db(root):
         for table in PACKAGE6_COLUMNS:
             verify_package6_rls(table)
         print("PASS: exact package 6 archive and private recovery tables; restored RLS and direct grants verified.")
+    if "grind" in manifest:
+        for table, expected in sorted(manifest["grind"]["public_tables"].items()):
+            rows = read_restored_rows(table, expected["columns"])
+            if len(rows) != expected["rows"] or fingerprint(expected["columns"], rows) != expected["sha256"]:
+                fail("Recovered Grind ledger differs from sealed offsite copy: " + table)
+        for table in GRIND_COLUMNS:
+            verify_package6_rls(table)
+        print("PASS: exact Grind checkpoints, events and release table; restored RLS and direct grants verified.")
     print("PASS: independent encrypted offsite artifact restored EVERY private "
           "table byte-for-byte (order-independent), including original receipt "
           "and multi-clan recovery checkpoints; witness rows: " +

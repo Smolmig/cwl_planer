@@ -212,5 +212,77 @@ class OffsiteOriginSafety(unittest.TestCase):
         self.assertNotIn("package6", audit.validated_manifest(self.root)[-1])
 
 
+    def install_grind(self, *, rows=True):
+        # Install independently of the five-table archive/backup family.
+        (self.root / audit.GRIND_CATALOG).write_text("3\n")
+        (self.root / "private-schema.sql").write_text(schema(self.required + [audit.GRIND_RELEASE]))
+        def block(table, content=""):
+            return "COPY " + table + " (" + ",".join(sorted(audit.GRIND_COLUMNS[table])) + ") FROM stdin;\n" + content + "\\.\n"
+        (self.root / "private-data.sql").write_text(copy(self.required) + block(audit.GRIND_RELEASE, "f\tf\tt\n"))
+        (self.root / "schema.sql").write_text(schema(list(audit.GRIND_PUBLIC)))
+        (self.root / "data.sql").write_text("".join(block(t, "fixture\n" if rows else "") for t in audit.GRIND_PUBLIC))
+
+    def test_grind_ledger_sealed_and_restored_including_empty_tables(self):
+        for rows in (False, True):
+            self.install_grind(rows=rows)
+            audit.capture(self.root)
+            audit.prepare(self.root)
+            manifest = audit.validated_manifest(self.root)[-1]
+            self.assertNotIn("package6", manifest)
+            self.assertEqual(set(manifest["grind"]["public_tables"]), set(audit.GRIND_PUBLIC))
+            self.assertTrue(all(x["rows"] == int(rows) for x in manifest["grind"]["public_tables"].values()))
+            def restored(table, columns):
+                source = "data.sql" if table in audit.GRIND_PUBLIC else "private-data.sql"
+                return audit.copy_sections(self.root / source)[table]["rows"]
+            with mock.patch.object(audit, "read_restored_rows", side_effect=restored), \
+                 mock.patch.object(audit, "verify_private_rls"), \
+                 mock.patch.object(audit, "verify_package6_rls") as grants:
+                audit.verify_db(self.root)
+                self.assertEqual({c.args[0] for c in grants.call_args_list}, set(audit.GRIND_COLUMNS))
+            with mock.patch.object(audit, "read_restored_rows",
+                                   side_effect=lambda t, c: ["altered"] if t == audit.GRIND_PUBLIC[1] else restored(t, c)), \
+                 mock.patch.object(audit, "verify_private_rls"):
+                with self.assertRaisesRegex(audit.AuditError, "Recovered Grind ledger differs"):
+                    audit.verify_db(self.root)
+
+    def test_grind_partial_install_and_complete_omission_fail(self):
+        (self.root / audit.GRIND_CATALOG).write_text("3\n")
+        with self.assertRaisesRegex(audit.AuditError, "Grind release schema or COPY missing"):
+            audit.capture(self.root)
+        (self.root / audit.GRIND_CATALOG).write_text("2\n")
+        with self.assertRaisesRegex(audit.AuditError, "Grind ledger catalog is incomplete"):
+            audit.capture(self.root)
+        self.install_grind()
+        p = self.root / "data.sql"
+        original = p.read_text()
+        p.write_text(original.replace("amount,", ""))
+        with self.assertRaisesRegex(audit.AuditError, "Grind incomplete COPY projection"):
+            audit.capture(self.root)
+        p.write_text(original.split("COPY " + audit.GRIND_PUBLIC[1])[0])
+        with self.assertRaisesRegex(audit.AuditError, "Grind checkpoint or event schema or COPY missing"):
+            audit.capture(self.root)
+        p.write_text(original)
+        (self.root / audit.GRIND_CATALOG).write_text("0\n")
+        with self.assertRaisesRegex(audit.AuditError, "Grind ledger dump does not match"):
+            audit.capture(self.root)
+        (self.root / audit.GRIND_CATALOG).unlink()
+        with self.assertRaisesRegex(audit.AuditError, "Grind ledger dump does not match"):
+            audit.capture(self.root)
+
+    def test_grind_sealed_data_and_release_tampering_detected(self):
+        self.install_grind()
+        audit.capture(self.root)
+        p = self.root / "data.sql"
+        original = p.read_text()
+        p.write_text(original.replace("fixture", "changed"))
+        with self.assertRaisesRegex(audit.AuditError, "changed since encryption"):
+            audit.prepare(self.root)
+        p.write_text(original)
+        private = self.root / "private-data.sql"
+        private.write_text(private.read_text().replace("f\tf\tt\n", ""))
+        with self.assertRaisesRegex(audit.AuditError, "Grind release singleton missing"):
+            audit.capture(self.root)
+
+
 if __name__ == "__main__":
     unittest.main()
