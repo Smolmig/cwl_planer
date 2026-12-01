@@ -4,6 +4,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  const root=el("details");root.id="planStrategicPilot";root.hidden=true;root.className="strategic-pilot";root.style.cssText="border-block:1px solid var(--line);margin:10px 0;padding:0 4px;min-width:0;overflow-wrap:anywhere";
  const summary=el("summary","Intelligenter Planer · Beta");summary.style.cssText="min-height:44px;padding:10px 0;font-weight:750";
  const inner=el("div"),subtitle=el("p"),label=el("label","Leistungsmodus"),mode=el("select"),modeNote=el("small");modeNote.className="statusline";subtitle.className="statusline";mode.id="strategicPilotMode";label.htmlFor=mode.id;
+ const autoStatus=el("p");autoStatus.className="strategic-auto-status";autoStatus.setAttribute("role","status");
  const autoButton=el("button");autoButton.type="button";autoButton.className="btn";autoButton.style.cssText="min-height:44px";autoButton.id="strategicAutoToggle";
  const controls=el("div");controls.className="strategic-roster-controls";controls.style.cssText="max-width:480px;min-width:0;display:grid;gap:6px";
  const draftFields=el("div"),format=el("select"),days=el("select"),formatLabel=el("label","CWL-Format"),daysLabel=el("label","Angenommene Kriegstage");
@@ -26,8 +27,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  button.setAttribute("aria-describedby",status.id);
  status.setAttribute("role","status");status.className="statusline";ds.style.cssText="min-height:44px;padding:10px 0";
  details.append(ds,rows);
- const heading=el("h3","Kader konfigurieren");heading.hidden=true;
- controls.append(heading,field(label,mode),modeNote,autoButton,draftFields,button);
+ const heading=el("h3","Intelligenten Planer konfigurieren");heading.hidden=true;
+ controls.append(heading,autoStatus,autoButton,field(label,mode),modeNote,draftFields,button);
  const resultPane=el("div");resultPane.className="strategic-roster-result-pane";resultPane.append(status,results,details);
  subtitle.classList.add("strategic-roster-intro");
  const stepbar=el("div");stepbar.className="strategic-roster-stepbar";stepbar.hidden=true;stepbar.setAttribute("role","group");stepbar.setAttribute("aria-label","Kaderplanung Schritte");
@@ -36,6 +37,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  for(const [key,text] of [["config","1 · Konfiguration"],["participation","2 · Teilnahme"],["result","3 · Ergebnis"]]){const b=el("button",text);b.type="button";b.dataset.rosterStep=key;b.setAttribute("aria-pressed",String(key==="config"));stepbar.append(b);stepButtons.set(key,b)}
  const participationPane=el("section");participationPane.className="strategic-roster-participation-pane";participationPane.hidden=true;participationPane.append(el("h3","Teilnahme erfassen"));
  const countPreview=el("p");countPreview.className="strategic-participation-count";countPreview.hidden=true;controls.insertBefore(countPreview,button);
+ const sharedLink=el("button","Mitgliedervorgaben bearbeiten");sharedLink.type="button";sharedLink.className="btn small";sharedLink.hidden=true;controls.insertBefore(sharedLink,button);
  const feedback=el("p");feedback.className="strategic-config-feedback";feedback.hidden=true;controls.append(feedback);
  inner.append(subtitle,stepbar,controls,participationPane,resultPane);
  root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
@@ -44,6 +46,11 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  function syncRosterStep(){
   const active=isRosterWorkspace();
   stepbar.hidden=!active;countPreview.hidden=!active;feedback.hidden=!active;
+  const shared=getContext()?.sharedParticipation===true;
+  stepButtons.get("participation").hidden=shared;
+  stepButtons.get("config").textContent=shared?"Konfiguration":"1 · Konfiguration";stepButtons.get("result").textContent=shared?"Ergebnis":"3 · Ergebnis";
+  sharedLink.hidden=!(active&&shared);
+  if(shared&&rosterStep==="participation")rosterStep="config";
   if(active){
    if(participation.parentElement!==participationPane)participationPane.append(participation);
    participation.open=true;details.open=true;
@@ -53,7 +60,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    resultPane.hidden=rosterStep==="participation";
    stepButtons.get("result").disabled=!stored;
    for(const [key,b] of stepButtons)b.setAttribute("aria-pressed",String(key===rosterStep));
-   countPreview.textContent=counts.textContent;
+   countPreview.textContent=shared?candidates.length+" dabei · "+candidates.filter(m=>m.fixed).length+" Fixspieler · aus Mitgliederliste":counts.textContent;
    feedback.textContent=status.textContent;
   }else{
    if(participation.parentElement!==draftFields){draftFields.append(participation);participation.open=false;details.open=false}
@@ -61,7 +68,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   }
  }
  function selectRosterStep(step,focus=false){
-  if(!isRosterWorkspace()||step==="result"&&!stored)return;
+  if(!isRosterWorkspace()||step==="result"&&!stored||step==="participation"&&getContext()?.sharedParticipation===true)return;
   rosterStep=step;syncRosterStep();
   if(focus&&root.open){stepButtons.get(step)?.focus({preventScroll:true});stepbar.scrollIntoView({block:"start",behavior:"auto"})}
  }
@@ -88,6 +95,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  const setWorkspace=open=>{if(root.hidden||root.closest(".view")?.id!=="view-members"||getContext()?.phase!=="roster")return;root.open=open;syncMemberWorkspace()};
  doc.getElementById("membersOverviewTab")?.addEventListener("click",()=>setWorkspace(false));
  doc.getElementById("membersRosterTab")?.addEventListener("click",()=>setWorkspace(true));
+ sharedLink.addEventListener("click",()=>{setWorkspace(false);doc.getElementById("membersOverviewTab")?.focus({preventScroll:true});doc.getElementById("membersOverviewTab")?.scrollIntoView?.({block:"start",behavior:"auto"})});
  back.addEventListener("click",()=>{
   setWorkspace(false);
   const tab=doc.getElementById("membersOverviewTab");
@@ -142,9 +150,10 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   draftFields.hidden=c.phase!=="roster";draftFields.style.display=c.phase==="roster"?"grid":"none";setCandidates(c.phase==="roster"?c.candidates:[]);
   format.disabled=days.disabled=search.disabled=!c.ready||busy;
   for(const select of answersHost.querySelectorAll("select"))select.disabled=!c.ready||busy;
-  subtitle.textContent=c.phase==="roster"?"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt.":"Aktuelle CWL · nur bestätigte Vorbereitungstage.";
+  subtitle.textContent=c.phase==="roster"?(c.sharedParticipation?"Kaderempfehlung aus euren gemeinsamen Mitgliedervorgaben. Anmeldung in Clash noch nicht bestätigt.":"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt."):"Aktuelle CWL · nur bestätigte Vorbereitungstage.";
   if(c.sharedMode){mode.value=c.sharedMode;modeNote.textContent=c.modeDraft?"Dein Vorschlag · noch nicht gemeinsam gespeichert.":c.canSetMode?"Gemeinsame Clan-Einstellung · gilt bis zur nächsten Änderung.":"Gemeinsamer Modus · aktuell nicht bearbeitbar."}else modeNote.textContent="";
-  autoButton.hidden=!c.sharedMode;autoButton.textContent=c.automatic?"Automatische Planung deaktivieren":"Automatische Planung aktivieren";autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
+  autoStatus.hidden=!c.sharedMode;autoStatus.dataset.active=String(c.automatic===true);autoStatus.textContent=c.modeDraft?"Änderung vorgeschlagen · noch nicht gemeinsam freigegeben":c.automatic?"Automatische Planung aktiv · beeinflusst künftige Aufstellungen nach Freigabe und Datenprüfung.":"Automatische Planung aus · Standardplan; strategische Vorschau optional.";
+  autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
   syncRosterStep();
@@ -169,7 +178,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   formatHint.className="strategic-format-hint";
   overview.className="strategic-roster-metrics";
   const resultNotes=el("div");resultNotes.className="strategic-roster-notes";
-  resultNotes.append(el("p","Die Empfehlungen sind keine Teilnahmeentscheidung. Setze Dabei, Fix und Tagesregeln weiterhin in der Mitgliederliste."));
+  resultNotes.append(el("p",getContext()?.sharedParticipation?"Dabei, Fix und Tagesregeln stammen aus der gemeinsamen Mitgliederliste. Eine Kaderempfehlung meldet niemanden in Clash an.":"Die Empfehlungen sind keine Teilnahmeentscheidung. Setze Dabei, Fix und Tagesregeln weiterhin in der Mitgliederliste."));
   if(s.participation?.no)resultNotes.append(el("p",s.participation.no===1?"Eine Absage wurde nur für diesen Entwurf berücksichtigt.":s.participation.no+" Absagen wurden nur für diesen Entwurf berücksichtigt."));
   if(s.oldSeason)resultNotes.append(el("p","Der bisherige CWL-Plan bleibt unverändert. Tagesregeln und Einsatzziele der alten Saison gelten nicht für diesen Entwurf. Fix-Spieler und allgemeine Einstellungen bleiben berücksichtigt."));
   results.append(resultHeading,formatHint,choice,overview);
@@ -248,7 +257,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   sync();const c=getContext();if(!c?.ready||busy||root.hidden)return;
   const ticket=++sequence,expectedMode=mode.value;busy=true;clear("Vorschau wird berechnet …");button.disabled=true;mode.disabled=true;root.setAttribute("aria-busy","true");
   try{
-   const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
+   const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:c.sharedParticipation?[]:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
    sync();
    const result=await load(expectedMode,c,draft),latest=getContext();
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
