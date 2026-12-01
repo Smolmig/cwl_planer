@@ -6,7 +6,7 @@ test("member layout uses aligned comparison rows and compact mobile actions",()=
  assert.match(html,/id="membersWorkspaceNav"/);
  assert.match(html,/role="listitem"/);
  assert.match(html,/#view-members #cloudMembersSyncBtn,#view-members #guestImportMembersBtn\{width:auto!important/);
- assert.match(html,/member-sort-highlight/);assert.match(html,/Rotation: "\+rotationWeightLabel\(m\)/);
+ assert.match(html,/member-metric/);assert.match(html,/memberMetricSelect/);
  assert.match(html,/name="cwl_member_filter_query" autocomplete="off"/);
  assert.match(html,/data-1p-ignore data-lpignore="true"/);
  assert.match(html,/inkl\. Ausgetretene/);

@@ -126,6 +126,18 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
     assert.equal(await steps.filter({hasText:"Ergebnis"}).getAttribute("aria-pressed"),"true","return to the roster does not discard the preview");
    }
   }
+  await page.evaluate(()=>{window.__pilotContext={...window.__pilotContext,key:"shared-participation",sharedParticipation:true,sharedMode:"performance",automatic:true,canSetMode:true};window.__pilot.sync()});
+  await rosterTab.click();await overview.waitFor({state:"hidden"});
+  assert.equal(await entry.locator('[data-roster-step="participation"]').isVisible(),false);
+  assert.match(await entry.locator(".strategic-participation-count").innerText(),/18 dabei/);
+  assert.equal(await entry.locator("#strategicAutoToggle").getAttribute("aria-checked"),"true");
+  assert.match(await entry.locator(".strategic-auto-status").innerText(),/beeinflusst künftige Aufstellungen/);
+  if(dir)await page.screenshot({path:path.join(dir,"shared-roster-config-1440.png")});
+  await calculate.click();await entry.getByText("Kadervergleich",{exact:true}).waitFor();
+  assert.match(await entry.innerText(),/Geplante Reserve/);
+  assert.doesNotMatch(await entry.innerText(),/Zusagen fehlen/);
+  await entry.locator('[data-roster-step="config"]').click();
+  await entry.locator("#strategicSharedMembers").click();await overview.waitFor({state:"visible"});
   await page.evaluate(()=>{window.__pilotContext=null;window.__pilot.sync()});await overview.waitFor({state:"visible"});
   assert.deepEqual(errors,[]);
   // External assets may be blocked by this synthetic shell; no real backend.
