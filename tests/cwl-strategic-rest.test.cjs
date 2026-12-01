@@ -55,3 +55,14 @@ test("stability costs suppress tiny differences without freezing material improv
  changed.statuses[0]="out";
  const result=planStrategicRest({...s,mode:"balanced",stableDays});assert.ok(result.ok,result.reason);assert.ok(!result.plan[0].lineup.includes(changed.id));
 });
+
+test("prior-RH general form influences lineup only; unknown uses comparable median and no false matchup warning",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs"),s=fixture();
+ const old=s.evidence.profiles[3],unknown=s.evidence.profiles[4];old.n=7;old.score=2.7;old.previousRhN=7;old.contexts=[];
+ unknown.n=0;unknown.score=null;unknown.contexts=[];
+ let obj;const result=planStrategicRest({...s,mode:"performance",planStandard:a=>{if(a.strategicObjective)obj=a.strategicObjective;return planCwl(a)}});
+ assert.ok(result.ok);assert.ok(result.plan.every(d=>d.lineup.length===15));
+ const cost=id=>obj.dayCosts.find(m=>m.id===id).costs[0]-(s.currentPlan[0].lineup.includes(id)?0:8);
+ assert.equal(cost("p3"),54);assert.equal(cost("p4"),36);
+ assert.ok(!result.warnings.some(w=>w.id==="p3"||w.alternative==="p3"||w.id==="p4"||w.alternative==="p4"));
+});

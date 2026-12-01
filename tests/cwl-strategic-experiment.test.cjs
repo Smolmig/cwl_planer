@@ -73,3 +73,19 @@ test("different town halls are never traded on equal-TH score alone; malformed m
  assert.ok(p.preview.every((d,i)=>ths(d.lineup)===ths(p.standard[i].lineup)));
  assert.throws(()=>previewSeasonCandidates({members,asOf:now,mode:"toString",planStandard:planCwl}),/invalid_scenario/);
 });
+
+test("general form retains previous equal RH without inventing current matchup evidence",async()=>{
+ const {buildStrategicEvidence}=await mod,m=member(0);
+ const old=Array.from({length:7},(_,i)=>fact(m,i,3,{kind:"cwl",attackerTh:18,defenderTh:18}));
+ const e=buildStrategicEvidence({members:[m],asOf:now,facts:[...old,fact(m,8,2),fact(m,9,3,{attackerTh:18,defenderTh:17})]});
+ const p=e.profiles[0];assert.equal(p.n,8);assert.equal(p.previousRhN,7);assert.equal(p.currentRhN,1);
+ assert.equal(p.contexts.length,1);assert.equal(p.contexts[0].n,1);assert.equal(p.previousRhContexts[0].n,7);
+ assert.equal(e.audit.retainedOlderEqual,7);assert.equal(e.audit.olderTownHall,8);
+ assert.ok(p.score>2);assert.equal(p.evidence,"observed");
+});
+test("stored former members may exceed 50 but current candidate roster may not",async()=>{
+ const {buildStrategicEvidence}=await mod;
+ const members=Array.from({length:59},(_,i)=>member(i,i>=46?{cocSyncState:"former",participating:false}:{}));
+ assert.equal(buildStrategicEvidence({members,asOf:now}).profiles.length,59);
+ assert.throws(()=>buildStrategicEvidence({members:members.map(m=>({...m,cocSyncState:"new"})),asOf:now}),/invalid_roster/);
+});

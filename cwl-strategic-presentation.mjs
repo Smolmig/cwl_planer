@@ -28,7 +28,7 @@ export function presentRosterRows({scenario,members,filter="all"}={}){
    proposed===null?"Nicht im Entwurf":proposed===0?"Einsatzmöglichkeit prüfen":m.fixed?"Fix-Vorgabe":
    e.n<4?"Form noch offen":x.recommendation==="strong_candidate"?"Viele Einsätze empfohlen":
    x.recommendation==="limited_opportunity_review"?"Wenige Einsätze – prüfen":"Geeignet für den Entwurf";
-  return {id:x.id,name:label(m),townHall:m.townHall,n:e.n,standard,proposed,changed,review,reason,suitability};
+  return {id:x.id,name:label(m),townHall:m.townHall,n:e.n,previousRhN:int(e.previousRhN,0,e.n)?e.previousRhN:0,standard,proposed,changed,review,reason,suitability};
  }).sort((a,b)=>Number(b.review)-Number(a.review)||Number(b.changed)-Number(a.changed)||(b.proposed??-1)-(a.proposed??-1)||a.id.localeCompare(b.id));
  return {rows,shown:rows.filter(x=>filter==="all"||filter==="changes"&&x.changed||filter==="review"&&x.review)};
 }
