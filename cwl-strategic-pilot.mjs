@@ -72,7 +72,10 @@ export function buildPilotPreview({input,history,projection,mode,planStandard,no
  !Number.isFinite(now)||!Number.isFinite(history.asOf)||history.asOf>now||now-history.asOf>300000||
  !Array.isArray(history.facts)||!Array.isArray(history.obligations)||history.kind!=="current_snapshot_war_start_proxy")throw Error("pilot_history_unavailable");
  const {context:c,members,plan,locks}=input;
- const historyNote=history.audit?.sourcePartial?"Formdaten teilweise unvollständig.":"Formdaten: letzte 30 Tage, soweit erfasst.";
+ const sourceCount=Number.isInteger(history.sourceClanCount)&&history.sourceClanCount>=1?history.sourceClanCount:null;
+ const historyNote=(history.audit?.sourcePartial?"Formdaten teilweise unvollständig.":"Formdaten: letzte 30 Tage, soweit erfasst.")+
+  (sourceCount!==null?" · "+(sourceCount===1?"Eigener Clan":"Eigener Clan und "+(sourceCount-1)+" weitere freigegebene Clan-Historien")+".":"")+
+  (c.automatic&&c.phase==="daily"?" · Manueller Vergleich; Serverautomatik nutzt ausschließlich verifizierte eigene Clan-Daten.":"");
  if(c.phase==="roster"){
   const active=members.filter(m=>m.participating!==false&&m.participationIntent!=="no"),declined=members.filter(m=>m.participating!==false&&m.participationIntent==="no");
   const base={kind:"roster",mode,historyNote,oldSeason:input.oldSeason,format:{slots:c.slots,days:c.days},expiresAt:history.asOf+300000,
