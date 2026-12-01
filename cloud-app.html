@@ -4396,6 +4396,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-members #memberMetricSelect{min-width:0;width:100%;min-height:44px}
 .cloud-mode #view-members .members-toolbar .list-management-actions{grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px!important;display:grid!important;gap:6px}
 .cloud-mode #view-members .members-toolbar .list-management-actions:has(#selectMembersBtn[hidden]){grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.cloud-mode #view-members .members-toolbar #selectMembersBtn{width:44px!important;min-width:44px!important;min-height:44px!important;height:44px!important;padding:0!important;font-size:0!important;overflow:hidden}
+.cloud-mode #view-members .members-toolbar #selectMembersBtn::before{content:"☑";font-size:21px;line-height:1}
+.cloud-mode #view-members .members-toolbar #selectMembersBtn[aria-pressed=true]::before{color:var(--primary)}
+.cloud-mode #view-members .members-toolbar #selectMembersBtn:focus-visible{outline:2px solid var(--primary)!important;outline-offset:2px}
+.cloud-mode #view-members .members-toolbar .list-management-actions{align-items:center}
+#view-members #memberList .member-metric[data-metric-tone="unknown"] .member-metric-unit{white-space:normal}
+
 #view-members #memberList .member-metric{display:flex;flex-direction:column;gap:1px;align-items:flex-start;min-width:0}
 #view-members #memberList .member-metric .member-form-main{display:flex;align-items:baseline;gap:4px;flex-wrap:wrap}
 #view-members #memberList .member-metric .member-form-main strong{font-size:18px;font-variant-numeric:tabular-nums}
@@ -6051,6 +6058,7 @@ function updateBulkBar(){const bar=document.getElementById("bulkBar"),count=sele
 choose.textContent=selectionMode?"☑ Auswahl aktiv":"☑ Mehrfachauswahl";
 choose.setAttribute("aria-pressed",String(selectionMode));
 choose.title=selectionMode?"Mehrfachauswahl verlassen (alternativ Fertig unten)":"Mehrere Spieler auswählen";
+choose.setAttribute("aria-label",selectionMode?"Mehrfachauswahl verlassen":"Mehrere Spieler auswählen");
 document.getElementById("selectAllBtn").textContent=memberSearch||memberFilter!=="all"?
   "Alle gefilterten auswählen":"Alle auswählen";
 document.getElementById("memberFilter").classList.toggle("is-filtered",memberFilter!=="all");
