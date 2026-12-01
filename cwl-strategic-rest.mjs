@@ -63,12 +63,15 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  // Unknown future rounds are not missing historical stars. Only the
  // independently verified prefix may establish a complete current total.
  const complete=group.ownMedals?.progressComplete===true||group.ownMedals?.complete===true;
- const pending=new Map();
+ const pending=new Map(),pendingKeys=new Set();
  for(const w of group.liveTargets||[]){
   if(!group.wars.some(a=>a.day===w.day&&a.warTag===w.warTag&&a.state==="inWar")||w.observedAt!==group.observedAt)continue;
   for(const a of w.attackers||[]){
    const id=byTag.get(tag(a.tag));
-   if(id&&base[w.day-1].lineup.includes(id))pending.set(id,(pending.get(id)||0)+1);
+   const key=w.day+"|"+id;
+   if(id&&base[w.day-1].lineup.includes(id)&&!pendingKeys.has(key)){
+    pendingKeys.add(key);pending.set(id,(pending.get(id)||0)+1);
+   }
   }
  }
  const peerIndices=new Map();
