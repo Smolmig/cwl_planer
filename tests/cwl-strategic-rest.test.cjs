@@ -131,3 +131,29 @@ test("verified open live attack reduces remaining medal need exactly once",async
  const no=run([]),one=run([live]),dup=run([live,live]),stale=run([{...live,observedAt:now-1}]);
  assert.equal(one[1]-no[1],110);assert.deepEqual(dup,one);assert.deepEqual(stale,no);
 });
+
+test("real global solver distinguishes all three modes in 15- and 30-player CWL",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs");
+ for(const {slots,strong,weak,days} of [{slots:15,strong:12,weak:15,days:7},{slots:30,strong:25,weak:8,days:7}]){
+  const members=Array.from({length:strong+weak},(_,i)=>({id:"m"+i,name:"M"+i,playerTag:tag(i+10),townHall:19,participating:true,statuses:Array(days).fill("auto")}));
+  const currentPlan=planCwl({members,slots,days}).dayPlans;
+  const registered={verified:true,season:"2026-11",clanTag:tag(0),observedAt:now,tags:members.map(m=>m.playerTag)};
+  const group={season:registered.season,selectedClanTag:registered.clanTag,observedAt:now,wars:[],upcoming:[{day:1,teamSize:slots,status:"confirmed_preparation_roster",opponentTag:tag(1),roster:Array.from({length:slots},(_,i)=>({tag:tag(60+i),townHall:19}))}],ownMedals:{progressComplete:true,stars:[]}};
+  const evidence={profiles:members.map((m,i)=>({id:m.id,n:15,score:i<strong?2.9:1.8,contexts:[{kind:"cwl",attackerTh:19,defenderTh:19,n:15,smoothedStars:i<strong?2.9:1.8}]}))};
+  const args={members,currentPlan,registered,group,evidence,manualLocks:[],slots,days,planStandard:planCwl},snapshot=JSON.stringify(args);
+  const runs=["performance","balanced","development"].map(mode=>{
+   const result=planStrategicRest({...args,mode});
+   assert.ok(result.ok,result.reason);assert.equal(result.fallback,null);
+   assert.ok(result.plan.every(d=>d.lineup.length===slots&&new Set(d.lineup).size===slots));
+   const counts=members.map(m=>result.plan.filter(d=>d.lineup.includes(m.id)).length);
+   assert.ok(counts.every(n=>n>=1));assert.equal(counts.reduce((a,b)=>a+b,0),slots*days);
+   assert.deepEqual(result,planStrategicRest({...args,mode}));
+   return {weakSlots:counts.slice(strong).reduce((a,b)=>a+b,0),strongSlots:counts.slice(0,strong).reduce((a,b)=>a+b,0),spread:Math.max(...counts)-Math.min(...counts)};
+  });
+  assert.ok(runs[0].weakSlots<runs[1].weakSlots&&runs[1].weakSlots<runs[2].weakSlots,JSON.stringify({slots,runs}));
+  assert.ok(runs[0].strongSlots>runs[1].strongSlots&&runs[1].strongSlots>runs[2].strongSlots);
+  assert.ok(runs[0].spread>=runs[1].spread&&runs[1].spread>=runs[2].spread);
+  assert.equal(JSON.stringify(args),snapshot);
+  console.log("mode comparison",JSON.stringify({slots,days,strong,weak,runs}));
+ }
+});
