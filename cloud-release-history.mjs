@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.44.2",
+      "releaseType": "patch",
+      "date": "2026-12-01",
+      "title": "Strategische CWL-Planung korrigiert",
+      "description": "Zuverlässigkeit, 8-Sterne-Ziele, historische Angriffe und alle drei Planungsmodi korrigiert. Einheitlicher Gesamtplan und transparenter Datenumfang."
+  },
+  {
       "version": "v1.44.1",
       "releaseType": "patch",
       "date": "2026-12-01",
