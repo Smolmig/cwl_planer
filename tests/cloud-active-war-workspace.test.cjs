@@ -18,7 +18,7 @@ test("active CWL workspace directly shows open attacks and switches team and pla
     card.innerHTML='<div class="day-head"><div class="day-title">Tag 1</div></div><section class="cwl-live-day"><div class="cwl-live-header">Krieg läuft</div><div class="cwl-live-scoreboard"><b>Unser Clan</b><div class="cwl-live-score">18 : 20</div><b>Gegner</b></div><div class="cwl-live-team-grid"><details class="cwl-live-team-details cwl-live-team-own"><summary>Unser Team</summary></details><details class="cwl-live-team-details cwl-live-team-enemy"><summary>Gegnerteam</summary></details></div></section><button class="mobile-lineup-toggle">Aufklappen</button><div class="lineup"><div class="player-chip">Unser Spieler</div></div><div class="actions day-actions"><button class="btn">Planaktion</button></div>';
     for(const side of ["own","enemy"])for(let i=0;i<15;i++){
      const row=document.createElement("div");row.className="cwl-live-attack"+(i>=10?" pending":"");
-     row.innerHTML='<div class="cwl-live-attack-result"><span class="cwl-live-stars">'+(i>=10?"☆☆☆":"★★★")+'</span><span>100 %</span></div><div class="cwl-live-fight"><div class="cwl-live-player"><b>Langer Spielername '+(i+1)+'</b></div><div class="cwl-live-attack-pending">'+(i>=10?"Angriff offen":"")+'</div></div>';
+     row.innerHTML='<div class="cwl-live-attack-result"><span class="cwl-live-stars">'+(i>=10?"☆☆☆":"★★★")+'</span><span>'+(i>=10?"–":"100 %")+'</span></div><div class="cwl-live-fight"><div class="cwl-live-player"><b>Langer Spielername '+(i+1)+'</b></div><div class="cwl-live-attack-pending">'+(i>=10?"Angriff offen":"")+'</div></div>';
      card.querySelector(".cwl-live-team-"+side).append(row);
     }
     root.append(card);
@@ -32,11 +32,14 @@ test("active CWL workspace directly shows open attacks and switches team and pla
     assert.equal(await card.locator(".cwl-live-team-enemy").isVisible(),false);
     assert.equal(await card.locator(".lineup").isVisible(),false);
     assert.equal(await card.locator("details summary:visible").count(),0);
+    assert.equal(await card.locator(".cwl-live-attack-result:visible").count(),0,"pending rows have no score placeholder");
+    if(width>=1000)assert.ok((await card.boundingBox()).width<=1161,"wide day card must stay readable");
+    if(width<=370)assert.equal(await tabs.first().evaluate(b=>getComputedStyle(b.parentElement).gridTemplateColumns.split(" ").length),2,"small screens use 2-column navigation");
     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2),"overflow "+width+" "+theme);
     for(const tab of await tabs.all())assert.ok((await tab.boundingBox()).height>=44);
     if(process.env.CWL_UX_SCREENSHOTS){fs.mkdirSync(process.env.CWL_UX_SCREENSHOTS,{recursive:true});await card.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"active-war-open-"+theme+"-"+width+".png"),animations:"disabled",timeout:10000});}
     await tabs.filter({hasText:"Unser Team"}).click();assert.equal(await card.locator(".cwl-live-team-own .cwl-live-attack:visible").count(),15);
-    await tabs.filter({hasText:"Gegnerteam"}).click();assert.equal(await card.locator(".cwl-live-team-enemy .cwl-live-attack:visible").count(),15);
+    await tabs.filter({hasText:"Gegner"}).click();assert.equal(await card.locator(".cwl-live-team-enemy .cwl-live-attack:visible").count(),15);
     assert.equal(await card.locator(".cwl-live-team-own").isVisible(),false);
     await tabs.filter({hasText:"Aufstellung"}).click();assert.equal(await card.locator(".lineup").isVisible(),true);assert.equal(await card.locator(".day-actions").isVisible(),true);
     assert.equal(await card.locator(".cwl-live-team-grid").isVisible(),false);
