@@ -4409,6 +4409,10 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan .cwl-live-workspace .cwl-live-team-details>summary{display:none!important}
 #view-plan .cwl-live-workspace .cwl-live-team-details>.cwl-live-attack{margin:0;padding:7px 4px;grid-template-columns:116px minmax(0,1fr);gap:8px;min-height:48px}
 #view-plan .cwl-live-workspace .cwl-live-attack.pending .cwl-live-attack-pending{color:var(--amber);font-weight:650}
+#view-plan .day-card[data-attack-workspace="open"] .cwl-live-workspace .cwl-live-team-own>.cwl-live-attack.pending{grid-template-columns:minmax(0,1fr);min-height:44px}
+#view-plan .day-card[data-attack-workspace="open"] .cwl-live-workspace .cwl-live-team-own>.cwl-live-attack.pending>.cwl-live-attack-result{display:none}
+#view-plan .day-card[data-attack-workspace="open"] .cwl-live-workspace .cwl-live-team-own>.cwl-live-attack.pending>.cwl-live-fight{justify-content:space-between;align-items:center;gap:4px 12px}
+#view-plan .cwl-attack-workspace-nav button{overflow-wrap:normal;word-break:normal}
 #view-plan .cwl-live-workspace .cwl-live-fight,#view-plan .cwl-live-workspace .cwl-live-player,#view-plan .cwl-live-workspace .cwl-live-target{min-width:0;overflow-wrap:anywhere}
 #view-plan .day-card[data-attack-workspace]:not([data-attack-workspace="plan"])>.lineup,
 #view-plan .day-card[data-attack-workspace]:not([data-attack-workspace="plan"])>.changes,
@@ -4417,7 +4421,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan .day-card[data-attack-workspace]>.mobile-lineup-toggle{display:none!important}
 #view-plan .day-card[data-attack-workspace="plan"]>.lineup{display:grid!important}
 @media(min-width:1000px){
- #view-plan.desktop-one-day #planDays .day-card[data-attack-workspace]{max-width:1160px;margin-inline:auto;width:100%}
+ #view-plan #planDays .day-card[data-attack-workspace]{max-width:1160px;margin-inline:auto;width:100%;box-sizing:border-box}
  #view-plan .cwl-live-workspace .cwl-live-team-details>.cwl-live-attack{grid-template-columns:145px minmax(0,1fr)}
 }
 @media(max-width:699px){
@@ -4428,6 +4432,11 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-plan .cwl-live-workspace .cwl-live-ths{margin-block:5px}
  #view-plan .day-card[data-attack-workspace="plan"]>.lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important}
 }
+@media(max-width:370px){
+ #view-plan .cwl-attack-workspace-nav{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-plan .cwl-attack-workspace-nav button{font-size:12px}
+}
+
 
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
