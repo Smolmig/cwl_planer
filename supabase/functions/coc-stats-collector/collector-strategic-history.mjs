@@ -9,7 +9,7 @@ const key=(t,rh,s,d)=>JSON.stringify([t,rh,s,Math.round(d)]);
 export function selectVerifiedStrategicHistory({clanId,clanTag,wars=[],attacks=[],missedEvents=[],groups=[],lineups=[],asOf}={}){
  if(!clanId||!valid(clanTag)||!Number.isFinite(asOf)||[wars,attacks,missedEvents,groups,lineups].some(xs=>!Array.isArray(xs)||xs.some(x=>x.clan_id!==clanId)))throw Error("history_scope");
  const attackMap=new Map();
- for(const a of attacks){if(!attackMap.has(a.war_key))attackMap.set(a.war_key,[]);attackMap.get(a.war_key).push(a)}
+ for(const a of attacks){if(!(stamp(a.created_at)<=asOf))continue;if(!attackMap.has(a.war_key))attackMap.set(a.war_key,[]);attackMap.get(a.war_key).push(a)}
  const witnessed=w=>{
   if(w.source!=="api"||w.war_type!=="cwl"||w.finalized!==true||!String(w.war_key).startsWith("cwl:")||![15,30].includes(w.team_size))return false;
   const warTag=w.war_key.slice(4),season=String(w.started_at).slice(0,7);
