@@ -90,3 +90,24 @@ test("roster suitability never turns missing form or open participation into an 
   assert.equal(result.canApply,false);
  }
 });
+
+test("daily medal and target presentation follow the publishable global plan rather than local swaps",async()=>{
+ const {alignDailyPreviewToRest}=await mod;
+ const daily={ok:true,held:[],players:[{id:"a",confirmedPreparationAppearances:1,openLiveAttacks:1,theoreticalAdditionalStars:6},{id:"b",confirmedPreparationAppearances:0,openLiveAttacks:0,theoreticalAdditionalStars:0}],targetPreviews:[{day:2,ok:true,proposal:[]}]};
+ const rest={ok:true,plan:[{day:1,lineup:["a"]},{day:2,lineup:["b"]},{day:3,lineup:["a"]}],changes:[{day:2,removed:["a"],added:["b"]}]};
+ const group={upcoming:[{day:2}]},before=JSON.stringify(daily);
+ const aligned=alignDailyPreviewToRest(daily,rest,group);
+ assert.equal(aligned.players[0].confirmedPreparationAppearances,0);assert.equal(aligned.players[0].theoreticalAdditionalStars,3);
+ assert.equal(aligned.players[1].confirmedPreparationAppearances,1);assert.equal(aligned.players[1].theoreticalAdditionalStars,3);
+ assert.equal(aligned.targetPreviews[0].reason,"refresh_actual_preparation_roster");assert.equal(JSON.stringify(daily),before);
+ assert.equal(alignDailyPreviewToRest(daily,{ok:false},group),daily);
+});
+test("daily UI renders only one primary proposal when global plan is available",async()=>{
+ const {createStrategicPilotView}=await view,dom=new JSDOM('<main id="view-plan"><div id="anchor"></div></main>'),d=dom.window.document;
+ const c={...data().context,phase:"daily",season:"2026-11"};
+ const payload={kind:"daily",mode:"balanced",canApply:false,expiresAt:Date.now()+60000,historyNote:"Test",display:{tableStatus:"Tabelle",dataStatus:"Daten",recommendation:null,medals:[]},rest:{ok:true,provisionalDays:[],warnings:[],changes:[{day:2,removed:["Global A"],added:["Global B"]}]},changes:[{day:2,removed:["Lokal A"],added:["Lokal B"]}],editableDays:[2],targets:[]};
+ createStrategicPilotView({anchor:d.querySelector("#anchor"),getContext:()=>c,load:async()=>payload});
+ const root=d.querySelector("#planStrategicPilot");root.open=true;root.querySelector("#strategicPilotCalculate").click();await new Promise(r=>setImmediate(r));
+ assert.match(root.textContent,/Global A/);assert.doesNotMatch(root.textContent,/Lokal A|Keine Wechsel empfohlen/);
+ dom.window.close();
+});
