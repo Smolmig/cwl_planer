@@ -130,3 +130,16 @@ test("registration assigns fewer optional appearances for repeated verified miss
  const fixed=previewSeasonCandidates({...args,members:members.map((m,i)=>i===0?{...m,fixed:true}:m),obligations});
  assert.equal(fixed.rows[0].scenarioAppearances,7);
 });
+
+test("smaller registration scenario cannot trade away reliable members for a worse adjusted advantage",async()=>{
+ const {compareSeasonRosterSizes}=await mod;
+ const members=Array.from({length:20},(_,i)=>member(i));
+ const facts=members.flatMap((m,i)=>Array.from({length:12},(_,j)=>fact(m,j,i<18?3:2)));
+ const args={members,facts,asOf:now,mode:"performance",slots:15,days:7,planStandard:planCwl};
+ const baseline=compareSeasonRosterSizes(args);
+ assert.ok(baseline.ok);
+ assert.ok(baseline.scenarios.length>1,"without reliability disadvantage a smaller scenario can be reviewed");
+ const obligations=members.flatMap((m,i)=>Array.from({length:i<18?28:12},(_,j)=>({playerTag:m.playerTag,slotKey:"slot"+j,result:j<12?"performed":"missed",eventAt:now-day,observedAt:now-day,verified:true})));
+ const actual=compareSeasonRosterSizes({...args,obligations});
+ assert.ok(actual.ok);assert.equal(actual.scenarios.length,1);
+});
