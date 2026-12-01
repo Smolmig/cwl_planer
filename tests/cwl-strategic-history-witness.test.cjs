@@ -22,3 +22,12 @@ test("duplicate complete import augments only exact witnessed API war, never add
  let r=selectVerifiedStrategicHistory(x);assert.equal(r.wars.length,1);assert.equal(r.attacks.length,15);assert.equal(r.wars[0].missed_log_complete,true);
  x.groups=[];r=selectVerifiedStrategicHistory(x);assert.equal(r.wars.length,0);
 });
+
+test("legacy witness cannot use attack rows from after the calculation cutoff",async()=>{
+ const {selectVerifiedStrategicHistory}=await load(),x=fixture();
+ const later=x.attacks.map((a,i)=>i===0?{...a,created_at:new Date(now+1).toISOString()}:a);
+ const missing=selectVerifiedStrategicHistory({...x,attacks:later});
+ assert.equal(missing.wars.length,0);assert.equal(missing.attacks.length,0);
+ const visible=selectVerifiedStrategicHistory({...x,attacks:later,asOf:now+1});
+ assert.equal(visible.wars.length,1);assert.equal(visible.attacks.length,15);
+});
