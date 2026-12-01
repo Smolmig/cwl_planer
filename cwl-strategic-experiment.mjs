@@ -133,13 +133,14 @@ function count(plans,ids){
 // This is a bounded local search, not globally optimal nor a real win prediction.
 export function previewSeasonCandidates({members=[],facts=[],obligations=[],asOf,mode,slots=15,days=7,planStandard}={}){
  if(!Object.hasOwn(modeRules,mode)||![15,30].includes(slots)||![5,7].includes(days)||typeof planStandard!=="function")throw Error("invalid_scenario");
- const roster=rosterOf(members);
+ const roster=rosterOf(members,true);
  const evidence=buildStrategicEvidence({members:roster,facts,obligations,asOf});
  return previewWithEvidence({roster,evidence,mode,slots,days,planStandard});
 }
 function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
  const profiles=new Map(evidence.profiles.map(p=>[p.id,p]));
  const active=roster.filter(m=>m.cocSyncState!=="former"&&m.participationIntent!=="no"&&m.participating!==false);
+ if(active.length>50)throw Error("invalid_roster");
  const activeIds=active.map(m=>m.id),byId=new Map(active.map(m=>[m.id,m]));
  const conditional=active.filter(m=>m.participationIntent!=="yes").map(m=>m.id);
  const baseline=planStandard({members:active.map(m=>({...m,participating:true,statuses:[...m.statuses]})),slots,days});
@@ -213,7 +214,7 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
 export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asOf,mode,slots=15,days=7,planStandard}={}){
  const full=previewSeasonCandidates({members,facts,obligations,asOf,mode,slots,days,planStandard});
  if(!full.ok)return {ok:false,calibrated:false,conflicts:full.conflicts,scenarios:[],recommendation:null};
- const roster=rosterOf(members),profiles=new Map(full.evidence.profiles.map(p=>[p.id,p]));
+ const roster=rosterOf(members,true),profiles=new Map(full.evidence.profiles.map(p=>[p.id,p]));
  const byId=new Map(roster.map(m=>[m.id,m]));
  const active=roster.filter(m=>m.cocSyncState!=="former"&&m.participationIntent!=="no"&&m.participating!==false);
  const available=(m,d)=>m.statuses[d]!=="out";
