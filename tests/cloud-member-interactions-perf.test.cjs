@@ -307,3 +307,34 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
   }
  }finally{await browser.close()}
 });
+
+test("linked-clan identical names with unique valid tags are distinguished without warnings; real identity gaps remain",{timeout:90000},async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  try{
+   await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:code});
+   const result=await page.evaluate(()=>{
+    window.__setMembers(4,true);
+    const root=document.getElementById("memberList");
+    const a=state.members[0],b=state.members[1];
+    a.playerTag="#2PYQ";b.playerTag="#2PYV";
+    renderMembers();
+    const local=root.querySelectorAll(".dup-warning").length;
+    window.CWLCloud={active:true,hasApiClan:()=>true};
+    renderMembers();
+    const resolved=root.querySelectorAll(".dup-warning").length;
+    const tags=[...root.querySelectorAll(".member-identity-tag")].map(e=>e.textContent);
+    b.playerTag="";renderMembers();
+    const missing=[...root.querySelectorAll(".member:has(.dup-warning)")].map(e=>e.dataset.id);
+    b.playerTag="#2PYQ";renderMembers();
+    const conflict=root.querySelectorAll(".dup-warning").length;
+    b.playerTag="#2PYV";renderMembers();
+    const recovered=root.querySelectorAll(".dup-warning").length;
+    return {local,resolved,tags,missing,conflict,recovered};
+   });
+   assert.deepEqual(result,{local:2,resolved:0,tags:["#2PYQ","#2PYV"],missing:["id1"],conflict:2,recovered:0});
+  }finally{await page.close()}
+ }finally{await browser.close()}
+});
