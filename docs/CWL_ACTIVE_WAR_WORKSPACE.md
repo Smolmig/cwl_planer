@@ -1,0 +1,9 @@
+# CWL-Kriegstags-Arbeitsbereich (01.12.2026)
+Ausgangsbasis: v1.43.0 / main 0e334939, Mitglieder- und Kaderworkflow #369 gemergt. Priorität Dezember-CWL.
+## Erster struktureller Schritt
+- Tatsächlich gestarteter, verfügbarer CWL-Krieg: eigene offene Angriffe standardmäßig direkt sichtbar, keine zweite Aufklappaktion. Eigene Teamliste, Gegnerteam und geplante/fixierte Aufstellung per vier klaren Ansichten. Nur der gewählte Inhalt sichtbar; vorhandene Planaktionen erreichbar über Aufstellung.
+- Bestehende Angriffsdaten/Zeilen, Vorbereitung, Wechselprüfung, Missed-Review, API-Freshness und Rechte unverändert. Kein Eingriff in Solver, Speicherung oder API. Gespeicherte Daten ausdrücklich gekennzeichnet; unvollständiges Roster bekommt keine scheinbar bestätigte Zahl offener Angriffe.
+- Anzeigeauswahl pro Clan/Saison/Krieg im Arbeitsspeicher; Rücksetzen bei Kontextwechsel. Direkter Aktueller-Krieg-Button nur bei eindeutigem frischen API-Krieg. Kein automatischer Sprung weg von einem bewusst gewählten historischen Tag.
+- Begrenzte Arbeitsbreite, mobile 44px-Schalter und Zeilen statt Kartenwand. Bisherige Vorbereitung/abgeschlossene Kriege bleiben zunächst in der bisherigen Darstellung.
+## Abnahme vor Freigabe
+Neue echte Chromium-Browser-Interaktion mit synthetischen 15-Spieler-Angriffsdaten in 320/390/1366/3440px, Arena/Light: offene/alle eigene/gegnerische/Plan-Ansichten, keine sichtbaren Disclosure-Summaries im aktiven Angriffsbereich, kein horizontaler Overflow, 44px-Touchziele, Warnung bei unvollständigem gespeichertem Stand. Noch erforderlich: vollständige Regression, visuelle Abnahme, echte integrierte Refresh-/Rollen-/Kontextprüfung inkl. Vorbereitung und Kriegsende, ggf. Anpassung der Übersicht oberhalb des Tages, Release/Cache-Keys. Keine Produktionsfreigabe in diesem Commit.

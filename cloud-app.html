@@ -4389,6 +4389,46 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-members .strategic-roster-stepbar [data-roster-back]{display:inline-flex;flex:0 0 44px;justify-content:center;align-items:center;font-size:20px}
 }
 
+
+/* Active-war workspace: show one task at a time instead of stacked team/plan disclosures.
+   Only applies to an actual API inWar round, never a speculative plan. */
+#view-plan #cwlCurrentDayBtn:not([hidden]){display:inline-flex;align-items:center;min-height:44px;color:var(--primary);white-space:normal}
+#view-plan .day-switcher-header{flex-wrap:wrap;gap:6px 10px}
+#view-plan .day-card[data-attack-workspace] .cwl-live-day{background:transparent!important;border:0!important;padding:0!important;margin:8px 0}
+#view-plan .day-card[data-attack-workspace] .cwl-live-header{margin-bottom:4px}
+#view-plan .cwl-attack-workspace-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px;margin:12px 0 8px;align-items:stretch}
+#view-plan .cwl-attack-workspace-nav button{min-width:0;min-height:44px;background:var(--card);border:1px solid var(--line);border-radius:8px;color:var(--text);font:inherit;font-weight:650;font-size:12px;line-height:1.3;padding:6px 5px;cursor:pointer;overflow-wrap:anywhere}
+#view-plan .cwl-attack-workspace-nav button[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
+#view-plan .cwl-attack-workspace-nav button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+#view-plan .cwl-attack-workspace-counts{display:flex;flex-wrap:wrap;gap:4px 16px;font-size:12px;font-variant-numeric:tabular-nums;color:var(--muted);margin:7px 0 2px}
+#view-plan .cwl-attack-workspace-counts strong{color:var(--text)}
+#view-plan .cwl-attack-workspace-note{font-size:12px;line-height:1.4;margin:4px 0 8px;color:var(--muted)}
+#view-plan .cwl-attack-workspace-note[hidden],#view-plan .cwl-attack-workspace-empty[hidden],#view-plan .cwl-live-workspace .cwl-live-team-grid[hidden],#view-plan .cwl-live-workspace .cwl-live-team-details[hidden],#view-plan .cwl-live-workspace .cwl-live-attack[hidden]{display:none!important}
+#view-plan .cwl-live-workspace .cwl-live-team-grid{display:block;margin:4px 0 0}
+#view-plan .cwl-live-workspace .cwl-live-team-details{border:0!important;background:transparent!important;box-shadow:none!important;border-radius:0!important}
+#view-plan .cwl-live-workspace .cwl-live-team-details>summary{display:none!important}
+#view-plan .cwl-live-workspace .cwl-live-team-details>.cwl-live-attack{margin:0;padding:7px 4px;grid-template-columns:116px minmax(0,1fr);gap:8px;min-height:48px}
+#view-plan .cwl-live-workspace .cwl-live-attack.pending .cwl-live-attack-pending{color:var(--amber);font-weight:650}
+#view-plan .cwl-live-workspace .cwl-live-fight,#view-plan .cwl-live-workspace .cwl-live-player,#view-plan .cwl-live-workspace .cwl-live-target{min-width:0;overflow-wrap:anywhere}
+#view-plan .day-card[data-attack-workspace]:not([data-attack-workspace="plan"])>.lineup,
+#view-plan .day-card[data-attack-workspace]:not([data-attack-workspace="plan"])>.changes,
+#view-plan .day-card[data-attack-workspace]:not([data-attack-workspace="plan"])>.plan-rotation-backup,
+#view-plan .day-card[data-attack-workspace]:not([data-attack-workspace="plan"])>.day-actions,
+#view-plan .day-card[data-attack-workspace]>.mobile-lineup-toggle{display:none!important}
+#view-plan .day-card[data-attack-workspace="plan"]>.lineup{display:grid!important}
+@media(min-width:1000px){
+ #view-plan.desktop-one-day #planDays .day-card[data-attack-workspace]{max-width:1160px;margin-inline:auto;width:100%}
+ #view-plan .cwl-live-workspace .cwl-live-team-details>.cwl-live-attack{grid-template-columns:145px minmax(0,1fr)}
+}
+@media(max-width:699px){
+ #view-plan .cwl-live-workspace .cwl-live-team-details>.cwl-live-attack{grid-template-columns:90px minmax(0,1fr);gap:5px;padding:7px 2px}
+ #view-plan .cwl-live-workspace .cwl-live-attack-result{gap:4px;flex-wrap:wrap}
+ #view-plan .cwl-live-workspace .cwl-live-stars{font-size:15px}
+ #view-plan .cwl-attack-workspace-nav button{font-size:11px;padding:5px 3px}
+ #view-plan .cwl-live-workspace .cwl-live-ths{margin-block:5px}
+ #view-plan .day-card[data-attack-workspace="plan"]>.lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important}
+}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
@@ -4439,7 +4479,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   </div>
 </div>
 <main class="content">
-<section id="view-plan" class="view active">
+<section id="view-plan" class="view active" data-day-workspace="v1">
   <div id="recoveryBanner" class="recovery-banner hidden"><b>⚠ Lokaler Speicher benötigt Aufmerksamkeit</b><p id="recoveryMessage"></p><div class="actions"><button class="btn primary hidden" id="recoveryExportBtn">JSON-Backup jetzt sichern</button><button class="btn hidden" id="recoveryRetryBtn">Speichern erneut versuchen</button><button class="btn primary hidden" id="recoveryAcceptBtn">Wiederhergestellten Stand übernehmen</button><button class="btn" id="recoveryImportBtn">Backup wiederherstellen</button><button class="btn danger" id="recoveryEmptyBtn">Leeres Profil starten</button></div></div>
   <div class="card plan-overview" id="planOverview">
     <div class="section-title view-lead-heading"><div class="view-lead-copy"><span class="view-lead-kicker">PLANUNG</span><h3>CWL-Plan</h3></div><div class="actions"><span class="badge ok" id="saveBadge">automatisch gespeichert</span><button class="btn small mobile-overview-toggle" id="mobileOverviewToggle" aria-expanded="false" aria-controls="planOverview" title="Weitere Kennzahlen und Aktionen">Details ▾</button></div></div>
@@ -4473,7 +4513,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     </details>
   </section>
   <div class="mobile-day-switcher" id="mobileDaySwitcher" aria-label="CWL-Tag wählen">
-  <div class="day-switcher-header"><span class="day-switcher-label">Kriegstag wählen</span><div class="desktop-day-mode" role="group" aria-label="Tagesansicht"><button type="button" class="btn small" id="singleDayMode" aria-pressed="false">Einzeltag</button><button type="button" class="btn small" id="allDaysMode" aria-pressed="true">Alle Tage</button></div></div>
+  <div class="day-switcher-header"><span class="day-switcher-label">Kriegstag wählen</span><button type="button" class="btn small" id="cwlCurrentDayBtn" hidden>Aktueller Krieg</button><div class="desktop-day-mode" role="group" aria-label="Tagesansicht"><button type="button" class="btn small" id="singleDayMode" aria-pressed="false">Einzeltag</button><button type="button" class="btn small" id="allDaysMode" aria-pressed="true">Alle Tage</button></div></div>
   <div class="mobile-day-tabs" id="mobileDayTabs"></div>
 </div>
   <div id="planDays"></div>
