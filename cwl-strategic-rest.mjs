@@ -1,5 +1,6 @@
 // Global strategic assignment using the existing hard-constraint min-cost
 // solver. Unknown future pairings are provisional, not actual attack targets.
+import {strategicReliabilityPenalty} from "./cwl-strategic-experiment.mjs";
 const MODES={performance:{rotation:24,medal:8,development:0},balanced:{rotation:90,medal:110,development:12},development:{rotation:100,medal:135,development:65}};
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(x=>b.includes(x));
@@ -82,7 +83,7 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  const stable=new Set(stableDays.filter(d=>Number.isInteger(d)&&d>=1&&d<=days));
  const dayCosts=active.map(m=>({id:m.id,costs:Array.from({length:days},(_,i)=>{
   const d=i+1,x=match.get(m.id+"|"+d),existing=base[i].lineup.includes(m.id);
-  const value=(3-x.index)*180*x.pressure+Math.max(0,maxRh-m.townHall)*(known.has(d)?24:12);
+  const value=(3-x.index+strategicReliabilityPenalty(profiles.get(m.id),mode))*180*x.pressure+Math.max(0,maxRh-m.townHall)*(known.has(d)?24:12);
   // Only penalize changes to a previously valid published schedule,
   // not a newly constructed standard plan. A confirmed preparation day
   // is more sensitive than a distant provisional slot.
