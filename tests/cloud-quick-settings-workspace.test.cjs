@@ -3,6 +3,19 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const {chromium}=require("playwright");
 const root=path.resolve(__dirname,"..");
 const app=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8"),sync=fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8");
+// A transient compositor capture error is not a layout failure. Retry once
+// after a fresh rendered frame, but still require a real PNG; all layout,
+// role and touch-target assertions run independently before the capture.
+async function captureScreenshot(page,file){
+ try{await page.screenshot({path:file,animations:"disabled",timeout:15000})}
+ catch(error){
+  if(!String(error?.message).includes("Unable to capture screenshot"))throw error;
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.screenshot({path:file,animations:"disabled",timeout:15000});
+ }
+ const png=fs.readFileSync(file);
+ assert.ok(png.length>100&&png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),"real PNG required");
+}
 const html=app.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b[^>]*>/gi,"");
 test("Cloud quick settings preserve single-instance controls and viewer navigation allowlist",()=>{
  for(const id of ["settingsRulesSection","settingsAutoRosterBox","settingsBackupSection","settingsAppearanceSection","themeSelect","settingsClose","openReleaseHistory","reportBugBtn"]){
@@ -41,7 +54,7 @@ test("Cloud quick settings retain detailed fallback pages and local settings at 
      for(const x of result.visible)assert.ok(x.h>=43,JSON.stringify({theme,width,x}));
      if(theme==="arena"||theme==="light"){
       fs.mkdirSync(path.join(root,"ux-screenshots"),{recursive:true});
-      await page.screenshot({path:path.join(root,"ux-screenshots","quick-settings-"+theme+"-"+width+".png")});
+      await captureScreenshot(page,path.join(root,"ux-screenshots","quick-settings-"+theme+"-"+width+".png"));
      }
     }
     const fallback=await page.evaluate(()=>{
@@ -111,7 +124,7 @@ test("Grouped More: compact navigation across widths, roles and local/Cloud mode
      assert.ok(m.owner.every(x=>x.height>=44));
      if(theme==="arena"||theme==="light"){
       fs.mkdirSync(path.join(root,"ux-screenshots"),{recursive:true});
-      await page.screenshot({path:path.join(root,"ux-screenshots","grouped-more-"+theme+"-"+width+".png")});
+      await captureScreenshot(page,path.join(root,"ux-screenshots","grouped-more-"+theme+"-"+width+".png"));
      }
      await page.evaluate(()=>{for(const key of ["management","goldpass"])document.querySelector('[data-more-action="'+key+'"]').hidden=true});
     }

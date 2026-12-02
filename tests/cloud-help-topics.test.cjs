@@ -5,7 +5,13 @@ const root=path.resolve(__dirname,".."),app=fs.readFileSync(path.join(root,"clou
 test("Help groups preserve detailed guidance, correct obsolete paths and distinguish live beta from tracking",()=>{
  const d=new JSDOM(html).window.document,help=d.getElementById("view-help"),text=help.textContent;
  assert.equal(help.querySelectorAll(".help-topic").length,11);
- assert.equal(help.querySelectorAll(".help-item").length,31);
+ assert.equal(help.querySelectorAll(".help-item").length,33);
+ const headings=[...help.querySelectorAll(".help-item > b,.help-item > p > b")].map(x=>x.textContent);
+ assert.equal(headings.filter(x=>x==="Mitglieder und Leistungsanzeige").length,1);
+ assert.equal(headings.filter(x=>x==="Kriegstag direkt bedienen").length,1);
+ assert.match(help.querySelector("#helpTopic-members").textContent,/Basis: RH18 \+ 19/);
+ assert.match(help.querySelector("#helpTopic-members").textContent,/CWL-Form \(letzte abgeschlossene Liga\)/);
+ assert.match(help.querySelector("#helpTopic-planning").textContent,/Im laufenden Krieg stehen offene Angriffe zuerst/);
  assert.equal(help.querySelectorAll("#cloudPortableHelp").length,1);
  assert.ok(help.querySelector(".help-steps").compareDocumentPosition(help.querySelector(".help-topics"))&4);
  assert.doesNotMatch(text,/Es gibt noch keinen automatischen Strategiemodus|CWL-Regeln & Grunddaten“ lässt sich das ausschalten|Über das Wolkensymbol/);
