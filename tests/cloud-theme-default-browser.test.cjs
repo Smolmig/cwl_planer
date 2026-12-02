@@ -21,7 +21,7 @@ const serve=()=>http.createServer((req,res)=>{
  }
  res.writeHead(404);res.end("");
 });
-test("Cloud Gold first visit, saved choices, system, malformed prefs and separate Offline PWA",{
+test("Cloud Arena first visit, legacy choices, system migration, malformed prefs and separate Offline PWA",{
  timeout:150000
 },async()=>{
  assert.match(html,/<html lang="de" data-theme="arena">/);
@@ -51,7 +51,7 @@ test("Cloud Gold first visit, saved choices, system, malformed prefs and separat
     }),KEY);
     assert.equal(fresh.resolved,"arena",JSON.stringify({width,fresh}));
     assert.equal(fresh.option,"arena");
-    assert.match(fresh.first,/Gold \(Standard\)/);
+    assert.equal(fresh.first,"Arena Dunkel (Standard)");
     assert.equal(fresh.meta,"#151a20");
     assert.ok(fresh.overflow<=3,JSON.stringify({width,fresh}));
     assert.ok(fresh.saved===null||JSON.parse(fresh.saved).theme==="arena");
@@ -64,8 +64,8 @@ test("Cloud Gold first visit, saved choices, system, malformed prefs and separat
      option:document.getElementById("themeSelect").value,
      saved:JSON.parse(localStorage.getItem(key))
     }),KEY);
-    assert.equal(old.theme,"dark",JSON.stringify({width,old}));
-    assert.equal(old.option,"dark");
+    assert.equal(old.theme,"arena",JSON.stringify({width,old}));
+    assert.equal(old.option,"arena");
     assert.equal(old.saved.compactPlan,true);
     assert.equal(old.saved.dayViewMode,"single");
     assert.equal(old.saved.lastBackupAt,12345);
@@ -105,18 +105,18 @@ test("Cloud Gold first visit, saved choices, system, malformed prefs and separat
    for(const [raw,expected] of [
     [JSON.stringify({theme:"invalid"}),"arena"],
     ["{broken JSON","arena"],
-    [JSON.stringify({theme:"cyberlight"}),"cyberlight"],
+    [JSON.stringify({theme:"cyberlight"}),"light"],
     [JSON.stringify({theme:"system"}),"light"]
    ]){
     await page.evaluate(({key,value})=>localStorage.setItem(key,value),{key:KEY,value:raw});
     await page.reload({waitUntil:"domcontentloaded"});
     assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),expected,raw);
    }
-   assert.equal(await page.locator("#themeSelect").inputValue(),"system");
+   assert.equal(await page.locator("#themeSelect").inputValue(),"light");
    await page.emulateMedia({colorScheme:"dark"});
    await page.reload({waitUntil:"domcontentloaded"});
-   assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),"dark");
-   assert.equal(await page.locator("#themeSelect").inputValue(),"system");
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),"arena");
+   assert.equal(await page.locator("#themeSelect").inputValue(),"arena");
   }finally{await page.close()}
  }finally{
   await browser.close();await new Promise(ok=>server.close(ok))

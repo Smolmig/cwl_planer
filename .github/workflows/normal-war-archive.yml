@@ -1,0 +1,45 @@
+name: Normal CW archive SQL
+on:
+  pull_request:
+    paths:
+      - 'scripts/cwl-normal-war-archive.sql'
+      - 'supabase/functions/coc-stats-collector/collector-normal-war-report.mjs'
+      - 'tests/collector-normal-war-report.test.cjs'
+      - 'tests/collector-normal-war-probe.test.cjs'
+      - 'supabase/functions/coc-stats-collector/collector-normal-war-probe.mjs'
+      - '.github/workflows/collect-war-stats.yml'
+      - 'tests/sql/normal-war-archive-*.sql'
+      - 'tests/sql/package6-large-report-fixture.sql'
+      - '.github/workflows/normal-war-archive.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify immutable archive and tenant access
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/normal-war-archive-setup.sql scripts/cwl-normal-war-archive.sql tests/sql/normal-war-archive-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Exercise 480 full 50v50 reports and archive RLS
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/package6-large-report-fixture.sql tests/sql/normal-war-archive-load.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Verify two-sided report validation
+        run: node --test tests/collector-normal-war-report.test.cjs tests/collector-normal-war-probe.test.cjs tests/collector-activity-probe.test.cjs

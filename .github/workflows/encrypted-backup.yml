@@ -45,6 +45,25 @@ jobs:
           set -euo pipefail
           mkdir -p "${RUNNER_TEMP}/cwl-backup"
           umask 077
+          # Independent catalog check: all five package-6 relations must be
+          # present or none. Only the count is written, inside the ciphertext.
+          # A deployment racing the dump is rejected, not silently certified.
+          command -v psql >/dev/null || { echo '::error::PostgreSQL client unavailable'; exit 1; }
+          package6_catalog() {
+            PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=15000" \
+              psql -X -qAt -v ON_ERROR_STOP=1 --dbname="${SUPABASE_DB_URL}" \
+              -c "SELECT count(*) FROM (VALUES ('private.cwl_portable_backup_v2_witnesses'), ('private.cwl_portable_v2_restore_checkpoints'), ('private.cwl_portable_backup_v2_release'), ('private.cwl_normal_war_archive_release'), ('public.cwl_normal_war_details')) AS expected(name) WHERE to_regclass(name) IS NOT NULL;" 2>/dev/null
+          }
+          # The reset-safe Grind ledger is a separate all-or-none relation family.
+          grind_catalog() {
+            PGOPTIONS="-c default_transaction_read_only=on -c statement_timeout=15000" \
+              psql -X -qAt -v ON_ERROR_STOP=1 --dbname="${SUPABASE_DB_URL}" \
+              -c "SELECT count(*) FROM (VALUES ('public.cwl_grind_donation_checkpoints'), ('public.cwl_grind_donation_events'), ('private.cwl_grind_donation_release')) AS expected(name) WHERE to_regclass(name) IS NOT NULL;" 2>/dev/null
+          }
+          grind_before="$(grind_catalog)" || { echo '::error::Grind schema catalog unavailable'; exit 1; }
+          [[ "$grind_before" == 0 || "$grind_before" == 3 ]] || { echo '::error::Incomplete Grind ledger schema; backup cannot be certified'; exit 1; }
+          before="$(package6_catalog)" || { echo '::error::Backup schema catalog unavailable'; exit 1; }
+          [[ "$before" == 0 || "$before" == 5 ]] || { echo '::error::Incomplete package 6 schema; backup cannot be certified'; exit 1; }
           supabase db dump --db-url "${SUPABASE_DB_URL}" --role-only -f "${RUNNER_TEMP}/cwl-backup/roles.sql"
           supabase db dump --db-url "${SUPABASE_DB_URL}" -f "${RUNNER_TEMP}/cwl-backup/schema.sql"
           supabase db dump --db-url "${SUPABASE_DB_URL}" --data-only --use-copy -f "${RUNNER_TEMP}/cwl-backup/data.sql"
@@ -60,6 +79,12 @@ jobs:
           test -s "${RUNNER_TEMP}/cwl-backup/auth-data.sql"
           test -s "${RUNNER_TEMP}/cwl-backup/private-schema.sql"
           test -s "${RUNNER_TEMP}/cwl-backup/private-data.sql"
+          after="$(package6_catalog)" || { echo '::error::Backup schema catalog unavailable'; exit 1; }
+          [[ "$after" == "$before" ]] || { echo '::error::Package 6 schema changed during backup'; exit 1; }
+          printf '%s\n' "$after" > "${RUNNER_TEMP}/cwl-backup/package6-catalog.txt"
+          grind_after="$(grind_catalog)" || { echo '::error::Grind schema catalog unavailable'; exit 1; }
+          [[ "$grind_after" == "$grind_before" ]] || { echo '::error::Grind ledger schema changed during backup'; exit 1; }
+          printf '%s\n' "$grind_after" > "${RUNNER_TEMP}/cwl-backup/grind-catalog.txt"
           # Verify actual auth.users data, not just an empty COPY header.
           # The separate script avoids shell-regex escaping errors and prints no private rows.
           python3 scripts/verify_auth_dump.py "${RUNNER_TEMP}/cwl-backup/auth-data.sql"

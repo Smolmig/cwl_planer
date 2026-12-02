@@ -1,0 +1,134 @@
+name: Portable backup v2 full restore SQL
+on:
+  pull_request:
+    paths:
+      - 'scripts/cwl-normal-war-archive.sql'
+      - 'scripts/cwl-portable-backup-pristine-feature-guard.sql'
+      - 'tests/sql/normal-war-archive-setup.sql'
+      - 'scripts/cwl-grind-counter-transition.sql'
+      - 'scripts/cwl-grind-donation-ledger.sql'
+      - 'scripts/cwl-portable-backup-v2-*.sql'
+      - 'tests/sql/portable-backup-v2-restore-*.sql'
+      - 'tests/sql/package6-large-report-fixture.sql'
+      - 'tests/sql/portable-backup-v2-restore-locks.py'
+      - 'tests/sql/portable-backup-v2-api-cases.sql'
+      - '.github/workflows/portable-backup-v2-restore.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify signed 24-area multi-clan restore and rollback
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/portable-cloud-export-fixture.sql tests/sql/portable-cloud-restore-fixture.sql supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql tests/sql/portable-pristine-clan-restore-fixture.sql tests/sql/portable-backup-v2-restore-setup.sql scripts/cwl-grind-counter-transition.sql scripts/cwl-grind-donation-ledger.sql scripts/cwl-portable-backup-v2-export.sql scripts/cwl-portable-backup-v2-restore.sql tests/sql/portable-backup-v2-restore-cases.sql scripts/cwl-portable-backup-v2-api.sql tests/sql/portable-backup-v2-api-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Exercise witnessed export and restore of 240 full reports
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/package6-large-report-fixture.sql tests/sql/portable-backup-v2-restore-load.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Verify concurrent writer and restore lock behavior
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: python3 tests/sql/portable-backup-v2-restore-locks.py
+
+  integrated-install:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assemble isolated existing-schema fixture without substituting new archive DDL
+        run: |
+          set -euo pipefail
+          node <<'NODE'
+          const fs = require('node:fs');
+          const setup = fs.readFileSync('tests/sql/portable-backup-v2-restore-setup.sql','utf8');
+          const start = 'CREATE TABLE public.cwl_normal_war_details(';
+          const seed = 'INSERT INTO public.cwl_normal_war_details VALUES';
+          const a = setup.indexOf(start), b = setup.indexOf(seed);
+          if(a < 0 || b <= a || setup.indexOf(start,a+1) !== -1) throw Error('Archive fixture structure changed');
+          fs.writeFileSync('/tmp/package6-existing.sql',setup.slice(0,a));
+          fs.writeFileSync('/tmp/package6-archive-seed.sql',setup.slice(b));
+          const archiveFixture = fs.readFileSync('tests/sql/normal-war-archive-setup.sql','utf8');
+          const h = archiveFixture.indexOf('CREATE FUNCTION private.cwl_is_member(');
+          const end = archiveFixture.indexOf('ALTER TABLE public.cwl_clans ENABLE ROW LEVEL SECURITY;',h);
+          if(h < 0 || end <= h) throw Error('Membership fixture changed');
+          fs.appendFileSync('/tmp/package6-existing.sql',archiveFixture.slice(h,end));
+          const guard = fs.readFileSync('scripts/cwl-portable-backup-pristine-feature-guard.sql','utf8');
+          const defs = guard.split('-- BEGIN WORKER DEFINITIONS\n')[1].split('-- END WORKER DEFINITIONS')[0];
+          const regex = /^ -- BEGIN FEATURE-EMPTY GUARD #178\n[\s\S]*?^ -- END FEATURE-EMPTY GUARD #178\n/gm;
+          if([...defs.matchAll(regex)].length !== 2) throw Error('Expected both existing-worker guards');
+          fs.writeFileSync('/tmp/package6-legacy-workers.sql',defs.replace(regex,''));
+          NODE
+      - name: Install complete migration chain with all release gates closed
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/portable-cloud-export-fixture.sql tests/sql/portable-cloud-restore-fixture.sql supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql tests/sql/portable-pristine-clan-restore-fixture.sql /tmp/package6-existing.sql /tmp/package6-legacy-workers.sql scripts/cwl-grind-counter-transition.sql scripts/cwl-grind-donation-ledger.sql scripts/cwl-normal-war-archive.sql scripts/cwl-portable-backup-v2-export.sql scripts/cwl-portable-backup-v2-restore.sql scripts/cwl-portable-backup-pristine-feature-guard.sql scripts/cwl-portable-backup-v2-api.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $gate$
+          DECLARE n integer;
+          BEGIN
+            IF (SELECT count(*) FROM private.cwl_grind_donation_release WHERE singleton AND NOT enabled AND NOT rejoin_reset_verified) <> 1
+              OR (SELECT count(*) FROM private.cwl_normal_war_archive_release WHERE singleton AND NOT enabled) <> 1
+              OR (SELECT count(*) FROM private.cwl_portable_backup_v2_release WHERE singleton AND NOT enabled) <> 1
+            THEN RAISE EXCEPTION 'Installation must leave all release switches disabled'; END IF;
+            SELECT count(*) INTO n FROM pg_catalog.pg_class c JOIN pg_catalog.pg_namespace s ON s.oid=c.relnamespace
+              WHERE s.nspname='public' AND c.relname IN ('cwl_normal_war_details','cwl_grind_donation_checkpoints','cwl_grind_donation_events') AND c.relrowsecurity;
+            IF n<>3 THEN RAISE EXCEPTION 'New business tables missing RLS'; END IF;
+            IF EXISTS (SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) r
+              CROSS JOIN unnest(ARRAY['private.cwl_normal_war_archive_release','private.cwl_grind_donation_release','private.cwl_portable_backup_v2_release']) t
+              WHERE has_table_privilege(r,t,'UPDATE') OR has_table_privilege(r,t,'INSERT') OR has_table_privilege(r,t,'DELETE'))
+            THEN RAISE EXCEPTION 'Release gates writable by application roles'; END IF;
+            RAISE NOTICE 'PASS: integrated install with release switches closed and RLS enabled';
+          END;
+          $gate$;
+          SQL
+      - name: Verify witnessed 24-area restore using actual archive and ledger schema
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat /tmp/package6-archive-seed.sql tests/sql/portable-backup-v2-restore-cases.sql tests/sql/portable-backup-v2-api-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
+      - name: Verify release switches remain closed after synthetic tests
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1 <<'SQL'
+          DO $gate$
+          BEGIN
+            IF EXISTS(SELECT 1 FROM private.cwl_grind_donation_release WHERE enabled OR rejoin_reset_verified)
+              OR EXISTS(SELECT 1 FROM private.cwl_normal_war_archive_release WHERE enabled)
+              OR EXISTS(SELECT 1 FROM private.cwl_portable_backup_v2_release WHERE enabled)
+            THEN RAISE EXCEPTION 'Unexpected enabled release after test'; END IF;
+          END;
+          $gate$;
+          SQL

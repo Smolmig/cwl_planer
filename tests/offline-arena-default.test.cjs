@@ -60,3 +60,37 @@ test("offline-only MINOR release keeps Cloud and profile compatibility",()=>{
  assert.match(html,/Farbschema &amp; Goldstandard/);
  assert.match(sw,/Cloud app is online-only/);
 });
+
+test("Cloud migrates legacy theme choices consistently before paint and during settings load, without startup writes",()=>{
+ const script=cloud.match(/<title>CWL Planer<\/title>\s*<script>([\s\S]*?)<\/script>/)?.[1];
+ assert.ok(script);
+ const loader=cloud.slice(cloud.indexOf("function loadUiSettings(){"),cloud.indexOf("let uiSettings=loadUiSettings();"));
+ for(const [saved,dark,expected] of [
+  [undefined,true,"arena"],[null,false,"arena"],[{theme:"arena"},false,"arena"],
+  [{theme:"dark"},false,"arena"],[{theme:"cyber"},false,"arena"],
+  [{theme:"light"},true,"light"],[{theme:"cyberlight"},true,"light"],
+  [{theme:"system"},true,"arena"],[{theme:"system"},false,"light"],
+  [{theme:"invalid"},false,"arena"]
+ ]){
+  let writes=0;const meta={content:"#151a20"};
+  const value=saved==null?saved:{...saved,compactPlan:true,dayViewMode:"single",lastBackupAt:"2026-11-28"};
+  const ctx={localStorage:{getItem:()=>JSON.stringify(value)??null,setItem(){writes++}},matchMedia:()=>({matches:dark}),UI_SETTINGS_KEY:"cwl_planer_ui_v1",
+    document:{documentElement:{dataset:{theme:"arena"}},querySelector:()=>meta}};
+  vm.runInNewContext(script,ctx);
+  const settings=vm.runInNewContext(loader+"\nloadUiSettings()",ctx);
+  assert.equal(ctx.document.documentElement.dataset.theme,expected);
+  assert.equal(meta.content,expected==="light"?"#f6f3ed":"#151a20");
+  assert.equal(settings.theme,expected);
+  assert.equal(settings.compactPlan,Boolean(saved));
+  assert.equal(settings.dayViewMode,saved?"single":"all");
+  assert.equal(settings.lastBackupAt,saved?"2026-11-28":null);
+  assert.equal(writes,0);
+ }
+ for(const getItem of [()=>"{broken",()=>{throw Error("blocked")} ]){
+  const ctx={localStorage:{getItem,setItem(){throw Error("unexpected write")}},UI_SETTINGS_KEY:"cwl_planer_ui_v1",matchMedia:()=>({matches:false}),
+   document:{documentElement:{dataset:{theme:"arena"}},querySelector:()=>({content:"#151a20"})}};
+  vm.runInNewContext(script,ctx);
+  assert.equal(ctx.document.documentElement.dataset.theme,"arena");
+  assert.equal(vm.runInNewContext(loader+"\nloadUiSettings()",ctx).theme,"arena");
+ }
+});

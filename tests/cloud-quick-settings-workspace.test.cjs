@@ -3,6 +3,19 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const {chromium}=require("playwright");
 const root=path.resolve(__dirname,"..");
 const app=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8"),sync=fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8");
+// A transient compositor capture error is not a layout failure. Retry once
+// after a fresh rendered frame, but still require a real PNG; all layout,
+// role and touch-target assertions run independently before the capture.
+async function captureScreenshot(page,file){
+ try{await page.screenshot({path:file,animations:"disabled",timeout:15000})}
+ catch(error){
+  if(!String(error?.message).includes("Unable to capture screenshot"))throw error;
+  await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  await page.screenshot({path:file,animations:"disabled",timeout:15000});
+ }
+ const png=fs.readFileSync(file);
+ assert.ok(png.length>100&&png.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10])),"real PNG required");
+}
 const html=app.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b[^>]*>/gi,"");
 test("Cloud quick settings preserve single-instance controls and viewer navigation allowlist",()=>{
  for(const id of ["settingsRulesSection","settingsAutoRosterBox","settingsBackupSection","settingsAppearanceSection","themeSelect","settingsClose","openReleaseHistory","reportBugBtn"]){
@@ -18,7 +31,7 @@ test("Cloud quick settings retain detailed fallback pages and local settings at 
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.setContent(html,{waitUntil:"domcontentloaded"});
-    for(const theme of ["arena","dark","light","cyber","cyberlight"]){
+    for(const theme of ["arena","light"]){
      const result=await page.evaluate(theme=>{
       document.documentElement.dataset.theme=theme;
       document.body.classList.add("cloud-mode");
@@ -39,9 +52,9 @@ test("Cloud quick settings retain detailed fallback pages and local settings at 
      assert.ok(result.fits,"Selected theme label must fit: "+JSON.stringify({theme,width,result}));
      assert.equal(result.rules,"none");assert.equal(result.auto,"none");assert.equal(result.backup,"none");assert.equal(result.appearance,"none");
      for(const x of result.visible)assert.ok(x.h>=43,JSON.stringify({theme,width,x}));
-     if(theme==="arena"||theme==="dark"){
+     if(theme==="arena"||theme==="light"){
       fs.mkdirSync(path.join(root,"ux-screenshots"),{recursive:true});
-      await page.screenshot({path:path.join(root,"ux-screenshots","quick-settings-"+theme+"-"+width+".png")});
+      await captureScreenshot(page,path.join(root,"ux-screenshots","quick-settings-"+theme+"-"+width+".png"));
      }
     }
     const fallback=await page.evaluate(()=>{
@@ -75,7 +88,7 @@ test("More groups keep unique routes, Cloud hides redundant entries, install sta
   const routes=[...d.querySelectorAll(".more-menu [data-more-action]")].map(x=>x.dataset.moreAction);
   assert.equal(routes.length,11);assert.equal(new Set(routes).size,11);
   assert.equal(d.querySelectorAll(".more-tile-symbol svg").length,11,"no font-dependent missing glyphs");
-  assert.equal(d.querySelector("#themeSelect [value=arena]").textContent,"Arena · Gold (Standard)");
+  assert.deepEqual([...d.querySelectorAll("#themeSelect option")].map(x=>[x.value,x.textContent]),[["arena","Arena Dunkel (Standard)"],["light","Arena Hell"]]);
   assert.ok(d.getElementById("helpInstallOpen").closest("#view-help"));
  }finally{dom.window.close()}
 });
@@ -86,7 +99,7 @@ test("Grouped More: compact navigation across widths, roles and local/Cloud mode
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.setContent(html,{waitUntil:"domcontentloaded"});
-    for(const theme of ["arena","dark","light","cyber","cyberlight"]){
+    for(const theme of ["arena","light"]){
      const m=await page.evaluate(theme=>{
       document.documentElement.dataset.theme=theme;
       document.body.classList.add("cloud-mode","cloud-role-viewer");
@@ -109,9 +122,9 @@ test("Grouped More: compact navigation across widths, roles and local/Cloud mode
      assert.ok(routes(m.owner).includes("management")&&routes(m.owner).includes("goldpass"));
      assert.ok(routes(m.local).includes("updates")&&routes(m.local).includes("install"));
      assert.ok(m.owner.every(x=>x.height>=44));
-     if(theme==="arena"||theme==="dark"){
+     if(theme==="arena"||theme==="light"){
       fs.mkdirSync(path.join(root,"ux-screenshots"),{recursive:true});
-      await page.screenshot({path:path.join(root,"ux-screenshots","grouped-more-"+theme+"-"+width+".png")});
+      await captureScreenshot(page,path.join(root,"ux-screenshots","grouped-more-"+theme+"-"+width+".png"));
      }
      await page.evaluate(()=>{for(const key of ["management","goldpass"])document.querySelector('[data-more-action="'+key+'"]').hidden=true});
     }
@@ -156,4 +169,38 @@ test("Roster preference preserves prior opt-out and never resumes or schedules f
   assert.match(src,/!cloud\.hasApiClan\?\.\(\)/);
   assert.match(src,/clanId===expectedClan&&accountEpoch===expectedEpoch&&role===expectedRole/);
  }finally{dom.window.close()}
+});
+
+test("Arena palettes keep semantic text and primary controls readable on their actual surfaces",{timeout:60000},async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844},colorScheme:"dark"});
+  await page.setContent(html,{waitUntil:"domcontentloaded"});
+  for(const theme of ["arena","light"]){
+   const results=await page.evaluate(theme=>{
+    document.documentElement.dataset.theme=theme;
+    const root=getComputedStyle(document.documentElement);
+    const rgb=color=>{
+     const canvas=document.createElement("canvas");canvas.width=canvas.height=1;
+     const ctx=canvas.getContext("2d");ctx.fillStyle=color;ctx.fillRect(0,0,1,1);
+     return [...ctx.getImageData(0,0,1,1).data].slice(0,3);
+    };
+    const lum=color=>rgb(color).map(v=>v/255).map(v=>v<=.04045?v/12.92:((v+.055)/1.055)**2.4).reduce((sum,v,i)=>sum+v*[.2126,.7152,.0722][i],0);
+    const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+    const pairs=[["--text","--bg"],["--text","--card"],["--muted","--bg"],["--muted","--card"],["--primary","--bluebg"],["--green","--greenbg"],["--red","--redbg"],["--amber","--amberbg"],["--green","--card"],["--red","--card"],["--amber","--card"]];
+    const values=pairs.map(([a,b])=>({pair:a+"/"+b,ratio:ratio(root.getPropertyValue(a).trim(),root.getPropertyValue(b).trim())}));
+    const probe=document.createElement("button");probe.className="btn primary";probe.textContent="Plan öffnen";document.body.append(probe);
+    const button=getComputedStyle(probe);
+    // The established dark Arena uses a gradient, audited separately. For the
+    // new light variant assert its actual computed solid button and native control mode.
+    if(theme==="light"){
+     values.push({pair:"primary button",ratio:ratio(button.color,button.backgroundColor)});
+     if(root.colorScheme!=="light")values.push({pair:"native light controls",ratio:0});
+    }
+    probe.remove();
+    return values;
+   },theme);
+   for(const x of results)assert.ok(x.ratio>=4.5,JSON.stringify({theme,...x}));
+  }
+ }finally{await browser.close()}
 });

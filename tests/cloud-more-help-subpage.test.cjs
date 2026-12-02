@@ -101,6 +101,8 @@ test("Help explains current Einsatzverteilung and availability on phone and desk
     const help=page.locator("#view-help");
     const intro=help.locator(".help-steps > div").first();
     const explanation=help.locator(".help-item").filter({hasText:"Einsatzverteilung"});
+    assert.equal(await explanation.isVisible(),false);
+    await help.locator("#helpTopic-deployments > summary").click();
     assert.equal(await explanation.isVisible(),true);
     assert.match(await intro.innerText(),/Mitglieder prüfen/);
     assert.match(await intro.innerText(),/gemeinsamen Clan.*Clash.*Gastmodus/s);

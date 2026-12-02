@@ -9,9 +9,9 @@ on:
   workflow_dispatch:
     inputs:
       mode:
-        description: 'Normal collection or one read-only activity API capability check'
+        description: 'Normal collection or read-only API capability check'
         type: choice
-        options: [collect, activity-probe]
+        options: [collect, activity-probe, normal-war-probe]
         default: collect
   push:
     branches: [main]
@@ -82,7 +82,7 @@ jobs:
           NODE
 
       - name: Collect stats for linked clans
-        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode != 'activity-probe' }}
+        if: ${{ github.event_name != 'workflow_dispatch' || inputs.mode == 'collect' }}
         shell: bash
         env:
           COLLECTOR_JWT: ${{ steps.oidc.outputs.collector_jwt }}
@@ -121,3 +121,25 @@ jobs:
             exit 1
           fi
           jq -c '{mode,requests,playerProbe,endpoints}' "$result_file"
+
+      - name: Check normal-war archive evidence (read-only)
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.mode == 'normal-war-probe' }}
+        shell: bash
+        env:
+          COLLECTOR_JWT: ${{ steps.oidc.outputs.collector_jwt }}
+          COLLECTOR_URL: https://yjldnvfwposfwmzmcsow.supabase.co/functions/v1/coc-stats-collector
+        run: |
+          set -euo pipefail
+          result_file="$(mktemp)"
+          trap 'rm -f "$result_file"' EXIT
+          http="$(curl --silent --show-error --max-time 60 --output "$result_file" --write-out '%{http_code}' --request POST --header "Authorization: Bearer ${COLLECTOR_JWT}" --header 'Content-Type: application/json' --header 'x-cwl-collector-mode: normal-war-probe' --data '{}' "$COLLECTOR_URL")"
+          # No raw response in logs. The mode must be explicit; an old Edge
+          # deployment cannot silently run collection or claim evidence.
+          if [[ "$http" != "200" ]] || ! jq -e '.ok == true and .mode == "normal-war-probe" and (.requests | type == "number" and . > 0 and . <= 5) and (.verifiedFinalReports | type == "number" and . >= 0 and . <= 5)' "$result_file" >/dev/null; then
+            echo "::error::Normal-war probe unavailable or matching Edge version not deployed (HTTP $http)"
+            exit 1
+          fi
+          jq -c '{mode,requests,states,statuses,outcomes,failureClasses,verifiedFinalReports}' "$result_file"
+          if ! jq -e '.verifiedFinalReports > 0' "$result_file" >/dev/null; then
+            echo "::warning::No verified completed normal-war sample; archive evidence remains open"
+          fi

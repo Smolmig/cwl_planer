@@ -4,6 +4,8 @@ import {verifyCollectorIdentity} from "./collector-auth.mjs";
 import {probeActivityApi} from "./collector-activity-probe.mjs";
 import {hasCronHeaders,validCronHeaderShape,verifyIndependentCron} from "./collector-cron-auth.mjs";
 import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound} from "./collector-core.mjs";
+import {buildFinalNormalWarReport} from "./collector-normal-war-report.mjs";
+import {probeNormalWarApi} from "./collector-normal-war-probe.mjs";
 import {rosterEvidence} from "./collector-roster.mjs";
 import {officialNewLeague,buildSeasonRollover} from "./collector-season-rollover.mjs";
 import {automaticEnabled} from "./collector-strategic-config.mjs";
@@ -155,7 +157,19 @@ async function retrieveGames(gameTag,key,deadline,completedLeagueKeys=new Set(),
     const current=await game("/clans/"+encodeURIComponent(gameTag)+"/currentwar",key);
     if(current&&current.type!=="cwl"&&current.type!=="league"){
       const snapshot=buildWarSnapshot(current,gameTag,{warType:"normal"});
-      if(snapshot){snaps.push(snapshot);seen.add(snapshot.war.war_key)}
+      if(snapshot){
+        // Full normal-war report is additional evidence, not a prerequisite
+        // for the existing own-attack statistics. Keep collection resilient.
+        // Persistence remains disabled until the archive/backup contract is ready.
+        let report=null;
+        try{
+          report=buildFinalNormalWarReport(current,gameTag);
+        }catch{
+          // Incomplete two-sided evidence must not invalidate verified own stats.
+        }
+        snaps.push(report?{...snapshot,normalWarReport:report}:snapshot);
+        seen.add(snapshot.war.war_key);
+      }
     }
   }catch(e){notes.push(apiDiagnostic(e,"currentwar"))}
   let group;
@@ -261,6 +275,17 @@ async function archiveForAppClan(settings,clanId,snapshots,checkedAt,partialErro
           missed_log_complete:completeMissed}
       ],"clan_id,war_key");
     }
+    // Independent release gates: no archive RPC traffic by default.
+    if(snapshot.normalWarReport&&Deno.env.get("CWL_NORMAL_WAR_ARCHIVE_ENABLED")==="true"){
+      try{
+        const status=await rest(settings,"rpc/cwl_capture_normal_war",{
+          method:"POST",returnData:true,rows:{p_clan:clanId,p_report:snapshot.normalWarReport}
+        });
+        if(status==="conflict")console.warn("normal_war_archive_conflict");
+        else if(!["inserted","unchanged","disabled"].includes(status))
+          console.warn("normal_war_archive_unexpected_result");
+      }catch{console.warn("normal_war_archive_capture_failed")}
+    }
     warCount++;attacksCount+=attacks.length;
     if(snapshot.war.finalized)finalCount++;
   }
@@ -305,7 +330,7 @@ export default {
     // Two independent fail-closed identities. A request carrying Cron headers
     // can NEVER downgrade to GitHub OIDC, or combine credentials.
     const mode=request.headers.get("x-cwl-collector-mode");
-    if(mode!==null&&mode!=="activity-probe")return response({ok:false,error:"invalid_mode"},400);
+    if(mode!==null&&mode!=="activity-probe"&&mode!=="normal-war-probe")return response({ok:false,error:"invalid_mode"},400);
     let settings;
     if(hasCronHeaders(request)){
       if(mode!==null)return response({ok:false,error:"unauthorized"},401);
@@ -323,7 +348,7 @@ export default {
       // GitHub's short-lived JWT is verified against its real issuer's JWKS
       // and exact immutable workflow/repository identity (unchanged).
       const match=/^Bearer ([-_a-zA-Z0-9.]+)$/.exec(request.headers.get("authorization")||"");
-      if(!match||!await verifyCollectorIdentity(match[1],{requiredEvent:mode==="activity-probe"?"workflow_dispatch":null}))
+      if(!match||!await verifyCollectorIdentity(match[1],{requiredEvent:mode!==null?"workflow_dispatch":null}))
         return response({ok:false,error:"unauthorized"},401);
       try{settings=adminSettings()}catch{return response({ok:false,error:ERROR.config},503)}
     }
@@ -337,6 +362,13 @@ export default {
         const result=await probeActivityApi(groups[0][0],path=>activityProbeRead(path,settings.gameKey));
         return response({ok:true,...result});
       }catch{return response({ok:false,error:"activity_probe_failed"},503)}
+    }
+    if(mode==="normal-war-probe"){
+      if(!groups.length)return response({ok:false,error:"no_linked_clan"},409);
+      try{
+        const result=await probeNormalWarApi(groups.map(g=>g[0]),path=>activityProbeRead(path,settings.gameKey));
+        return response({ok:true,...result});
+      }catch{return response({ok:false,error:"normal_war_probe_failed"},503)}
     }
     const count=Math.max(1,Math.ceil(groups.length/MAX_CLANS_PER_RUN));
     const part=Math.floor(started/7200000)%count;

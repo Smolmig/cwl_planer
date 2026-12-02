@@ -9,16 +9,18 @@ import {
  previewWitnessedPristineClanRestore,
  applyWitnessedPristineClanRestore,
  previewWitnessedMultiClanRestore,
- applyWitnessedMultiClanRestore
+ applyWitnessedMultiClanRestore,
+ backupV2Available,exportWitnessedOwnerCloudSnapshotV2,verifyPortableCloudBackupV2,
+ previewWitnessedRestoreV2,applyWitnessedRestoreV2
 } from "./cloud-portable-backup-core.mjs";
 
 const TRANSLATIONS=Object.freeze({
  de:{
-  title:"Vollständiges Cloud-Backup",summary:"Sichere deinen Plan samt Kriegsstatistiken, CWL-Archiven und Entscheidungen in einer JSON-Datei.",
+  title:"Cloud-Backup",summary:"Sichere deinen Plan samt Kriegsstatistiken, CWL-Archiven und Entscheidungen in einer JSON-Datei.",
   download:"Backup herunterladen",restore:"Backup wiederherstellen",
   scope:"Was sichern?",all:"Alle eigenen Clans",current:"Nur aktuellen Clan",
-  disclaimer:"Enthält alle 17 Datenbereiche pro Clan. Passwörter und Zugriffsrechte werden nicht exportiert. Bitte bewahre die Datei sicher auf.",
-  noOwner:"Nur Clanbesitzer können vollständige Cloud-Sicherungen herunterladen oder wiederherstellen.",
+  disclaimer:"Enthält 17 Datenbereiche pro Clan. Goldpass-Verlosungen sind nicht enthalten. Auch Grind-Verlosungen, Discord-Merkmale, Mehrfachaccounts und vollständige normale CW-Berichte fehlen in Format 1. Passwörter und Zugriffsrechte werden nicht exportiert. Bitte bewahre die Datei sicher auf.",
+  noOwner:"Nur Clanbesitzer können Cloud-Sicherungen herunterladen oder wiederherstellen.",
   noCloud:"Bitte melde dich zuerst bei einem Cloud-Clan an.",
   tooMany:"Es sind mehr als zehn eigene Clans vorhanden. Bitte „Nur aktuellen Clan“ wählen; Mehrclan-Restore unterstützt derzeit bis zu zehn Clans.",
   busy:"Die Sicherung wird geprüft …",
@@ -35,30 +37,38 @@ const TRANSLATIONS=Object.freeze({
   previewOk:"Die Daten können ausschließlich in die geprüften leeren Ersatzclans übertragen werden.",
   details:"Wird wiederhergestellt",played:"gesperrte CWL-Tage",archives:"Archiv-Einträge",
   apply:"Geprüfte Sicherung wiederherstellen",applyBusy:"Wiederherstellung läuft – bitte nicht wechseln oder schließen …",
-  applyOk:"Vollständige Wiederherstellung abgeschlossen. Alle Datenbereiche wurden zusammen gespeichert.",
+  applyOk:"Wiederherstellung abgeschlossen. Die enthaltenen 17 Datenbereiche wurden zusammen gespeichert.",
   mappingError:"Bitte jedem Clan einen anderen neuen, leeren Clan mit demselben Clash-Tag zuordnen.",
   failed:"Keine Daten geändert. Die Wiederherstellung wurde nicht freigegeben: ",
-  confirmTitle:"Alle Clan-Daten wiederherstellen?",
+  v2Unavailable:"Format 2 ist noch nicht zur Wiederherstellung freigegeben.",
+  v2Disclaimer:"Enthält 24 Datenbereiche pro Clan, einschließlich Goldpass, Grind-Verlosungen, Discord-Merkmalen, Mehrfachaccount-Zuordnungen dem normalen CW-Archiv sowie dem Grind-Spendenfortschritt. Passwörter und Zugriffsrechte werden nicht exportiert. Bewahre die Datei sicher auf.",
+  v2SourceWarning:"Nur unbenutzte Ersatzclans mit identischem Clash-Tag sind zulässig. Der Originalclan darf nicht mehr bestehen. Lösche keinen aktiven Clan, um eine Wiederherstellung zu erzwingen.",
+  v2ApplyOk:"Wiederherstellung abgeschlossen. Alle 24 Datenbereiche wurden zusammen gespeichert.",
+  v2ConfirmMessage:"Alle 24 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt. Offizielle Ziehungen bleiben unverändert. Aktive Clans werden nicht überschrieben.",
+  uncertain:"Die Wiederherstellung konnte nicht abschließend bestätigt werden. Prüfe zuerst den aktuellen Clanstand, bevor du erneut versuchst zu importieren.",
+  refreshFailed:"Die Wiederherstellung wurde bestätigt. Die aktuelle Ansicht konnte nicht neu geladen werden; lade die App neu.",
+  occupiedTarget:"Der Ersatzclan enthält bereits Verlosungen, Mitgliedsmerkmale oder strategische Planungsdaten. Wähle einen wirklich neuen, leeren Clan.",
+  confirmTitle:"Gesicherte Clan-Daten wiederherstellen?",
   confirmMessage:"Die ausgewählte Datei wird in die neu angelegten und als leer geprüften Ersatzclans eingespielt. Aktive oder bereits benutzte Clans werden nicht überschrieben. Alle 17 Datenbereiche pro Clan werden in einer Transaktion wiederhergestellt.",
   confirmText:"Weiter zur Bestätigung",
   typeTitle:"Wiederherstellung bestätigen",
   typeMessage:'Gib zur Bestätigung exakt „WIEDERHERSTELLEN“ ein. Das betrifft alle ausgewählten Ersatzclans.',
   typeLabel:"Bestätigungswort",typeWord:"WIEDERHERSTELLEN",
-  typeButton:"Jetzt vollständig wiederherstellen",
+  typeButton:"Gesicherte Daten jetzt wiederherstellen",
   cancelled:"Abgebrochen. Keine Daten geändert.",
   contextChanged:"Die Anmeldung oder der Clan hat sich verändert. Bitte die Sicherung erneut prüfen.",
   fileTooLarge:"Datei zu groß oder leer. Maximal 128 MB JSON sind erlaubt.",
   invalidCount:"Die Datei enthält mehr als zehn Clans. Eine gemeinsame atomare Wiederherstellung ist für maximal zehn Clans freigegeben.",
-  helpTitle:"So funktioniert die vollständige Sicherung",
+  helpTitle:"So funktioniert die Cloud-Sicherung",
   helpText:"„Backup herunterladen“ speichert alle 17 erlaubten Datenbereiche mit einem überprüfbaren Serverbeleg. „Backup wiederherstellen“ prüft zuerst die Datei und zeigt die zugeordneten Clans; du musst neue, leere Ersatzclans mit gleichem Clash-Tag auswählen. Bestehende oder aktive CWL-Pläne werden niemals automatisch ersetzt.",
   helpFooter:"Wichtig: Ein rein lokaler JSON-Export ohne noch vorhandenen originalen Serverbeleg beweist nach vollständigem Serververlust nicht die Herkunft alter API-Angriffe. Für diesen Ausnahmefall muss ein aktuelles verschlüsseltes Betreiber-Datenbankbackup vorhanden sein. Auth-Konten und Berechtigungen werden nicht aus JSON neu angelegt."
  },
  en:{
-  title:"Full Cloud backup",summary:"Save your plan, war statistics, CWL archives and decisions in one JSON file.",
+  title:"Cloud backup",summary:"Save your plan, war statistics, CWL archives and decisions in one JSON file.",
   download:"Download backup",restore:"Restore backup",
   scope:"What to include?",all:"All clans you own",current:"Current clan only",
-  disclaimer:"Includes all 17 data areas per clan. Passwords and access permissions are not exported. Keep the file secure.",
-  noOwner:"Only clan owners can download or restore full Cloud backups.",
+  disclaimer:"Includes 17 data areas per clan. Goldpass raffles are not included. Grind campaigns, Discord marks, account links and complete normal clan war reports are also missing from format 1. Passwords and access permissions are not exported. Keep the file secure.",
+  noOwner:"Only clan owners can download or restore Cloud backups.",
   noCloud:"Please sign in to a Cloud clan first.",
   tooMany:"You own more than ten clans. Select Current clan only; a multi-clan restore currently supports up to ten clans.",
   busy:"Checking the backup …",
@@ -75,25 +85,37 @@ const TRANSLATIONS=Object.freeze({
   previewOk:"Data can only be restored to the verified empty replacement clans.",
   details:"Restore summary",played:"locked CWL days",archives:"archive records",
   apply:"Restore verified backup",applyBusy:"Restoring all data – do not switch clans or close the app …",
-  applyOk:"Full restore completed. All data areas were stored atomically.",
+  applyOk:"Restore completed. The 17 included data areas were stored atomically.",
   mappingError:"Assign every source to a different, new, empty clan with the same Clash tag.",
   failed:"No data changed. Restore not authorized: ",
-  confirmTitle:"Restore all clan data?",
+  v2Unavailable:"Format 2 is not yet enabled for restoration.",
+  v2Disclaimer:"Includes 24 data areas per clan, including Goldpass, Grind campaigns, Discord marks, account links the normal clan war archive and Grind donation progress. Passwords and access permissions are not exported. Keep the file secure.",
+  v2SourceWarning:"Only unused replacement clans with matching Clash tags are supported. The original clan must no longer exist. Do not delete an active clan to force a restore.",
+  v2ApplyOk:"Restore completed. All 24 data areas were stored atomically.",
+  v2ConfirmMessage:"All 24 data areas per clan are restored in one transaction. Official draws are preserved. Active clans are never overwritten.",
+  uncertain:"The restore result could not be confirmed. Check the current clan data before attempting another import.",
+  refreshFailed:"Restore was confirmed. The current view could not be refreshed; reload the app.",
+  occupiedTarget:"The replacement clan already contains raffles, member metadata or strategic planning data. Choose a genuinely new, empty clan.",
+  confirmTitle:"Restore backed-up clan data?",
   confirmMessage:"The selected file will be restored to newly created, verified unused replacement clans. Active or previously used clans cannot be overwritten. All 17 data areas per clan are restored in one transaction.",
   confirmText:"Continue to confirmation",
   typeTitle:"Confirm restore",typeMessage:'Type exactly “RESTORE” to confirm for all selected replacement clans.',
   typeLabel:"Confirmation word",typeWord:"RESTORE",
-  typeButton:"Restore all verified data now",
+  typeButton:"Restore verified backup data now",
   cancelled:"Cancelled. No data changed.",
   contextChanged:"Your sign-in or selected clan changed. Please verify the backup again.",
   fileTooLarge:"File too large or empty. Maximum supported JSON file size is 128 MB.",
   invalidCount:"This backup has more than ten clans. Atomic multi-clan restoration is available for up to ten.",
-  helpTitle:"How full backups work",
+  helpTitle:"How Cloud backups work",
   helpText:"Download backup saves all 17 supported data areas with a verifiable server receipt. Restore backup checks the file first and shows each source clan; choose a new unused replacement clan with the same Clash tag. Existing or active CWL plans are never replaced automatically.",
   helpFooter:"Important: A standalone JSON file without its surviving original server receipt cannot prove historical API-attack provenance after total server loss. An operator-encrypted database backup is required for that case. User accounts and access roles are not recreated from JSON."
  }
 });
 export function portableBackupText(language="de"){return TRANSLATIONS[language==="en"?"en":"de"];}
+export function portableRestoreErrorText(error,language="de"){
+ const message=error?.message||String(error);
+ return message.includes("Replacement clan already contains raffle, member metadata or strategic planning data")?portableBackupText(language).occupiedTarget:message;
+}
 export function portableFileSummary(file){
  if(!file||!Array.isArray(file.clans))throw Error("Invalid complete backup");
  const groups=file.clans.map(clan=>{
@@ -126,11 +148,13 @@ const create=(tag,className,text)=>{
  return el;
 };
 export function createCloudPortableBackupUI({
- sb,context,ensureSaved,loadProfile,toast,confirmAction,askAction
+ sb,context,ensureSaved,loadProfile,toast,confirmAction,askAction,format2Enabled=false
 }){
  let file=null,selected=Object.create(null),previewState=null,busy=false,sequence=0;
  let language="de",originalFileName="",lastContext=null;
  const t=()=>portableBackupText(language);
+ const isV2=()=>file?.format_version===2;
+ const sourceWarning=()=>isV2()?(format2Enabled?t().v2SourceWarning:t().v2Unavailable):t().sourceWarning;
  const ownerContext=()=>{
   const x=context();
   if(!x?.active||!x.userId||!x.clanId||!Array.isArray(x.ownerClanIds)||
@@ -184,7 +208,7 @@ export function createCloudPortableBackupUI({
   setText("cloudPortableScopeCurrent",t().current);
   setText("cloudPortableDownload",t().download);
   setText("cloudPortableRestore",t().restore);
-  setText("cloudPortableDisclaimer",t().disclaimer);
+  setText("cloudPortableDisclaimer",format2Enabled?t().v2Disclaimer:t().disclaimer);
   setText("cloudPortablePreview",t().preview);
   setText("cloudPortableApply",t().apply);
   setText("cloudPortableLanguageLabel",language==="de"?"Sprache / Language":"Language / Sprache");
@@ -210,10 +234,10 @@ export function createCloudPortableBackupUI({
   const date=new Date(file.created_at);
   info.append(create("p",null,
    (Number.isFinite(date.getTime())?date.toLocaleString(language==="de"?"de-AT":"en-GB"):"")+
-   " · "+summary.groups.length+" "+t().fileClans+
+   " · Format "+file.format_version+" · "+summary.groups.length+" "+t().fileClans+
    " · "+summary.totalRows+" "+t().fileRows));
   info.append(create("p",null,file.server_receipt?t().fileServer:t().fileMissingServer));
-  info.append(create("p",null,t().sourceWarning));
+  info.append(create("p",null,sourceWarning()));
   info.hidden=false;
   const x=context(),destinations=owned(x);
   summary.groups.forEach(source=>{
@@ -235,7 +259,7 @@ export function createCloudPortableBackupUI({
   });
   targets.hidden=false;
   const preview=$("cloudPortablePreview");
-  if(preview){preview.hidden=false;preview.disabled=busy||!file.server_receipt;}
+  if(preview){preview.hidden=false;preview.disabled=busy||!file.server_receipt||(isV2()&&!format2Enabled);}
  }
  async function download(){
   if(busy)return;
@@ -251,11 +275,13 @@ export function createCloudPortableBackupUI({
   busy=true;render();announce(t().exportBusy);
   try{
    await ensureSaved();stable(identity,stamp);
-   const exported=await exportWitnessedOwnerCloudSnapshot({sb,clanIds:ids});
+   if(format2Enabled&&!await backupV2Available({sb}))throw Error(t().v2Unavailable);
+   const exported=format2Enabled?await exportWitnessedOwnerCloudSnapshotV2({sb,clanIds:ids}):
+    await exportWitnessedOwnerCloudSnapshot({sb,clanIds:ids});
    stable(identity,stamp);
    if(exported.clans?.length!==ids.length||!exported.server_receipt)
     throw Error(t().readError);
-   const filename="CWL-Cloud-vollstaendig-"+new Date().toISOString().slice(0,10)+
+   const filename="CWL-Cloud-v"+exported.format_version+"-"+new Date().toISOString().slice(0,10)+
     "-"+ids.length+"-Clans.json";
    const url=URL.createObjectURL(new Blob([JSON.stringify(exported,null,2)],
     {type:"application/json;charset=utf-8"}));
@@ -281,12 +307,12 @@ export function createCloudPortableBackupUI({
   try{
    if(inputFile.size<1||inputFile.size>PORTABLE_BACKUP_BYTE_LIMIT)throw Error(t().fileTooLarge);
    const parsed=JSON.parse(await inputFile.text());
-   const verified=await verifyPortableCloudBackup(parsed);
+   const verified=parsed?.format_version===2?await verifyPortableCloudBackupV2(parsed):await verifyPortableCloudBackup(parsed);
    stable(identity,stamp);
    if(verified.clans.length>10)throw Error(t().invalidCount);
    file=parsed;originalFileName=String(inputFile.name||"Backup.json").slice(0,110);
    selected=Object.create(null);clearPreview();renderFile();
-   announce(t().sourceWarning);
+   announce(sourceWarning());
   }catch(e){reset();announce(t().failed+(e?.message||t().readError),true);}
   finally{busy=false;render();}
  }
@@ -296,25 +322,27 @@ export function createCloudPortableBackupUI({
   if(!file.clans.some(x=>x.source_clan_id===id))return;
   selected[id]=element.value;
   sequence++;clearPreview();
-  announce(t().sourceWarning);
+  announce(sourceWarning());
  }
  async function preview(){
   if(!file||busy)return;
+  if(isV2()&&!format2Enabled){announce(t().v2Unavailable,true);return;}
   const x=ownerContext(),identity=token(x),stamp=sequence;
   let mapping;
   try{mapping=portableRestoreMapping(file,selected,owned(x));}
   catch{announce(t().mappingError,true);return;}
   busy=true;render();announce(t().previewBusy);
   try{
-   const result=file.clans.length===1?
+   if(isV2()&&!await backupV2Available({sb}))throw Error(t().v2Unavailable);
+   const result=isV2()?await previewWitnessedRestoreV2({sb,file,mapping}):file.clans.length===1?
     await previewWitnessedPristineClanRestore({
      sb,file,sourceClanId:file.clans[0].source_clan_id,
      targetClanId:mapping[file.clans[0].source_clan_id]}):
     await previewWitnessedMultiClanRestore({sb,file,mapping});
    stable(identity,stamp);
-   const rows=file.clans.length===1?[result]:result.previews;
+   const rows=isV2()?result.previews:file.clans.length===1?[result]:result.previews;
    if(!rows||rows.length!==file.clans.length||
-      rows.some(r=>r.restored_table_count!==17||r.applied!==false))
+      rows.some(r=>r.restored_table_count!==(isV2()?24:17)||r.applied!==false))
      throw Error(t().readError);
    previewState={mapping,identity,stamp,rows};
    const detail=$("cloudPortablePreviewResult");
@@ -331,16 +359,17 @@ export function createCloudPortableBackupUI({
    detail.hidden=false;
    $("cloudPortableApply").hidden=false;
    announce(t().previewOk);
-  }catch(e){clearPreview();announce(t().failed+(e?.message||String(e)),true);}
+  }catch(e){clearPreview();announce(t().failed+portableRestoreErrorText(e,language),true);}
   finally{busy=false;render();}
  }
  async function apply(){
   if(!file||!previewState||busy)return;
+  if(isV2()&&!format2Enabled){clearPreview();announce(t().v2Unavailable,true);return;}
   const state=previewState,identity=token(ownerContext());
   if(identity!==state.identity||sequence!==state.stamp){
    clearPreview();announce(t().contextChanged,true);return;
   }
-  const agreed=await confirmAction(t().confirmMessage,{
+  const agreed=await confirmAction(isV2()?t().v2ConfirmMessage:t().confirmMessage,{
    title:t().confirmTitle,confirmText:t().confirmText,danger:true
   });
   if(!agreed){announce(t().cancelled);return;}
@@ -355,10 +384,18 @@ export function createCloudPortableBackupUI({
   }
   if(busy)return;
   busy=true;render();announce(t().applyBusy);
+  let restoreAttempted=false,restoreConfirmed=false;
+  const version2=isV2();
   try{
    stable(state.identity,state.stamp);
    await ensureSaved();stable(state.identity,state.stamp);
-   const restored=file.clans.length===1?
+   if(version2&&!await backupV2Available({sb}))throw Error(t().v2Unavailable);
+   stable(state.identity,state.stamp);
+   restoreAttempted=true;
+   const restored=version2?await applyWitnessedRestoreV2({
+    sb,file,mapping:state.mapping,expectedRevisions:state.rows.map(r=>r.expected_revision),
+    expectedTargetFingerprints:state.rows.map(r=>r.target_fingerprint),
+    confirmation:"RESTORE_ORIGINAL_TO_EMPTY_CLAN_V2"}):file.clans.length===1?
     await applyWitnessedPristineClanRestore({
      sb,file,sourceClanId:file.clans[0].source_clan_id,
      targetClanId:state.mapping[file.clans[0].source_clan_id],
@@ -371,10 +408,12 @@ export function createCloudPortableBackupUI({
      expectedTargetFingerprints:state.rows.map(r=>r.target_fingerprint),
      confirmation:"RESTORE_ALL_VERIFIED_EMPTY_CLANS"});
    if(!restored?.applied)throw Error(t().readError);
+   restoreConfirmed=true;
    const current=ownerContext().clanId;
    if(Object.values(state.mapping).includes(current))await loadProfile();
-   reset();announce(t().applyOk);toast?.(t().applyOk);
-  }catch(e){clearPreview();announce(t().failed+(e?.message||String(e)),true);}
+   const success=version2?t().v2ApplyOk:t().applyOk;
+   reset();announce(success);toast?.(success);
+  }catch(e){clearPreview();if(restoreConfirmed){reset();announce(t().refreshFailed,true);}else if(restoreAttempted)announce(t().uncertain+" "+portableRestoreErrorText(e,language),true);else announce(t().failed+portableRestoreErrorText(e,language),true);}
   finally{busy=false;render();}
  }
  function init(){

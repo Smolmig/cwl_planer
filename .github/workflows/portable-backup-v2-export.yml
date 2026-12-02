@@ -1,0 +1,33 @@
+name: Portable backup v2 export SQL
+on:
+  pull_request:
+    paths:
+      - 'scripts/cwl-grind-counter-transition.sql'
+      - 'scripts/cwl-grind-donation-ledger.sql'
+      - 'scripts/cwl-portable-backup-v2-export.sql'
+      - 'tests/sql/portable-backup-v2-export-*.sql'
+      - '.github/workflows/portable-backup-v2-export.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-postgres:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: fixture-only
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Verify legacy and new witness contracts in isolated PostgreSQL
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          cat tests/sql/portable-backup-v2-export-setup.sql scripts/cwl-grind-counter-transition.sql scripts/cwl-grind-donation-ledger.sql scripts/cwl-portable-backup-v2-export.sql tests/sql/portable-backup-v2-export-cases.sql | docker exec -i "$PG_CONTAINER" psql -U postgres -d postgres -v ON_ERROR_STOP=1
