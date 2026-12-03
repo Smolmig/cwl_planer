@@ -15,6 +15,7 @@ const lifecycle=[
  "const $=id=>document.getElementById(id);",
  "const text=(id,value)=>{if($(id))$(id).textContent=value};",
  "const toggle=(id,show)=>{if($(id))$(id).hidden=!show};",
+ "function resetNotifications(){document.getElementById('cwlNotificationButton').hidden=true;document.getElementById('cwlNotificationList').replaceChildren()}",
  sync.slice(start,end),
  "window.__accountUI={clearClanAccountDetails,showClanAccountDetails};"
 ].join("\n");
@@ -47,10 +48,14 @@ test("unlinked account hides tenant-only controls and clears stale membership an
      for(const id of ["cloudAccessCount","cloudPendingCount","cloudBlockedCount"])
        document.getElementById(id).textContent="(12)";
      document.getElementById("cloudAlias").value="Alter Besitzer";
+     document.getElementById("cwlNotificationButton").hidden=false;
+     document.getElementById("cwlNotificationList").textContent="ALTE MELDUNG";
      window.__accountUI.showClanAccountDetails();
     });
     assert.equal(await page.locator("#cloudAccessDetails").isVisible(),true);
     await page.evaluate(()=>window.__accountUI.clearClanAccountDetails());
+    assert.equal(await page.locator("#cwlNotificationButton").isVisible(),false);
+    assert.equal(await page.locator("#cwlNotificationList").textContent(),"");
     for(const id of ["cloudAccessDetails","cloudAliasControls","cloudAccountAuditSection",
      "cloudAccountImportSection","cloudDangerZone","cloudReload","cloudActiveMembers"]){
       assert.equal(await page.locator("#"+id).isVisible(),false,id+" must be hidden");
