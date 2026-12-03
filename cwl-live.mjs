@@ -653,7 +653,8 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
   }
   function renderDay(round,dayCard,profile,{fresh=false,checkedAt=0,previousRound=null,previousFresh=false}={}) {
     const focusedAttackView=dayCard.contains(document.activeElement)?document.activeElement?.dataset?.attackView:null;
-    delete dayCard.dataset.attackWorkspace;delete dayCard.dataset.prepView;
+    delete dayCard.dataset.attackWorkspace;delete dayCard.dataset.prepView;delete dayCard.dataset.cwlCompletionBlocked;
+    if(fresh&&round?.available===true&&["preparation","inWar"].includes(round.state))dayCard.dataset.cwlCompletionBlocked="true";
     const wasOpen=expandedDays.has(round?.day)||!!dayCard.querySelector(".cwl-live-details[open]");
     const wasOpponentOpen=expandedOpponentDays.has(round?.day)||!!dayCard.querySelector(".cwl-opponent-details[open]");
     dayCard.querySelector(".cwl-live-day")?.remove();
@@ -843,7 +844,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const postMode=renderPostseason();
     const old=document.getElementById("cwlLiveOverview");
     const button=document.getElementById("cwlLiveRefresh"),currentDayButton=document.getElementById("cwlCurrentDayBtn"),prepDayButton=document.getElementById("cwlPrepDayBtn");
-    const clearAttackWorkspaces=()=>{view?.querySelectorAll("[data-attack-workspace]").forEach(card=>delete card.dataset.attackWorkspace);for(const jump of [currentDayButton,prepDayButton])if(jump){jump.hidden=true;jump.onclick=null;}};
+    const clearAttackWorkspaces=()=>{view?.querySelectorAll("[data-attack-workspace],[data-prep-view],[data-cwl-completion-blocked]").forEach(card=>{delete card.dataset.attackWorkspace;delete card.dataset.prepView;delete card.dataset.cwlCompletionBlocked;});for(const jump of [currentDayButton,prepDayButton])if(jump){jump.hidden=true;jump.onclick=null;}};
     if(!ctx.active || !ctx.clanId || !ctx.hasClanTag || !view){
       syncLivePlanWorkspace(view,false);
       clearAttackWorkspaces();attackViews.clear();attackViewScope="";old?.remove();button?.remove();
