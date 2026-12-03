@@ -57,7 +57,10 @@ export function selectStrategicCwlScope({groups=[],clanId,clanTag,asOf,activeSea
 // Older research/backtest callers keep their explicit 30-day contract.
 // Live callers pass a verified clan-wide scope; old CWL keys then never qualify.
 export function inStrategicWindow({kind,warKey,eventAt,asOf,cwlScope}){
- if(kind==="cwl"&&cwlScope)return cwlScope.completedWarKeys.includes(warKey)||cwlScope.activeWarKeys.includes(warKey);
+ if(cwlScope){
+  if(kind==="cwl")return cwlScope.completedWarKeys.includes(warKey)||cwlScope.activeWarKeys.includes(warKey);
+  if(kind!=="normal")return false;
+ }
  return eventAt>=asOf-30*DAY;
 }
 export function adaptStrategicHistory({history,members=[],selectedClanId,authorizedClanIds=[],snapshotAt,asOf,cwlScope=null}={}){
