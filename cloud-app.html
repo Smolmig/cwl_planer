@@ -4539,6 +4539,23 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
+/* Readable, single-level strategy details; use available width rather than stretching text. */
+#strategicPilotResults .strategic-daily-overview{display:grid;gap:4px;padding:8px 0 12px;border-bottom:1px solid var(--line)}
+#strategicPilotResults .strategic-daily-overview p{margin:0;line-height:1.45}
+#strategicPilotResults .strategic-daily-overview small{color:var(--muted)}
+#planStrategicPilot .strategic-daily-change{display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr);align-items:start;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+#planStrategicPilot .strategic-change-out{color:var(--red)}
+#planStrategicPilot .strategic-change-in{color:var(--green)}
+#planStrategicPilot .strategic-detail-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 10px;max-width:480px}
+#planStrategicPilot .strategic-detail-nav .btn{min-height:44px;white-space:normal}
+#planStrategicPilot .strategic-detail-nav .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
+#planStrategicPilot .strategic-medal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 16px}
+#planStrategicPilot .strategic-medal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+#planStrategicPilot .strategic-medal-row small{grid-column:1/-1;color:var(--muted)}
+#planStrategicPilot .strategic-medal-score{font-variant-numeric:tabular-nums;white-space:nowrap}
+#strategicPilotDetails section[hidden]{display:none!important}
+@media(max-width:699px){#planStrategicPilot .strategic-daily-change{grid-template-columns:58px minmax(0,1fr)}#planStrategicPilot .strategic-daily-change .strategic-change-in{grid-column:2}}
+
 /* Live CWL: one primary workflow, compact desktop navigation, a
    bounded information rail and generous room for the actual war day. */
 #view-plan .live-plan-workspace-nav:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
