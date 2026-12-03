@@ -70,7 +70,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
   const ns=w=>clanTag+"|"+w;
   const wars=historyRows.wars.map(w=>({...w,formClanTag:clanTag,war_key:ns(w.war_key)}));
   const scoped=rows=>rows.map(x=>({...x,war_key:ns(x.war_key)}));
-  history=adaptStrategicHistory({history:{wars,attacks:scoped(historyRows.attacks),missedEvents:scoped(historyRows.missedEvents)},members,selectedClanId:clanId,authorizedClanIds:[clanId],snapshotAt:asOf,asOf});
+  history=adaptStrategicHistory({history:{wars,attacks:scoped(historyRows.attacks),missedEvents:scoped(historyRows.missedEvents)},members,selectedClanId:clanId,authorizedClanIds:[clanId],snapshotAt:asOf,asOf,cwlScope:historyRows.cwlScope??null});
  }catch{return fail("history_scope")}
  // Include only currently observed OWN live attacks; finalized history
  // has precedence. Never infer missed attacks from a running war.
@@ -84,7 +84,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  }
  let rest;
  try{
-  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf});
+  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope});
   rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:core.planCwl,stableDays});
  }catch{return fail("solver_unavailable")}
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
