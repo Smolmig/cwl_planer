@@ -20,7 +20,7 @@ function fixture({started=false,locked=false,role="owner",count=19}={}){
   readObservation:async()=>{state.observations++;return {payload:copy(payload),observedAt:now}},
   commitChecked:async req=>{
    state.acknowledgements++;
-   if(req.expectedRevision!==state.dbRevision)return {ok:false};
+   if(req.expectedRevision!==state.dbRevision)return {ok:false,written:false};
    assert.deepEqual(req.scope,scope);assert.deepEqual(req.expectedProfile,state.db);
    if(req.requiresWrite){state.db=copy(req.profile);state.dbRevision++;state.writes++}
    return {ok:true,revision:state.dbRevision,written:req.requiresWrite};
@@ -88,10 +88,12 @@ test("new local changes during read stop retry; changes during commit forbid hyd
 });
 test("third writer or invalid acknowledgement never loops or declares success",async()=>{
  const {retryMemberRuleConflict}=await load();
- for(const response of [{ok:false},{ok:true,revision:7,written:true},{ok:true,revision:6,written:false},null]){
+ for(const response of [{ok:false,written:false},{ok:false},{ok:true,revision:7,written:true},{ok:true,revision:6,written:false},null]){
   const f=fixture();let calls=0;
   f.args.commitChecked=async()=>{calls++;return response};
-  const r=await retryMemberRuleConflict(f.args);assert.equal(r.reason,"checked_commit_rejected");assert.equal(calls,1);
+  const r=await retryMemberRuleConflict(f.args);assert.equal(r.reason,response?.ok===false&&response.written===false?"checked_commit_rejected":"commit_outcome_unknown");
+  if(r.reason==="commit_outcome_unknown")assert.equal(r.mustReadLatest,true);
+  assert.equal(calls,1);
  }
 });
 
@@ -107,4 +109,22 @@ test("local intent is captured before awaits; the adapter cannot accidentally re
  f.args.readLatest=async s=>{const result=await read(s);f.local.members[0].statuses[2]="must";return result};
  const r=await retryMemberRuleConflict(f.args);
  assert.equal(r.ok,true);assert.equal(f.state.db.members[0].statuses[2],"out");
+});
+
+test("missing acknowledgement after a real write requires read-first recovery",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture(),commit=f.args.commitChecked;
+ f.args.commitChecked=async req=>{await commit(req);return null};
+ const r=await retryMemberRuleConflict(f.args);
+ assert.equal(r.reason,"commit_outcome_unknown");assert.equal(r.mustReadLatest,true);
+ assert.equal(f.state.writes,1);assert.equal(f.state.acknowledgements,1);
+});
+test("changed war end time or phase boundary during validation blocks commit",async()=>{
+ const {retryMemberRuleConflict}=await load();let f=fixture();
+ f.payload.rounds[0].endTime="20261204T210000.000Z";
+ assert.equal((await retryMemberRuleConflict(f.args)).ok,false);assert.equal(f.state.acknowledgements,0);
+ f=fixture();const start="20261203T150035.000Z";
+ for(const p of [f.base,f.local,f.remote,f.args.rawBase])p.cwlLive.rounds[0].startTime=start;
+ f.payload.rounds[0].startTime=start;
+ let calls=0;f.args.clock=()=>now+(calls++?6000:0);
+ assert.equal((await retryMemberRuleConflict(f.args)).reason,"phase_or_format_changed");assert.equal(f.state.acknowledgements,0);
 });
