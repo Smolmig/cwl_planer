@@ -18,7 +18,7 @@ function simulatedCloud(){
  function client(role="owner"){
   let profile=clone(db.profile);
   const ctx={
-   clanId:"clan-1",role,revision:4,changedSerial:null,lastSerial:JSON.stringify(profile),
+   clanId:"clan-1",role,revision:4,accountEpoch:1,user:{id:"actor"},editingDialog:()=>false,pollPendingAutomaticAssignment:()=>{},changedSerial:null,lastSerial:JSON.stringify(profile),
    saving:false,blocked:false,hydrating:false,debounce:null,rawSavedProfile:null,
    cloud:{active:true},navigator:{onLine:true},
    planIsLocked:()=>false,renderPlanReview:()=>{},
