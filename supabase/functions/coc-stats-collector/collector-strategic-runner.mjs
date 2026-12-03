@@ -68,7 +68,7 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  const historyRows=selectVerifiedStrategicHistory({clanId,clanTag,wars,attacks,missedEvents,groups,lineups,asOf});
  const now=Date.now();
  const projection=projectStrategicGroup({group:scan.strategicGroup,results:scan.strategicResults,clanTag,season:context.review.season,observedAt:scan.strategicObservedAt,readStartedAt:scan.strategicStartedAt});
- const cwlScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason,liveRounds:projection.group?.wars||[]});
+ const cwlScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason,liveRounds:(projection.group?.wars||[]).filter(w=>Array.isArray(w.ownRoster))});
  return buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core:globalThis.CWLPlanningCore,now});
 }
 
