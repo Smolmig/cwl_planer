@@ -277,7 +277,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
     status.textContent=message;
     syncRosterStep();
    };
-   const result=await load(expectedMode,c,draft,report),latest=getContext();
+   const result=await load(expectedMode,c,draft,report,true),latest=getContext();
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
    if(!result||result.canApply!==false||result.mode!==expectedMode||result.kind!==c.phase||!Number.isFinite(result.expiresAt)||result.expiresAt<=clock())throw Error("invalid_result");
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
