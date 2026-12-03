@@ -15,3 +15,7 @@ verify_jwt = false
 # Isolated strategic beta: user JWT + current tenant membership verified internally.
 [functions.coc-cwl-strategy-beta]
 verify_jwt = false
+
+# Member-rule retry: GoTrue user check, caller JWT reads and redemption internally.
+[functions.coc-member-rule-commit]
+verify_jwt = false

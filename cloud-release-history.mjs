@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.47.0",
+  "releaseType": "minor",
+  "date": "2026-12-03",
+  "title": "CWL: Gemeinsame Änderungen automatisch abgleichen",
+  "description": "Kompatible Änderungen an Mitgliederregeln während der laufenden CWL werden geprüft zusammengeführt. Echte Konflikte zeigen Spieler, Tag und Werte; offene Entwürfe bleiben geschützt."
+},
+  {
   "version": "v1.46.1",
   "releaseType": "patch",
   "date": "2026-12-03",

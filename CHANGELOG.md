@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.47.0] - 2026-12-03
+
+- Kompatible parallele Mitgliederregeländerungen während aktiver CWL werden automatisch und serverseitig geprüft zusammengeführt.
+- Identische Änderungen erzeugen keine zusätzliche Revision. Echte Konflikte benennen Spieler, Feld, Tag und Werte.
+- Eine weitere unabhängige Eingabe während bestätigtem Abgleich wird einmal kontrolliert nachgeführt; unklare Bestätigungen, neue Rollen, Sperren, Phasen oder unsichere Änderungen bleiben geschützt.
+- Keine Änderung an Leistungsgewichtung oder Solver. Der normale Speicherweg bleibt für nicht kollidierende Änderungen unverändert.
+
 ## [1.46.1] - 2026-12-03
 
 - Letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt sichtbar; unveränderte Berechnungen aktualisieren den Berechnungszeitpunkt.

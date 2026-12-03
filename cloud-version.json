@@ -1,5 +1,5 @@
 {
-  "version": "v1.46.1",
+  "version": "v1.47.0",
   "released": "2026-12-03",
-  "summary": "CWL zeigt letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt. Auch ein unverändertes Ergebnis erhält einen echten Berechnungszeitpunkt."
+  "summary": "Kompatible Änderungen an Mitgliederregeln während der laufenden CWL werden geprüft zusammengeführt. Echte Konflikte zeigen Spieler, Tag und Werte; offene Entwürfe bleiben geschützt."
 }
