@@ -374,7 +374,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
  const navStart=liveSource.indexOf("function syncLivePlanningDisclosures("),navEnd=liveSource.indexOf("export function createCwlLive(",navStart);
  assert.ok(navStart>=0&&navEnd>navStart,"live workspace source boundaries");
  const navSource=liveSource.slice(navStart,navEnd).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace");
- const files=new Set(["cwl-strategic-pilot-view.mjs","cloud-app.html","cwl-planning-core.js","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
+ const files=new Set(["cwl-notification-view.mjs","cwl-notification-core.mjs","cwl-strategic-pilot-view.mjs","cloud-app.html","cwl-planning-core.js","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
   if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
@@ -396,6 +396,12 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
    window.__widePilot=createStrategicPilotView({anchor:document.getElementById("planCwlSeasonEntry"),getContext:()=>window.__wideContext,load:async()=>{throw Error("unexpected preview call")}});
    sync(plan,true,"wide-fixture");window.__widePilot.sync();
    document.body.classList.add("cloud-mode");
+   const {createCwlNotificationView}=await import("/cwl-notification-view.mjs");
+   const scope={account:"wide-account",clan:"wide-clan",role:"owner",epoch:1};
+   window.__wideNotice=createCwlNotificationView({context:()=>scope,storage:localStorage});
+   const event=id=>({id,actor_id:"other",event_type:"profile_updated",created_at:"2026-12-03T19:00:00Z",details:{spieleraenderungen:[{name:"Testspieler",felder:{fixed:[false,true]}}]}});
+   const feed=events=>window.__wideNotice.accept({scope,epoch:scope.epoch,events,people:[{user_id:"other",display_name:"Vize"}],complete:true});
+   feed([event(1)]);feed([event(2),event(1)]);
    for(const id of ["strategicPublishedStatus","strategicCalculationTimes","strategicAssignmentActivity","strategicManualRecompute","strategicAssignmentRefresh","planCwlSeasonEntry","mobileDaySwitcher"])document.getElementById(id).hidden=false;
    document.getElementById("strategicPublishedStatus").dataset.planStatus="published";
    document.getElementById("strategicPublishedText").textContent="Intelligente Aufstellung aktiv · Leistung";
@@ -483,6 +489,17 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
       assert.ok(settings.width<=1101,JSON.stringify(settings));
      }
      if(dir)await page.screenshot({path:path.join(dir,"live-plan-settings-"+width+"-"+height+".png")});
+     assert.equal(await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').getAttribute("aria-pressed"),"true");
+     // Both features share the actual topbar and app shell: notifications
+     // must not change the selected workspace or the existing roster.
+     const bell=page.locator("#cwlNotificationButton");
+     assert.equal(await bell.isVisible(),true);
+     await bell.click();
+     assert.equal(await page.locator("#cwlNotificationDialog").isVisible(),true);
+     assert.equal(await page.locator("#cwlNotificationCount").textContent(),"1");
+     assert.match(await page.locator("#cwlNotificationList").textContent(),/Testspieler/);
+     await page.locator("#cwlNotificationClose").click();
+     assert.equal(await page.locator("#cwlNotificationDialog").isVisible(),false);
      assert.equal(await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').getAttribute("aria-pressed"),"true");
      // Simulate capability loss in the read-only fixture; the explanatory
      // fallback remains visible without showing editable settings.
