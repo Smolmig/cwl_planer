@@ -413,6 +413,7 @@ async function openNewPlanCycle(){
 // Not an authorization mechanism. The ordinary app stays unchanged.
 const strategicPilotEnabled=globalThis.CWLStrategicStaging===true;
 let strategicPilot=null,strategicPilotLoading=null,strategicSuspended=false;
+const strategicPreviewWorkers=new Set();
 let betaGrant=null,betaProbe=null,autoAssignment=null,autoAssignmentLoading=null,autoAssignmentProbe=null;
 const assignmentScope=()=>JSON.stringify([accountEpoch,user?.id,clanId,role,revision,planReview?.cycle_id]);
 function automaticAssignmentActivity(){
@@ -456,7 +457,7 @@ async function refreshAutomaticAssignment(force=false){
 const betaScope=()=>!strategicSuspended&&cloud.active&&user?.id&&clanId&&["owner","editor"].includes(role)&&clans.find(c=>c.id===clanId)?.clash_tag?
  JSON.stringify([accountEpoch,user.id,clanId,role,clans.find(c=>c.id===clanId).clash_tag]):null;
 function betaAllowed(){const key=betaScope();return !!key&&betaGrant?.key===key&&betaGrant.ok&&Date.now()<betaGrant.until}
-function suspendStrategicPilot(){strategicSuspended=true;betaGrant=null;betaProbe=null;autoAssignment=null;autoAssignmentLoading=null;autoAssignmentProbe=null;strategicPilot?.sync()}
+function suspendStrategicPilot(){strategicSuspended=true;betaGrant=null;betaProbe=null;autoAssignment=null;autoAssignmentLoading=null;autoAssignmentProbe=null;for(const cancel of strategicPreviewWorkers)cancel();strategicPilot?.sync()}
 async function refreshBetaGrant(force=false){
  const key=betaScope(),tag=clans.find(c=>c.id===clanId)?.clash_tag;
  if(!key||!navigator.onLine)return false;
@@ -539,6 +540,25 @@ function strategicContext(display=false){
    candidates:phase==="roster"?profile.members.filter(m=>!["former","kept"].includes(m.cocSyncState)&&m.participating!==false).map(m=>({id:m.id,tag:m.playerTag,name:m.name,fixed:!!m.fixed})):[],
    ready:ready&&!stale&&!blocked&&!hydrating&&!manualRosterPending()&&navigator.onLine};
 }
+function runStrategicPreviewInWorker(payload){
+ return new Promise((resolve,reject)=>{
+  let worker;
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.45.2",{type:"module"})}
+  catch{reject(Error("strategic_preview_worker_unavailable"));return}
+  let done=false,timer=null;
+  const finish=(error,result)=>{
+   if(done)return;done=true;clearTimeout(timer);worker.terminate();strategicPreviewWorkers.delete(cancel);
+   if(error)reject(error);else resolve(result);
+  };
+  const cancel=()=>finish(Error("strategic_context_changed"));
+  strategicPreviewWorkers.add(cancel);
+  worker.onmessage=event=>event.data?.ok===true?finish(null,event.data.result):finish(Error(event.data?.error||"strategic_preview_failed"));
+  worker.onerror=()=>finish(Error("strategic_preview_worker_unavailable"));
+  worker.onmessageerror=()=>finish(Error("strategic_preview_worker_unavailable"));
+  timer=setTimeout(()=>finish(Error("strategic_preview_timeout")),45000);
+  try{worker.postMessage(payload)}catch{finish(Error("strategic_preview_worker_unavailable"))}
+ });
+}
 async function loadStrategicPilot(mode,expected,draft,report=()=>{}){
  const same=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready};
  const actor=user?.id,localRole=role;
@@ -553,7 +573,7 @@ async function loadStrategicPilot(mode,expected,draft,report=()=>{}){
  const {preparePilotInput,buildPilotPreview}=await import("./cwl-strategic-pilot.mjs");
  if(!same())throw Error("strategic_context_changed");
  const input=preparePilotInput({context:expected,profile:structuredClone(storage.getProfile()),currentPlan:structuredClone(storage.getPlannedLineups()),draft});
- report("Spielerhistorie laden und auswerten …");
+ report("Spielerhistorie für "+input.members.length+" Spieler laden und auswerten …");
  const history=await stats.readStrategicHistory(input.members);
  if(!same())throw Error("strategic_context_changed");
  let projection=null;
@@ -567,10 +587,10 @@ async function loadStrategicPilot(mode,expected,draft,report=()=>{}){
  await membership();
  if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access");
  report("Aufstellung und Empfehlungen berechnen …");
- // Yield before synchronous evaluation so the stage can be painted.
- await new Promise(resolve=>setTimeout(resolve,0));
- if(!same())throw Error("strategic_context_changed");
- const result=buildPilotPreview({input,history,projection,mode,planStandard:window.CWLPlanningCore.planCwl,now:Date.now()});
+ const payload={input,history,projection,mode,now:Date.now()};
+ // Worker-capable browsers keep rendering/navigation responsive during CPU work.
+ // Preserve the established pure fallback only for environments without Worker.
+ const result=typeof Worker==="function"?await runStrategicPreviewInWorker(payload):buildPilotPreview({...payload,planStandard:window.CWLPlanningCore.planCwl});
  if(!same())throw Error("strategic_context_changed");
  return result;
 }
