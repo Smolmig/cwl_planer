@@ -1,5 +1,5 @@
 {
-  "version": "v1.45.1",
+  "version": "v1.45.2",
   "released": "2026-12-03",
-  "summary": "CWL: markierte Aufstellung mit direktem Wechselabgleich, Gruppenstand bei den Kriegstagen und übersichtliche Planung. November-CWL-Daten werden bei bestätigter Herkunft berücksichtigt."
+  "summary": "CWL: kompakter Desktop, sichtbare Ladephasen und reaktionsfähige Vorschau. Die Form nutzt die letzte abgeschlossene Liga; bereits bekannte Daten werden sinnvoll wiederverwendet."
 }

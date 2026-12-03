@@ -58,7 +58,7 @@ export function createArchivedCwlRecapView({sb,getClanId}){
      '<h4>Saisonrückblick</h4><p class="statusline">'+esc(info)+
      ' · aus dem gespeicherten Stand dieser CWL</p></div>'+nav+
      '<div class="plan-postseason-panel" role="tabpanel">'+body+groupNote+'</div>'+
-     (loading&&tab==="group"?'<p class="statusline">Gespeicherte Gruppentabelle wird geladen …</p>':"")+
+     (loading&&tab==="group"?'<p class="statusline" role="status" data-cwl-loading="true">Gespeicherte Gruppentabelle wird geladen …</p>':"")+
      '</section>';
  }
  host.addEventListener("click",event=>{

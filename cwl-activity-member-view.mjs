@@ -12,7 +12,7 @@ export function createActivityMemberView({root,getContext,api}){
  const reset=()=>{serial++;rows=[];loaded=false;busy=false;message="";query="";filter="current";expanded.clear();root.replaceChildren()};
  async function run(args){
   const c=allowed();if(!c||key(c)!==scope||busy)return;
-  const token=++serial;busy=true;message="Wird geladen …";render();
+  const token=++serial;busy=true;message=args.action==="list"?"Mitgliedsmerkmale werden geladen …":"Zuordnung wird gespeichert …";render();
   try{
    const r=await api({...args,context:c});
    if(token!==serial||key(allowed())!==scope)return;
@@ -25,7 +25,7 @@ export function createActivityMemberView({root,getContext,api}){
  function render(){
   root.replaceChildren();
   if(!scope||key(allowed())!==scope)return;
-  const status=el("p",message||(!loaded?"Mitgliedsmerkmale laden.":""),"statusline");status.setAttribute("role","status");
+  const status=el("p",message||(!loaded?"Mitgliedsmerkmale laden.":""),"statusline");status.setAttribute("role","status");if(busy)status.dataset.cwlLoading="true";
   root.append(el("p","Discord gilt pro Clash-Account. Mehrfachaccounts kannst du einem Hauptaccount zuordnen. Diese Angaben helfen bei künftigen Grind-Verlosungen; bestehende Ziehungen bleiben unverändert.","statusline"),button("Mitgliedsmerkmale neu laden",()=>run({action:"list"}),busy),status);
   if(!loaded)return;
   const counts=rows.filter(r=>r.present),search=el("input");search.type="search";search.placeholder="Name oder Spielertag";search.value=query;search.setAttribute("aria-label","Mitglied suchen");

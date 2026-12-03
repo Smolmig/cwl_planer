@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.45.2",
+      "releaseType": "patch",
+      "date": "2026-12-03",
+      "title": "CWL übersichtlicher und Ladephasen sichtbar",
+      "description": "CWL: kompakter Desktop, sichtbare Ladephasen und reaktionsfähige Vorschau. Die Form nutzt die letzte abgeschlossene Liga; bereits bekannte Daten werden sinnvoll wiederverwendet."
+  },
+  {
       "version": "v1.45.1",
       "releaseType": "patch",
       "date": "2026-12-03",

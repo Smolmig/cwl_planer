@@ -344,10 +344,11 @@ export function createCwlGroupArchiveView({
   }
   function render(){
     if(refresh)refresh.hidden=!current();
+    if(refresh){if(busy)refresh.setAttribute("data-cwl-loading","true");else refresh.removeAttribute("data-cwl-loading")}
     const profile=getProfile?.()||{};
     const entries=unifyCwlArchiveSeasons(rows,profile.archives,getClanTag?.());
     if(busy&&!entries.length){
-      replaceContent('<p class="season-empty">Gespeicherte CWLs werden geladen …</p>');
+      replaceContent('<p class="season-empty" role="status" data-cwl-loading="true">Gespeicherte CWLs werden geladen …</p>');
       return;
     }
     if(!entries.length){
@@ -419,8 +420,9 @@ export function createCwlGroupArchiveView({
     if(!force&&loadedId===id&&!busy){render();return}
     const sameClan=loadedId===id;
     if(!sameClan){rows=[];ownRows=[];selected.clear()}
-    busy=!sameClan||!rows.length;loadError=false;
-    if(busy)render();
+    busy=true;loadError=false;
+    if(!sameClan||!rows.length)render();
+    else refresh?.setAttribute("data-cwl-loading","true");
     try{
       const {data,error}=await sb.from("cwl_group_archives")
         .select("season,group_json,updated_at")
@@ -441,7 +443,7 @@ export function createCwlGroupArchiveView({
       busy=false;loadError=true;
       if(loadedId===id&&rows.length){
         if(refresh)refresh.title="Clash-Abgleich gerade nicht möglich; gespeicherte Daten bleiben sichtbar.";
-        return;
+        render();return;
       }
       loadedId=id;rows=[];ownRows=[];render();
     }
@@ -470,11 +472,11 @@ export function createCwlGroupArchiveView({
   }
   refresh?.addEventListener("click",async()=>{
     if(refresh.disabled)return;
-    refresh.disabled=true;
+    refresh.disabled=true;refresh.setAttribute("data-cwl-loading","true");
     try{
       if(typeof refreshFromClash==="function")await refreshFromClash();
       await open(true);
-    }finally{refresh.disabled=false}
+    }finally{refresh.disabled=false;if(!busy)refresh.removeAttribute("data-cwl-loading")}
   });
   return {open,openLatestDeployments,invalidate(){
     requestSerial++;

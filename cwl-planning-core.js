@@ -338,3 +338,5 @@ if (typeof window !== "undefined") window.CWLPlanningCore = Object.freeze({planC
 if (typeof module !== "undefined" && module.exports) module.exports = {planCwl,strategicRuleKey,resolvePublishedStrategicPlan,strategicObservedContext};
 // Deno Edge runs this classic script as a static side-effect import; no runtime eval.
 if (typeof Deno !== "undefined" && typeof window === "undefined") globalThis.CWLPlanningCore=Object.freeze({planCwl,strategicRuleKey,resolvePublishedStrategicPlan,strategicObservedContext});
+// Browser module workers use the same pure solver without a DOM.
+if (typeof WorkerGlobalScope !== "undefined" && globalThis instanceof WorkerGlobalScope) globalThis.CWLPlanningCore=Object.freeze({planCwl,strategicRuleKey,resolvePublishedStrategicPlan,strategicObservedContext});

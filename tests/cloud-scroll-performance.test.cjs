@@ -11,7 +11,8 @@ const css=read("cloud-app.html").match(/<style>([\s\S]*?)<\/style>/)?.[1];
 assert.ok(css,"Cloud CSS must exist");
 const modules=["cwl-stats.mjs","cwl-stats-core.mjs","cwl-live-core.mjs","cwl-comparable-form.mjs",
  "cwl-clashperk-xlsx.mjs","cwl-clashperk-import-db.mjs",
-  "cwl-stats-source-reconciliation.mjs","cwl-player-linked-history.mjs","cwl-member-form-history.mjs"];
+  "cwl-stats-source-reconciliation.mjs","cwl-player-linked-history.mjs","cwl-member-form-history.mjs",
+ "cwl-strategic-history-adapter.mjs"];
 async function fixtureMain(){
  const wars=Array.from({length:40},(_,i)=>({
   clan_id:"clan-a",war_key:"normal:"+i,war_type:"normal",
@@ -72,6 +73,7 @@ test("Stats: 1000 hidden attacks mount on demand; filters reuse existing DOM",{
    const exceptions=[];page.on("pageerror",e=>exceptions.push(e.message));
    await page.goto("http://127.0.0.1:"+server.address().port+"/fixture",{waitUntil:"domcontentloaded"});
    await page.waitForFunction(()=>window.__ready===true);
+   assert.doesNotMatch(await page.locator("#statsFeedback").textContent(),/Fehler beim Laden der Statistik/);
    await page.locator('[data-stats-section="history"]').click();
    assert.equal(await page.locator(".war-history-item").count(),40);
    assert.equal(await page.locator(".war-history-attack").count(),0,

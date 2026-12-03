@@ -41,3 +41,29 @@ test("Cross-clan loader reads only RLS-visible distinct linked clans, including 
  const r=await loadMemberFormClans(sb,{clanId:"A",clanTag:"#2PYL"},{asOf:Date.parse("2026-11-26")});
  assert.deepEqual(r.sources.map(s=>s.clanId),["B","C"]);assert.ok(calls.every(([,id])=>["B","C"].includes(id)));assert.equal(r.partial,true);
 });
+
+test("selected clan archive controls linked CWL reference in member and strategic forms",async()=>{
+ const {mergeStrategicCwlScopes}=await import("../cwl-strategic-history-adapter.mjs");
+ const {computeMemberFormV2}=await core();
+ const primary={completedSeason:"2026-12",activeSeason:"2027-01",completedWarKeys:["#2PYL|cwl:#PYY"],activeWarKeys:[]};
+ const older={completedSeason:"2026-11",activeSeason:null,completedWarKeys:["#9PYL|cwl:#PQL"],activeWarKeys:[]};
+ const same={completedSeason:"2026-12",activeSeason:"2027-01",completedWarKeys:["#9PYL|cwl:#PGR"],activeWarKeys:["#9PYL|cwl:#PGJ"]};
+ const cwlScope=mergeStrategicCwlScopes(primary,[older,same]);
+ assert.deepEqual(cwlScope.completedWarKeys,["#2PYL|cwl:#PYY","#9PYL|cwl:#PGR"]);
+ assert.deepEqual(cwlScope.activeWarKeys,["#9PYL|cwl:#PGJ"]);
+ const wars=[
+  war(primary.completedWarKeys[0],"03",{started_at:"2026-12-03T12:00:00Z"}),
+  war(older.completedWarKeys[0],"03"),
+  war(same.completedWarKeys[0],"04",{started_at:"2026-12-04T12:00:00Z"}),
+  war(same.activeWarKeys[0],"04",{started_at:"2027-01-04T12:00:00Z"})
+ ];
+ const hits=[hit(wars[0].war_key,other),hit(wars[1].war_key,player),hit(wars[2].war_key,other,2),hit(wars[3].war_key,other)];
+ const r=computeMemberFormV2(wars,hits,{asOf:"2027-01-05T12:00:00Z",memberTags:[player,other],cwlScope});
+ assert.equal(r.latestCwl,"2026-12");
+ assert.equal(r.players.find(p=>p.tag===player).cwl.attacks,0);
+ assert.equal(r.players.find(p=>p.tag===player).combined.attacks,0);
+ assert.equal(r.players.find(p=>p.tag===other).cwl.attacks,2);
+ assert.equal(r.players.find(p=>p.tag===other).combined.attacks,3);
+ const empty=mergeStrategicCwlScopes({...primary,completedSeason:null,completedWarKeys:[]},[older,same]);
+ assert.deepEqual(empty.completedWarKeys,[]);
+});

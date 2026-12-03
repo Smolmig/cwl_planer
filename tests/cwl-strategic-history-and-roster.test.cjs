@@ -79,3 +79,43 @@ test("smaller roster review requires advantage surviving a whole-war removal",as
  const steady=compareSeasonRosterSizes(s);assert.ok(steady.scenarios.length>1);
  assert.ok(steady.scenarios.slice(1).every(s=>s.sensitivityChecked===true));
 });
+
+const scopeTag="#2PYL",scopeClan="local",seasonNow=Date.UTC(2027,0,3);
+function archive(season,seed,days=7,finished=days){
+ const clanTags=[scopeTag,...Array.from({length:days},(_,i)=>member(i+50).playerTag)];
+ return {clan_id:scopeClan,clan_tag:scopeTag,season,updated_at:season+"-20T00:00:00Z",
+  group_json:{season,clanTag:scopeTag,clans:clanTags.map(tag=>({tag})),
+   rounds:Array.from({length:days},(_,i)=>({day:i+1,matches:[{available:true,warTag:member(seed+i).playerTag,state:i<finished?"warEnded":"preparation",teamSize:15,clan:{tag:scopeTag},opponent:{tag:clanTags[i+1]}}]}))}};
+}
+test("one completed CWL season globally replaces older personal participation; normal CW window stays 30 days",async()=>{
+ const {selectStrategicCwlScope,adaptStrategicHistory}=await adapter,{buildStrategicEvidence}=await core;
+ const oct=archive("2026-10",70),nov=archive("2026-11",80),dec=archive("2026-12",90),jan=archive("2027-01",100,5,0);
+ jan.updated_at="2027-01-02T00:00:00Z";
+ const groups=[oct,nov,dec,jan],asOf=seasonNow,members=[member(0),member(1),member(2),member(3)];
+ const cwlScope=selectStrategicCwlScope({groups,clanId:scopeClan,clanTag:scopeTag,asOf,activeSeason:"2027-01"});
+ assert.equal(cwlScope.completedSeason,"2026-12");assert.equal(cwlScope.completedWarKeys.length,7);assert.equal(cwlScope.activeWarKeys.length,0);
+ const w=(group,i)=>war(0,{war_key:scopeTag+"|cwl:"+group.group_json.rounds[i].matches[0].warTag,war_type:"cwl",started_at:group.season+"-03T00:00:00Z",updated_at:group.updated_at});
+ const october=w(oct,0),november=w(nov,0),december=w(dec,0),decMiss=w(dec,1);
+ const normal=war(8,{started_at:"2026-12-20T00:00:00Z",updated_at:"2026-12-21T00:00:00Z"}),oldNormal=war(9,{started_at:"2026-11-20T00:00:00Z",updated_at:"2026-11-21T00:00:00Z"});
+ const make=(w,m,extra={})=>attack(w,m,1,{created_at:w.updated_at,...extra});
+ const history={wars:[october,november,december,decMiss,normal,oldNormal],attacks:[make(october,members[1]),make(november,members[2]),make(december,members[0],{attacker_th:18,defender_th:18}),make(normal,members[2]),make(oldNormal,members[1])],missedEvents:[miss(decMiss,members[3],1,{created_at:decMiss.updated_at}),miss(october,members[3],1,{created_at:october.updated_at})]};
+ const x=adaptStrategicHistory({...input(history.wars,history.attacks,history.missedEvents,members),asOf,snapshotAt:asOf,cwlScope});
+ const e=buildStrategicEvidence({...x,members});
+ assert.equal(e.profiles[0].n,1,"last full CWL survives the rolling boundary");assert.equal(e.profiles[0].previousRhN,1);
+ assert.equal(e.profiles[1].score,null,"October-only player has no CWL form");
+ assert.equal(e.profiles[2].contexts.some(c=>c.kind==="cwl"),false);assert.equal(e.profiles[2].n,1,"normal CW stays available");
+ assert.equal(e.profiles[3].score,null);assert.equal(e.profiles[3].reliability.missed,1,"only the last league's verified miss");
+ assert.equal(x.facts.length,2);
+});
+test("5/7-day archive proof retains whole completed league while new one runs and never falls back past incomplete prior archive",async()=>{
+ const {selectStrategicCwlScope}=await adapter;
+ const dec=archive("2026-12",90,5),jan=archive("2027-01",100,7,1);
+ jan.updated_at="2027-01-02T00:00:00Z";
+ const args={groups:[dec,jan],clanId:scopeClan,clanTag:scopeTag,asOf:seasonNow,activeSeason:"2027-01"};
+ const x=selectStrategicCwlScope(args);assert.equal(x.completedSeason,"2026-12");assert.equal(x.completedWarKeys.length,5);assert.equal(x.activeWarKeys.length,1);
+ const feb=Date.UTC(2027,1,1);
+ const blocked=selectStrategicCwlScope({...args,asOf:feb,activeSeason:"2027-02"});assert.equal(blocked.completedSeason,null);assert.equal(blocked.incompleteSeason,"2027-01");
+ const janDone=archive("2027-01",100,7);const next=selectStrategicCwlScope({...args,groups:[dec,janDone],asOf:feb,activeSeason:"2027-02"});assert.equal(next.completedSeason,"2027-01");assert.equal(next.completedWarKeys.length,7);assert.ok(next.completedWarKeys.every(k=>!x.completedWarKeys.includes(k)));
+ assert.throws(()=>selectStrategicCwlScope({...args,groups:[{...dec,clan_id:"foreign"}]}),/invalid_cwl_scope/);
+ const dup=selectStrategicCwlScope({...args,groups:[dec,dec,jan]});assert.equal(dup.completedSeason,null);
+});

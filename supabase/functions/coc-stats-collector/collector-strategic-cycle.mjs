@@ -18,7 +18,7 @@ export function automaticScope({enabled,clanId,clanTag,clan,ownerMembership,save
   season===new Date(now).toISOString().slice(0,7)&&p?.cwlLive?.season===season&&p.cwlLive.clanTag===clanTag&&
   p.config?.strategicAuto===true&&modes.includes(p.config?.strategicMode)&&p.cwlLiveIgnoredSeason!==season&&!p.cocManualEmergency?.pending;
 }
-export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,liveSnapshots=[],core,now=Date.now()}={}){
+export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
  const p=saved?.profile_json,season=p?.cwlLive?.season,mode=p?.config?.strategicMode;
  if(!validId(clanId)||!validTag(clanTag)||!Number.isSafeInteger(saved?.revision)||!p||
    p.config?.strategicAuto!==true||!modes.includes(mode)||!review?.cycle_id||typeof review.locked!=="boolean"||
@@ -55,7 +55,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
     p.cwlLive.rounds.slice(0,days).some((w,i)=>w?.available===true&&!observedRounds[i].available))return fail("incomplete_own_schedule");
  const live={...p.cwlLive,rounds:observedRounds};
  const members=[...p.members,...p.archivedMembers.map(m=>({...m,participating:false,cocSyncState:"former"}))];
- const standard=core.planCwl({members,locks,slots,days});
+ const standard=solve({members,locks,slots,days});
  if(!standard.ok)return fail("hard_rules");
  const baseline=saved.automatic_snapshot?{...p,strategicPlan:saved.automatic_snapshot}:p;
  const previous=core.resolvePublishedStrategicPlan({profile:baseline,clanId,locks,standard,live});
@@ -70,7 +70,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
   const ns=w=>clanTag+"|"+w;
   const wars=historyRows.wars.map(w=>({...w,formClanTag:clanTag,war_key:ns(w.war_key)}));
   const scoped=rows=>rows.map(x=>({...x,war_key:ns(x.war_key)}));
-  history=adaptStrategicHistory({history:{wars,attacks:scoped(historyRows.attacks),missedEvents:scoped(historyRows.missedEvents)},members,selectedClanId:clanId,authorizedClanIds:[clanId],snapshotAt:asOf,asOf});
+  history=adaptStrategicHistory({history:shadowHistory?.history??{wars,attacks:scoped(historyRows.attacks),missedEvents:scoped(historyRows.missedEvents)},members,selectedClanId:clanId,authorizedClanIds:shadowHistory?.authorizedClanIds??[clanId],snapshotAt:asOf,asOf,cwlScope:shadowHistory?shadowHistory.cwlScope:historyRows.cwlScope??null});
  }catch{return fail("history_scope")}
  // Include only currently observed OWN live attacks; finalized history
  // has precedence. Never infer missed attacks from a running war.
@@ -84,14 +84,18 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  }
  let rest;
  try{
-  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf});
-  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:core.planCwl,stableDays});
+  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope});
+  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays});
  }catch{return fail("solver_unavailable")}
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
  const s={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
   registeredTags:[...registered.tags].sort(),ruleKey:core.strategicRuleKey(p),plan:rest.plan,
   observedAt:asOf,observedRounds};
  if(core.resolvePublishedStrategicPlan({profile:{...p,strategicPlan:s},clanId,locks,standard,live}).status!=="published")return fail("publication_invalid");
+ // The comparison result deliberately cannot be passed to the existing
+ // single-clan publication RPC. It never contains a publishable snapshot.
+ if(shadowHistory)return {ok:true,shadowOnly:true,comparisonPlan:s.plan,historyAudit:history.audit,
+  factCount:history.facts.length,obligationCount:history.obligations.length};
  // Compare semantic state, not the polling timestamp, to avoid revision churn.
  // Postgres JSONB canonicalizes object keys. Compare explicit tuples, not
  // insertion-order JSON of nested objects received via PostgREST.

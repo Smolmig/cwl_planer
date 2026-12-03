@@ -11,7 +11,7 @@ if(!rel.startsWith(".."+path.sep))throw Error("Output must be outside repository
 const source=fs.readFileSync(path.join(root,"tests/fixtures/strategic-preview.html"),"utf8");
 const core=fs.readFileSync(path.join(root,"cwl-planning-core.js"),"utf8");
 const bundle=buildSync({entryPoints:[path.join(root,"tests/fixtures/strategic-preview.mjs")],bundle:true,platform:"browser",format:"iife",write:false,metafile:true,absWorkingDir:root});
-const allow=new Set(["tests/fixtures/strategic-preview.mjs","cwl-strategic-experiment.mjs","cwl-strategic-daily.mjs","cwl-strategic-targets.mjs","cwl-strategic-presentation.mjs"]);
+const allow=new Set(["tests/fixtures/strategic-preview.mjs","cwl-strategic-experiment.mjs","cwl-strategic-history-adapter.mjs","cwl-strategic-daily.mjs","cwl-strategic-targets.mjs","cwl-strategic-presentation.mjs"]);
 if(Object.keys(bundle.metafile.inputs).some(f=>!allow.has(f)))throw Error("Unexpected demo dependency");
 const escapeScript=s=>s.replace(/<\/script/gi,"<\\/script");
 const marker='<script src="../../cwl-planning-core.js"></script><script type="module" src="./strategic-preview.mjs"></script>';

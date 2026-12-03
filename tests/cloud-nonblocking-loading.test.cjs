@@ -1,0 +1,135 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict"),fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const read=name=>fs.readFileSync(path.join(__dirname,"..",name),"utf8");
+const sync=read("cloud-sync.mjs"),html=read("cloud-app.html");
+const block=(text,start,end)=>{
+ const a=text.indexOf(start),b=text.indexOf(end,a+start.length);
+ assert.ok(a>=0&&b>a,"source section exists: "+start);return text.slice(a,b);
+};
+function fixture(){
+ let time=100000,renders=0,updates=0;
+ const requests=[];
+ const profile={config:{strategicAuto:true}};
+ const ctx=vm.createContext({
+  cloud:{active:true},accountEpoch:1,user:{id:"user"},clanId:"A",role:"owner",revision:4,planReview:{cycle_id:"cycle"},
+  changedSerial:null,saving:false,hydrating:false,blocked:false,editingDialog:()=>false,navigator:{onLine:true},
+  Date:{now:()=>time},
+  storage:{getProfile:()=>profile,rerender:()=>renders++,updateStrategicActivity:()=>updates++},
+  sb:{from(table){
+   assert.equal(table,"cwl_strategic_assignments");const filters={};
+   const chain={select(){return chain},eq(k,v){filters[k]=v;return chain},maybeSingle(){return new Promise(resolve=>requests.push({filters,resolve}))}};
+   return chain;
+  }}
+ });
+ vm.runInContext(block(sync,"let betaGrant=","const betaScope="),ctx);
+ return {ctx,requests,renders:()=>renders,updates:()=>updates,advance:ms=>time+=ms,
+  run:(force=false)=>vm.runInContext("refreshAutomaticAssignment("+force+")",ctx),
+  state:()=>vm.runInContext("automaticAssignmentActivity().state",ctx),
+  plan:()=>vm.runInContext("automaticAssignment()",ctx)};
+}
+test("assignment fetch is scoped, single-flight, throttled and not a solver",async()=>{
+ const f=fixture(),first=f.run();assert.equal(f.state(),"checking");
+ await f.run();await f.run(true);assert.equal(f.requests.length,1);
+ f.requests[0].resolve({data:null,error:null});await first;assert.equal(f.state(),"waiting");assert.equal(f.renders(),0);
+ await f.run();assert.equal(f.requests.length,1);
+ const manual=f.run(true);assert.equal(f.requests.length,2);
+ const row={clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}};
+ f.requests[1].resolve({data:row,error:null});await manual;
+ assert.equal(f.state(),"available");assert.equal(f.plan().plan[0],1);assert.equal(f.renders(),1);
+ f.advance(15000);const next=f.run();assert.equal(f.requests.length,3);
+ f.requests[2].resolve({data:structuredClone(row),error:null});await next;
+ assert.equal(f.renders(),1,"unchanged data must not trigger full app rendering");assert.ok(f.updates()>=6);
+});
+test("new scope can load immediately; late old response cannot overwrite it",async()=>{
+ const f=fixture(),old=f.run();f.ctx.clanId="B";f.ctx.revision=7;f.ctx.planReview={cycle_id:"other"};
+ const fresh=f.run();assert.equal(f.requests.length,2);assert.equal(f.requests[1].filters.clan_id,"B");
+ f.requests[0].resolve({data:{clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[99]}}});await old;
+ assert.equal(f.state(),"checking");assert.equal(f.plan(),null);assert.equal(f.renders(),0);
+ f.requests[1].resolve({data:{clan_id:"B",base_revision:7,cycle_id:"other",snapshot:{plan:[2]}}});await fresh;
+ assert.equal(f.plan().plan[0],2);assert.equal(f.renders(),1);
+});
+test("offline, edits and failed reads never masquerade as confirmed computation",async()=>{
+ const f=fixture();f.ctx.navigator.onLine=false;await f.run(true);assert.equal(f.state(),"offline");
+ f.ctx.navigator.onLine=true;f.ctx.changedSerial="local edit";await f.run(true);assert.equal(f.state(),"blocked");
+ assert.equal(f.requests.length,0);f.ctx.changedSerial=null;
+ const p=f.run();f.requests[0].resolve({data:null,error:Error("network")});await p;
+ assert.equal(f.state(),"error");assert.equal(f.plan(),null);assert.equal(f.renders(),0);
+});
+test("same base input reuses solver; actual member, lock, clan or mode input changes invalidate; results are isolated",()=>{
+ let computes=0;const core={planCwl:()=>({dayPlans:[{lineup:["p"]}],counts:{p:++computes}})};
+ const ctx=vm.createContext({core,structuredClone,input:{members:[{id:"p",participating:true}],archivedMembers:[],locks:[],days:7,slots:15}});
+ vm.runInContext(block(html,"let standardPlanCache=","function calculatePlan()"),ctx);
+ const run=clan=>vm.runInContext("readStandardPlan(core,"+JSON.stringify(clan)+",input)",ctx);
+ const initial=run("A");initial.dayPlans[0].lineup.push("local mutation");
+ const second=run("A");assert.equal(computes,1);assert.equal(second.dayPlans[0].lineup.length,1);
+ second.counts.p=100;assert.equal(run("A").counts.p,1);
+ ctx.input.members[0].participating=false;run("A");assert.equal(computes,2);
+ ctx.input.locks.push({locked:true,lineup:["p"]});run("A");assert.equal(computes,3);
+ run("B");assert.equal(computes,4);
+ ctx.input.slots=30;run("B");assert.equal(computes,5);
+});
+test("worker releases resources on result, error, timeout and old-scope cancellation",async()=>{
+ const workers=[],timers=new Map();let serial=0;
+ class Worker {
+  constructor(url,options){this.url=url;this.options=options;workers.push(this)}
+  postMessage(data){this.payload=data}
+  terminate(){this.terminated=true}
+ }
+ const ctx=vm.createContext({Worker,strategicPreviewWorkers:new Set(),setTimeout:fn=>{timers.set(++serial,fn);return serial},clearTimeout:id=>timers.delete(id)});
+ vm.runInContext(block(sync,"function runStrategicPreviewInWorker(","async function loadStrategicPilot("),ctx);
+ const run=()=>vm.runInContext("runStrategicPreviewInWorker({mode:'balanced'})",ctx);
+ let p=run();workers[0].onmessage({data:{ok:true,result:{canApply:false}}});assert.equal((await p).canApply,false);assert.equal(workers[0].terminated,true);
+ p=run();workers[1].onerror();await assert.rejects(p,/strategic_preview_worker_unavailable/);assert.equal(workers[1].terminated,true);
+ p=run();[...timers.values()][0]();await assert.rejects(p,/strategic_preview_timeout/);assert.equal(workers[2].terminated,true);
+ p=run();for(const cancel of ctx.strategicPreviewWorkers)cancel();await assert.rejects(p,/strategic_context_changed/);assert.equal(workers[3].terminated,true);
+ assert.equal(ctx.strategicPreviewWorkers.size,0);assert.equal(timers.size,0);
+});
+test("assignment progress UI distinguishes status, leaves other controls alone and calls only read refresh",()=>{
+ const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh"].map(id=>[id,{hidden:false,dataset:{planStatus:"pending"},textContent:""}]));
+ let state="waiting",reads=0;
+ const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>({state}),refreshAutomaticAssignment:()=>reads++}},state:{config:{strategicAuto:true}}});
+ vm.runInContext(block(html,"function updateStrategicActivity()","// A render or navigation"),ctx);
+ const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
+ run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);assert.match(nodes.strategicAssignmentActivityText.textContent,/Warte auf das Serverergebnis/);
+ nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,1);
+ state="checking";run();assert.equal(nodes.strategicAssignmentRefresh.disabled,true);
+ state="error";run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
+ nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
+});
+
+test("stats progress reports real received counts and guards every page by request scope",()=>{
+ const stats=read("cwl-stats.mjs");
+ const load=block(stats,"async function load(force=false)","async function importFile(");
+ assert.match(load,/notice\(message,"loading"\)/);
+ for(const rows of ["ww","collected","missedRows"]){
+  const at=load.indexOf(rows+".push(");
+  assert.ok(at>0);
+  assert.match(load.slice(at-110,at),/epoch!==version\|\|context\(\).clanId!==id/);
+  assert.ok(load.slice(at,at+250).includes(rows+'.length.toLocaleString("de-AT")'));
+ }
+ assert.match(load,/notice\("Fehler beim Laden der Statistik: "\+String\(e.message\|\|e\),"error"\)/);
+ assert.match(load,/if\(epoch===version\)\{loading=false;loadingClan=null;render\(\)\}/);
+});
+test("shared loading rail respects reduced motion and is attached to real operation state",()=>{
+ assert.match(html,/\[data-cwl-loading="true"\]:not\(\[hidden\]\)::after/);
+ assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\s*\[data-cwl-loading="true"\]::after,#statsFeedback\[data-state="loading"\]::after\{animation:none\}/);
+ assert.match(read("cwl-live.mjs"),/if\(fetching\)refresh.setAttribute\("data-cwl-loading","true"\);else refresh.removeAttribute/);
+ assert.match(read("cwl-group-archive.mjs"),/busy=true;loadError=false;\s*if\(!sameClan\|\|!rows.length\)render\(\);\s*else refresh\?\.setAttribute\("data-cwl-loading","true"\)/);
+ for(const name of ["cwl-goldpass-view.mjs","cwl-activity-campaign-view.mjs","cwl-activity-member-view.mjs","cloud-portable-backup-ui.mjs"])
+  assert.match(read(name),/cwlLoading="true"/,name);
+ assert.match(sync,/loadingStatus.removeAttribute\?\.\("data-cwl-loading"\)/);
+});
+
+test("preview-only history reuse is bounded and source membership is still revalidated",()=>{
+ const stats=read("cwl-stats.mjs"),view=read("cwl-strategic-pilot-view.mjs");
+ const history=block(stats,"async function readStrategicHistory(","return {load,reset,render,captureCwl,readStrategicHistory}");
+ assert.match(history,/allowRecent=false/);
+ assert.match(history,/allowRecent&&!loading&&memberFormHistory&&recent\?\.version===version&&scope===ctx.clanId/);
+ assert.match(history,/recent.clanId===ctx.clanId&&recent.clanTag===ctx.clanTag&&recent.role===ctx.role&&age>=0&&age<=30000/);
+ assert.match(history,/await load\(true\)/);
+ assert.match(history,/captured.sourceIds.some\(id=>!visible.some\(c=>c.id===id\)\)/);
+ assert.match(sync,/loadStrategicPilot\(result.mode,expected,null\)/);
+ assert.match(sync,/allowRecentHistory=false/);
+ assert.match(view,/load\(expectedMode,c,draft,report,true\)/);
+});

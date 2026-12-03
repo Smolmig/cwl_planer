@@ -114,10 +114,27 @@ test("a failed membership lookup does not remember an unverified clan",async()=>
  assert.equal(ctx.channel,null);
 });
 test("patch does not touch offline PWA or data format",()=>{
- assert.match(html,/const APP_VERSION="v1\.45\.1"/);
+ assert.match(html,/const APP_VERSION="v1\.45\.2"/);
  assert.match(html,/const DATA_VERSION=9/);
  assert.match(html,/Clan wechseln &amp; Laden/);
  assert.match(html,/id="cloudStartupRetry"/);
  const offline=fs.readFileSync(path.join(root,"index.html"),"utf8");
  assert.match(offline,/const APP_VERSION="v1\.1\.0"/);
+});
+
+test("real startup milestones update only an active healthy gate",()=>{
+ const f=fixture(true);
+ f.api.stage("Verbundene Clans und Zugriffsrechte abrufen …");
+ assert.match(f.caption.textContent,/Verbundene Clans/);
+ f.api.finish();
+ f.api.stage("late");
+ assert.doesNotMatch(f.caption.textContent,/late/);
+ f.api.begin("Clan B",{strict:true});
+ f.api.stage("Gespeicherten Clanplan laden …");
+ assert.match(f.caption.textContent,/Gespeicherten Clanplan/);
+ f.runLastTimeout();
+ const failure=f.caption.textContent;
+ f.api.stage("late");
+ assert.equal(f.caption.textContent,failure);
+ assert.equal(f.retry.hidden,false);
 });
