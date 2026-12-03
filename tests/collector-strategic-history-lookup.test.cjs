@@ -7,6 +7,7 @@ async function exercise(warKey){
  const now=Date.now();
  const rest=async(_settings,path)=>{
   queries.push(path);
+  if(path.startsWith("cwl_group_archives?"))return [];
   if(path.startsWith("cwl_stat_wars?"))return [{war_key:warKey,source_clash_tag:clanTag,war_type:"normal"}];
   throw stop;
  };
@@ -25,6 +26,7 @@ test("automatic planner still rejects unsafe history filter delimiters",async()=
  for(const key of ['normal:x,y','normal:x"y','normal:x)y','normal:x%22y','normal:x\\y','x'.repeat(101)]){
   const {queries,args,calculateAutomatic}=await exercise(key);
   assert.deepEqual(await calculateAutomatic(args),{ok:false,reason:"history_key"});
-  assert.equal(queries.length,1);
+  assert.equal(queries.length,2);
+  assert.ok(!queries.some(q=>q.startsWith("cwl_stat_attacks?")));
  }
 });
