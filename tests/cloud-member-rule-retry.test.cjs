@@ -94,3 +94,17 @@ test("third writer or invalid acknowledgement never loops or declares success",a
   const r=await retryMemberRuleConflict(f.args);assert.equal(r.reason,"checked_commit_rejected");assert.equal(calls,1);
  }
 });
+
+test("lost acknowledgement after commit requires read-first recovery, never a blind second write",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture(),commit=f.args.commitChecked;
+ f.args.commitChecked=async req=>{await commit(req);throw Error("connection lost")};
+ const r=await retryMemberRuleConflict(f.args);
+ assert.equal(r.ok,false);assert.equal(r.reason,"commit_outcome_unknown");assert.equal(r.mustReadLatest,true);
+ assert.equal(f.state.writes,1);assert.equal(f.state.acknowledgements,1);
+});
+test("local intent is captured before awaits; the adapter cannot accidentally replace the pending snapshot",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture(),read=f.args.readLatest;
+ f.args.readLatest=async s=>{const result=await read(s);f.local.members[0].statuses[2]="must";return result};
+ const r=await retryMemberRuleConflict(f.args);
+ assert.equal(r.ok,true);assert.equal(f.state.db.members[0].statuses[2],"out");
+});
