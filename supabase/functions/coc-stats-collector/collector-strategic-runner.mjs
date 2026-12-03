@@ -94,7 +94,10 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  const memo=solverMemo.wrap(core,[clanId,clanTag,context.ownerId,context.review.cycle_id,context.review.locked,context.saved.revision],{warm:!!context.ownerId});
  const candidateStarted=Date.now();
  const result=buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core,solve:memo.plan,now});
- return {...result,performance:{historyMs,projectionMs:Math.max(0,candidateStarted-now),candidateMs:Math.max(0,Date.now()-candidateStarted),...memo.metrics}};
+ // This evidence timestamp is only eligible for recording after a successful
+ // same-scope candidate, never after a skipped/failed/shadow calculation.
+ const unchangedObservation=result.ok===true&&result.changed===false&&!result.shadowOnly?{observedAt:asOf,validUntil:projection.quality?.validUntil}:null;
+ return {...result,unchangedObservation,performance:{historyMs,projectionMs:Math.max(0,candidateStarted-now),candidateMs:Math.max(0,Date.now()-candidateStarted),...memo.metrics}};
 }
 
 export async function publishAutomatic({rest,settings,context,result,deadline,manualRequestId=null}){
@@ -123,4 +126,15 @@ export async function claimManualStrategic({rest,settings,enabled}){
 export async function finishManualStrategic({rest,settings,requestId,status}){
  if(typeof requestId!=="string"||!["unchanged","failed","superseded"].includes(status))return false;
  return await rest(settings,"rpc/cwl_finish_manual_strategic_recompute",{method:"POST",rows:{p_request:requestId,p_status:status},returnData:true})===true;
+}
+
+// Best-effort telemetry. A missing timestamp RPC during rollout does not
+// break the established manual receipt or normal collector.
+export async function recordUnchangedAutomatic({rest,settings,context,result,deadline}){
+ const evidence=result?.unchangedObservation,previous=context?.saved?.automatic_snapshot?.observedAt;
+ if(result?.ok!==true||result.changed!==false||result.shadowOnly||!Number.isFinite(previous)||!Number.isFinite(evidence?.observedAt)||!Number.isFinite(evidence?.validUntil)||evidence.observedAt<=previous||Date.now()>=evidence.validUntil||Date.now()>deadline-12000)return false;
+ try{return await rest(settings,"rpc/cwl_record_strategic_unchanged",{method:"POST",rows:{
+  p_clan:context.clanId,p_owner:context.ownerId,p_tag:context.clanTag,p_cycle:context.review.cycle_id,p_revision:context.saved.revision,
+  p_expected_observed_at:new Date(previous).toISOString(),p_observed_at:new Date(evidence.observedAt).toISOString(),p_valid_until:new Date(evidence.validUntil).toISOString()
+ },returnData:true})===true}catch{return false}
 }

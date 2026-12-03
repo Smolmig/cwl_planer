@@ -5,17 +5,8 @@ alter table public.cwl_strategic_assignments
  add column calculation_observed_at timestamptz,
  add column lineup_changed_at timestamptz;
 
--- Compare actual day membership, not JSON object order or ordering of players.
-create function private.cwl_strategic_lineup_signature(p jsonb)
- returns jsonb language sql immutable strict security invoker set search_path='' as $sig$
- select coalesce(jsonb_agg(jsonb_build_array((d->>'day')::integer,
-   (select jsonb_agg(m order by m) from jsonb_array_elements_text(d->'lineup') m))
-   order by (d->>'day')::integer),'[]'::jsonb)
- from jsonb_array_elements(p->'plan') d
-$sig$;
-revoke all on function private.cwl_strategic_lineup_signature(jsonb) from public,anon,authenticated;
-grant execute on function private.cwl_strategic_lineup_signature(jsonb) to service_role;
-
+-- Published day plans are validated to contain one unique lineup per day.
+-- Mutual JSONB containment ignores array order, but preserves the day/member relation.
 create function private.cwl_strategic_stamp_publication()
  returns trigger language plpgsql security invoker set search_path='' as $stamp$
  begin
@@ -25,7 +16,7 @@ create function private.cwl_strategic_stamp_publication()
    if old.cycle_id=new.cycle_id and old.base_revision=new.base_revision
     and old.calculation_observed_at is not null and new.observed_at<=old.calculation_observed_at then return null;end if;
    if old.cycle_id is distinct from new.cycle_id or
-    private.cwl_strategic_lineup_signature(old.snapshot) is distinct from private.cwl_strategic_lineup_signature(new.snapshot)
+    not ((old.snapshot->'plan') @> (new.snapshot->'plan') and (new.snapshot->'plan') @> (old.snapshot->'plan'))
    then new.lineup_changed_at:=clock_timestamp();
    else new.lineup_changed_at:=old.lineup_changed_at;end if;
   else

@@ -300,6 +300,7 @@ async function runPendingStrategic(settings){
   const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline});
   if(!result.ok){await finish("failed");return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason,strategicPerformance:result.performance});}
   const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline,manualRequestId:pending.requestId??null});
+  if(!result.changed)await runner.recordUnchangedAutomatic({rest,settings,context,result,deadline});
   // Successful manual publication commits its receipt in the same SQL transaction.
   if(!changed)await finish(result.changed?"failed":"unchanged");
   return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicPerformance:result.performance,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
@@ -421,7 +422,7 @@ export default {
           if(!current||current.saved.revision!==context.saved.revision||current.review.cycle_id!==context.review.cycle_id){strategicSkipped++;continue}
           const result=await strategicRunner.calculateAutomatic({rest,settings,context:current,scan,deadline});
           for(const key of Object.keys(strategicPerformance))strategicPerformance[key]+=result.performance?.[key]??0;
-          if(result.ok){strategicComputed++;if(result.changed){if(await strategicRunner.publishAutomatic({rest,settings,context:current,result,deadline}))strategicChanged++;else strategicSkipped++}}else strategicSkipped++;
+          if(result.ok){strategicComputed++;if(result.changed){if(await strategicRunner.publishAutomatic({rest,settings,context:current,result,deadline}))strategicChanged++;else strategicSkipped++}else await strategicRunner.recordUnchangedAutomatic({rest,settings,context:current,result,deadline})}else strategicSkipped++;
         }catch{strategicSkipped++}
       }
     }
