@@ -27,6 +27,7 @@ export function validateMergedMemberPlan({profile,scope,observation,core,now=Dat
  if(live.rounds.length!==days||stored.rounds.length!==days||
   (live.warCount!=null&&live.warCount!==days)||
   !live.rounds.some(r=>r.available&&["preparation","inWar"].includes(r.state)))return fail("live_rounds_incomplete");
+ let validUntil=Infinity;
  const locks=clone(profile.locks);
  const roster=[...(profile.members||[]),...(profile.archivedMembers||[])],byTag=new Map(),ids=new Set();
  for(const m of roster){
@@ -47,6 +48,8 @@ export function validateMergedMemberPlan({profile,scope,observation,core,now=Dat
     (r.state==="preparation"&&start<=now+30000)||
     (r.state==="inWar"&&(start>now||end<=now))||
     (r.state==="warEnded"&&end>now))return fail("phase_or_format_changed",{day:i+1});
+  if(r.state==="preparation")validUntil=Math.min(validUntil,start-30000);
+  if(r.state==="inWar")validUntil=Math.min(validUntil,end);
   const tags=r.clan.members.map(m=>m.tag),priorTags=(prior.clan?.members||[]).map(m=>tagOf(m.tag));
   if(tags.length!==slots||!sameSet(tags,priorTags))return fail("actual_roster_changed",{day:i+1});
   const lineup=tags.map(t=>byTag.get(t));
@@ -62,7 +65,7 @@ export function validateMergedMemberPlan({profile,scope,observation,core,now=Dat
  if(!Array.isArray(plan.dayPlans)||plan.dayPlans.length!==days||plan.dayPlans.some((p,i)=>
   p.day!==i+1||!Array.isArray(p.lineup)||p.lineup.length!==slots||new Set(p.lineup).size!==slots||
   (locks[i].locked&&!sameSet(p.lineup,locks[i].lineup))))return fail("combined_plan_invalid");
- return {ok:true,plan,locks};
+ return {ok:true,plan,locks,validUntil};
 }
 
 // readLatest returns a freshly authorized raw profile, revision and
@@ -95,8 +98,7 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
   if(!current())return fail("local_context_changed");
   const commitNow=clock();
   if(!Number.isFinite(commitNow)||commitNow<observation.observedAt||commitNow-observation.observedAt>15000)return fail("fresh_phase_required");
-  const finalPhase=validateMergedMemberPlan({profile:merge.merged,scope:expected,observation,core,now:commitNow});
-  if(!finalPhase.ok)return finalPhase;
+  if(commitNow>=checked.validUntil)return fail("phase_or_format_changed");
   commitStarted=true;
   const result=await commitChecked({scope:expected,expectedRevision:remote.revision,
    expectedProfile:remote.profile,profile:merge.merged,requiresWrite:merge.requiresWrite,
