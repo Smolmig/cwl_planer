@@ -129,7 +129,7 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
 // Native disclosures remain intact outside the live plan; inside the dedicated
 // settings area they are direct sections, with no second click required.
 function syncLivePlanningDisclosures(view,active){
- for(const details of [view.querySelector(":scope > #planStrategicPilot"),view.querySelector(":scope > #planReviewPanel > #planReviewDisclosure")]){
+ for(const details of [view.querySelector(":scope > #planStrategicPilot")]){
   if(!details)continue;
   if(active){if(details.dataset.liveFlat===undefined)details.dataset.liveFlat=String(details.open);details.open=true}
   else if(details.dataset.liveFlat!==undefined){details.open=details.dataset.liveFlat==="true";delete details.dataset.liveFlat}
@@ -150,7 +150,7 @@ export function syncLivePlanWorkspace(view,active,scope=""){
  if(!nav){
   nav=doc.createElement("div");nav.id="livePlanWorkspaceNav";nav.className="live-plan-workspace-nav";
   nav.setAttribute("role","group");nav.setAttribute("aria-label","CWL-Arbeitsbereich");
-  for(const [key,label] of [["days","Kriegstage"],["settings","Planung & Freigabe"]]){
+  for(const [key,label] of [["days","Kriegstage"],["settings","Planungsmodus"]]){
    const button=doc.createElement("button");button.type="button";button.className="btn small";
    button.dataset.livePlanView=key;button.textContent=label;
    button.addEventListener("click",()=>{
@@ -1298,11 +1298,19 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
    getLifecycle,
    // A saved snapshot or a failed API call is not evidence that signup is open
    // or that the old league has ended. Provide only a fresh phase observation.
-   getStrategicPhase:()=>{
+   getStrategicPhase:({allowStale=false}={})=>{
      const ctx=context(),model=getLifecycle(),now=Date.now();
-     if(!ctx.active||!ctx.clanId||!ctx.hasClanTag||activeClan!==ctx.clanId||
-       lastSuccessfulProfile!==ctx.profile||!current?.ok||!lastSuccessfulAt||
-       now-lastSuccessfulAt>FRESH_WINDOW_MS||offlineReason||current.pending)return null;
+     if(!ctx.active||!ctx.clanId||!ctx.hasClanTag||activeClan!==ctx.clanId)return null;
+     if(lastSuccessfulProfile!==ctx.profile||!current?.ok||!lastSuccessfulAt||
+       now-lastSuccessfulAt>FRESH_WINDOW_MS||offlineReason||current.pending){
+       // Display-only fallback: a clan-scoped saved active round is enough
+       // to keep settings visible, never to calculate or save a plan.
+       const snapshot=model.snapshot;
+       if(allowStale&&model.mode==="planning"&&snapshot?.clanTag===ctx.clanTag&&snapshot.season===model.season&&
+         snapshot.rounds?.some(r=>r.available===true&&["preparation","inWar"].includes(r.state)))
+         return {phase:"daily",season:model.season,observedAt:lastSuccessfulAt||null,stale:true};
+       return null;
+     }
      if(model.mode==="planning"&&model.reason==="league_active"&&current.active&&
         current.clanTag===ctx.clanTag&&model.season===current.season)
        return {phase:"daily",season:model.season,observedAt:lastSuccessfulAt};

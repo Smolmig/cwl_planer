@@ -161,6 +161,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
   button.textContent=c.phase==="daily"&&c.automatic?"Berechnungsdetails prüfen":"Vorschau berechnen";
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
+  if(c.stale){autoStatus.dataset.active="false";autoStatus.textContent="CWL-Daten oder Zugriff werden erneut geprüft. Die Einstellungen bleiben sichtbar; Änderungen sind vorübergehend gesperrt.";}
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
   syncRosterStep();
  }
@@ -281,10 +282,10 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    }}
   finally{if(ticket===sequence){busy=false;sync()}}
  }
- autoButton.addEventListener("click",async()=>{const c=getContext();if(!c?.canSetMode||busy)return;try{await setMode(c.sharedMode,c,!c.automatic)}catch{clear("Einstellung konnte nicht gespeichert werden.")}sync()});
+ autoButton.addEventListener("click",async()=>{const c=getContext();if(!c?.canSetMode||!c.ready||busy)return;try{await setMode(c.sharedMode,c,!c.automatic)}catch{clear("Einstellung konnte nicht gespeichert werden.")}sync()});
  button.addEventListener("click",run);mode.addEventListener("change",async()=>{
   const c=getContext(),value=mode.value;sequence++;busy=false;clear("Gewählten Modus neu berechnen.");
-  if(!c?.sharedMode||!c.canSetMode||typeof setMode!=="function"){sync();return}
+  if(!c?.sharedMode||!c.canSetMode||!c.ready||typeof setMode!=="function"){sync();return}
   const ticket=++sequence;busy=true;mode.disabled=button.disabled=true;status.textContent="Leistungsmodus wird geändert …";
   try{await setMode(value,c,c.automatic===true)}
   catch{if(getContext()?.key===c.key){clear("Modus konnte nicht sicher gespeichert werden. Bitte Cloud-Stand prüfen.");status.classList.add("strategic-notice","is-warning")}}

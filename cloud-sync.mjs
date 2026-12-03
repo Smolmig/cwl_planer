@@ -193,11 +193,13 @@ function renderMembersReview(){
  submit.disabled=!draft||storage.getPlanningState?.()?.ok===false;
  submit.title=!draft?"Ändere zuerst Mitglieder oder Tagesregeln.":submit.disabled?
    "Bitte Konflikte in der Planung beheben.":"Änderungsvorschlag dem Clanführer vorlegen.";
- const open=$("membersReviewOpenPlan");open.hidden=!owner;
+ const ownSuggestions=editor&&planSuggestions.some(x=>x.author_id===user?.id&&x.cycle_id===planReview?.cycle_id);
+ const canReview=owner||ownSuggestions;
+ const open=$("membersReviewOpenPlan");open.hidden=!canReview;
  const expanded=!!$("membersReviewManageHost")&&!$("membersReviewManageHost").hidden;
- open.setAttribute("aria-expanded",String(owner&&expanded));
- if(owner)open.textContent=expanded?"Freigabe schließen":
-   pending?pending+" offene Vorschläge prüfen":locked?"Freigabe verwalten":"Planfreigabe ansehen";
+ open.setAttribute("aria-expanded",String(canReview&&expanded));
+ if(canReview)open.textContent=expanded?"Freigabe schließen":owner?
+   (pending?pending+" offene Vorschläge prüfen":locked?"Freigabe verwalten":"Planfreigabe ansehen"):"Meine Vorschläge ansehen";
 }
 function renderPlanReview(){
  const panel=$("planReviewPanel");if(!panel)return;
@@ -215,12 +217,11 @@ function renderPlanReview(){
  const context=clanId+"|"+(planReview?.cycle_id||"")+"|"+role;
  if(disclosure&&panel.dataset.reviewContext!==context){
    disclosure.open=false;delete disclosure.dataset.liveFlat;panel.dataset.reviewContext=context;
+   if($("membersReviewManageHost"))$("membersReviewManageHost").hidden=true;
+   renderMembersReview();
    delete $("planReviewSuggestions").dataset.reviewSignature;
  }
- if(disclosure){const flat=!inMembers&&panel.closest("#view-plan")?.dataset.livePlanScope;
-  if(flat){if(disclosure.dataset.liveFlat===undefined)disclosure.dataset.liveFlat=String(disclosure.open);disclosure.open=true}
-  else if(disclosure.dataset.liveFlat!==undefined){disclosure.open=disclosure.dataset.liveFlat==="true";delete disclosure.dataset.liveFlat}
- }
+ if(disclosure&&inMembers)disclosure.open=!$("membersReviewManageHost").hidden;
  const pending=planSuggestions.filter(s=>s.status==="pending"&&planReview?.season===currentSeason());
  panel.classList.toggle("has-pending",owner&&pending.length>0);
  $("planReviewSummaryTitle").textContent=locked?"Plan freigegeben":"Gemeinsam bearbeitbar";
@@ -238,7 +239,7 @@ function renderPlanReview(){
    (locked?(inMembers?
      "Vorschläge prüfen oder die gemeinsame Bearbeitung wieder öffnen.":
      "Du kannst weiterhin direkt bearbeiten. Vize senden Vorschläge, die du übernehmen oder ablehnen kannst."):
-     inMembers?"Vize dürfen mitbearbeiten. Mit der Freigabe reichst du ihre Änderungen zur Prüfung ein.":
+     inMembers?"Vize dürfen mitbearbeiten. Nach der Freigabe reichen sie Änderungen zur Prüfung ein.":
      "Du und deine Vize könnt den Plan gemeinsam bearbeiten. Nach der Freigabe reichen Vize Änderungen nur noch als Vorschläge ein."):
    (locked?"Du kannst Spieler und Tagesregeln ändern, aber erst durch „Vorschlag einreichen“ gelangt der Entwurf zum Clanführer.":
     "Deine Änderungen werden direkt für alle gespeichert.");
@@ -441,12 +442,13 @@ async function refreshBetaGrant(force=false){
  if(betaProbe?.key===key)return betaProbe.promise;
  const request={key,promise:null};betaProbe=request;
  request.promise=(async()=>{
-  let ok=false;
+  let ok=false,unavailable=false;
   try{const {data,error}=await sb.functions.invoke("coc-cwl-strategy-beta",{body:{clanId,action:"capability"}});
-   ok=!error&&data?.ok===true&&data.enabled===true&&data.clanTag===tag;
-  }catch{}
+   unavailable=!!error;ok=!error&&data?.ok===true&&data.enabled===true&&data.clanTag===tag;
+  }catch{unavailable=true}
   if(betaProbe!==request||betaScope()!==key)return false;
-  betaGrant={key,ok,until:Date.now()+120000};
+  const displayOk=unavailable&&betaGrant?.key===key&&(betaGrant.ok||betaGrant.displayOk);
+  betaGrant={key,ok,displayOk,until:Date.now()+120000};
   betaProbe=null;
   syncStrategicPilot();
   return ok;
@@ -494,23 +496,26 @@ async function publishStrategicPlan(result,expected){
  await ensureSaved();
  storage.toast("✓ Strategische Aufstellung übernommen");return true;
 }
-function strategicContext(){
- if((!strategicPilotEnabled&&!betaAllowed())||strategicSuspended||!cloud.active||!user?.id||!clanId||!["owner","editor"].includes(role))return null;
+function strategicContext(display=false){
+ const grantReady=strategicPilotEnabled||betaAllowed();
+ const knownGrant=!!betaScope()&&betaGrant?.key===betaScope()&&(betaGrant.ok||betaGrant.displayOk);
+ if((!grantReady&&!(display&&knownGrant))||strategicSuspended||!cloud.active||!user?.id||!clanId||!["owner","editor"].includes(role))return null;
  const tag=clans.find(c=>c.id===clanId)?.clash_tag,profile=storage.getProfile();
  if(!tag||!profile)return null;
- const lifecycle=live.getLifecycle(),observation=live.getStrategicPhase();
+ const lifecycle=live.getLifecycle(),observation=live.getStrategicPhase({allowStale:display});
  if(!observation)return null;
  const {phase,season,previousSeason,observedAt}=observation;
+ const stale=!grantReady||observation.stale===true;
  const plan=storage.getPlannedLineups(),ready=phase==="roster"||storage.getPlanningState()?.ok===true;
  return {key:JSON.stringify([accountEpoch,user.id,clanId,tag,role,phase,season,previousSeason||null]),
    token:JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.strategicPlan,profile.config,profile.members,profile.archivedMembers,profile.locks,plan.map(p=>[p.day,p.lineup]),lifecycle.snapshot?.rounds?.map(w=>[w.warTag,w.state,w.available]),ready]),
-   phase,season,previousSeason:previousSeason||null,observedAt,clanId,clanTag:tag,role:role==="owner"?"owner":"vice",slots:profile.config.slots,days:profile.config.days,
+   phase,season,previousSeason:previousSeason||null,observedAt,clanId,clanTag:tag,role:role==="owner"?"owner":"vice",slots:profile.config.slots,days:profile.config.days,stale,
    sharedMode:strategicPilotEnabled?null:sharedStrategicMode(profile),canSetMode:!strategicPilotEnabled&&!(role==="editor"&&planIsLocked()&&phase==="roster"),modeDraft:role==="editor"&&planIsLocked()&&!!changedSerial,
    automatic:profile.config.strategicAuto===true,
    canPublish:!strategicPilotEnabled&&profile.config.strategicAuto!==true&&phase==="daily"&&!!planReview&&planReview.season===season&&!saving&&revision!=null&&(!changedSerial||role==="editor"&&planIsLocked()),
    sharedParticipation:true,
    candidates:phase==="roster"?profile.members.filter(m=>!["former","kept"].includes(m.cocSyncState)&&m.participating!==false).map(m=>({id:m.id,tag:m.playerTag,name:m.name,fixed:!!m.fixed})):[],
-   ready:ready&&!blocked&&!hydrating&&!manualRosterPending()&&navigator.onLine};
+   ready:ready&&!stale&&!blocked&&!hydrating&&!manualRosterPending()&&navigator.onLine};
 }
 async function loadStrategicPilot(mode,expected,draft){
  const same=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready};
@@ -542,12 +547,12 @@ async function loadStrategicPilot(mode,expected,draft){
 function strategicAnchor(c){return $(c?.phase==="roster"?"membersStrategicAnchor":"planCwlSeasonEntry")}
 function syncStrategicPilot(){
  if(!strategicPilotEnabled&&!betaAllowed()){strategicPilot?.sync();void refreshBetaGrant();return}
- const c=strategicContext();
+ const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
  strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.45.1").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
-  if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:strategicContext,load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
+  if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});
 }
 function showStrategicMember(id,expected){
@@ -2557,21 +2562,22 @@ function bind(id,event,handler){$(id).addEventListener(event,async(e)=>{try{e.pr
 bind("planReviewToggle","click",togglePlanLock);
 bind("planSubmitSuggestion","click",submitPlanSuggestion);
 bind("membersSubmitSuggestion","click",submitPlanSuggestion);
-// Reuse the *same* approval controls and server-backed proposal list on either
-// tab. The controls are relocated, not duplicated or replaced by navigation.
+// One permanent home for the existing approval controls. Closing the member
+// disclosure never moves nodes back to the war or planning workspace.
 function restorePlanReviewToPlan(){
- const panel=$("planReviewPanel"),host=$("membersReviewManageHost"),anchor=$("mobileDaySwitcher");
- if(panel&&anchor&&panel.parentElement===host)anchor.before(panel);
+ const host=$("membersReviewManageHost"),details=$("planReviewDisclosure");
  if(host)host.hidden=true;
+ if(details)details.open=false;
  renderMembersReview();
 }
 function openPlanReviewInMembers(){
  const panel=$("planReviewPanel"),host=$("membersReviewManageHost"),details=$("planReviewDisclosure");
- if(!panel||!host||!details||!cloud.active||role!=="owner"||isConfirmedReviewPause())return;
+ const ownSuggestions=role==="editor"&&planSuggestions.some(x=>x.author_id===user?.id&&x.cycle_id===planReview?.cycle_id);
+ if(!panel||!host||!details||!cloud.active||!(role==="owner"||ownSuggestions)||isConfirmedReviewPause())return;
  // The initial button is also the dismiss control: no orphan Schließen
  // button, duplicated heading, extra border or scroll jump.
  if(!host.hidden){restorePlanReviewToPlan();return}
- host.hidden=false;host.append(panel);details.open=true;
+ host.hidden=false;details.open=true;
  renderMembersReview();
 }
 bind("membersReviewOpenPlan","click",openPlanReviewInMembers);

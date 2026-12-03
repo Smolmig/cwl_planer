@@ -4491,14 +4491,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
-/* Live CWL: independent day and administration workspaces; preserve hidden
-   attributes, existing role checks and the visible live alert/plan status. */
+/* Live CWL: one primary workflow, compact desktop navigation, a
+   bounded information rail and generous room for the actual war day. */
 #view-plan .live-plan-workspace-nav:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
 #view-plan .live-plan-workspace-nav[hidden]{display:none!important}
 #view-plan .live-plan-workspace-nav .btn{min-height:44px;white-space:normal}
 #view-plan .live-plan-workspace-nav .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
 #view-plan[data-live-plan-view="days"]>#planStrategicPilot,
-#view-plan[data-live-plan-view="days"]>#planReviewPanel,
 #view-plan[data-live-plan-view="days"] #planOverview>.kpis,
 #view-plan[data-live-plan-view="days"] #planOverview>.plan-actions,
 #view-plan[data-live-plan-view="days"] #mobileOverviewToggle{display:none!important}
@@ -4510,25 +4509,41 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan[data-live-plan-view="days"] #planOverview .view-lead-kicker{display:none}
 #view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 #view-plan .day-card[data-cwl-completion-blocked="true"]>.day-actions:has(>.lock-day){display:none!important}
-#view-plan[data-live-plan-view="settings"]>#planStrategicPilot,
-#view-plan[data-live-plan-view="settings"]>#planReviewPanel{min-width:0;margin:0!important;padding:14px!important;border:1px solid var(--line)!important;border-radius:12px;background:var(--card)}
-#view-plan[data-live-plan-view="settings"]>#planStrategicPilot>summary,
-#view-plan[data-live-plan-view="settings"]>#planReviewPanel #planReviewDisclosure>summary{display:none!important}
-#view-plan[data-live-plan-view="settings"] #planReviewPanel .plan-review-flat-heading{display:block}
+#view-plan[data-live-plan-view="settings"]>#planStrategicPilot{min-width:0;margin:0 0 10px!important;padding:14px!important;border:1px solid var(--line)!important;border-radius:12px;background:var(--card)}
+#view-plan[data-live-plan-view="settings"]>#planStrategicPilot>summary{display:none!important}
 .plan-review-flat-heading{display:none}
-#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{max-width:none!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{max-width:520px!important}
 #view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-intro{display:none}
-#view-plan[data-live-plan-view="settings"] #planReviewPanel .plan-review-body{padding:0!important}
 #view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-live-heading{display:block}
 .strategic-live-heading{display:none}
 #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry:not([hidden]){margin:4px 0 10px}
-#view-plan[data-live-plan-view="settings"]>#planStrategicPilot{margin-bottom:10px!important}
+#view-plan #planStrategicPilot[hidden]{display:none!important}
 @media(min-width:1000px){
- #view-plan[data-live-plan-view="settings"].active{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:12px;align-items:start}
- #view-plan[data-live-plan-view="settings"]>*{grid-column:1/-1;min-width:0}
- #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{grid-column:1;margin-bottom:0!important}
- #view-plan[data-live-plan-view="settings"]>#planReviewPanel{grid-column:2}
- #view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{max-width:680px!important}
+ #view-plan[data-live-plan-view] .live-plan-workspace-nav{max-width:460px;width:100%;margin-bottom:0}
+ #view-plan[data-live-plan-view] #planOverview .view-lead-heading h3{font-size:clamp(23px,2vw,30px)}
+ #view-plan[data-live-plan-view="settings"].active{max-width:1360px;margin-inline:auto;display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);grid-template-areas:"recovery recovery" "nav nav" "overview strategy" "status strategy";grid-template-rows:auto auto auto minmax(0,1fr);gap:10px 20px;align-items:start}
+ #view-plan[data-live-plan-view="settings"]>#planOverview{grid-area:overview;margin:0!important;padding:14px!important}
+ #view-plan[data-live-plan-view="settings"]>#planOverview>.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{grid-area:strategy;margin:0!important}
+ #view-plan[data-live-plan-view="settings"]>#strategicPublishedStatus{grid-area:status;margin:0!important}
+ #view-plan[data-live-plan-view="settings"]>#livePlanWorkspaceNav{grid-area:nav}
+ #view-plan[data-live-plan-view="settings"]>#recoveryBanner{grid-area:recovery}
+ #view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{width:100%;max-width:520px!important}
+}
+@media(min-width:1280px){
+ #view-plan[data-live-plan-view="days"].active{max-width:1600px;margin-inline:auto;display:grid;grid-template-columns:minmax(260px,320px) minmax(0,1fr);grid-template-areas:"recovery recovery" "nav nav" "overview days" "status days" "season days" "switcher days";grid-template-rows:auto auto auto auto auto minmax(0,1fr);gap:10px 18px;align-items:start}
+ #view-plan[data-live-plan-view="days"]>#recoveryBanner{grid-area:recovery}
+ #view-plan[data-live-plan-view="days"]>#livePlanWorkspaceNav{grid-area:nav}
+ #view-plan[data-live-plan-view="days"]>#planOverview{grid-area:overview;margin:0!important}
+ #view-plan[data-live-plan-view="days"]>#strategicPublishedStatus{grid-area:status;margin:0!important}
+ #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry{grid-area:season;margin:0!important;flex-wrap:wrap}
+ #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{grid-area:switcher;margin:0!important;min-width:0}
+ #view-plan[data-live-plan-view="days"]>#planDays{grid-area:days;min-width:0}
+ #view-plan[data-live-plan-view="days"] #planDays .day-card{width:100%;max-width:none;margin-inline:0;box-sizing:border-box}
+ #view-plan[data-live-plan-view="days"] #mobileDayTabs{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #view-plan[data-live-plan-view="days"] .day-switcher-header{flex-wrap:wrap;gap:8px}
+ #view-plan[data-live-plan-view="days"] .desktop-day-mode{flex-wrap:wrap}
+ #view-plan[data-live-plan-view="days"] .cwl-live-overview{padding:8px;margin-top:8px}
 }
 @media(max-width:699px){
  #view-plan .day-card[data-prep-view="plan"]>.lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px}
@@ -4605,25 +4620,6 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     </div>
     <button id="planCwlSeasonOpen" class="btn small plan-season-shortcut-open" type="button" aria-label="Aktuelle CWL-Saison ansehen">Saison ansehen <span aria-hidden="true">›</span></button>
   </div>
-  <section class="plan-review-panel plan-review-compact" id="planReviewPanel" hidden aria-label="Planfreigabe und Vorschläge">
-    <details id="planReviewDisclosure">
-      <summary class="plan-review-summary">
-        <span class="plan-review-headings"><strong id="planReviewSummaryTitle">Gemeinsam bearbeitbar</strong><small id="planReviewSummaryDetail">Freigabe und Zusammenarbeit</small></span>
-        <span class="plan-review-pending" id="planReviewPendingCount" hidden></span>
-        <span class="plan-review-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
-      </summary>
-      <div class="plan-review-body">
-        <h3 class="plan-review-flat-heading">Planfreigabe &amp; Vorschläge</h3>
-        <div class="plan-review-explanation"><span class="badge" id="planReviewStatus">In Bearbeitung</span><span id="planReviewHint">Gemeinsame Planung</span></div>
-        <div class="actions">
-          <button class="btn small" id="planReviewToggle" type="button" hidden>Plan freigeben</button>
-          <button class="btn small primary" id="planSubmitSuggestion" type="button" hidden>Vorschlag einreichen</button>
-          <button class="btn small" id="planRefreshSuggestions" type="button">Aktualisieren</button>
-        </div>
-        <div class="plan-review-suggestions" id="planReviewSuggestions" aria-live="polite"></div>
-      </div>
-    </details>
-  </section>
   <div class="mobile-day-switcher" id="mobileDaySwitcher" aria-label="CWL-Tag wählen">
   <div class="day-switcher-header"><span class="day-switcher-label">Kriegstag wählen</span><div class="desktop-day-mode" role="group" aria-label="Tagesansicht"><button type="button" class="btn small" id="singleDayMode" aria-pressed="false">Einzeltag</button><button type="button" class="btn small" id="allDaysMode" aria-pressed="true">Alle Tage</button></div></div>
   <div class="cwl-day-jumps" role="group" aria-label="Aktuelle CWL-Tage"><button type="button" class="btn small" id="cwlCurrentDayBtn" hidden>Aktueller Krieg</button><button type="button" class="btn small" id="cwlPrepDayBtn" hidden>Vorbereitung</button></div>
@@ -4655,6 +4651,25 @@ html[data-theme] #view-more .more-menu{max-width:900px}
       </div>
     </div>
     <section id="membersReviewManageHost" class="members-review-manage" hidden aria-label="Planfreigabe und Vorschläge">
+  <section class="plan-review-panel plan-review-compact" id="planReviewPanel" hidden aria-label="Planfreigabe und Vorschläge">
+    <details id="planReviewDisclosure">
+      <summary class="plan-review-summary">
+        <span class="plan-review-headings"><strong id="planReviewSummaryTitle">Gemeinsam bearbeitbar</strong><small id="planReviewSummaryDetail">Freigabe und Zusammenarbeit</small></span>
+        <span class="plan-review-pending" id="planReviewPendingCount" hidden></span>
+        <span class="plan-review-chevron" aria-hidden="true"><svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="m6 9 6 6 6-6"/></svg></span>
+      </summary>
+      <div class="plan-review-body">
+        <h3 class="plan-review-flat-heading">Planfreigabe &amp; Vorschläge</h3>
+        <div class="plan-review-explanation"><span class="badge" id="planReviewStatus">In Bearbeitung</span><span id="planReviewHint">Gemeinsame Planung</span></div>
+        <div class="actions">
+          <button class="btn small" id="planReviewToggle" type="button" hidden>Plan freigeben</button>
+          <button class="btn small primary" id="planSubmitSuggestion" type="button" hidden>Vorschlag einreichen</button>
+          <button class="btn small" id="planRefreshSuggestions" type="button">Aktualisieren</button>
+        </div>
+        <div class="plan-review-suggestions" id="planReviewSuggestions" aria-live="polite"></div>
+      </div>
+    </details>
+  </section>
     </section>
     <nav id="membersWorkspaceNav" class="members-workspace-nav" aria-label="Mitgliederbereiche" hidden>
       <button type="button" id="membersOverviewTab" aria-pressed="true" aria-controls="membersOverviewPanel">Mitgliederliste</button>

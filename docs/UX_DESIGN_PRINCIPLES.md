@@ -29,7 +29,7 @@ Referenz: [Neuentwurf der Mitglieder/Kaderplanung](ROSTER_WORKSPACE_REDESIGN.md)
 ## Ergänzung 03.12.2026: laufende CWL
 
 - Kriegstage: Gruppenstand direkt erreichbar; Vorbereitung mit einer gemeinsamen markierten Aufstellung (15 tatsächliche Spieler, rote Auswechselkacheln, grüne Statusanzeige, Einwechselspieler in der Kurzliste und Popover), keine redundante Wechsel-Unteransicht.
-- Planung & Freigabe: direkte Bereiche ohne weitere äußere Disclosure. Auf breiten Bildschirmen parallel anordnen; bei Mobilbreite untereinander. Rollen-/Speicherregeln und Mitglieder/Kaderansicht unverändert.
+- Planungsmodus: eigener direkter Arbeitsbereich; Freigabe/Vorschläge ausschließlich in Mitglieder. Desktop: kompakte Navigation, schmale Informationsspalte und parallele Hauptfläche für den tatsächlichen Kriegstag; Modusfelder sinnvoll begrenzen statt volle Breite. Mobile einspaltig. Bei temporär fehlender Live-Bestätigung Einstellungen sichtbar lassen, aber Änderungen/Berechnung sperren. Rollen-/Speicherregeln unverändert.
 
 ## 1. Informationsarchitektur & Navigation
 
