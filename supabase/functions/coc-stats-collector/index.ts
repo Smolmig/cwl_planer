@@ -5,6 +5,7 @@ import {probeActivityApi} from "./collector-activity-probe.mjs";
 import {hasCronHeaders,validCronHeaderShape,verifyIndependentCron} from "./collector-cron-auth.mjs";
 import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound} from "./collector-core.mjs";
 import {rosterEvidence} from "./collector-roster.mjs";
+import {queueGrindObservation,flushGrindObservations} from "./collector-grind-donation.mjs";
 import {officialNewLeague,buildSeasonRollover} from "./collector-season-rollover.mjs";
 import {automaticEnabled} from "./collector-strategic-config.mjs";
 
@@ -74,7 +75,7 @@ function adminSettings(){
      !key||!gameKey)throw Error(ERROR.config);
   return {url,key,gameKey};
 }
-async function rest(settings,path,{method="GET",rows=null,conflict="",returnData=false}={}){
+async function rest(settings,path,{method="GET",rows=null,conflict="",returnData=false,timeoutMs=10000}={}){
   const params=conflict?"?on_conflict="+encodeURIComponent(conflict):"";
   const headers={
     apikey:settings.key,Authorization:"Bearer "+settings.key,
@@ -88,7 +89,7 @@ async function rest(settings,path,{method="GET",rows=null,conflict="",returnData
   try{
     r=await fetch(settings.url+"/rest/v1/"+path+params,{
       method,headers,body:rows!==null?JSON.stringify(rows):undefined,
-      signal:AbortSignal.timeout(10000)
+      signal:AbortSignal.timeout(timeoutMs)
     });
   }catch{throw Error(ERROR.save)}
   if(!r.ok)throw Error(ERROR.save);
@@ -346,6 +347,9 @@ export default {
     let seasonRollovers=0,seasonRolloverErrors=0,strategicComputed=0,strategicChanged=0,strategicSkipped=0;
     const strategicEnabled=automaticEnabled(Deno.env.get("CWL_STRATEGIC_AUTO_ENABLED"));
     const rosterFailureClasses={};
+    const grindEnabled=Deno.env.get("CWL_GRIND_DONATION_CAPTURE_ENABLED")==="true";
+    const grindQueue=[];
+    let grindRosterSkipped=0,grindQueueSkipped=0;
     for(const [gameTag,clanIds] of selected){
       if(Date.now()>deadline-15000){errors++;break}
       const checkedAt=new Date().toISOString();
@@ -354,12 +358,17 @@ export default {
       let observedDetails=null,rosterError="time_budget_exceeded";
       if(Date.now()<deadline-15000){
         try{
+          const rosterFrom=Date.now();
           observedDetails=rosterEvidence(await game(
             "/clans/"+encodeURIComponent(gameTag)+"/members?limit=50",
             settings.gameKey));
+          const rosterTo=Date.now();
+          // Bounds cover retries conservatively; never use delayed DB write time.
+          if(grindEnabled)grindQueueSkipped+=queueGrindObservation(grindQueue,clanIds,gameTag,observedDetails,rosterFrom,rosterTo);
         }catch(e){rosterError=rosterDiagnostic(e)}
       }
       if(!observedDetails){
+        if(grindEnabled)grindRosterSkipped+=clanIds.length;
         tenureSkippedProfiles+=clanIds.length;
         rosterFailureClasses[rosterError]=(rosterFailureClasses[rosterError]||0)+clanIds.length;
       }
@@ -417,6 +426,15 @@ export default {
         }catch{strategicSkipped++}
       }
     }
+    // Optional shadow capture is last, so it cannot starve CW/CWL or existing
+    // tenure/strategic processing. No extra Clash reads or new scheduler.
+    let grindDonationCapture=null;
+    if(grindEnabled){
+      grindDonationCapture={...await flushGrindObservations(grindQueue,(rows,timeoutMs)=>
+        rest(settings,"rpc/cwl_capture_grind_donations",{method:"POST",returnData:true,rows,timeoutMs}),{deadline}),
+        rosterSkipped:grindRosterSkipped,queueSkipped:grindQueueSkipped};
+      console.info("grind_donation_capture="+JSON.stringify(grindDonationCapture));
+    }
     // No tags, player identities, API keys or raw war data in logs/response.
     return response({
       ok:errors===0&&tenureWriteErrors===0&&tenureSkippedProfiles===0&&seasonRolloverErrors===0,
@@ -424,6 +442,7 @@ export default {
       observedWars,observedAttacks,observedEndedWars:completed,
       tenureObservedProfiles,tenureSkippedProfiles,tenureWriteErrors,
       rosterFailureClasses,seasonRollovers,seasonRolloverErrors,strategicComputed,strategicChanged,strategicSkipped,
+      grindDonationCapture,
       moreBatches:count>1,scheduledBatch:part+1,batches:count
     },errors||tenureWriteErrors||tenureSkippedProfiles||seasonRolloverErrors?503:200);
   }
