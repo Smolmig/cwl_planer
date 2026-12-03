@@ -3746,6 +3746,11 @@ html.cloud-startup-pending .cloud-startup-splash{
  .cloud-startup-spinner::after,.cwl-loading-track::after{animation:none;transform:none;width:100%;opacity:.6}
 }
 .cwl-loading-track[hidden]{display:none!important}
+.strategic-manual-recompute{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:6px 0;color:var(--muted);font-size:12px}
+.strategic-manual-recompute[hidden]{display:none!important}
+#strategicManualButton{min-height:44px;margin:0;padding:6px 12px}
+#strategicManualStatus{flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.strategic-manual-recompute{align-items:flex-start}#strategicManualStatus{flex-basis:100%}}
 #strategicAssignmentActivity{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 #strategicAssignmentActivity[hidden]{display:none!important}
 #strategicAssignmentActivity .cwl-loading-track{width:100%;flex:1 0 100%;height:4px}
@@ -4706,6 +4711,10 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   <div id="strategicPublishedStatus" class="statusline" hidden><span id="strategicPublishedText" role="status"></span>
  <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><span id="strategicAssignmentElapsed" hidden></span><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
 </div>
+  <div id="strategicManualRecompute" class="strategic-manual-recompute" hidden>
+    <div><button type="button" class="btn small" id="strategicManualButton">Neu berechnen</button></div>
+    <span id="strategicManualStatus" role="status" aria-live="polite"></span>
+  </div>
   <section id="planModeUnavailable" class="card" role="status"><h3>Planungsmodus</h3><p>Die Einstellungen stehen momentan nicht zur Verfügung. Prüfe deinen Zugriff oder warte auf bestätigte CWL-Daten. Der gespeicherte Plan bleibt unverändert.</p></section>
   <div id="planCwlSeasonEntry" class="plan-cwl-season-shortcut" hidden>
     <div class="plan-season-shortcut-copy"><span class="plan-season-shortcut-kicker">CWL AKTUELL</span>
