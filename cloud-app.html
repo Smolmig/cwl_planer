@@ -3776,6 +3776,10 @@ html.cloud-startup-pending .cloud-startup-splash{
  [data-cwl-loading="true"]::after,#statsFeedback[data-state="loading"]::after{animation:none}
 }
 button[data-cwl-loading="true"]::after{margin-top:3px;width:100%}
+/* The live refresh button is a grid, not a row flex container: the rail
+   spans the complete inner width below the label at every viewport. */
+#cwlLiveRefresh{display:grid;grid-template-columns:minmax(0,1fr);align-content:center;justify-items:stretch;gap:4px;text-align:center;min-height:44px;min-width:0;box-sizing:border-box}
+#cwlLiveRefresh[data-cwl-loading="true"]::after{grid-column:1/-1;width:100%;margin:0;min-width:0;justify-self:stretch}
 @media(prefers-reduced-motion:reduce){
  .strategic-pilot[aria-busy="true"] #strategicPilotStatus::after,
  .strategic-pilot[aria-busy="true"] .strategic-config-feedback::after{animation:none}
@@ -5355,7 +5359,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>AUTO / MUSS / RAUS</b><div>Pro Kriegstag: „AUTO“ lässt den Planer entscheiden, „MUSS“ verlangt den Einsatz, „RAUS“ schließt ihn für diesen Tag aus. Durch Antippen wechselst du die Einstellung.</div></div>
     <div class="help-item"><b>Erst ab / Raus ab</b><div>Damit begrenzt du die verfügbaren Tage. Beispiel: „Erst ab Tag 2“ und „Raus ab Tag 6“ bedeutet: Tag 2 bis 5 sind möglich.</div></div>
     <div class="help-item"><b>Rotation & Einsatzziel</b><div>Für Rotationsspieler wählst du „Bevorzugt“, „Ausgewogen“ oder „Seltener“. Ein genaues Einsatzziel hat Vorrang; die wählbaren Tage passen zur aktuellen CWL-Länge. Wer an allen verfügbaren Tagen spielen soll, wird als Fixspieler markiert. Alte Prioritäten bleiben erhalten, bis du sie bewusst umstellst.</div></div>
-    <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Stand prüfen“ ruft nur das gespeicherte Serverergebnis ab und startet keine zusätzliche Berechnung. Bei ausstehender intelligenter Aufstellung zeigt der Balken eine ausdrücklich geschätzte Wartezeit und den geschätzten Fortschritt. Die normale Serverprüfung läuft ungefähr einmal pro Minute; die App prüft neue Ergebnisse häufiger. Bei Verzögerung endet die Restzeitschätzung, und erst ein bestätigtes Ergebnis gilt als fertig. Unter Kriegstage kannst du Clash-Daten direkt abgleichen. Der vorläufige Standardplan ist in dieser Phase keine Wechselanweisung. Erfolgreiche gemeinsame Aktualisierungen laufen im Hintergrund; nicht automatisch auflösbare Konflikte schützen deine offenen Änderungen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
+    <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Planstand prüfen“ ist auch bei gültiger Aufstellung verfügbar und ruft nur das gespeicherte Serverergebnis ab und startet keine zusätzliche Berechnung. Bei ausstehender intelligenter Aufstellung zeigt der Balken eine ausdrücklich geschätzte Wartezeit und den geschätzten Fortschritt. Die normale Serverprüfung läuft ungefähr einmal pro Minute; die App prüft neue Ergebnisse häufiger. Bei Verzögerung endet die Restzeitschätzung, und erst ein bestätigtes Ergebnis gilt als fertig. Unter Kriegstage kannst du Clash-Daten direkt abgleichen. Der vorläufige Standardplan ist in dieser Phase keine Wechselanweisung. Erfolgreiche gemeinsame Aktualisierungen laufen im Hintergrund; nicht automatisch auflösbare Konflikte schützen deine offenen Änderungen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
     <div class="help-item"><b>Rathaus &amp; Planung</b><div>RH bedeutet Rathausstufe. Im verbundenen Cloud-Clan stammt die aktuelle Stufe aus Clash, nicht aus einer manuellen Eingabe. Historische Angriffe behalten ihre damalige Rathausstufe. In der Offline-Planung kann die Stärke manuell geschätzt werden. Die automatische CWL-Einteilung nutzt weiterhin Fairness, Einsatzziele und Tagesregeln; der Formwert ist keine automatische Einsatzgarantie.</div></div>
     <div class="help-item"><b>Formwerte in Mitglieder</b><div>Wähle CW-Form (30 Tage), CWL-Form (letzte abgeschlossene Liga) oder Kombi-Form (CW der letzten 30 Tage, letzte abgeschlossene CWL und bereits abgeschlossene Tage der laufenden CWL; keine ältere persönliche Liga als Ersatz). Der gewählte Wert steht groß auf der Karte. Angriffe gegen dasselbe Rathaus zum Zeitpunkt des Angriffs zählen für die Leistung. Auch nach einem Upgrade bleiben diese Angriffe im jeweiligen Zeitraum gültig. Nur wenn frühere Rathausstufen einfließen, zeigt die Liste die tatsächliche Basis (z. B. Basis: RH18 + 19). In der geöffneten Karte stehen die Angriffszahlen je Rathausstufe. Ein Upgrade allein macht den Wert nicht vorläufig. Die Sortierung nach Leistung verwendet genau den angezeigten Wert. Kleine Stichproben sind vorläufig. Die 3★-Quote umfasst nur vergleichbare ausgeführte Angriffe. Zuverlässigkeit berücksichtigt alle belegten ausgeführten und verpassten Pflichtangriffe im gewählten Zeitraum, unabhängig vom RH. Die Form kombiniert 65 % Leistung und 35 % Zuverlässigkeit. Ist die Zuverlässigkeit nicht ausreichend belegt, erscheint nur der Leistungsindex mit „≈“ und „Nur Leistung“. Unvollständige Nachweise bleiben vorläufig oder unbekannt. Die Sortierung ist deine persönliche Ansicht und verändert nicht die Planung. Bei weiteren verknüpften Clans, für die du bereits Leserechte hast, zählen dokumentierte Angriffe desselben Spielertags mit. Die Quellen stehen auf der Karte. Nicht sicher abgleichbare Doppelimporte werden für diese Form ausgelassen.</div></div>
     <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>In <b>Spielerstatistik</b> wählst du CW/CWL sowie Gesamt/30/90/180/365 Tage direkt; unter „Erweiterte Auswahl“ alternativ die letzten X CWs oder CWL-Durchgänge. Zeitraum und Anzahl begrenzen nicht heimlich gleichzeitig. <b>Spielerform</b> ist davon unabhängig: „Gesamtform“ (CW + CWL) und „CWL-Form“ (nur CWL), jeweils 30/90/180 Tage. Im Formtab zählen vergleichbare Angriffe derselben Rathausstufe; andere RH findest du in Angriffsdetails. Sortierung nach Formwert ist nicht dasselbe wie Sortierung nach 3★-Quote. Bei gleichem Formwert werden Ø Sterne und danach Ø Zerstörung als zusätzliche Entscheidung verwendet, sofern die Zerstörungsprozente bei beiden Spielern vollständig belegt sind. Fehlen Prozentwerte, gelten sie als unbekannt und nicht als 0 %. Ein Listenplatz ist keine garantierte Spielstärke.</div></div>
@@ -5978,20 +5982,22 @@ function updateStrategicActivity(){
  const host=document.getElementById("strategicPublishedStatus"),row=document.getElementById("strategicAssignmentActivity"),caption=document.getElementById("strategicAssignmentActivityText"),track=document.getElementById("strategicAssignmentTrack"),button=document.getElementById("strategicAssignmentRefresh");
  if(!host||!row||!caption||!track||!button)return;
  const a=window.CWLCloud?.getAutomaticAssignmentActivity?.()||{state:"idle"};
- const visible=!host.hidden&&state.config.strategicAuto===true&&host.dataset.planStatus!=="published";
+ const visible=!host.hidden&&state.config.strategicAuto===true;
+ const published=host.dataset.planStatus==="published";
  row.hidden=!visible;
  const estimate=document.getElementById("strategicAssignmentEstimate"),percent=document.getElementById("strategicAssignmentPercent"),remaining=document.getElementById("strategicAssignmentRemaining");
  const stop=()=>{track.hidden=true;if(estimate)estimate.hidden=true;if(strategicElapsedTimer!==null){clearInterval(strategicElapsedTimer);strategicElapsedTimer=null}};
  if(!visible){stop();button.hidden=true;return}
  const messages={initial:"Serverstand noch nicht geprüft.",available:"Serverstand vorhanden, aber noch nicht für die aktuelle Planung verwendbar.",offline:"Offline · Serverstand derzeit nicht abrufbar.",blocked:"Serverabgleich pausiert, bis die Bearbeitung abgeschlossen ist.",error:"Serverstand konnte nicht geprüft werden."};
- const running=a.state==="checking"||a.state==="waiting";
- const message=running?"Plan gespeichert · Serverergebnis ausstehend. Du kannst weiterarbeiten.":(messages[a.state]||messages.initial);
+ const running=!published&&(a.state==="checking"||a.state==="waiting");
+ const checkedLabel=a.checkedAt?"Serverstand geprüft: "+new Date(a.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}):"Serverstand abrufen";
+ const message=published?(a.state==="error"?messages.error:a.state==="offline"?messages.offline:checkedLabel):running?"Plan gespeichert · Serverergebnis ausstehend. Du kannst weiterarbeiten.":(messages[a.state]||messages.initial);
  if(caption.textContent!==message)caption.textContent=message;
  if(running){
   const tick=()=>{
    const current=window.CWLCloud?.getAutomaticAssignmentActivity?.();
    const value=current&&["checking","waiting"].includes(current.state)?estimateAssignmentWait(current.pendingSince):null;
-   if(!value){track.hidden=true;if(estimate)estimate.hidden=true;return}
+   if(!value||host.dataset.planStatus==="published"){track.hidden=true;if(estimate)estimate.hidden=true;return}
    track.hidden=false;track.style?.setProperty("--assignment-progress",value.percent+"%");
    if(estimate&&percent&&remaining){
     estimate.hidden=false;
@@ -6009,7 +6015,8 @@ function updateStrategicActivity(){
  button.hidden=false;
  const unavailable=a.state==="offline"||a.state==="blocked";
  if(button.disabled!==unavailable)button.disabled=unavailable;
- button.title="Gespeicherten Serverstand prüfen; eine laufende Prüfung wird nicht doppelt gestartet.";
+ button.textContent="Planstand prüfen";
+ button.title="Gespeicherten Serverstand prüfen; startet keine Neuberechnung.";
  button.onclick=()=>window.CWLCloud?.refreshAutomaticAssignment?.();
 }
 // A render or navigation does not change planning inputs. Keep just one
