@@ -220,3 +220,11 @@ Dies sind praktische Designprinzipien für *unsere* App, kein wörtlicher Abdruc
 
 ## Semantische Hinweise (Nutzerwunsch 26.11.2026)
 Dezente rot/grün getönte Statusflächen mit kleinem Warnsymbol bzw. Haken und explizitem Titel. Theme-Textfarbe, keine bloße Farbcodierung, keine Kartenstapel. Nur echte Konflikte, belegte positive Ergebnisse und handlungsrelevante Empfehlungen hervorheben. Kontrast, mobile Umbrüche und WebKit prüfen.
+
+
+## Nicht blockierende Ladezustände (Nutzerwunsch 03.12.2026)
+- Gemeinsames ruhiges, themeabhängiges Bewegungsmuster für längere Abrufe/Berechnungen; Status in der betroffenen Ansicht, ohne weitere Karten oder Modal-Overlays. Reduced Motion respektieren. Bei einer sicheren Erstinitialisierung oder einem tatsächlichen Clanwechsel darf das bestehende Tenant-Sicherheitsgate bleiben.
+- Echte Phasen und empfangene Mengen anzeigen, z. B. geladene Kriege/Angriffe; keine erfundenen Prozentwerte, keine nicht beobachteten Serverphasen. Wartezeit auf ein Serverergebnis ist keine nachgewiesene aktive Berechnung.
+- Gleicher Clan: vorhandene gültige Daten, Eingaben, Navigation und Fokus während einer Aktualisierung erhalten. Fehler und Offline klar vom laufenden Abruf unterscheiden; manuelle Wiederholung anbieten, ohne parallele Schreibvorgänge auszulösen.
+- Fachlich identische Eingaben wiederverwenden; Cache-Schlüssel und verspätete Antworten an Benutzer/Clan/Rolle/Revisions-/Saisonkontext binden. CPU-intensive Vorschau außerhalb des UI-Threads berechnen. Änderungen an tatsächlichen Regeln, Gegnern und Nachweisen weiterhin berücksichtigen.
+- Releaseprüfung: lange Antwort, Fehler, schneller Clanwechsel, doppelter Klick, Reduced Motion, mobile und Desktop-Ansicht. Kein automatischer Fortschritts- oder Auth-Sicherheitsverlust zugunsten einer schöneren Animation.

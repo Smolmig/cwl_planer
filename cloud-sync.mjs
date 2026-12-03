@@ -413,29 +413,51 @@ async function openNewPlanCycle(){
 // Not an authorization mechanism. The ordinary app stays unchanged.
 const strategicPilotEnabled=globalThis.CWLStrategicStaging===true;
 let strategicPilot=null,strategicPilotLoading=null,strategicSuspended=false;
-let betaGrant=null,betaProbe=null,autoAssignment=null,autoAssignmentLoading=false;
+const strategicPreviewWorkers=new Set();
+let betaGrant=null,betaProbe=null,autoAssignment=null,autoAssignmentLoading=null,autoAssignmentProbe=null;
+const assignmentScope=()=>JSON.stringify([accountEpoch,user?.id,clanId,role,revision,planReview?.cycle_id]);
+function automaticAssignmentActivity(){
+ if(!cloud.active||storage.getProfile()?.config?.strategicAuto!==true)return {state:"idle"};
+ if(!navigator.onLine)return {state:"offline"};
+ if(changedSerial||saving||hydrating||blocked||editingDialog())return {state:"blocked"};
+ if(!clanId||!user||revision==null||!planReview?.cycle_id)return {state:"initial"};
+ const key=assignmentScope();
+ if(autoAssignmentLoading?.key===key)return {state:"checking"};
+ if(autoAssignmentProbe?.key===key)return {state:autoAssignmentProbe.state,checkedAt:autoAssignmentProbe.checkedAt};
+ return {state:"initial"};
+}
 function automaticAssignment(){
  const p=storage.getProfile();
  if(!cloud.active||changedSerial||p?.config?.strategicAuto!==true||autoAssignment?.clan_id!==clanId||
    autoAssignment?.base_revision!==revision||autoAssignment?.cycle_id!==planReview?.cycle_id)return null;
  return autoAssignment.snapshot;
 }
-async function refreshAutomaticAssignment(){
- if(autoAssignmentLoading||!cloud.active||!clanId||!user||changedSerial||saving||hydrating||blocked||editingDialog()||!navigator.onLine)return;
+async function refreshAutomaticAssignment(force=false){
+ if(!cloud.active||!clanId||!user||changedSerial||saving||hydrating||blocked||editingDialog()||!navigator.onLine)return;
  if(storage.getProfile()?.config?.strategicAuto!==true)return;
- const id=clanId,epoch=accountEpoch,rev=revision,cy=planReview?.cycle_id;
- if(!cy||rev==null)return;
- autoAssignmentLoading=true;
+ const id=clanId,epoch=accountEpoch,rev=revision,cy=planReview?.cycle_id,key=assignmentScope();
+ if(!cy||rev==null||autoAssignmentLoading?.key===key)return;
+ // Both the profile poll and review poll may arrive together. A read is not a
+ // recomputation: only the collector publishes a new assignment.
+ if(!force&&autoAssignmentProbe?.key===key&&Date.now()-autoAssignmentProbe.checkedAt<10000)return;
+ const request={key};autoAssignmentLoading=request;
+ const current=()=>autoAssignmentLoading===request&&assignmentScope()===key&&id===clanId&&epoch===accountEpoch&&rev===revision&&cy===planReview?.cycle_id&&!changedSerial&&!saving&&!hydrating&&!blocked&&!editingDialog();
+ storage.updateStrategicActivity?.();
  try{
   const {data,error}=await sb.from("cwl_strategic_assignments").select("clan_id,base_revision,cycle_id,snapshot").eq("clan_id",id).eq("base_revision",rev).eq("cycle_id",cy).maybeSingle();
-  if(error||id!==clanId||epoch!==accountEpoch||rev!==revision||cy!==planReview?.cycle_id||changedSerial||saving||editingDialog())return;
-  if(JSON.stringify(data)!==JSON.stringify(autoAssignment)){autoAssignment=data;storage.rerender()}
- }finally{autoAssignmentLoading=false}
+  if(!current())return;
+  autoAssignmentProbe={key,state:error?"error":data?"available":"waiting",checkedAt:Date.now()};
+  if(!error&&JSON.stringify(data)!==JSON.stringify(autoAssignment)){autoAssignment=data;storage.rerender()}
+ }catch{
+  if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now()};
+ }finally{
+  if(autoAssignmentLoading===request){autoAssignmentLoading=null;storage.updateStrategicActivity?.()}
+ }
 }
 const betaScope=()=>!strategicSuspended&&cloud.active&&user?.id&&clanId&&["owner","editor"].includes(role)&&clans.find(c=>c.id===clanId)?.clash_tag?
  JSON.stringify([accountEpoch,user.id,clanId,role,clans.find(c=>c.id===clanId).clash_tag]):null;
 function betaAllowed(){const key=betaScope();return !!key&&betaGrant?.key===key&&betaGrant.ok&&Date.now()<betaGrant.until}
-function suspendStrategicPilot(){strategicSuspended=true;betaGrant=null;betaProbe=null;autoAssignment=null;strategicPilot?.sync()}
+function suspendStrategicPilot(){strategicSuspended=true;betaGrant=null;betaProbe=null;autoAssignment=null;autoAssignmentLoading=null;autoAssignmentProbe=null;for(const cancel of strategicPreviewWorkers)cancel();strategicPilot?.sync()}
 async function refreshBetaGrant(force=false){
  const key=betaScope(),tag=clans.find(c=>c.id===clanId)?.clash_tag;
  if(!key||!navigator.onLine)return false;
@@ -518,7 +540,26 @@ function strategicContext(display=false){
    candidates:phase==="roster"?profile.members.filter(m=>!["former","kept"].includes(m.cocSyncState)&&m.participating!==false).map(m=>({id:m.id,tag:m.playerTag,name:m.name,fixed:!!m.fixed})):[],
    ready:ready&&!stale&&!blocked&&!hydrating&&!manualRosterPending()&&navigator.onLine};
 }
-async function loadStrategicPilot(mode,expected,draft){
+function runStrategicPreviewInWorker(payload){
+ return new Promise((resolve,reject)=>{
+  let worker;
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.45.2",{type:"module"})}
+  catch{reject(Error("strategic_preview_worker_unavailable"));return}
+  let done=false,timer=null;
+  const finish=(error,result)=>{
+   if(done)return;done=true;clearTimeout(timer);worker.terminate();strategicPreviewWorkers.delete(cancel);
+   if(error)reject(error);else resolve(result);
+  };
+  const cancel=()=>finish(Error("strategic_context_changed"));
+  strategicPreviewWorkers.add(cancel);
+  worker.onmessage=event=>event.data?.ok===true?finish(null,event.data.result):finish(Error(event.data?.error||"strategic_preview_failed"));
+  worker.onerror=()=>finish(Error("strategic_preview_worker_unavailable"));
+  worker.onmessageerror=()=>finish(Error("strategic_preview_worker_unavailable"));
+  timer=setTimeout(()=>finish(Error("strategic_preview_timeout")),45000);
+  try{worker.postMessage(payload)}catch{finish(Error("strategic_preview_worker_unavailable"))}
+ });
+}
+async function loadStrategicPilot(mode,expected,draft,report=()=>{},allowRecentHistory=false){
  const same=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready};
  const actor=user?.id,localRole=role;
  if(!same()||!actor||!["owner","editor"].includes(localRole))throw Error("strategic_context_changed");
@@ -526,22 +567,30 @@ async function loadStrategicPilot(mode,expected,draft){
   const {data,error}=await sb.from("cwl_clan_memberships").select("role").eq("clan_id",expected.clanId).eq("user_id",actor).maybeSingle();
   if(error||data?.role!==localRole||!same())throw Error("strategic_access");
  }
+ report("Zugriff und Clanstand prüfen …");
  await membership();
  if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access");
  const {preparePilotInput,buildPilotPreview}=await import("./cwl-strategic-pilot.mjs");
  if(!same())throw Error("strategic_context_changed");
  const input=preparePilotInput({context:expected,profile:structuredClone(storage.getProfile()),currentPlan:structuredClone(storage.getPlannedLineups()),draft});
- const history=await stats.readStrategicHistory(input.members);
+ report("Spielerhistorie für "+input.members.length+" Spieler laden und auswerten …");
+ const history=await stats.readStrategicHistory(input.members,{allowRecent:allowRecentHistory});
  if(!same())throw Error("strategic_context_changed");
  let projection=null;
  if(expected.phase==="daily"){
+  report("Aktuelle CWL- und Gegnerdaten abrufen …");
   const {data,error}=strategicPilotEnabled?await sb.functions.invoke("coc-cwl-status",{body:{clanId:expected.clanId,strategic:true}}):await sb.functions.invoke("coc-cwl-strategy-beta",{body:{clanId:expected.clanId,action:"preview"}});
   if(error||!data?.ok||!data.active||data.clanTag!==expected.clanTag||data.season!==expected.season||!data.strategic)throw Error("strategic_live_unavailable");
   projection=data.strategic;
  }
+ report("Datenstand und Berechtigungen abgleichen …");
  await membership();
  if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access");
- const result=buildPilotPreview({input,history,projection,mode,planStandard:window.CWLPlanningCore.planCwl,now:Date.now()});
+ report("Aufstellung und Empfehlungen berechnen …");
+ const payload={input,history,projection,mode,now:Date.now()};
+ // Worker-capable browsers keep rendering/navigation responsive during CPU work.
+ // Preserve the established pure fallback only for environments without Worker.
+ const result=typeof Worker==="function"?await runStrategicPreviewInWorker(payload):buildPilotPreview({...payload,planStandard:window.CWLPlanningCore.planCwl});
  if(!same())throw Error("strategic_context_changed");
  return result;
 }
@@ -574,6 +623,8 @@ const cloud={
  active:false,
  getActiveClanId:()=>clanId,
  getAutomaticStrategicPlan:automaticAssignment,
+ getAutomaticAssignmentActivity:automaticAssignmentActivity,
+ refreshAutomaticAssignment:()=>refreshAutomaticAssignment(true),
  // Presentation only; never saved in a shared plan or change history.
  getMemberSortPreference(){
   if(!user?.id||!clanId)return null;
@@ -1210,7 +1261,8 @@ async function submitInviteAuth(){
  }catch(err){inviteFeedback(err?.message||"Anmeldung fehlgeschlagen.",true)}
  finally{inviteSubmitting=false;$("inviteWelcomeAuthSubmit").disabled=false}
 }
-function resetRoster(){rosterRequestSerial++;roster=null;rosterDiff=null;toggle("cloudRosterDiff",false);toggle("cloudApplyRoster",false);toggle("cloudDepartedWarnings",false)}
+function resetRoster(){rosterRequestSerial++;roster=null;rosterDiff=null;
+ for(const id of ["cloudRosterStatus","autoRosterStatus"])$(id)?.removeAttribute?.("data-cwl-loading");toggle("cloudRosterDiff",false);toggle("cloudApplyRoster",false);toggle("cloudDepartedWarnings",false)}
 function showSignedIn(){
  toggle("cloudAuth",!user&&!recoveryMode&&!forgotOpen);
  toggle("cloudForgotRequest",!user&&!recoveryMode&&forgotOpen);
@@ -1354,6 +1406,7 @@ async function leaveCloud(){
 async function listClans(epoch=accountEpoch,selected){
  window.CWLPortableBackupUI?.reset?.();
  if(!user||epoch!==accountEpoch)return;
+ window.CWLStartup?.stage?.("Verbundene Clans und Zugriffsrechte abrufen …");
  const [{data,error:err},{data:links,error:membershipError}]=await Promise.all([
   sb.from("cwl_clans").select("id,name,clash_tag").order("name"),
   sb.from("cwl_clan_memberships").select("clan_id,role").eq("user_id",user.id)
@@ -1409,6 +1462,7 @@ async function chooseClan(epoch=accountEpoch){
  toggle("cloudRosterBox",false);
  toggle("cloudMembersTools",true);
  $("cloudNewClanDetails").open=false;
+ window.CWLStartup?.stage?.("Clanmitglieder und Berechtigungen laden …");
  await loadAccessList(clanId);
  if(epoch!==accountEpoch||!user||clanId!==nextClan)return;
  showClanAccountDetails();
@@ -1420,9 +1474,11 @@ async function chooseClan(epoch=accountEpoch){
  toggle("cloudImportFile",role!=="viewer");
  // Switch modes before rendering so cloud records never enter localStorage.
  cloud.active=true;hydrating=true;
+ window.CWLStartup?.stage?.("Gespeicherten Clanplan laden …");
  const loaded=await loadCloudProfile(false);
  if(epoch!==accountEpoch)return;
  if(!loaded)throw Error("Das gewählte Clanprofil konnte nicht geladen werden.");
+ window.CWLStartup?.stage?.("Planfreigabe und Cloud-Stand abgleichen …");
  await loadPlanReview(clanId);
  text("cloudSyncFeedback",(revision==null?"✓ Noch kein gemeinsames Profil gespeichert":"✓ Gemeinsamer Stand geladen")+" · "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}));
  await audit();
@@ -1445,6 +1501,7 @@ async function chooseClan(epoch=accountEpoch){
  strategicSuspended=false;
  cloud.afterRender();
  await startPresence();
+ window.CWLStartup?.stage?.("Aktuellen CWL-Status abrufen …");
  live.start();
  // Only remember a fully loaded clan; after an error reload must return to
  // the last healthy clan, not to the partially loaded selection.
@@ -2008,7 +2065,7 @@ async function maybeAutoRoster(force=false){
   console.warn("Automatischer Mitgliederabgleich:",e?.message||e)}
 }
 async function getRoster({automatic=false}={}){
- let stage="Vorbereitung",isCurrentRequest=()=>true;
+ let stage="Vorbereitung",isCurrentRequest=()=>true,loadingStatus=null,loadingSerial=null;
  try{
  if(!clanId)throw Error("Bitte Clan auswählen");
  const initialClan=clanId,initialProfile=storage.getProfile()?.id||null;
@@ -2033,6 +2090,8 @@ async function getRoster({automatic=false}={}){
   !blocked&&!changedSerial;
  if(!automatic)toggle("cloudRosterBox",true);
  const status=$("cloudRosterStatus");status.textContent="Clanmitglieder werden verglichen …";status.classList.remove("error");
+ loadingSerial=requestContext.requestSerial;loadingStatus=automatic?$("autoRosterStatus"):status;
+ if(loadingStatus){loadingStatus.textContent="Mitglieder aus Clash abrufen …";loadingStatus.setAttribute?.("data-cwl-loading","true");}
  if(!automatic)$("cloudRosterBox").scrollIntoView({behavior:"auto",block:"nearest"});
  stage="Clash-Daten abrufen";
  let {data,error:err}=await sb.functions.invoke("coc-clan-members",{body:{clanId:requestContext.clanId}});
@@ -2092,6 +2151,7 @@ async function getRoster({automatic=false}={}){
  stage="Mitglieder vergleichen";
  if(!Array.isArray(data.members))throw Error("Die Clan-Mitgliederliste wurde nicht vollständig übertragen.");
  const incoming=data.members.filter(m=>m&&typeof m==="object");
+ if(loadingStatus)loadingStatus.textContent=incoming.length+" Spieler empfangen · Vorgaben und Änderungen vergleichen …";
  const rosterMap=new Map(incoming.filter(m=>/^#[0-9A-Z]+$/.test(normalizeTag(m.tag))).map(m=>[normalizeTag(m.tag),m]));
  // Reject empty, malformed or duplicate upstream rosters before any departure decision.
  // A partial API response must never mass-pause valid CWL members.
@@ -2186,7 +2246,10 @@ async function getRoster({automatic=false}={}){
    if(err instanceof TypeError || /^(type error|load failed)$/i.test(String(err?.message||"")))
      throw Error("Der Mitgliedervergleich konnte bei „"+stage+"“ nicht abgeschlossen werden. Bitte Seite neu laden und erneut versuchen.");
    throw err;
- }finally{if(automatic)rosterAutoBusy=false}
+ }finally{
+  if(loadingStatus&&(loadingSerial===null||loadingSerial===rosterRequestSerial))loadingStatus.removeAttribute?.("data-cwl-loading");
+  if(automatic)rosterAutoBusy=false
+ }
 }
 // Keep the last valid planning state with the player (identified by stable Clash tag).
 // Cloud JSON/Realtime/backups already persist unknown member fields; no DB migration.
