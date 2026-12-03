@@ -1580,9 +1580,16 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
     if(!valid()||!history)throw Error("strategic_history_unavailable");
     const {data:visible,error}=await sb.from("cwl_clans").select("id").in("id",captured.sourceIds);
     if(error||!Array.isArray(visible)||!valid()||captured.sourceIds.some(id=>!visible.some(c=>c.id===id)))throw Error("strategic_history_scope");
-    const {adaptStrategicHistory}=await import("./cwl-strategic-history-adapter.mjs");
-    if(!valid())throw Error("strategic_history_scope");
-    const result=adaptStrategicHistory({history,members,selectedClanId:ctx.clanId,authorizedClanIds:captured.sourceIds,snapshotAt:captured.at,asOf:captured.at});
+    const {adaptStrategicHistory,selectStrategicCwlScope}=await import("./cwl-strategic-history-adapter.mjs");
+    const {data:groups,error:archiveError}=await sb.from("cwl_group_archives")
+      .select("clan_id,season,clan_tag,group_json,updated_at").eq("clan_id",ctx.clanId)
+      .eq("clan_tag",ctx.clanTag).order("season",{ascending:false}).limit(500);
+    if(archiveError||!Array.isArray(groups)||groups.length>=500||!valid())throw Error("strategic_history_scope");
+    const month=new Date(captured.at).toISOString().slice(0,7),live=ctx.cwlSnapshot;
+    const activeSeason=live?.season===month&&live?.clanTag===ctx.clanTag?month:null;
+    const cwlScope=selectStrategicCwlScope({groups,clanId:ctx.clanId,clanTag:ctx.clanTag,asOf:captured.at,activeSeason,
+      liveRounds:activeSeason?live.rounds||[]:[]});
+    const result=adaptStrategicHistory({history,members,selectedClanId:ctx.clanId,authorizedClanIds:captured.sourceIds,snapshotAt:captured.at,asOf:captured.at,cwlScope});
     return {...result,sourceClanCount:new Set(captured.sourceIds).size};
   }
   return {load,reset,render,captureCwl,readStrategicHistory};
