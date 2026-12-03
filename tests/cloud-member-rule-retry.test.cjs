@@ -268,3 +268,106 @@ test("Edge accepts a single official unreleased-round sentinel without guessing 
  const f=edgeFixture();f.group.rounds.slice(1).forEach(r=>r.warTags=["#0"]);
  assert.deepEqual(await (await f.run()).json(),{ok:true,written:true,revision:6});
 });
+
+
+// Execute the actual cloud-sync save and read adapters with two distinct
+// client/server profiles. Only network I/O and DOM operations are injected.
+const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
+const cloudSource=fs.readFileSync(path.join(__dirname,"..","cloud-sync.mjs"),"utf8");
+const saveSource=cloudSource.slice(cloudSource.indexOf("function memberRuleMergeScope()"),cloudSource.indexOf("async function applyVerifiedPause("))
+ .replace('import("./cloud-member-rule-retry.mjs?v=1.46.1")',"loadRetry()");
+function saveFixture({identical=false,normal=false}={}){
+ const f=fixture(),scope=f.scope,base=copy(f.base),local=copy(f.local);
+ const remote=normal?copy(base):copy(f.remote);
+ if(identical)remote.members[0].statuses[2]="out";
+ const server={profile:remote,revision:normal?4:5,role:scope.role,locked:scope.locked};
+ const state={profile:local,updates:0,checked:0,reads:0,hydrates:0,toasts:[],feedback:[],timers:[],focus:false,errors:[],beforeCommit:null,afterCommit:null,lose:false};
+ const sb={from(table){
+  const filters={};let write=null,columns="";
+  const query={eq(k,v){filters[k]=v;return query},
+   update(body){write=body;state.updates++;return query},
+   select(v){columns=v;if(write)return Promise.resolve(filters.revision===server.revision?(
+    server.profile=copy(write.profile_json),server.revision++,{data:[{revision:server.revision}],error:null}):{data:[],error:null});return query},
+   async maybeSingle(){
+    state.reads++;assert.equal(filters.clan_id||filters.id,scope.clanId);
+    if(table==="cwl_clan_memberships")return {data:{role:server.role}};
+    if(table==="cwl_clans")return {data:{clash_tag:scope.clanTag,owner_user_id:scope.actor}};
+    if(table==="cwl_plan_review_state")return {data:{cycle_id:scope.cycleId,season:scope.season,locked:server.locked}};
+    if(table==="cwl_cloud_profiles")return {data:{revision:server.revision,profile_json:copy(server.profile)}};
+    throw Error("unexpected table "+table+" "+columns);
+   }};
+  return query;
+ },functions:{async invoke(name,{body}){
+  assert.equal(name,"coc-member-rule-commit");state.checked++;assert.equal(body.observedAt,null);
+  if(state.beforeCommit)await state.beforeCommit();
+  const {checkMemberRuleCommit}=await loadGuard();
+  const data=await checkMemberRuleCommit({request:body,authenticatedActor:scope.actor,core,clock:()=>now,
+   readAuthorized:async()=>({scope:{...scope,role:server.role,locked:server.locked},revision:server.revision,profile:copy(server.profile)}),
+   observeClash:async()=>({payload:copy(f.payload),observedAt:now}),
+   atomicCommit:async v=>{
+    if(v.expectedRevision!==server.revision)return {ok:false,written:false};
+    if(v.requiresWrite){server.profile=copy(v.profile);server.revision++}
+    return {ok:true,written:v.requiresWrite,revision:server.revision};
+   }});
+  if(state.afterCommit)await state.afterCommit();
+  return state.lose?{error:Error("network"),data:null}:{data,error:null};
+ }}};
+ const ctx=vm.createContext({cloud:{active:true},user:{id:scope.actor},clanId:scope.clanId,clans:[{id:scope.clanId,clash_tag:scope.clanTag}],role:scope.role,
+  planReview:{cycle_id:scope.cycleId,season:scope.season,locked:scope.locked},revision:4,lastSerial:JSON.stringify(base),rawSavedProfile:copy(base),
+  changedSerial:JSON.stringify(local),accountEpoch:1,saving:false,blocked:false,hydrating:false,remotePending:false,lastNotifiedRevision:0,debounce:null,
+  navigator:{onLine:true},currentSeason:()=>scope.season,manualRosterPending:()=>false,planIsLocked:()=>server.locked,editingDialog:()=>state.focus,
+  status:s=>state.feedback.push(s),text:(_id,s)=>state.feedback.push(s),error:e=>state.errors.push(e.message),
+  storage:{getProfile:()=>state.profile,switchToCloud:p=>{state.hydrates++;state.profile=copy(p)},updateStrategicActivity:()=>{}},
+  live:{refreshAfterProfileChange:()=>{}},loadPlanReview:async()=>{},audit:async()=>{},pollPendingAutomaticAssignment:()=>{},renderPlanReview:()=>{},
+  showChangeToast:(...args)=>state.toasts.push(args),hideChangeToast:()=>{},setTimeout:fn=>{state.timers.push(fn);return state.timers.length},
+  sb,loadRetry:load,console});
+ vm.runInContext(saveSource,ctx);
+ const run=known=>vm.runInContext(known===undefined?"writeCloud()":"writeCloud({knownRemoteRevision:"+known+"})",ctx);
+ return {f,server,state,ctx,run};
+}
+test("actual save adapter resolves stale CAS via checked endpoint without second ordinary update or toast",async()=>{
+ const x=saveFixture();await x.run();
+ assert.equal(x.state.updates,1);assert.equal(x.state.checked,1);assert.equal(x.server.revision,6);assert.equal(x.ctx.revision,6);
+ assert.equal(x.state.profile.members[0].statuses[2],"out");assert.equal(x.state.profile.members[1].statuses[3],"out");
+ assert.equal(x.ctx.changedSerial,null);assert.equal(x.ctx.blocked,false);assert.equal(x.state.toasts.length,0);assert.equal(x.state.hydrates,1);
+ assert.deepEqual(copy(x.ctx.rawSavedProfile),x.server.profile);assert.equal(x.ctx.lastSerial,JSON.stringify(x.state.profile));
+});
+test("known remote revision skips stale ordinary update; matching edits confirm without new revision",async()=>{
+ const x=saveFixture({identical:true});await x.run(5);
+ assert.equal(x.state.updates,0);assert.equal(x.state.checked,1);assert.equal(x.server.revision,5);assert.equal(x.ctx.revision,5);
+ assert.equal(x.state.hydrates,1);assert.equal(x.state.toasts.length,0);assert.equal(x.ctx.changedSerial,null);
+});
+test("normal uncontested save uses the existing CAS only",async()=>{
+ const x=saveFixture({normal:true});await x.run();
+ assert.equal(x.state.updates,1);assert.equal(x.state.checked,0);assert.equal(x.server.revision,5);assert.equal(x.ctx.changedSerial,null);
+ assert.equal(x.state.hydrates,0);assert.equal(x.state.toasts.length,0);
+});
+test("real member-field conflict shows player, day and values; no server write",async()=>{
+ const x=saveFixture();x.server.profile.members[0].statuses[2]="must";
+ await x.run(5);
+ assert.equal(x.state.checked,0);assert.equal(x.state.updates,0);assert.equal(x.server.revision,5);
+ assert.equal(x.ctx.blocked,true);assert.equal(x.state.hydrates,0);assert.match(x.state.toasts[0][0],/Player 0.*Tag 3.*Du RAUS, Cloud MUSS/);
+ assert.equal(x.state.profile.members[0].statuses[2],"out");
+});
+test("new draft during successful checked write and lost acknowledgement never hydrate or retry blindly",async()=>{
+ let x=saveFixture();x.state.afterCommit=()=>{x.state.profile.members[2].statuses[4]="out";x.ctx.changedSerial=JSON.stringify(x.state.profile)};
+ await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.ctx.blocked,true);assert.equal(x.state.hydrates,0);
+ assert.equal(x.state.profile.members[2].statuses[4],"out");assert.equal(x.state.timers.length,0);
+ x=saveFixture();x.state.lose=true;await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.ctx.blocked,true);
+ assert.equal(x.state.hydrates,0);assert.equal(x.state.timers.length,0);assert.match(x.state.toasts[0][0],/Speicherbestätigung fehlt/);
+});
+test("scope switch while awaiting commit cannot hydrate or show a stale clan conflict",async()=>{
+ const x=saveFixture();x.state.afterCommit=()=>{x.ctx.clanId="new-clan";x.ctx.accountEpoch++;x.state.profile={id:"new"};x.ctx.changedSerial=null};
+ await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.state.hydrates,0);assert.equal(x.state.toasts.length,0);assert.deepEqual(x.state.profile,{id:"new"});
+});
+test("open editing dialog defers merge without popup or overwriting the local draft",async()=>{
+ const x=saveFixture();x.state.focus=true;await x.run(5);
+ assert.equal(x.state.checked,0);assert.equal(x.state.updates,0);assert.equal(x.state.toasts.length,0);assert.equal(x.ctx.blocked,false);
+ assert.equal(x.ctx.remotePending,true);assert.equal(x.state.timers.length,0);assert.equal(x.state.profile.members[0].statuses[2],"out");
+ x.state.focus=false;await x.run(5);assert.equal(x.state.checked,1);assert.equal(x.state.hydrates,1);
+});
+test("browser delegates independent live verification without fabricating a fresh observation",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture();
+ f.args.serverValidatesOnly=true;delete f.args.readObservation;delete f.args.core;
+ const r=await retryMemberRuleConflict(f.args);assert.equal(r.ok,true);assert.equal(f.state.observations,0);assert.equal(f.state.acknowledgements,1);
+});

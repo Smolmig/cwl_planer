@@ -1892,8 +1892,9 @@ function memberRuleConflictMessage(result,profile){
  return "Der neue gemeinsame Stand kann nicht sicher automatisch übernommen werden.";
 }
 async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseSerial,isCurrent}){
- if(!scope||!rawBase||!baseSerial||!Number.isSafeInteger(expectedRevision)||!isCurrent())
+ if(!scope||!rawBase||!baseSerial||!Number.isSafeInteger(expectedRevision))
   return {ok:false,reason:"retry_unavailable"};
+ if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  let module;
  try{module=await import("./cloud-member-rule-retry.mjs?v=1.46.1")}catch{return {ok:false,reason:"retry_unavailable"}}
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
@@ -1942,10 +1943,18 @@ async function writeCloud({knownRemoteRevision=null}={}){
      // Store raw confirmed JSON separately from browser-normalized defaults.
      hydrating=true;
      try{
-      storage.switchToCloud(result.profile);
+      // The render must see the confirmed revision, not the previous plan.
+      revision=result.revision;changedSerial=null;blocked=false;remotePending=false;
       rawSavedProfile=JSON.parse(JSON.stringify(result.profile));
-      lastSerial=JSON.stringify(storage.getProfile());revision=result.revision;changedSerial=null;
-      blocked=false;remotePending=false;committed=true;
+      storage.switchToCloud(result.profile);
+      lastSerial=JSON.stringify(storage.getProfile());committed=true;
+     }catch{
+      // The server already acknowledged the commit. Keep a recoverable draft
+      // and prevent any automatic second write if local hydration fails.
+      blocked=true;remotePending=true;changedSerial=snapshot;
+      try{storage.switchToCloud(profile)}catch{/* Retain the serialized draft. */}
+      showChangeToast("Gemeinsame Änderungen gespeichert. Anzeige konnte nicht aktualisiert werden – bitte Cloud-Stand prüfen.",true,expectedRevision,result.revision);
+      status("Cloud: Anzeige prüfen",true);return;
      }finally{hydrating=false}
      lastNotifiedRevision=Math.max(lastNotifiedRevision,Number(revision||0));
      hideChangeToast();

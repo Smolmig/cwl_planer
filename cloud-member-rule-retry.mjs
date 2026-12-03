@@ -111,7 +111,10 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
    observedAt:observation?.observedAt??null});
   // Only an explicit atomic rejection with a no-write guarantee is final.
   // Missing or malformed acknowledgements might follow a successful write.
-  if(result?.ok===false&&result.written===false)return fail("checked_commit_rejected");
+  if(result?.ok===false&&result.written===false){
+   const reason=["combined_plan_invalid","phase_changed","phase_or_format_changed","actual_roster_changed","fresh_phase_required","season_or_live_scope"].includes(result.reason)?result.reason:"checked_commit_rejected";
+   return fail(reason);
+  }
   if(result?.ok!==true||!positiveInt(result.revision)||
    result.revision!==remote.revision+(merge.requiresWrite?1:0)||
    result.written!==merge.requiresWrite)return fail("commit_outcome_unknown",{mustReadLatest:true});
