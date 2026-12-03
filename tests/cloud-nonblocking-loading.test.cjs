@@ -95,7 +95,7 @@ test("assignment progress UI distinguishes status, leaves other controls alone a
  nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,1);
  state="checking";run();assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
  state="error";run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
- nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
+ nodes.strategicPublishedStatus.dataset.planStatus="published";state="available";run();assert.equal(nodes.strategicAssignmentActivity.hidden,false);assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.equal(nodes.strategicAssignmentRefresh.hidden,false);nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,2);
 });
 
 test("stats progress reports real received counts and guards every page by request scope",()=>{
@@ -182,7 +182,7 @@ test("estimated assignment progress fills steadily, never claims completion and 
  activity={state:"waiting",pendingSince:now};run();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 0 %");
  activity={state:"offline"};run();assert.equal(nodes.strategicAssignmentRefresh.disabled,true);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(timer,null);
  activity={state:"waiting",pendingSince:now};run();assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
- nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(timer,null);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);
+ nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(timer,null);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(nodes.strategicAssignmentRefresh.hidden,false);assert.equal(nodes.strategicAssignmentTrack.hidden,true);
 });
 test("estimate is not presented without a known wait start",()=>{
  const ctx=vm.createContext({});vm.runInContext(block(html,"let strategicElapsedTimer=","function updateStrategicActivity()"),ctx);
@@ -208,4 +208,22 @@ test("daily strategy presents single-level separate medal and target sections wi
  assert.match(view,/if\(m.detail!=="0 bestätigte Vorbereitungseinsätze"\)/);
  assert.match(view,/out.className="strategic-change-out";incoming.className="strategic-change-in"/);
  assert.match(html,/#planStrategicPilot \.strategic-medal-grid\{display:grid/);
+});
+
+test("CWL refresh rail occupies a separate full-width grid row, even on mobile",()=>{
+ assert.match(html,/#cwlLiveRefresh\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(html,/#cwlLiveRefresh\[data-cwl-loading="true"\]::after\{grid-column:1\/-1;width:100%;margin:0;min-width:0;justify-self:stretch\}/);
+ assert.match(html,/#view-plan\[data-live-plan-view="days"\] #cwlLiveRefresh\{min-height:44px;width:100%\}/);
+});
+test("valid published plan remains available during a manual read; no false calculation progress",()=>{
+ const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh","strategicAssignmentEstimate","strategicAssignmentPercent","strategicAssignmentRemaining"].map(id=>[id,{hidden:false,dataset:{planStatus:"published"},textContent:""}]));
+ let activity={state:"available",checkedAt:1000},reads=0;
+ const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>activity,refreshAutomaticAssignment:()=>reads++}},state:{config:{strategicAuto:true}},Date,setInterval:()=>{throw Error("no timer for published plan")},clearInterval:()=>{}});
+ vm.runInContext(block(html,"let strategicElapsedTimer=","// A render or navigation"),ctx);
+ const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
+ run();assert.match(nodes.strategicAssignmentActivityText.textContent,/Serverstand geprüft/);
+ nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,1);
+ activity={...activity,state:"checking",pendingSince:2000};run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
+ activity={state:"error"};run();assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
+ ctx.state.config.strategicAuto=false;run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
 });
