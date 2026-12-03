@@ -31,6 +31,7 @@ const harness=[
  'async function showInviteDialog(code){invites++;document.getElementById("inviteWelcome").classList.add("open")}',
  'async function leaveCloud(){logoutCalls++;document.querySelector(\'.navbtn[data-view="plan"]\').click()}',
  'function installPendingRelease(){}',
+ 'function resetNotifications(){document.getElementById("cwlNotificationButton").hidden=true;document.getElementById("cwlNotificationList").replaceChildren()}',
  nav,
  'window.CWLShowAccountPage=()=>showPlannerView("account");',
  'document.querySelectorAll(".navbtn").forEach(b=>b.onclick=()=>showPlannerView(b.dataset.view));',
@@ -65,7 +66,10 @@ test("real Cloud session routes explicit login to Account but leaves resumed ses
     await page.evaluate(()=>window.__accountHarness.useSession({user:{id:"synthetic",email:"example.invalid"}}));
     assert.equal(await page.locator("#view-members.active").count(),1,"session resume cannot hijack current page");
     assert.equal(await page.locator("#cloudOverlay.open").count(),0);
+    await page.evaluate(()=>{document.getElementById("cwlNotificationButton").hidden=false;document.getElementById("cwlNotificationList").textContent="ALTE MELDUNG"});
     await page.evaluate(()=>window.__accountHarness.useSession(null));
+    assert.equal(await page.locator("#cwlNotificationButton").isVisible(),false);
+    assert.equal(await page.locator("#cwlNotificationList").textContent(),"");
     assert.equal(await page.locator("#view-plan.active").count(),1,"logout leaves account area");
     assert.equal(await page.locator("#cloudAccount").isVisible(),false);
     await page.evaluate(()=>window.__accountHarness.startRecovery());
