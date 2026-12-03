@@ -11,7 +11,9 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 - Desktop-Kriegstage: kompakte Navigation, Übersicht und Tagesauswahl links, Kriegstag rechts; Mobilansicht bleibt einspaltig.
 - Freigabe und Vorschläge dauerhaft bei Mitgliedern, kein doppelter Einstieg im Plan.
 - Planungsmodus bleibt bei vorübergehend fehlender CWL-Bestätigung sichtbar; strikte Berechtigungs- und Datenprüfungen für Änderungen bleiben erhalten.
-- Keine Änderung an Solver, Profilformat oder Datenbank.
+- Reale Ladephasen und empfangene Datenmengen in mehreren Cloud-Bereichen; strategische Vorschau rechnet im Worker, gleiche Solver-Eingaben werden begrenzt wiederverwendet.
+- CWL-Form: letzte abgeschlossene, archivbestätigte Liga; Kombi-Form und strategische Planung berücksichtigen außerdem laufende belegte Ergebnisse, normale CWs weiterhin 30 Tage.
+- Serverseitige Diagnose der Abruf- und Rechenphasen; keine Änderung an Leistungsgewichten, Profilformat oder Datenbank-Schema.
 
 ## [1.45.1] - 2026-12-03
 
