@@ -110,3 +110,15 @@ export async function claimPendingStrategic({rest,settings,enabled}){
  if(enabled!==true)return null;
  return await rest(settings,"rpc/cwl_claim_strategic_recompute_appwide",{method:"POST",rows:{},returnData:true});
 }
+
+
+// Manual jobs use the same validated collector, never an externally
+// callable privileged computation endpoint. Deploy only after SQL UAT.
+export async function claimManualStrategic({rest,settings,enabled}){
+ if(enabled!==true)return null;
+ return await rest(settings,"rpc/cwl_claim_manual_strategic_recompute",{method:"POST",rows:{},returnData:true});
+}
+export async function finishManualStrategic({rest,settings,requestId,status}){
+ if(typeof requestId!=="string"||!["published","unchanged","failed","superseded"].includes(status))return false;
+ return await rest(settings,"rpc/cwl_finish_manual_strategic_recompute",{method:"POST",rows:{p_request:requestId,p_status:status},returnData:true})===true;
+}
