@@ -1,12 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.47.0";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.47.0";
-import { createCwlLive } from "./cwl-live.mjs?v=1.47.0";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.47.0";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.47.0";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.47.0";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.47.0";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.47.0";
+import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.48.0";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.48.0";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.48.0";
+import { createCwlLive } from "./cwl-live.mjs?v=1.48.0";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.48.0";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.48.0";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.48.0";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.48.0";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.48.0";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -16,6 +17,20 @@ const $=id=>document.getElementById(id);
 const text=(id,value)=>{if($(id))$(id).textContent=value};
 const toggle=(id,show)=>{if($(id))$(id).hidden=!show};
 const storage=window.CWLLegacy;
+let notificationReady=false,notificationSuspended=true,notificationEpoch=0,notificationReviewStamp=null;
+const notificationContext=()=>notificationReady&&cloud.active&&user&&clanId&&role?
+ {account:user.id,clan:clanId,role,epoch:notificationEpoch}:null;
+const notifications=createCwlNotificationView({context:notificationContext,storage:{
+ getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
+},onOpenAudit:()=>{
+ open();
+ const section=$("cloudAccountAuditSection");if(section){section.open=true;section.scrollIntoView?.({block:"start"});}
+}});
+function resetNotifications(suspend=true){notificationReady=false;notificationSuspended=suspend;notificationEpoch++;notificationReviewStamp=null;notifications.reset()}
+function notificationReviewSignature(state,suggestions){
+ return JSON.stringify([state?.cycle_id||null,state?.season||null,state?.locked===true,(suggestions||[]).map(s=>[s.id,s.cycle_id,s.status,s.author_id,s.submitted_at]).sort((a,b)=>String(a[0]).localeCompare(String(b[0])))])
+}
+
 let user=null,clanId=null,clans=[],role=null,revision=null,lastSerial=null,changedSerial=null;
 const LAST_CLAN_PREFIX="cwl_last_clan_";
 const savedClan=()=>{try{return user?localStorage.getItem(LAST_CLAN_PREFIX+user.id):null}catch{return null}};
@@ -567,7 +582,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.47.0",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.48.0",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -624,7 +639,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.47.0").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.48.0").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});
@@ -1466,6 +1481,7 @@ async function sign(kind){
 // Every account change clears tenant-specific UI before any async permissions query.
 // The server still enforces RLS; this protects against stale DOM/response flashes.
 function clearClanAccountDetails(){
+ resetNotifications();
  for(const id of ["cloudAccessList","cloudPendingList","cloudBlockedList",
   "cloudAudit","cloudActiveMembers"]){$(id)?.replaceChildren();}
  for(const id of ["cloudAccessCount","cloudPendingCount","cloudBlockedCount"])text(id,"");
@@ -1561,6 +1577,7 @@ async function chooseClan(epoch=accountEpoch){
  // The initial login has its own shield already; no flash for same-clan
  // refreshes, no overlay on routine realtime changes.
  const nextClan=$("cloudClanSelect").value||null;
+ resetNotifications();
  if(cloud.active&&clanId&&nextClan&&clanId!==nextClan)
   window.CWLStartup?.begin?.("Der gewählte Clan wird geladen …",{strict:true});
  clearTimeout(debounce);
@@ -1609,12 +1626,13 @@ async function chooseClan(epoch=accountEpoch){
  window.CWLStartup?.stage?.("Planfreigabe und Cloud-Stand abgleichen …");
  await loadPlanReview(clanId);
  text("cloudSyncFeedback",(revision==null?"✓ Noch kein gemeinsames Profil gespeichert":"✓ Gemeinsamer Stand geladen")+" · "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}));
+ notificationSuspended=false;notificationReady=true;
  await audit();
  channel=sb.channel("cloud-profile-"+clanId)
  .on("postgres_changes",{event:"*",schema:"public",table:"cwl_cloud_profiles",filter:"clan_id=eq."+clanId},
    ()=>{checkRemoteChanges("realtime").catch(error)})
  .on("postgres_changes",{event:"*",schema:"public",table:"cwl_clan_memberships",filter:"clan_id=eq."+clanId},
-   ()=>{loadAccessList(clanId).catch(console.warn)})
+   ()=>{if(notificationSuspended)return;resetNotifications(false);checkRemoteChanges("membership").catch(error);loadAccessList(clanId).catch(console.warn)})
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"cwl_change_events",filter:"clan_id=eq."+clanId},
    ()=>{checkRemoteChanges("activity").catch(error);audit().catch(console.warn)})
  .subscribe((state,err)=>{
@@ -1650,8 +1668,15 @@ function stopRemoteChecks(){
 function startRemoteChecks(){
  stopRemoteChecks();
  pollTimer=setInterval(()=>{
-  if(cloud.active&&clanId&&navigator.onLine&&!document.hidden)
-   {checkRemoteChanges("interval").catch(error);loadPlanReview(clanId).catch(console.warn);}
+  if(cloud.active&&clanId&&navigator.onLine&&!document.hidden){
+   const scope=notificationContext();
+   checkRemoteChanges("interval").catch(error);
+   loadPlanReview(clanId).then(()=>{
+    const current=notificationContext();
+    if(scope&&current&&scope.epoch===current.epoch&&scope.clan===current.clan&&
+      notificationReviewStamp!==notificationReviewSignature(planReview,planSuggestions))void audit().catch(console.warn);
+   }).catch(console.warn);
+  }
  },15000);
  pendingAssignmentTimer=setInterval(()=>{pollPendingAutomaticAssignment();if(!document.hidden)void manualRecompute.poll()},5000);
 }
@@ -1758,7 +1783,7 @@ async function remoteChangeMessage(id,oldRevision){
  return actor+": "+formatChangeSummary(foreign);
 }
 async function checkRemoteChanges(reason="poll"){
- const id=clanId,epoch=accountEpoch;
+ const id=clanId,epoch=accountEpoch,noticeEpoch=notificationEpoch;
  if(!cloud.active||!id||!user||syncInFlight||!navigator.onLine)return;
  syncInFlight=true;
  try{
@@ -1767,13 +1792,14 @@ async function checkRemoteChanges(reason="poll"){
   if(accessError)throw accessError;
   if(id!==clanId||epoch!==accountEpoch)return;
   if(!myAccess){
-   stopRemoteChecks();stopPresence();
+   resetNotifications();stopRemoteChecks();stopPresence();
    await listClans(accountEpoch);
    storage.toast("Dein Zugriff auf den bisherigen Clan wurde beendet.");
    return;
   }
+  if(notificationSuspended||noticeEpoch!==notificationEpoch)return;
   if(myAccess.role!==role){
-   role=myAccess.role;
+   resetNotifications(false);role=myAccess.role;
    const label=role==="owner"?"Mein Clan · Besitzer":role==="editor"?
     "Gemeinsamer Clan · Vize (Bearbeiten)":"Gemeinsamer Clan · Beobachter (Lesen)";
    text("cloudRole",label);
@@ -1787,6 +1813,7 @@ async function checkRemoteChanges(reason="poll"){
    loadAccessList(id).catch(console.warn);
    storage.toast("Deine Berechtigung wurde geändert: "+(role==="editor"?"Vize":role==="viewer"?"Beobachter":"Besitzer"));
   }
+  if(!notificationReady&&!notificationSuspended){notificationReady=true;void audit().catch(console.warn)}
  const {data,error:err}=await sb.from("cwl_cloud_profiles")
    .select("revision").eq("clan_id",id).maybeSingle();
   if(err)throw err;
@@ -1902,7 +1929,7 @@ async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseS
   return {ok:false,reason:"retry_unavailable"};
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  let module;
- try{module=await import("./cloud-member-rule-retry.mjs?v=1.47.0")}catch{return {ok:false,reason:"retry_unavailable"}}
+ try{module=await import("./cloud-member-rule-retry.mjs?v=1.48.0")}catch{return {ok:false,reason:"retry_unavailable"}}
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  return module.retryMemberRuleConflict({scope,baseRevision:expectedRevision,rawBase,
   base:JSON.parse(baseSerial),local:JSON.parse(snapshot),isCurrent,readLatest:readMemberRuleMergeLatest,
@@ -1952,7 +1979,7 @@ async function writeCloud({knownRemoteRevision=null}={}){
       JSON.stringify(storage.getProfile())===latestDraft&&!blocked&&!hydrating&&!editingDialog()&&navigator.onLine&&
       JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope);
      try{
-      const module=await import("./cloud-member-rule-retry.mjs?v=1.47.0");
+      const module=await import("./cloud-member-rule-retry.mjs?v=1.48.0");
       result=await module.continueConfirmedMemberRuleCommit({scope,confirmed:confirmedFirst,
        previousDraft:profile,nextDraft:JSON.parse(latestDraft),normalize:p=>storage.normalize(p),
        isCurrent:canHydrate,commitChecked:checkedMemberRuleCommit});
@@ -2742,6 +2769,7 @@ let auditRequestSerial=0;
 async function audit(){
  if(!clanId||!user)return;
  const expected=clanId,expectedEpoch=accountEpoch,expectedActor=user.id,expectedRole=role,request=++auditRequestSerial;
+ const notificationRequest=notificationContext();
  const mayReadSuggestions=["owner","editor"].includes(expectedRole);
  // Preserve existing viewer boundary; optional review queries must never
  // prevent the profile history or initial clan load from rendering.
@@ -2754,10 +2782,16 @@ async function audit(){
   mayReadSuggestions?optional(()=>sb.from("cwl_plan_suggestions").select("id,cycle_id,author_id,status,submitted_at,decided_at,decided_by").eq("clan_id",expected).order("submitted_at",{ascending:false}).limit(40)):Promise.resolve({data:[],error:null})
  ]);
  if(expected!==clanId||expectedEpoch!==accountEpoch||expectedActor!==user?.id||expectedRole!==role||request!==auditRequestSerial)return;
- if(err)throw err;if(e2)throw e2;
+ if(err||e2){if(notificationRequest?.epoch===notificationEpoch){notificationReviewStamp=null;notifications.reset()}throw err||e2}
  const entries=reviewAuditEntries(stateResult.error?null:stateResult.data,suggestionResult.error?[]:suggestionResult.data);
  renderAuditRows($("cloudAudit"),rows||[],people||[],expectedActor,JSON.stringify([expectedEpoch,expected,expectedActor,expectedRole]),
   {entries,unavailable:!!(stateResult.error||suggestionResult.error)});
+ if(notificationRequest?.epoch===notificationEpoch&&notificationReady){
+  const complete=!stateResult.error&&!suggestionResult.error;
+  const currentSuggestions=(suggestionResult.data||[]).filter(s=>s.cycle_id===stateResult.data?.cycle_id);
+  notificationReviewStamp=complete?notificationReviewSignature(stateResult.data,currentSuggestions):null;
+  notifications.accept({scope:notificationRequest,epoch:notificationRequest.epoch,events:rows||[],people:people||[],review:stateResult.data?.season===currentSeason()?stateResult.data:null,suggestions:currentSuggestions,complete,limited:(rows||[]).length>=150||(suggestionResult.data||[]).length>=40});
+ }
 }
 function stopPresence(){
  if(presenceTimer!==null){clearInterval(presenceTimer);presenceTimer=null;}
@@ -3120,7 +3154,7 @@ function safeForReload(){
  return !changedSerial&&!saving&&!blocked&&!editingDialog()&&
    // Account administration is now a page, not a modal: protect unsaved form input.
    !document.getElementById("view-account")?.classList.contains("active")&&
-   !document.querySelector(".cloud-overlay.open,.invite-welcome.open")&&
+   !document.querySelector(".cloud-overlay.open,.invite-welcome.open,#cwlNotificationDialog[open]")&&
    !document.activeElement?.matches("input,textarea,select,[contenteditable='true']");
 }
 function installPendingRelease(){

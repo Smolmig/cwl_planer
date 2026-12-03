@@ -11,18 +11,18 @@ test("cloud release version, banner, module cache-busting and metadata remain sy
  const sync=read("cloud-sync.mjs");
  const live=read("cwl-live.mjs");
  const json=JSON.parse(read("cloud-version.json"));
- assert.equal(json.version,"v1.47.0");
+ assert.equal(json.version,"v1.48.0");
  assert.match(json.summary,/Update-Verlauf|Mitglieder|Clanverwaltung|Clanwechsel|Statistik|Vergleich|CWL|Form|Einsatz|Freigabe|Vorschlag|Sicherung|Backup|wiederherstellen/);
  assert.equal(json.released,"2026-12-03");
- assert.match(read("CHANGELOG.md"),/## \[1\.47\.0\] - 2026-12-03/);
- assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.47\.0"\)/,"updated lazy view must use the release cache key");
- assert.match(html,/const APP_VERSION="v1\.47\.0"/);
- assert.match(html,/Neu in v1\.47\.0/);
- assert.match(html,/cloud-sync\.mjs\?v=1\.47\.0/);
- assert.match(html,/cwl-planning-core\.js\?v=1\.47\.0/);
- assert.match(html,/cwl-deployment-filters\.js\?v=1\.47\.0/);
+ assert.match(read("CHANGELOG.md"),/## \[1\.48\.0\] - 2026-12-03/);
+ assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.48\.0"\)/,"updated lazy view must use the release cache key");
+ assert.match(html,/const APP_VERSION="v1\.48\.0"/);
+ assert.match(html,/Neu in v1\.48\.0/);
+ assert.match(html,/cloud-sync\.mjs\?v=1\.48\.0/);
+ assert.match(html,/cwl-planning-core\.js\?v=1\.48\.0/);
+ assert.match(html,/cwl-deployment-filters\.js\?v=1\.48\.0/);
  for(const mod of ["cloud-backups","cwl-live","cwl-stats","cwl-current-war"])
-  assert.ok(sync.includes('"./'+mod+'.mjs?v=1.47.0"'),mod+" must be cache-busted");
+  assert.ok(sync.includes('"./'+mod+'.mjs?v=1.48.0"'),mod+" must be cache-busted");
  assert.match(live,/cwl-live-core\.mjs\?v=1\.31\.2/);
  assert.match(live,/cwl-verified-pause\.mjs\?v=1\.27\.0/);
  assert.doesNotMatch(html,/v1\.5\.2(?=["<])/,"old live version not visible");
@@ -50,3 +50,12 @@ test("preparation advice remains strictly read-only and cached lineups cannot im
 });
 
 test("all strategic browser modules bypass offline service-worker cache",()=>{const sw=read("service-worker.js");assert.ok(sw.includes("cwl-strategic-[a-z-]+\\.mjs"));});
+
+test("notification UI modules share the current release cache key and remain outside offline storage",()=>{
+ const sync=read("cloud-sync.mjs"),view=read("cwl-notification-view.mjs"),sw=read("service-worker.js"),html=read("cloud-app.html");
+ assert.ok(sync.includes("./cwl-notification-view.mjs?v=1.48.0"));
+ assert.ok(view.includes("./cwl-notification-core.mjs?v=1.48.0"));
+ assert.ok(sw.includes("cwl-notification-[a-z-]+\\.mjs"));
+ assert.ok(sync.includes("#cwlNotificationDialog[open]"));
+ assert.ok(html.includes("Gelesen-Markierungen gelten nur auf diesem Gerät"));
+});

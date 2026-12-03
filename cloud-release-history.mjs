@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.48.0",
+  "releaseType": "minor",
+  "date": "2026-12-03",
+  "title": "Benachrichtigungen und breite CWL-Ansicht",
+  "description": "Benachrichtigungen bündeln relevante Clanänderungen und Freigaben. Breite Bildschirme nutzen drei übersichtliche Bereiche; Mobilgeräte behalten ihre kompakte Ansicht."
+},
+  {
   "version": "v1.47.0",
   "releaseType": "minor",
   "date": "2026-12-03",

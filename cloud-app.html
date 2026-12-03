@@ -4604,6 +4604,24 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #planModeUnavailable{display:none}
 #view-plan[data-live-plan-view="settings"]:not(:has(>#planStrategicPilot:not([hidden])))>#planModeUnavailable{display:block;min-width:0;margin:0;padding:14px}
 #planModeUnavailable p{color:var(--muted);font-size:13px;line-height:1.5;margin:6px 0 0}
+/* Shared live-workspace rhythm: configuration and war days use the same
+   controls, headings and status surfaces. No additional nested cards. */
+#view-plan[data-live-plan-view] .live-plan-workspace-nav .btn,
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .btn{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{gap:10px!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-live-heading,
+#view-plan[data-live-plan-view="settings"] #planModeUnavailable h3{margin:0;font-size:18px;line-height:1.35}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-field label{font-size:12px;font-weight:700;color:var(--muted)}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot #strategicPilotCalculate{margin:0!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-result-pane:has(#strategicPilotResults:not(:empty)){margin-top:16px;padding-top:12px;border-top:1px solid var(--line);min-width:0}
+@media(min-width:700px){
+ #view-plan[data-live-plan-view]>#planOverview,
+ #view-plan[data-live-plan-view]>#strategicPublishedStatus{min-width:0;border-radius:12px;box-shadow:none}
+ #view-plan[data-live-plan-view="settings"]>#planModeUnavailable{border-radius:12px;box-shadow:none}
+ #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{box-shadow:none}
+}
+
 /* Use available content width, not screen width: expanded sidebar, zoom
    and laptop windows can leave substantially less room than the viewport. */
 .content:has(>#view-plan.active[data-live-plan-view]){container:live-cwl / inline-size}
@@ -4648,6 +4666,48 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-plan[data-live-plan-view="days"] .desktop-day-mode{flex-wrap:wrap}
  #view-plan[data-live-plan-view="days"] .cwl-live-overview{padding:8px;margin-top:8px}
 }
+/* Wide live workspace: a third context rail only when BOTH the window
+   shape and the actual available content width can support it. Normal
+   16:9 desktop, narrow windows and the mobile flow keep their existing layout. */
+@media(min-width:2000px) and (min-aspect-ratio:2/1){
+ main.content:has(>#view-plan.active[data-live-plan-view="days"]){max-width:2800px;padding-inline:clamp(20px,1.3vw,40px)}
+ @container live-cwl (min-width:1750px){
+  #view-plan[data-live-plan-view="days"].active{
+   width:100%;max-width:2640px;
+   grid-template-columns:minmax(250px,clamp(250px,13cqw,320px)) minmax(0,1fr) minmax(250px,clamp(250px,13cqw,320px));
+   grid-template-areas:"recovery recovery recovery" "nav nav nav" "overview days season" "status days switcher";
+   grid-template-rows:auto auto auto minmax(0,1fr);gap:12px 20px;align-content:start
+  }
+  #view-plan[data-live-plan-view="days"]>#planOverview,
+  #view-plan[data-live-plan-view="days"]>#strategicPublishedStatus,
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry,
+  #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{min-width:0;border-radius:12px;padding:12px!important;box-shadow:none}
+  /* Narrow context rails use one consistent action width and reading order;
+     leave the existing status colors and all normal/mobile layouts intact. */
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
+  #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{position:static}
+  #view-plan[data-live-plan-view="days"] #mobileDaySwitcher .desktop-day-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  #view-plan[data-live-plan-view="days"] #mobileDaySwitcher .desktop-day-mode .btn{min-height:44px;min-width:0;white-space:normal}
+  #view-plan[data-live-plan-view="days"] #mobileDayTabs .mobile-day-tab{min-width:0;min-height:44px}
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentActivity,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute{align-items:flex-start}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes{grid-template-columns:minmax(0,1fr)}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes dd{margin:0;color:var(--text)}
+  #view-plan[data-live-plan-view="days"] #planCwlSeasonOpen,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute>div,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute button,
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentRefresh{width:100%;min-width:0;min-height:44px;white-space:normal}
+  #view-plan[data-live-plan-view="days"] #planDays .day-card{max-width:none;padding:16px}
+  /* 15 and 30 roster cards have full rows, not a single orphan at the end.
+     Leave partial/exceptional rosters on the original automatic grid. */
+  #view-plan[data-live-plan-view="days"] #planDays .day-card>.lineup:has(>.player-chip:nth-child(15):last-child){grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  #view-plan[data-live-plan-view="days"] #planDays .day-card>.lineup:has(>.player-chip:nth-child(30):last-child){grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup>.player-chip{padding:10px 12px;min-height:70px;font-size:15px;line-height:1.35}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup .player-meta{font-size:12px}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup .cwl-plan-state{font-size:11px}
+ }
+}
 @media(max-width:699px){
  #view-plan .day-card[data-prep-view="plan"]>.lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px}
  #view-plan .day-card[data-prep-view="plan"]>.lineup>.player-chip{min-height:44px;padding:7px 8px;text-align:left}
@@ -4657,6 +4717,25 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-plan .day-card[data-prep-view="plan"]>.lineup{grid-template-columns:minmax(0,1fr)!important}
 }
 
+
+
+/* Scoped notifications: compact topbar entry, flat native modal on all sizes. */
+.cwl-notification-trigger[hidden],#cwlNotificationCount[hidden]{display:none!important}
+.cwl-notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);padding:0}
+#cwlNotificationCount{position:absolute;top:-5px;right:-5px;background:var(--primary);color:var(--bg);font-size:10px;font-weight:800;line-height:1.2;min-width:16px;padding:2px 3px;border-radius:20px}
+.cwl-notification-dialog{box-sizing:border-box;width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:16px;color:var(--text);background:var(--card)}
+.cwl-notification-dialog::backdrop{background:rgba(0,0,0,.55)}
+.cwl-notification-head,.cwl-notification-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cwl-notification-head h2{margin:0;font-size:20px}
+.cwl-notification-filters,.cwl-notification-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:12px}
+.cwl-notification-dialog .btn{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.cwl-notification-filters .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
+.cwl-notification-item{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.cwl-notification-item[data-unread=true]{border-left:3px solid var(--primary);padding-left:9px}
+.cwl-notification-item-head time{font-size:12px;color:var(--muted)}
+.cwl-notification-item ul{margin:8px 0;padding-left:18px}
+.cwl-notification-action-label{color:var(--amber);font-size:12px;font-weight:700;margin:5px 0}
+@media(max-width:520px){.cwl-notification-trigger{width:32px;height:34px;flex-basis:32px}.cwl-notification-dialog{padding:12px}.cwl-notification-head h2{font-size:18px}}
 
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
@@ -4696,7 +4775,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
       <div class="subtitle">CWL planen · Einsätze fair verteilen</div>
       <div class="profilebar"><span>Profil</span><select id="profileSelect"></select></div>
     </div>
-    <div class="top-actions"><div class="account-quick-wrap" id="accountQuickWrap">
+    <div class="top-actions"><button type="button" class="cwl-notification-trigger" id="cwlNotificationButton" hidden aria-label="Benachrichtigungen" aria-haspopup="dialog" aria-controls="cwlNotificationDialog" title="Benachrichtigungen"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="cwlNotificationCount" hidden aria-hidden="true"></span></button><div class="account-quick-wrap" id="accountQuickWrap">
  <button class="btn small account-quick-trigger" type="button" id="accountQuickButton"
   aria-expanded="false" aria-controls="accountQuickMenu" aria-label="Konto-Menü öffnen" title="Konto"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button>
  <div class="account-quick-menu" id="accountQuickMenu" hidden>
@@ -4707,6 +4786,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  </div><button class="cloud-toggle" id="cloudOpen" type="button" title="Clan und Konto öffnen" aria-label="Clan und Konto öffnen"><span class="cloud-toggle-icon" aria-hidden="true">☁️</span><span class="cloud-toggle-label">Clan</span></button><button class="btn small settings-gear" id="settingsOpen" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button><button class="btn small" id="helpBtn">? Hilfe</button><button class="sync-icon-button" type="button" id="syncInfoBtn" title="Automatische Aktualisierung erklären" aria-label="Information zur automatischen Aktualisierung">↻</button></div>
   </div>
 </div>
+<dialog id="cwlNotificationDialog" class="cwl-notification-dialog" aria-labelledby="cwlNotificationTitle">
+ <div class="cwl-notification-head"><h2 id="cwlNotificationTitle">Benachrichtigungen</h2><button class="btn small" type="button" id="cwlNotificationClose" autofocus>Schließen</button></div>
+ <div class="cwl-notification-filters" role="group" aria-label="Meldungen filtern"><button class="btn small" type="button" id="cwlNotificationAll" aria-pressed="true">Alle</button><button class="btn small" type="button" id="cwlNotificationAction" aria-pressed="false">Handlungsbedarf</button></div>
+ <p class="statusline" id="cwlNotificationNote"></p>
+ <div id="cwlNotificationList" class="cwl-notification-list"></div>
+ <div class="cwl-notification-footer"><button class="btn small" id="cwlNotificationMarkAll" type="button">Sichtbare als gelesen</button><button class="btn small" id="cwlNotificationAudit" type="button">Änderungslog öffnen</button></div>
+</dialog>
 <main class="content">
 <section id="view-plan" class="view active" data-day-workspace="v1">
   <div id="recoveryBanner" class="recovery-banner hidden"><b>⚠ Lokaler Speicher benötigt Aufmerksamkeit</b><p id="recoveryMessage"></p><div class="actions"><button class="btn primary hidden" id="recoveryExportBtn">JSON-Backup jetzt sichern</button><button class="btn hidden" id="recoveryRetryBtn">Speichern erneut versuchen</button><button class="btn primary hidden" id="recoveryAcceptBtn">Wiederhergestellten Stand übernehmen</button><button class="btn" id="recoveryImportBtn">Backup wiederherstellen</button><button class="btn danger" id="recoveryEmptyBtn">Leeres Profil starten</button></div></div>
@@ -5067,13 +5153,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.47.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.48.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.47.0</strong><span>CWL: Gemeinsame Änderungen automatisch abgleichen</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.48.0</strong><span>Benachrichtigungen und breite CWL-Ansicht</span></div>
       <ul>
-       <li><b>Gemeinsam bearbeiten:</b> Kompatible Mitgliederregeln werden während der CWL automatisch geprüft zusammengeführt.</li>
-       <li><b>Widerspruch:</b> Konkrete Konflikte nennen Spieler, Tag und abweichende Werte.</li>
-       <li><b>Sicher speichern:</b> Offene Entwürfe bleiben bei unsicheren Änderungen oder fehlender Bestätigung geschützt.</li>
+       <li><b>Benachrichtigungen:</b> Die Glocke zeigt relevante Änderungen und Freigaben des aktuellen Clans.</li>
+       <li><b>Ultrawide:</b> Übersicht, Kriegstag und Gruppenkontext stehen auf breiten Bildschirmen nebeneinander.</li>
+       <li><b>Übersichtlich bleiben:</b> Lesestatus wird auf diesem Gerät gespeichert; technische Abgleiche bleiben still.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5337,6 +5423,8 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   <div id="cloudHelpSection" hidden class="helpbox cloud-help">
    <h4>Gemeinsam planen</h4>
    <p>Nach der Anmeldung arbeitest du ausschließlich im ausgewählten Cloud-Clan. Änderungen werden gemeinsam gespeichert und nach Möglichkeit automatisch auf anderen Geräten übernommen. Der lokale Gastmodus bleibt getrennt.</p>
+   <p><b>Benachrichtigungen:</b> Die Glocke in der Kopfzeile zeigt relevante Änderungen anderer Clanmitglieder und bestätigte Freigabeereignisse. Unter „Handlungsbedarf“ findest du offene Freigabeaufgaben. Gelesen-Markierungen gelten nur auf diesem Gerät und für den jeweiligen Clan und Account. Der Änderungslog enthält weitere Aktivitäten; echte Speicherkonflikte werden weiterhin direkt angezeigt.</p>
+   <p><b>CWL auf breiten Bildschirmen:</b> Die Kriegstagsansicht nutzt bei genügend Platz drei Bereiche für Übersicht, Aufstellung und Gruppenkontext. Auf normalen Bildschirmen und Mobilgeräten passt sich die Anordnung automatisch an. Der Planungsmodus bleibt separat erreichbar.</p>
    <div class="cloud-help-grid">
     <div><b>Intelligenter CWL-Planer (Beta)</b><p>In allen mit Clash verbundenen Cloud-Clans findest du vor der CWL die Kaderempfehlungen unter Mitglieder, während der Liga die Strategie unter Plan. Wähle Leistung, Ausgewogen oder Förderung. Deine Mitgliedervorgaben (Dabei, Fix, Ausfälle und Einsatzziele) gelten weiterhin. Bei gesperrten Vorgaben kann der Vize Änderungen vorschlagen; erst der Clanführer gibt sie frei. Die aktivierte automatische Planung berechnet die gemeinsame Aufstellung serverseitig auch ohne geöffneten Browser. Neue gespeicherte Vorgaben können zeitnah, Kriegsdaten regelmäßig neu einfließen. Gestartete Kriege verwenden die bestätigte tatsächliche Aufstellung. Bei fehlenden oder widersprüchlichen Daten kann die strategische Berechnung ausstehen; der normale Plan bleibt verfügbar. Angriffsziele und Kaderempfehlungen sind unverbindliche Hinweise, keine automatischen Änderungen in Clash. Basislayout, Armeestrategie und individuelle Matchups bleiben eure Entscheidung. Die Bewertung ist noch nicht in einer echten Liga erprobt.</p></div>
     <div><b>Planer-Zugänge</b><p>Über das Wolkensymbol öffnest du „Clan & Konto“. Der Besitzer verwaltet alle Zugänge und Einladungen. Vizes dürfen eigene Links bearbeiten sowie Beobachter entfernen oder sperren. Die Rollen betreffen nur den Planer, nicht den Clash-Clan. Ohne verbundenen Clan gibt es noch keine Planer-Zugänge; der Clanname und Clan-Tag beim Hinzufügen sind nur Eingabebeispiele und keine Kontoempfehlungen.</p></div>
@@ -5765,15 +5853,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.47.0"></script>
-<script src="./clan-management-missed-core.js?v=1.47.0"></script>
-<script src="./clan-management-cw-core.js?v=1.47.0"></script>
-<script src="./clan-management-cw-view.js?v=1.47.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.47.0"></script>
-<script src="./cwl-planning-core.js?v=1.47.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.47.0"></script>
+<script src="./clan-management-core.js?v=1.48.0"></script>
+<script src="./clan-management-missed-core.js?v=1.48.0"></script>
+<script src="./clan-management-cw-core.js?v=1.48.0"></script>
+<script src="./clan-management-cw-view.js?v=1.48.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.48.0"></script>
+<script src="./cwl-planning-core.js?v=1.48.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.48.0"></script>
 <script>
-const APP_VERSION="v1.47.0";
+const APP_VERSION="v1.48.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8065,7 +8153,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.47.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.48.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8206,7 +8294,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.47.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.48.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8240,7 +8328,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.47.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.48.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8264,7 +8352,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.47.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.48.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8570,6 +8658,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.47.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.48.0"></script>
 </body>
 </html>

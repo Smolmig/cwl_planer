@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.48.0] - 2026-12-03
+
+- Benachrichtigungszentrale in der Kopfzeile mit relevanten Clanänderungen, Handlungsbedarf und gerätebezogenem Lesestatus. Technische Abgleiche erzeugen keine Meldung.
+- CWL-Kriegstage nutzen bei ausreichend breiten Ultrawide-Fenstern drei Arbeitsbereiche; die normalen Desktop- und Mobilansichten bleiben kompakt.
+- Einheitlichere Kontextkarten, Bedienelemente und Planungsansicht; kein automatisches App-Update bei geöffneten Benachrichtigungen.
+- Gemeinsame Browserprüfung mit sicherer paralleler Bearbeitung; keine Änderung an Solver, Datenbankschema oder Serverfunktionen.
+
 ## [1.47.0] - 2026-12-03
 
 - Kompatible parallele Mitgliederregeländerungen während aktiver CWL werden automatisch und serverseitig geprüft zusammengeführt.
