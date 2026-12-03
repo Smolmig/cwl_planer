@@ -161,6 +161,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
   button.textContent=c.phase==="daily"&&c.automatic?"Berechnungsdetails prüfen":"Vorschau berechnen";
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
+  if(c.ready&&status.textContent==="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.")status.textContent="";
   if(c.stale){autoStatus.dataset.active="false";autoStatus.textContent="CWL-Daten oder Zugriff werden erneut geprüft. Die Einstellungen bleiben sichtbar; Änderungen sind vorübergehend gesperrt.";}
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
   syncRosterStep();

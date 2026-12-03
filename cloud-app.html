@@ -4518,13 +4518,16 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 .strategic-live-heading{display:none}
 #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry:not([hidden]){margin:4px 0 10px}
 #view-plan #planStrategicPilot[hidden]{display:none!important}
+#planModeUnavailable{display:none}
+#view-plan[data-live-plan-view="settings"]:not(:has(>#planStrategicPilot:not([hidden])))>#planModeUnavailable{display:block;min-width:0;margin:0;padding:14px}
+#planModeUnavailable p{color:var(--muted);font-size:13px;line-height:1.5;margin:6px 0 0}
 @media(min-width:1000px){
  #view-plan[data-live-plan-view] .live-plan-workspace-nav{max-width:460px;width:100%;margin-bottom:0}
  #view-plan[data-live-plan-view] #planOverview .view-lead-heading h3{font-size:clamp(23px,2vw,30px)}
  #view-plan[data-live-plan-view="settings"].active{max-width:1360px;margin-inline:auto;display:grid;grid-template-columns:minmax(260px,340px) minmax(0,1fr);grid-template-areas:"recovery recovery" "nav nav" "overview strategy" "status strategy";grid-template-rows:auto auto auto minmax(0,1fr);gap:10px 20px;align-items:start}
  #view-plan[data-live-plan-view="settings"]>#planOverview{grid-area:overview;margin:0!important;padding:14px!important}
  #view-plan[data-live-plan-view="settings"]>#planOverview>.kpis{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
- #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{grid-area:strategy;margin:0!important}
+ #view-plan[data-live-plan-view="settings"]>:is(#planStrategicPilot,#planModeUnavailable){grid-area:strategy;margin:0!important}
  #view-plan[data-live-plan-view="settings"]>#strategicPublishedStatus{grid-area:status;margin:0!important}
  #view-plan[data-live-plan-view="settings"]>#livePlanWorkspaceNav{grid-area:nav}
  #view-plan[data-live-plan-view="settings"]>#recoveryBanner{grid-area:recovery}
@@ -4614,6 +4617,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="plan-actions"><button class="btn small" id="copyFullPlanBtn">Gesamtplan kopieren</button><button class="btn" id="manageCwlBtn">↻ Planung zurücksetzen</button><button class="btn hidden" id="nextDayBtn"></button></div>
   </div>
   <p id="strategicPublishedStatus" class="statusline" role="status" hidden></p>
+  <section id="planModeUnavailable" class="card" role="status"><h3>Planungsmodus</h3><p>Die Einstellungen stehen momentan nicht zur Verfügung. Prüfe deinen Zugriff oder warte auf bestätigte CWL-Daten. Der gespeicherte Plan bleibt unverändert.</p></section>
   <div id="planCwlSeasonEntry" class="plan-cwl-season-shortcut" hidden>
     <div class="plan-season-shortcut-copy"><span class="plan-season-shortcut-kicker">CWL AKTUELL</span>
       <strong>Gruppenstand &amp; Runden</strong><small id="planCwlSeasonHint">Aktuelle Liga im Überblick</small>

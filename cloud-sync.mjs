@@ -196,6 +196,7 @@ function renderMembersReview(){
  const ownSuggestions=editor&&planSuggestions.some(x=>x.author_id===user?.id&&x.cycle_id===planReview?.cycle_id);
  const canReview=owner||ownSuggestions;
  const open=$("membersReviewOpenPlan");open.hidden=!canReview;
+ if(!canReview&&$("membersReviewManageHost"))$("membersReviewManageHost").hidden=true;
  const expanded=!!$("membersReviewManageHost")&&!$("membersReviewManageHost").hidden;
  open.setAttribute("aria-expanded",String(canReview&&expanded));
  if(canReview)open.textContent=expanded?"Freigabe schließen":owner?

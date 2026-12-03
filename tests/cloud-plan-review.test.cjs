@@ -59,3 +59,12 @@ test("Owner proposal diff uses text descriptions for member edits",()=>{
  assert.ok(result.some(x=>x.includes("Fix: false → true")));
  assert.ok(result.some(x=>x.includes("Einsatzziel: 3 → 4")));
 });
+
+test("approval controls have exactly one permanent home in Members",()=>{
+ const {JSDOM}=require("jsdom");
+ const doc=new JSDOM(html).window.document;
+ assert.equal(doc.querySelectorAll("#planReviewPanel").length,1);
+ assert.ok(doc.querySelector("#view-members #membersReviewManageHost #planReviewPanel"));
+ assert.equal(doc.querySelector("#view-plan #planReviewPanel"),null);
+ assert.doesNotMatch(sync,/anchor\.before\(panel\)|host\.append\(panel\)/);
+});
