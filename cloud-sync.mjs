@@ -214,8 +214,12 @@ function renderPlanReview(){
  const disclosure=$("planReviewDisclosure");
  const context=clanId+"|"+(planReview?.cycle_id||"")+"|"+role;
  if(disclosure&&panel.dataset.reviewContext!==context){
-   disclosure.open=false;panel.dataset.reviewContext=context;
+   disclosure.open=false;delete disclosure.dataset.liveFlat;panel.dataset.reviewContext=context;
    delete $("planReviewSuggestions").dataset.reviewSignature;
+ }
+ if(disclosure){const flat=!inMembers&&panel.closest("#view-plan")?.dataset.livePlanScope;
+  if(flat){if(disclosure.dataset.liveFlat===undefined)disclosure.dataset.liveFlat=String(disclosure.open);disclosure.open=true}
+  else if(disclosure.dataset.liveFlat!==undefined){disclosure.open=disclosure.dataset.liveFlat==="true";delete disclosure.dataset.liveFlat}
  }
  const pending=planSuggestions.filter(s=>s.status==="pending"&&planReview?.season===currentSeason());
  panel.classList.toggle("has-pending",owner&&pending.length>0);
