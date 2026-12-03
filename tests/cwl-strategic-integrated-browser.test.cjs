@@ -392,6 +392,13 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
    document.getElementById("strategicPublishedText").textContent="Intelligente Aufstellung aktiv · Leistung";
    document.getElementById("strategicAssignmentActivityText").textContent="Serverstand geprüft: 21:07";
    document.getElementById("planCwlSeasonHint").textContent="Dezember 2026 · 8 Clans · 4 von 28 Paarungen";
+   const tabs=document.getElementById("mobileDayTabs");
+   tabs.replaceChildren(...Array.from({length:7},(_,i)=>{
+    const tab=document.createElement("button");tab.type="button";tab.className="mobile-day-tab"+(i===0?" active":"");
+    const no=document.createElement("span");no.className="day-no";no.textContent="Tag "+(i+1);
+    const state=document.createElement("span");state.className="day-state";state.textContent=i===0?"Vorbereitung":"Geplant";
+    tab.append(no,state);return tab;
+   }));
    // Use actual shell and card classes; no connection or production data.
    const days=document.getElementById("planDays");days.replaceChildren();
    const day=document.createElement("article");day.className="card day-card";day.dataset.attackWorkspace="plan";
@@ -404,7 +411,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
    }))};window.__wideRoster(15);
   });
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
-  for(const [width,height,wide] of [[390,844,false],[1366,768,false],[1920,1080,false],[2560,1440,false],[2560,1080,true],[3440,1440,true],[3440,1800,false],[2100,900,true]]){
+  for(const [width,height,wide] of [[390,844,false],[1366,768,false],[1920,1080,false],[2560,1440,false],[2560,1080,true],[3440,1440,true],[3440,1800,false],[1999,900,false],[2000,900,true],[2100,900,true]]){
    await page.setViewportSize({width,height});
    for(const theme of ["arena","dark","light"]){
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
@@ -417,6 +424,16 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
      assert.match(result.areas,/"overview days season"/);
      assert.ok(result.statusRight<=result.dayLeft&&result.dayRight<=result.seasonLeft&&result.dayRight<=result.switcherLeft,JSON.stringify(result));
      assert.equal(result.cols,5);assert.ok(result.width>1600);
+     const controls=await page.evaluate(()=>{
+      const r=n=>n.getBoundingClientRect();
+      const bounds=(host,selector)=>{const parent=document.getElementById(host),p=r(parent),cs=getComputedStyle(parent);return Array.from(parent.querySelectorAll(selector)).filter(n=>r(n).width>0&&r(n).height>0).map(n=>{const b=r(n);return {id:n.id||n.textContent,height:b.height,width:b.width,inside:b.left>=p.left-1&&b.right<=p.right+1,full:Math.abs(b.width-(parent.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)))<=2}})};
+      return {season:bounds("planCwlSeasonEntry","button"),status:bounds("strategicPublishedStatus","button"),day:bounds("mobileDaySwitcher","button"),times:getComputedStyle(document.getElementById("strategicCalculationTimes")).gridTemplateColumns.split(" ").length};
+     });
+     assert.equal(controls.season.length,1);assert.equal(controls.status.length,2);
+     assert.equal(controls.day.length,9);
+     for(const c of [...controls.season,...controls.status,...controls.day])assert.ok(c.inside&&c.height>=43.5,JSON.stringify({width,height,theme,c}));
+     for(const c of [...controls.season,...controls.status])assert.ok(c.full,JSON.stringify({width,height,theme,c}));
+     assert.equal(controls.times,1);
      await page.evaluate(()=>window.__wideRoster(30));
      assert.equal(await page.locator("#planDays .lineup").evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(" ").length),6);
      await page.evaluate(()=>window.__wideRoster(15));
