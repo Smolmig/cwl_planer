@@ -3759,6 +3759,17 @@ html.cloud-startup-pending .cloud-startup-splash{
  animation:cwl-preview-sweep 1.65s ease-in-out infinite alternate
 }
 @keyframes cwl-preview-sweep{to{background-position:100% 0,0 0}}
+/* The same quiet activity rail for locally scoped reads and writes. */
+[data-cwl-loading="true"]:not([hidden])::after,
+#statsFeedback[data-state="loading"]::after{
+ content:"";display:block;width:min(180px,100%);height:3px;margin-top:7px;border-radius:999px;
+ background:linear-gradient(90deg,transparent,var(--primary),transparent) 0 0/45% 100% no-repeat,var(--line);
+ animation:cwl-preview-sweep 1.65s ease-in-out infinite alternate
+}
+@media(prefers-reduced-motion:reduce){
+ [data-cwl-loading="true"]::after,#statsFeedback[data-state="loading"]::after{animation:none}
+}
+button[data-cwl-loading="true"]::after{margin-top:3px;width:100%}
 @media(prefers-reduced-motion:reduce){
  .strategic-pilot[aria-busy="true"] #strategicPilotStatus::after,
  .strategic-pilot[aria-busy="true"] .strategic-config-feedback::after{animation:none}
@@ -7720,6 +7731,7 @@ function clearClanManagement(){
  document.getElementById("clanManagementList").replaceChildren();
  document.getElementById("clanManagementSummary").hidden=true;
  document.getElementById("clanManagementStatus").textContent="Noch keine Clanliste geprüft.";
+ document.getElementById("clanManagementStatus").removeAttribute("data-cwl-loading");
  document.getElementById("clanManagementRefresh").disabled=false;
  clanRulesLoaded=false;clanRulesRevision=null;clanRulesDirty=false;
  clanManagementLastPreview=null;clanManagementReviewsReadable=false;
@@ -7756,7 +7768,7 @@ window.CWLClanManagementView={
   const request=++clanManagementRequest,clan=cloud.getActiveClanId();
   const status=document.getElementById("clanManagementStatus");
   const refresh=document.getElementById("clanManagementRefresh");
-  refresh.disabled=true;status.textContent="Clash-Mitglieder werden geladen …";
+  refresh.disabled=true;status.textContent="Clash-Mitglieder und Nachweise werden geladen …";status.dataset.cwlLoading="true";
   try{
    const result=await cloud.fetchManagementRoster();
    if(request!==clanManagementRequest||clan!==cloud.getActiveClanId()||
@@ -7802,7 +7814,7 @@ window.CWLClanManagementView={
    window.CWLNormalCwUI?.clear();
    status.textContent=err?.message||"Clanliste nicht erreichbar – bitte später erneut prüfen.";
   }finally{
-   if(request===clanManagementRequest)refresh.disabled=false;
+   if(request===clanManagementRequest){refresh.disabled=false;delete status.dataset.cwlLoading;}
   }
  },
  async saveReview(person,item,disposition,group){
