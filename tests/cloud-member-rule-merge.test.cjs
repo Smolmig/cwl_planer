@@ -66,3 +66,25 @@ test("malformed locks, live rounds and normalized duplicate tags fail closed",as
   const x=setup();modify(x.remote);assert.equal(mergeMemberRules(x).ok,false);
  }
 });
+
+test("raw server fields survive normalized local defaults; only explicit rule deltas are applied",async()=>{
+ const {prepareMemberRuleMerge}=await load(),rawBase=profile(),base=copy(rawBase),remote=copy(rawBase);
+ // A harmless normalization difference is not a user edit.
+ base.members[0].note="";delete rawBase.members[0].note;delete remote.members[0].note;
+ rawBase.customLegacy={x:1};remote.customLegacy={x:1};
+ const local=copy(base);local.members[0].targetDays=5;remote.members[1].fixed=true;
+ const result=prepareMemberRuleMerge({rawBase,base,local,remote});
+ assert.equal(result.ok,true);assert.equal(result.merged.members[0].targetDays,5);
+ assert.equal(result.merged.members[1].fixed,true);
+ assert.equal(Object.hasOwn(result.merged.members[0],"note"),false);
+ assert.deepEqual(result.merged.customLegacy,{x:1});
+ remote.customLegacy.x=2;
+ assert.equal(prepareMemberRuleMerge({rawBase,base,local,remote}).ok,false);
+});
+test("normalized rule baseline mismatch or local non-rule changes cannot be retried",async()=>{
+ const {prepareMemberRuleMerge}=await load(),rawBase=profile(),base=copy(rawBase),remote=copy(rawBase);
+ base.members[0].statuses[0]="out";let local=copy(base);local.members[1].fixed=true;
+ assert.equal(prepareMemberRuleMerge({rawBase,base,local,remote}).reason,"baseline_rule_mismatch");
+ base.members[0].statuses[0]="auto";local=copy(base);local.members[1].name="Other";
+ assert.equal(prepareMemberRuleMerge({rawBase,base,local,remote}).ok,false);
+});
