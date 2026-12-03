@@ -31,3 +31,31 @@ test("legacy witness cannot use attack rows from after the calculation cutoff",a
  const visible=selectVerifiedStrategicHistory({...x,attacks:later,asOf:now+1});
  assert.equal(visible.wars.length,1);assert.equal(visible.attacks.length,15);
 });
+
+test("roster-only completed archive corroborates all API attacks using exact identity and official totals",async()=>{
+ const {selectVerifiedStrategicHistory}=await load(),x=fixture();
+ const side=x.groups[0].group_json.rounds[0].matches[0].clan;
+ Object.assign(side,{stars:44,destructionPercentage:99.67});
+ for(const m of x.lineups[0].lineup_json.members)m.attacks=[];
+ x.attacks=x.attacks.map((a,i)=>({...a,attack_order:2*i+1,stars:i===0?2:3,destruction:i===0?95:100}));
+ const before=JSON.stringify(x),r=selectVerifiedStrategicHistory(x);
+ assert.equal(r.wars.length,1);assert.equal(r.attacks.length,15);assert.equal(JSON.stringify(x),before);
+ for(const mutate of [
+  y=>{y.groups[0].group_json.rounds[0].matches[0].clan.stars=43},
+  y=>{y.groups[0].group_json.rounds[0].matches[0].clan.destructionPercentage=99.68},
+  y=>{y.attacks[0].attacker_th=19},
+  y=>{y.attacks[0].attack_order=y.attacks[1].attack_order},
+  y=>{y.attacks[0].attacker_tag=y.attacks[1].attacker_tag},
+  y=>{y.attacks.pop()},
+  y=>{y.lineups[0].lineup_json.members[0].attacks=[{stars:2,destructionPercentage:95}]},
+  y=>{y.wars[0].source_clash_tag=opp},
+  y=>{y.wars[0].source="import"},
+  y=>{y.attacks[0].created_at=new Date(now+1).toISOString()},
+  y=>{y.lineups[0].lineup_json.members[0].townHallLevel=19},
+  y=>{y.groups[0].group_json.rounds[0].matches[0].opponent.tag="#PYLG"},
+  y=>{delete y.groups[0].group_json.rounds[0].matches[0].clan.destructionPercentage}
+ ]){
+  const y=JSON.parse(before);mutate(y);
+  assert.equal(selectVerifiedStrategicHistory(y).wars.length,0);
+ }
+});
