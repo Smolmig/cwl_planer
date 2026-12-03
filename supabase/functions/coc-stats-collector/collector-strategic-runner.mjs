@@ -30,17 +30,21 @@ async function readAll(rest,settings,table,query,max){
  }
  throw Error("history_limit"); // never silently truncate
 }
-export async function calculateAutomatic({rest,settings,context,scan,deadline}){
- if(Date.now()>deadline-35000||!scan.strategicGroup||!(scan.strategicResults instanceof Map))return {ok:false,reason:"budget_or_group"};
- const {clanId,clanTag}=context,scope="clan_id=eq."+encodeURIComponent(clanId);
- if(!Number.isFinite(scan.strategicObservedAt))return {ok:false,reason:"history_cutoff"};
- const asOf=scan.strategicObservedAt,activeSeason=context.review?.season??new Date(asOf).toISOString().slice(0,7);
+// Shared bounded, independently scoped read path. Shadow callers may use
+// it only after confirming the owner's source-clan memberships.
+export async function readStrategicArchives({rest,settings,clanId,clanTag}){
+ const scope="clan_id=eq."+encodeURIComponent(clanId);
  const groups=await readAll(rest,settings,"cwl_group_archives",scope+"&clan_tag=eq."+encodeURIComponent(clanTag)+"&select=clan_id,season,clan_tag,group_json,updated_at&order=season.desc",500);
- const initialScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason});
+ if(groups.some(g=>g.clan_id!==clanId||g.clan_tag!==clanTag))throw Error("history_scope");
+ return groups;
+}
+export async function readVerifiedAutomaticHistory({rest,settings,clanId,clanTag,groups,asOf,activeSeason,completedSeason,deadline}){
+ if(Date.now()>deadline-20000)return {ok:false,reason:"budget"};
+ const scope="clan_id=eq."+encodeURIComponent(clanId);
  const cutoff=encodeURIComponent(new Date(asOf-30*86400000).toISOString());
  // The eventual adapter allows only exact war keys. Include a small
  // month-boundary buffer for timestamps and import reconciliation.
- const cwlCutoff=encodeURIComponent(new Date(Date.parse((initialScope.completedSeason||activeSeason)+"-01T00:00:00Z")-3*86400000).toISOString());
+ const cwlCutoff=encodeURIComponent(new Date(Date.parse((completedSeason||activeSeason)+"-01T00:00:00Z")-3*86400000).toISOString());
  // Only this one app tenant. Legacy null-origin CWL rows require an
  // exact finished group/own-lineup witness; wrong non-null origin stays out.
  const allWars=await readAll(rest,settings,"cwl_stat_wars",scope+"&select=clan_id,war_key,war_type,started_at,source,source_clash_tag,updated_at,finalized,missed_log_complete,team_size,opponent_tag,roster_tags&finalized=eq.true&or=(and(war_type.eq.normal,started_at.gte."+cutoff+"),and(war_type.eq.cwl,started_at.gte."+cwlCutoff+"))&order=war_key.asc",500);
@@ -59,13 +63,24 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
   ]);attacks.push(...a);missedEvents.push(...m);
  }
  const legacy=wars.some(w=>w.source_clash_tag==null&&w.source==="api");
- const seasons=[...new Set([initialScope.completedSeason,activeSeason])].filter(Boolean);
+ const seasons=[...new Set([completedSeason,activeSeason])].filter(Boolean);
  let lineups=[];
  if(legacy&&seasons.length&&Date.now()<deadline-20000){
   const filter=scope+"&season=in.("+seasons.join(",")+")";
   lineups=await readAll(rest,settings,"cwl_own_lineup_archives",filter+"&select=clan_id,season,day,war_tag,state,team_size,lineup_json,updated_at&order=season.asc,day.asc",500);
  }
- const historyRows=selectVerifiedStrategicHistory({clanId,clanTag,wars,attacks,missedEvents,groups,lineups,asOf});
+ return {ok:true,historyRows:selectVerifiedStrategicHistory({clanId,clanTag,wars,attacks,missedEvents,groups,lineups,asOf})};
+}
+export async function calculateAutomatic({rest,settings,context,scan,deadline}){
+ if(Date.now()>deadline-35000||!scan.strategicGroup||!(scan.strategicResults instanceof Map))return {ok:false,reason:"budget_or_group"};
+ const {clanId,clanTag}=context;
+ if(!Number.isFinite(scan.strategicObservedAt))return {ok:false,reason:"history_cutoff"};
+ const asOf=scan.strategicObservedAt,activeSeason=context.review?.season??new Date(asOf).toISOString().slice(0,7);
+ const groups=await readStrategicArchives({rest,settings,clanId,clanTag});
+ const initialScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason});
+ const read=await readVerifiedAutomaticHistory({rest,settings,clanId,clanTag,groups,asOf,activeSeason,completedSeason:initialScope.completedSeason,deadline});
+ if(!read.ok)return read;
+ const {historyRows}=read;
  const now=Date.now();
  const projection=projectStrategicGroup({group:scan.strategicGroup,results:scan.strategicResults,clanTag,season:context.review.season,observedAt:scan.strategicObservedAt,readStartedAt:scan.strategicStartedAt});
  const cwlScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason,liveRounds:(projection.group?.wars||[]).filter(w=>Array.isArray(w.ownRoster))});
@@ -73,7 +88,7 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
 }
 
 export async function publishAutomatic({rest,settings,context,result,deadline}){
- if(!result.ok||!result.changed||Date.now()>=result.validUntil||Date.now()>deadline-12000)return false;
+ if(result.shadowOnly===true||!result.ok||!result.changed||!Number.isFinite(result.validUntil)||Date.now()>=result.validUntil||Date.now()>deadline-12000)return false;
  const data=await rest(settings,"rpc/cwl_publish_strategic_assignment",{method:"POST",rows:{
   p_clan:context.clanId,p_owner:context.ownerId,p_tag:context.clanTag,p_cycle:result.expectedCycle,
   p_revision:result.expectedRevision,p_valid_until:new Date(result.validUntil).toISOString(),p_snapshot:result.next

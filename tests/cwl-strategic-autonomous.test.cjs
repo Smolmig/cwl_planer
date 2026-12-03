@@ -66,3 +66,23 @@ test("same assignment remains a no-op after JSONB-style nested key reordering",a
  x.projection.group.upcoming.push({...x.projection.group.upcoming[0],day:2,warTag:tag(101)});
  const changed=buildAutomaticStrategicCandidate(x);assert.ok(changed.ok,changed.reason);assert.equal(changed.changed,true);
 });
+
+test("read-only linked comparison feeds verified additional evidence to the same solver, but is never publishable",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod;
+ const {publishAutomatic}=await import("../supabase/functions/coc-stats-collector/collector-strategic-runner.mjs");
+ const x=fixture(),other="33333333-3333-4333-8333-333333333333",otherTag=tag(3);
+ const warKey=otherTag+"|cwl:"+tag(120),stamp="2026-11-06T00:00:00Z";
+ const history={wars:[{clan_id:other,formClanTag:otherTag,war_key:warKey,war_type:"cwl",source:"api",finalized:true,started_at:stamp,updated_at:stamp,missed_log_complete:true}],
+  attacks:[{clan_id:other,war_key:warKey,attacker_tag:x.saved.profile_json.members[17].playerTag,defender_tag:tag(130),attack_order:1,attacker_th:18,defender_th:18,stars:3,destruction:100,created_at:stamp}],missedEvents:[]};
+ const shadowHistory={history,authorizedClanIds:[clanId,other],cwlScope:{completedSeason:"2026-11",activeSeason:season,completedWarKeys:[warKey],activeWarKeys:[]}};
+ const result=buildAutomaticStrategicCandidate({...x,shadowHistory});
+ assert.equal(result.ok,true,result.reason);assert.equal(result.shadowOnly,true);assert.equal(result.factCount,1);assert.equal(result.obligationCount,1);
+ assert.ok(result.comparisonPlan.every(d=>d.lineup.length===15&&d.lineup.includes("p0")));
+ assert.ok(!result.comparisonPlan[2].lineup.includes("p1"));assert.equal(result.comparisonPlan.filter(d=>d.lineup.includes("p2")).length,3);
+ assert.equal(result.next,undefined);assert.equal(result.expectedRevision,undefined);
+ const denied=buildAutomaticStrategicCandidate({...x,shadowHistory:{...shadowHistory,authorizedClanIds:[clanId]}});
+ assert.equal(denied.reason,"history_scope");
+ let called=false;
+ assert.equal(await publishAutomatic({rest:async()=>{called=true;return true},settings:{},context:x,result:{...result,changed:true,validUntil:Date.now()+60000},deadline:Date.now()+60000}),false);
+ assert.equal(called,false);
+});
