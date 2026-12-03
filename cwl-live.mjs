@@ -92,7 +92,7 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   const note=doc.createElement("p");note.className="cwl-attack-workspace-note";note.setAttribute("role","status");
   const empty=doc.createElement("p");empty.className="cwl-attack-workspace-empty cwl-live-attack-empty";empty.hidden=true;
   const buttons=new Map();
-  const labels=prep?[["plan","Wechsel"],["desired","Soll-Team"],["own","In Clash"],["enemy","Gegner"]]:ended?[["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]:[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]];
+  const labels=prep?[["plan","Aufstellung"],["own","In Clash"],["enemy","Gegner"]]:ended?[["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]:[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]];
   nav.dataset.phase=phase;
   const review=section.querySelector(".cwl-prep-review");
   for(const [key,label] of labels){
@@ -105,25 +105,20 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   own.open=true;enemy.open=true;
   function select(key){
     if(!buttons.has(key))key=defaultView;
-    const showPlan=key==="plan"||key==="desired";
+    const showPlan=key==="plan";
     dayCard.dataset.attackWorkspace=showPlan?"plan":key;
     if(prep)dayCard.dataset.prepView=key;else delete dayCard.dataset.prepView;
     for(const [id,b] of buttons)b.setAttribute("aria-pressed",String(key===id));
     grid.hidden=showPlan;own.hidden=key==="enemy";enemy.hidden=key!=="enemy";
-    if(prep&&review)review.hidden=key!=="plan";
-    if(prep){
-      const changes=!!review?.querySelector(".cwl-prep-swap-lines");
-      for(const chip of dayCard.querySelectorAll(".lineup .player-chip")){
-        const exit=chip.classList.contains("cwl-plan-actual-exit"),present=chip.classList.contains("cwl-plan-chip-present");
-        chip.classList.toggle("cwl-plan-candidate-hidden",key==="desired"?exit:key==="plan"&&changes?present:false);
-      }
-    }
+    // The verified swap summary remains visible regardless of the team tab.
+    if(prep&&review)review.hidden=false;
+    if(prep)for(const chip of dayCard.querySelectorAll(".lineup .player-chip"))
+      chip.classList.toggle("cwl-plan-candidate-hidden",chip.classList.contains("cwl-plan-chip-enter"));
     for(const row of ownRows)row.hidden=key==="open"&&!row.classList.contains("pending");
     empty.hidden=key!=="open"||pendingRows.length!==0;
     empty.textContent=complete&&fresh?"Alle erfassten Spieler haben angegriffen.":complete?"Im gespeicherten Stand sind keine offenen Angriffe verzeichnet.":"Keine vollständigen Angaben zu offenen Angriffen verfügbar.";
     const source=fresh?"Stand aus Clash.":"Gespeicherter Stand – bitte vor Entscheidungen aktualisieren.";
-    note.textContent=prep?(key==="plan"?(fresh?"Nur nötige Wechsel. Im Spiel durchführen.":"Gespeicherter Stand – vor Wechseln bitte aktualisieren."):(fresh?"Vorläufige Aufstellung in Clash.":"Gespeicherte vorläufige Aufstellung.")):ended?(key==="plan"?"Geplante bzw. fixierte Aufstellung dieses Tages.":(fresh?"Krieg beendet · Ergebnisse aus Clash.":"Krieg beendet laut gespeichertem Stand.")):key==="open"?(complete?(fresh?"Noch offene Angriffe. ":"Zuletzt offene Angriffe. "):"Aufstellung unvollständig – Anzahl offener Angriffe nicht sicher. ")+source:key==="plan"?"Aufstellung und vorhandene Planaktionen. Keine Änderung der Clash-Aufstellung durch diese Ansicht.":source;
-    if(prep&&key==="desired")note.textContent="Geplante Aufstellung · noch nicht zwingend in Clash.";
+    note.textContent=prep?(key==="plan"?(fresh?"Clash-Abgleich: Rot markierte Spieler ersetzen · Ersatz durch Antippen anzeigen.":"Gespeicherter Stand – vor Wechseln bitte aktualisieren."):(fresh?"Vorläufige Aufstellung in Clash.":"Gespeicherte vorläufige Aufstellung.")):ended?(key==="plan"?"Geplante bzw. fixierte Aufstellung dieses Tages.":(fresh?"Krieg beendet · Ergebnisse aus Clash.":"Krieg beendet laut gespeichertem Stand.")):key==="open"?(complete?(fresh?"Noch offene Angriffe. ":"Zuletzt offene Angriffe. "):"Aufstellung unvollständig – Anzahl offener Angriffe nicht sicher. ")+source:key==="plan"?"Aufstellung und vorhandene Planaktionen. Keine Änderung der Clash-Aufstellung durch diese Ansicht.":source;
     if(prep&&key==="plan"&&!review?.querySelector(".cwl-prep-swap-lines"))note.textContent=fresh?"Aufstellung und Clash-Abgleich.":"Gespeicherter Stand – bitte aktualisieren.";
     onChange(key);
   }
@@ -131,6 +126,15 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   return {select};
 }
 
+// Native disclosures remain intact outside the live plan; inside the dedicated
+// settings area they are direct sections, with no second click required.
+function syncLivePlanningDisclosures(view,active){
+ for(const details of [view.querySelector(":scope > #planStrategicPilot"),view.querySelector(":scope > #planReviewPanel > #planReviewDisclosure")]){
+  if(!details)continue;
+  if(active){if(details.dataset.liveFlat===undefined)details.dataset.liveFlat=String(details.open);details.open=true}
+  else if(details.dataset.liveFlat!==undefined){details.open=details.dataset.liveFlat==="true";delete details.dataset.liveFlat}
+ }
+}
 // Keep current-war tasks separate from configuration without changing any
 // persisted planning input, role guard, or existing action handler.
 export function syncLivePlanWorkspace(view,active,scope=""){
@@ -139,6 +143,7 @@ export function syncLivePlanWorkspace(view,active,scope=""){
  if(!active){
   delete view.dataset.livePlanView;delete view.dataset.livePlanScope;
   if(nav)nav.hidden=true;
+  syncLivePlanningDisclosures(view,false);
   return;
  }
  const doc=view.ownerDocument;
@@ -151,6 +156,7 @@ export function syncLivePlanWorkspace(view,active,scope=""){
    button.addEventListener("click",()=>{
     if(!view.dataset.livePlanScope)return;
     view.dataset.livePlanView=key;
+    syncLivePlanningDisclosures(view,true);
     for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.livePlanView===key));
    });
    nav.append(button);
@@ -159,6 +165,7 @@ export function syncLivePlanWorkspace(view,active,scope=""){
  }
  if(view.dataset.livePlanScope!==scope){view.dataset.livePlanScope=scope;view.dataset.livePlanView="days"}
  nav.hidden=false;
+ syncLivePlanningDisclosures(view,true);
  for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.livePlanView===view.dataset.livePlanView));
 }
 

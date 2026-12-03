@@ -47,7 +47,7 @@ function setFirstDay(){}
 function setOutFromDay(){}
 function moveMember(){}
 function deleteMember(){}
-`+html.slice(html.indexOf("function syncMemberSortOptions("),html.indexOf("function memberMetric(){"))+`\n`+html.slice(start,end)+`
+`+html.slice(html.indexOf("function syncMemberSortOptions("),html.indexOf("function memberMetric(){"))+`\n`+html.slice(html.indexOf("function manualStrengthAllowed(){"),html.indexOf("function memberSelectedForm("))+`\n`+html.slice(start,end)+`
 window.__setMembers=(count,duplicates=false)=>{
  state.members=Array.from({length:count},(_,i)=>({
   id:"id"+i,name:duplicates&&i<2?"Duplikat":"Spieler "+i,
@@ -338,6 +338,25 @@ test("linked-clan identical names with unique valid tags are distinguished witho
     return {local,resolved,tags,missing,conflict,recovered};
    });
    assert.deepEqual(result,{local:2,resolved:0,tags:["#2PYQ","#2PYV"],missing:["id1"],conflict:2,recovered:0});
+  }finally{await page.close()}
+ }finally{await browser.close()}
+});
+
+test("API member without recent comparable hits has no manual strength picker; offline retains it",{timeout:90000},async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await browser.newPage({viewport:{width:390,height:844}});
+  try{
+   await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:code});
+   await page.evaluate(()=>{window.CWLCloud={active:true,hasApiClan:()=>true};window.CWLCloudStats={getMemberFormV2:()=>({cw:{attacks:0,tier:4},cwl:{attacks:0,tier:4},combined:{attacks:0,tier:4}})};window.__setMembers(1)});
+   assert.equal(await page.locator("#memberList .member-strength-picker,#memberList .member-strength").count(),0);
+   assert.match(await page.locator("#memberList .member-stat-automatic").textContent(),/Zu wenig Vergleichsdaten/);
+   await page.evaluate(()=>{window.CWLCloudStats.getMemberFormV2=()=>({cw:{attacks:2,tier:2,previousRh:true}});window.__setMembers(1)});
+   assert.match(await page.locator("#memberList .member-stat-automatic").textContent(),/3★-Werte aus Statistik/);
+   await page.evaluate(()=>{window.CWLCloud={active:false};window.__setMembers(1)});
+   assert.equal(await page.locator("#memberList .member-strength-picker").count(),1);
+   assert.equal(await page.evaluate(()=>window.__getRenderAllCalls()),0);
   }finally{await page.close()}
  }finally{await browser.close()}
 });

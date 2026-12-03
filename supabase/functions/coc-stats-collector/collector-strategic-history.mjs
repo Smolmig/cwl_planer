@@ -29,8 +29,24 @@ export function selectVerifiedStrategicHistory({clanId,clanTag,wars=[],attacks=[
    if(!Number.isInteger(p.townHallLevel)||!Array.isArray(p.attacks)||p.attacks.length>1)return false;
    for(const hit of p.attacks){if(!Number.isInteger(hit.stars)||hit.stars<0||hit.stars>3||!Number.isFinite(hit.destructionPercentage)||hit.destructionPercentage<0||hit.destructionPercentage>100)return false;expected.push(key(tag(p.tag),p.townHallLevel,hit.stars,hit.destructionPercentage))}
   }
-  const actual=(attackMap.get(w.war_key)||[]).map(h=>key(tag(h.attacker_tag),h.attacker_th,h.stars,h.destruction));
-  return expected.length===our.attacks&&same(expected,actual);
+  const hits=attackMap.get(w.war_key)||[];
+  const actual=hits.map(h=>key(tag(h.attacker_tag),h.attacker_th,h.stars,h.destruction));
+  if(expected.length===our.attacks&&same(expected,actual))return true;
+  // Older archived lineups intentionally retained identity and TH but no
+  // attack details. Recover only a FULL own API result with an independently
+  // archived finished match, exact roster, RH, count, stars and destruction.
+  // Never use this path for partially detailed lineups or incomplete attacks.
+  if(expected.length!==0||our.attacks!==w.team_size||hits.length!==w.team_size||
+    !Number.isInteger(our.stars)||our.stars<0||our.stars>3*w.team_size||
+    !Number.isFinite(our.destructionPercentage)||our.destructionPercentage<0||our.destructionPercentage>100)return false;
+  const levels=new Map(members.map(p=>[tag(p.tag),p.townHallLevel]));
+  if(!same(hits.map(h=>tag(h.attacker_tag)),roster)||new Set(hits.map(h=>h.attack_order)).size!==hits.length||
+    hits.some(h=>!Number.isInteger(h.attack_order)||h.attack_order<1||!valid(tag(h.defender_tag))||
+      !Number.isInteger(h.attacker_th)||h.attacker_th<3||h.attacker_th>30||levels.get(tag(h.attacker_tag))!==h.attacker_th||
+      !Number.isInteger(h.defender_th)||h.defender_th<3||h.defender_th>30||
+      !Number.isInteger(h.stars)||h.stars<0||h.stars>3||!Number.isInteger(h.destruction)||h.destruction<0||h.destruction>100))return false;
+  return hits.reduce((sum,h)=>sum+h.stars,0)===our.stars&&
+    Math.abs(hits.reduce((sum,h)=>sum+h.destruction,0)/w.team_size-our.destructionPercentage)<=0.0050001;
  };
  const eligible=wars.filter(w=>w.finalized===true&&stamp(w.started_at)<=asOf&&stamp(w.updated_at)<=asOf);
  const trusted=new Set(eligible.filter(w=>w.source_clash_tag===clanTag||w.source_clash_tag==null&&witnessed(w)).map(w=>w.war_key));

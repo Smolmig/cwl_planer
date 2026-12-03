@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.45.1] - 2026-12-03
+
+- Vorbereitung: gemeinsame markierte Aufstellung und Wechselübersicht, kein eigener Wechsel-Tab.
+- Gruppenstand wieder bei Kriegstagen; Planung/Freigabe direkt, am Desktop nebeneinander.
+- Streng begrenzter Herkunftsnachweis für vollständige ältere CWL-API-Angriffe mit belegtem abgeschlossenem Archivspiel, identischem Kader und offiziellen Gesamtwerten. Keine Änderung der Leistungsgewichtung.
+
 ## [1.45.0] - 2026-12-03
 
 - Laufende CWL: direkte Bereiche Kriegstage und Planung & Freigabe.
