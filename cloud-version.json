@@ -1,5 +1,5 @@
 {
-  "version": "v1.45.3",
+  "version": "v1.45.4",
   "released": "2026-12-03",
-  "summary": "CWL: ruhiger Hintergrundabgleich, durchgehender Ladezustand mit Wartezeit, direkter Clash-Abgleich und kompaktere Berechnungsdetails."
+  "summary": "CWL: korrigierte mobile Ladeleiste, geschätzter Berechnungsfortschritt mit Restzeit und manueller Abruf des gespeicherten Planstands."
 }

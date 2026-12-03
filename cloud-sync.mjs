@@ -1,12 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.45.3";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.45.3";
-import { createCwlLive } from "./cwl-live.mjs?v=1.45.3";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.45.3";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.45.3";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.45.3";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.45.3";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.45.3";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.45.4";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.45.4";
+import { createCwlLive } from "./cwl-live.mjs?v=1.45.4";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.45.4";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.45.4";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.45.4";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.45.4";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.45.4";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -555,7 +555,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.45.3",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.45.4",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -612,7 +612,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.45.3").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.45.4").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});

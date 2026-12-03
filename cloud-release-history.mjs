@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.45.4",
+  "releaseType": "patch",
+  "date": "2026-12-03",
+  "title": "CWL-Ladeanzeige und Planstand",
+  "description": "CWL: korrigierte mobile Ladeleiste, geschätzter Berechnungsfortschritt mit Restzeit und manueller Abruf des gespeicherten Planstands."
+},
+  {
         "version": "v1.45.3",
         "releaseType": "patch",
         "date": "2026-12-03",
