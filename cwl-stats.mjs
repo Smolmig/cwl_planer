@@ -770,7 +770,7 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
         ...p,latestCwl:model.latestCwl,cwCount:model.cwCount
       }]));
       const basis=memberFormHistory||{wars,attacks,missedEvents,partial:false};
-      const v2=computeMemberFormV2(basis.wars,basis.attacks,{memberTags:ctx.memberTags||[],memberProfiles:ctx.memberProfiles||[],missedEvents:basis.missedEvents,cwlSnapshot:ctx.cwlSnapshot||null});
+      const v2=computeMemberFormV2(basis.wars,basis.attacks,{memberTags:ctx.memberTags||[],memberProfiles:ctx.memberProfiles||[],missedEvents:basis.missedEvents,cwlSnapshot:ctx.cwlSnapshot||null,cwlScope:basis.cwlScope??null});
       cachedMemberFormsV2=new Map(v2.players.map(p=>[p.tag,{...p,historyPartial:basis.partial===true}]));
       lastMemberFormVersion=version;
     }
@@ -1076,7 +1076,38 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
       if(epoch!==version||context().clanId!==id)return;
       const local={clanTag:ctx.clanTag,clanName:ctx.clanName||ctx.clanTag,...reconciled};
       const merged=ctx.clanTag?mergeMemberFormClans(local,linked.sources):reconciled;
-      memberFormHistory={...merged,partial:!!(merged.partial||linked.partial)};
+      // Resolve the reference from the selected clan, then include only
+      // linked clans' separately documented wars from exactly that season.
+      // Archive-read failure is unknown CWL evidence, not permission to
+      // revive an older individual league.
+      let cwlScope=null,archivePartial=false;
+      if(ctx.clanTag){
+        const {selectStrategicCwlScope,mergeStrategicCwlScopes}=await import("./cwl-strategic-history-adapter.mjs");
+        const asOf=Date.now(),month=new Date(asOf).toISOString().slice(0,7),live=ctx.cwlSnapshot;
+        const activeSeason=live?.season===month&&live?.clanTag===ctx.clanTag?month:null;
+        const readGroups=async(clanId,clanTag)=>{
+          const {data,error}=await sb.from("cwl_group_archives").select("clan_id,season,clan_tag,group_json,updated_at")
+            .eq("clan_id",clanId).eq("clan_tag",clanTag).order("season",{ascending:false}).limit(500);
+          if(error||!Array.isArray(data)||data.length>=500||data.some(g=>g.clan_id!==clanId||g.clan_tag!==clanTag))throw Error("form_archive_scope");
+          return data;
+        };
+        let groups=[];
+        try{groups=await readGroups(id,ctx.clanTag)}catch{archivePartial=true}
+        const running=activeSeason||(groups.some(g=>g.season===month)?month:null);
+        const primary=selectStrategicCwlScope({groups,clanId:id,clanTag:ctx.clanTag,asOf,activeSeason:running,liveRounds:activeSeason?live.rounds||[]:[]});
+        const supplements=[];
+        for(const src of linked.sources){
+          try{
+            const gs=await readGroups(src.clanId,src.clanTag);
+            const base={clanId:src.clanId,clanTag:src.clanTag,asOf};
+            if(primary.completedSeason)supplements.push(selectStrategicCwlScope({...base,groups:gs.filter(g=>g.season===primary.completedSeason)}));
+            if(primary.activeSeason)supplements.push(selectStrategicCwlScope({...base,groups:gs.filter(g=>g.season===primary.activeSeason),activeSeason:primary.activeSeason}));
+          }catch{archivePartial=true}
+        }
+        cwlScope=mergeStrategicCwlScopes(primary,supplements);
+      }
+      if(epoch!==version||context().clanId!==id)return;
+      memberFormHistory={...merged,cwlScope,partial:!!(merged.partial||linked.partial||archivePartial)};
       strategicSnapshot={clanId:id,version:epoch,at:Date.now(),sourceIds:[id,...linked.sources.map(s=>s.clanId)]};
       sourceReconciliation=reconciled;
       scope=id;wars=reconciled.wars;attacks=reconciled.attacks;
@@ -1580,16 +1611,9 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
     if(!valid()||!history)throw Error("strategic_history_unavailable");
     const {data:visible,error}=await sb.from("cwl_clans").select("id").in("id",captured.sourceIds);
     if(error||!Array.isArray(visible)||!valid()||captured.sourceIds.some(id=>!visible.some(c=>c.id===id)))throw Error("strategic_history_scope");
-    const {adaptStrategicHistory,selectStrategicCwlScope}=await import("./cwl-strategic-history-adapter.mjs");
-    const {data:groups,error:archiveError}=await sb.from("cwl_group_archives")
-      .select("clan_id,season,clan_tag,group_json,updated_at").eq("clan_id",ctx.clanId)
-      .eq("clan_tag",ctx.clanTag).order("season",{ascending:false}).limit(500);
-    if(archiveError||!Array.isArray(groups)||groups.length>=500||!valid())throw Error("strategic_history_scope");
-    const month=new Date(captured.at).toISOString().slice(0,7),live=ctx.cwlSnapshot;
-    const activeSeason=live?.season===month&&live?.clanTag===ctx.clanTag?month:null;
-    const cwlScope=selectStrategicCwlScope({groups,clanId:ctx.clanId,clanTag:ctx.clanTag,asOf:captured.at,activeSeason,
-      liveRounds:activeSeason?live.rounds||[]:[]});
-    const result=adaptStrategicHistory({history,members,selectedClanId:ctx.clanId,authorizedClanIds:captured.sourceIds,snapshotAt:captured.at,asOf:captured.at,cwlScope});
+    const {adaptStrategicHistory}=await import("./cwl-strategic-history-adapter.mjs");
+    if(!valid()||!history.cwlScope)throw Error("strategic_history_scope");
+    const result=adaptStrategicHistory({history,members,selectedClanId:ctx.clanId,authorizedClanIds:captured.sourceIds,snapshotAt:captured.at,asOf:captured.at,cwlScope:history.cwlScope});
     return {...result,sourceClanCount:new Set(captured.sourceIds).size};
   }
   return {load,reset,render,captureCwl,readStrategicHistory};
