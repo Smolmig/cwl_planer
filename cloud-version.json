@@ -1,5 +1,5 @@
 {
-  "version": "v1.47.0",
+  "version": "v1.48.0",
   "released": "2026-12-03",
-  "summary": "Kompatible Änderungen an Mitgliederregeln während der laufenden CWL werden geprüft zusammengeführt. Echte Konflikte zeigen Spieler, Tag und Werte; offene Entwürfe bleiben geschützt."
+  "summary": "Benachrichtigungen bündeln relevante Clanänderungen und Freigaben. Breite Bildschirme nutzen drei übersichtliche Bereiche; Mobilgeräte behalten ihre kompakte Ansicht."
 }
