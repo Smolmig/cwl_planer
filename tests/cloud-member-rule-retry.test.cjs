@@ -391,3 +391,11 @@ test("browser delegates independent live verification without fabricating a fres
  f.args.serverValidatesOnly=true;delete f.args.readObservation;delete f.args.core;
  const r=await retryMemberRuleConflict(f.args);assert.equal(r.ok,true);assert.equal(f.state.observations,0);assert.equal(f.state.acknowledgements,1);
 });
+
+test("released merge gate remains fail-closed for explicit off and malformed configuration",async()=>{
+ const {memberRuleReleaseEnabled}=await loadEdge();
+ assert.equal(memberRuleReleaseEnabled(undefined),false);
+ assert.equal(memberRuleReleaseEnabled(undefined,true),true);
+ assert.equal(memberRuleReleaseEnabled("true",false),true);
+ for(const value of ["false","","TRUE","0",null])assert.equal(memberRuleReleaseEnabled(value,true),false);
+});

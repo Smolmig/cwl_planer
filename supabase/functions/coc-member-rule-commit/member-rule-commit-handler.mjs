@@ -10,6 +10,12 @@ const reply=(body,status=200)=>Response.json(body,{status,headers:CORS});
 const no=reason=>({ok:false,written:false,reason});
 const unknown=()=>({ok:false,reason:"commit_outcome_unknown",mustReadLatest:true});
 const limit=4*1024*1024;
+// Unreleased builds must opt in explicitly; published builds can be enabled
+// without writing a project-wide secret. Any configured value other than the
+// exact string "true" is a kill switch, including an empty string.
+export function memberRuleReleaseEnabled(configured,releaseEnabled=false){
+ return configured===undefined?releaseEnabled===true:configured==="true";
+}
 async function boundedBody(req){
  const n=Number(req.headers.get("content-length")||0);
  if(!Number.isFinite(n)||n>limit||!req.body)throw Error("invalid_body");
