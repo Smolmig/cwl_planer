@@ -263,3 +263,8 @@ test("five-war validation accepts explicitly unavailable padding only",async()=>
  f.base.cwlLive.rounds[5]={...f.base.cwlLive.rounds[0],day:6};
  assert.equal(validateMergedMemberPlan({profile:f.base,scope:f.scope,observation:{payload:f.payload,observedAt:now},core,now}).ok,false);
 });
+
+test("Edge accepts a single official unreleased-round sentinel without guessing future matchups",async()=>{
+ const f=edgeFixture();f.group.rounds.slice(1).forEach(r=>r.warTags=["#0"]);
+ assert.deepEqual(await (await f.run()).json(),{ok:true,written:true,revision:6});
+});

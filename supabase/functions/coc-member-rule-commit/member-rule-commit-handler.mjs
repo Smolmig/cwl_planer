@@ -44,7 +44,10 @@ export async function freshMemberRuleObservation({scope,getGame,clock=()=>Date.n
  const all=new Set(),roundTags=[];
  for(const round of group.rounds){
   const tags=round?.warTags;
-  if(!Array.isArray(tags)||tags.length!==pairings||tags.some(t=>t!=="#0"&&!validTag(t)))throw Error("unverified_round");
+  if(!Array.isArray(tags)||!tags.length||tags.some(t=>t!=="#0"&&!validTag(t)))throw Error("unverified_round");
+  // Official unassigned rounds can be represented by one #0 sentinel
+  // or a full set of #0 placeholders. Never treat a partial draw as absent.
+  if(tags.length!==pairings&&!(tags.length===1&&tags[0]==="#0"))throw Error("unverified_round");
   const released=tags.filter(validTag);
   // A partially released draw is ambiguous; reject, not infer an absent clan.
   if(released.length!==0&&released.length!==pairings)throw Error("partial_round");
