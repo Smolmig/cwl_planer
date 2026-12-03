@@ -83,11 +83,12 @@ export function updateNotificationReadState({scope,previous=null,entries=[],comp
  const key=notificationScopeKey(scope);
  if(!key||!complete)return {state:null,unread:[],available:false};
  const keys=[...new Set((Array.isArray(entries)?entries:[]).map(e=>e?.key).filter(k=>typeof k==="string"&&k.length<=300))];
- const same=previous?.scope===key&&Array.isArray(previous.read)&&previous.read.every(k=>typeof k==="string");
+ const same=previous?.scope===key&&Array.isArray(previous.read)&&previous.read.length<=1000&&previous.read.every(k=>typeof k==="string"&&k.length<=300);
  const read=new Set(same?previous.read:keys);
  for(const k of Array.isArray(markRead)?markRead:[])if(keys.includes(k))read.add(k);
- // Keep only current bounded server window. Older evicted entries may appear
- // unread if returned later; this first prototype makes no cross-device claim.
- const state={scope:key,read:keys.filter(k=>read.has(k))};
+ // Preserve recently read IDs even if they temporarily leave the server
+ // window. Current read IDs take priority over older retained markers.
+ const current=keys.filter(k=>read.has(k)),currentSet=new Set(current);
+ const state={scope:key,read:[...current,...[...read].filter(k=>!currentSet.has(k))].slice(0,1000)};
  return {state,unread:keys.filter(k=>!read.has(k)),available:true};
 }
