@@ -1685,7 +1685,7 @@ async function checkRemoteChanges(reason="poll"){
   if(isConflict||isEditing){
    remotePending=true;
    if(isConflict){blocked=true;status("Cloud: gemeinsame Änderung – Konflikt",true)}
-   if(remoteRev>lastNotifiedRevision){
+   if(isConflict&&remoteRev>lastNotifiedRevision){
     lastNotifiedRevision=remoteRev;
     const message=await remoteChangeMessage(id,localRev).catch(()=>null);
     if(id===clanId&&epoch===accountEpoch&&isConflict)showChangeToast((message||"Ein neuer gemeinsamer Stand liegt vor")+
@@ -1698,13 +1698,16 @@ async function checkRemoteChanges(reason="poll"){
   const applied=await loadCloudProfile("background");
   if(!applied||id!==clanId||epoch!==accountEpoch)return;
   remotePending=false;
+  // Refresh only the changed profile context, not on every normal poll.
+  live.refreshAfterProfileChange?.();
+  void loadPlanReview(id).catch(console.warn);
   // Successful automatic sync is routine, not an interruption. Keep the
   // audit trail available and show concrete details only in the sync status.
   const message=await remoteChangeMessage(id,fromRevision).catch(()=>null);
   if(id!==clanId||epoch!==accountEpoch)return;
   lastNotifiedRevision=Math.max(lastNotifiedRevision,Number(revision||0));
   hideChangeToast();
-  if(message)$("cloudSyncFeedback").title=message;
+  $("cloudSyncFeedback").title=message||"Gemeinsamer Stand automatisch übernommen";
   text("cloudSyncFeedback","✓ Automatisch synchronisiert · "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}));
   await audit();
  }finally{syncInFlight=false}
@@ -2551,7 +2554,7 @@ function editingDialog(){
  if(document.querySelector(".modal.open,.inline-action-panel.open"))return true;
  const active=document.activeElement;
  // A completed mode selection retains DOM focus; it is not an unsaved draft.
- if(active?.id==="strategicPilotMode")return false;
+ if(["strategicPilotMode","memberSearch","memberFilter","memberSort","memberMetricSelect","summarySearch","summaryFilter"].includes(active?.id))return false;
  return Boolean(active?.matches("input:not([readonly]),textarea,select,[contenteditable='true']")&&
   active.closest("#view-members,#view-plan,#view-summary"));
 }
@@ -2909,6 +2912,11 @@ document.addEventListener("visibilitychange",()=>{
   heartbeat().catch(console.warn);
   checkRemoteChanges("foreground").catch(console.warn);
  }
+});
+document.addEventListener("focusout",()=>{
+ if(!remotePending||blocked)return;
+ const id=clanId,epoch=accountEpoch;
+ setTimeout(()=>{if(id===clanId&&epoch===accountEpoch&&remotePending&&!editingDialog())checkRemoteChanges("editing-finished").catch(console.warn)},0);
 });
 window.addEventListener("focus",()=>{
  checkForAppUpdate().catch(console.warn);
