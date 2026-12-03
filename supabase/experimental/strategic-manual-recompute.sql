@@ -99,7 +99,10 @@ begin
  receipt:=private.cwl_manual_request_receipt(q);
  if not exists(select 1 from public.cwl_cloud_profiles p join public.cwl_plan_review_state r on r.clan_id=p.clan_id
  join public.cwl_clans c on c.id=p.clan_id where p.clan_id=p_clan and p.revision=q.base_revision and
- r.cycle_id=q.cycle_id and r.season=q.season and r.locked=q.locked and c.clash_tag=q.clan_tag)
+ r.cycle_id=q.cycle_id and r.season=q.season and r.locked=q.locked and c.clash_tag=q.clan_tag
+ and exists(select 1 from public.cwl_clan_memberships m where m.clan_id=q.clan_id and m.user_id=q.actor_id and m.role=q.actor_role
+ and ((m.role='owner' and c.owner_user_id=q.actor_id) or (m.role='editor' and not r.locked)))
+ and p.profile_json#>'{config,strategicAuto}'='true'::jsonb)
  then return receipt||jsonb_build_object('status','superseded');end if;
  if q.status in ('queued','running') and q.requested_at<=now()-interval '5 minutes'
  then return receipt||jsonb_build_object('status','expired');end if;
@@ -142,9 +145,9 @@ begin
  order by t.requested_at,t.clan_id limit 1
  for update of t skip locked for share of p,r,c,m skip locked;
  if not found then return null;end if;
- insert into public.cwl_strategic_recompute_claims as old(clan_id,cycle_id,base_revision,claimed_at)
- values(q.clan_id,q.cycle_id,q.base_revision,n)
- on conflict(clan_id) do update set cycle_id=excluded.cycle_id,base_revision=excluded.base_revision,claimed_at=excluded.claimed_at;
+ -- The existing automatic queue only claims stale revisions. Manual work
+ -- owns its own request lease for a currently valid revision; do not extend
+ -- automatic cooldowns or block a newer revision if the profile changes.
  update public.cwl_strategic_manual_requests set status='running',claimed_at=n where request_id=q.request_id;
  get diagnostics affected=row_count;
  if affected<>1 then raise exception 'claim_failed';end if;
@@ -163,8 +166,13 @@ begin
  update public.cwl_strategic_manual_requests t set
  status=case when exists(select 1 from public.cwl_cloud_profiles p join public.cwl_plan_review_state r on r.clan_id=p.clan_id
  join public.cwl_clans c on c.id=p.clan_id where p.clan_id=t.clan_id and p.revision=t.base_revision
- and r.cycle_id=t.cycle_id and r.season=t.season and r.locked=t.locked and c.clash_tag=t.clan_tag)
- then p_status else 'superseded' end,finished_at=clock_timestamp()
+ and r.cycle_id=t.cycle_id and r.season=t.season and r.locked=t.locked and c.clash_tag=t.clan_tag
+ and exists(select 1 from public.cwl_clan_memberships m where m.clan_id=t.clan_id and m.user_id=t.actor_id and m.role=t.actor_role
+ and ((m.role='owner' and c.owner_user_id=t.actor_id) or (m.role='editor' and not r.locked)))
+ and p.profile_json#>'{config,strategicAuto}'='true'::jsonb)
+ then case when p_status='published' and not exists(select 1 from public.cwl_strategic_assignments a
+ where a.clan_id=t.clan_id and a.base_revision=t.base_revision and a.cycle_id=t.cycle_id and a.updated_at>=t.claimed_at)
+ then 'failed' else p_status end else 'superseded' end,finished_at=clock_timestamp()
  where t.request_id=p_request and t.status='running';
  get diagnostics affected=row_count;
  return affected=1;
