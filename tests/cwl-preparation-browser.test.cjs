@@ -26,12 +26,12 @@ function serve(){
   res.end(u==="/test.html"?app:u==="/cwl-live.mjs"?live:u==="/cwl-live-core.mjs"?core:u==="/cwl-medal-goals.mjs"?medal:u==="/cwl-verified-pause.mjs"?pause:u==="/cwl-season-lifecycle.mjs"?lifecycle:u==="/cwl-season-view.mjs"?seasonView:u==="/cwl-season-core.mjs"?seasonCore:u==="/cwl-group-core.mjs"?groupCore:"");
  });
 }
-test("Chromium: real CWL phase workspaces, read-only preparation swaps and refresh preserve task",{timeout:150000},async()=>{
+test("Chromium: real CWL phase workspaces, read-only preparation swaps and refresh preserve task",{timeout:240000},async()=>{
  const server=serve();await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
  let browser;
  try{
   browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
-  for(const [width,theme] of [[320,"dark"],[390,"dark"],[1366,"arena"],[3440,"arena"]]){
+  for(const [width,theme] of [[320,"dark"],[390,"dark"],[768,"light"],[1024,"arena"],[1100,"arena"],[1280,"arena"],[1366,"arena"],[1920,"light"],[3440,"arena"]]){
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.goto("http://127.0.0.1:"+server.address().port+"/test.html",{waitUntil:"domcontentloaded"});
@@ -133,7 +133,8 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     assert.equal(await page.locator("#membersReviewManageHost #planReviewPanel").count(),1);
     assert.equal(await page.locator("#planReviewPanel").isVisible(),false);
     assert.equal(await page.locator("#planStrategicPilot>summary").isVisible(),false);
-    if(width>=1000){const a=await page.locator("#planOverview").boundingBox(),b=await page.locator("#planStrategicPilot").boundingBox();assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,"compact overview and planning columns on desktop")}
+    const available=await page.locator("main.content").evaluate(n=>{const s=getComputedStyle(n);return n.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)});
+    if(available>=700){const a=await page.locator("#planOverview").boundingBox(),b=await page.locator("#planStrategicPilot").boundingBox();assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,"compact overview and planning columns when sufficient content width")}
     await page.evaluate(()=>window.__reviewLive.render());
     assert.equal(await card.isVisible(),false,"refresh must preserve settings view");
     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').click();
