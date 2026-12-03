@@ -54,6 +54,20 @@ export function selectStrategicCwlScope({groups=[],clanId,clanTag,asOf,activeSea
  if(running)for(const r of liveRounds)if(r?.available!==false&&["inWar","warEnded"].includes(r.state)&&TAG.test(tag(r.warTag)))activeKeys.add(officialKey(clanTag,tag(r.warTag)));
  return {completedSeason:completed,activeSeason:running,completedWarKeys,activeWarKeys:[...activeKeys].filter(k=>!completedWarKeys.includes(k)).sort(),incompleteSeason:newestPast&&!completed?newestPast:null};
 }
+// Linked clan evidence can supplement ONLY the selected clan's reference
+// season, never determine it. Each source needs its own archive witness.
+export function mergeStrategicCwlScopes(primary,linked=[]){
+ const completed=new Set(primary.completedWarKeys),active=new Set(primary.activeWarKeys);
+ for(const s of linked){
+  if(primary.completedSeason&&s.completedSeason===primary.completedSeason)
+   for(const k of s.completedWarKeys)completed.add(k);
+  if(primary.activeSeason&&s.activeSeason===primary.activeSeason)
+   for(const k of s.activeWarKeys)active.add(k);
+  if(primary.activeSeason&&s.completedSeason===primary.activeSeason)
+   for(const k of s.completedWarKeys)active.add(k);
+ }
+ return {...primary,completedWarKeys:[...completed].sort(),activeWarKeys:[...active].filter(k=>!completed.has(k)).sort()};
+}
 // Older research/backtest callers keep their explicit 30-day contract.
 // Live callers pass a verified clan-wide scope; old CWL keys then never qualify.
 export function inStrategicWindow({kind,warKey,eventAt,asOf,cwlScope}){
