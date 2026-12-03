@@ -7,7 +7,7 @@ const date=v=>typeof v==="string"&&Number.isFinite(Date.parse(v));
 const scalar=v=>v===null||typeof v==="boolean"||typeof v==="string"&&v.length<=100||typeof v==="number"&&Number.isFinite(v);
 const pair=v=>Array.isArray(v)&&v.length===2&&v.every(scalar)&&v[0]!==v[1];
 const format=v=>v===null?"–":typeof v==="boolean"?(v?"Ja":"Nein"):String(v);
-const status=v=>({auto:"AUTO",must:"MUSS",out:"RAUS"}[v]);
+const status=v=>typeof v==="string"&&Object.hasOwn({auto:1,must:1,out:1},v)?({auto:"AUTO",must:"MUSS",out:"RAUS"}[v]):null;
 const validScope=s=>object(s)&&id(s.account)&&id(s.clan)&&["owner","editor","viewer"].includes(s.role);
 export function notificationScopeKey(scope){
  return validScope(scope)?JSON.stringify([scope.account,scope.clan,scope.role]):null;
@@ -82,7 +82,7 @@ export function projectCwlNotifications({scope,events=[],review=null,suggestions
 export function updateNotificationReadState({scope,previous=null,entries=[],complete=false,markRead=[]}={}){
  const key=notificationScopeKey(scope);
  if(!key||!complete)return {state:null,unread:[],available:false};
- const keys=[...new Set(entries.map(e=>e?.key).filter(k=>typeof k==="string"&&k.length<=300))];
+ const keys=[...new Set((Array.isArray(entries)?entries:[]).map(e=>e?.key).filter(k=>typeof k==="string"&&k.length<=300))];
  const same=previous?.scope===key&&Array.isArray(previous.read)&&previous.read.every(k=>typeof k==="string");
  const read=new Set(same?previous.read:keys);
  for(const k of Array.isArray(markRead)?markRead:[])if(keys.includes(k))read.add(k);
