@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+        "version": "v1.45.3",
+        "releaseType": "patch",
+        "date": "2026-12-03",
+        "title": "Ruhiger Abgleich und klarere CWL-Details",
+        "description": "CWL: ruhiger Hintergrundabgleich, durchgehender Ladezustand mit Wartezeit, direkter Clash-Abgleich und kompaktere Berechnungsdetails."
+  },
+  {
       "version": "v1.45.2",
       "releaseType": "patch",
       "date": "2026-12-03",
