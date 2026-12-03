@@ -17,12 +17,15 @@ function validRules(m){
 function profileShape(p){
  if(!object(p)||typeof p.id!=="string"||!p.id||!object(p.config)||
   ![5,7].includes(p.config.days)||![15,30].includes(p.config.slots)||
-  !Array.isArray(p.members)||!Array.isArray(p.locks)||p.locks.length!==7)return false;
+  !Array.isArray(p.members)||!Array.isArray(p.locks)||p.locks.length!==7||p.locks.some(l=>!object(l)||typeof l.locked!=="boolean"||!Array.isArray(l.lineup))||
+  (p.cwlLive!=null&&(!object(p.cwlLive)||!Array.isArray(p.cwlLive.rounds))))return false;
  const ids=new Set(),tags=new Set();
  for(const m of p.members){
   if(!object(m)||typeof m.id!=="string"||!m.id||ids.has(m.id)||!validRules(m))return false;
-  if(typeof m.playerTag!=="string"||m.playerTag&&tags.has(m.playerTag))return false;
-  ids.add(m.id);if(m.playerTag)tags.add(m.playerTag);
+  if(typeof m.playerTag!=="string")return false;
+  const tag=m.playerTag.trim().toUpperCase();
+  if(tag&&tags.has(tag))return false;
+  ids.add(m.id);if(tag)tags.add(tag);
  }
  return true;
 }
