@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/experimental/member-rule-commit-ticket.sql'
+      - 'supabase/migrations/20261203194447_cwl_member_rule_commit_ticket.sql'
       - 'tests/sql/member-rule-commit-ticket-fixture.sql'
       - 'tests/sql/member-rule-commit-races.sh'
       - 'tests/member-rule-atomic-http.py'
@@ -36,7 +37,8 @@ jobs:
           mkdir -p generated
           mv supabase/migrations/*.sql generated/
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-          cp "$GITHUB_WORKSPACE/supabase/experimental/member-rule-commit-ticket.sql" generated/*.sql
+          cmp "$GITHUB_WORKSPACE/supabase/experimental/member-rule-commit-ticket.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261203194447_cwl_member_rule_commit_ticket.sql"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261203194447_cwl_member_rule_commit_ticket.sql" generated/*.sql
           umask 077
           supabase status -o env > local.env
       - name: Apply existing schema, audit, snapshot and plan guards
