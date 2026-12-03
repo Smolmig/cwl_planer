@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.45.2] - 2026-12-03
+
+- Desktop-Kriegstage: kompakte Navigation, Übersicht und Tagesauswahl links, Kriegstag rechts; Mobilansicht bleibt einspaltig.
+- Freigabe und Vorschläge dauerhaft bei Mitgliedern, kein doppelter Einstieg im Plan.
+- Planungsmodus bleibt bei vorübergehend fehlender CWL-Bestätigung sichtbar; strikte Berechtigungs- und Datenprüfungen für Änderungen bleiben erhalten.
+- Keine Änderung an Solver, Profilformat oder Datenbank.
+
 ## [1.45.1] - 2026-12-03
 
 - Vorbereitung: gemeinsame markierte Aufstellung und Wechselübersicht, kein eigener Wechsel-Tab.
