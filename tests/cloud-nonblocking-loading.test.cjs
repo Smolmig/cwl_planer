@@ -155,7 +155,7 @@ test("foreground read timer has the same lifecycle as the normal poll; saves tri
  const timers=block(sync,"function stopRemoteChecks()","function hideChangeToast()");
  assert.match(timers,/clearInterval\(pendingAssignmentTimer\);pendingAssignmentTimer=null/);
  assert.match(timers,/pendingAssignmentTimer=setInterval\(\(\)=>\{pollPendingAutomaticAssignment\(\);if\(!document\.hidden\)void manualRecompute\.poll\(\)\},5000\)/);
- const write=block(sync,"async function writeCloud()","async function applyVerifiedPause(");
+ const write=block(sync,"async function writeCloud(","async function applyVerifiedPause(");
  assert.match(write,/rawSavedProfile=JSON.parse\(snapshot\);committed=true/);
  assert.match(write,/saving=false;\s*if\(committed&&id===clanId&&epoch===accountEpoch&&actor===user\?\.id&&!changedSerial&&!blocked\)/);
  assert.match(write,/pollPendingAutomaticAssignment\(\)/);

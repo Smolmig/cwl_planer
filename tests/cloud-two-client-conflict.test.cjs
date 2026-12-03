@@ -18,11 +18,11 @@ function simulatedCloud(){
  function client(role="owner"){
   let profile=clone(db.profile);
   const ctx={
-   clanId:"clan-1",role,revision:4,accountEpoch:1,user:{id:"actor"},editingDialog:()=>false,pollPendingAutomaticAssignment:()=>{},changedSerial:null,lastSerial:JSON.stringify(profile),
-   saving:false,blocked:false,hydrating:false,debounce:null,rawSavedProfile:null,
+   clanId:"clan-1",clans:[],role,revision:4,accountEpoch:1,user:{id:"actor"},editingDialog:()=>false,pollPendingAutomaticAssignment:()=>{},changedSerial:null,lastSerial:JSON.stringify(profile),
+   saving:false,blocked:false,hydrating:false,remotePending:false,debounce:null,rawSavedProfile:null,
    cloud:{active:true},navigator:{onLine:true},
    planIsLocked:()=>false,renderPlanReview:()=>{},
-   status:()=>{},error:e=>events.push(String(e.message)),audit:async()=>{},
+   status:()=>{},text:()=>{},showChangeToast:message=>events.push(message),error:e=>events.push(String(e.message)),audit:async()=>{},
    clearTimeout:()=>{},setTimeout:()=>{},
    storage:{
     getProfile:()=>profile,
@@ -67,7 +67,7 @@ test("two devices: stale profile revision cannot override emergency edit or note
  assert.equal(s.db.revision,5);
  assert.equal(s.db.profile.members[0].name,"Clash Player");
  assert.equal(s.db.profile.members[0].note,"Notfall A");
- assert.ok(s.events.some(e=>e.includes("Konflikt")));
+ assert.ok(s.events.some(e=>e.includes("nicht sicher automatisch übernommen")));
  await b.reload();
  assert.equal(b.ctx.blocked,false);
  assert.equal(b.ctx.revision,5);

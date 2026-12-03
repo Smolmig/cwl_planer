@@ -275,7 +275,7 @@ test("Edge accepts a single official unreleased-round sentinel without guessing 
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const cloudSource=fs.readFileSync(path.join(__dirname,"..","cloud-sync.mjs"),"utf8");
 const saveSource=cloudSource.slice(cloudSource.indexOf("function memberRuleMergeScope()"),cloudSource.indexOf("async function applyVerifiedPause("))
- .replace('import("./cloud-member-rule-retry.mjs?v=1.46.1")',"loadRetry()");
+ .replaceAll('import("./cloud-member-rule-retry.mjs?v=1.46.1")',"loadRetry()");
 function saveFixture({identical=false,normal=false}={}){
  const f=fixture(),scope=f.scope,base=copy(f.base),local=copy(f.local);
  const remote=normal?copy(base):copy(f.remote);
@@ -317,7 +317,7 @@ function saveFixture({identical=false,normal=false}={}){
   changedSerial:JSON.stringify(local),accountEpoch:1,saving:false,blocked:false,hydrating:false,remotePending:false,lastNotifiedRevision:0,debounce:null,
   navigator:{onLine:true},currentSeason:()=>scope.season,manualRosterPending:()=>false,planIsLocked:()=>server.locked,editingDialog:()=>state.focus,
   status:s=>state.feedback.push(s),text:(_id,s)=>state.feedback.push(s),error:e=>state.errors.push(e.message),
-  storage:{getProfile:()=>state.profile,switchToCloud:p=>{state.hydrates++;state.profile=copy(p)},updateStrategicActivity:()=>{}},
+  storage:{getProfile:()=>state.profile,normalize:p=>copy(p),switchToCloud:p=>{state.hydrates++;state.profile=copy(p)},updateStrategicActivity:()=>{}},
   live:{refreshAfterProfileChange:()=>{}},loadPlanReview:async()=>{},audit:async()=>{},pollPendingAutomaticAssignment:()=>{},renderPlanReview:()=>{},
   showChangeToast:(...args)=>state.toasts.push(args),hideChangeToast:()=>{},setTimeout:fn=>{state.timers.push(fn);return state.timers.length},
   sb,loadRetry:load,console});
@@ -349,12 +349,32 @@ test("real member-field conflict shows player, day and values; no server write",
  assert.equal(x.ctx.blocked,true);assert.equal(x.state.hydrates,0);assert.match(x.state.toasts[0][0],/Player 0.*Tag 3.*Du RAUS, Cloud MUSS/);
  assert.equal(x.state.profile.members[0].statuses[2],"out");
 });
-test("new draft during successful checked write and lost acknowledgement never hydrate or retry blindly",async()=>{
- let x=saveFixture();x.state.afterCommit=()=>{x.state.profile.members[2].statuses[4]="out";x.ctx.changedSerial=JSON.stringify(x.state.profile)};
- await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.ctx.blocked,true);assert.equal(x.state.hydrates,0);
+test("new independent draft during confirmed checked write is combined once, with no popup",async()=>{
+ const x=saveFixture();x.state.afterCommit=()=>{x.state.afterCommit=null;x.state.profile.members[2].statuses[4]="out";x.ctx.changedSerial=JSON.stringify(x.state.profile)};
+ await x.run(5);assert.equal(x.server.revision,7);assert.equal(x.ctx.revision,7);assert.equal(x.ctx.blocked,false);assert.equal(x.state.hydrates,1);
+ assert.equal(x.state.checked,2);assert.equal(x.state.updates,0);assert.equal(x.state.toasts.length,0);
+ assert.equal(x.state.profile.members[0].statuses[2],"out");assert.equal(x.state.profile.members[1].statuses[3],"out");
  assert.equal(x.state.profile.members[2].statuses[4],"out");assert.equal(x.state.timers.length,0);
- x=saveFixture();x.state.lose=true;await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.ctx.blocked,true);
- assert.equal(x.state.hydrates,0);assert.equal(x.state.timers.length,0);assert.match(x.state.toasts[0][0],/Speicherbestätigung fehlt/);
+});
+test("reverting first change while waiting still saves the new intent and preserves the other user",async()=>{
+ const x=saveFixture();x.state.afterCommit=()=>{x.state.afterCommit=null;x.state.profile.members[0].statuses[2]="auto";x.ctx.changedSerial=null};
+ await x.run(5);assert.equal(x.server.revision,7);assert.equal(x.state.checked,2);assert.equal(x.ctx.blocked,false);
+ assert.equal(x.server.profile.members[0].statuses[2],"auto");assert.equal(x.server.profile.members[1].statuses[3],"out");
+ assert.equal(x.ctx.changedSerial,null);assert.equal(x.state.toasts.length,0);
+});
+test("second true conflict protects draft without any ordinary write",async()=>{
+ const x=saveFixture();x.state.afterCommit=()=>{x.state.afterCommit=null;x.state.profile.members[1].statuses[3]="must";x.ctx.changedSerial=JSON.stringify(x.state.profile)};
+ await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.state.checked,1);assert.equal(x.ctx.blocked,true);
+ assert.equal(x.state.profile.members[1].statuses[3],"must");assert.equal(x.state.hydrates,0);assert.match(x.state.toasts[0][0],/Player 1.*Tag 4.*Du MUSS, Cloud RAUS/);
+});
+test("a third draft during the bounded continuation is preserved, not silently resubmitted",async()=>{
+ const x=saveFixture();x.state.afterCommit=()=>{const i=x.state.checked+1;x.state.profile.members[i].statuses[4]="out";x.ctx.changedSerial=JSON.stringify(x.state.profile)};
+ await x.run(5);assert.equal(x.state.checked,2);assert.equal(x.server.revision,7);assert.equal(x.ctx.blocked,true);assert.equal(x.state.hydrates,0);
+ assert.equal(x.state.profile.members[3].statuses[4],"out");assert.equal(x.state.timers.length,0);
+});
+test("lost acknowledgement never hydrates or retries blindly",async()=>{
+ const x=saveFixture();x.state.lose=true;await x.run(5);assert.equal(x.server.revision,6);assert.equal(x.ctx.blocked,true);
+ assert.equal(x.state.hydrates,0);assert.equal(x.state.checked,1);assert.equal(x.state.timers.length,0);assert.match(x.state.toasts[0][0],/Speicherbestätigung fehlt/);
 });
 test("scope switch while awaiting commit cannot hydrate or show a stale clan conflict",async()=>{
  const x=saveFixture();x.state.afterCommit=()=>{x.ctx.clanId="new-clan";x.ctx.accountEpoch++;x.state.profile={id:"new"};x.ctx.changedSerial=null};

@@ -1891,6 +1891,12 @@ function memberRuleConflictMessage(result,profile){
  if(result?.reason==="combined_plan_invalid")return "Die kombinierten Regeln ergeben keine gültige Aufstellung.";
  return "Der neue gemeinsame Stand kann nicht sicher automatisch übernommen werden.";
 }
+async function checkedMemberRuleCommit(body){
+ // Non-2xx, timeout or lost receipt: never assume no write and retry blindly.
+ const {data,error}=await sb.functions.invoke("coc-member-rule-commit",{body});
+ if(error)throw error;
+ return data;
+}
 async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseSerial,isCurrent}){
  if(!scope||!rawBase||!baseSerial||!Number.isSafeInteger(expectedRevision))
   return {ok:false,reason:"retry_unavailable"};
@@ -1900,12 +1906,7 @@ async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseS
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  return module.retryMemberRuleConflict({scope,baseRevision:expectedRevision,rawBase,
   base:JSON.parse(baseSerial),local:JSON.parse(snapshot),isCurrent,readLatest:readMemberRuleMergeLatest,
-  serverValidatesOnly:true,commitChecked:async body=>{
-   // Non-2xx, timeout or lost receipt: never assume no write and retry blindly.
-   const {data,error}=await sb.functions.invoke("coc-member-rule-commit",{body});
-   if(error)throw error;
-   return data;
-  }});
+  serverValidatesOnly:true,commitChecked:checkedMemberRuleCommit});
 }
 async function writeCloud({knownRemoteRevision=null}={}){
  if(!cloud.active||blocked||hydrating||saving||role==="viewer"||!changedSerial||!clanId)return;
@@ -1936,9 +1937,29 @@ async function writeCloud({knownRemoteRevision=null}={}){
    if(!res.error && (res.data||[]).length!==1){
     if(editingDialog()&&scope){deferred=true;remotePending=true;status("Cloud: Abgleich nach Bearbeitung",true);return}
     status("Cloud: gemeinsame Änderungen werden geprüft …");
-    const result=await tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseSerial,isCurrent:currentDraft});
+    let result=await tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseSerial,isCurrent:currentDraft});
     if(!sameAccount())return;
-    if(result.ok&&result.mayHydrate&&currentDraft()){
+    let hydrationDraft=snapshot,canHydrate=currentDraft;
+    const confirmedFirst=result.ok?result:null;
+    const latestDraft=JSON.stringify(storage.getProfile());
+    if(confirmedFirst&&!currentDraft()&&latestDraft!==snapshot&&
+     !blocked&&!hydrating&&!editingDialog()&&navigator.onLine&&revision===expectedRevision&&
+     JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope)){
+     // Capture the actual local profile, even if a revert cleared changedSerial.
+     // The first receipt is final; do not resend its original local changes.
+     hydrationDraft=latestDraft;
+     canHydrate=()=>sameAccount()&&revision===expectedRevision&&
+      JSON.stringify(storage.getProfile())===latestDraft&&!blocked&&!hydrating&&!editingDialog()&&navigator.onLine&&
+      JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope);
+     try{
+      const module=await import("./cloud-member-rule-retry.mjs?v=1.46.1");
+      result=await module.continueConfirmedMemberRuleCommit({scope,confirmed:confirmedFirst,
+       previousDraft:profile,nextDraft:JSON.parse(latestDraft),normalize:p=>storage.normalize(p),
+       isCurrent:canHydrate,commitChecked:checkedMemberRuleCommit});
+     }catch{result={ok:false,reason:"retry_failed"}}
+     if(!sameAccount())return;
+    }
+    if(result.ok&&result.mayHydrate&&canHydrate()){
      // Preserve local UI selections with the existing same-clan hydration path.
      // Store raw confirmed JSON separately from browser-normalized defaults.
      hydrating=true;
@@ -1951,8 +1972,8 @@ async function writeCloud({knownRemoteRevision=null}={}){
      }catch{
       // The server already acknowledged the commit. Keep a recoverable draft
       // and prevent any automatic second write if local hydration fails.
-      blocked=true;remotePending=true;changedSerial=snapshot;
-      try{storage.switchToCloud(profile)}catch{/* Retain the serialized draft. */}
+      blocked=true;remotePending=true;changedSerial=hydrationDraft;
+      try{storage.switchToCloud(JSON.parse(hydrationDraft))}catch{/* Retain the serialized draft. */}
       showChangeToast("Gemeinsame Änderungen gespeichert. Anzeige konnte nicht aktualisiert werden – bitte Cloud-Stand prüfen.",true,expectedRevision,result.revision);
       status("Cloud: Anzeige prüfen",true);return;
      }finally{hydrating=false}
@@ -1970,8 +1991,12 @@ async function writeCloud({knownRemoteRevision=null}={}){
      deferred=editingDialog();remotePending=true;status("Cloud: neuere Änderungen werden geprüft",true);return;
     }
     blocked=true;remotePending=true;
-    const message=result.ok?"Gemeinsame Änderungen gespeichert. Neuere lokale Eingaben bleiben geschützt.":memberRuleConflictMessage(result,profile);
-    showChangeToast(message+" · Deine offenen Änderungen bleiben erhalten.",true,expectedRevision,result.revision??knownRemoteRevision);
+    // Preserve the actual draft, including a revert during an in-flight save.
+    if(confirmedFirst||result.mustReadLatest)changedSerial=JSON.stringify(storage.getProfile());
+    const detail=memberRuleConflictMessage(result,storage.getProfile());
+    const message=result.ok?"Gemeinsame Änderungen gespeichert. Neuere lokale Eingaben bleiben geschützt.":
+     confirmedFirst?"Erste Änderung gespeichert. "+detail:detail;
+    showChangeToast(message+" · Deine offenen Änderungen bleiben erhalten.",true,expectedRevision,result.revision??confirmedFirst?.revision??knownRemoteRevision);
     text("cloudSyncFeedback",message);status("Cloud: gemeinsame Änderung prüfen",true);
     return;
    }
@@ -1980,7 +2005,8 @@ async function writeCloud({knownRemoteRevision=null}={}){
   if(out.error)throw out.error;
   if(!sameAccount())return;
   revision=out.data.revision;lastSerial=snapshot;rawSavedProfile=JSON.parse(snapshot);committed=true;
-  if(changedSerial===snapshot)changedSerial=null;
+  const currentSerial=JSON.stringify(storage.getProfile());
+  changedSerial=currentSerial===snapshot?null:currentSerial;
   status(changedSerial?"Cloud: neue Änderungen offen":"Cloud: gespeichert");
   audit().catch(console.warn);
  }catch(e){

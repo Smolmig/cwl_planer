@@ -1,7 +1,7 @@
 // Orchestration contract for one checked retry after a stale profile CAS.
 // Still isolated: commitChecked MUST be an atomic server operation, not
 // a plain PostgREST update following a client-side permission check.
-import {prepareMemberRuleMerge} from "./cloud-member-rule-merge.mjs";
+import {prepareMemberRuleMerge,mergeMemberRules} from "./cloud-member-rule-merge.mjs";
 import {sanitizeSnapshot,clashTime,tagOf} from "./cwl-live-core.mjs";
 const validTag=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t||"");
 const sameSet=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(x=>b.includes(x));
@@ -123,4 +123,33 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
   return {ok:true,revision:result.revision,profile:merge.merged,written:result.written,
    localChanges:merge.localChanges,remoteChanges:merge.remoteChanges,mayHydrate:current()};
  }catch{return fail(commitStarted?"commit_outcome_unknown":"retry_failed",{mustReadLatest:commitStarted})}
+}
+
+
+// The first checked write is confirmed. Rebase only the additional local
+// intent against that exact result; preserve any concurrent remote fields.
+// A second checked commit is bounded to one attempt. Never use ordinary UPDATE.
+export async function continueConfirmedMemberRuleCommit({scope,confirmed,previousDraft,nextDraft,normalize,isCurrent,commitChecked}={}){
+ if(!usableScope(scope)||confirmed?.ok!==true||!positiveInt(confirmed.revision)||
+  typeof normalize!=="function"||typeof isCurrent!=="function"||typeof commitChecked!=="function")
+  return fail("retry_unavailable");
+ let began=false;
+ try{
+  if(!isCurrent())return fail("local_context_changed");
+  const raw=clone(confirmed.profile),normalized=normalize(clone(raw));
+  const rebase=mergeMemberRules({base:previousDraft,local:nextDraft,remote:normalized});
+  if(!rebase.ok)return rebase;
+  const projected=prepareMemberRuleMerge({rawBase:raw,base:normalized,local:rebase.merged,remote:raw});
+  if(!projected.ok)return projected;
+  if(!isCurrent())return fail("local_context_changed");
+  began=true;
+  const receipt=await commitChecked({scope,expectedRevision:confirmed.revision,expectedProfile:raw,
+   profile:projected.merged,requiresWrite:projected.requiresWrite,observedAt:null});
+  if(receipt?.ok===false&&receipt.written===false)return fail(
+   receipt.reason==="combined_plan_invalid"?"combined_plan_invalid":"checked_commit_rejected");
+  if(receipt?.ok!==true||receipt.written!==projected.requiresWrite||
+   receipt.revision!==confirmed.revision+(projected.requiresWrite?1:0))
+   return fail("commit_outcome_unknown",{mustReadLatest:true});
+  return {ok:true,profile:projected.merged,revision:receipt.revision,written:receipt.written,mayHydrate:isCurrent()};
+ }catch{return fail(began?"commit_outcome_unknown":"retry_failed",{mustReadLatest:began})}
 }
