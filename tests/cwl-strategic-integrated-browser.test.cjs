@@ -410,7 +410,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
     const result=await page.evaluate(()=>{
      const plan=document.getElementById("view-plan"),day=document.getElementById("planDays"),status=document.getElementById("strategicPublishedStatus"),season=document.getElementById("planCwlSeasonEntry"),switcher=document.getElementById("mobileDaySwitcher"),lineup=day.querySelector(".lineup");
-     const r=n=>n.getBoundingClientRect();return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:plan.parentElement.clientWidth,dayLeft:r(day).left,dayRight:r(day).right,statusRight:r(status).right,seasonLeft:r(season).left,switcherLeft:r(switcher).left,cols:getComputedStyle(lineup).gridTemplateColumns.split(" ").length,overflow:document.documentElement.scrollWidth>innerWidth+3};
+     const r=n=>n.getBoundingClientRect();return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:plan.parentElement.clientWidth-parseFloat(getComputedStyle(plan.parentElement).paddingLeft)-parseFloat(getComputedStyle(plan.parentElement).paddingRight),dayLeft:r(day).left,dayRight:r(day).right,statusRight:r(status).right,seasonLeft:r(season).left,switcherLeft:r(switcher).left,cols:getComputedStyle(lineup).gridTemplateColumns.split(" ").length,overflow:document.documentElement.scrollWidth>innerWidth+3};
     });
     assert.equal(result.overflow,false,JSON.stringify({width,height,theme,result}));
     if(wide&&result.available>=1750){
@@ -424,6 +424,31 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
     }else{
      assert.doesNotMatch(result.areas,/"overview days season"/);
      if(width>=1366)assert.ok(result.width<=1601,JSON.stringify(result));
+    }
+    // The settings view must keep its own bounded layout even on a wide
+    // window. Check a round-trip on the same DOM so hidden day controls
+    // cannot leak into settings or stay hidden on return.
+    if(theme==="arena"){
+     const settings=await page.evaluate(()=>{
+      const plan=document.getElementById("view-plan"),strategy=document.getElementById("planStrategicPilot");
+      const wasHidden=strategy.hidden;
+      strategy.hidden=true;plan.dataset.livePlanView="settings";
+      const result={areas:getComputedStyle(plan).gridTemplateAreas,width:plan.getBoundingClientRect().width,available:plan.parentElement.clientWidth-parseFloat(getComputedStyle(plan.parentElement).paddingLeft)-parseFloat(getComputedStyle(plan.parentElement).paddingRight),fallback:getComputedStyle(document.getElementById("planModeUnavailable")).display,hidden:["planDays","planCwlSeasonEntry","mobileDaySwitcher"].every(id=>getComputedStyle(document.getElementById(id)).display==="none"),overflow:document.documentElement.scrollWidth>innerWidth+3};
+      strategy.hidden=wasHidden;return result;
+     });
+     assert.equal(settings.hidden,true,JSON.stringify({width,height,settings}));
+     assert.equal(settings.overflow,false,JSON.stringify({width,height,settings}));
+     assert.doesNotMatch(settings.areas,/"overview days season"/);
+     if(settings.available>=700){
+      assert.match(settings.areas,/"overview strategy"/);
+      assert.ok(settings.width<=1101,JSON.stringify(settings));
+      assert.notEqual(settings.fallback,"none");
+     }
+     await page.evaluate(()=>document.getElementById("view-plan").dataset.livePlanView="days");
+     const restored=await page.evaluate(()=>({areas:getComputedStyle(document.getElementById("view-plan")).gridTemplateAreas,visible:getComputedStyle(document.getElementById("planDays")).display!=="none",chips:document.querySelectorAll("#planDays .lineup>.player-chip").length}));
+     assert.equal(restored.areas,result.areas);
+     assert.equal(restored.visible,true);
+     assert.equal(restored.chips,15);
     }
    }
   }
