@@ -39,7 +39,7 @@ let clanRoles=new Map(),presenceTimer=null,lastVersionCheck=0,appUpdatePending=f
 let recoveryMode=location.hash.includes("type=recovery")||new URLSearchParams(location.search).get("type")==="recovery";
 let forgotOpen=false;
 let invitePreview=null,inviteAuthMode="login",invitePreviewRequest=0,inviteSubmitting=false;
-let pollTimer=null,syncInFlight=false,lastNotifiedRevision=0,remotePending=false,notifyTimer=null;
+let pollTimer=null,pendingAssignmentTimer=null,syncInFlight=false,lastNotifiedRevision=0,remotePending=false,notifyTimer=null;
 const backups=createCloudBackups({
  sb,
  context:()=>({clanId,role,revision,clans,userId:user?.id||null,epoch:accountEpoch}),
@@ -432,27 +432,39 @@ function automaticAssignment(){
    autoAssignment?.base_revision!==revision||autoAssignment?.cycle_id!==planReview?.cycle_id)return null;
  return autoAssignment.snapshot;
 }
-async function refreshAutomaticAssignment(force=false){
+async function refreshAutomaticAssignment(force=false,fast=false){
  if(!cloud.active||!clanId||!user||changedSerial||saving||hydrating||blocked||editingDialog()||!navigator.onLine)return;
  if(storage.getProfile()?.config?.strategicAuto!==true)return;
  const id=clanId,epoch=accountEpoch,rev=revision,cy=planReview?.cycle_id,key=assignmentScope();
  if(!cy||rev==null||autoAssignmentLoading?.key===key)return;
  // Both the profile poll and review poll may arrive together. A read is not a
  // recomputation: only the collector publishes a new assignment.
- if(!force&&autoAssignmentProbe?.key===key&&Date.now()-autoAssignmentProbe.checkedAt<10000)return;
+ const checked=Date.now(),previous=autoAssignmentProbe?.key===key?autoAssignmentProbe:null;
+ const pendingSince=previous?.pendingSince??checked;
+ if(!force&&previous&&checked-previous.checkedAt<(fast?4000:10000))return;
  const request={key};autoAssignmentLoading=request;
  const current=()=>autoAssignmentLoading===request&&assignmentScope()===key&&id===clanId&&epoch===accountEpoch&&rev===revision&&cy===planReview?.cycle_id&&!changedSerial&&!saving&&!hydrating&&!blocked&&!editingDialog();
  storage.updateStrategicActivity?.();
  try{
   const {data,error}=await sb.from("cwl_strategic_assignments").select("clan_id,base_revision,cycle_id,snapshot").eq("clan_id",id).eq("base_revision",rev).eq("cycle_id",cy).maybeSingle();
   if(!current())return;
-  autoAssignmentProbe={key,state:error?"error":data?"available":"waiting",checkedAt:Date.now()};
+  autoAssignmentProbe={key,state:error?"error":data?"available":"waiting",checkedAt:Date.now(),pendingSince};
   if(!error&&JSON.stringify(data)!==JSON.stringify(autoAssignment)){autoAssignment=data;storage.rerender()}
  }catch{
-  if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now()};
+  if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now(),pendingSince};
  }finally{
   if(autoAssignmentLoading===request){autoAssignmentLoading=null;storage.updateStrategicActivity?.()}
  }
+}
+// The regular membership/profile/review poll remains the authority. Only
+// a missing result for a recently saved scope gets a short foreground read
+// burst; no extra solver invocation and no fast retries on network errors.
+function pollPendingAutomaticAssignment(){
+ if(document.hidden)return;
+ const activity=automaticAssignmentActivity();
+ if(activity.state!=="initial"&&activity.state!=="waiting")return;
+ if(activity.state==="waiting"&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)return;
+ void refreshAutomaticAssignment(false,true).catch(()=>{});
 }
 const betaScope=()=>!strategicSuspended&&cloud.active&&user?.id&&clanId&&["owner","editor"].includes(role)&&clans.find(c=>c.id===clanId)?.clash_tag?
  JSON.stringify([accountEpoch,user.id,clanId,role,clans.find(c=>c.id===clanId).clash_tag]):null;
@@ -1516,6 +1528,7 @@ async function chooseClan(epoch=accountEpoch){
 
 function stopRemoteChecks(){
  if(pollTimer!==null){clearInterval(pollTimer);pollTimer=null}
+ if(pendingAssignmentTimer!==null){clearInterval(pendingAssignmentTimer);pendingAssignmentTimer=null}
  remotePending=false;
 }
 function startRemoteChecks(){
@@ -1524,6 +1537,7 @@ function startRemoteChecks(){
   if(cloud.active&&clanId&&navigator.onLine&&!document.hidden)
    {checkRemoteChanges("interval").catch(error);loadPlanReview(clanId).catch(console.warn);}
  },15000);
+ pendingAssignmentTimer=setInterval(pollPendingAutomaticAssignment,5000);
 }
 function hideChangeToast(){
  if(notifyTimer!==null){clearTimeout(notifyTimer);notifyTimer=null}
@@ -1712,7 +1726,8 @@ async function writeCloud(){
    renderPlanReview();return;
  }
  if(!navigator.onLine){blocked=true;status("Cloud: offline – nicht gespeichert",true);return}
- const snapshot=changedSerial,id=clanId,expectedRevision=revision;
+ const snapshot=changedSerial,id=clanId,expectedRevision=revision,epoch=accountEpoch,actor=user?.id;
+ let committed=false;
  saving=true;status("Cloud: speichert …",false);
  try{
   let out;
@@ -1730,7 +1745,7 @@ async function writeCloud(){
   }
   if(out.error)throw out.error;
   if(id!==clanId)return;
-  revision=out.data.revision;lastSerial=snapshot;rawSavedProfile=JSON.parse(snapshot);
+  revision=out.data.revision;lastSerial=snapshot;rawSavedProfile=JSON.parse(snapshot);committed=true;
   if(changedSerial===snapshot)changedSerial=null;
   status(changedSerial?"Cloud: neue Änderungen offen":"Cloud: gespeichert");
   audit().catch(console.warn);
@@ -1740,6 +1755,10 @@ async function writeCloud(){
   error(e);
  }finally{
   saving=false;
+  if(committed&&id===clanId&&epoch===accountEpoch&&actor===user?.id&&!changedSerial&&!blocked){
+   storage.updateStrategicActivity?.();
+   pollPendingAutomaticAssignment();
+  }
   if(!blocked&&changedSerial&&changedSerial!==lastSerial)debounce=setTimeout(()=>writeCloud(),250);
  }
 }
