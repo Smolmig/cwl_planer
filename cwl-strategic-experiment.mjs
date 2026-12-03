@@ -1,6 +1,6 @@
 // #44 isolated research prototype. No fetch, storage, UI, writes or production solver changes.
 // Only caller-authorized normalized observations. Never use for live planning without gates.
-const DAY=86400000;
+import {inStrategicWindow} from "./cwl-strategic-history-adapter.mjs";
 const TAG=/^#[0289PYLQGRJCUV]{3,15}$/;
 const tag=v=>typeof v==="string"?v.trim().toUpperCase():"";
 const th=v=>Number.isInteger(v)&&v>=3&&v<=30;
@@ -36,7 +36,7 @@ function rosterOf(members,includeFormer=false){
 // eventAt: conservative completed-war timestamp OR actual attack timestamp.
 // observedAt: first verifiable availability of that fact, not merely the war date.
 // Unknown observation dates are deliberately excluded (avoid hindsight in backtests).
-export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}={}){
+export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf,cwlScope=null}={}){
  if(!validTime(asOf)||!Array.isArray(facts)||!Array.isArray(obligations))throw Error("invalid_evidence");
  const roster=rosterOf(members,true),byTag=new Map(roster.map(m=>[m.playerTag,m]));
  const audit={outsideWindow:0,unavailableAtCutoff:0,invalid:0,duplicates:0,conflicting:0,olderTownHall:0,retainedOlderEqual:0};
@@ -46,7 +46,7 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
   if(!p)continue; // never return observations for players outside selected roster
   if(!validTime(f.eventAt)||!validTime(f.observedAt)||f.observedAt<f.eventAt){audit.invalid++;continue}
   if(f.eventAt>asOf||f.observedAt>asOf){audit.unavailableAtCutoff++;continue}
-  if(f.eventAt<asOf-30*DAY){audit.outsideWindow++;continue}
+  if(!inStrategicWindow({kind:f.kind,warKey:f.warKey,eventAt:f.eventAt,asOf,cwlScope})){audit.outsideWindow++;continue}
   if(typeof f.warKey!=="string"||!f.warKey||!Number.isInteger(f.attackOrder)||f.attackOrder<0||
     !["normal","cwl"].includes(f.kind)||!th(f.attackerTh)||!th(f.defenderTh)||
     !Number.isInteger(f.stars)||f.stars<0||f.stars>3||
@@ -81,7 +81,7 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
  const slots=new Map(),badSlots=new Set();
  for(const o of obligations){
   if(!byTag.has(tag(o?.playerTag))||o.verified!==true||!validTime(o.eventAt)||!validTime(o.observedAt)||
-     o.eventAt>asOf||o.eventAt<asOf-30*DAY||o.observedAt>asOf||o.observedAt<o.eventAt||
+     o.eventAt>asOf||!inStrategicWindow({kind:o.kind,warKey:o.warKey,eventAt:o.eventAt,asOf,cwlScope})||o.observedAt>asOf||o.observedAt<o.eventAt||
      typeof o.slotKey!=="string"||!o.slotKey||!["performed","missed"].includes(o.result))continue;
   const k=JSON.stringify([tag(o.playerTag),o.slotKey]);
   if(slots.has(k)&&slots.get(k).result!==o.result)badSlots.add(k);
@@ -132,7 +132,7 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf}
    evidence:n===0?"unknown":n<4?"limited":n<8?"trend":"observed",
    contexts:cells.filter(c=>c.attackerTh===m.townHall),previousRhContexts:equal.filter(c=>c.attackerTh<m.townHall),reliability:{performed,missed,verifiedSlots:verified.length,observedRate:verified.length?performed/verified.length:null}};
  });
- return {model:EXPERIMENT_MODEL_VERSION,asOf,windowDays:30,calibrated:false,profiles,audit};
+ return {model:EXPERIMENT_MODEL_VERSION,asOf,windowDays:30,cwlScope,calibrated:false,profiles,audit};
 }
 function count(plans,ids){
  const result=Object.fromEntries(ids.map(id=>[id,0]));
@@ -142,10 +142,10 @@ function count(plans,ids){
 // Preview only before registration, conditional on participation. Caller injects
 // unchanged standard solver. No opponent data => compare SAME current TH only.
 // This is a bounded local search, not globally optimal nor a real win prediction.
-export function previewSeasonCandidates({members=[],facts=[],obligations=[],asOf,mode,slots=15,days=7,planStandard}={}){
+export function previewSeasonCandidates({members=[],facts=[],obligations=[],asOf,cwlScope=null,mode,slots=15,days=7,planStandard}={}){
  if(!Object.hasOwn(modeRules,mode)||![15,30].includes(slots)||![5,7].includes(days)||typeof planStandard!=="function")throw Error("invalid_scenario");
  const roster=rosterOf(members,true);
- const evidence=buildStrategicEvidence({members:roster,facts,obligations,asOf});
+ const evidence=buildStrategicEvidence({members:roster,facts,obligations,asOf,cwlScope});
  return previewWithEvidence({roster,evidence,mode,slots,days,planStandard});
 }
 function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
@@ -223,8 +223,8 @@ function previewWithEvidence({roster,evidence,mode,slots,days,planStandard}){
 // The full-roster evidence (including peer priors) stays fixed across scenarios.
 // Search is deliberately bounded and never removes unknown/limited form,
 // explicit participation rules, or changes the per-day TH composition.
-export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asOf,mode,slots=15,days=7,planStandard}={}){
- const full=previewSeasonCandidates({members,facts,obligations,asOf,mode,slots,days,planStandard});
+export function compareSeasonRosterSizes({members=[],facts=[],obligations=[],asOf,cwlScope=null,mode,slots=15,days=7,planStandard}={}){
+ const full=previewSeasonCandidates({members,facts,obligations,asOf,cwlScope,mode,slots,days,planStandard});
  if(!full.ok)return {ok:false,calibrated:false,conflicts:full.conflicts,scenarios:[],recommendation:null};
  const roster=rosterOf(members,true),profiles=new Map(full.evidence.profiles.map(p=>[p.id,p]));
  const byId=new Map(roster.map(m=>[m.id,m]));
