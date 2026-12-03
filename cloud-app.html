@@ -4604,6 +4604,24 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #planModeUnavailable{display:none}
 #view-plan[data-live-plan-view="settings"]:not(:has(>#planStrategicPilot:not([hidden])))>#planModeUnavailable{display:block;min-width:0;margin:0;padding:14px}
 #planModeUnavailable p{color:var(--muted);font-size:13px;line-height:1.5;margin:6px 0 0}
+/* Shared live-workspace rhythm: configuration and war days use the same
+   controls, headings and status surfaces. No additional nested cards. */
+#view-plan[data-live-plan-view] .live-plan-workspace-nav .btn,
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .btn{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{gap:10px!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-live-heading,
+#view-plan[data-live-plan-view="settings"] #planModeUnavailable h3{margin:0;font-size:18px;line-height:1.35}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-field label{font-size:12px;font-weight:700;color:var(--muted)}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot #strategicPilotCalculate{margin:0!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-result-pane:has(#strategicPilotResults:not(:empty)){margin-top:16px;padding-top:12px;border-top:1px solid var(--line);min-width:0}
+@media(min-width:700px){
+ #view-plan[data-live-plan-view]>#planOverview,
+ #view-plan[data-live-plan-view]>#strategicPublishedStatus{min-width:0;border-radius:12px;box-shadow:none}
+ #view-plan[data-live-plan-view="settings"]>#planModeUnavailable{border-radius:12px;box-shadow:none}
+ #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{box-shadow:none}
+}
+
 /* Use available content width, not screen width: expanded sidebar, zoom
    and laptop windows can leave substantially less room than the viewport. */
 .content:has(>#view-plan.active[data-live-plan-view]){container:live-cwl / inline-size}
@@ -4647,6 +4665,48 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-plan[data-live-plan-view="days"] .day-switcher-header{flex-wrap:wrap;gap:8px}
  #view-plan[data-live-plan-view="days"] .desktop-day-mode{flex-wrap:wrap}
  #view-plan[data-live-plan-view="days"] .cwl-live-overview{padding:8px;margin-top:8px}
+}
+/* Wide live workspace: a third context rail only when BOTH the window
+   shape and the actual available content width can support it. Normal
+   16:9 desktop, narrow windows and the mobile flow keep their existing layout. */
+@media(min-width:2000px) and (min-aspect-ratio:2/1){
+ main.content:has(>#view-plan.active[data-live-plan-view="days"]){max-width:2800px;padding-inline:clamp(20px,1.3vw,40px)}
+ @container live-cwl (min-width:1750px){
+  #view-plan[data-live-plan-view="days"].active{
+   width:100%;max-width:2640px;
+   grid-template-columns:minmax(250px,clamp(250px,13cqw,320px)) minmax(0,1fr) minmax(250px,clamp(250px,13cqw,320px));
+   grid-template-areas:"recovery recovery recovery" "nav nav nav" "overview days season" "status days switcher";
+   grid-template-rows:auto auto auto minmax(0,1fr);gap:12px 20px;align-content:start
+  }
+  #view-plan[data-live-plan-view="days"]>#planOverview,
+  #view-plan[data-live-plan-view="days"]>#strategicPublishedStatus,
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry,
+  #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{min-width:0;border-radius:12px;padding:12px!important;box-shadow:none}
+  /* Narrow context rails use one consistent action width and reading order;
+     leave the existing status colors and all normal/mobile layouts intact. */
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
+  #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{position:static}
+  #view-plan[data-live-plan-view="days"] #mobileDaySwitcher .desktop-day-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  #view-plan[data-live-plan-view="days"] #mobileDaySwitcher .desktop-day-mode .btn{min-height:44px;min-width:0;white-space:normal}
+  #view-plan[data-live-plan-view="days"] #mobileDayTabs .mobile-day-tab{min-width:0;min-height:44px}
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentActivity,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute{align-items:flex-start}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes{grid-template-columns:minmax(0,1fr)}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes dd{margin:0;color:var(--text)}
+  #view-plan[data-live-plan-view="days"] #planCwlSeasonOpen,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute>div,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute button,
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentRefresh{width:100%;min-width:0;min-height:44px;white-space:normal}
+  #view-plan[data-live-plan-view="days"] #planDays .day-card{max-width:none;padding:16px}
+  /* 15 and 30 roster cards have full rows, not a single orphan at the end.
+     Leave partial/exceptional rosters on the original automatic grid. */
+  #view-plan[data-live-plan-view="days"] #planDays .day-card>.lineup:has(>.player-chip:nth-child(15):last-child){grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  #view-plan[data-live-plan-view="days"] #planDays .day-card>.lineup:has(>.player-chip:nth-child(30):last-child){grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup>.player-chip{padding:10px 12px;min-height:70px;font-size:15px;line-height:1.35}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup .player-meta{font-size:12px}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup .cwl-plan-state{font-size:11px}
+ }
 }
 @media(max-width:699px){
  #view-plan .day-card[data-prep-view="plan"]>.lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px}
