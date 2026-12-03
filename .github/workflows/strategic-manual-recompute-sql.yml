@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/experimental/strategic-manual-recompute.sql'
       - 'tests/sql/strategic-manual-recompute-fixture.sql'
+      - 'tests/strategic-manual-recompute-http.py'
       - 'supabase/functions/coc-stats-collector/**'
       - '.github/workflows/strategic-manual-recompute-sql.yml'
   workflow_dispatch:
@@ -53,6 +54,11 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-assignment-fixture.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-manual-recompute-fixture.sql
+      - name: Verify real password sessions and PostgREST authorization
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          python3 tests/strategic-manual-recompute-http.py
       - uses: actions/upload-artifact@v4
         if: success()
         with:
