@@ -4510,6 +4510,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan[data-live-plan-view="days"] #planOverview .view-lead-kicker{display:none}
 #view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(4,minmax(0,1fr))}
 @media(max-width:370px){#view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#view-plan .day-card[data-cwl-completion-blocked="true"]>.day-actions:has(>.lock-day){display:none!important}
 #view-plan .day-card[data-prep-view="plan"]>.lineup .cwl-plan-chip-enter{border:1px solid var(--green)}
 #view-plan .day-card[data-prep-view="plan"]>.lineup .cwl-plan-chip-enter .cwl-plan-state{color:var(--green)}
 @media(max-width:699px){
@@ -6766,7 +6767,7 @@ function bindModalBackdropClose(id,onClose){
   if(deliberateBackdrop)onClose();
  });
 }
-function openLineupModal(day){if(reviewLockedForVize()){showToast("Gespielte Tage sind nur für den Clanführer bearbeitbar");return}modalDay=day;modalSelection=new Set(state.locks[day]?.locked?state.locks[day].lineup:lastPlan.dayPlans[day].lineup);document.getElementById("modalTitle").textContent=`Tag ${day+1} – eingesetzte Spieler`;document.getElementById("lineupSearch").value="";renderModalList();openModal("lineupModal")}
+function openLineupModal(day){if(document.getElementById("day-card-"+day)?.dataset.cwlCompletionBlocked==="true"&&!state.locks[day]?.locked){showToast("Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.");return}if(reviewLockedForVize()){showToast("Gespielte Tage sind nur für den Clanführer bearbeitbar");return}modalDay=day;modalSelection=new Set(state.locks[day]?.locked?state.locks[day].lineup:lastPlan.dayPlans[day].lineup);document.getElementById("modalTitle").textContent=`Tag ${day+1} – eingesetzte Spieler`;document.getElementById("lineupSearch").value="";renderModalList();openModal("lineupModal")}
 function openMemberConfigHelp(m){
   document.getElementById("memberConfigHelpTitle").textContent="Spieler einstellen · "+displayMemberName(m);
   const host=document.getElementById("memberHelpSource");
@@ -8167,7 +8168,7 @@ document.getElementById("cloudAccountBack").onclick=returnFromAccount;
 document.getElementById("helpClose").onclick=returnFromHelp;document.getElementById("modalClose").onclick=closeLineupModal;document.getElementById("modalCancel").onclick=closeLineupModal;document.getElementById("lineupSearch").oninput=renderModalList;document.getElementById("townHallPickerClose").onclick=closeTownHallPicker;
 bindModalBackdropClose("townHallPickerModal",closeTownHallPicker);
 document.getElementById("whyClose").onclick=()=>closeModalById("whyModal");bindModalBackdropClose("whyModal",()=>closeModalById("whyModal"));
-document.getElementById("modalSave").onclick=()=>{if(modalDay==null||modalSelection.size!==state.config.slots)return;const d=modalDay,wasLocked=!!state.locks[d]?.locked;state.locks[d]={locked:true,lineup:[...modalSelection],snapshots:Object.fromEntries([...modalSelection].map(id=>[id,playerSnapshot(lineupPlayer(id,d)||memberById(id))]).filter(x=>x[1]))};if(!wasLocked)mobileSelectedDay=Math.min(d+1,state.config.days-1);closeLineupModal();renderAll(`Tag ${d+1} gespeichert · kommende Tage aktualisiert ✓`)};bindModalBackdropClose("lineupModal",closeLineupModal);document.getElementById("bulkNames").addEventListener("input",countBulkNames);document.getElementById("bulkClose").onclick=closeBulkModal;document.getElementById("bulkCancel").onclick=closeBulkModal;document.getElementById("bulkSave").onclick=()=>{
+document.getElementById("modalSave").onclick=()=>{if(modalDay==null||modalSelection.size!==state.config.slots)return;const d=modalDay,wasLocked=!!state.locks[d]?.locked;if(!wasLocked&&document.getElementById("day-card-"+d)?.dataset.cwlCompletionBlocked==="true"){closeLineupModal();showToast("Dieser Krieg ist noch nicht beendet.");return}state.locks[d]={locked:true,lineup:[...modalSelection],snapshots:Object.fromEntries([...modalSelection].map(id=>[id,playerSnapshot(lineupPlayer(id,d)||memberById(id))]).filter(x=>x[1]))};if(!wasLocked)mobileSelectedDay=Math.min(d+1,state.config.days-1);closeLineupModal();renderAll(`Tag ${d+1} gespeichert · kommende Tage aktualisiert ✓`)};bindModalBackdropClose("lineupModal",closeLineupModal);document.getElementById("bulkNames").addEventListener("input",countBulkNames);document.getElementById("bulkClose").onclick=closeBulkModal;document.getElementById("bulkCancel").onclick=closeBulkModal;document.getElementById("bulkSave").onclick=()=>{
  const input=document.getElementById("bulkNames");
  if(!input.value.trim()){showToast("Bitte mindestens einen Spielernamen eingeben");input.focus();return}
  const added=addMany(input.value);
