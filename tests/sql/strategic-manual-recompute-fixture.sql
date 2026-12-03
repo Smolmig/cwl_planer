@@ -1,0 +1,113 @@
+begin;
+insert into auth.users(id,email) values
+ ('11111111-1111-4111-8111-111111111111','owner@synthetic.invalid'),
+ ('22222222-2222-4222-8222-222222222222','editor@synthetic.invalid'),
+ ('33333333-3333-4333-8333-333333333333','viewer@synthetic.invalid'),
+ ('44444444-4444-4444-8444-444444444444','outsider@synthetic.invalid');
+insert into public.cwl_clans(id,name,owner_user_id,clash_tag) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','Synthetic','11111111-1111-4111-8111-111111111111','#P02');
+insert into public.cwl_clan_memberships(clan_id,user_id,role) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','22222222-2222-4222-8222-222222222222','editor'),
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','33333333-3333-4333-8333-333333333333','viewer');
+insert into public.cwl_plan_review_state(clan_id,cycle_id,season,locked) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM'),true);
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+insert into public.cwl_cloud_profiles(clan_id,profile_json) values
+ ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',jsonb_build_object('config',jsonb_build_object('strategicAuto',true,'strategicMode','balanced','days',7,'slots',15),
+ 'cwlLive',jsonb_build_object('season',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM'),'clanTag','#P02')));
+-- The real publication RPC is tested by strategic-assignment-fixture. This
+-- synthetic row is intentionally only the queue's current-result witness.
+set local role authenticated;
+do $$declare a jsonb;begin
+ a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ if a->>'status' is distinct from 'automatic_pending' then raise exception 'duplicate automatic job';end if;
+ a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',2,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ if a->>'status' is distinct from 'scope_changed' then raise exception 'stale revision accepted';end if;
+ if has_table_privilege(current_user,'public.cwl_strategic_manual_requests','select') or
+ has_function_privilege(current_user,'public.cwl_claim_manual_strategic_recompute()','execute') or
+ has_function_privilege(current_user,'public.cwl_finish_manual_strategic_recompute(uuid,text)','execute')
+ then raise exception 'client can bypass queue';end if;
+end;$$;
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+insert into public.cwl_strategic_assignments(clan_id,cycle_id,base_revision,observed_at,snapshot)
+ values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,clock_timestamp(),
+ jsonb_build_object('clanTag','#P02','season',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM')));
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+do $$begin
+ begin perform public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');raise exception 'locked editor allowed';
+ exception when insufficient_privilege then null;end;
+end;$$;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+do $$begin
+ begin perform public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');raise exception 'viewer allowed';
+ exception when insufficient_privilege then null;end;
+end;$$;
+select set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+do $$begin
+ begin perform public.cwl_read_strategic_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');raise exception 'outsider read allowed';
+ exception when insufficient_privilege then null;end;
+ begin perform public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');raise exception 'outsider request allowed';
+ exception when insufficient_privilege then null;end;
+end;$$;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+do $$declare a jsonb;b jsonb;begin
+ a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ b:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ if a->>'status' is distinct from 'queued' or a->>'requestId' is null or a is distinct from b then raise exception 'dedupe failed';end if;
+ perform set_config('test.request',a->>'requestId',true);
+end;$$;
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+do $$declare a jsonb;begin
+ a:=public.cwl_claim_manual_strategic_recompute();
+ if a->>'requestId' is distinct from current_setting('test.request') then raise exception 'claim wrong';end if;
+ if public.cwl_claim_manual_strategic_recompute() is not null then raise exception 'double claim';end if;
+ if not public.cwl_finish_manual_strategic_recompute(current_setting('test.request')::uuid,'unchanged') then raise exception 'finish wrong';end if;
+ if public.cwl_finish_manual_strategic_recompute(current_setting('test.request')::uuid,'published') then raise exception 'late receipt accepted';end if;
+end;$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+do $$declare a jsonb;begin
+ a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ if a->>'status' is distinct from 'unchanged' or a->>'cooldown' is distinct from 'true' or a->>'requestId' is distinct from current_setting('test.request') then raise exception 'cooldown wrong';end if;
+end;$$;
+select set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+do $$declare a jsonb;begin
+ a:=public.cwl_read_strategic_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa');
+ if a->>'status' is distinct from 'unchanged' or a ? 'actor_id' or a ? 'actorId' then raise exception 'receipt wrong or actor leaked';end if;
+end;$$;
+reset role;
+update public.cwl_plan_review_state set locked=false where clan_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+set local role authenticated;
+select set_config('request.jwt.claim.sub','22222222-2222-4222-8222-222222222222',true);
+do $$declare a jsonb;begin
+ a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ if a->>'status' is distinct from 'queued' or a->>'requestId' is not distinct from current_setting('test.request') then raise exception 'new scope wrong';end if;
+ perform set_config('test.second',a->>'requestId',true);
+end;$$;
+reset role;
+update public.cwl_clan_memberships set role='viewer' where user_id='22222222-2222-4222-8222-222222222222';
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+do $$begin if public.cwl_claim_manual_strategic_recompute() is not null then raise exception 'revoked actor claimed';end if;end;$$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+do $$begin
+ if public.cwl_read_strategic_request('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa')->>'status' is distinct from 'superseded' then raise exception 'stale actor status';end if;
+end;$$;
+reset role;
+-- No queue operation changes the approved inputs, proposals or derived row.
+do $$begin
+ if (select revision from public.cwl_cloud_profiles)<>1 or
+ (select base_revision from public.cwl_strategic_assignments)<>1 or
+ exists(select 1 from public.cwl_strategic_recompute_claims)
+ then raise exception 'queue mutated existing state';end if;
+end;$$;
+rollback;
