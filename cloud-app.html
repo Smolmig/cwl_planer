@@ -4604,6 +4604,24 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #planModeUnavailable{display:none}
 #view-plan[data-live-plan-view="settings"]:not(:has(>#planStrategicPilot:not([hidden])))>#planModeUnavailable{display:block;min-width:0;margin:0;padding:14px}
 #planModeUnavailable p{color:var(--muted);font-size:13px;line-height:1.5;margin:6px 0 0}
+/* Shared live-workspace rhythm: configuration and war days use the same
+   controls, headings and status surfaces. No additional nested cards. */
+#view-plan[data-live-plan-view] .live-plan-workspace-nav .btn,
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .btn{min-width:0;min-height:44px;white-space:normal;overflow-wrap:anywhere}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-controls{gap:10px!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-live-heading,
+#view-plan[data-live-plan-view="settings"] #planModeUnavailable h3{margin:0;font-size:18px;line-height:1.35}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-field{display:flex;flex-direction:column;gap:5px;min-width:0}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-field label{font-size:12px;font-weight:700;color:var(--muted)}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot #strategicPilotCalculate{margin:0!important}
+#view-plan[data-live-plan-view="settings"] #planStrategicPilot .strategic-roster-result-pane:has(#strategicPilotResults:not(:empty)){margin-top:16px;padding-top:12px;border-top:1px solid var(--line);min-width:0}
+@media(min-width:700px){
+ #view-plan[data-live-plan-view]>#planOverview,
+ #view-plan[data-live-plan-view]>#strategicPublishedStatus{min-width:0;border-radius:12px;box-shadow:none}
+ #view-plan[data-live-plan-view="settings"]>#planModeUnavailable{border-radius:12px;box-shadow:none}
+ #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{box-shadow:none}
+}
+
 /* Use available content width, not screen width: expanded sidebar, zoom
    and laptop windows can leave substantially less room than the viewport. */
 .content:has(>#view-plan.active[data-live-plan-view]){container:live-cwl / inline-size}
