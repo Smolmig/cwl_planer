@@ -79,7 +79,7 @@ test("Plan rebuild immediately re-attaches live CWL war cards",()=>{
 });
 test("Desktop theme and version notes are stacked while mobile remains unchanged",()=>{
  assert.match(html,/@media \(min-width:700px\)\{[\s\S]*?#view-settings \.settings-row:has\(#themeSelect\)/);
- assert.match(html,/Neu in v1\.47\.0/);
+ assert.match(html,/Neu in v1\.48\.0/);
 });
 
 test("Member RH basis counts only equal-RH attacks in the selected actual scope",async()=>{
