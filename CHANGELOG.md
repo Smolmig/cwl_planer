@@ -6,6 +6,14 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.45.3] - 2026-12-03
+
+- Stetige Ladeanzeige mit tatsächlicher Wartezeit; fehlende Serveraufstellung kurzzeitig schneller abrufen, ohne zusätzliche Berechnung auszulösen.
+- Routinemäßige gemeinsame Aktualisierungen ohne Popup; Konfliktdetails bleiben an der richtigen Revision, offene Entwürfe geschützt.
+- Gleichwertige Clash-Snapshots unabhängig von JSON-Schlüsselreihenfolge erkennen; vorläufiger Standardplan enthält keine konkreten Wechselanweisungen.
+- Clash-Abgleich direkt bei Kriegstagen; kompaktere Wechselübersicht und getrennte 8-Sterne-/Angriffsdetails.
+- Keine Änderung an Leistungsgewichtung, Datenformat oder Datenbankschema.
+
 ## [1.45.2] - 2026-12-03
 
 - Desktop-Kriegstage: kompakte Navigation, Übersicht und Tagesauswahl links, Kriegstag rechts; Mobilansicht bleibt einspaltig.
