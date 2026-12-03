@@ -5939,6 +5939,17 @@ function updateStrategicActivity(){
  button.title="Nur gespeicherten Serverstand abrufen – keine zusätzliche Berechnung auslösen";
  button.onclick=()=>window.CWLCloud?.refreshAutomaticAssignment?.();
 }
+// A render or navigation does not change planning inputs. Keep just one
+// in-memory base result, never a saved/authoritative assignment.
+let standardPlanCache=null;
+function readStandardPlan(core,clanId,input){
+ const key=JSON.stringify([clanId,input]);
+ const copy=value=>typeof structuredClone==="function"?structuredClone(value):JSON.parse(JSON.stringify(value));
+ if(standardPlanCache?.core===core&&standardPlanCache.key===key)return copy(standardPlanCache.plan);
+ const plan=core.planCwl(input);
+ standardPlanCache={core,key,plan:copy(plan)};
+ return plan;
+}
 function calculatePlan(){
   // The browser uses the validated multi-day solver. Keep legacy code below only for isolated compatibility tests.
   if(typeof window!=="undefined"&&window.CWLPlanningCore?.planCwl){
@@ -5946,7 +5957,8 @@ function calculatePlan(){
     const auto=window.CWLCloud?.getAutomaticStrategicPlan?.(),planningProfile=state.config.strategicAuto===true?{...state,strategicPlan:auto||null}:state;
     const observed=window.CWLPlanningCore.strategicObservedContext?.({profile:planningProfile,clanId,locks:rawLocks})||{locks:rawLocks,live:state.cwlLive};
     const locks=observed.locks;
-    const standard=window.CWLPlanningCore.planCwl({members:state.members,archivedMembers:state.archivedMembers,locks,slots:state.config.slots,days:state.config.days});
+    const standardInput={members:state.members,archivedMembers:state.archivedMembers,locks,slots:state.config.slots,days:state.config.days};
+    const standard=typeof readStandardPlan==="function"?readStandardPlan(window.CWLPlanningCore,clanId,standardInput):window.CWLPlanningCore.planCwl(standardInput);
     const resolved=window.CWLPlanningCore.resolvePublishedStrategicPlan?.({profile:planningProfile,clanId,locks,standard,live:observed.live})||{status:"none",plan:standard};
     const plan=resolved.plan;
     const status=typeof document!=="undefined"?document.getElementById("strategicPublishedStatus"):null;
