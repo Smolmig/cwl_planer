@@ -92,11 +92,11 @@ do $$begin
  if not exists(select 1 from public.cwl_cloud_profiles where revision=2 and profile_json=current_setting('test.candidate')::jsonb) then raise exception 'rejected ticket changed data';end if;
 end;$$;
 reset role;
-do $begin
+do $$begin
  if (select count(*) from public.cwl_change_events where revision=2 and actor_id='22222222-2222-4222-8222-222222222222')<>1 then raise exception 'audit missing or duplicate';end if;
  if not exists(select 1 from public.cwl_profile_snapshots where revision=1 and profile_json=current_setting('test.base')::jsonb) then raise exception 'snapshot missing';end if;
  if exists(select 1 from public.cwl_change_events where revision>2) then raise exception 'no-op or rejected ticket audited as write';end if;
-end;$;
+end;$$;
 \if :{?keep_fixture}
 commit;
 \else
