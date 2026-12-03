@@ -4491,6 +4491,36 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
+/* Live CWL: independent day and administration workspaces; preserve hidden
+   attributes, existing role checks and the visible live alert/plan status. */
+#view-plan .live-plan-workspace-nav:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
+#view-plan .live-plan-workspace-nav[hidden]{display:none!important}
+#view-plan .live-plan-workspace-nav .btn{min-height:44px;white-space:normal}
+#view-plan .live-plan-workspace-nav .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
+#view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry,
+#view-plan[data-live-plan-view="days"]>#planStrategicPilot,
+#view-plan[data-live-plan-view="days"]>#planReviewPanel,
+#view-plan[data-live-plan-view="days"] #planOverview>.kpis,
+#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions,
+#view-plan[data-live-plan-view="days"] #mobileOverviewToggle{display:none!important}
+#view-plan[data-live-plan-view="settings"]>#mobileDaySwitcher,
+#view-plan[data-live-plan-view="settings"]>#planDays{display:none!important}
+#view-plan[data-live-plan-view="days"] #planOverview{padding:10px 12px!important;margin-bottom:8px}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading{margin-bottom:4px}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-kicker{display:none}
+#view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(4,minmax(0,1fr))}
+@media(max-width:370px){#view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(2,minmax(0,1fr))}}
+#view-plan .day-card[data-prep-view="plan"]>.lineup .cwl-plan-chip-enter{border:1px solid var(--green)}
+#view-plan .day-card[data-prep-view="plan"]>.lineup .cwl-plan-chip-enter .cwl-plan-state{color:var(--green)}
+@media(max-width:699px){
+ #view-plan .day-card[data-prep-view="plan"]>.lineup,
+ #view-plan .day-card[data-prep-view="desired"]>.lineup{grid-template-columns:minmax(0,1fr)!important;gap:4px}
+ #view-plan .day-card[data-prep-view]>.lineup>.player-chip{min-height:44px;padding:5px 8px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 6px;align-items:center;text-align:left}
+ #view-plan .day-card[data-prep-view]>.lineup .player-chip .cwl-plan-state{grid-column:1/-1}
+ #view-plan .day-card[data-prep-view="plan"]>.lineup>.player-chip .cwl-performance-schedule{display:none}
+}
+
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
