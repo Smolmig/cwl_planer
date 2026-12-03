@@ -6767,7 +6767,7 @@ function bindModalBackdropClose(id,onClose){
   if(deliberateBackdrop)onClose();
  });
 }
-function openLineupModal(day){if(document.getElementById("day-card-"+day)?.dataset.cwlCompletionBlocked==="true"&&!state.locks[day]?.locked){showToast("Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.");return}if(reviewLockedForVize()){showToast("Gespielte Tage sind nur für den Clanführer bearbeitbar");return}modalDay=day;modalSelection=new Set(state.locks[day]?.locked?state.locks[day].lineup:lastPlan.dayPlans[day].lineup);document.getElementById("modalTitle").textContent=`Tag ${day+1} – eingesetzte Spieler`;document.getElementById("lineupSearch").value="";renderModalList();openModal("lineupModal")}
+function openLineupModal(day){if(reviewLockedForVize()){showToast("Gespielte Tage sind nur für den Clanführer bearbeitbar");return}if(document.getElementById("day-card-"+day)?.dataset.cwlCompletionBlocked==="true"&&!state.locks[day]?.locked){showToast("Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.");return}modalDay=day;modalSelection=new Set(state.locks[day]?.locked?state.locks[day].lineup:lastPlan.dayPlans[day].lineup);document.getElementById("modalTitle").textContent=`Tag ${day+1} – eingesetzte Spieler`;document.getElementById("lineupSearch").value="";renderModalList();openModal("lineupModal")}
 function openMemberConfigHelp(m){
   document.getElementById("memberConfigHelpTitle").textContent="Spieler einstellen · "+displayMemberName(m);
   const host=document.getElementById("memberHelpSource");
