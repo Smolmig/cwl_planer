@@ -81,3 +81,28 @@ export function mergeMemberRules({base,local,remote}={}){
  if(conflicts.length)return fail("member_conflict",conflicts);
  return {ok:true,merged,localChanges,remoteChanges,requiresWrite:localChanges.length>0,requiresValidation:true};
 }
+
+// A normalized browser profile may contain defaults or transformed legacy
+// fields that were never written to the server. Compare local intent against
+// the normalized baseline, but apply only approved rule deltas to the raw
+// server baseline. Never send a normalized full-document replacement on retry.
+export function prepareMemberRuleMerge({rawBase,base,local,remote}={}){
+ const fail=reason=>({ok:false,reason,conflicts:[]});
+ if(![rawBase,base,local,remote].every(profileShape))return fail("invalid_profile");
+ if(rawBase.id!==base.id||rawBase.config.days!==base.config.days||rawBase.config.slots!==base.config.slots||
+  rawBase.members.length!==base.members.length||
+  !same([...frozenDays(rawBase)].sort(),[...frozenDays(base)].sort()))return fail("baseline_mismatch");
+ for(let i=0;i<base.members.length;i++){
+  const raw=rawBase.members[i],b=base.members[i];
+  if(raw.id!==b.id||raw.playerTag!==b.playerTag||delta(raw,b).length)return fail("baseline_rule_mismatch");
+ }
+ const localCheck=mergeMemberRules({base,local,remote:base});
+ if(!localCheck.ok)return localCheck;
+ const projected=copy(rawBase);
+ const members=new Map(projected.members.map(m=>[m.id,m]));
+ for(const c of localCheck.localChanges){
+  const m=members.get(c.id);
+  if(c.field==="statuses")m.statuses[c.day-1]=c.value;else m[c.field]=c.value;
+ }
+ return mergeMemberRules({base:rawBase,local:projected,remote});
+}
