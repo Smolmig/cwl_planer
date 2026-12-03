@@ -344,8 +344,13 @@ export function reconcileCwl(profile,payload,createMember,now=Date.now()) {
   }
   const nextLive={season:snapshot.season,clanTag:snapshot.clanTag,
     rounds:snapshot.rounds,...(warCount?{warCount}: {})};
-  if (JSON.stringify({season:previous?.season,clanTag:previous?.clanTag,rounds:previous?.rounds,
-    ...(previous?.warCount?{warCount:previous.warCount}: {})}) !== JSON.stringify(nextLive)) {
+  // PostgreSQL JSONB can reorder object keys on every roundtrip. Treat
+  // equivalent snapshots as unchanged while preserving array order and
+  // all actual fields (including roster, attack, phase and opponent).
+  const canonical=value=>JSON.stringify(value,(_key,v)=>v&&typeof v==="object"&&!Array.isArray(v)?
+    Object.fromEntries(Object.keys(v).sort().map(k=>[k,v[k]])):v);
+  if (canonical({season:previous?.season,clanTag:previous?.clanTag,rounds:previous?.rounds,
+    ...(previous?.warCount?{warCount:previous.warCount}: {})}) !== canonical(nextLive)) {
     profile.cwlLive=nextLive;
     changed=true;
   }
