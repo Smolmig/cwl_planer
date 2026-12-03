@@ -227,3 +227,23 @@ test("valid published plan remains available during a manual read; no false calc
  activity={state:"error"};run();assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
  ctx.state.config.strategicAuto=false;run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
 });
+
+
+test("calculation timestamps are scope-bound and do not rerender unchanged lineups",async()=>{
+ const f=fixture(),row={clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}};
+ const get=()=>vm.runInContext("automaticAssignmentActivity()",f.ctx);
+ let p=f.run();f.requests[0].resolve({data:row,error:null});await p;
+ assert.equal(f.renders(),1);assert.equal(get().calculatedAt,null);
+ f.advance(15000);p=f.run();f.requests[1].resolve({data:{...row,last_calculated_at:"2026-12-03T17:10:00Z",lineup_changed_at:"2026-12-03T17:05:00Z",calculation_observed_at:"2026-12-03T17:09:59Z"},error:null});await p;
+ assert.equal(f.renders(),1,"a calculation without a change must not rebuild the UI");
+ assert.equal(get().calculatedAt,"2026-12-03T17:10:00Z");assert.equal(get().lineupChangedAt,"2026-12-03T17:05:00Z");assert.equal(get().dataObservedAt,"2026-12-03T17:09:59Z");
+ f.advance(15000);p=f.run();assert.equal(get().calculatedAt,"2026-12-03T17:10:00Z","background poll keeps timestamps visible");
+ f.ctx.clanId="B";f.ctx.revision=7;assert.equal(get().calculatedAt,undefined);f.requests[2].resolve({data:{...row,last_calculated_at:"2026-12-03T17:11:00Z"},error:null});await p;
+ assert.equal(get().calculatedAt,undefined,"late receipt does not leak previous clan timestamps");
+});
+test("old schema fallback keeps the current assignment readable",async()=>{
+ const f=fixture(),p=f.run();f.requests[0].resolve({data:null,error:{code:"42703"}});await new Promise(r=>setImmediate(r));
+ assert.equal(f.requests.length,2);
+ f.requests[1].resolve({data:{clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}},error:null});await p;
+ assert.equal(f.state(),"available");assert.equal(f.plan().plan[0],1);
+});

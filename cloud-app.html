@@ -3753,6 +3753,8 @@ html.cloud-startup-pending .cloud-startup-splash{
 @media(max-width:480px){.strategic-manual-recompute{align-items:flex-start}#strategicManualStatus{flex-basis:100%}}
 #strategicAssignmentActivity{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 #strategicAssignmentActivity[hidden]{display:none!important}
+.strategic-calculation-times{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,160px),1fr));gap:5px 12px;margin:9px 0 6px;padding:8px 0;border-block:1px solid var(--line);font-size:12px;line-height:1.35}
+.strategic-calculation-times[hidden]{display:none!important}.strategic-calculation-times>div{min-width:0}.strategic-calculation-times dt{color:var(--muted);overflow-wrap:anywhere}.strategic-calculation-times dd{margin:2px 0 0;font-weight:600;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
 #strategicAssignmentActivity .cwl-loading-track{width:100%;flex:1 0 100%;height:4px}
 #strategicAssignmentActivity .cwl-loading-track::after{width:var(--assignment-progress,0%);background:var(--primary);animation:none;transform:none;transition:width .6s ease}
 @media(prefers-reduced-motion:reduce){#strategicAssignmentActivity .cwl-loading-track::after{transition:none}}
@@ -4715,6 +4717,11 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="plan-actions"><button class="btn small" id="copyFullPlanBtn">Gesamtplan kopieren</button><button class="btn" id="manageCwlBtn">↻ Planung zurücksetzen</button><button class="btn hidden" id="nextDayBtn"></button></div>
   </div>
   <div id="strategicPublishedStatus" class="statusline" hidden><span id="strategicPublishedText" role="status"></span>
+  <dl id="strategicCalculationTimes" class="strategic-calculation-times" hidden aria-label="Zeitpunkte der intelligenten Planung">
+    <div><dt>Letzte Berechnung</dt><dd id="strategicCalculatedAt">Noch nicht erfasst</dd></div>
+    <div><dt>Letzte Aufstellungsänderung</dt><dd id="strategicLineupChangedAt">Noch nicht erfasst</dd></div>
+    <div><dt>Clash-Datenstand</dt><dd id="strategicDataObservedAt">Noch nicht erfasst</dd></div>
+  </dl>
  <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><div id="strategicAssignmentEstimate" hidden><span id="strategicAssignmentPercent" aria-label="Geschätzter Wartefortschritt"></span><span id="strategicAssignmentRemaining"></span></div><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
   <div id="strategicManualRecompute" class="strategic-manual-recompute" hidden>
     <div><button type="button" class="btn small" id="strategicManualButton">Neu berechnen</button></div>
@@ -5991,6 +5998,16 @@ function updateStrategicActivity(){
  const a=window.CWLCloud?.getAutomaticAssignmentActivity?.()||{state:"idle"};
  const visible=!host.hidden&&state.config.strategicAuto===true;
  const published=host.dataset.planStatus==="published";
+ const times=document.getElementById("strategicCalculationTimes");
+ if(times){
+  times.hidden=!visible||!published;
+  for(const [id,value] of [["strategicCalculatedAt",a.calculatedAt],["strategicLineupChangedAt",a.lineupChangedAt],["strategicDataObservedAt",a.dataObservedAt]]){
+   const node=document.getElementById(id);if(!node)continue;
+   const date=typeof value==="string"?Date.parse(value):NaN;
+   const label=Number.isFinite(date)?new Date(date).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Noch nicht erfasst";
+   if(node.textContent!==label)node.textContent=label;
+  }
+ }
  row.hidden=!visible;
  const estimate=document.getElementById("strategicAssignmentEstimate"),percent=document.getElementById("strategicAssignmentPercent"),remaining=document.getElementById("strategicAssignmentRemaining");
  const stop=()=>{track.hidden=true;if(estimate)estimate.hidden=true;if(strategicElapsedTimer!==null){clearInterval(strategicElapsedTimer);strategicElapsedTimer=null}};
@@ -6054,7 +6071,7 @@ function calculatePlan(){
       status.className="statusline"+(resolved.status==="stale"?" strategic-notice is-warning":"");
       status.dataset.planStatus=resolved.status==="published"?"published":resolved.status==="stale"?"stale":state.config.strategicAuto?"pending":"idle";
       const statusText=document.getElementById("strategicPublishedText")||status;
-      statusText.textContent=resolved.status==="published"?"Intelligente Aufstellung aktiv · "+mode+(planningProfile.strategicPlan?.source==="collector"?" · Automatisch berechnet "+new Date(planningProfile.strategicPlan.observedAt).toLocaleString("de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):" · Übernommene Aufstellung"):
+      statusText.textContent=resolved.status==="published"?"Intelligente Aufstellung aktiv · "+mode+(planningProfile.strategicPlan?.source==="collector"?"":" · Übernommene Aufstellung"):
        resolved.status==="stale"?"⚠ Strategische Aufstellung nicht mehr passend. Standardplan angezeigt – bitte neu berechnen.":
        state.config.strategicAuto?"Intelligenter Planer an · "+mode+" · Berechnung ausstehend – derzeit Standardplan":"Standardplan aktiv · Intelligente Automatik aus";
       if(typeof updateStrategicActivity==="function")updateStrategicActivity();
