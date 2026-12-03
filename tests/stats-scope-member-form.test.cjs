@@ -173,3 +173,25 @@ test("last completed CWL survives upgrades, then expires for absent players only
  assert.equal(short.latestCwl,"2026-12");assert.equal(player(short,tags[1]).cwl.attacks,5);
  assert.equal(compute([...november,...december.slice(0,5)],null).latestCwl,"2026-11");
 });
+
+test("combined form preserves completed league through 30-day cutoff but never revives older individual CWL attendance",async()=>{
+ const {computeMemberFormV2}=await core(),tags=["#PYYY","#PQLV","#8PYL","#QPYL"];
+ const november=Array.from({length:7},(_,i)=>mkWar("prev"+i,"cwl","2026-11-0"+(i+2)+"T12:00:00Z"));
+ const december=Array.from({length:7},(_,i)=>mkWar("next"+i,"cwl","2026-12-0"+(i+2)+"T12:00:00Z"));
+ const normal=mkWar("normal","normal","2026-12-06T12:00:00Z");
+ const events=[...november.map(w=>attack(w.war_key,tags[0],3)),...december.map(w=>attack(w.war_key,tags[1],3)),attack(normal.war_key,tags[2],2)];
+ const snapshot=n=>({season:"2026-12",warCount:7,rounds:Array.from({length:7},(_,i)=>({day:i+1,available:true,state:i<n?"warEnded":"inWar"}))});
+ const run=(wars,asOf,cwlSnapshot)=>computeMemberFormV2(wars,events,{asOf,memberTags:tags,cwlSnapshot});
+ const running=run([...november,...december.slice(0,5),normal],"2026-12-10T12:00:00Z",snapshot(5));
+ assert.equal(running.latestCwl,"2026-11");
+ assert.equal(player(running,tags[0]).combined.attacks,7);
+ assert.equal(player(running,tags[1]).combined.attacks,5);
+ assert.equal(player(running,tags[1]).cwl.attacks,0);
+ const done=run([...november,...december,normal],"2027-01-03T12:00:00Z",snapshot(7));
+ assert.equal(done.latestCwl,"2026-12");
+ assert.equal(player(done,tags[0]).combined.attacks,0);
+ assert.equal(player(done,tags[0]).combined.historical,false);
+ assert.equal(player(done,tags[1]).combined.attacks,7);
+ assert.equal(player(done,tags[2]).combined.attacks,1);
+ assert.equal(player(done,tags[3]).combined.formIndex,null);
+});
