@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.45.0",
+      "releaseType": "minor",
+      "date": "2026-12-03",
+      "title": "Kompakte CWL-Kriegstage",
+      "description": "CWL: Kriegstage und Planung getrennt, Wechsel und Soll-Team direkt erreichbar. Automatische Berechnung korrigiert, vorzeitiger Abschluss verhindert."
+  },
+  {
       "version": "v1.44.3",
       "releaseType": "patch",
       "date": "2026-12-01",
