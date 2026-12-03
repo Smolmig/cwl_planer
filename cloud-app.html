@@ -4658,6 +4658,25 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
+
+/* Scoped notifications: compact topbar entry, flat native modal on all sizes. */
+.cwl-notification-trigger[hidden],#cwlNotificationCount[hidden]{display:none!important}
+.cwl-notification-trigger{position:relative;display:inline-flex;align-items:center;justify-content:center;flex:0 0 36px;width:36px;height:36px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);padding:0}
+#cwlNotificationCount{position:absolute;top:-5px;right:-5px;background:var(--primary);color:var(--bg);font-size:10px;font-weight:800;line-height:1.2;min-width:16px;padding:2px 3px;border-radius:20px}
+.cwl-notification-dialog{box-sizing:border-box;width:min(540px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;border:1px solid var(--line);border-radius:14px;padding:16px;color:var(--text);background:var(--card)}
+.cwl-notification-dialog::backdrop{background:rgba(0,0,0,.55)}
+.cwl-notification-head,.cwl-notification-item-head{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.cwl-notification-head h2{margin:0;font-size:20px}
+.cwl-notification-filters,.cwl-notification-footer{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-block:12px}
+.cwl-notification-dialog .btn{min-height:44px;min-width:0;white-space:normal;overflow-wrap:anywhere}
+.cwl-notification-filters .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
+.cwl-notification-item{padding:12px 0;border-bottom:1px solid var(--line);overflow-wrap:anywhere}
+.cwl-notification-item[data-unread=true]{border-left:3px solid var(--primary);padding-left:9px}
+.cwl-notification-item-head time{font-size:12px;color:var(--muted)}
+.cwl-notification-item ul{margin:8px 0;padding-left:18px}
+.cwl-notification-action-label{color:var(--amber);font-size:12px;font-weight:700;margin:5px 0}
+@media(max-width:520px){.cwl-notification-trigger{width:32px;height:34px;flex-basis:32px}.cwl-notification-dialog{padding:12px}.cwl-notification-head h2{font-size:18px}}
+
 </style>
 <link rel="icon" type="image/svg+xml" href="./brand-mark.svg">
 <link rel="icon" type="image/png" sizes="192x192" href="./brand-icon-192.png">
@@ -4696,7 +4715,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
       <div class="subtitle">CWL planen · Einsätze fair verteilen</div>
       <div class="profilebar"><span>Profil</span><select id="profileSelect"></select></div>
     </div>
-    <div class="top-actions"><div class="account-quick-wrap" id="accountQuickWrap">
+    <div class="top-actions"><button type="button" class="cwl-notification-trigger" id="cwlNotificationButton" hidden aria-label="Benachrichtigungen" aria-haspopup="dialog" aria-controls="cwlNotificationDialog" title="Benachrichtigungen"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="cwlNotificationCount" hidden aria-hidden="true"></span></button><div class="account-quick-wrap" id="accountQuickWrap">
  <button class="btn small account-quick-trigger" type="button" id="accountQuickButton"
   aria-expanded="false" aria-controls="accountQuickMenu" aria-label="Konto-Menü öffnen" title="Konto"><svg viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21v-2a8 8 0 0 1 16 0v2"/></svg></button>
  <div class="account-quick-menu" id="accountQuickMenu" hidden>
@@ -4707,6 +4726,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  </div><button class="cloud-toggle" id="cloudOpen" type="button" title="Clan und Konto öffnen" aria-label="Clan und Konto öffnen"><span class="cloud-toggle-icon" aria-hidden="true">☁️</span><span class="cloud-toggle-label">Clan</span></button><button class="btn small settings-gear" id="settingsOpen" type="button" aria-label="Einstellungen öffnen" title="Einstellungen">⚙</button><button class="btn small" id="helpBtn">? Hilfe</button><button class="sync-icon-button" type="button" id="syncInfoBtn" title="Automatische Aktualisierung erklären" aria-label="Information zur automatischen Aktualisierung">↻</button></div>
   </div>
 </div>
+<dialog id="cwlNotificationDialog" class="cwl-notification-dialog" aria-labelledby="cwlNotificationTitle">
+ <div class="cwl-notification-head"><h2 id="cwlNotificationTitle">Benachrichtigungen</h2><button class="btn small" type="button" id="cwlNotificationClose" autofocus>Schließen</button></div>
+ <div class="cwl-notification-filters" role="group" aria-label="Meldungen filtern"><button class="btn small" type="button" id="cwlNotificationAll" aria-pressed="true">Alle</button><button class="btn small" type="button" id="cwlNotificationAction" aria-pressed="false">Handlungsbedarf</button></div>
+ <p class="statusline" id="cwlNotificationNote"></p>
+ <div id="cwlNotificationList" class="cwl-notification-list"></div>
+ <div class="cwl-notification-footer"><button class="btn small" id="cwlNotificationMarkAll" type="button">Sichtbare als gelesen</button><button class="btn small" id="cwlNotificationAudit" type="button">Änderungslog öffnen</button></div>
+</dialog>
 <main class="content">
 <section id="view-plan" class="view active" data-day-workspace="v1">
   <div id="recoveryBanner" class="recovery-banner hidden"><b>⚠ Lokaler Speicher benötigt Aufmerksamkeit</b><p id="recoveryMessage"></p><div class="actions"><button class="btn primary hidden" id="recoveryExportBtn">JSON-Backup jetzt sichern</button><button class="btn hidden" id="recoveryRetryBtn">Speichern erneut versuchen</button><button class="btn primary hidden" id="recoveryAcceptBtn">Wiederhergestellten Stand übernehmen</button><button class="btn" id="recoveryImportBtn">Backup wiederherstellen</button><button class="btn danger" id="recoveryEmptyBtn">Leeres Profil starten</button></div></div>
