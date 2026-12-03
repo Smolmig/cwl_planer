@@ -38,8 +38,10 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  // exact finished group/own-lineup witness; wrong non-null origin stays out.
  const allWars=await readAll(rest,settings,"cwl_stat_wars",scope+"&select=clan_id,war_key,war_type,started_at,source,source_clash_tag,updated_at,finalized,missed_log_complete,team_size,opponent_tag,roster_tags&finalized=eq.true&started_at=gte."+cutoff+"&order=war_key.asc",500);
  const wars=allWars.filter(w=>w.source_clash_tag===clanTag||w.source_clash_tag==null&&w.war_type==="cwl");
+ // Normal CW keys include the fractional-second separator in the official UTC timestamp.
+ // Keep the bounded allowlist; quoted PostgREST values still reject delimiters/quotes.
  const keys=wars.map(w=>w.war_key);
- if(keys.some(k=>typeof k!=="string"||!/^[A-Za-z0-9:#_-]{1,100}$/.test(k)))return {ok:false,reason:"history_key"};
+ if(keys.some(k=>typeof k!=="string"||!/^[A-Za-z0-9:#_.-]{1,100}$/.test(k)))return {ok:false,reason:"history_key"};
  const attacks=[],missedEvents=[];
  for(let i=0;i<keys.length;i+=20){
   if(Date.now()>deadline-15000)return {ok:false,reason:"budget"};

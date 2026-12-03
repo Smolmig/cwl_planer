@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.45.0] - 2026-12-03
+
+- Laufende CWL: direkte Bereiche Kriegstage und Planung & Freigabe.
+- Vorbereitung: nur nötige Wechsel, separates vollständiges Soll-Team und aktuelle Clash-Aufstellung; vor dem Krieg keine Ergebniswerte.
+- Intelligente Automatik: normale CW-Zeitstempel korrekt einlesen; konkrete Fehlerdiagnose statt allgemeiner Meldung.
+- Kein manueller Abschluss bestätigter noch nicht beendeter Kriege. Rollen und Datenformat unverändert.
+
 ## [1.44.3] - 2026-12-01
 
 - Mitgliederform zeigt die tatsächlichen RH-Stufen ausschließlich bei einem Wechsel (z. B. Basis: RH18 + 19).

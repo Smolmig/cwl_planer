@@ -132,7 +132,7 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
   assert.equal(await entry.locator("[data-roster-back]").isVisible(),false);
   assert.match(await entry.locator(".strategic-participation-count").innerText(),/18 dabei/);
   assert.equal(await entry.locator("#strategicAutoToggle").getAttribute("aria-checked"),"true");
-  assert.match(await entry.locator(".strategic-auto-status").innerText(),/beeinflusst künftige Aufstellungen/);
+  assert.match(await entry.locator(".strategic-auto-status").innerText(),/Berechnung auf dem Server/);
   if(dir)await page.screenshot({path:path.join(dir,"shared-roster-config-1440.png")});
   await calculate.click();await entry.getByText("Kadervergleich",{exact:true}).waitFor();
   assert.match(await entry.innerText(),/Geplante Reserve/);

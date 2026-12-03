@@ -60,7 +60,7 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
       '<div class="lineup">'+dayPlan.lineup.map(id=>{
        const m=members.find(member=>member.id===id);
        return '<div class="player-chip" data-player-tag="'+m.playerTag+'">'+m.name+'</div>';
-      }).join("")+'</div></div>';
+      }).join("")+'</div><div class="day-actions"><button class="btn lock-day">Manuell bestätigen</button></div></div>';
      const {createCwlLive}=await import("/cwl-live.mjs");
      window.__round=round;window.__profile=profile;window.__ctx={active:true,hasClanTag:true,clanId:"fixture",role:"viewer",profile};
      window.__reviewLive=createCwlLive({
@@ -83,7 +83,8 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     },theme);
     await page.locator(".cwl-prep-review").waitFor();
     assert.match(await page.locator(".cwl-prep-review").textContent(),/2 raus, 2 rein/);
-    assert.equal(await page.locator(".lineup .cwl-plan-candidate-hidden").count(),2);
+    assert.equal(await page.locator(".lineup .cwl-plan-candidate-hidden").count(),13);
+    assert.equal(await page.locator(".lineup .cwl-plan-chip-enter:visible").count(),2);
     assert.equal(await page.locator(".lineup .cwl-plan-actual-exit").count(),2);
     assert.equal(await page.locator(".mobile-lineup-toggle").count(),1,
       "the original planned lineup toggle must not disappear");
@@ -97,7 +98,7 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
       exitVisible:lineup.querySelectorAll(".cwl-plan-actual-exit").length};
     });
     assert.equal(dimensions.overflow,0,"no horizontal overflow on "+width);
-    assert.equal(dimensions.count,15);
+    assert.equal(dimensions.count,4,"only incoming and outgoing players in the default swap view");
     assert.equal(dimensions.exitVisible,2);
     assert.match(await page.locator(".cwl-plan-actual-exit .player-meta").first().textContent(),
       /CWL aktuell/,"outgoing players keep the same metadata as ordinary player cards");
@@ -116,6 +117,18 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     assert.equal(await page.locator(".cwl-swap-popover").count(),0,"Escape dismisses the overlay");
     const card=page.locator("#day-card-0");
     assert.equal(await card.locator(".mobile-lineup-toggle").isVisible(),false);
+    assert.equal(await card.getAttribute("data-cwl-completion-blocked"),"true");
+    assert.equal(await card.locator(".lock-day").isVisible(),false);
+    await card.locator('[data-attack-view="desired"]').click();
+    assert.equal(await card.locator(".lineup .player-chip:visible").count(),15);
+    assert.equal(await card.locator(".lineup .cwl-plan-actual-exit:visible").count(),0);
+    assert.equal(await card.locator(".lineup .cwl-plan-chip-enter:visible").count(),2);
+    await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').click();
+    assert.equal(await card.isVisible(),false);
+    await page.evaluate(()=>window.__reviewLive.render());
+    assert.equal(await card.isVisible(),false,"refresh must preserve settings view");
+    await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').click();
+    assert.equal(await card.isVisible(),true);
     assert.equal(await page.locator("#cwlPrepDayBtn").isVisible(),true);
     assert.equal(await page.locator("#cwlCurrentDayBtn").isVisible(),false);
     await card.locator('[data-attack-view="enemy"]').click();
@@ -141,6 +154,7 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
       await window.__reviewLive.refresh();
     });
     assert.equal(await card.locator('[data-attack-view="open"]').count(),0);
+    assert.equal(await card.getAttribute("data-cwl-completion-blocked"),null);
     assert.equal(await card.locator('[data-attack-view="own"]').getAttribute("aria-pressed"),"true");
     assert.equal(await page.locator("#cwlCurrentDayBtn").isVisible(),false);
     assert.equal(await card.locator(".cwl-live-team-own .cwl-live-attack:visible").count(),15);

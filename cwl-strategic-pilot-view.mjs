@@ -147,14 +147,15 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   else if(nextToken!==token||!c?.ready&&(busy||stored)){sequence++;busy=false;token=nextToken;clear("Planstand geändert oder nicht verfügbar. Bitte neu berechnen.")}
   if(stored&&stored.expiresAt<=clock())clear("Die Vorschau ist nicht mehr aktuell. Bitte neu berechnen.");
   root.hidden=!c;syncMemberWorkspace();if(!c)return;
-  summary.textContent=c.phase==="roster"?"CWL-Kaderempfehlungen · Beta":"Intelligenter Planer · Beta";
+  summary.textContent=c.phase==="roster"?"CWL-Kaderempfehlungen · Beta":"Planungsmodus · "+({balanced:"Ausgewogen",performance:"Leistung",development:"Förderung"}[c.sharedMode]||"Beta")+(c.automatic?" · Auto":"");
   draftFields.hidden=c.phase!=="roster";draftFields.style.display=c.phase==="roster"?"grid":"none";setCandidates(c.phase==="roster"?c.candidates:[]);
   format.disabled=days.disabled=search.disabled=!c.ready||busy;
   for(const select of answersHost.querySelectorAll("select"))select.disabled=!c.ready||busy;
-  subtitle.textContent=c.phase==="roster"?(c.sharedParticipation?"Kaderempfehlung aus euren gemeinsamen Mitgliedervorgaben. Anmeldung in Clash noch nicht bestätigt.":"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt."):"Aktuelle CWL · nur bestätigte Vorbereitungstage.";
+  subtitle.textContent=c.phase==="roster"?(c.sharedParticipation?"Kaderempfehlung aus euren gemeinsamen Mitgliedervorgaben. Anmeldung in Clash noch nicht bestätigt.":"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt."):"Automatik und Modus · Beta";
   if(c.sharedMode){mode.value=c.sharedMode;modeNote.textContent=c.modeDraft?"Dein Vorschlag · noch nicht gemeinsam gespeichert.":c.canSetMode?"Gemeinsame Clan-Einstellung · gilt bis zur nächsten Änderung.":"Gemeinsamer Modus · aktuell nicht bearbeitbar."}else modeNote.textContent="";
-  autoStatus.hidden=!c.sharedMode;autoStatus.dataset.active=String(c.automatic===true);autoStatus.textContent=c.modeDraft?"Änderung vorgeschlagen · noch nicht gemeinsam freigegeben":c.automatic?"Automatische Planung aktiv · beeinflusst künftige Aufstellungen nach Freigabe und Datenprüfung.":"Automatische Planung aus · Standardplan; strategische Vorschau optional.";
+  autoStatus.hidden=!c.sharedMode;autoStatus.dataset.active=String(c.automatic===true);autoStatus.textContent=c.modeDraft?"Änderung vorgeschlagen · noch nicht gemeinsam freigegeben":c.automatic?"Automatik aktiv · Berechnung auf dem Server. Der Status oben zeigt, welcher Plan tatsächlich gilt.":"Automatische Planung aus · Standardplan; strategische Vorschau optional.";
   autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
+  button.textContent=c.phase==="daily"&&c.automatic?"Berechnungsdetails prüfen":"Vorschau berechnen";
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
   syncRosterStep();
@@ -270,7 +271,10 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
    if(result.kind==="roster"){renderRoster(result);if(isRosterWorkspace())selectRosterStep("result",root.open)}else renderDaily(result);
    armExpiry();
-  }catch{if(ticket===sequence)clear("Vorschau nicht verfügbar. Bitte später erneut berechnen. Dein Plan bleibt unverändert.")}
+  }catch(error){if(ticket===sequence){
+    const reason={strategic_context_changed:"Plan wurde während der Prüfung aktualisiert.",strategic_access:"Zugriff oder Clan-Verknüpfung konnte nicht bestätigt werden.",strategic_live_unavailable:"Aktuelle CWL-Daten konnten nicht bestätigt werden.",pilot_live_unavailable:"CWL-Format oder registrierter Kader konnte nicht bestätigt werden.",pilot_live_scope:"CWL-Datenstand abgelaufen oder unpassend.",pilot_plan_conflict:"Planungsregeln oder aktuelle Aufstellung verhindern eine sichere Empfehlung.",strategic_history_unavailable:"Spielerhistorie derzeit nicht vollständig verfügbar.",pilot_history_unavailable:"Spielerhistorie derzeit nicht verfügbar."}[error?.message]||"Berechnungsdetails derzeit nicht verfügbar.";
+    clear(reason+" Dein Plan bleibt unverändert.");
+   }}
   finally{if(ticket===sequence){busy=false;sync()}}
  }
  autoButton.addEventListener("click",async()=>{const c=getContext();if(!c?.canSetMode||busy)return;try{await setMode(c.sharedMode,c,!c.automatic)}catch{clear("Einstellung konnte nicht gespeichert werden.")}sync()});

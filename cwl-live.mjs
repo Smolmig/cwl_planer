@@ -92,7 +92,7 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   const note=doc.createElement("p");note.className="cwl-attack-workspace-note";note.setAttribute("role","status");
   const empty=doc.createElement("p");empty.className="cwl-attack-workspace-empty cwl-live-attack-empty";empty.hidden=true;
   const buttons=new Map();
-  const labels=prep?[["plan","Aufstellung"],["own","In Clash"],["enemy","Gegner"]]:ended?[["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]:[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]];
+  const labels=prep?[["plan","Wechsel"],["desired","Soll-Team"],["own","In Clash"],["enemy","Gegner"]]:ended?[["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]:[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]];
   nav.dataset.phase=phase;
   const review=section.querySelector(".cwl-prep-review");
   for(const [key,label] of labels){
@@ -105,19 +105,61 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   own.open=true;enemy.open=true;
   function select(key){
     if(!buttons.has(key))key=defaultView;
-    dayCard.dataset.attackWorkspace=key;
+    const showPlan=key==="plan"||key==="desired";
+    dayCard.dataset.attackWorkspace=showPlan?"plan":key;
+    if(prep)dayCard.dataset.prepView=key;else delete dayCard.dataset.prepView;
     for(const [id,b] of buttons)b.setAttribute("aria-pressed",String(key===id));
-    grid.hidden=key==="plan";own.hidden=key==="enemy";enemy.hidden=key!=="enemy";
+    grid.hidden=showPlan;own.hidden=key==="enemy";enemy.hidden=key!=="enemy";
     if(prep&&review)review.hidden=key!=="plan";
+    if(prep){
+      const changes=!!review?.querySelector(".cwl-prep-swap-lines");
+      for(const chip of dayCard.querySelectorAll(".lineup .player-chip")){
+        const exit=chip.classList.contains("cwl-plan-actual-exit"),present=chip.classList.contains("cwl-plan-chip-present");
+        chip.classList.toggle("cwl-plan-candidate-hidden",key==="desired"?exit:key==="plan"&&changes?present:false);
+      }
+    }
     for(const row of ownRows)row.hidden=key==="open"&&!row.classList.contains("pending");
     empty.hidden=key!=="open"||pendingRows.length!==0;
     empty.textContent=complete&&fresh?"Alle erfassten Spieler haben angegriffen.":complete?"Im gespeicherten Stand sind keine offenen Angriffe verzeichnet.":"Keine vollständigen Angaben zu offenen Angriffen verfügbar.";
     const source=fresh?"Stand aus Clash.":"Gespeicherter Stand – bitte vor Entscheidungen aktualisieren.";
-    note.textContent=prep?(key==="plan"?(fresh?"Geplante Aufstellung mit Clash-Abgleich. Wechsel im Spiel durchführen.":"Gespeicherter Stand – vor Wechseln bitte aktualisieren."):(fresh?"Vorläufige Aufstellung in Clash.":"Gespeicherte vorläufige Aufstellung.")):ended?(key==="plan"?"Geplante bzw. fixierte Aufstellung dieses Tages.":(fresh?"Krieg beendet · Ergebnisse aus Clash.":"Krieg beendet laut gespeichertem Stand.")):key==="open"?(complete?(fresh?"Noch offene Angriffe. ":"Zuletzt offene Angriffe. "):"Aufstellung unvollständig – Anzahl offener Angriffe nicht sicher. ")+source:key==="plan"?"Aufstellung und vorhandene Planaktionen. Keine Änderung der Clash-Aufstellung durch diese Ansicht.":source;
+    note.textContent=prep?(key==="plan"?(fresh?"Nur nötige Wechsel. Im Spiel durchführen.":"Gespeicherter Stand – vor Wechseln bitte aktualisieren."):(fresh?"Vorläufige Aufstellung in Clash.":"Gespeicherte vorläufige Aufstellung.")):ended?(key==="plan"?"Geplante bzw. fixierte Aufstellung dieses Tages.":(fresh?"Krieg beendet · Ergebnisse aus Clash.":"Krieg beendet laut gespeichertem Stand.")):key==="open"?(complete?(fresh?"Noch offene Angriffe. ":"Zuletzt offene Angriffe. "):"Aufstellung unvollständig – Anzahl offener Angriffe nicht sicher. ")+source:key==="plan"?"Aufstellung und vorhandene Planaktionen. Keine Änderung der Clash-Aufstellung durch diese Ansicht.":source;
+    if(prep&&key==="desired")note.textContent="Geplante Aufstellung · noch nicht zwingend in Clash.";
+    if(prep&&key==="plan"&&!review?.querySelector(".cwl-prep-swap-lines"))note.textContent=fresh?"Aufstellung und Clash-Abgleich.":"Gespeicherter Stand – bitte aktualisieren.";
     onChange(key);
   }
   select(preferred??defaultView);
   return {select};
+}
+
+// Keep current-war tasks separate from configuration without changing any
+// persisted planning input, role guard, or existing action handler.
+export function syncLivePlanWorkspace(view,active,scope=""){
+ if(!view)return;
+ let nav=view.querySelector("#livePlanWorkspaceNav");
+ if(!active){
+  delete view.dataset.livePlanView;delete view.dataset.livePlanScope;
+  if(nav)nav.hidden=true;
+  return;
+ }
+ const doc=view.ownerDocument;
+ if(!nav){
+  nav=doc.createElement("div");nav.id="livePlanWorkspaceNav";nav.className="live-plan-workspace-nav";
+  nav.setAttribute("role","group");nav.setAttribute("aria-label","CWL-Arbeitsbereich");
+  for(const [key,label] of [["days","Kriegstage"],["settings","Planung & Freigabe"]]){
+   const button=doc.createElement("button");button.type="button";button.className="btn small";
+   button.dataset.livePlanView=key;button.textContent=label;
+   button.addEventListener("click",()=>{
+    if(!view.dataset.livePlanScope)return;
+    view.dataset.livePlanView=key;
+    for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.livePlanView===key));
+   });
+   nav.append(button);
+  }
+  view.querySelector("#planOverview")?.before(nav);
+ }
+ if(view.dataset.livePlanScope!==scope){view.dataset.livePlanScope=scope;view.dataset.livePlanView="days"}
+ nav.hidden=false;
+ for(const b of nav.querySelectorAll("button"))b.setAttribute("aria-pressed",String(b.dataset.livePlanView===view.dataset.livePlanView));
 }
 
 export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onInitialSettled,onPhaseApplied,ensureCloudSaved,applyVerifiedPause}) {
@@ -589,7 +631,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
         chip.setAttribute("aria-expanded","false");
         chip.setAttribute("aria-label",(member.name||tag)+" aus Clash nehmen. Einwechselspieler anzeigen");
         const state=document.createElement("span");state.className="cwl-plan-state";
-        state.textContent="↓ Aus Clash nehmen · Wechsel anzeigen";
+        state.textContent="↓ Raus · Ersatz anzeigen";
         chip.append(state);
         chip.onclick=()=>showSwapPopover(chip,dayCard,review,profile);
         exits.push(chip);
@@ -597,8 +639,13 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       if(chip)lineup.append(chip);
     }
     for(const chip of chips)
-      if(incoming.has(tagOf(chip.dataset.playerTag)))
+      if(incoming.has(tagOf(chip.dataset.playerTag))){
+        chip.classList.add("cwl-plan-chip-enter");
+        // Legacy/non-workspace hosts retain the actual roster; the flat
+        // workspace explicitly unhides incoming players when selecting a tab.
         chip.classList.add("cwl-plan-candidate-hidden");
+        const status=document.createElement("span");status.className="cwl-plan-state";status.textContent="↑ In Clash einsetzen";chip.append(status);
+      }
     for(const chip of exits){
       const key=dayCard.id+"|"+tagOf(chip.dataset.playerTag);
       if(openedOutgoing.has(key)){showSwapPopover(chip,dayCard,review,profile);break}
@@ -606,7 +653,8 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
   }
   function renderDay(round,dayCard,profile,{fresh=false,checkedAt=0,previousRound=null,previousFresh=false}={}) {
     const focusedAttackView=dayCard.contains(document.activeElement)?document.activeElement?.dataset?.attackView:null;
-    delete dayCard.dataset.attackWorkspace;
+    delete dayCard.dataset.attackWorkspace;delete dayCard.dataset.prepView;delete dayCard.dataset.cwlCompletionBlocked;
+    if(fresh&&round?.available===true&&["preparation","inWar"].includes(round.state))dayCard.dataset.cwlCompletionBlocked="true";
     const wasOpen=expandedDays.has(round?.day)||!!dayCard.querySelector(".cwl-live-details[open]");
     const wasOpponentOpen=expandedOpponentDays.has(round?.day)||!!dayCard.querySelector(".cwl-opponent-details[open]");
     dayCard.querySelector(".cwl-live-day")?.remove();
@@ -655,7 +703,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
           "<span class='cwl-prep-out'>↓ Raus: "+esc(review.toRemove.map(m=>m.name||tagOf(m.tag)).join(", "))+"</span>"+
           "<span class='cwl-prep-in'>↑ Rein: "+esc(review.toAdd.map(m=>m.name||tagOf(m.tag)).join(", "))+"</span>"+
           "</div>":"")+
-        "<div class='statusline cwl-prep-meta'>Details in „Aufstellung“ · Stand "+
+        "<div class='statusline cwl-prep-meta'>Stand "+
         esc(new Date(checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}))+
         "</div>"+
         (review.status==="match"&&completedSwaps?.status==="changes"?
@@ -708,8 +756,9 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       return count+"/"+plannedSlots+" Angriffe · "+scoreText(side?.stars)+" ★"+
         (!rosterReady(list)?" · Teilstand":"");
     };
-    const ownScore=scoreText(round.clan?.stars),enemyScore=scoreText(round.opponent?.stars);
-    const destruct=round.clan?.destructionPercentage!==null&&round.clan?.destructionPercentage!==undefined&&
+    const preparing=round.state==="preparation";
+    const ownScore=preparing?"–":scoreText(round.clan?.stars),enemyScore=preparing?"–":scoreText(round.opponent?.stars);
+    const destruct=!preparing&&round.clan?.destructionPercentage!==null&&round.clan?.destructionPercentage!==undefined&&
       round.opponent?.destructionPercentage!==null&&round.opponent?.destructionPercentage!==undefined
       ?"<div class='cwl-live-score-detail'>Zerstörung: "+pctText(round.clan.destructionPercentage)+
         " : "+pctText(round.opponent.destructionPercentage)+"</div>":"";
@@ -724,7 +773,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       sideHtml(round.clan,"Wir")+
       "<div class='cwl-live-score-middle'><div class='cwl-live-score' aria-hidden='true'>"+
       "<span>"+ownScore+"</span><span class='cwl-live-score-colon'>:</span><span>"+enemyScore+"</span></div>"+
-      "<div class='cwl-live-score-caption'>★ Kriegssterne</div></div>"+
+      "<div class='cwl-live-score-caption'>"+(preparing?"Vorbereitung":"★ Kriegssterne")+"</div></div>"+
       sideHtml(round.opponent,"Gegner")+"</div>"+
       destruct+"<div class='cwl-live-ths' aria-label='Rathausverteilung der gegnerischen Aufstellung'><strong>Gegner-Aufstellung</strong> "+townHallSummary(enemy)+"</div>"+
       reviewHtml+
@@ -795,8 +844,9 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const postMode=renderPostseason();
     const old=document.getElementById("cwlLiveOverview");
     const button=document.getElementById("cwlLiveRefresh"),currentDayButton=document.getElementById("cwlCurrentDayBtn"),prepDayButton=document.getElementById("cwlPrepDayBtn");
-    const clearAttackWorkspaces=()=>{view?.querySelectorAll("[data-attack-workspace]").forEach(card=>delete card.dataset.attackWorkspace);for(const jump of [currentDayButton,prepDayButton])if(jump){jump.hidden=true;jump.onclick=null;}};
+    const clearAttackWorkspaces=()=>{view?.querySelectorAll("[data-attack-workspace],[data-prep-view],[data-cwl-completion-blocked]").forEach(card=>{delete card.dataset.attackWorkspace;delete card.dataset.prepView;delete card.dataset.cwlCompletionBlocked;});for(const jump of [currentDayButton,prepDayButton])if(jump){jump.hidden=true;jump.onclick=null;}};
     if(!ctx.active || !ctx.clanId || !ctx.hasClanTag || !view){
+      syncLivePlanWorkspace(view,false);
       clearAttackWorkspaces();attackViews.clear();attackViewScope="";old?.remove();button?.remove();
       document.querySelectorAll(".cwl-live-day").forEach(n=>n.remove());
       document.querySelectorAll(".day-card .lineup").forEach(lineup=>{
@@ -825,11 +875,13 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       view.querySelector(".plan-overview")?.append(node);
     }
     if(postMode){
+      syncLivePlanWorkspace(view,false);
       clearAttackWorkspaces();attackViews.clear();attackViewScope="";node.hidden=true;node.textContent="";
       document.querySelectorAll(".cwl-live-day").forEach(n=>n.remove());
       return;
     }
     if(!info){
+      syncLivePlanWorkspace(view,false);
       clearAttackWorkspaces();node.hidden=!offlineReason;
       node.textContent=offlineReason||"";
       document.querySelectorAll(".cwl-live-day").forEach(n=>n.remove());
@@ -841,6 +893,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       return;
     }
     node.hidden=false;
+    syncLivePlanWorkspace(view,info.rounds.some(r=>r.available===true&&["preparation","inWar"].includes(r.state)),ctx.clanId+"|"+info.season);
     const fresh=!!(current?.active&&activeClan===ctx.clanId&&
       current.season===info.season&&lastSuccessfulProfile===ctx.profile&&lastSuccessfulAt>0&&
       Date.now()-lastSuccessfulAt<=FRESH_WINDOW_MS&&!offlineReason);

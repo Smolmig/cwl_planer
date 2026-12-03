@@ -76,7 +76,7 @@ test("one roster panel moves to members and back without duplicate controls or s
  entry.open=true;p.relocate(d.querySelector("#members"));p.sync();assert.equal(entry.open,true);
  c={...c,key:"daily",token:"rev2",phase:"daily"};p.relocate(d.querySelector("#plan"));p.sync();
  assert.equal(entry.parentElement.id,"view-plan");assert.equal(entry.open,false);assert.equal(d.querySelectorAll("#strategicPilotCalculate").length,1);
- assert.match(entry.querySelector("summary").textContent,/Intelligenter Planer/);dom.window.close();
+ assert.match(entry.querySelector("summary").textContent,/Planungsmodus/);dom.window.close();
 });
 test("roster suitability never turns missing form or open participation into an exclusion",async()=>{
  const {preparePilotInput,buildPilotPreview}=await mod,s=data();

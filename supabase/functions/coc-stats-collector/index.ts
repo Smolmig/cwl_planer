@@ -291,12 +291,12 @@ async function runPendingStrategic(settings){
   const pending=await runner.claimPendingStrategic({rest,settings,enabled});
   if(!pending)return response({ok:true,strategicComputed:0});
   const context=await runner.loadAutomaticContext({rest,settings,clanId:pending.clanId,clanTag:pending.clanTag,enabled});
-  if(!context||context.saved.revision!==pending.revision||context.review.cycle_id!==pending.cycleId)return response({ok:true,strategicComputed:0,strategicSkipped:1});
+  if(!context||context.saved.revision!==pending.revision||context.review.cycle_id!==pending.cycleId)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:"context_changed"});
   const scan=await retrieveGames(context.clanTag,settings.gameKey,deadline,new Set(),null,true,true);
   const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline});
-  if(!result.ok)return response({ok:true,strategicComputed:0,strategicSkipped:1});
+  if(!result.ok)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason});
   const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline});
-  return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicSkipped:result.changed&&!changed?1:0});
+  return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
  }catch{return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }
 export default {

@@ -1,5 +1,5 @@
 {
-  "version": "v1.44.3",
-  "released": "2026-12-01",
-  "summary": "Mitglieder: Formwerte zeigen die tatsächliche Rathaus-Basis nur bei einem RH-Wechsel. Aufgeklappt sind die gleichwertigen Angriffe je RH sichtbar."
+  "version": "v1.45.0",
+  "released": "2026-12-03",
+  "summary": "CWL: Kriegstage und Planung getrennt, Wechsel und Soll-Team direkt erreichbar. Automatische Berechnung korrigiert, vorzeitiger Abschluss verhindert."
 }
