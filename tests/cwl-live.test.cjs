@@ -400,3 +400,17 @@ test("Running CWL attacks are documented before war end; no fake zero or missed 
  assert.deepEqual(recordedCwlAttackResults({...sanitizeSnapshot(data),clanTag:"#9PP"}),{});
  assert.deepEqual(recordedCwlAttackResults({...sanitizeSnapshot(data),season:"bad"}),{});
 });
+
+test("JSONB key reordering cannot trigger a new live profile revision; actual swaps and attacks still do",async()=>{
+ const {reconcileCwl}=await load(),p=profile(),payload=snapshot();payload.rounds[0].state="preparation";
+ const newMember=name=>({id:name,name});
+ assert.equal(reconcileCwl(p,payload,newMember,time).changed,true);
+ const reverseKeys=v=>Array.isArray(v)?v.map(reverseKeys):v&&typeof v==="object"?Object.fromEntries(Object.keys(v).sort().reverse().map(k=>[k,reverseKeys(v[k])])):v;
+ p.cwlLive=reverseKeys(p.cwlLive);const before=p.cwlLive;
+ assert.equal(reconcileCwl(p,payload,newMember,time).changed,false);
+ assert.equal(p.cwlLive,before);
+ payload.rounds[0].clan.members[0].attacks[0].stars=2;
+ assert.equal(reconcileCwl(p,payload,newMember,time).changed,true);
+ payload.rounds[0].clan.members.reverse();
+ assert.equal(reconcileCwl(p,payload,newMember,time).changed,true);
+});
