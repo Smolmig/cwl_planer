@@ -1,4 +1,5 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
+import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.46.1";
 import { createCloudBackups } from "./cloud-backups.mjs?v=1.46.1";
 import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.46.1";
 import { createCwlLive } from "./cwl-live.mjs?v=1.46.1";
@@ -16,6 +17,17 @@ const $=id=>document.getElementById(id);
 const text=(id,value)=>{if($(id))$(id).textContent=value};
 const toggle=(id,show)=>{if($(id))$(id).hidden=!show};
 const storage=window.CWLLegacy;
+let notificationReady=false,notificationEpoch=0;
+const notificationContext=()=>notificationReady&&cloud.active&&user&&clanId&&role?
+ {account:user.id,clan:clanId,role,epoch:notificationEpoch}:null;
+const notifications=createCwlNotificationView({context:notificationContext,storage:{
+ getItem:key=>localStorage.getItem(key),setItem:(key,value)=>localStorage.setItem(key,value)
+},onOpenAudit:()=>{
+ open();
+ const section=$("cloudAccountAuditSection");if(section){section.open=true;section.scrollIntoView?.({block:"start"});}
+}});
+function resetNotifications(){notificationReady=false;notificationEpoch++;notifications.reset()}
+
 let user=null,clanId=null,clans=[],role=null,revision=null,lastSerial=null,changedSerial=null;
 const LAST_CLAN_PREFIX="cwl_last_clan_";
 const savedClan=()=>{try{return user?localStorage.getItem(LAST_CLAN_PREFIX+user.id):null}catch{return null}};
@@ -1466,6 +1478,7 @@ async function sign(kind){
 // Every account change clears tenant-specific UI before any async permissions query.
 // The server still enforces RLS; this protects against stale DOM/response flashes.
 function clearClanAccountDetails(){
+ resetNotifications();
  for(const id of ["cloudAccessList","cloudPendingList","cloudBlockedList",
   "cloudAudit","cloudActiveMembers"]){$(id)?.replaceChildren();}
  for(const id of ["cloudAccessCount","cloudPendingCount","cloudBlockedCount"])text(id,"");
@@ -1561,6 +1574,7 @@ async function chooseClan(epoch=accountEpoch){
  // The initial login has its own shield already; no flash for same-clan
  // refreshes, no overlay on routine realtime changes.
  const nextClan=$("cloudClanSelect").value||null;
+ resetNotifications();
  if(cloud.active&&clanId&&nextClan&&clanId!==nextClan)
   window.CWLStartup?.begin?.("Der gewählte Clan wird geladen …",{strict:true});
  clearTimeout(debounce);
@@ -1609,12 +1623,13 @@ async function chooseClan(epoch=accountEpoch){
  window.CWLStartup?.stage?.("Planfreigabe und Cloud-Stand abgleichen …");
  await loadPlanReview(clanId);
  text("cloudSyncFeedback",(revision==null?"✓ Noch kein gemeinsames Profil gespeichert":"✓ Gemeinsamer Stand geladen")+" · "+new Date().toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}));
+ notificationReady=true;
  await audit();
  channel=sb.channel("cloud-profile-"+clanId)
  .on("postgres_changes",{event:"*",schema:"public",table:"cwl_cloud_profiles",filter:"clan_id=eq."+clanId},
    ()=>{checkRemoteChanges("realtime").catch(error)})
  .on("postgres_changes",{event:"*",schema:"public",table:"cwl_clan_memberships",filter:"clan_id=eq."+clanId},
-   ()=>{loadAccessList(clanId).catch(console.warn)})
+   ()=>{resetNotifications();checkRemoteChanges("membership").catch(error);loadAccessList(clanId).catch(console.warn)})
  .on("postgres_changes",{event:"INSERT",schema:"public",table:"cwl_change_events",filter:"clan_id=eq."+clanId},
    ()=>{checkRemoteChanges("activity").catch(error);audit().catch(console.warn)})
  .subscribe((state,err)=>{
@@ -1767,13 +1782,13 @@ async function checkRemoteChanges(reason="poll"){
   if(accessError)throw accessError;
   if(id!==clanId||epoch!==accountEpoch)return;
   if(!myAccess){
-   stopRemoteChecks();stopPresence();
+   resetNotifications();stopRemoteChecks();stopPresence();
    await listClans(accountEpoch);
    storage.toast("Dein Zugriff auf den bisherigen Clan wurde beendet.");
    return;
   }
   if(myAccess.role!==role){
-   role=myAccess.role;
+   resetNotifications();role=myAccess.role;
    const label=role==="owner"?"Mein Clan · Besitzer":role==="editor"?
     "Gemeinsamer Clan · Vize (Bearbeiten)":"Gemeinsamer Clan · Beobachter (Lesen)";
    text("cloudRole",label);
@@ -1787,6 +1802,7 @@ async function checkRemoteChanges(reason="poll"){
    loadAccessList(id).catch(console.warn);
    storage.toast("Deine Berechtigung wurde geändert: "+(role==="editor"?"Vize":role==="viewer"?"Beobachter":"Besitzer"));
   }
+  if(!notificationReady){notificationReady=true;void audit().catch(console.warn)}
  const {data,error:err}=await sb.from("cwl_cloud_profiles")
    .select("revision").eq("clan_id",id).maybeSingle();
   if(err)throw err;
@@ -2610,6 +2626,7 @@ let auditRequestSerial=0;
 async function audit(){
  if(!clanId||!user)return;
  const expected=clanId,expectedEpoch=accountEpoch,expectedActor=user.id,expectedRole=role,request=++auditRequestSerial;
+ const notificationRequest=notificationContext();
  const mayReadSuggestions=["owner","editor"].includes(expectedRole);
  // Preserve existing viewer boundary; optional review queries must never
  // prevent the profile history or initial clan load from rendering.
@@ -2622,10 +2639,11 @@ async function audit(){
   mayReadSuggestions?optional(()=>sb.from("cwl_plan_suggestions").select("id,cycle_id,author_id,status,submitted_at,decided_at,decided_by").eq("clan_id",expected).order("submitted_at",{ascending:false}).limit(40)):Promise.resolve({data:[],error:null})
  ]);
  if(expected!==clanId||expectedEpoch!==accountEpoch||expectedActor!==user?.id||expectedRole!==role||request!==auditRequestSerial)return;
- if(err)throw err;if(e2)throw e2;
+ if(err||e2){if(notificationRequest?.epoch===notificationEpoch)notifications.reset();throw err||e2}
  const entries=reviewAuditEntries(stateResult.error?null:stateResult.data,suggestionResult.error?[]:suggestionResult.data);
  renderAuditRows($("cloudAudit"),rows||[],people||[],expectedActor,JSON.stringify([expectedEpoch,expected,expectedActor,expectedRole]),
   {entries,unavailable:!!(stateResult.error||suggestionResult.error)});
+ if(notificationRequest)notifications.accept({scope:notificationRequest,epoch:notificationRequest.epoch,events:rows||[],people:people||[],review:stateResult.data?.season===currentSeason()?stateResult.data:null,suggestions:suggestionResult.data||[],complete:!stateResult.error&&!suggestionResult.error,limited:(rows||[]).length>=150||(suggestionResult.data||[]).length>=40});
 }
 function stopPresence(){
  if(presenceTimer!==null){clearInterval(presenceTimer);presenceTimer=null;}
