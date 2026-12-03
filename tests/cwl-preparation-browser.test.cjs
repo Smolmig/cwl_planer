@@ -38,7 +38,8 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     await page.evaluate(async theme=>{
      document.documentElement.dataset.theme=theme;
      document.body.classList.add("cloud-mode");
-     document.getElementById("view-plan").style.display="block";
+     // Use the real .view.active display rules, including the desktop grid.
+     document.getElementById("view-plan").classList.add("active");
      document.getElementById("planDays").innerHTML=
       '<div id="day-card-0" class="card day-card"><div class="day-head">Tag 1</div></div>';
      const alphabet="0289PYLQGRJCUV",tag=i=>"#2P"+alphabet[Math.floor(i/alphabet.length)]+alphabet[i%alphabet.length];
