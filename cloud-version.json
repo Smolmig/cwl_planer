@@ -1,5 +1,5 @@
 {
-  "version": "v1.45.2",
+  "version": "v1.45.3",
   "released": "2026-12-03",
-  "summary": "CWL: kompakter Desktop, sichtbare Ladephasen und reaktionsfähige Vorschau. Die Form nutzt die letzte abgeschlossene Liga; bereits bekannte Daten werden sinnvoll wiederverwendet."
+  "summary": "CWL: ruhiger Hintergrundabgleich, durchgehender Ladezustand mit Wartezeit, direkter Clash-Abgleich und kompaktere Berechnungsdetails."
 }

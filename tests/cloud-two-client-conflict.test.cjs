@@ -18,7 +18,7 @@ function simulatedCloud(){
  function client(role="owner"){
   let profile=clone(db.profile);
   const ctx={
-   clanId:"clan-1",role,revision:4,changedSerial:null,lastSerial:JSON.stringify(profile),
+   clanId:"clan-1",role,revision:4,accountEpoch:1,user:{id:"actor"},editingDialog:()=>false,pollPendingAutomaticAssignment:()=>{},changedSerial:null,lastSerial:JSON.stringify(profile),
    saving:false,blocked:false,hydrating:false,debounce:null,rawSavedProfile:null,
    cloud:{active:true},navigator:{onLine:true},
    planIsLocked:()=>false,renderPlanReview:()=>{},
@@ -94,4 +94,36 @@ test("Cloud emergency status is read from the synchronized profile, not local br
  assert.equal(pending(),true);
  b.profile.cocManualEmergency.pending=false;
  assert.equal(pending(),false);
+});
+
+test("routine remote hydration cannot overwrite a draft started during the read",async()=>{
+ const s=simulatedCloud(),b=s.client(),ctx=b.ctx;
+ let resolve;const read=new Promise(r=>resolve=r);
+ ctx.sb.from=()=>({select:()=>({eq:()=>({maybeSingle:()=>read})})});
+ const hydration=b.functions.loadCloudProfile("background");
+ b.edit(p=>p.members[0].note="Noch nicht gespeichert");
+ const local=ctx.changedSerial;
+ resolve({data:{profile_json:{...s.db.profile,name:"Server"},revision:5},error:null});
+ assert.equal(await hydration,false);
+ assert.equal(ctx.revision,4);assert.equal(ctx.changedSerial,local);
+ assert.equal(b.profile.members[0].note,"Noch nicht gespeichert");
+});
+test("late read from an old account cannot hydrate the same clan under a different login",async()=>{
+ const s=simulatedCloud(),b=s.client(),ctx=b.ctx;
+ let resolve;ctx.sb.from=()=>({select:()=>({eq:()=>({maybeSingle:()=>new Promise(r=>resolve=r)})})});
+ const hydration=b.functions.loadCloudProfile("background");
+ ctx.accountEpoch=2;ctx.user={id:"different"};
+ resolve({data:{profile_json:{...s.db.profile,name:"Wrong account"},revision:5},error:null});
+ assert.equal(await hydration,false);assert.equal(ctx.revision,4);assert.equal(b.profile.name,"Demo");
+});
+test("routine updates do not open a popup; conflicts query their actual revision range",()=>{
+ const remote=source.slice(source.indexOf("async function checkRemoteChanges("),source.indexOf("async function loadCloudProfile("));
+ assert.match(remote,/if\(saving\)return/);
+ assert.match(remote,/if\(isConflict&&remoteRev>lastNotifiedRevision\)/);
+ assert.match(remote,/true,localRev,remoteRev\)/);
+ assert.match(remote,/loadCloudProfile\("background"\)/);
+ assert.match(remote,/hideChangeToast\(\);/);
+ const details=source.slice(source.indexOf("async function showRemoteChangeDetails("),source.indexOf("function formatChangeSummary("));
+ assert.match(details,/\.gt\("revision",scope.from\)/);assert.match(details,/\.lte\("revision",scope.to\)/);
+ assert.match(details,/scope.epoch!==accountEpoch\|\|changeToastScope!==scope/);
 });

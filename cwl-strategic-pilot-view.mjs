@@ -230,9 +230,33 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   }
   choice.addEventListener("change",selected);filter.addEventListener("change",()=>{selected();filter.focus({preventScroll:true})});selected();
  }
+ function dailyChange(parent,change){
+  const row=el("div");row.className="strategic-daily-change";
+  const day=el("strong","Tag "+change.day),out=el("span","↓ Raus: "+(change.removed.join(", ")||"–")),incoming=el("span","↑ Rein: "+(change.added.join(", ")||"–"));
+  out.className="strategic-change-out";incoming.className="strategic-change-in";row.append(day,out,incoming);parent.append(row);
+ }
+ function dailyPlayerDetails(s){
+  const nav=el("div"),medalPane=el("section"),targetPane=el("section");nav.className="strategic-detail-nav";nav.setAttribute("role","group");nav.setAttribute("aria-label","Berechnungsdetails");
+  const medals=el("button","8-Sterne-Ziele"),targets=el("button","Angriffsziele");
+  for(const b of [medals,targets]){b.type="button";b.className="btn small";nav.append(b)}
+  const show=target=>{medalPane.hidden=target;targetPane.hidden=!target;medals.setAttribute("aria-pressed",String(!target));targets.setAttribute("aria-pressed",String(target))};
+  medals.addEventListener("click",()=>show(false));targets.addEventListener("click",()=>show(true));show(false);
+  const grid=el("div");grid.className="strategic-medal-grid";
+  medalPane.append(el("p","Belegte Sterne · bestätigte Vorbereitungseinsätze, sofern vorhanden."),grid);
+  for(const m of s.display.medals){const row=el("div");row.className="strategic-medal-row";
+   const name=el("span",m.name);name.className="strategic-medal-name";
+   const score=el("strong",m.stars);score.className="strategic-medal-score";row.append(name,score);
+   if(m.detail!=="0 bestätigte Vorbereitungseinsätze"){const note=el("small",m.detail.replace(/^0 bestätigte Vorbereitungseinsätze · /,""));row.append(note)}
+   grid.append(row);
+  }
+  if(!s.targets.length)targetPane.append(el("p","Noch keine Zielvorschläge verfügbar."));
+  for(const t of s.targets){line(targetPane,"Tag "+t.day,t.ok?t.swaps.length+" Zieltausch-Vorschläge":"Keine Zielvorschau");for(const sw of t.swaps)line(targetPane,"Angreifer "+sw.from+" → Ziel "+sw.to,sw.n+" passende Angriffe")}
+  rows.append(nav,medalPane,targetPane);
+ }
  function renderDaily(s){
   results.replaceChildren();rows.replaceChildren();details.hidden=false;const v=s.display;
-  results.append(el("h3","Tagesstrategie"),el("p",v.tableStatus),el("p",v.dataStatus));
+  const overview=el("div");overview.className="strategic-daily-overview";overview.append(el("p",v.tableStatus),el("small",v.dataStatus));
+  results.append(el("h3","Tagesstrategie"),overview);
   for(const w of s.liveTargets||[]){
    const section=el("section");section.className="strategic-live-targets";
    section.append(el("h4","Tag "+w.day+" · Offene Angriffe"),el("p",w.openAttacks+" offen · "+w.untripledBases+" Basen unter 3★"));
@@ -245,7 +269,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    results.append(section);
   }
   if(s.groupStrength?.length){const g=el("details"),summary=el("summary","Stärkeeinschätzung der CWL-Gruppe");summary.style.cssText="min-height:44px;padding:10px 0";g.append(summary,el("p","Registrierte Kader (stärkste Rathausstufen nach Kriegsgröße) und beobachtete gleich-RH-Angriffe. Keine bestätigte Tagesaufstellung oder Siegprognose."));for(const x of s.groupStrength)line(g,(x.rank??"–")+". "+x.name+(x.own?" · Eigener Clan":""),x.meanTopRh===null?"Kader unbekannt":"Ø RH "+x.meanTopRh.toFixed(1)+" · "+x.attack.n+" AG");results.append(g)}
-  if(s.rest?.ok){results.append(el("h4","Vorschlag für alle verbleibenden Tage"));if(s.rest.provisionalDays.length)results.append(el("p","Tag "+s.rest.provisionalDays.join(", ")+": Paarung noch unbekannt – vorläufig geplant."));for(const w of s.rest.warnings)notice(results,"warning","Einsatzvorgabe prüfen",w.name+" · Tag "+w.day+": "+w.alternative+" hat eine höhere vergleichbare Angriffsleistung. Fix/MUSS bleibt erhalten.");for(const d of s.rest.changes)line(results,"Tag "+d.day+" · Heraus: "+d.removed.join(", "),"Hinein: "+d.added.join(", "));if(!s.rest.changes.length)results.append(el("p","Keine Änderung gegenüber dem bisherigen Gesamtplan."));
+  if(s.rest?.ok){results.append(el("h4","Vorschlag für alle verbleibenden Tage"));if(s.rest.provisionalDays.length)results.append(el("p","Tag "+s.rest.provisionalDays.join(", ")+": Paarung noch unbekannt – vorläufig geplant."));for(const w of s.rest.warnings)notice(results,"warning","Einsatzvorgabe prüfen",w.name+" · Tag "+w.day+": "+w.alternative+" hat eine höhere vergleichbare Angriffsleistung. Fix/MUSS bleibt erhalten.");for(const d of s.rest.changes)dailyChange(results,d);if(!s.rest.changes.length)results.append(el("p","Keine Änderung gegenüber dem bisherigen Gesamtplan."));
    const c=getContext();
    if(c?.canPublish&&typeof publish==="function"){
     const apply=el("button",c.role==="vice"&&c.modeDraft?"In Entwurf übernehmen":"Aufstellung übernehmen");apply.type="button";apply.className="btn";apply.style.cssText="min-height:44px;margin:10px 0";apply.id="strategicPublish";
@@ -257,13 +281,12 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
     });results.append(apply,el("p","Die Aufstellung wird in den normalen Plan übernommen. Änderungen im Spiel erfolgen weiterhin manuell."));
    }
   }
-  if(v.recommendation){results.append(el("strong","Moduswechsel prüfen"),el("p",v.recommendation.reason),el("small","Separater Vergleich für bestätigte Vorbereitungstage – keine Änderung des Gesamtplans."));for(const c of v.recommendation.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));results.append(el("p",v.recommendation.medals))}
+  if(v.recommendation){results.append(el("strong","Moduswechsel prüfen"),el("p",v.recommendation.reason),el("small","Separater Vergleich für bestätigte Vorbereitungstage – keine Änderung des Gesamtplans."));for(const c of v.recommendation.changes)dailyChange(results,c);results.append(el("p",v.recommendation.medals))}
   if(!s.rest?.ok){
   if(!s.changes.length){if(s.editableDays.length)notice(results,"positive","Keine Wechsel empfohlen","Für die geprüften Tage ist im gewählten Modus keine Änderung vorgeschlagen.");else results.append(el("p","Kein bestätigter, bearbeitbarer Vorbereitungstag."))}
-  for(const c of s.changes)line(results,"Tag "+c.day+" · Heraus: "+c.removed.join(", "),"Hinein: "+c.added.join(", "));
+  for(const c of s.changes)dailyChange(results,c);
   }
-  rows.append(el("h4","8-Sterne-Ziele"));for(const m of v.medals)line(rows,m.name+" · "+m.detail,m.stars);
-  rows.append(el("h4","Angriffsziele"));for(const t of s.targets){line(rows,"Tag "+t.day,t.ok?t.swaps.length+" Zieltausch-Vorschläge":"Keine Zielvorschau");for(const sw of t.swaps)line(rows,"Angreifer "+sw.from+" → Ziel "+sw.to,sw.n+" passende Angriffe")}
+  dailyPlayerDetails(s);
  }
  async function run(){
   sync();const c=getContext();if(!c?.ready||busy||root.hidden)return;

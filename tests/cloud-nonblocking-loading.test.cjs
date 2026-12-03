@@ -14,7 +14,7 @@ function fixture(){
  const ctx=vm.createContext({
   cloud:{active:true},accountEpoch:1,user:{id:"user"},clanId:"A",role:"owner",revision:4,planReview:{cycle_id:"cycle"},
   changedSerial:null,saving:false,hydrating:false,blocked:false,editingDialog:()=>false,navigator:{onLine:true},
-  Date:{now:()=>time},
+  Date:{now:()=>time},document:{hidden:false},
   storage:{getProfile:()=>profile,rerender:()=>renders++,updateStrategicActivity:()=>updates++},
   sb:{from(table){
    assert.equal(table,"cwl_strategic_assignments");const filters={};
@@ -89,9 +89,9 @@ test("assignment progress UI distinguishes status, leaves other controls alone a
  const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh"].map(id=>[id,{hidden:false,dataset:{planStatus:"pending"},textContent:""}]));
  let state="waiting",reads=0;
  const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>({state}),refreshAutomaticAssignment:()=>reads++}},state:{config:{strategicAuto:true}}});
- vm.runInContext(block(html,"function updateStrategicActivity()","// A render or navigation"),ctx);
+ vm.runInContext(block(html,"let strategicElapsedTimer=","// A render or navigation"),ctx);
  const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
- run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);assert.match(nodes.strategicAssignmentActivityText.textContent,/Warte auf das Serverergebnis/);
+ run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);assert.match(nodes.strategicAssignmentActivityText.textContent,/Serverergebnis ausstehend/);
  nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,1);
  state="checking";run();assert.equal(nodes.strategicAssignmentRefresh.disabled,true);
  state="error";run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
@@ -132,4 +132,63 @@ test("preview-only history reuse is bounded and source membership is still reval
  assert.match(sync,/loadStrategicPilot\(result.mode,expected,null\)/);
  assert.match(sync,/allowRecentHistory=false/);
  assert.match(view,/load\(expectedMode,c,draft,report,true\)/);
+});
+
+test("pending assignment gets a bounded foreground-only read burst without a solver or error retry storm",async()=>{
+ const f=fixture(),tick=()=>vm.runInContext("pollPendingAutomaticAssignment()",f.ctx);
+ tick();assert.equal(f.requests.length,1);tick();assert.equal(f.requests.length,1);
+ f.requests[0].resolve({data:null,error:null});await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.state(),"waiting");tick();assert.equal(f.requests.length,1);
+ f.advance(5000);f.ctx.document.hidden=true;tick();assert.equal(f.requests.length,1);
+ f.ctx.document.hidden=false;tick();assert.equal(f.requests.length,2);
+ f.requests[1].resolve({data:null,error:null});await new Promise(resolve=>setImmediate(resolve));
+ f.advance(90000);tick();assert.equal(f.requests.length,2,"burst ends after 90 seconds");
+ const normal=f.run();assert.equal(f.requests.length,3);f.requests[2].resolve({data:null,error:null});await normal;
+ f.ctx.revision=5;tick();assert.equal(f.requests.length,4,"new saved revision gets its own burst");
+ f.requests[3].resolve({data:null,error:Error("network")});await new Promise(resolve=>setImmediate(resolve));
+ f.advance(5000);tick();assert.equal(f.requests.length,4,"errors use normal poll");
+ f.ctx.revision=6;tick();assert.equal(f.requests.length,5);
+ f.requests[4].resolve({data:{clan_id:"A",base_revision:6,cycle_id:"cycle",snapshot:{plan:[1]}},error:null});await new Promise(resolve=>setImmediate(resolve));
+ f.advance(5000);tick();assert.equal(f.requests.length,5,"published result ends burst");
+});
+test("foreground read timer has the same lifecycle as the normal poll; saves trigger only after commit",()=>{
+ const timers=block(sync,"function stopRemoteChecks()","function hideChangeToast()");
+ assert.match(timers,/clearInterval\(pendingAssignmentTimer\);pendingAssignmentTimer=null/);
+ assert.match(timers,/setInterval\(pollPendingAutomaticAssignment,5000\)/);
+ const write=block(sync,"async function writeCloud()","async function applyVerifiedPause(");
+ assert.match(write,/rawSavedProfile=JSON.parse\(snapshot\);committed=true/);
+ assert.match(write,/saving=false;\s*if\(committed&&id===clanId&&epoch===accountEpoch&&actor===user\?\.id&&!changedSerial&&!blocked\)/);
+ assert.match(write,/pollPendingAutomaticAssignment\(\)/);
+});
+
+test("assignment indicator stays visually stable between polling and waiting and shows actual elapsed time",()=>{
+ const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh","strategicAssignmentElapsed"].map(id=>[id,{hidden:false,dataset:{planStatus:"pending"},textContent:""}]));
+ let now=65000,activity={state:"waiting",pendingSince:1000,checkedAt:60000},timer=null;
+ const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>activity}},state:{config:{strategicAuto:true}},Date:class extends Date{static now(){return now}},setInterval:fn=>{timer=fn;return 1},clearInterval:()=>{timer=null}});
+ vm.runInContext(block(html,"let strategicElapsedTimer=","// A render or navigation"),ctx);
+ const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
+ run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);assert.match(nodes.strategicAssignmentElapsed.textContent,/1:04/);
+ const label=nodes.strategicAssignmentActivityText.textContent;activity={...activity,state:"checking"};run();
+ assert.equal(nodes.strategicAssignmentActivityText.textContent,label);assert.equal(nodes.strategicAssignmentTrack.hidden,false);
+ now+=1000;timer();assert.match(nodes.strategicAssignmentElapsed.textContent,/1:05/);
+ nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(timer,null);assert.equal(nodes.strategicAssignmentElapsed.hidden,true);
+});
+
+test("pending intelligent fallback never presents actionable Clash swaps; refresh is available on the war tab",()=>{
+ const live=read("cwl-live.mjs");
+ assert.match(live,/const assignmentPending=planning\?\.assignmentPending===true/);
+ assert.match(live,/const reviewFresh=fresh&&round.state==="preparation"&&!assignmentPending/);
+ assert.match(live,/Die vorläufige Standardaufstellung ist keine Wechselanweisung/);
+ assert.match(html,/assignmentPending:state.config.strategicAuto===true/);
+ assert.match(html,/#view-plan\[data-live-plan-view="days"\] #planOverview>\.plan-actions>:not\(#cwlLiveRefresh\)/);
+ assert.match(live,/pendingProfileRefresh=\{clanId:ctx.clanId,profile:ctx.profile,role:ctx.role\}/);
+ assert.match(sync,/live.refreshAfterProfileChange\?\.\(\)/);
+});
+test("daily strategy presents single-level separate medal and target sections with compact change rows",()=>{
+ const view=read("cwl-strategic-pilot-view.mjs");
+ assert.match(view,/function dailyPlayerDetails\(s\)/);
+ assert.match(view,/medalPane.hidden=target;targetPane.hidden=!target/);
+ assert.match(view,/if\(m.detail!=="0 bestätigte Vorbereitungseinsätze"\)/);
+ assert.match(view,/out.className="strategic-change-out";incoming.className="strategic-change-in"/);
+ assert.match(html,/#planStrategicPilot \.strategic-medal-grid\{display:grid/);
 });

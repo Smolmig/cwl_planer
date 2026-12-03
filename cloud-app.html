@@ -3748,7 +3748,11 @@ html.cloud-startup-pending .cloud-startup-splash{
 .cwl-loading-track[hidden]{display:none!important}
 #strategicAssignmentActivity{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 #strategicAssignmentActivity[hidden]{display:none!important}
-#strategicAssignmentActivity .cwl-loading-track{width:72px;flex:0 0 72px}
+#strategicAssignmentActivity .cwl-loading-track{width:100%;flex:1 0 100%;height:4px}
+#strategicAssignmentActivity .cwl-loading-track::after{width:45%;background:var(--primary);animation:cwl-assignment-sweep 1.8s ease-in-out infinite alternate}
+@keyframes cwl-assignment-sweep{from{transform:translateX(0)}to{transform:translateX(122%)}}
+@media(prefers-reduced-motion:reduce){#strategicAssignmentActivity .cwl-loading-track::after{animation:none;width:100%}}
+#strategicAssignmentElapsed{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 #strategicAssignmentActivityText{flex:1 1 190px;min-width:0;font-size:12px}
 #strategicAssignmentRefresh{min-height:44px;margin:0;padding:6px 12px}
 #strategicAssignmentRefresh[hidden]{display:none!important}
@@ -4535,6 +4539,23 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 }
 
 
+/* Readable, single-level strategy details; use available width rather than stretching text. */
+#strategicPilotResults .strategic-daily-overview{display:grid;gap:4px;padding:8px 0 12px;border-bottom:1px solid var(--line)}
+#strategicPilotResults .strategic-daily-overview p{margin:0;line-height:1.45}
+#strategicPilotResults .strategic-daily-overview small{color:var(--muted)}
+#planStrategicPilot .strategic-daily-change{display:grid;grid-template-columns:58px minmax(0,1fr) minmax(0,1fr);align-items:start;gap:8px;padding:9px 0;border-bottom:1px solid var(--line);font-size:13px;overflow-wrap:anywhere}
+#planStrategicPilot .strategic-change-out{color:var(--red)}
+#planStrategicPilot .strategic-change-in{color:var(--green)}
+#planStrategicPilot .strategic-detail-nav{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:6px 0 10px;max-width:480px}
+#planStrategicPilot .strategic-detail-nav .btn{min-height:44px;white-space:normal}
+#planStrategicPilot .strategic-detail-nav .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
+#planStrategicPilot .strategic-medal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:0 16px}
+#planStrategicPilot .strategic-medal-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:13px}
+#planStrategicPilot .strategic-medal-row small{grid-column:1/-1;color:var(--muted)}
+#planStrategicPilot .strategic-medal-score{font-variant-numeric:tabular-nums;white-space:nowrap}
+#strategicPilotDetails section[hidden]{display:none!important}
+@media(max-width:699px){#planStrategicPilot .strategic-daily-change{grid-template-columns:58px minmax(0,1fr)}#planStrategicPilot .strategic-daily-change .strategic-change-in{grid-column:2}}
+
 /* Live CWL: one primary workflow, compact desktop navigation, a
    bounded information rail and generous room for the actual war day. */
 #view-plan .live-plan-workspace-nav:not([hidden]){display:grid;grid-template-columns:1fr 1fr;gap:6px;margin:0 0 10px}
@@ -4543,7 +4564,6 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan .live-plan-workspace-nav .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
 #view-plan[data-live-plan-view="days"]>#planStrategicPilot,
 #view-plan[data-live-plan-view="days"] #planOverview>.kpis,
-#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions,
 #view-plan[data-live-plan-view="days"] #mobileOverviewToggle{display:none!important}
 #view-plan[data-live-plan-view="settings"]>#planCwlSeasonEntry,
 #view-plan[data-live-plan-view="settings"]>#mobileDaySwitcher,
@@ -4551,6 +4571,12 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan[data-live-plan-view="days"] #planOverview{padding:10px 12px!important;margin-bottom:8px}
 #view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading{margin-bottom:4px}
 #view-plan[data-live-plan-view="days"] #planOverview .view-lead-kicker{display:none}
+#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions>:not(#cwlLiveRefresh){display:none!important}
+#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions{margin-top:8px;display:flex}
+#view-plan[data-live-plan-view="days"] #cwlLiveRefresh{min-height:44px;width:100%}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading{flex-wrap:wrap}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading h3{white-space:nowrap;font-size:clamp(22px,2vw,28px)}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading>.actions{margin-left:auto}
 #view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 #view-plan .day-card[data-cwl-completion-blocked="true"]>.day-actions:has(>.lock-day){display:none!important}
 #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{min-width:0;margin:0 0 10px!important;padding:14px!important;border:1px solid var(--line)!important;border-radius:12px;background:var(--card)}
@@ -4678,7 +4704,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="plan-actions"><button class="btn small" id="copyFullPlanBtn">Gesamtplan kopieren</button><button class="btn" id="manageCwlBtn">↻ Planung zurücksetzen</button><button class="btn hidden" id="nextDayBtn"></button></div>
   </div>
   <div id="strategicPublishedStatus" class="statusline" hidden><span id="strategicPublishedText" role="status"></span>
- <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
+ <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><span id="strategicAssignmentElapsed" hidden></span><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
 </div>
   <section id="planModeUnavailable" class="card" role="status"><h3>Planungsmodus</h3><p>Die Einstellungen stehen momentan nicht zur Verfügung. Prüfe deinen Zugriff oder warte auf bestätigte CWL-Daten. Der gespeicherte Plan bleibt unverändert.</p></section>
   <div id="planCwlSeasonEntry" class="plan-cwl-season-shortcut" hidden>
@@ -5019,15 +5045,15 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.45.2</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.45.3</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.45.2</strong><span>CWL übersichtlicher und Ladephasen sichtbar</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.45.3</strong><span>Ruhiger Abgleich und klarere CWL-Details</span></div>
       <ul>
-       <li><b>Desktop:</b> Kompakte Tagesauswahl und Übersicht neben dem Kriegstag statt untereinander.</li>
+       <li><b>Kriegstage:</b> Clash-Daten direkt abgleichen; kompaktere Überschrift und Wechselübersicht.</li>
        <li><b>Mitglieder:</b> Planfreigabe und Vorschläge nur noch an einer Stelle.</li>
-       <li><b>Planungsmodus:</b> Bleibt bei kurzzeitig fehlenden Live-Daten sichtbar; Änderungen sind bis zur erneuten Bestätigung gesperrt.</li>
-       <li><b>Laden:</b> Echte Verarbeitungsschritte und empfangene Datenmengen; die Vorschau hält die Navigation auf unterstützten Browsern bedienbar.</li>
-       <li><b>Form:</b> Die letzte abgeschlossene CWL bleibt Referenz; normale CWs zählen weiterhin für 30 Tage.</li>
+       <li><b>Planungsmodus:</b> Berechnungsdetails für 8-Sterne-Ziele und Angriffe getrennt.</li>
+       <li><b>Laden:</b> Ruhige Ladeanzeige mit tatsächlicher Wartezeit und schnellerer Ergebnisprüfung.</li>
+       <li><b>Abgleich:</b> Erfolgreiche gemeinsame Aktualisierungen laufen ohne Popup; echte Konflikte bleiben sichtbar.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5327,7 +5353,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>AUTO / MUSS / RAUS</b><div>Pro Kriegstag: „AUTO“ lässt den Planer entscheiden, „MUSS“ verlangt den Einsatz, „RAUS“ schließt ihn für diesen Tag aus. Durch Antippen wechselst du die Einstellung.</div></div>
     <div class="help-item"><b>Erst ab / Raus ab</b><div>Damit begrenzt du die verfügbaren Tage. Beispiel: „Erst ab Tag 2“ und „Raus ab Tag 6“ bedeutet: Tag 2 bis 5 sind möglich.</div></div>
     <div class="help-item"><b>Rotation & Einsatzziel</b><div>Für Rotationsspieler wählst du „Bevorzugt“, „Ausgewogen“ oder „Seltener“. Ein genaues Einsatzziel hat Vorrang; die wählbaren Tage passen zur aktuellen CWL-Länge. Wer an allen verfügbaren Tagen spielen soll, wird als Fixspieler markiert. Alte Prioritäten bleiben erhalten, bis du sie bewusst umstellst.</div></div>
-    <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Stand prüfen“ ruft nur das gespeicherte Serverergebnis ab und startet keine zusätzliche Berechnung. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
+    <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Stand prüfen“ ruft nur das gespeicherte Serverergebnis ab und startet keine zusätzliche Berechnung. Bei ausstehender intelligenter Aufstellung zeigt die Ladeanzeige die verstrichene Wartezeit und den letzten Abruf, keine geschätzten Prozentwerte. Unter Kriegstage kannst du Clash-Daten direkt abgleichen. Der vorläufige Standardplan ist in dieser Phase keine Wechselanweisung. Erfolgreiche gemeinsame Aktualisierungen laufen im Hintergrund; nicht automatisch auflösbare Konflikte schützen deine offenen Änderungen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
     <div class="help-item"><b>Rathaus &amp; Planung</b><div>RH bedeutet Rathausstufe. Im verbundenen Cloud-Clan stammt die aktuelle Stufe aus Clash, nicht aus einer manuellen Eingabe. Historische Angriffe behalten ihre damalige Rathausstufe. In der Offline-Planung kann die Stärke manuell geschätzt werden. Die automatische CWL-Einteilung nutzt weiterhin Fairness, Einsatzziele und Tagesregeln; der Formwert ist keine automatische Einsatzgarantie.</div></div>
     <div class="help-item"><b>Formwerte in Mitglieder</b><div>Wähle CW-Form (30 Tage), CWL-Form (letzte abgeschlossene Liga) oder Kombi-Form (CW der letzten 30 Tage, letzte abgeschlossene CWL und bereits abgeschlossene Tage der laufenden CWL; keine ältere persönliche Liga als Ersatz). Der gewählte Wert steht groß auf der Karte. Angriffe gegen dasselbe Rathaus zum Zeitpunkt des Angriffs zählen für die Leistung. Auch nach einem Upgrade bleiben diese Angriffe im jeweiligen Zeitraum gültig. Nur wenn frühere Rathausstufen einfließen, zeigt die Liste die tatsächliche Basis (z. B. Basis: RH18 + 19). In der geöffneten Karte stehen die Angriffszahlen je Rathausstufe. Ein Upgrade allein macht den Wert nicht vorläufig. Die Sortierung nach Leistung verwendet genau den angezeigten Wert. Kleine Stichproben sind vorläufig. Die 3★-Quote umfasst nur vergleichbare ausgeführte Angriffe. Zuverlässigkeit berücksichtigt alle belegten ausgeführten und verpassten Pflichtangriffe im gewählten Zeitraum, unabhängig vom RH. Die Form kombiniert 65 % Leistung und 35 % Zuverlässigkeit. Ist die Zuverlässigkeit nicht ausreichend belegt, erscheint nur der Leistungsindex mit „≈“ und „Nur Leistung“. Unvollständige Nachweise bleiben vorläufig oder unbekannt. Die Sortierung ist deine persönliche Ansicht und verändert nicht die Planung. Bei weiteren verknüpften Clans, für die du bereits Leserechte hast, zählen dokumentierte Angriffe desselben Spielertags mit. Die Quellen stehen auf der Karte. Nicht sicher abgleichbare Doppelimporte werden für diese Form ausgelassen.</div></div>
     <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>In <b>Spielerstatistik</b> wählst du CW/CWL sowie Gesamt/30/90/180/365 Tage direkt; unter „Erweiterte Auswahl“ alternativ die letzten X CWs oder CWL-Durchgänge. Zeitraum und Anzahl begrenzen nicht heimlich gleichzeitig. <b>Spielerform</b> ist davon unabhängig: „Gesamtform“ (CW + CWL) und „CWL-Form“ (nur CWL), jeweils 30/90/180 Tage. Im Formtab zählen vergleichbare Angriffe derselben Rathausstufe; andere RH findest du in Angriffsdetails. Sortierung nach Formwert ist nicht dasselbe wie Sortierung nach 3★-Quote. Bei gleichem Formwert werden Ø Sterne und danach Ø Zerstörung als zusätzliche Entscheidung verwendet, sofern die Zerstörungsprozente bei beiden Spielern vollständig belegt sind. Fehlen Prozentwerte, gelten sie als unbekannt und nicht als 0 %. Ein Listenplatz ist keine garantierte Spielstärke.</div></div>
@@ -5719,15 +5745,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.45.2"></script>
-<script src="./clan-management-missed-core.js?v=1.45.2"></script>
-<script src="./clan-management-cw-core.js?v=1.45.2"></script>
-<script src="./clan-management-cw-view.js?v=1.45.2"></script>
-<script src="./cwl-deployment-filters.js?v=1.45.2"></script>
-<script src="./cwl-planning-core.js?v=1.45.2"></script>
-<script src="./cwl-plan-whatif.js?v=1.45.2"></script>
+<script src="./clan-management-core.js?v=1.45.3"></script>
+<script src="./clan-management-missed-core.js?v=1.45.3"></script>
+<script src="./clan-management-cw-core.js?v=1.45.3"></script>
+<script src="./clan-management-cw-view.js?v=1.45.3"></script>
+<script src="./cwl-deployment-filters.js?v=1.45.3"></script>
+<script src="./cwl-planning-core.js?v=1.45.3"></script>
+<script src="./cwl-plan-whatif.js?v=1.45.3"></script>
 <script>
-const APP_VERSION="v1.45.2";
+const APP_VERSION="v1.45.3";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -5935,6 +5961,7 @@ function confirmedCwlPlanningLocks(){
   }
   return locks;
 }
+let strategicElapsedTimer=null;
 function updateStrategicActivity(){
  if(typeof document==="undefined")return;
  const host=document.getElementById("strategicPublishedStatus"),row=document.getElementById("strategicAssignmentActivity"),caption=document.getElementById("strategicAssignmentActivityText"),track=document.getElementById("strategicAssignmentTrack"),button=document.getElementById("strategicAssignmentRefresh");
@@ -5942,12 +5969,18 @@ function updateStrategicActivity(){
  const a=window.CWLCloud?.getAutomaticAssignmentActivity?.()||{state:"idle"};
  const visible=!host.hidden&&state.config.strategicAuto===true&&host.dataset.planStatus!=="published";
  row.hidden=!visible;
- if(!visible){track.hidden=true;button.hidden=true;return}
+ const elapsed=document.getElementById("strategicAssignmentElapsed");
+ if(!visible){track.hidden=true;button.hidden=true;if(elapsed)elapsed.hidden=true;if(strategicElapsedTimer!==null){clearInterval(strategicElapsedTimer);strategicElapsedTimer=null}return}
  const messages={checking:"Gespeicherte Server-Aufstellung wird abgerufen …",waiting:"Warte auf das Serverergebnis. Du kannst den Planer weiter nutzen.",initial:"Serverstand noch nicht geprüft.",available:"Serverstand vorhanden, aber noch nicht für die aktuelle Planung verwendbar.",offline:"Offline · Serverstand derzeit nicht abrufbar.",blocked:"Serverabgleich pausiert, bis die Bearbeitung abgeschlossen ist.",error:"Serverstand konnte nicht geprüft werden."};
- const checked=a.checkedAt?(" · geprüft "+new Date(a.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit",second:"2-digit"})):"";
- const message=(messages[a.state]||messages.initial)+checked;
+ const running=a.state==="checking"||a.state==="waiting";
+ const message=running?"Plan gespeichert · Serverergebnis ausstehend. Du kannst weiterarbeiten.":(messages[a.state]||messages.initial);
  if(caption.textContent!==message)caption.textContent=message;
- track.hidden=a.state!=="checking"&&a.state!=="waiting";
+ track.hidden=!running;
+ if(elapsed){
+  const tick=()=>{const current=window.CWLCloud?.getAutomaticAssignmentActivity?.();if(!current||!["checking","waiting"].includes(current.state)||!current.pendingSince){elapsed.hidden=true;return}const seconds=Math.max(0,Math.floor((Date.now()-current.pendingSince)/1000));elapsed.hidden=false;elapsed.textContent="Wartezeit: "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" min"+(current.checkedAt?" · zuletzt geprüft "+new Date(current.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"")};
+  if(running){tick();if(strategicElapsedTimer===null)strategicElapsedTimer=setInterval(tick,1000)}
+  else{elapsed.hidden=true;if(strategicElapsedTimer!==null){clearInterval(strategicElapsedTimer);strategicElapsedTimer=null}}
+ }
  button.hidden=false;button.disabled=["checking","offline","blocked"].includes(a.state);
  button.title="Nur gespeicherten Serverstand abrufen – keine zusätzliche Berechnung auslösen";
  button.onclick=()=>window.CWLCloud?.refreshAutomaticAssignment?.();
@@ -7974,7 +8007,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.45.2");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.45.3");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8115,7 +8148,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.45.2");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.45.3");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8149,7 +8182,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.45.2");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.45.3");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8173,7 +8206,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.45.2");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.45.3");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8442,7 +8475,7 @@ window.CWLLegacy={
   await cloud.flushPendingChanges?.();
   return true;
  },
- getPlanningState:()=>({ok:lastPlan?.ok===true,conflicts:[...(lastPlan?.conflicts||[])]}),
+ getPlanningState:()=>({ok:lastPlan?.ok===true,conflicts:[...(lastPlan?.conflicts||[])],assignmentPending:state.config.strategicAuto===true&&window.CWLCloud?.active&&document.getElementById("strategicPublishedStatus")?.dataset.planStatus!=="published"}),
  getPlanningLocks:()=>window.CWLPlanningCore.strategicObservedContext({profile:state.config.strategicAuto===true?{...state,strategicPlan:window.CWLCloud?.getAutomaticStrategicPlan?.()||null}:state,clanId:window.CWLCloud?.active?window.CWLCloud.getActiveClanId?.():null,locks:confirmedCwlPlanningLocks()}).locks,
  getPlannedLineups:()=>lastPlan?.dayPlans||[],
  copyText:(value,message)=>copyText(value,message||"Text kopiert ✓"),
@@ -8479,6 +8512,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.45.2"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.45.3"></script>
 </body>
 </html>

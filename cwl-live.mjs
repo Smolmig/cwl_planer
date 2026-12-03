@@ -171,7 +171,7 @@ export function syncLivePlanWorkspace(view,active,scope=""){
 
 export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onInitialSettled,onPhaseApplied,ensureCloudSaved,applyVerifiedPause}) {
   let activeClan=null,interval=null,current=null,requestId=0,fetching=false,offlineReason="",confirmedNoCwl=false,lastSuccessfulAt=0;
-  let staleRoundDays=new Set(),lastSuccessfulProfile=null; // A saved fallback is never a fresh API observation.
+  let staleRoundDays=new Set(),lastSuccessfulProfile=null,pendingProfileRefresh=null; // A saved fallback is never a fresh API observation.
   let lastKnownGroup=null; // Last validated group from THIS linked clan only.
   let normalWarPriority=false,normalWarPriorityScope="";
   const FRESH_WINDOW_MS=10*60*1000; // A recent browser fetch; upstream may still cache preparation data.
@@ -692,12 +692,13 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const planning=storage.getPlanningState?.();
     const dayPlan=storage.getPlannedLineups?.().find(dp=>dp.day===round.day);
     const review=reviewPreparationLineup(profile,dayPlan,round,{planningOk:planning?.ok!==false});
-    const reviewFresh=fresh&&round.state==="preparation";
+    const assignmentPending=planning?.assignmentPending===true;
+    const reviewFresh=fresh&&round.state==="preparation"&&!assignmentPending;
     const usableReview=reviewFresh&&["match","changes"].includes(review?.status);
     const completedSwaps=reviewFresh&&review?.status==="match"&&previousFresh
       ?compareConsecutiveCwlLineups(previousRound,round):null;
     annotatePlannedLineup(dayCard,review,usableReview,round,profile);
-    const reviewHtml=!review?"":!reviewFresh
+    const reviewHtml=!review?"":assignmentPending?"<div class='cwl-prep-review'><span class='statusline'>Neue intelligente Aufstellung ausstehend. Die vorläufige Standardaufstellung ist keine Wechselanweisung. Tatsächliches Team unter In Clash.</span></div>":!reviewFresh
       ?"<div class='cwl-prep-review'><span class='statusline'>Clash-Abgleich derzeit nicht aktuell. "+
         "Die geplante Aufstellung bleibt sichtbar; bitte vor einem Wechsel CWL-Daten aktualisieren.</span></div>"
       :review.status==="unavailable"
@@ -1266,11 +1267,19 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
         // First observed success OR failure: reveal the current saved Cloud
         // state rather than leaving the cold-start shield up indefinitely.
         try{onInitialSettled?.(id)}catch(e){console.warn("Cloud start view:",e)}
+        const queued=pendingProfileRefresh;pendingProfileRefresh=null;
+        if(queued&&context().clanId===queued.clanId&&context().profile===queued.profile&&context().role===queued.role&&lastSuccessfulProfile!==queued.profile)void refreshNow();
       }
     }
   }
+  function refreshAfterProfileChange(){
+    const ctx=context();
+    if(!ctx.active||!ctx.clanId||!ctx.hasClanTag||!navigator.onLine||lastSuccessfulProfile===ctx.profile)return;
+    if(fetching){pendingProfileRefresh={clanId:ctx.clanId,profile:ctx.profile,role:ctx.role};return}
+    void refreshNow();
+  }
   function stop(){
-    requestId++;if(interval!==null){clearInterval(interval);interval=null}
+    pendingProfileRefresh=null;requestId++;if(interval!==null){clearInterval(interval);interval=null}
     activeClan=null;current=null;fetching=false;offlineReason="";confirmedNoCwl=false;lastSuccessfulAt=0;lastSuccessfulProfile=null;lastKnownGroup=null;
     normalWarPriority=false;normalWarPriorityScope="";
     closeSwapPopover();openedOutgoing.clear();
@@ -1295,7 +1304,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     return ctx.active&&ctx.clanId&&snapshot?.rounds?
       recordedCwlAttackResults(snapshot):{};
   };
-  return {start,stop,render,refresh:()=>refreshNow(true),
+  return {start,stop,render,refresh:()=>refreshNow(true),refreshAfterProfileChange,
    getLifecycle,
    // A saved snapshot or a failed API call is not evidence that signup is open
    // or that the old league has ended. Provide only a fresh phase observation.
