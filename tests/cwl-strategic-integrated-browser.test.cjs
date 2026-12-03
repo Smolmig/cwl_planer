@@ -367,3 +367,66 @@ test("manual recompute in actual Cloud shell: separate read and write, old resul
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
+
+
+test("live day workspace adds context rail only on genuinely wide windows, keeps complete roster rows",{timeout:90000},async()=>{
+ const files=new Set(["cloud-app.html","cwl-planning-core.js","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
+  if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
+  if(!files.has(name)){res.writeHead(404);res.end();return}
+  res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html; charset=utf-8":"text/javascript; charset=utf-8"});res.end(fs.readFileSync(path.join(root,name)));
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));let browser;
+ try{
+  browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
+  const page=await browser.newPage({viewport:{width:3440,height:1440}}),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",r=>r.request().url().startsWith("http://127.0.0.1:")?r.continue():r.abort());
+  await page.goto("http://127.0.0.1:"+server.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+  await page.evaluate(()=>{
+   const plan=document.getElementById("view-plan");
+   plan.dataset.livePlanView="days";document.body.classList.add("cloud-mode");
+   for(const id of ["strategicPublishedStatus","strategicCalculationTimes","strategicAssignmentActivity","strategicManualRecompute","strategicAssignmentRefresh","planCwlSeasonEntry","mobileDaySwitcher"])document.getElementById(id).hidden=false;
+   document.getElementById("strategicPublishedStatus").dataset.planStatus="published";
+   document.getElementById("strategicPublishedText").textContent="Intelligente Aufstellung aktiv · Leistung";
+   document.getElementById("strategicAssignmentActivityText").textContent="Serverstand geprüft: 21:07";
+   document.getElementById("planCwlSeasonHint").textContent="Dezember 2026 · 8 Clans · 4 von 28 Paarungen";
+   // Use actual shell and card classes; no connection or production data.
+   const days=document.getElementById("planDays");days.replaceChildren();
+   const day=document.createElement("article");day.className="card day-card";day.dataset.attackWorkspace="plan";
+   const h=document.createElement("h3");h.textContent="Tag 1 · Vorbereitung";day.append(h);
+   const lineup=document.createElement("div");lineup.className="lineup";day.append(lineup);days.append(day);
+   window.__wideRoster=count=>{lineup.replaceChildren(...Array.from({length:count},(_,i)=>{
+    const chip=document.createElement("div");chip.className="player-chip";chip.textContent=i===0?"Sehr langer Spielername – Test":"Spieler "+(i+1);
+    const meta=document.createElement("div");meta.className="player-meta";meta.textContent="RH 19 · 3★ 86 % · 7 AG";chip.append(meta);
+    const status=document.createElement("span");status.className="cwl-plan-state";status.textContent="✓ Bereits in Clash";chip.append(status);return chip
+   }))};window.__wideRoster(15);
+  });
+  const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
+  for(const [width,height,wide] of [[390,844,false],[1366,768,false],[1920,1080,false],[2560,1440,false],[2560,1080,true],[3440,1440,true],[3440,1800,false],[2100,900,true]]){
+   await page.setViewportSize({width,height});
+   for(const theme of ["arena","dark","light"]){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    const result=await page.evaluate(()=>{
+     const plan=document.getElementById("view-plan"),day=document.getElementById("planDays"),status=document.getElementById("strategicPublishedStatus"),season=document.getElementById("planCwlSeasonEntry"),switcher=document.getElementById("mobileDaySwitcher"),lineup=day.querySelector(".lineup");
+     const r=n=>n.getBoundingClientRect();return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:plan.parentElement.clientWidth,dayLeft:r(day).left,dayRight:r(day).right,statusRight:r(status).right,seasonLeft:r(season).left,switcherLeft:r(switcher).left,cols:getComputedStyle(lineup).gridTemplateColumns.split(" ").length,overflow:document.documentElement.scrollWidth>innerWidth+3};
+    });
+    assert.equal(result.overflow,false,JSON.stringify({width,height,theme,result}));
+    if(wide&&result.available>=1750){
+     assert.match(result.areas,/"overview days season"/);
+     assert.ok(result.statusRight<=result.dayLeft&&result.dayRight<=result.seasonLeft&&result.dayRight<=result.switcherLeft,JSON.stringify(result));
+     assert.equal(result.cols,5);assert.ok(result.width>1600);
+     await page.evaluate(()=>window.__wideRoster(30));
+     assert.equal(await page.locator("#planDays .lineup").evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(" ").length),6);
+     await page.evaluate(()=>window.__wideRoster(15));
+     if(dir&&theme==="arena")await page.screenshot({path:path.join(dir,"live-plan-ultrawide-"+width+"-"+height+".png")});
+    }else{
+     assert.doesNotMatch(result.areas,/"overview days season"/);
+     if(width>=1366)assert.ok(result.width<=1601,JSON.stringify(result));
+    }
+   }
+  }
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+});

@@ -4648,6 +4648,39 @@ html[data-theme] #view-more .more-menu{max-width:900px}
  #view-plan[data-live-plan-view="days"] .desktop-day-mode{flex-wrap:wrap}
  #view-plan[data-live-plan-view="days"] .cwl-live-overview{padding:8px;margin-top:8px}
 }
+/* Wide live workspace: a third context rail only when BOTH the window
+   shape and the actual available content width can support it. Normal
+   16:9 desktop, narrow windows and the mobile flow keep their existing layout. */
+@media(min-width:2000px) and (min-aspect-ratio:2/1){
+ main.content:has(>#view-plan.active[data-live-plan-view="days"]){max-width:2800px;padding-inline:clamp(20px,1.3vw,40px)}
+ @container live-cwl (min-width:1750px){
+  #view-plan[data-live-plan-view="days"].active{
+   width:100%;max-width:2640px;
+   grid-template-columns:minmax(250px,clamp(250px,13cqw,320px)) minmax(0,1fr) minmax(250px,clamp(250px,13cqw,320px));
+   grid-template-areas:"recovery recovery recovery" "nav nav nav" "overview days season" "status days switcher";
+   grid-template-rows:auto auto auto minmax(0,1fr);gap:12px 20px;align-content:start
+  }
+  #view-plan[data-live-plan-view="days"]>#planOverview,
+  #view-plan[data-live-plan-view="days"]>#strategicPublishedStatus,
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry,
+  #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{min-width:0;border-radius:12px;padding:12px!important;box-shadow:none}
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry{align-items:flex-start}
+  #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{position:static}
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentActivity,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute{align-items:flex-start}
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute>div,
+  #view-plan[data-live-plan-view="days"] #strategicManualRecompute button,
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentRefresh{width:100%;min-height:44px}
+  #view-plan[data-live-plan-view="days"] #planDays .day-card{max-width:none;padding:16px}
+  /* 15 and 30 roster cards have full rows, not a single orphan at the end.
+     Leave partial/exceptional rosters on the original automatic grid. */
+  #view-plan[data-live-plan-view="days"] #planDays .day-card>.lineup:has(>.player-chip:nth-child(15):last-child){grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+  #view-plan[data-live-plan-view="days"] #planDays .day-card>.lineup:has(>.player-chip:nth-child(30):last-child){grid-template-columns:repeat(6,minmax(0,1fr));gap:8px}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup>.player-chip{padding:10px 12px;min-height:70px;font-size:15px;line-height:1.35}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup .player-meta{font-size:12px}
+  #view-plan[data-live-plan-view="days"] #planDays .lineup .cwl-plan-state{font-size:11px}
+ }
+}
 @media(max-width:699px){
  #view-plan .day-card[data-prep-view="plan"]>.lineup{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:5px}
  #view-plan .day-card[data-prep-view="plan"]>.lineup>.player-chip{min-height:44px;padding:7px 8px;text-align:left}
