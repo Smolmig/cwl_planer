@@ -73,7 +73,7 @@ test("active CWL workspace directly shows open attacks and switches team and pla
      document.getElementById("cwlPrepDayBtn").hidden=false;
    });
    const prep=page.locator("#day-card-0"),tabs=prep.locator("[data-attack-view]");
-   assert.equal(await tabs.count(),4);
+   assert.equal(await tabs.count(),3);
    assert.equal(await prep.locator(".lineup").isVisible(),true);
    assert.equal(await prep.locator(".cwl-copy-live-swaps").isVisible(),true);
    assert.equal(await prep.locator(".cwl-attack-workspace-counts").isVisible(),false);
@@ -82,16 +82,14 @@ test("active CWL workspace directly shows open attacks and switches team and pla
    assert.equal(await page.locator("#cwlPrepDayBtn").isVisible(),true);
    await tabs.filter({hasText:"In Clash"}).click();
    assert.equal(await prep.locator(".cwl-live-team-own .cwl-roster-member:visible").count(),30);
-   assert.equal(await prep.locator(".cwl-prep-review").isVisible(),false);
+   assert.equal(await prep.locator(".cwl-prep-review").isVisible(),true);
    assert.equal(await prep.locator(".lineup").isVisible(),false);
    assert.equal(await prep.locator(".cwl-roster-list:visible").evaluate(el=>el.scrollHeight<=el.clientHeight+1),true,"no inner roster scroll");
    await tabs.filter({hasText:"Gegner"}).click();
    assert.equal(await prep.locator(".cwl-live-team-enemy .cwl-roster-member:visible").count(),30);
    assert.equal(await prep.locator(".cwl-live-team-own").isVisible(),false);
-   await tabs.filter({hasText:"Soll-Team"}).click();
+   await tabs.filter({hasText:"Aufstellung"}).click();
    assert.equal(await prep.locator(".lineup").isVisible(),true);
-   assert.equal(await prep.locator(".cwl-copy-live-swaps").isVisible(),false);
-   await tabs.filter({hasText:"Wechsel"}).click();
    assert.equal(await prep.locator(".cwl-copy-live-swaps").isVisible(),true);
    if(process.env.CWL_UX_SCREENSHOTS){await prep.screenshot({path:path.join(process.env.CWL_UX_SCREENSHOTS,"preparation-plan-"+width+".png"),animations:"disabled",timeout:10000});}
    await page.evaluate(()=>{
