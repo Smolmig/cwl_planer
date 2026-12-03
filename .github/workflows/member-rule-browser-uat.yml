@@ -1,0 +1,35 @@
+name: Member rule two-browser UAT
+on:
+  pull_request:
+    paths:
+      - 'cloud-sync.mjs'
+      - 'cloud-member-rule-*.mjs'
+      - 'cloud-app.html'
+      - 'tests/cloud-member-rule-browser.test.cjs'
+      - 'tests/fixtures/member-rule-browser-prelude.js'
+      - '.github/workflows/member-rule-browser-uat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: member-rule-browser-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Verify actual member controls across independent browser sessions
+        env:
+          CWL_TEST_BROWSER: ${{ matrix.engine }}
+        run: node --test tests/cloud-member-rule-browser.test.cjs
