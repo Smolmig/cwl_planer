@@ -496,7 +496,14 @@ export function computeMemberFormV2(wars,attacks,{
   }
   return [...byClan.values()].some(days=>days.size>=7);
  })||null;
- const scopes={cw:recent.filter(w=>w.war_type==="normal"),cwl:ended.filter(w=>w.war_type==="cwl"&&season&&month(w)===season),combined:recent};
+ const cw=recent.filter(w=>w.war_type==="normal");
+ const cwl=ended.filter(w=>w.war_type==="cwl"&&season&&month(w)===season);
+ // The combined view uses the same clan-wide reference season, not a
+ // player-specific previous league. Already finalized current-season
+ // days may supplement it until the new league replaces the reference.
+ const active=snapshotSeason===currentMonth&&!snapshotComplete?currentMonth:season!==currentMonth?currentMonth:null;
+ const activeCwl=active&&active!==season?ended.filter(w=>w.war_type==="cwl"&&month(w)===active):[];
+ const scopes={cw,cwl,combined:[...cw,...cwl,...activeCwl]};
  const older=ended.filter(w=>now-Date.parse(w.started_at)<=180*86400000);
  const shared={asOf,memberTags,memberProfiles,missedEvents,windows:[730]};
  const calc=(rows,currentThOnly)=>new Map(computePlayerFormWindows(rows,attacks,{...shared,currentThOnly}).players.map(p=>[p.tag,p.windows[730]]));
@@ -504,7 +511,7 @@ export function computeMemberFormV2(wars,attacks,{
  const models={};
  for(const [key,rows] of Object.entries(scopes)){
   const strict=calc(rows,true),all=calc(rows,false);
-  const old=calc(older.filter(w=>key==="combined"||w.war_type===(key==="cw"?"normal":"cwl")),false);
+  const old=calc(older.filter(w=>w.war_type==="normal"),false);
   models[key]=new Map(tags.map(tag=>{
    const a=strict.get(tag),b=all.get(tag),h=old.get(tag);
    const usable=x=>x?.attacks>0;
@@ -514,7 +521,7 @@ export function computeMemberFormV2(wars,attacks,{
    const league=key==="cwl";
    const chosen=usable(b)?b:!league&&usable(h)?h:b||a||null;
    const tier=usable(b)?(usable(a)?(b.attacks>=6?0:1):2):!league&&usable(h)?3:4;
-   return [tag,{...chosen,tier,scope:key,season:key==="cwl"?season:null,recentDays,
+   return [tag,{...chosen,tier,scope:key,season:key==="cw"?null:season,activeSeason:key==="combined"&&active!==season?active:null,recentDays,
      currentReliability:a?.reliability??null,currentMissedKnown:a?.missedKnown??0,currentReliabilityProvisional:!!a?.reliabilityProvisional,
      historical:tier===3,previousRh:tier!==3&&!!a?.excludedPreviousRH,selectedWars:rows.length}];
   }));
