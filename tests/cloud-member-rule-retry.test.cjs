@@ -192,3 +192,74 @@ test("server guard treats lost or malformed receipt as unknown after commit",asy
  const result=await checkMemberRuleCommit(s.args);
  assert.equal(result.reason,"commit_outcome_unknown");assert.equal(result.mustReadLatest,true);assert.equal(s.server.writes,1);
 });
+
+
+const loadEdge=()=>import("../supabase/functions/coc-member-rule-commit/member-rule-commit-handler.mjs");
+function edgeFixture(){
+ const s=serverFixture(),actor="11111111-1111-4111-8111-111111111111",clan="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa",cycle="bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
+ Object.assign(s.req.scope,{actor,clanId:clan,cycleId:cycle});s.server.scope=copy(s.req.scope);
+ const token="Bearer fake.valid.jwt",clans=[s.req.scope.clanTag,"#2PV","#2PG","#2PL","#2PC","#2PJ","#2PY","#2PU"];
+ const tags=["#2PR","#3P0","#3P2","#3P8"];
+ const group={season:"2026-12-01",state:"inWar",clans:clans.map(tag=>({tag})),
+  rounds:[{warTags:tags},...Array.from({length:6},()=>({warTags:Array(4).fill("#0")}))]};
+ const own=s.f.payload.rounds[0],players=s.f.base.members.slice(0,15).map(m=>({tag:m.playerTag}));
+ const wars=Object.fromEntries(tags.map((t,i)=>[t,{state:"preparation",teamSize:15,startTime:own.startTime,endTime:own.endTime,
+  clan:{tag:clans[i*2],members:players},opponent:{tag:clans[i*2+1],members:players}}]));
+ // API war tags use only the official alphabet (no digit 3).
+ for(let i=1;i<tags.length;i++){const old=tags[i],next="#8P"+["0","2","8"][i-1];tags[i]=next;wars[next]=wars[old];delete wars[old]}
+ let issued=null,redeemed=0,gameReads=0,authReads=0,disabled=false,loseReceipt=false;
+ const ticket="cccccccc-cccc-4ccc-8ccc-cccccccccccc";
+ const settings=()=>({enabled:!disabled,url:"https://synthetic.invalid",anonKey:"anon",serviceKey:"service",gameKey:"game"});
+ const fetchImpl=async(url,opt)=>{
+  const u=new URL(url),p=u.pathname,h=opt.headers,body=opt.body?JSON.parse(opt.body):null;
+  if(u.hostname==="cocproxy.royaleapi.dev"){
+   assert.equal(h.Authorization,"Bearer game");gameReads++;
+   if(p.includes("/leaguegroup"))return Response.json(group);
+   return Response.json(wars[decodeURIComponent(p.split("/").pop())]??null);
+  }
+  assert.equal(u.hostname,"synthetic.invalid");
+  if(p==="/auth/v1/user"){assert.equal(h.Authorization,token);assert.equal(h.apikey,"anon");authReads++;return Response.json({id:actor})}
+  if(p.endsWith("/cwl_issue_member_rule_ticket")){
+   assert.equal(h.Authorization,"Bearer service");assert.equal(h.apikey,"service");
+   issued=body;return Response.json(ticket)
+  }
+  if(p.endsWith("/cwl_redeem_member_rule_ticket")){
+   assert.equal(h.Authorization,token);assert.equal(h.apikey,"anon");assert.deepEqual(body,{p_ticket:ticket});
+   redeemed++;if(loseReceipt)throw Error("lost");return Response.json({ok:true,written:issued.p_write,revision:issued.p_revision+(issued.p_write?1:0)});
+  }
+  assert.equal(h.Authorization,token);assert.equal(h.apikey,"anon");
+  if(p.endsWith("/cwl_clan_memberships"))return Response.json([{role:s.server.scope.role}]);
+  if(p.endsWith("/cwl_clans"))return Response.json([{clash_tag:s.req.scope.clanTag,owner_user_id:actor}]);
+  if(p.endsWith("/cwl_plan_review_state"))return Response.json([{cycle_id:cycle,season:s.req.scope.season,locked:s.server.scope.locked}]);
+  if(p.endsWith("/cwl_cloud_profiles"))return Response.json([{revision:s.server.revision,profile_json:s.server.profile}]);
+  throw Error("unexpected request");
+ };
+ return {s,group,wars,settings,fetchImpl,actor,token,counts:()=>({issued,redeemed,gameReads,authReads}),disable:()=>disabled=true,lose:()=>loseReceipt=true,
+  run:async()=>{const {createMemberRuleCommitHandler}=await loadEdge();return createMemberRuleCommitHandler({settings,fetchImpl,core,clock:()=>now}).fetch(new Request("https://synthetic.invalid/commit",{method:"POST",headers:{authorization:token,"content-type":"application/json"},body:JSON.stringify(s.req)}))}};
+}
+test("Edge adapter uses verified user for reads/redemption and trusted service for issuance only",async()=>{
+ const f=edgeFixture(),r=await f.run(),data=await r.json();assert.equal(r.status,200);assert.deepEqual(data,{ok:true,written:true,revision:6});
+ const c=f.counts();assert.equal(c.authReads,1);assert.equal(c.gameReads,5);assert.equal(c.redeemed,1);
+ assert.equal(c.issued.p_actor,f.actor);assert.equal(c.issued.p_revision,5);
+ assert.equal(c.issued.p_candidate.members[0].statuses[2],"out");assert.equal(c.issued.p_candidate.members[1].statuses[3],"out");
+ assert.equal(c.issued.p_until,new Date(now+15000).toISOString());
+ assert.equal(JSON.stringify(data).includes("cccccccc"),false,"never disclose ticket");
+});
+test("Edge adapter is disabled by default and rejects spoofed actor, stale profile and missing/partial live evidence",async()=>{
+ for(const change of [f=>f.disable(),f=>f.s.req.scope.actor="99999999-9999-4999-8999-999999999999",f=>f.s.server.revision++,
+  f=>f.s.server.scope.role="viewer",f=>f.group.rounds[0].warTags[1]="#0",f=>delete f.wars[f.group.rounds[0].warTags[1]]]){
+  const f=edgeFixture();change(f);const data=await (await f.run()).json();assert.equal(data.ok,false);assert.equal(data.written,false);
+  assert.equal(f.counts().issued,null);assert.equal(f.counts().redeemed,0);
+ }
+});
+test("Edge adapter preserves unknown commit outcome after a lost redemption response",async()=>{
+ const f=edgeFixture();f.lose();const data=await (await f.run()).json();
+ assert.equal(data.reason,"commit_outcome_unknown");assert.equal(data.mustReadLatest,true);assert.equal(f.counts().redeemed,1);
+});
+test("five-war validation accepts explicitly unavailable padding only",async()=>{
+ const {validateMergedMemberPlan}=await load(),f=fixture();
+ f.base.config.days=5;f.base.cwlLive.warCount=5;f.payload.warCount=5;f.payload.rounds=f.payload.rounds.slice(0,5);
+ assert.equal(validateMergedMemberPlan({profile:f.base,scope:f.scope,observation:{payload:f.payload,observedAt:now},core,now}).ok,true);
+ f.base.cwlLive.rounds[5]={...f.base.cwlLive.rounds[0],day:6};
+ assert.equal(validateMergedMemberPlan({profile:f.base,scope:f.scope,observation:{payload:f.payload,observedAt:now},core,now}).ok,false);
+});

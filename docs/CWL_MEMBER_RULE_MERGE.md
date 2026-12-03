@@ -53,3 +53,9 @@ Keine produktive Migration oder neue Schreibrechte vorgenommen. Der Retry-Contro
 - Issuer mit separatem kurzen Advisory Lock, höchstens acht offene Tickets je Actor/256 insgesamt und global begrenzter Bereinigung von bis zu 128 abgelaufenen Tickets pro Ausgabe. Keine Warteschleife und kein Rechtezuwachs. Bei Auslastung sicher ablehnen.
 - Echte GoTrue-Passwortsessions und PostgREST-Test für zwei parallele Benutzer, Race mit exakt einer Revision, anschließend geprüfter kombinierter Kandidat, No-op, fremde/stale Tickets, Sperre und Rollenentzug mit altem JWT, Ticketlimits und globaler Ablaufbereinigung. Kombinierter Kandidat in dieser SQL/HTTP-Fixture wird bewusst als vertrauenswürdiger Testserver ausgestellt; die echte Edge-/Solver-Integration wird separat geprüft.
 - Neue CI ausstehend; keine Produktivmigration oder Freischaltung.
+
+## Phase 3c: Edge-Adapter
+
+- Erste SQL-CI 47183270607 fand fehlendes UPDATE-Spaltenrecht für FOR UPDATE SKIP LOCKED bei der ablaufenden Ticketbereinigung. 670e458 vergibt nur UPDATE(valid_until) an service_role, keine Browserrechte.
+- Neue getrennte Edge-Funktion coc-member-rule-commit standardmäßig deaktiviert. GoTrue /auth/v1/user verifiziert Identität; Scope und Profile ausschließlich unter Original-JWT lesen, unabhängige frische offizielle Gruppen-/Kriegsabfrage, dann Guard und Solver. Service-only Ticketausgabe, Einlösung ausschließlich unter Original-JWT, Ticket nie an Browser. Größen-/Zeitgrenzen, kein direkter Update-Fallback. Unklare Bestätigung führt zu read-first. Fünf-Tages-Format mit expliziten leeren Padding-Tagen unterstützt.
+- Ergänzte Edge-Adapter-Tests (mock fetch, tatsächlicher Solver), nicht mit echter HTTP-Abnahme verwechseln. Echte GoTrue/PostgREST SQL-UAT läuft separat. Browserintegration und produktive Aktivierung noch offen.
