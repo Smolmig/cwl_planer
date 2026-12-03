@@ -3748,7 +3748,11 @@ html.cloud-startup-pending .cloud-startup-splash{
 .cwl-loading-track[hidden]{display:none!important}
 #strategicAssignmentActivity{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 #strategicAssignmentActivity[hidden]{display:none!important}
-#strategicAssignmentActivity .cwl-loading-track{width:72px;flex:0 0 72px}
+#strategicAssignmentActivity .cwl-loading-track{width:100%;flex:1 0 100%;height:4px}
+#strategicAssignmentActivity .cwl-loading-track::after{width:45%;background:var(--primary);animation:cwl-assignment-sweep 1.8s ease-in-out infinite alternate}
+@keyframes cwl-assignment-sweep{from{transform:translateX(0)}to{transform:translateX(122%)}}
+@media(prefers-reduced-motion:reduce){#strategicAssignmentActivity .cwl-loading-track::after{animation:none;width:100%}}
+#strategicAssignmentElapsed{font-size:11px;color:var(--muted);font-variant-numeric:tabular-nums}
 #strategicAssignmentActivityText{flex:1 1 190px;min-width:0;font-size:12px}
 #strategicAssignmentRefresh{min-height:44px;margin:0;padding:6px 12px}
 #strategicAssignmentRefresh[hidden]{display:none!important}
@@ -4543,7 +4547,6 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan .live-plan-workspace-nav .btn[aria-pressed=true]{border-color:var(--primary);box-shadow:inset 0 -2px var(--primary)}
 #view-plan[data-live-plan-view="days"]>#planStrategicPilot,
 #view-plan[data-live-plan-view="days"] #planOverview>.kpis,
-#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions,
 #view-plan[data-live-plan-view="days"] #mobileOverviewToggle{display:none!important}
 #view-plan[data-live-plan-view="settings"]>#planCwlSeasonEntry,
 #view-plan[data-live-plan-view="settings"]>#mobileDaySwitcher,
@@ -4551,6 +4554,12 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 #view-plan[data-live-plan-view="days"] #planOverview{padding:10px 12px!important;margin-bottom:8px}
 #view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading{margin-bottom:4px}
 #view-plan[data-live-plan-view="days"] #planOverview .view-lead-kicker{display:none}
+#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions>:not(#cwlLiveRefresh){display:none!important}
+#view-plan[data-live-plan-view="days"] #planOverview>.plan-actions{margin-top:8px;display:flex}
+#view-plan[data-live-plan-view="days"] #cwlLiveRefresh{min-height:44px;width:100%}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading{flex-wrap:wrap}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading h3{white-space:nowrap;font-size:clamp(22px,2vw,28px)}
+#view-plan[data-live-plan-view="days"] #planOverview .view-lead-heading>.actions{margin-left:auto}
 #view-plan .cwl-attack-workspace-nav[data-phase="preparation"]{grid-template-columns:repeat(3,minmax(0,1fr))}
 #view-plan .day-card[data-cwl-completion-blocked="true"]>.day-actions:has(>.lock-day){display:none!important}
 #view-plan[data-live-plan-view="settings"]>#planStrategicPilot{min-width:0;margin:0 0 10px!important;padding:14px!important;border:1px solid var(--line)!important;border-radius:12px;background:var(--card)}
@@ -4678,7 +4687,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="plan-actions"><button class="btn small" id="copyFullPlanBtn">Gesamtplan kopieren</button><button class="btn" id="manageCwlBtn">↻ Planung zurücksetzen</button><button class="btn hidden" id="nextDayBtn"></button></div>
   </div>
   <div id="strategicPublishedStatus" class="statusline" hidden><span id="strategicPublishedText" role="status"></span>
- <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
+ <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><span id="strategicAssignmentElapsed" hidden></span><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
 </div>
   <section id="planModeUnavailable" class="card" role="status"><h3>Planungsmodus</h3><p>Die Einstellungen stehen momentan nicht zur Verfügung. Prüfe deinen Zugriff oder warte auf bestätigte CWL-Daten. Der gespeicherte Plan bleibt unverändert.</p></section>
   <div id="planCwlSeasonEntry" class="plan-cwl-season-shortcut" hidden>
@@ -5935,6 +5944,7 @@ function confirmedCwlPlanningLocks(){
   }
   return locks;
 }
+let strategicElapsedTimer=null;
 function updateStrategicActivity(){
  if(typeof document==="undefined")return;
  const host=document.getElementById("strategicPublishedStatus"),row=document.getElementById("strategicAssignmentActivity"),caption=document.getElementById("strategicAssignmentActivityText"),track=document.getElementById("strategicAssignmentTrack"),button=document.getElementById("strategicAssignmentRefresh");
@@ -5942,12 +5952,18 @@ function updateStrategicActivity(){
  const a=window.CWLCloud?.getAutomaticAssignmentActivity?.()||{state:"idle"};
  const visible=!host.hidden&&state.config.strategicAuto===true&&host.dataset.planStatus!=="published";
  row.hidden=!visible;
- if(!visible){track.hidden=true;button.hidden=true;return}
+ const elapsed=document.getElementById("strategicAssignmentElapsed");
+ if(!visible){track.hidden=true;button.hidden=true;if(elapsed)elapsed.hidden=true;if(strategicElapsedTimer!==null){clearInterval(strategicElapsedTimer);strategicElapsedTimer=null}return}
  const messages={checking:"Gespeicherte Server-Aufstellung wird abgerufen …",waiting:"Warte auf das Serverergebnis. Du kannst den Planer weiter nutzen.",initial:"Serverstand noch nicht geprüft.",available:"Serverstand vorhanden, aber noch nicht für die aktuelle Planung verwendbar.",offline:"Offline · Serverstand derzeit nicht abrufbar.",blocked:"Serverabgleich pausiert, bis die Bearbeitung abgeschlossen ist.",error:"Serverstand konnte nicht geprüft werden."};
- const checked=a.checkedAt?(" · geprüft "+new Date(a.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit",second:"2-digit"})):"";
- const message=(messages[a.state]||messages.initial)+checked;
+ const running=a.state==="checking"||a.state==="waiting";
+ const message=running?"Plan gespeichert · Serverergebnis ausstehend. Du kannst weiterarbeiten.":(messages[a.state]||messages.initial);
  if(caption.textContent!==message)caption.textContent=message;
- track.hidden=a.state!=="checking"&&a.state!=="waiting";
+ track.hidden=!running;
+ if(elapsed){
+  const tick=()=>{const current=window.CWLCloud?.getAutomaticAssignmentActivity?.();if(!current||!["checking","waiting"].includes(current.state)||!current.pendingSince){elapsed.hidden=true;return}const seconds=Math.max(0,Math.floor((Date.now()-current.pendingSince)/1000));elapsed.hidden=false;elapsed.textContent="Wartezeit: "+Math.floor(seconds/60)+":"+String(seconds%60).padStart(2,"0")+" min"+(current.checkedAt?" · zuletzt geprüft "+new Date(current.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"")};
+  if(running){tick();if(strategicElapsedTimer===null)strategicElapsedTimer=setInterval(tick,1000)}
+  else{elapsed.hidden=true;if(strategicElapsedTimer!==null){clearInterval(strategicElapsedTimer);strategicElapsedTimer=null}}
+ }
  button.hidden=false;button.disabled=["checking","offline","blocked"].includes(a.state);
  button.title="Nur gespeicherten Serverstand abrufen – keine zusätzliche Berechnung auslösen";
  button.onclick=()=>window.CWLCloud?.refreshAutomaticAssignment?.();
