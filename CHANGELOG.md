@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.46.0] - 2026-12-03
+
+- Intelligente CWL-Aufstellung manuell zur Neuberechnung anfordern; separater Auftrag mit Status, ohne neue Profilrevision.
+- Bestehende gültige Aufstellung bleibt sichtbar; automatische Berechnung hat Vorrang, Mehrfachanfragen werden zusammengefasst.
+- Berechtigungen, Planrevision, Zyklus und Auftragsgültigkeit werden auch beim Publizieren atomar geprüft.
+- Vollständige Berechnungszeitpunkte ohne Planänderung folgen separat.
+
 ## [1.45.4] - 2026-12-03
 
 - Korrigierte volle Breite der mobilen CWL-Daten-Ladeleiste.
