@@ -173,3 +173,22 @@ test("assignment indicator stays visually stable between polling and waiting and
  now+=1000;timer();assert.match(nodes.strategicAssignmentElapsed.textContent,/1:05/);
  nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(timer,null);assert.equal(nodes.strategicAssignmentElapsed.hidden,true);
 });
+
+test("pending intelligent fallback never presents actionable Clash swaps; refresh is available on the war tab",()=>{
+ const live=read("cwl-live.mjs");
+ assert.match(live,/const assignmentPending=planning\?\.assignmentPending===true/);
+ assert.match(live,/const reviewFresh=fresh&&round.state==="preparation"&&!assignmentPending/);
+ assert.match(live,/Die vorläufige Standardaufstellung ist keine Wechselanweisung/);
+ assert.match(html,/assignmentPending:state.config.strategicAuto===true/);
+ assert.match(html,/#view-plan\[data-live-plan-view="days"\] #planOverview>\.plan-actions>:not\(#cwlLiveRefresh\)/);
+ assert.match(live,/pendingProfileRefresh=\{clanId:ctx.clanId,profile:ctx.profile,role:ctx.role\}/);
+ assert.match(sync,/live.refreshAfterProfileChange\?\.\(\)/);
+});
+test("daily strategy presents single-level separate medal and target sections with compact change rows",()=>{
+ const view=read("cwl-strategic-pilot-view.mjs");
+ assert.match(view,/function dailyPlayerDetails\(s\)/);
+ assert.match(view,/medalPane.hidden=target;targetPane.hidden=!target/);
+ assert.match(view,/if\(m.detail!=="0 bestätigte Vorbereitungseinsätze"\)/);
+ assert.match(view,/out.className="strategic-change-out";incoming.className="strategic-change-in"/);
+ assert.match(html,/#planStrategicPilot \.strategic-medal-grid\{display:grid/);
+});
