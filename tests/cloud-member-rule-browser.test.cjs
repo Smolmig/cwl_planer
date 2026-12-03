@@ -75,7 +75,8 @@ test("two isolated browser sessions: real member controls and checked merge",{ti
   async function rule(page,id,day,times=1){
    const row=page.locator('.member[data-id="'+id+'"]');
    const detail=row.locator(".member-edit-toggle");if(await detail.getAttribute("aria-expanded")!=="true")await detail.click();
-   const toggle=row.locator(".toggle-rules");if(await toggle.getAttribute("aria-expanded")!=="true")await toggle.click();
+   // Cloud member cards already expose day rules when expanded.
+   const toggle=row.locator(".toggle-rules");if(await toggle.isVisible()&&await toggle.getAttribute("aria-expanded")!=="true")await toggle.click();
    const button=row.locator('.rulebtn[data-day="'+day+'"]');for(let i=0;i<times;i++)await button.click();
   }
   await rule(a,"m0",2);await rule(b,"m1",3,2);
