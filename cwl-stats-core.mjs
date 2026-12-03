@@ -466,7 +466,7 @@ export function computeMemberFormSummary(wars,attacks,{
  * Older/current-other-TH results are explicitly separate fallback tiers.
  */
 export function computeMemberFormV2(wars,attacks,{
- asOf=Date.now(),memberTags=[],memberProfiles=[],missedEvents=[],recentDays=30,cwlSnapshot=null
+ asOf=Date.now(),memberTags=[],memberProfiles=[],missedEvents=[],recentDays=30,cwlSnapshot=null,cwlScope=null
 }={}){
  const now=new Date(asOf).getTime();
  if(!Number.isFinite(now)||!Number.isInteger(recentDays)||recentDays<1||recentDays>90)throw Error("Ungültiges Formfenster.");
@@ -482,7 +482,7 @@ export function computeMemberFormV2(wars,attacks,{
  const snapshotCount=cwlSnapshot?.warCount===5?5:7;
  const snapshotComplete=!!snapshotSeason&&cwlSnapshot.rounds?.length===snapshotCount&&cwlSnapshot.rounds.every((r,i)=>r.available===true&&r.day===i+1&&r.state==="warEnded");
  const groups=[...new Set([...ended.filter(w=>w.war_type==="cwl").map(month),...(snapshotComplete?[snapshotSeason]:[])])].filter(Boolean).sort().reverse();
- const season=groups.find(s=>{
+ const season=cwlScope?cwlScope.completedSeason:groups.find(s=>{
   if(s>currentMonth)return false;
   if(s===snapshotSeason)return snapshotComplete;
   if(wars.some(w=>w.war_type==="cwl"&&month(w)===s&&w.finalized!==true))return false;
@@ -497,12 +497,13 @@ export function computeMemberFormV2(wars,attacks,{
   return [...byClan.values()].some(days=>days.size>=7);
  })||null;
  const cw=recent.filter(w=>w.war_type==="normal");
- const cwl=ended.filter(w=>w.war_type==="cwl"&&season&&month(w)===season);
+ const completedKeys=new Set(cwlScope?.completedWarKeys||[]),activeKeys=new Set(cwlScope?.activeWarKeys||[]);
+ const cwl=ended.filter(w=>w.war_type==="cwl"&&(cwlScope?completedKeys.has(w.war_key):season&&month(w)===season));
  // The combined view uses the same clan-wide reference season, not a
  // player-specific previous league. Already finalized current-season
  // days may supplement it until the new league replaces the reference.
- const active=snapshotSeason===currentMonth&&!snapshotComplete?currentMonth:season!==currentMonth?currentMonth:null;
- const activeCwl=active&&active!==season?ended.filter(w=>w.war_type==="cwl"&&month(w)===active):[];
+ const active=cwlScope?cwlScope.activeSeason:snapshotSeason===currentMonth&&!snapshotComplete?currentMonth:season!==currentMonth?currentMonth:null;
+ const activeCwl=active&&active!==season?ended.filter(w=>w.war_type==="cwl"&&(cwlScope?activeKeys.has(w.war_key):month(w)===active)):[];
  const scopes={cw,cwl,combined:[...cw,...cwl,...activeCwl]};
  const older=ended.filter(w=>now-Date.parse(w.started_at)<=180*86400000);
  const shared={asOf,memberTags,memberProfiles,missedEvents,windows:[730]};
