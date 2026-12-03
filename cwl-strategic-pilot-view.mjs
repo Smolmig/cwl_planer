@@ -28,7 +28,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  status.setAttribute("role","status");status.className="statusline";ds.style.cssText="min-height:44px;padding:10px 0";
  details.append(ds,rows);
  const heading=el("h3","Intelligenten Planer konfigurieren");heading.hidden=true;
- controls.append(heading,autoStatus,autoButton,field(label,mode),modeNote,draftFields,button);
+ const liveHeading=el("h3","Planungsmodus");liveHeading.className="strategic-live-heading";
+ controls.append(heading,liveHeading,autoStatus,autoButton,field(label,mode),modeNote,draftFields,button);
  const resultPane=el("div");resultPane.className="strategic-roster-result-pane";resultPane.append(status,results,details);
  subtitle.classList.add("strategic-roster-intro");
  const stepbar=el("div");stepbar.className="strategic-roster-stepbar";stepbar.hidden=true;stepbar.setAttribute("role","group");stepbar.setAttribute("aria-label","Kaderplanung Schritte");
@@ -80,6 +81,9 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   const panel=doc.getElementById("membersOverviewPanel"),nav=doc.getElementById("membersWorkspaceNav");
   const listTab=doc.getElementById("membersOverviewTab"),rosterTab=doc.getElementById("membersRosterTab");
   const inMembers=root.closest(".view")?.id==="view-members"&&!root.hidden&&getContext()?.phase==="roster";
+  const flat=!root.hidden&&root.closest("#view-plan")?.dataset.livePlanScope&&getContext()?.phase==="daily";
+  if(flat){if(root.dataset.liveFlat===undefined)root.dataset.liveFlat=String(root.open);if(!root.open)root.open=true}
+  else if(root.dataset.liveFlat!==undefined){root.open=root.dataset.liveFlat==="true";delete root.dataset.liveFlat}
   const rosterOpen=Boolean(inMembers&&root.open);
   if(panel)panel.hidden=rosterOpen;
   if(nav)nav.hidden=!inMembers;
