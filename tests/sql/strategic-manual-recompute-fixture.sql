@@ -96,9 +96,9 @@ end;$$;
 reset role;
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
-do $begin
+do $claim$begin
  if (public.cwl_claim_manual_strategic_recompute()->>'requestId') is distinct from current_setting('test.second') then raise exception 'editor claim failed';end if;
-end;$;
+end;$claim$;
 reset role;
 update public.cwl_clan_memberships set role='viewer' where user_id='22222222-2222-4222-8222-222222222222';
 select set_config('request.jwt.claim.sub','',true);
@@ -139,11 +139,11 @@ end;$test$;
 reset role;
 set local role authenticated;
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
-do $declare a jsonb;begin
+do $claim$declare a jsonb;begin
  a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
  if a->>'status' is distinct from 'queued' or a->>'requestId' is not distinct from current_setting('test.second') then raise exception 'revoked actor blocked new owner job';end if;
  perform set_config('test.third',a->>'requestId',true);
-end;$;
+end;$claim$;
 reset role;
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
@@ -152,6 +152,13 @@ declare s jsonb:=current_setting('test.snapshot')::jsonb; c uuid:='aaaaaaaa-aaaa
 begin
  if (public.cwl_claim_manual_strategic_recompute()->>'requestId') is distinct from q::text then raise exception 'owner replacement not claimed';end if;
  if public.cwl_publish_manual_strategic_assignment(current_setting('test.second')::uuid,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'old request published';end if;
+ if public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,2,clock_timestamp()+interval '1 minute',s) then raise exception 'wrong manual revision accepted';end if;
+ if public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',jsonb_set(s,'{plan,0,lineup}','["foreign"]')) then raise exception 'manual wrapper bypassed lineup validation';end if;
+ -- An expired lease must never publish; restore the original fixture clock
+ -- only to exercise the separate valid publication path in this transaction.
+ update public.cwl_strategic_manual_requests set requested_at=clock_timestamp()-interval '6 minutes' where request_id=q;
+ if public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'expired lease published';end if;
+ update public.cwl_strategic_manual_requests set requested_at=claimed_at where request_id=q;
  if not public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'valid owner publication rejected';end if;
  if not exists(select 1 from public.cwl_strategic_manual_requests where request_id=q and status='published' and finished_at is not null) then raise exception 'publication receipt not atomic';end if;
  if public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'completed job published again';end if;

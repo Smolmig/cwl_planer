@@ -99,7 +99,7 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
 
 export async function publishAutomatic({rest,settings,context,result,deadline,manualRequestId=null}){
  if(result.shadowOnly===true||!result.ok||!result.changed||!Number.isFinite(result.validUntil)||Date.now()>=result.validUntil||Date.now()>deadline-12000)return false;
- if(manualRequestId!==null&&typeof manualRequestId!=="string")return false;
+ if(manualRequestId!==null&&(typeof manualRequestId!=="string"||!manualRequestId))return false;
  const data=await rest(settings,manualRequestId?"rpc/cwl_publish_manual_strategic_assignment":"rpc/cwl_publish_strategic_assignment",{method:"POST",rows:{
   ...(manualRequestId?{p_request:manualRequestId}:{}),
   p_clan:context.clanId,p_owner:context.ownerId,p_tag:context.clanTag,p_cycle:result.expectedCycle,

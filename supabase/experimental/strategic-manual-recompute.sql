@@ -164,7 +164,7 @@ grant execute on function public.cwl_claim_manual_strategic_recompute() to servi
 -- inputs in the existing publication order, then membership and request.
 -- The normal publisher remains the sole validator and writer of assignments.
 create function public.cwl_publish_manual_strategic_assignment(p_request uuid,p_clan uuid,p_owner uuid,p_tag text,p_cycle uuid,p_revision bigint,p_valid_until timestamptz,p_snapshot jsonb)
-returns boolean language plpgsql security invoker set search_path='' as $
+returns boolean language plpgsql security invoker set search_path='' as $manual$
 declare q public.cwl_strategic_manual_requests; r public.cwl_plan_review_state; p public.cwl_cloud_profiles;
  c public.cwl_clans; m public.cwl_clan_memberships; actor uuid; n timestamptz;
 begin
@@ -194,7 +194,7 @@ begin
  update public.cwl_strategic_manual_requests set status='published',finished_at=clock_timestamp() where request_id=p_request;
  return true;
 exception when lock_not_available or deadlock_detected or serialization_failure then return false;
-end;$;
+end;$manual$;
 revoke all on function public.cwl_publish_manual_strategic_assignment(uuid,uuid,uuid,text,uuid,bigint,timestamptz,jsonb) from public,anon,authenticated,service_role;
 grant execute on function public.cwl_publish_manual_strategic_assignment(uuid,uuid,uuid,text,uuid,bigint,timestamptz,jsonb) to service_role;
 
