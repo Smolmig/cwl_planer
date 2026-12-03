@@ -1261,7 +1261,8 @@ async function submitInviteAuth(){
  }catch(err){inviteFeedback(err?.message||"Anmeldung fehlgeschlagen.",true)}
  finally{inviteSubmitting=false;$("inviteWelcomeAuthSubmit").disabled=false}
 }
-function resetRoster(){rosterRequestSerial++;roster=null;rosterDiff=null;toggle("cloudRosterDiff",false);toggle("cloudApplyRoster",false);toggle("cloudDepartedWarnings",false)}
+function resetRoster(){rosterRequestSerial++;roster=null;rosterDiff=null;
+ for(const id of ["cloudRosterStatus","autoRosterStatus"])$(id)?.removeAttribute?.("data-cwl-loading");toggle("cloudRosterDiff",false);toggle("cloudApplyRoster",false);toggle("cloudDepartedWarnings",false)}
 function showSignedIn(){
  toggle("cloudAuth",!user&&!recoveryMode&&!forgotOpen);
  toggle("cloudForgotRequest",!user&&!recoveryMode&&forgotOpen);
@@ -2064,7 +2065,7 @@ async function maybeAutoRoster(force=false){
   console.warn("Automatischer Mitgliederabgleich:",e?.message||e)}
 }
 async function getRoster({automatic=false}={}){
- let stage="Vorbereitung",isCurrentRequest=()=>true;
+ let stage="Vorbereitung",isCurrentRequest=()=>true,loadingStatus=null,loadingSerial=null;
  try{
  if(!clanId)throw Error("Bitte Clan auswählen");
  const initialClan=clanId,initialProfile=storage.getProfile()?.id||null;
@@ -2089,6 +2090,8 @@ async function getRoster({automatic=false}={}){
   !blocked&&!changedSerial;
  if(!automatic)toggle("cloudRosterBox",true);
  const status=$("cloudRosterStatus");status.textContent="Clanmitglieder werden verglichen …";status.classList.remove("error");
+ loadingSerial=requestContext.requestSerial;loadingStatus=automatic?$("autoRosterStatus"):status;
+ if(loadingStatus){loadingStatus.textContent="Mitglieder aus Clash abrufen …";loadingStatus.setAttribute?.("data-cwl-loading","true");}
  if(!automatic)$("cloudRosterBox").scrollIntoView({behavior:"auto",block:"nearest"});
  stage="Clash-Daten abrufen";
  let {data,error:err}=await sb.functions.invoke("coc-clan-members",{body:{clanId:requestContext.clanId}});
@@ -2148,6 +2151,7 @@ async function getRoster({automatic=false}={}){
  stage="Mitglieder vergleichen";
  if(!Array.isArray(data.members))throw Error("Die Clan-Mitgliederliste wurde nicht vollständig übertragen.");
  const incoming=data.members.filter(m=>m&&typeof m==="object");
+ if(loadingStatus)loadingStatus.textContent=incoming.length+" Spieler empfangen · Vorgaben und Änderungen vergleichen …";
  const rosterMap=new Map(incoming.filter(m=>/^#[0-9A-Z]+$/.test(normalizeTag(m.tag))).map(m=>[normalizeTag(m.tag),m]));
  // Reject empty, malformed or duplicate upstream rosters before any departure decision.
  // A partial API response must never mass-pause valid CWL members.
@@ -2242,7 +2246,10 @@ async function getRoster({automatic=false}={}){
    if(err instanceof TypeError || /^(type error|load failed)$/i.test(String(err?.message||"")))
      throw Error("Der Mitgliedervergleich konnte bei „"+stage+"“ nicht abgeschlossen werden. Bitte Seite neu laden und erneut versuchen.");
    throw err;
- }finally{if(automatic)rosterAutoBusy=false}
+ }finally{
+  if(loadingStatus&&(loadingSerial===null||loadingSerial===rosterRequestSerial))loadingStatus.removeAttribute?.("data-cwl-loading");
+  if(automatic)rosterAutoBusy=false
+ }
 }
 // Keep the last valid planning state with the player (identified by stable Clash tag).
 // Cloud JSON/Realtime/backups already persist unknown member fields; no DB migration.
