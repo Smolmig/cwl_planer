@@ -4664,13 +4664,22 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   #view-plan[data-live-plan-view="days"]>#strategicPublishedStatus,
   #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry,
   #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{min-width:0;border-radius:12px;padding:12px!important;box-shadow:none}
-  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry{align-items:flex-start}
+  /* Narrow context rails use one consistent action width and reading order;
+     leave the existing status colors and all normal/mobile layouts intact. */
+  #view-plan[data-live-plan-view="days"]>#planCwlSeasonEntry{display:grid;grid-template-columns:minmax(0,1fr);align-items:start;gap:8px}
   #view-plan[data-live-plan-view="days"]>#mobileDaySwitcher{position:static}
+  #view-plan[data-live-plan-view="days"] #mobileDaySwitcher .desktop-day-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+  #view-plan[data-live-plan-view="days"] #mobileDaySwitcher .desktop-day-mode .btn{min-height:44px;min-width:0;white-space:normal}
+  #view-plan[data-live-plan-view="days"] #mobileDayTabs .mobile-day-tab{min-width:0;min-height:44px}
   #view-plan[data-live-plan-view="days"] #strategicAssignmentActivity,
   #view-plan[data-live-plan-view="days"] #strategicManualRecompute{align-items:flex-start}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes{grid-template-columns:minmax(0,1fr)}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes>div{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
+  #view-plan[data-live-plan-view="days"] #strategicCalculationTimes dd{margin:0;color:var(--text)}
+  #view-plan[data-live-plan-view="days"] #planCwlSeasonOpen,
   #view-plan[data-live-plan-view="days"] #strategicManualRecompute>div,
   #view-plan[data-live-plan-view="days"] #strategicManualRecompute button,
-  #view-plan[data-live-plan-view="days"] #strategicAssignmentRefresh{width:100%;min-height:44px}
+  #view-plan[data-live-plan-view="days"] #strategicAssignmentRefresh{width:100%;min-width:0;min-height:44px;white-space:normal}
   #view-plan[data-live-plan-view="days"] #planDays .day-card{max-width:none;padding:16px}
   /* 15 and 30 roster cards have full rows, not a single orphan at the end.
      Leave partial/exceptional rosters on the original automatic grid. */
