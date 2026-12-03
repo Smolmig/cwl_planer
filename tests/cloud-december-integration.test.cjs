@@ -28,7 +28,7 @@ test("combined worker import closure ships the same solver and bypasses offline 
  for(const file of ["cwl-planning-core.js","cwl-strategic-pilot.mjs","cwl-strategic-rest.mjs","cwl-strategic-experiment.mjs"])
   assert.ok(files.has(file),file);
  assert.ok(sw.includes("cwl-strategic-[a-z-]+\\.mjs"));
- assert.match(read("cloud-sync.mjs"),/new Worker\("\.\/cwl-strategic-preview-worker\.mjs\?v=1\.45\.3"/);
+ assert.match(read("cloud-sync.mjs"),/new Worker\("\.\/cwl-strategic-preview-worker\.mjs\?v=1\.45\.4"/);
 });
 test("both archive-confirmed reference and loading feedback survive integration",()=>{
  const stats=read("cwl-stats.mjs"),html=read("cloud-app.html");
@@ -38,5 +38,5 @@ test("both archive-confirmed reference and loading feedback survive integration"
  assert.match(stats,/notice\(message,"loading"\)/);
  assert.match(html,/Kombi-Form · CW \+ CWL/);
  assert.match(html,/Stand prüfen/);
- assert.match(html,/Planfreigabe und Vorschläge nur noch an einer Stelle/);
+ assert.match(html,/Planfreigabe und Vorschläge verwaltest du ausschließlich bei „Mitglieder“/);
 });

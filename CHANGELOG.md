@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.45.4] - 2026-12-03
+
+- Korrigierte volle Breite der mobilen CWL-Daten-Ladeleiste.
+- Geschätzter Wartefortschritt und Restzeit bei ausstehendem intelligenten Ergebnis; kein vorgetäuschtes 100 %.
+- Planstand auch bei gültiger Aufstellung manuell abrufbar; letzter Abruf getrennt vom Berechnungszeitpunkt. Keine zusätzliche Solver-Auslösung.
+
 ## [1.45.3] - 2026-12-03
 
 - Stetige Ladeanzeige mit tatsächlicher Wartezeit; fehlende Serveraufstellung kurzzeitig schneller abrufen, ohne zusätzliche Berechnung auszulösen.
