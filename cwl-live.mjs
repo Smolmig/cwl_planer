@@ -107,7 +107,7 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
     if(!buttons.has(key))key=defaultView;
     const showPlan=key==="plan"||key==="desired";
     dayCard.dataset.attackWorkspace=showPlan?"plan":key;
-    if(prep)dayCard.dataset.prepView=key;
+    if(prep)dayCard.dataset.prepView=key;else delete dayCard.dataset.prepView;
     for(const [id,b] of buttons)b.setAttribute("aria-pressed",String(key===id));
     grid.hidden=showPlan;own.hidden=key==="enemy";enemy.hidden=key!=="enemy";
     if(prep&&review)review.hidden=key!=="plan";
@@ -641,6 +641,9 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     for(const chip of chips)
       if(incoming.has(tagOf(chip.dataset.playerTag))){
         chip.classList.add("cwl-plan-chip-enter");
+        // Legacy/non-workspace hosts retain the actual roster; the flat
+        // workspace explicitly unhides incoming players when selecting a tab.
+        chip.classList.add("cwl-plan-candidate-hidden");
         const status=document.createElement("span");status.className="cwl-plan-state";status.textContent="↑ In Clash einsetzen";chip.append(status);
       }
     for(const chip of exits){
