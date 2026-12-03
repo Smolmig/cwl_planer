@@ -18,7 +18,7 @@ export function automaticScope({enabled,clanId,clanTag,clan,ownerMembership,save
   season===new Date(now).toISOString().slice(0,7)&&p?.cwlLive?.season===season&&p.cwlLive.clanTag===clanTag&&
   p.config?.strategicAuto===true&&modes.includes(p.config?.strategicMode)&&p.cwlLiveIgnoredSeason!==season&&!p.cocManualEmergency?.pending;
 }
-export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,liveSnapshots=[],core,now=Date.now()}={}){
+export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
  const p=saved?.profile_json,season=p?.cwlLive?.season,mode=p?.config?.strategicMode;
  if(!validId(clanId)||!validTag(clanTag)||!Number.isSafeInteger(saved?.revision)||!p||
    p.config?.strategicAuto!==true||!modes.includes(mode)||!review?.cycle_id||typeof review.locked!=="boolean"||
@@ -55,7 +55,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
     p.cwlLive.rounds.slice(0,days).some((w,i)=>w?.available===true&&!observedRounds[i].available))return fail("incomplete_own_schedule");
  const live={...p.cwlLive,rounds:observedRounds};
  const members=[...p.members,...p.archivedMembers.map(m=>({...m,participating:false,cocSyncState:"former"}))];
- const standard=core.planCwl({members,locks,slots,days});
+ const standard=solve({members,locks,slots,days});
  if(!standard.ok)return fail("hard_rules");
  const baseline=saved.automatic_snapshot?{...p,strategicPlan:saved.automatic_snapshot}:p;
  const previous=core.resolvePublishedStrategicPlan({profile:baseline,clanId,locks,standard,live});
@@ -85,7 +85,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  let rest;
  try{
   const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope});
-  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:core.planCwl,stableDays});
+  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays});
  }catch{return fail("solver_unavailable")}
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
  const s={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,

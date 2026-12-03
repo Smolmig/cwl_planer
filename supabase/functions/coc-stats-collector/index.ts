@@ -294,9 +294,9 @@ async function runPendingStrategic(settings){
   if(!context||context.saved.revision!==pending.revision||context.review.cycle_id!==pending.cycleId)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:"context_changed"});
   const scan=await retrieveGames(context.clanTag,settings.gameKey,deadline,new Set(),null,true,true);
   const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline});
-  if(!result.ok)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason});
+  if(!result.ok)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason,strategicPerformance:result.performance});
   const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline});
-  return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
+  return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicPerformance:result.performance,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
  }catch{return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }
 export default {
@@ -344,6 +344,7 @@ export default {
     let processed=0,errors=0,observedWars=0,observedAttacks=0,completed=0;
     let tenureObservedProfiles=0,tenureSkippedProfiles=0,tenureWriteErrors=0;
     let seasonRollovers=0,seasonRolloverErrors=0,strategicComputed=0,strategicChanged=0,strategicSkipped=0;
+    const strategicPerformance={historyMs:0,projectionMs:0,candidateMs:0,calls:0,hits:0,solves:0,solverMs:0};
     const strategicEnabled=automaticEnabled(Deno.env.get("CWL_STRATEGIC_AUTO_ENABLED"));
     const rosterFailureClasses={};
     for(const [gameTag,clanIds] of selected){
@@ -413,6 +414,7 @@ export default {
           const current=await strategicRunner.loadAutomaticContext({rest,settings,clanId:id,clanTag:gameTag,enabled:strategicEnabled});
           if(!current||current.saved.revision!==context.saved.revision||current.review.cycle_id!==context.review.cycle_id){strategicSkipped++;continue}
           const result=await strategicRunner.calculateAutomatic({rest,settings,context:current,scan,deadline});
+          for(const key of Object.keys(strategicPerformance))strategicPerformance[key]+=result.performance?.[key]??0;
           if(result.ok){strategicComputed++;if(result.changed){if(await strategicRunner.publishAutomatic({rest,settings,context:current,result,deadline}))strategicChanged++;else strategicSkipped++}}else strategicSkipped++;
         }catch{strategicSkipped++}
       }
@@ -423,7 +425,7 @@ export default {
       tenantProfiles:processed,failedProfiles:errors,
       observedWars,observedAttacks,observedEndedWars:completed,
       tenureObservedProfiles,tenureSkippedProfiles,tenureWriteErrors,
-      rosterFailureClasses,seasonRollovers,seasonRolloverErrors,strategicComputed,strategicChanged,strategicSkipped,
+      rosterFailureClasses,seasonRollovers,seasonRolloverErrors,strategicComputed,strategicChanged,strategicSkipped,strategicPerformance,
       moreBatches:count>1,scheduledBatch:part+1,batches:count
     },errors||tenureWriteErrors||tenureSkippedProfiles||seasonRolloverErrors?503:200);
   }

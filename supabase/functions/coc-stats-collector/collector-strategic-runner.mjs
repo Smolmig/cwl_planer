@@ -6,6 +6,8 @@ import {projectStrategicGroup} from "../coc-cwl-status/strategic-projection.mjs"
 import {automaticScope,buildAutomaticStrategicCandidate} from "./collector-strategic-cycle.mjs";
 import {selectVerifiedStrategicHistory} from "./collector-strategic-history.mjs";
 import {selectStrategicCwlScope} from "../../../cwl-strategic-history-adapter.mjs";
+import {createStrategicSolverMemo} from "./collector-strategic-solver-memo.mjs";
+const solverMemo=createStrategicSolverMemo();
 export async function loadAutomaticContext({rest,settings,clanId,clanTag,enabled}){
  if(enabled!==true)return null;
  const [clans,saved,review]=await Promise.all([
@@ -78,15 +80,21 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  const {clanId,clanTag}=context;
  if(!Number.isFinite(scan.strategicObservedAt))return {ok:false,reason:"history_cutoff"};
  const asOf=scan.strategicObservedAt,activeSeason=context.review?.season??new Date(asOf).toISOString().slice(0,7);
+ const started=Date.now();
  const groups=await readStrategicArchives({rest,settings,clanId,clanTag});
  const initialScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason});
  const read=await readVerifiedAutomaticHistory({rest,settings,clanId,clanTag,groups,asOf,activeSeason,completedSeason:initialScope.completedSeason,deadline});
  if(!read.ok)return read;
  const {historyRows}=read;
- const now=Date.now();
+ const now=Date.now(),historyMs=Math.max(0,now-started);
  const projection=projectStrategicGroup({group:scan.strategicGroup,results:scan.strategicResults,clanTag,season:context.review.season,observedAt:scan.strategicObservedAt,readStartedAt:scan.strategicStartedAt});
  const cwlScope=selectStrategicCwlScope({groups,clanId,clanTag,asOf,activeSeason,liveRounds:(projection.group?.wars||[]).filter(w=>Array.isArray(w.ownRoster))});
- return buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core:globalThis.CWLPlanningCore,now});
+ const core=globalThis.CWLPlanningCore;
+ // All fresh evidence and authorization reads above remain mandatory.
+ const memo=solverMemo.wrap(core,[clanId,clanTag,context.ownerId,context.review.cycle_id,context.review.locked,context.saved.revision],{warm:!!context.ownerId});
+ const candidateStarted=Date.now();
+ const result=buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core,solve:memo.plan,now});
+ return {...result,performance:{historyMs,projectionMs:Math.max(0,candidateStarted-now),candidateMs:Math.max(0,Date.now()-candidateStarted),...memo.metrics}};
 }
 
 export async function publishAutomatic({rest,settings,context,result,deadline}){
