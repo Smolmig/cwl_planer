@@ -73,7 +73,8 @@ export function buildPilotPreview({input,history,projection,mode,planStandard,no
  !Array.isArray(history.facts)||!Array.isArray(history.obligations)||history.kind!=="current_snapshot_war_start_proxy")throw Error("pilot_history_unavailable");
  const {context:c,members,plan,locks}=input;
  const sourceCount=Number.isInteger(history.sourceClanCount)&&history.sourceClanCount>=1?history.sourceClanCount:null;
- const historyNote=(history.audit?.sourcePartial?"Formdaten teilweise unvollständig.":"Formdaten: letzte 30 Tage, soweit erfasst.")+
+ const seasonNote=history.cwlScope?("CW: 30 Tage · CWL: "+(history.cwlScope.completedSeason||"keine belegte abgeschlossene Liga")+(history.cwlScope.activeSeason?" + laufende "+history.cwlScope.activeSeason:"")+". "):"Formdaten: letzte 30 Tage, soweit erfasst. ";
+ const historyNote=seasonNote+(history.audit?.sourcePartial?"Formdaten teilweise unvollständig.":"")+
   (sourceCount!==null?" · "+(sourceCount===1?"Eigener Clan":"Eigener Clan und "+(sourceCount-1)+" weitere freigegebene Clan-Historien")+".":"")+
   (c.automatic&&c.phase==="daily"?" · Manueller Vergleich; Serverautomatik nutzt ausschließlich verifizierte eigene Clan-Daten.":"");
  if(c.phase==="roster"){
@@ -83,7 +84,7 @@ export function buildPilotPreview({input,history,projection,mode,planStandard,no
   const issues=[...(input.issues||[])];
   if(active.length<c.slots)issues.push("Für "+c.slots+" Plätze sind nur "+active.length+" mögliche Teilnehmer vorhanden.");
   if(issues.length)return {...base,issues,scenarios:[]};
-  const result=compareSeasonRosterSizes({members,facts:history.facts,obligations:history.obligations,asOf:history.asOf,mode,slots:c.slots,days:c.days,planStandard});
+  const result=compareSeasonRosterSizes({members,facts:history.facts,obligations:history.obligations,asOf:history.asOf,cwlScope:history.cwlScope??null,mode,slots:c.slots,days:c.days,planStandard});
   if(!result.ok)return {...base,issues:result.conflicts?.length?result.conflicts:["Für diese Vorgaben ist keine vollständige Aufstellung möglich."],scenarios:[]};
   return {...base,issues:[],scenarios:result.scenarios.map(s=>({size:s.size,metrics:s.metrics,
    excluded:s.excluded.map(id=>members.find(m=>m.id===id)?.name||"Unbekannter Spieler"),rows:presentRosterRows({scenario:s,members}).rows})),canApply:false};
@@ -93,7 +94,7 @@ export function buildPilotPreview({input,history,projection,mode,planStandard,no
  if(!Number.isFinite(asOf)||asOf<history.asOf||asOf>now||now-asOf>300000||group.season!==c.season||group.selectedClanTag!==c.clanTag||
  !Number.isFinite(validUntil)||validUntil<=now||validUntil>asOf+300000)throw Error("pilot_live_scope");
  // No guessed league rules: unknown rules cannot trigger a table-based switch.
- const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf});
+ const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope??null});
  const rest=planStrategicRest({group,evidence,registered:projection.registered,members,currentPlan:plan,manualLocks:locks,mode,slots:c.slots,days:c.days,planStandard});
  const p=previewDailyStrategy({group,standings:projection.standings,evidence,members,registered:projection.registered,currentPlan:plan,manualLocks:locks,mode,role:c.role,asOf,season:c.season,selectedClanTag:c.clanTag,slots:c.slots,days:c.days});
  const liveTargets=previewLiveStrategicTargets({group,evidence,selectedClanTag:c.clanTag,season:c.season,asOf,now}).map(w=>({...w,suggestions:w.suggestions.map(({attackerTag,...a})=>({...a,name:members.find(m=>m.playerTag===attackerTag)?.name||"Position "+a.attackerPosition}))}));
