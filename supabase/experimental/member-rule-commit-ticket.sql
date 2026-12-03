@@ -20,6 +20,9 @@ alter table private.cwl_member_rule_commit_tickets enable row level security;
 revoke all on private.cwl_member_rule_commit_tickets from public,anon,authenticated,service_role;
 grant usage on schema private to service_role;
 grant insert,delete,select on private.cwl_member_rule_commit_tickets to service_role;
+-- PostgreSQL row locking requires UPDATE privilege; restrict it to a single
+-- column. No authenticated/anonymous access is introduced.
+grant update (valid_until) on private.cwl_member_rule_commit_tickets to service_role;
 -- service_role bypasses RLS; no end-user access to the ticket table.
 create index cwl_member_rule_ticket_expiry on private.cwl_member_rule_commit_tickets(actor,valid_until);
 create index cwl_member_rule_ticket_global_expiry on private.cwl_member_rule_commit_tickets(valid_until,id);
