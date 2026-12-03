@@ -1,0 +1,74 @@
+name: Strategic manual recompute SQL UAT
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/strategic-manual-recompute.sql'
+      - 'supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql'
+      - 'tests/sql/strategic-manual-recompute-fixture.sql'
+      - 'tests/strategic-manual-recompute-http.py'
+      - 'supabase/functions/coc-stats-collector/**'
+      - '.github/workflows/strategic-manual-recompute-sql.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: strategic-manual-sql-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LOCAL_WORK: /tmp/cwl-manual-recompute-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+      - name: Start disposable database and generate migration candidate
+        run: |
+          set -euo pipefail
+          mkdir -p "$LOCAL_WORK"
+          cd "$LOCAL_WORK"
+          supabase init --yes
+          supabase migration new cwl_strategic_manual_recompute
+          mkdir -p generated
+          mv supabase/migrations/*.sql generated/
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          cmp "$GITHUB_WORKSPACE/supabase/experimental/strategic-manual-recompute.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql" generated/*.sql
+          umask 077
+          supabase status -o env > local.env
+      - name: Apply existing schema and run actual SQL authorization tests
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          for migration in \
+            20261029225544_cwl_cloud_pilot_schema.sql \
+            20261029231032_cwl_clan_creation_owner_read_policy.sql \
+            20261102224500_cwl_plan_review_workflow.sql \
+            20261127111001_cwl_strategic_derived_assignment.sql \
+            20261127165456_cwl_strategic_appwide_queue.sql
+          do
+            psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$migration"
+          done
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-assignment-fixture.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-manual-recompute-fixture.sql
+      - name: Verify real password sessions and PostgREST authorization
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          python3 tests/strategic-manual-recompute-http.py
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: cli-generated-manual-recompute-candidate
+          path: ${{ env.LOCAL_WORK }}/generated/*.sql
+          retention-days: 14
+      - name: Stop disposable database
+        if: always()
+        run: |
+          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup) || true; fi
+          rm -rf "$LOCAL_WORK"

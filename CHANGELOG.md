@@ -6,6 +6,25 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.46.1] - 2026-12-03
+
+- Letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt sichtbar; unveränderte Berechnungen aktualisieren den Berechnungszeitpunkt.
+- Reihenfolge allein zählt nicht als Spielerwechsel; alte unbekannte Zeitpunkte bleiben unbekannt.
+- Zeitstempelaktualisierung ohne Profilrevision oder vollständigen UI-Neuaufbau. Kein geänderter Solver oder Planungsschlüssel.
+
+## [1.46.0] - 2026-12-03
+
+- Intelligente CWL-Aufstellung manuell zur Neuberechnung anfordern; separater Auftrag mit Status, ohne neue Profilrevision.
+- Bestehende gültige Aufstellung bleibt sichtbar; automatische Berechnung hat Vorrang, Mehrfachanfragen werden zusammengefasst.
+- Berechtigungen, Planrevision, Zyklus und Auftragsgültigkeit werden auch beim Publizieren atomar geprüft.
+- Vollständige Berechnungszeitpunkte ohne Planänderung folgen separat.
+
+## [1.45.4] - 2026-12-03
+
+- Korrigierte volle Breite der mobilen CWL-Daten-Ladeleiste.
+- Geschätzter Wartefortschritt und Restzeit bei ausstehendem intelligenten Ergebnis; kein vorgetäuschtes 100 %.
+- Planstand auch bei gültiger Aufstellung manuell abrufbar; letzter Abruf getrennt vom Berechnungszeitpunkt. Keine zusätzliche Solver-Auslösung.
+
 ## [1.45.3] - 2026-12-03
 
 - Stetige Ladeanzeige mit tatsächlicher Wartezeit; fehlende Serveraufstellung kurzzeitig schneller abrufen, ohne zusätzliche Berechnung auszulösen.

@@ -286,18 +286,25 @@ async function runPendingStrategic(settings){
  const enabled=automaticEnabled(Deno.env.get("CWL_STRATEGIC_AUTO_ENABLED"));
  if(!enabled)return response({ok:true,strategicComputed:0});
  const deadline=Date.now()+PER_RUN_BUDGET_MS;
+ let runner,pending;
+ const finish=async status=>{if(pending?.requestId)await runner.finishManualStrategic({rest,settings,requestId:pending.requestId,status});};
  try{
-  const runner=await import("./collector-strategic-runner.mjs");
-  const pending=await runner.claimPendingStrategic({rest,settings,enabled});
+  runner=await import("./collector-strategic-runner.mjs");
+  pending=await runner.claimPendingStrategic({rest,settings,enabled});
+  // Preserve the automatic fast lane priority. Manual requests never bump the profile revision.
+  if(!pending)pending=await runner.claimManualStrategic({rest,settings,enabled});
   if(!pending)return response({ok:true,strategicComputed:0});
   const context=await runner.loadAutomaticContext({rest,settings,clanId:pending.clanId,clanTag:pending.clanTag,enabled});
-  if(!context||context.saved.revision!==pending.revision||context.review.cycle_id!==pending.cycleId)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:"context_changed"});
+  if(!context||context.saved.revision!==pending.revision||context.review.cycle_id!==pending.cycleId){await finish("superseded");return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:"context_changed"});}
   const scan=await retrieveGames(context.clanTag,settings.gameKey,deadline,new Set(),null,true,true);
   const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline});
-  if(!result.ok)return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason,strategicPerformance:result.performance});
-  const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline});
+  if(!result.ok){await finish("failed");return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason,strategicPerformance:result.performance});}
+  const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline,manualRequestId:pending.requestId??null});
+  if(!result.changed)await runner.recordUnchangedAutomatic({rest,settings,context,result,deadline});
+  // Successful manual publication commits its receipt in the same SQL transaction.
+  if(!changed)await finish(result.changed?"failed":"unchanged");
   return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicPerformance:result.performance,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
- }catch{return response({ok:false,error:"strategic_recompute_unavailable"},503)}
+ }catch{try{await finish("failed")}catch{/* Unconfirmed receipt will expire; never claim success. */}return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }
 export default {
   fetch:async request=>{
@@ -415,7 +422,7 @@ export default {
           if(!current||current.saved.revision!==context.saved.revision||current.review.cycle_id!==context.review.cycle_id){strategicSkipped++;continue}
           const result=await strategicRunner.calculateAutomatic({rest,settings,context:current,scan,deadline});
           for(const key of Object.keys(strategicPerformance))strategicPerformance[key]+=result.performance?.[key]??0;
-          if(result.ok){strategicComputed++;if(result.changed){if(await strategicRunner.publishAutomatic({rest,settings,context:current,result,deadline}))strategicChanged++;else strategicSkipped++}}else strategicSkipped++;
+          if(result.ok){strategicComputed++;if(result.changed){if(await strategicRunner.publishAutomatic({rest,settings,context:current,result,deadline}))strategicChanged++;else strategicSkipped++}else await strategicRunner.recordUnchangedAutomatic({rest,settings,context:current,result,deadline})}else strategicSkipped++;
         }catch{strategicSkipped++}
       }
     }

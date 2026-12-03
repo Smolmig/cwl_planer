@@ -88,14 +88,14 @@ test("worker releases resources on result, error, timeout and old-scope cancella
 test("assignment progress UI distinguishes status, leaves other controls alone and calls only read refresh",()=>{
  const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh"].map(id=>[id,{hidden:false,dataset:{planStatus:"pending"},textContent:""}]));
  let state="waiting",reads=0;
- const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>({state}),refreshAutomaticAssignment:()=>reads++}},state:{config:{strategicAuto:true}}});
+ const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>({state,pendingSince:1000}),refreshAutomaticAssignment:()=>reads++}},state:{config:{strategicAuto:true}},Date:{now:()=>2000},setInterval:()=>1,clearInterval:()=>{}});
  vm.runInContext(block(html,"let strategicElapsedTimer=","// A render or navigation"),ctx);
  const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
  run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);assert.match(nodes.strategicAssignmentActivityText.textContent,/Serverergebnis ausstehend/);
  nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,1);
- state="checking";run();assert.equal(nodes.strategicAssignmentRefresh.disabled,true);
+ state="checking";run();assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
  state="error";run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
- nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
+ nodes.strategicPublishedStatus.dataset.planStatus="published";state="available";run();assert.equal(nodes.strategicAssignmentActivity.hidden,false);assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.equal(nodes.strategicAssignmentRefresh.hidden,false);nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,2);
 });
 
 test("stats progress reports real received counts and guards every page by request scope",()=>{
@@ -154,24 +154,41 @@ test("pending assignment gets a bounded foreground-only read burst without a sol
 test("foreground read timer has the same lifecycle as the normal poll; saves trigger only after commit",()=>{
  const timers=block(sync,"function stopRemoteChecks()","function hideChangeToast()");
  assert.match(timers,/clearInterval\(pendingAssignmentTimer\);pendingAssignmentTimer=null/);
- assert.match(timers,/setInterval\(pollPendingAutomaticAssignment,5000\)/);
+ assert.match(timers,/pendingAssignmentTimer=setInterval\(\(\)=>\{pollPendingAutomaticAssignment\(\);if\(!document\.hidden\)void manualRecompute\.poll\(\)\},5000\)/);
  const write=block(sync,"async function writeCloud()","async function applyVerifiedPause(");
  assert.match(write,/rawSavedProfile=JSON.parse\(snapshot\);committed=true/);
  assert.match(write,/saving=false;\s*if\(committed&&id===clanId&&epoch===accountEpoch&&actor===user\?\.id&&!changedSerial&&!blocked\)/);
  assert.match(write,/pollPendingAutomaticAssignment\(\)/);
 });
 
-test("assignment indicator stays visually stable between polling and waiting and shows actual elapsed time",()=>{
- const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh","strategicAssignmentElapsed"].map(id=>[id,{hidden:false,dataset:{planStatus:"pending"},textContent:""}]));
- let now=65000,activity={state:"waiting",pendingSince:1000,checkedAt:60000},timer=null;
+test("estimated assignment progress fills steadily, never claims completion and keeps the button stable",()=>{
+ const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh","strategicAssignmentEstimate","strategicAssignmentPercent","strategicAssignmentRemaining"].map(id=>[id,{hidden:false,dataset:{planStatus:"pending"},textContent:"",style:{setProperty(k,v){this[k]=v}}}]));
+ let now=43000,activity={state:"waiting",pendingSince:1000,checkedAt:40000},timer=null;
  const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>activity}},state:{config:{strategicAuto:true}},Date:class extends Date{static now(){return now}},setInterval:fn=>{timer=fn;return 1},clearInterval:()=>{timer=null}});
  vm.runInContext(block(html,"let strategicElapsedTimer=","// A render or navigation"),ctx);
  const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
- run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);assert.match(nodes.strategicAssignmentElapsed.textContent,/1:04/);
+ run();assert.equal(nodes.strategicAssignmentTrack.hidden,false);
+ assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 60 %");
+ assert.equal(nodes.strategicAssignmentRemaining.textContent,"Noch ca. 28 s");
+ assert.equal(nodes.strategicAssignmentTrack.style["--assignment-progress"],"60%");
+ assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
  const label=nodes.strategicAssignmentActivityText.textContent;activity={...activity,state:"checking"};run();
  assert.equal(nodes.strategicAssignmentActivityText.textContent,label);assert.equal(nodes.strategicAssignmentTrack.hidden,false);
- now+=1000;timer();assert.match(nodes.strategicAssignmentElapsed.textContent,/1:05/);
- nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(timer,null);assert.equal(nodes.strategicAssignmentElapsed.hidden,true);
+ assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
+ now+=7000;timer();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 70 %");
+ assert.equal(nodes.strategicAssignmentRemaining.textContent,"Noch ca. 21 s");
+ now=95000;timer();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 95 %");
+ assert.match(nodes.strategicAssignmentRemaining.textContent,/länger als erwartet/);
+ activity={state:"waiting",pendingSince:now};run();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 0 %");
+ activity={state:"offline"};run();assert.equal(nodes.strategicAssignmentRefresh.disabled,true);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(timer,null);
+ activity={state:"waiting",pendingSince:now};run();assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
+ nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(timer,null);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(nodes.strategicAssignmentRefresh.hidden,false);assert.equal(nodes.strategicAssignmentTrack.hidden,true);
+});
+test("estimate is not presented without a known wait start",()=>{
+ const ctx=vm.createContext({});vm.runInContext(block(html,"let strategicElapsedTimer=","function updateStrategicActivity()"),ctx);
+ assert.equal(vm.runInContext("estimateAssignmentWait(null,5000)",ctx),null);
+ assert.equal(vm.runInContext("estimateAssignmentWait(1000,500)",ctx).percent,0);
+ assert.equal(vm.runInContext("estimateAssignmentWait(1000,71000)",ctx).remaining,null);
 });
 
 test("pending intelligent fallback never presents actionable Clash swaps; refresh is available on the war tab",()=>{
@@ -191,4 +208,42 @@ test("daily strategy presents single-level separate medal and target sections wi
  assert.match(view,/if\(m.detail!=="0 bestätigte Vorbereitungseinsätze"\)/);
  assert.match(view,/out.className="strategic-change-out";incoming.className="strategic-change-in"/);
  assert.match(html,/#planStrategicPilot \.strategic-medal-grid\{display:grid/);
+});
+
+test("CWL refresh rail occupies a separate full-width grid row, even on mobile",()=>{
+ assert.match(html,/#cwlLiveRefresh\{display:grid;grid-template-columns:minmax\(0,1fr\)/);
+ assert.match(html,/#cwlLiveRefresh\[data-cwl-loading="true"\]::after\{grid-column:1\/-1;width:100%;margin:0;min-width:0;justify-self:stretch\}/);
+ assert.match(html,/#view-plan\[data-live-plan-view="days"\] #cwlLiveRefresh\{min-height:44px;width:100%\}/);
+});
+test("valid published plan remains available during a manual read; no false calculation progress",()=>{
+ const nodes=Object.fromEntries(["strategicPublishedStatus","strategicAssignmentActivity","strategicAssignmentActivityText","strategicAssignmentTrack","strategicAssignmentRefresh","strategicAssignmentEstimate","strategicAssignmentPercent","strategicAssignmentRemaining"].map(id=>[id,{hidden:false,dataset:{planStatus:"published"},textContent:""}]));
+ let activity={state:"available",checkedAt:1000},reads=0;
+ const ctx=vm.createContext({document:{getElementById:id=>nodes[id]},window:{CWLCloud:{getAutomaticAssignmentActivity:()=>activity,refreshAutomaticAssignment:()=>reads++}},state:{config:{strategicAuto:true}},Date,setInterval:()=>{throw Error("no timer for published plan")},clearInterval:()=>{}});
+ vm.runInContext(block(html,"let strategicElapsedTimer=","// A render or navigation"),ctx);
+ const run=()=>vm.runInContext("updateStrategicActivity()",ctx);
+ run();assert.match(nodes.strategicAssignmentActivityText.textContent,/Serverstand geprüft/);
+ nodes.strategicAssignmentRefresh.onclick();assert.equal(reads,1);
+ activity={...activity,state:"checking",pendingSince:2000};run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
+ activity={state:"error"};run();assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
+ ctx.state.config.strategicAuto=false;run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
+});
+
+
+test("calculation timestamps are scope-bound and do not rerender unchanged lineups",async()=>{
+ const f=fixture(),row={clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}};
+ const get=()=>vm.runInContext("automaticAssignmentActivity()",f.ctx);
+ let p=f.run();f.requests[0].resolve({data:row,error:null});await p;
+ assert.equal(f.renders(),1);assert.equal(get().calculatedAt,null);
+ f.advance(15000);p=f.run();f.requests[1].resolve({data:{...row,last_calculated_at:"2026-12-03T17:10:00Z",lineup_changed_at:"2026-12-03T17:05:00Z",calculation_observed_at:"2026-12-03T17:09:59Z"},error:null});await p;
+ assert.equal(f.renders(),1,"a calculation without a change must not rebuild the UI");
+ assert.equal(get().calculatedAt,"2026-12-03T17:10:00Z");assert.equal(get().lineupChangedAt,"2026-12-03T17:05:00Z");assert.equal(get().dataObservedAt,"2026-12-03T17:09:59Z");
+ f.advance(15000);p=f.run();assert.equal(get().calculatedAt,"2026-12-03T17:10:00Z","background poll keeps timestamps visible");
+ f.ctx.clanId="B";f.ctx.revision=7;assert.equal(get().calculatedAt,undefined);f.requests[2].resolve({data:{...row,last_calculated_at:"2026-12-03T17:11:00Z"},error:null});await p;
+ assert.equal(get().calculatedAt,undefined,"late receipt does not leak previous clan timestamps");
+});
+test("old schema fallback keeps the current assignment readable",async()=>{
+ const f=fixture(),p=f.run();f.requests[0].resolve({data:null,error:{code:"42703"}});await new Promise(r=>setImmediate(r));
+ assert.equal(f.requests.length,2);
+ f.requests[1].resolve({data:{clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}},error:null});await p;
+ assert.equal(f.state(),"available");assert.equal(f.plan().plan[0],1);
 });

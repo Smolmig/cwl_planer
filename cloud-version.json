@@ -1,5 +1,5 @@
 {
-  "version": "v1.45.3",
+  "version": "v1.46.1",
   "released": "2026-12-03",
-  "summary": "CWL: ruhiger Hintergrundabgleich, durchgehender Ladezustand mit Wartezeit, direkter Clash-Abgleich und kompaktere Berechnungsdetails."
+  "summary": "CWL zeigt letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt. Auch ein unverändertes Ergebnis erhält einen echten Berechnungszeitpunkt."
 }

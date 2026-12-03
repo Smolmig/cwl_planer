@@ -4,6 +4,27 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.46.1",
+  "releaseType": "patch",
+  "date": "2026-12-03",
+  "title": "CWL: Berechnungszeiten im Überblick",
+  "description": "CWL zeigt letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt. Auch ein unverändertes Ergebnis erhält einen echten Berechnungszeitpunkt."
+},
+  {
+  "version": "v1.46.0",
+  "releaseType": "minor",
+  "date": "2026-12-03",
+  "title": "CWL-Aufstellung manuell neu berechnen",
+  "description": "CWL: Berechtigte können die intelligente Aufstellung neu berechnen und den Auftragsstatus verfolgen. Der bisherige gültige Plan bleibt währenddessen sichtbar."
+},
+  {
+  "version": "v1.45.4",
+  "releaseType": "patch",
+  "date": "2026-12-03",
+  "title": "CWL-Ladeanzeige und Planstand",
+  "description": "CWL: korrigierte mobile Ladeleiste, geschätzter Berechnungsfortschritt mit Restzeit und manueller Abruf des gespeicherten Planstands."
+},
+  {
         "version": "v1.45.3",
         "releaseType": "patch",
         "date": "2026-12-03",
