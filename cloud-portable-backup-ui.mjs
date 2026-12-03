@@ -149,6 +149,7 @@ export function createCloudPortableBackupUI({
   if(!el)return;
   el.textContent=value;
   el.dataset.state=error?"error":"status";
+  if(busy&&!error&&value)el.dataset.cwlLoading="true";else delete el.dataset.cwlLoading;
  };
  const clearPreview=()=>{
   previewState=null;
@@ -169,6 +170,7 @@ export function createCloudPortableBackupUI({
  };
  function render(){
   const root=$("cloudPortableBackupSection");if(!root)return;
+  if(!busy)$("cloudPortableStatus")?.removeAttribute("data-cwl-loading");
   const x=context(),active=!!x?.active;
   root.hidden=!active;
   const local=$("localBackupActions");
