@@ -7,8 +7,8 @@ export const releaseHistory = [
       "version": "v1.45.2",
       "releaseType": "patch",
       "date": "2026-12-03",
-      "title": "CWL am Desktop übersichtlicher",
-      "description": "Kriegstage nutzen den Desktop-Platz besser. Planfreigabe und Vorschläge findest du bei den Mitgliedern; der Planungsmodus bleibt bei kurzen Aktualisierungsproblemen sichtbar."
+      "title": "CWL übersichtlicher und Ladephasen sichtbar",
+      "description": "CWL: kompakter Desktop, sichtbare Ladephasen und reaktionsfähige Vorschau. Die Form nutzt die letzte abgeschlossene Liga; bereits bekannte Daten werden sinnvoll wiederverwendet."
   },
   {
       "version": "v1.45.1",
