@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/experimental/strategic-manual-recompute.sql'
+      - 'supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql'
       - 'tests/sql/strategic-manual-recompute-fixture.sql'
       - 'tests/strategic-manual-recompute-http.py'
       - 'supabase/functions/coc-stats-collector/**'
@@ -34,7 +35,8 @@ jobs:
           mkdir -p generated
           mv supabase/migrations/*.sql generated/
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-          cp "$GITHUB_WORKSPACE/supabase/experimental/strategic-manual-recompute.sql" generated/*.sql
+          cmp "$GITHUB_WORKSPACE/supabase/experimental/strategic-manual-recompute.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql" generated/*.sql
           umask 077
           supabase status -o env > local.env
       - name: Apply existing schema and run actual SQL authorization tests
