@@ -31,7 +31,7 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
  let browser;
  try{
   browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
-  for(const [width,theme] of [[390,"dark"],[1366,"arena"]]){
+  for(const [width,theme] of [[320,"dark"],[390,"dark"],[1366,"arena"],[3440,"arena"]]){
    const page=await browser.newPage({viewport:{width,height:900}});
    try{
     await page.goto("http://127.0.0.1:"+server.address().port+"/test.html",{waitUntil:"domcontentloaded"});
@@ -83,8 +83,8 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     },theme);
     await page.locator(".cwl-prep-review").waitFor();
     assert.match(await page.locator(".cwl-prep-review").textContent(),/2 raus, 2 rein/);
-    assert.equal(await page.locator(".lineup .cwl-plan-candidate-hidden").count(),13);
-    assert.equal(await page.locator(".lineup .cwl-plan-chip-enter:visible").count(),2);
+    assert.equal(await page.locator(".lineup .cwl-plan-candidate-hidden").count(),2);
+    assert.equal(await page.locator(".lineup .cwl-plan-chip-enter:visible").count(),0);
     assert.equal(await page.locator(".lineup .cwl-plan-actual-exit").count(),2);
     assert.equal(await page.locator(".mobile-lineup-toggle").count(),1,
       "the original planned lineup toggle must not disappear");
@@ -98,7 +98,7 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
       exitVisible:lineup.querySelectorAll(".cwl-plan-actual-exit").length};
     });
     assert.equal(dimensions.overflow,0,"no horizontal overflow on "+width);
-    assert.equal(dimensions.count,4,"only incoming and outgoing players in the default swap view");
+    assert.equal(dimensions.count,15,"the entire current roster with marked outgoing players is visible");
     assert.equal(dimensions.exitVisible,2);
     assert.match(await page.locator(".cwl-plan-actual-exit .player-meta").first().textContent(),
       /CWL aktuell/,"outgoing players keep the same metadata as ordinary player cards");
@@ -119,12 +119,19 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     assert.equal(await card.locator(".mobile-lineup-toggle").isVisible(),false);
     assert.equal(await card.getAttribute("data-cwl-completion-blocked"),"true");
     assert.equal(await card.locator(".lock-day").isVisible(),false);
-    await card.locator('[data-attack-view="desired"]').click();
+    assert.equal(await card.locator("[data-attack-view]").count(),3);
     assert.equal(await card.locator(".lineup .player-chip:visible").count(),15);
-    assert.equal(await card.locator(".lineup .cwl-plan-actual-exit:visible").count(),0);
-    assert.equal(await card.locator(".lineup .cwl-plan-chip-enter:visible").count(),2);
+    assert.equal(await card.locator(".lineup .cwl-plan-actual-exit:visible").count(),2);
+    assert.equal(await card.locator(".lineup .cwl-plan-chip-enter:visible").count(),0);
+    await page.evaluate(()=>{document.getElementById("planCwlSeasonEntry").hidden=false;document.getElementById("planReviewPanel").hidden=false;document.getElementById("planCwlSeasonEntry").insertAdjacentHTML("afterend",'<details id="planStrategicPilot"><summary>Modus</summary><div>Konfiguration</div></details>');window.__reviewLive.render()});
+    assert.equal(await page.locator("#planCwlSeasonEntry").isVisible(),true);
     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').click();
     assert.equal(await card.isVisible(),false);
+    assert.equal(await page.locator("#planCwlSeasonEntry").isVisible(),false);
+    assert.equal(await page.locator("#planReviewDisclosure").getAttribute("open"),"");
+    assert.equal(await page.locator("#planReviewDisclosure>summary").isVisible(),false);
+    assert.equal(await page.locator("#planStrategicPilot>summary").isVisible(),false);
+    if(width>=1000){const a=await page.locator("#planStrategicPilot").boundingBox(),b=await page.locator("#planReviewPanel").boundingBox();assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,"parallel planning columns on desktop")}
     await page.evaluate(()=>window.__reviewLive.render());
     assert.equal(await card.isVisible(),false,"refresh must preserve settings view");
     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').click();
