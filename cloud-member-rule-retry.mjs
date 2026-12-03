@@ -7,8 +7,8 @@ const validTag=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t||"");
 const sameSet=(a,b)=>a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(x=>b.includes(x));
 const fail=(reason,extra={})=>({ok:false,reason,...extra});
 const clone=v=>JSON.parse(JSON.stringify(v));
-const scopeEqual=(a,b)=>!!a&&!!b&&["clanId","clanTag","actor","role","cycleId","season","locked"].every(k=>a[k]===b[k]);
-const usableScope=s=>s&&typeof s.clanId==="string"&&!!s.clanId&&typeof s.actor==="string"&&!!s.actor&&
+export const scopeEqual=(a,b)=>!!a&&!!b&&["clanId","clanTag","actor","role","cycleId","season","locked"].every(k=>a[k]===b[k]);
+export const usableScope=s=>s&&typeof s.clanId==="string"&&!!s.clanId&&typeof s.actor==="string"&&!!s.actor&&
  validTag(s.clanTag)&&["owner","editor"].includes(s.role)&&typeof s.cycleId==="string"&&!!s.cycleId&&
  /^20\d\d-(0[1-9]|1[0-2])$/.test(s.season||"")&&typeof s.locked==="boolean"&&!(s.role==="editor"&&s.locked);
 const positiveInt=n=>Number.isSafeInteger(n)&&n>=0;
@@ -43,7 +43,7 @@ export function validateMergedMemberPlan({profile,scope,observation,core,now=Dat
     (r.available&&(prior.warTag!==r.warTag||prior.state!==r.state)))return fail("phase_changed",{day:i+1});
   if(!r.available){if(lock.locked)return fail("unknown_locked_day",{day:i+1});continue}
   const start=clashTime(r.startTime),end=clashTime(r.endTime);
-  if(r.teamSize!==slots||!Number.isFinite(start)||!Number.isFinite(end)||start>=end||
+  if(clashTime(prior.startTime)!==start||clashTime(prior.endTime)!==end||r.teamSize!==slots||!Number.isFinite(start)||!Number.isFinite(end)||start>=end||
     (r.state==="preparation"&&start<=now+30000)||
     (r.state==="inWar"&&(start>now||end<=now))||
     (r.state==="warEnded"&&end>now))return fail("phase_or_format_changed",{day:i+1});
@@ -93,14 +93,20 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
   // Even an idempotent result needs a checked acknowledgement of the exact
   // revision and scope; the server must not write a second revision.
   if(!current())return fail("local_context_changed");
-  if(clock()-observation.observedAt>15000)return fail("fresh_phase_required");
+  const commitNow=clock();
+  if(!Number.isFinite(commitNow)||commitNow<observation.observedAt||commitNow-observation.observedAt>15000)return fail("fresh_phase_required");
+  const finalPhase=validateMergedMemberPlan({profile:merge.merged,scope:expected,observation,core,now:commitNow});
+  if(!finalPhase.ok)return finalPhase;
   commitStarted=true;
   const result=await commitChecked({scope:expected,expectedRevision:remote.revision,
    expectedProfile:remote.profile,profile:merge.merged,requiresWrite:merge.requiresWrite,
    observedAt:observation.observedAt});
+  // Only an explicit atomic rejection with a no-write guarantee is final.
+  // Missing or malformed acknowledgements might follow a successful write.
+  if(result?.ok===false&&result.written===false)return fail("checked_commit_rejected");
   if(result?.ok!==true||!positiveInt(result.revision)||
    result.revision!==remote.revision+(merge.requiresWrite?1:0)||
-   result.written!==merge.requiresWrite)return fail("checked_commit_rejected");
+   result.written!==merge.requiresWrite)return fail("commit_outcome_unknown",{mustReadLatest:true});
   // A new local edit or clan switch while the server is committing must
   // never cause caller hydration of the older result.
   return {ok:true,revision:result.revision,profile:merge.merged,written:result.written,
