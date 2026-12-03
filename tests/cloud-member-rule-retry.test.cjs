@@ -128,3 +128,67 @@ test("changed war end time or phase boundary during validation blocks commit",as
  let calls=0;f.args.clock=()=>now+(calls++?6000:0);
  assert.equal((await retryMemberRuleConflict(f.args)).reason,"phase_or_format_changed");assert.equal(f.state.acknowledgements,0);
 });
+
+const loadGuard=()=>import("../cloud-member-rule-server-guard.mjs");
+function serverFixture(){
+ const f=fixture(),profile=copy(f.remote);
+ profile.members[0].statuses[2]="out";
+ const req={scope:copy(f.scope),expectedRevision:5,expectedProfile:copy(f.remote),profile,requiresWrite:true,observedAt:now};
+ const server={writes:0,reads:0,observations:0,calls:0,revision:5,profile:copy(f.remote),scope:copy(f.scope)};
+ const args={request:req,authenticatedActor:f.scope.actor,core,clock:()=>now,
+  readAuthorized:async()=>{server.reads++;return {scope:copy(server.scope),revision:server.revision,profile:copy(server.profile)}},
+  observeClash:async()=>{server.observations++;return {payload:copy(f.payload),observedAt:now}},
+  atomicCommit:async v=>{
+   server.calls++;
+   if(v.expectedRevision!==server.revision||JSON.stringify(v.scope)!==JSON.stringify(server.scope)||
+    JSON.stringify(v.expectedProfile)!==JSON.stringify(server.profile)||v.validUntil<=now)return {ok:false,written:false};
+   if(v.requiresWrite){server.profile=copy(v.profile);server.revision++;server.writes++}
+   return {ok:true,revision:server.revision,written:v.requiresWrite};
+  }};
+ return {f,req,server,args};
+}
+test("server guard reconstructs candidate and uses independent observation and exact transaction contract",async()=>{
+ const {checkMemberRuleCommit}=await loadGuard(),s=serverFixture();
+ s.req.observedAt=now+1e9; // never trust client observation timestamp
+ const result=await checkMemberRuleCommit(s.args);
+ assert.deepEqual(result,{ok:true,written:true,revision:6});
+ assert.equal(s.server.observations,1);assert.equal(s.server.writes,1);
+ assert.equal(s.server.profile.members[0].statuses[2],"out");
+ assert.equal(s.server.profile.members[1].statuses[3],"out");
+});
+test("server guard rejects impersonation, viewer, stale revision, or changed lock before observing",async()=>{
+ const {checkMemberRuleCommit}=await loadGuard();
+ for(const modify of [s=>s.args.authenticatedActor="other",s=>s.server.scope.role="viewer",s=>s.server.scope.locked=true,s=>s.server.revision++,
+  s=>s.req.expectedProfile.members[0].name="forged"]){
+  const s=serverFixture();modify(s);assert.equal((await checkMemberRuleCommit(s.args)).ok,false);
+  assert.equal(s.server.observations,0);assert.equal(s.server.calls,0);
+ }
+});
+test("server guard rejects injected profile or metadata changes and false idempotence",async()=>{
+ const {checkMemberRuleCommit}=await loadGuard();
+ for(const modify of [s=>s.req.profile.config.slots=30,s=>s.req.profile.members[0].name="forged",
+  s=>s.req.profile.updatedAt="forged",s=>s.req.requiresWrite=false,s=>s.req.profile.locks[0].locked=true]){
+  const s=serverFixture();modify(s);assert.equal((await checkMemberRuleCommit(s.args)).ok,false);
+  assert.equal(s.server.calls,0);
+ }
+});
+test("server guard confirms no-op without revision bump",async()=>{
+ const {checkMemberRuleCommit}=await loadGuard(),s=serverFixture();
+ s.req.profile=copy(s.req.expectedProfile);s.req.requiresWrite=false;
+ assert.deepEqual(await checkMemberRuleCommit(s.args),{ok:true,written:false,revision:5});
+ assert.equal(s.server.writes,0);assert.equal(s.server.calls,1);
+});
+test("server guard rejects stale authoritative observation and role change at atomic commit",async()=>{
+ const {checkMemberRuleCommit}=await loadGuard();let s=serverFixture();
+ s.args.observeClash=async()=>({payload:s.f.payload,observedAt:now-15001});
+ assert.equal((await checkMemberRuleCommit(s.args)).reason,"fresh_phase_required");assert.equal(s.server.calls,0);
+ s=serverFixture();const commit=s.args.atomicCommit;
+ s.args.atomicCommit=async req=>{s.server.scope.role="viewer";return commit(req)};
+ assert.equal((await checkMemberRuleCommit(s.args)).reason,"atomic_rejection");assert.equal(s.server.writes,0);
+});
+test("server guard treats lost or malformed receipt as unknown after commit",async()=>{
+ const {checkMemberRuleCommit}=await loadGuard(),s=serverFixture(),commit=s.args.atomicCommit;
+ s.args.atomicCommit=async req=>{await commit(req);return null};
+ const result=await checkMemberRuleCommit(s.args);
+ assert.equal(result.reason,"commit_outcome_unknown");assert.equal(result.mustReadLatest,true);assert.equal(s.server.writes,1);
+});
