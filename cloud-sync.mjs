@@ -1,12 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.45.4";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.45.4";
-import { createCwlLive } from "./cwl-live.mjs?v=1.45.4";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.45.4";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.45.4";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.45.4";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.45.4";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.45.4";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.46.0";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.46.0";
+import { createCwlLive } from "./cwl-live.mjs?v=1.46.0";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.46.0";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.46.0";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.46.0";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.46.0";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.46.0";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -307,6 +307,7 @@ async function loadPlanReview(expected=clanId){
  renderPlanReview();
  if(wasLocked!==planIsLocked())cloud.afterRender();
  void refreshAutomaticAssignment().catch(()=>{});
+ if(!document.hidden)void manualRecompute.poll();
 }
 async function togglePlanLock(){
  if(!clanId||role!=="owner")throw Error("Nur der Clanführer kann den Plan freigeben.");
@@ -469,7 +470,7 @@ function pollPendingAutomaticAssignment(){
 const betaScope=()=>!strategicSuspended&&cloud.active&&user?.id&&clanId&&["owner","editor"].includes(role)&&clans.find(c=>c.id===clanId)?.clash_tag?
  JSON.stringify([accountEpoch,user.id,clanId,role,clans.find(c=>c.id===clanId).clash_tag]):null;
 function betaAllowed(){const key=betaScope();return !!key&&betaGrant?.key===key&&betaGrant.ok&&Date.now()<betaGrant.until}
-function suspendStrategicPilot(){strategicSuspended=true;betaGrant=null;betaProbe=null;autoAssignment=null;autoAssignmentLoading=null;autoAssignmentProbe=null;for(const cancel of strategicPreviewWorkers)cancel();strategicPilot?.sync()}
+function suspendStrategicPilot(){strategicSuspended=true;manualRecompute.reset();betaGrant=null;betaProbe=null;autoAssignment=null;autoAssignmentLoading=null;autoAssignmentProbe=null;for(const cancel of strategicPreviewWorkers)cancel();strategicPilot?.sync()}
 async function refreshBetaGrant(force=false){
  const key=betaScope(),tag=clans.find(c=>c.id===clanId)?.clash_tag;
  if(!key||!navigator.onLine)return false;
@@ -555,7 +556,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.45.4",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.46.0",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -612,7 +613,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.45.4").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.46.0").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});
@@ -630,6 +631,109 @@ function showStrategicMember(id,expected){
  search.value=m.playerTag;search.dispatchEvent(new Event("input",{bubbles:true}));
  search.scrollIntoView({block:"center"});search.focus({preventScroll:true});
 }
+
+// Manual requests are separate from the published assignment read path.
+// Never clear or replace a valid plan just because a new request is queued.
+function createManualRecomputeController({context,rpc,render,refresh,now=()=>Date.now()}){
+ let scope=null,receipt=null,notice=null,available=false,readError=false,flight=null,lastRead=null;
+ const statuses=new Set(["queued","running","published","unchanged","failed","superseded","expired"]);
+ const pending=()=>["queued","running"].includes(receipt?.status);
+ function reset(){
+  scope=null;receipt=null;notice=null;available=false;readError=false;flight=null;lastRead=null;
+  render({visible:false});
+ }
+ function current(){
+  const ctx=context();
+  if(!ctx){if(scope!==null)reset();return null}
+  if(scope!==ctx.key){reset();scope=ctx.key}
+  return ctx;
+ }
+ function view(ctx){
+  if(!ctx){render({visible:false});return}
+  const working=flight?.kind==="submit";
+  const messages={queued:"Berechnung angefordert · wartet auf den Server.",running:"Server berechnet die Aufstellung …",published:"Neuberechnung abgeschlossen · neuer Serverplan verfügbar.",unchanged:"Berechnung abgeschlossen · Aufstellung unverändert.",failed:"Neuberechnung fehlgeschlagen. Der bisherige Plan bleibt erhalten.",superseded:"Auftrag durch einen neueren Planstand oder Rechtewechsel ungültig.",expired:"Berechnungsauftrag abgelaufen. Bitte erneut versuchen.",
+   automatic_pending:"Automatische Berechnung bereits ausstehend.",busy:"Server gerade beschäftigt. Bitte erneut versuchen.",scope_changed:"Planstand geändert. Bitte den aktuellen Stand prüfen.",request_error:"Anforderung nicht bestätigt. Status wird erneut geprüft."};
+  let message=working?"Berechnung wird angefordert …":(messages[notice]||messages[receipt?.status]||"Nur die intelligente Aufstellung neu berechnen.");
+  if(readError&&!working)message="Auftragsstatus derzeit nicht abrufbar."+(pending()?" Letzter bekannter Stand: "+messages[receipt.status]:"");
+  if(!ctx.ready&&!working&&!pending())message="Neuberechnung erst bei bestätigtem, gespeichertem CWL-Stand möglich.";
+  render({visible:available,disabled:!ctx.ready||working||pending()||readError,
+   label:working?"Wird angefordert …":pending()?"Berechnung läuft …":"Neu berechnen",message});
+ }
+ const validReceipt=(data,ctx)=>data&&typeof data.requestId==="string"&&statuses.has(data.status)&&
+   String(data.revision)===String(ctx.revision)&&data.cycleId===ctx.cycle;
+ function consume(data,ctx){
+  if(!validReceipt(data,ctx))return false;
+  const previous=receipt;receipt=data;notice=null;
+  if(data.status==="published"&&(previous?.requestId!==data.requestId||previous?.status!=="published"))void Promise.resolve().then(refresh).catch(()=>{});
+  return true;
+ }
+ function still(token){return flight===token&&current()?.key===token.key}
+ async function poll(force=false){
+  const ctx=current();view(ctx);
+  if(!ctx||!ctx.online||flight)return;
+  if(!force&&lastRead!==null&&now()-lastRead<(pending()?4000:15000))return;
+  const token={kind:"read",key:ctx.key};flight=token;lastRead=now();
+  try{
+   const {data,error}=await rpc("cwl_read_strategic_request",{p_clan:ctx.clan});
+   if(!still(token))return;
+   if(error)throw error;
+   if(data!==null&&!validReceipt(data,ctx)){
+    // A previous revision may still have a receipt; it is not this scope's job.
+    if(data?.status!=="superseded")throw Error("invalid receipt");
+    receipt=null;
+   }else if(data===null)receipt=null;
+   else consume(data,ctx);
+   available=true;readError=false;
+   if(notice==="request_error")notice=null;
+  }catch{if(still(token))readError=true}
+  finally{if(flight===token){flight=null;view(current())}}
+ }
+ async function submit(){
+  const ctx=current();
+  if(!ctx||!ctx.ready||!available||readError||pending()||flight?.kind==="submit"){view(ctx);return}
+  // Supersede an in-flight read; its response cannot overwrite this receipt.
+  const token={kind:"submit",key:ctx.key};flight=token;notice=null;view(ctx);
+  try{
+   const {data,error}=await rpc("cwl_request_strategic_recompute",{p_clan:ctx.clan,p_revision:ctx.revision,p_cycle:ctx.cycle});
+   if(!still(token))return;
+   if(error)throw error;
+   if(!consume(data,ctx)){
+    if(!["automatic_pending","busy","scope_changed"].includes(data?.status))throw Error("invalid response");
+    notice=data.status;
+    if(data.status==="automatic_pending")void Promise.resolve().then(refresh).catch(()=>{});
+   }
+   readError=false;
+  }catch{if(still(token)){notice="request_error";readError=true}}
+  finally{
+   if(flight===token){flight=null;lastRead=null;view(current());void poll(true)}
+  }
+ }
+ return {poll,submit,reset,render:()=>view(current())};
+}
+const manualRecompute=createManualRecomputeController({
+ context:()=>{
+  if(strategicSuspended||!cloud.active||!user?.id||!clanId||revision==null||!planReview?.cycle_id||
+   !["owner","editor"].includes(role)||(role==="editor"&&planIsLocked())||
+   storage.getProfile()?.config?.strategicAuto!==true)return null;
+  const phase=live.getStrategicPhase({allowStale:true});
+  if(phase?.phase!=="daily"||phase.season!==planReview.season)return null;
+  return {key:JSON.stringify([accountEpoch,user.id,clanId,role,revision,planReview.cycle_id,planReview.locked,phase.season]),
+   clan:clanId,revision,cycle:planReview.cycle_id,online:navigator.onLine,
+   ready:navigator.onLine&&!phase.stale&&!changedSerial&&!saving&&!hydrating&&!blocked&&!editingDialog()&&!manualRosterPending()};
+ },
+ rpc:(name,args)=>sb.rpc(name,args),
+ refresh:()=>refreshAutomaticAssignment(true),
+ render:({visible,disabled,label,message})=>{
+  const host=$("strategicManualRecompute"),button=$("strategicManualButton"),caption=$("strategicManualStatus");
+  if(!host||!button||!caption)return;
+  host.hidden=!visible;
+  if(!visible){caption.textContent="";return}
+  button.disabled=!!disabled;
+  if(button.textContent!==label)button.textContent=label;
+  if(caption.textContent!==message)caption.textContent=message;
+  button.onclick=()=>void manualRecompute.submit();
+ }
+});
 
 const cloud={
  active:false,
@@ -993,6 +1097,7 @@ const cloud={
   window.CWLSeasonView?.render?.();
   renderPlanReview();
   syncStrategicPilot();
+  manualRecompute.render();
   if(!this.active)return;
   // The UI is deliberately non-editable for viewers; RLS also enforces this server-side.
   const keep=new Set(["planRefreshSuggestions","copyFullPlanBtn","singleDayMode","allDaysMode","nextDayBtn",
@@ -1537,7 +1642,7 @@ function startRemoteChecks(){
   if(cloud.active&&clanId&&navigator.onLine&&!document.hidden)
    {checkRemoteChanges("interval").catch(error);loadPlanReview(clanId).catch(console.warn);}
  },15000);
- pendingAssignmentTimer=setInterval(pollPendingAutomaticAssignment,5000);
+ pendingAssignmentTimer=setInterval(()=>{pollPendingAutomaticAssignment();if(!document.hidden)void manualRecompute.poll()},5000);
 }
 function hideChangeToast(){
  changeToastScope=null;

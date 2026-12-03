@@ -1,5 +1,5 @@
 {
-  "version": "v1.45.4",
+  "version": "v1.46.0",
   "released": "2026-12-03",
-  "summary": "CWL: korrigierte mobile Ladeleiste, geschätzter Berechnungsfortschritt mit Restzeit und manueller Abruf des gespeicherten Planstands."
+  "summary": "CWL: Berechtigte können die intelligente Aufstellung neu berechnen und den Auftragsstatus verfolgen. Der bisherige gültige Plan bleibt währenddessen sichtbar."
 }

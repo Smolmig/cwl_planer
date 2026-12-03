@@ -3746,6 +3746,11 @@ html.cloud-startup-pending .cloud-startup-splash{
  .cloud-startup-spinner::after,.cwl-loading-track::after{animation:none;transform:none;width:100%;opacity:.6}
 }
 .cwl-loading-track[hidden]{display:none!important}
+.strategic-manual-recompute{display:flex;align-items:center;gap:6px 12px;flex-wrap:wrap;padding:6px 0;color:var(--muted);font-size:12px}
+.strategic-manual-recompute[hidden]{display:none!important}
+#strategicManualButton{min-height:44px;margin:0;padding:6px 12px}
+#strategicManualStatus{flex:1 1 190px;min-width:0;overflow-wrap:anywhere}
+@media(max-width:480px){.strategic-manual-recompute{align-items:flex-start}#strategicManualStatus{flex-basis:100%}}
 #strategicAssignmentActivity{display:flex;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:6px;color:var(--muted)}
 #strategicAssignmentActivity[hidden]{display:none!important}
 #strategicAssignmentActivity .cwl-loading-track{width:100%;flex:1 0 100%;height:4px}
@@ -4711,6 +4716,10 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   </div>
   <div id="strategicPublishedStatus" class="statusline" hidden><span id="strategicPublishedText" role="status"></span>
  <div id="strategicAssignmentActivity" hidden><span id="strategicAssignmentTrack" class="cwl-loading-track" aria-hidden="true" hidden></span><span id="strategicAssignmentActivityText" role="status"></span><div id="strategicAssignmentEstimate" hidden><span id="strategicAssignmentPercent" aria-label="Geschätzter Wartefortschritt"></span><span id="strategicAssignmentRemaining"></span></div><button type="button" class="btn small" id="strategicAssignmentRefresh" hidden>Stand prüfen</button></div>
+  <div id="strategicManualRecompute" class="strategic-manual-recompute" hidden>
+    <div><button type="button" class="btn small" id="strategicManualButton">Neu berechnen</button></div>
+    <span id="strategicManualStatus" role="status" aria-live="polite"></span>
+  </div>
 </div>
   <section id="planModeUnavailable" class="card" role="status"><h3>Planungsmodus</h3><p>Die Einstellungen stehen momentan nicht zur Verfügung. Prüfe deinen Zugriff oder warte auf bestätigte CWL-Daten. Der gespeicherte Plan bleibt unverändert.</p></section>
   <div id="planCwlSeasonEntry" class="plan-cwl-season-shortcut" hidden>
@@ -5051,13 +5060,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.45.4</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.46.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.45.4</strong><span>CWL-Ladeanzeige und Planstand</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.46.0</strong><span>CWL-Aufstellung manuell neu berechnen</span></div>
       <ul>
-       <li><b>Mobil:</b> CWL-Daten-Ladeleiste über die volle Breite.</li>
-       <li><b>Berechnung:</b> Geschätzter Fortschritt und Restzeit, ohne eine Fertigstellung vorzutäuschen.</li>
-       <li><b>Planstand:</b> Gespeichertes Serverergebnis jederzeit prüfen; keine zusätzliche Neuberechnung.</li>
+       <li><b>Neu berechnen:</b> Berechtigte können eine zusätzliche Serverberechnung anfordern.</li>
+       <li><b>Auftragsstatus:</b> Bestehende Aufstellung bleibt sichtbar, bis ein neues Ergebnis vorliegt.</li>
+       <li><b>Planstand prüfen:</b> Ruft weiterhin nur das gespeicherte Ergebnis ab.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5357,7 +5366,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>AUTO / MUSS / RAUS</b><div>Pro Kriegstag: „AUTO“ lässt den Planer entscheiden, „MUSS“ verlangt den Einsatz, „RAUS“ schließt ihn für diesen Tag aus. Durch Antippen wechselst du die Einstellung.</div></div>
     <div class="help-item"><b>Erst ab / Raus ab</b><div>Damit begrenzt du die verfügbaren Tage. Beispiel: „Erst ab Tag 2“ und „Raus ab Tag 6“ bedeutet: Tag 2 bis 5 sind möglich.</div></div>
     <div class="help-item"><b>Rotation & Einsatzziel</b><div>Für Rotationsspieler wählst du „Bevorzugt“, „Ausgewogen“ oder „Seltener“. Ein genaues Einsatzziel hat Vorrang; die wählbaren Tage passen zur aktuellen CWL-Länge. Wer an allen verfügbaren Tagen spielen soll, wird als Fixspieler markiert. Alte Prioritäten bleiben erhalten, bis du sie bewusst umstellst.</div></div>
-    <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Planstand prüfen“ ist auch bei gültiger Aufstellung verfügbar und ruft nur das gespeicherte Serverergebnis ab und startet keine zusätzliche Berechnung. Bei ausstehender intelligenter Aufstellung zeigt der Balken eine ausdrücklich geschätzte Wartezeit und den geschätzten Fortschritt. Die normale Serverprüfung läuft ungefähr einmal pro Minute; die App prüft neue Ergebnisse häufiger. Bei Verzögerung endet die Restzeitschätzung, und erst ein bestätigtes Ergebnis gilt als fertig. Unter Kriegstage kannst du Clash-Daten direkt abgleichen. Der vorläufige Standardplan ist in dieser Phase keine Wechselanweisung. Erfolgreiche gemeinsame Aktualisierungen laufen im Hintergrund; nicht automatisch auflösbare Konflikte schützen deine offenen Änderungen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
+    <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Planstand prüfen“ ist auch bei gültiger Aufstellung verfügbar und ruft nur das gespeicherte Serverergebnis ab und startet keine zusätzliche Berechnung. „Neu berechnen“ fordert dagegen eine erneute Serverberechnung an; bei gültigem bisherigen Plan bleibt dieser währenddessen sichtbar. Der Auftragsstatus zeigt auch unveränderte Ergebnisse. Bei ausstehender intelligenter Aufstellung zeigt der Balken eine ausdrücklich geschätzte Wartezeit und den geschätzten Fortschritt. Die normale Serverprüfung läuft ungefähr einmal pro Minute; die App prüft neue Ergebnisse häufiger. Bei Verzögerung endet die Restzeitschätzung, und erst ein bestätigtes Ergebnis gilt als fertig. Unter Kriegstage kannst du Clash-Daten direkt abgleichen. Der vorläufige Standardplan ist in dieser Phase keine Wechselanweisung. Erfolgreiche gemeinsame Aktualisierungen laufen im Hintergrund; nicht automatisch auflösbare Konflikte schützen deine offenen Änderungen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
     <div class="help-item"><b>Rathaus &amp; Planung</b><div>RH bedeutet Rathausstufe. Im verbundenen Cloud-Clan stammt die aktuelle Stufe aus Clash, nicht aus einer manuellen Eingabe. Historische Angriffe behalten ihre damalige Rathausstufe. In der Offline-Planung kann die Stärke manuell geschätzt werden. Die automatische CWL-Einteilung nutzt weiterhin Fairness, Einsatzziele und Tagesregeln; der Formwert ist keine automatische Einsatzgarantie.</div></div>
     <div class="help-item"><b>Formwerte in Mitglieder</b><div>Wähle CW-Form (30 Tage), CWL-Form (letzte abgeschlossene Liga) oder Kombi-Form (CW der letzten 30 Tage, letzte abgeschlossene CWL und bereits abgeschlossene Tage der laufenden CWL; keine ältere persönliche Liga als Ersatz). Der gewählte Wert steht groß auf der Karte. Angriffe gegen dasselbe Rathaus zum Zeitpunkt des Angriffs zählen für die Leistung. Auch nach einem Upgrade bleiben diese Angriffe im jeweiligen Zeitraum gültig. Nur wenn frühere Rathausstufen einfließen, zeigt die Liste die tatsächliche Basis (z. B. Basis: RH18 + 19). In der geöffneten Karte stehen die Angriffszahlen je Rathausstufe. Ein Upgrade allein macht den Wert nicht vorläufig. Die Sortierung nach Leistung verwendet genau den angezeigten Wert. Kleine Stichproben sind vorläufig. Die 3★-Quote umfasst nur vergleichbare ausgeführte Angriffe. Zuverlässigkeit berücksichtigt alle belegten ausgeführten und verpassten Pflichtangriffe im gewählten Zeitraum, unabhängig vom RH. Die Form kombiniert 65 % Leistung und 35 % Zuverlässigkeit. Ist die Zuverlässigkeit nicht ausreichend belegt, erscheint nur der Leistungsindex mit „≈“ und „Nur Leistung“. Unvollständige Nachweise bleiben vorläufig oder unbekannt. Die Sortierung ist deine persönliche Ansicht und verändert nicht die Planung. Bei weiteren verknüpften Clans, für die du bereits Leserechte hast, zählen dokumentierte Angriffe desselben Spielertags mit. Die Quellen stehen auf der Karte. Nicht sicher abgleichbare Doppelimporte werden für diese Form ausgelassen.</div></div>
     <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>In <b>Spielerstatistik</b> wählst du CW/CWL sowie Gesamt/30/90/180/365 Tage direkt; unter „Erweiterte Auswahl“ alternativ die letzten X CWs oder CWL-Durchgänge. Zeitraum und Anzahl begrenzen nicht heimlich gleichzeitig. <b>Spielerform</b> ist davon unabhängig: „Gesamtform“ (CW + CWL) und „CWL-Form“ (nur CWL), jeweils 30/90/180 Tage. Im Formtab zählen vergleichbare Angriffe derselben Rathausstufe; andere RH findest du in Angriffsdetails. Sortierung nach Formwert ist nicht dasselbe wie Sortierung nach 3★-Quote. Bei gleichem Formwert werden Ø Sterne und danach Ø Zerstörung als zusätzliche Entscheidung verwendet, sofern die Zerstörungsprozente bei beiden Spielern vollständig belegt sind. Fehlen Prozentwerte, gelten sie als unbekannt und nicht als 0 %. Ein Listenplatz ist keine garantierte Spielstärke.</div></div>
@@ -5749,15 +5758,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.45.4"></script>
-<script src="./clan-management-missed-core.js?v=1.45.4"></script>
-<script src="./clan-management-cw-core.js?v=1.45.4"></script>
-<script src="./clan-management-cw-view.js?v=1.45.4"></script>
-<script src="./cwl-deployment-filters.js?v=1.45.4"></script>
-<script src="./cwl-planning-core.js?v=1.45.4"></script>
-<script src="./cwl-plan-whatif.js?v=1.45.4"></script>
+<script src="./clan-management-core.js?v=1.46.0"></script>
+<script src="./clan-management-missed-core.js?v=1.46.0"></script>
+<script src="./clan-management-cw-core.js?v=1.46.0"></script>
+<script src="./clan-management-cw-view.js?v=1.46.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.46.0"></script>
+<script src="./cwl-planning-core.js?v=1.46.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.46.0"></script>
 <script>
-const APP_VERSION="v1.45.4";
+const APP_VERSION="v1.46.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8039,7 +8048,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.45.4");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.46.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8180,7 +8189,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.45.4");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.46.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8214,7 +8223,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.45.4");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.46.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8238,7 +8247,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.45.4");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.46.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8544,6 +8553,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.45.4"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.46.0"></script>
 </body>
 </html>

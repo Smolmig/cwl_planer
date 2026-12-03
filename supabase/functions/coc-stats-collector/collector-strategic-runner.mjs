@@ -97,9 +97,11 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  return {...result,performance:{historyMs,projectionMs:Math.max(0,candidateStarted-now),candidateMs:Math.max(0,Date.now()-candidateStarted),...memo.metrics}};
 }
 
-export async function publishAutomatic({rest,settings,context,result,deadline}){
+export async function publishAutomatic({rest,settings,context,result,deadline,manualRequestId=null}){
  if(result.shadowOnly===true||!result.ok||!result.changed||!Number.isFinite(result.validUntil)||Date.now()>=result.validUntil||Date.now()>deadline-12000)return false;
- const data=await rest(settings,"rpc/cwl_publish_strategic_assignment",{method:"POST",rows:{
+ if(manualRequestId!==null&&(typeof manualRequestId!=="string"||!manualRequestId))return false;
+ const data=await rest(settings,manualRequestId?"rpc/cwl_publish_manual_strategic_assignment":"rpc/cwl_publish_strategic_assignment",{method:"POST",rows:{
+  ...(manualRequestId?{p_request:manualRequestId}:{}),
   p_clan:context.clanId,p_owner:context.ownerId,p_tag:context.clanTag,p_cycle:result.expectedCycle,
   p_revision:result.expectedRevision,p_valid_until:new Date(result.validUntil).toISOString(),p_snapshot:result.next
  },returnData:true});
@@ -109,4 +111,16 @@ export async function publishAutomatic({rest,settings,context,result,deadline}){
 export async function claimPendingStrategic({rest,settings,enabled}){
  if(enabled!==true)return null;
  return await rest(settings,"rpc/cwl_claim_strategic_recompute_appwide",{method:"POST",rows:{},returnData:true});
+}
+
+
+// Manual jobs use the same validated collector, never an externally
+// callable privileged computation endpoint. Deploy only after SQL UAT.
+export async function claimManualStrategic({rest,settings,enabled}){
+ if(enabled!==true)return null;
+ return await rest(settings,"rpc/cwl_claim_manual_strategic_recompute",{method:"POST",rows:{},returnData:true});
+}
+export async function finishManualStrategic({rest,settings,requestId,status}){
+ if(typeof requestId!=="string"||!["unchanged","failed","superseded"].includes(status))return false;
+ return await rest(settings,"rpc/cwl_finish_manual_strategic_recompute",{method:"POST",rows:{p_request:requestId,p_status:status},returnData:true})===true;
 }
