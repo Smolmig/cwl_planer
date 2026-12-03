@@ -420,17 +420,27 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
    }))};window.__wideRoster(15);
   },navSource);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
+  // WebKit can process viewport/style changes across successive rendering
+  // frames. Read settled geometry, not a transient layout during resize.
+  const settleLayout=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
   for(const [width,height,wide] of [[390,844,false],[1366,768,false],[1920,1080,false],[2560,1440,false],[2560,1080,true],[3440,1440,true],[3440,1800,false],[1999,900,false],[2000,900,true],[2100,900,true]]){
    await page.setViewportSize({width,height});
    for(const theme of ["arena","dark","light"]){
     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    await settleLayout();
     const result=await page.evaluate(()=>{
      const plan=document.getElementById("view-plan"),day=document.getElementById("planDays"),status=document.getElementById("strategicPublishedStatus"),season=document.getElementById("planCwlSeasonEntry"),switcher=document.getElementById("mobileDaySwitcher"),lineup=day.querySelector(".lineup");
-     const r=n=>n.getBoundingClientRect();return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:plan.parentElement.clientWidth-parseFloat(getComputedStyle(plan.parentElement).paddingLeft)-parseFloat(getComputedStyle(plan.parentElement).paddingRight),dayLeft:r(day).left,dayRight:r(day).right,statusRight:r(status).right,seasonLeft:r(season).left,switcherLeft:r(switcher).left,cols:getComputedStyle(lineup).gridTemplateColumns.split(" ").length,overflow:document.documentElement.scrollWidth>innerWidth+3};
+     const r=n=>n.getBoundingClientRect(),parent=plan.parentElement,css=getComputedStyle(parent);
+     // Container queries measure the fractional content box, not rounded
+     // clientWidth. Record both actual query inputs and viewport metrics.
+     return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:r(parent).width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)-parseFloat(css.borderLeftWidth)-parseFloat(css.borderRightWidth),viewport:[innerWidth,innerHeight],media:matchMedia("(min-width:2000px) and (min-aspect-ratio:2/1)").matches,container:css.containerName,dayLeft:r(day).left,dayRight:r(day).right,statusRight:r(status).right,seasonLeft:r(season).left,switcherLeft:r(switcher).left,cols:getComputedStyle(lineup).gridTemplateColumns.split(" ").length,overflow:document.documentElement.scrollWidth>innerWidth+3};
     });
     assert.equal(result.overflow,false,JSON.stringify({width,height,theme,result}));
+    const context=JSON.stringify({width,height,theme,result});
+    assert.equal(result.media,wide,context);
+    assert.equal(result.container,"live-cwl",context);
     if(wide&&result.available>=1750){
-     assert.match(result.areas,/"overview days season"/);
+     assert.match(result.areas,/"overview days season"/,context);
      assert.ok(result.statusRight<=result.dayLeft&&result.dayRight<=result.seasonLeft&&result.dayRight<=result.switcherLeft,JSON.stringify(result));
      assert.equal(result.cols,5);assert.ok(result.width>1600);
      const controls=await page.evaluate(()=>{
@@ -448,7 +458,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
      await page.evaluate(()=>window.__wideRoster(15));
      if(dir&&theme==="arena")await page.screenshot({path:path.join(dir,"live-plan-ultrawide-"+width+"-"+height+".png")});
     }else{
-     assert.doesNotMatch(result.areas,/"overview days season"/);
+     assert.doesNotMatch(result.areas,/"overview days season"/,context);
      if(width>=1366)assert.ok(result.width<=1601,JSON.stringify(result));
     }
     // The settings view must keep its own bounded layout even on a wide
@@ -456,6 +466,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
     // cannot leak into settings or stay hidden on return.
     if(theme==="arena"){
      await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').click();
+     await settleLayout();
      const settings=await page.evaluate(()=>{
       const plan=document.getElementById("view-plan"),strategy=document.getElementById("planStrategicPilot");
       const r=n=>n.getBoundingClientRect();
@@ -480,6 +491,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
      assert.equal(await page.locator("#planStrategicPilot").isVisible(),false);
      await page.evaluate(()=>{window.__wideContext={key:"wide-fixture",token:"rev2",phase:"daily",ready:true,role:"owner",clanTag:"#P02",slots:15,days:7,sharedMode:"balanced",automatic:true,canSetMode:true};window.__widePilot.sync()});
      await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').click();
+     await settleLayout();
      assert.equal(await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').getAttribute("aria-pressed"),"true");
      const restored=await page.evaluate(()=>({areas:getComputedStyle(document.getElementById("view-plan")).gridTemplateAreas,visible:getComputedStyle(document.getElementById("planDays")).display!=="none",chips:document.querySelectorAll("#planDays .lineup>.player-chip").length}));
      assert.equal(restored.areas,result.areas);
