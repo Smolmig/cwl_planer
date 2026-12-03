@@ -24,7 +24,10 @@ export function validateMergedMemberPlan({profile,scope,observation,core,now=Dat
   stored?.clanTag!==scope.clanTag||stored?.season!==scope.season||
   profile.cwlLiveIgnoredSeason===scope.season||profile.cocManualEmergency?.pending)return fail("season_or_live_scope");
  const days=profile.config.days,slots=profile.config.slots;
- if(live.rounds.length!==days||stored.rounds.length!==days||
+ // Five-war leagues may have two explicit unavailable padding days.
+ const exactRounds=rounds=>Array.isArray(rounds)&&rounds.length>=days&&rounds.length<=7&&
+  rounds.slice(days).every((r,i)=>r?.day===days+i+1&&r.available===false);
+ if(!exactRounds(live.rounds)||!exactRounds(stored.rounds)||
   (live.warCount!=null&&live.warCount!==days)||
   !live.rounds.some(r=>r.available&&["preparation","inWar"].includes(r.state)))return fail("live_rounds_incomplete");
  let validUntil=Infinity;
