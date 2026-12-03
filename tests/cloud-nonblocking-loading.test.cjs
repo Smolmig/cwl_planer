@@ -137,18 +137,18 @@ test("preview-only history reuse is bounded and source membership is still reval
 test("pending assignment gets a bounded foreground-only read burst without a solver or error retry storm",async()=>{
  const f=fixture(),tick=()=>vm.runInContext("pollPendingAutomaticAssignment()",f.ctx);
  tick();assert.equal(f.requests.length,1);tick();assert.equal(f.requests.length,1);
- f.requests[0].resolve({data:null,error:null});await Promise.resolve();await Promise.resolve();
+ f.requests[0].resolve({data:null,error:null});await new Promise(resolve=>setImmediate(resolve));
  assert.equal(f.state(),"waiting");tick();assert.equal(f.requests.length,1);
  f.advance(5000);f.ctx.document.hidden=true;tick();assert.equal(f.requests.length,1);
  f.ctx.document.hidden=false;tick();assert.equal(f.requests.length,2);
- f.requests[1].resolve({data:null,error:null});await Promise.resolve();await Promise.resolve();
+ f.requests[1].resolve({data:null,error:null});await new Promise(resolve=>setImmediate(resolve));
  f.advance(90000);tick();assert.equal(f.requests.length,2,"burst ends after 90 seconds");
  const normal=f.run();assert.equal(f.requests.length,3);f.requests[2].resolve({data:null,error:null});await normal;
  f.ctx.revision=5;tick();assert.equal(f.requests.length,4,"new saved revision gets its own burst");
- f.requests[3].resolve({data:null,error:Error("network")});await Promise.resolve();await Promise.resolve();
+ f.requests[3].resolve({data:null,error:Error("network")});await new Promise(resolve=>setImmediate(resolve));
  f.advance(5000);tick();assert.equal(f.requests.length,4,"errors use normal poll");
  f.ctx.revision=6;tick();assert.equal(f.requests.length,5);
- f.requests[4].resolve({data:{clan_id:"A",base_revision:6,cycle_id:"cycle",snapshot:{plan:[1]}},error:null});await Promise.resolve();await Promise.resolve();
+ f.requests[4].resolve({data:{clan_id:"A",base_revision:6,cycle_id:"cycle",snapshot:{plan:[1]}},error:null});await new Promise(resolve=>setImmediate(resolve));
  f.advance(5000);tick();assert.equal(f.requests.length,5,"published result ends burst");
 });
 test("foreground read timer has the same lifecycle as the normal poll; saves trigger only after commit",()=>{
