@@ -367,3 +367,139 @@ test("manual recompute in actual Cloud shell: separate read and write, old resul
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
+
+
+test("live day workspace adds context rail only on genuinely wide windows, keeps complete roster rows",{timeout:90000},async()=>{
+ const liveSource=fs.readFileSync(path.join(root,"cwl-live.mjs"),"utf8");
+ const navStart=liveSource.indexOf("function syncLivePlanningDisclosures("),navEnd=liveSource.indexOf("export function createCwlLive(",navStart);
+ assert.ok(navStart>=0&&navEnd>navStart,"live workspace source boundaries");
+ const navSource=liveSource.slice(navStart,navEnd).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace");
+ const files=new Set(["cwl-strategic-pilot-view.mjs","cloud-app.html","cwl-planning-core.js","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
+  if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
+  if(!files.has(name)){res.writeHead(404);res.end();return}
+  res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html; charset=utf-8":"text/javascript; charset=utf-8"});res.end(fs.readFileSync(path.join(root,name)));
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));let browser;
+ try{
+  browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
+  const page=await browser.newPage({viewport:{width:3440,height:1440}}),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",r=>r.request().url().startsWith("http://127.0.0.1:")?r.continue():r.abort());
+  await page.goto("http://127.0.0.1:"+server.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+  await page.evaluate(async navSource=>{
+   const plan=document.getElementById("view-plan");
+   const sync=new Function(navSource+"\nreturn syncLivePlanWorkspace")();
+   const {createStrategicPilotView}=await import("/cwl-strategic-pilot-view.mjs");
+   window.__wideContext={key:"wide-fixture",token:"rev1",phase:"daily",ready:true,role:"owner",clanTag:"#P02",slots:15,days:7,sharedMode:"balanced",automatic:true,canSetMode:true};
+   window.__widePilot=createStrategicPilotView({anchor:document.getElementById("planCwlSeasonEntry"),getContext:()=>window.__wideContext,load:async()=>{throw Error("unexpected preview call")}});
+   sync(plan,true,"wide-fixture");window.__widePilot.sync();
+   document.body.classList.add("cloud-mode");
+   for(const id of ["strategicPublishedStatus","strategicCalculationTimes","strategicAssignmentActivity","strategicManualRecompute","strategicAssignmentRefresh","planCwlSeasonEntry","mobileDaySwitcher"])document.getElementById(id).hidden=false;
+   document.getElementById("strategicPublishedStatus").dataset.planStatus="published";
+   document.getElementById("strategicPublishedText").textContent="Intelligente Aufstellung aktiv · Leistung";
+   document.getElementById("strategicAssignmentActivityText").textContent="Serverstand geprüft: 21:07";
+   document.getElementById("planCwlSeasonHint").textContent="Dezember 2026 · 8 Clans · 4 von 28 Paarungen";
+   const tabs=document.getElementById("mobileDayTabs");
+   tabs.replaceChildren(...Array.from({length:7},(_,i)=>{
+    const tab=document.createElement("button");tab.type="button";tab.className="mobile-day-tab"+(i===0?" active":"");
+    const no=document.createElement("span");no.className="day-no";no.textContent="Tag "+(i+1);
+    const state=document.createElement("span");state.className="day-state";state.textContent=i===0?"Vorbereitung":"Geplant";
+    tab.append(no,state);return tab;
+   }));
+   // Use actual shell and card classes; no connection or production data.
+   const days=document.getElementById("planDays");days.replaceChildren();
+   const day=document.createElement("article");day.className="card day-card";day.dataset.attackWorkspace="plan";
+   const h=document.createElement("h3");h.textContent="Tag 1 · Vorbereitung";day.append(h);
+   const lineup=document.createElement("div");lineup.className="lineup";day.append(lineup);days.append(day);
+   window.__wideRoster=count=>{lineup.replaceChildren(...Array.from({length:count},(_,i)=>{
+    const chip=document.createElement("div");chip.className="player-chip";chip.textContent=i===0?"Sehr langer Spielername – Test":"Spieler "+(i+1);
+    const meta=document.createElement("div");meta.className="player-meta";meta.textContent="RH 19 · 3★ 86 % · 7 AG";chip.append(meta);
+    const status=document.createElement("span");status.className="cwl-plan-state";status.textContent="✓ Bereits in Clash";chip.append(status);return chip
+   }))};window.__wideRoster(15);
+  },navSource);
+  const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
+  // WebKit can process viewport/style changes across successive rendering
+  // frames. Read settled geometry, not a transient layout during resize.
+  const settleLayout=()=>page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+  for(const [width,height,wide] of [[390,844,false],[1366,768,false],[1920,1080,false],[2560,1440,false],[2560,1080,true],[3440,1440,true],[3440,1800,false],[1999,900,false],[2000,900,true],[2100,900,true]]){
+   await page.setViewportSize({width,height});
+   for(const theme of ["arena","dark","light"]){
+    await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+    await settleLayout();
+    const result=await page.evaluate(()=>{
+     const plan=document.getElementById("view-plan"),day=document.getElementById("planDays"),status=document.getElementById("strategicPublishedStatus"),season=document.getElementById("planCwlSeasonEntry"),switcher=document.getElementById("mobileDaySwitcher"),lineup=day.querySelector(".lineup");
+     const r=n=>n.getBoundingClientRect(),parent=plan.parentElement,css=getComputedStyle(parent);
+     // Container queries measure the fractional content box, not rounded
+     // clientWidth. Record both actual query inputs and viewport metrics.
+     return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:r(parent).width-parseFloat(css.paddingLeft)-parseFloat(css.paddingRight)-parseFloat(css.borderLeftWidth)-parseFloat(css.borderRightWidth),viewport:[innerWidth,innerHeight],media:matchMedia("(min-width:2000px) and (min-aspect-ratio:2/1)").matches,container:css.containerName,dayLeft:r(day).left,dayRight:r(day).right,statusRight:r(status).right,seasonLeft:r(season).left,switcherLeft:r(switcher).left,cols:getComputedStyle(lineup).gridTemplateColumns.split(" ").length,overflow:document.documentElement.scrollWidth>innerWidth+3};
+    });
+    assert.equal(result.overflow,false,JSON.stringify({width,height,theme,result}));
+    const context=JSON.stringify({width,height,theme,result});
+    assert.equal(result.media,wide,context);
+    assert.equal(result.container,"live-cwl",context);
+    if(wide&&result.available>=1750){
+     assert.match(result.areas,/"overview days season"/,context);
+     assert.ok(result.statusRight<=result.dayLeft&&result.dayRight<=result.seasonLeft&&result.dayRight<=result.switcherLeft,JSON.stringify(result));
+     assert.equal(result.cols,5);assert.ok(result.width>1600);
+     const controls=await page.evaluate(()=>{
+      const r=n=>n.getBoundingClientRect();
+      const bounds=(host,selector)=>{const parent=document.getElementById(host),p=r(parent),cs=getComputedStyle(parent);return Array.from(parent.querySelectorAll(selector)).filter(n=>r(n).width>0&&r(n).height>0).map(n=>{const b=r(n);return {id:n.id||n.textContent,height:b.height,width:b.width,inside:b.left>=p.left-1&&b.right<=p.right+1,full:Math.abs(b.width-(parent.clientWidth-parseFloat(cs.paddingLeft)-parseFloat(cs.paddingRight)))<=2}})};
+      return {season:bounds("planCwlSeasonEntry","button"),status:bounds("strategicPublishedStatus","button"),day:bounds("mobileDaySwitcher","button"),times:getComputedStyle(document.getElementById("strategicCalculationTimes")).gridTemplateColumns.split(" ").length};
+     });
+     assert.equal(controls.season.length,1);assert.equal(controls.status.length,2);
+     assert.equal(controls.day.length,9);
+     for(const c of [...controls.season,...controls.status,...controls.day])assert.ok(c.inside&&c.height>=43.5,JSON.stringify({width,height,theme,c}));
+     for(const c of [...controls.season,...controls.status])assert.ok(c.full,JSON.stringify({width,height,theme,c}));
+     assert.equal(controls.times,1);
+     await page.evaluate(()=>window.__wideRoster(30));
+     assert.equal(await page.locator("#planDays .lineup").evaluate(n=>getComputedStyle(n).gridTemplateColumns.split(" ").length),6);
+     await page.evaluate(()=>window.__wideRoster(15));
+     if(dir&&theme==="arena")await page.screenshot({path:path.join(dir,"live-plan-ultrawide-"+width+"-"+height+".png")});
+    }else{
+     assert.doesNotMatch(result.areas,/"overview days season"/,context);
+     if(width>=1366)assert.ok(result.width<=1601,JSON.stringify(result));
+    }
+    // The settings view must keep its own bounded layout even on a wide
+    // window. Check a round-trip on the same DOM so hidden day controls
+    // cannot leak into settings or stay hidden on return.
+    if(theme==="arena"){
+     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').click();
+     await settleLayout();
+     const settings=await page.evaluate(()=>{
+      const plan=document.getElementById("view-plan"),strategy=document.getElementById("planStrategicPilot");
+      const r=n=>n.getBoundingClientRect();
+      return {areas:getComputedStyle(plan).gridTemplateAreas,width:r(plan).width,available:plan.parentElement.clientWidth-parseFloat(getComputedStyle(plan.parentElement).paddingLeft)-parseFloat(getComputedStyle(plan.parentElement).paddingRight),strategyVisible:r(strategy).height>0,controls:Array.from(strategy.querySelectorAll("button,select")).filter(n=>r(n).width>0&&r(n).height>0).map(n=>({id:n.id,height:r(n).height,inside:r(n).left>=r(strategy).left-1&&r(n).right<=r(strategy).right+1})),hidden:["planDays","planCwlSeasonEntry","mobileDaySwitcher"].every(id=>getComputedStyle(document.getElementById(id)).display==="none"),overflow:document.documentElement.scrollWidth>innerWidth+3};
+     });
+     assert.equal(settings.hidden,true,JSON.stringify({width,height,settings}));
+     assert.equal(settings.strategyVisible,true,JSON.stringify({width,height,settings}));
+     assert.equal(settings.overflow,false,JSON.stringify({width,height,settings}));
+     assert.doesNotMatch(settings.areas,/"overview days season"/);
+     assert.ok(settings.controls.length>=3,JSON.stringify(settings));
+     for(const c of settings.controls)assert.ok(c.inside&&c.height>=43.5,JSON.stringify({width,height,c}));
+     if(settings.available>=700){
+      assert.match(settings.areas,/"overview strategy"/);
+      assert.ok(settings.width<=1101,JSON.stringify(settings));
+     }
+     if(dir)await page.screenshot({path:path.join(dir,"live-plan-settings-"+width+"-"+height+".png")});
+     assert.equal(await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').getAttribute("aria-pressed"),"true");
+     // Simulate capability loss in the read-only fixture; the explanatory
+     // fallback remains visible without showing editable settings.
+     await page.evaluate(()=>{window.__wideContext=null;window.__widePilot.sync()});
+     assert.equal(await page.locator("#planModeUnavailable").isVisible(),true);
+     assert.equal(await page.locator("#planStrategicPilot").isVisible(),false);
+     await page.evaluate(()=>{window.__wideContext={key:"wide-fixture",token:"rev2",phase:"daily",ready:true,role:"owner",clanTag:"#P02",slots:15,days:7,sharedMode:"balanced",automatic:true,canSetMode:true};window.__widePilot.sync()});
+     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').click();
+     await settleLayout();
+     assert.equal(await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').getAttribute("aria-pressed"),"true");
+     const restored=await page.evaluate(()=>({areas:getComputedStyle(document.getElementById("view-plan")).gridTemplateAreas,visible:getComputedStyle(document.getElementById("planDays")).display!=="none",chips:document.querySelectorAll("#planDays .lineup>.player-chip").length}));
+     assert.equal(restored.areas,result.areas);
+     assert.equal(restored.visible,true);
+     assert.equal(restored.chips,15);
+    }
+   }
+  }
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+});
