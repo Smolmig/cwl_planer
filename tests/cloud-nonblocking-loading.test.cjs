@@ -120,3 +120,16 @@ test("shared loading rail respects reduced motion and is attached to real operat
   assert.match(read(name),/cwlLoading="true"/,name);
  assert.match(sync,/loadingStatus.removeAttribute\?\.\("data-cwl-loading"\)/);
 });
+
+test("preview-only history reuse is bounded and source membership is still revalidated",()=>{
+ const stats=read("cwl-stats.mjs"),view=read("cwl-strategic-pilot-view.mjs");
+ const history=block(stats,"async function readStrategicHistory(","return {load,reset,render,captureCwl,readStrategicHistory}");
+ assert.match(history,/allowRecent=false/);
+ assert.match(history,/allowRecent&&!loading&&memberFormHistory&&recent\?\.version===version&&scope===ctx.clanId/);
+ assert.match(history,/recent.clanId===ctx.clanId&&recent.clanTag===ctx.clanTag&&recent.role===ctx.role&&age>=0&&age<=30000/);
+ assert.match(history,/await load\(true\)/);
+ assert.match(history,/captured.sourceIds.some\(id=>!visible.some\(c=>c.id===id\)\)/);
+ assert.match(sync,/loadStrategicPilot\(result.mode,expected,null\)/);
+ assert.match(sync,/allowRecentHistory=false/);
+ assert.match(view,/load\(expectedMode,c,draft,report,true\)/);
+});
