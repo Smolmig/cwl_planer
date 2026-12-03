@@ -52,7 +52,8 @@ jobs:
             psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$migration"
           done
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
-          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/member-rule-commit-ticket-fixture.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v keep_fixture=1 -f tests/sql/member-rule-commit-ticket-fixture.sql
+          bash tests/sql/member-rule-commit-races.sh
       - uses: actions/upload-artifact@v4
         if: success()
         with:
