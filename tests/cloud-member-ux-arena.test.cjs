@@ -23,9 +23,20 @@ test("Recent member attack stats explain exact 3-star and average formula and pr
  assert.equal(s.normalAttacks,3);assert.equal(s.cwlAttacks,2);
  assert.equal(s.importedAttacks,3);assert.equal(s.apiAttacks,2);
 });
-test("Players with actual statistics cannot override 3-star strength manually, others can",()=>{
- assert.match(html,/const hasAttackStats=!!/);
- assert.match(html,/\$\{hasAttackStats\?\x60<span class="member-stat-automatic"/);
+test("API members always use automatic strength, including no evidence and emergency edit; offline keeps manual",()=>{
+ const vm=require("node:vm");
+ const helper=html.slice(html.indexOf("function manualStrengthAllowed(){"),html.indexOf("function memberSelectedForm("));
+ const evaluate=(cloud,forms)=>vm.runInNewContext(helper+"\n[manualStrengthAllowed(),memberStrengthStatus({playerTag:'#PYYY'})]",{window:{CWLCloud:cloud,CWLCloudStats:{getMemberFormV2:()=>forms}}});
+ const linked={active:true,hasApiClan:()=>true,isEmergencyEditing:()=>true};
+ assert.deepEqual(Array.from(evaluate(linked,null)),[false,"Statistik noch nicht verfügbar"]);
+ assert.deepEqual(Array.from(evaluate(linked,{cw:{attacks:0,tier:4}})),[false,"Zu wenig Vergleichsdaten"]);
+ assert.deepEqual(Array.from(evaluate(linked,{cw:{attacks:2,tier:2,previousRh:true},cwl:{attacks:0,tier:4}})),[false,"3★-Werte aus Statistik"]);
+ assert.deepEqual(Array.from(evaluate(linked,{combined:{attacks:10,historical:true,tier:3}})),[false,"Zu wenig Vergleichsdaten"]);
+ assert.deepEqual(Array.from(evaluate({active:false},null)),[true,null]);
+ assert.deepEqual(Array.from(evaluate({active:true,hasApiClan:()=>false},null)),[true,null]);
+ assert.match(html,/const strengthStatus=memberStrengthStatus\(m\)/);
+ assert.ok(html.includes('${strengthStatus!==null?`<span class="member-stat-automatic"'));
+ assert.ok(html.includes('if(field==="threeStar"&&!manualStrengthAllowed())'));
  assert.ok(html.includes('el.querySelector(".member-strength-picker")?.addEventListener'));
  assert.match(html,/member-config-help/);
  assert.match(html,/function openMemberConfigHelp\(m\)/);

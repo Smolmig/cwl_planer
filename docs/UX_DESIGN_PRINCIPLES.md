@@ -26,6 +26,11 @@ Der Nutzer hat den aktuellen Mitglieder-Tab ausdrücklich als solide Designbasis
 
 Referenz: [Neuentwurf der Mitglieder/Kaderplanung](ROSTER_WORKSPACE_REDESIGN.md), [responsive Abnahme](MEMBERS_RESPONSIVE_WORKSPACE.md), PR #370/#371/#372/#373. Das Nutzerfeedback ist eine Designfreigabe der aktuellen Mitgliederansicht, keine pauschale Abnahme aller App-Bereiche.
 
+## Ergänzung 03.12.2026: laufende CWL
+
+- Kriegstage: Gruppenstand direkt erreichbar; Vorbereitung mit einer gemeinsamen markierten Aufstellung (15 tatsächliche Spieler, rote Auswechselkacheln, grüne Statusanzeige, Einwechselspieler in der Kurzliste und Popover), keine redundante Wechsel-Unteransicht.
+- Planung & Freigabe: direkte Bereiche ohne weitere äußere Disclosure. Auf breiten Bildschirmen parallel anordnen; bei Mobilbreite untereinander. Rollen-/Speicherregeln und Mitglieder/Kaderansicht unverändert.
+
 ## 1. Informationsarchitektur & Navigation
 
 - Täglich relevante Aktionen und aktuelle CWL-Informationen gehören in den zugehörigen Haupt-Workflow. Seltene Verwaltung, historische Daten, Import/Export und Kontoeinstellungen gehören unter „Mehr“.

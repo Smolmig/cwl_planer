@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.45.1",
+      "releaseType": "patch",
+      "date": "2026-12-03",
+      "title": "Aufstellung und CWL-Form verbessert",
+      "description": "CWL: markierte Aufstellung mit direktem Wechselabgleich, Gruppenstand bei den Kriegstagen und übersichtliche Planung. November-CWL-Daten werden bei bestätigter Herkunft berücksichtigt."
+  },
+  {
       "version": "v1.45.0",
       "releaseType": "minor",
       "date": "2026-12-03",
