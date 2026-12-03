@@ -49,3 +49,20 @@ test("JSON object key ordering is not a change but arrays retain their order",as
  x.remote=reverse(x.remote);x.local.members[0].fixed=true;
  assert.equal(mergeMemberRules(x).ok,true);
 });
+
+test("disjoint changes still need full solver validation: two individually possible rules can exceed daily capacity",async()=>{
+ const {mergeMemberRules}=await load(),core=require("../cwl-planning-core.js");
+ const base=profile();base.members=Array.from({length:16},(_,i)=>member("m"+i,""));
+ const x={base,local:copy(base),remote:copy(base)};
+ x.local.members[0].statuses[0]="out";x.remote.members[1].statuses[0]="out";
+ const solve=p=>core.planCwl({members:p.members,archivedMembers:p.archivedMembers,locks:p.locks,slots:p.config.slots,days:p.config.days});
+ assert.equal(solve(x.local).ok,true);assert.equal(solve(x.remote).ok,true);
+ const result=mergeMemberRules(x);assert.equal(result.ok,true);assert.equal(result.requiresValidation,true);
+ assert.equal(solve(result.merged).ok,false);
+});
+test("malformed locks, live rounds and normalized duplicate tags fail closed",async()=>{
+ const {mergeMemberRules}=await load();
+ for(const modify of [p=>{p.locks[0]=null},p=>{p.cwlLive={rounds:{}}},p=>{p.members[1].playerTag=p.members[0].playerTag.toLowerCase()}]){
+  const x=setup();modify(x.remote);assert.equal(mergeMemberRules(x).ok,false);
+ }
+});
