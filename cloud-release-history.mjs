@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.46.1",
+  "releaseType": "patch",
+  "date": "2026-12-03",
+  "title": "CWL: Berechnungszeiten im Überblick",
+  "description": "CWL zeigt letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt. Auch ein unverändertes Ergebnis erhält einen echten Berechnungszeitpunkt."
+},
+  {
   "version": "v1.46.0",
   "releaseType": "minor",
   "date": "2026-12-03",

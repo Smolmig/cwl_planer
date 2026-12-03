@@ -1,12 +1,12 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.46.0";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.46.0";
-import { createCwlLive } from "./cwl-live.mjs?v=1.46.0";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.46.0";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.46.0";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.46.0";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.46.0";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.46.0";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.46.1";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.46.1";
+import { createCwlLive } from "./cwl-live.mjs?v=1.46.1";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.46.1";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.46.1";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.46.1";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.46.1";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.46.1";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -422,9 +422,10 @@ function automaticAssignmentActivity(){
  if(!navigator.onLine)return {state:"offline"};
  if(changedSerial||saving||hydrating||blocked||editingDialog())return {state:"blocked"};
  if(!clanId||!user||revision==null||!planReview?.cycle_id)return {state:"initial"};
- const key=assignmentScope();
- if(autoAssignmentLoading?.key===key)return {state:"checking",pendingSince:autoAssignmentLoading.pendingSince,checkedAt:autoAssignmentProbe?.key===key?autoAssignmentProbe.checkedAt:null};
- if(autoAssignmentProbe?.key===key)return {state:autoAssignmentProbe.state,checkedAt:autoAssignmentProbe.checkedAt,pendingSince:autoAssignmentProbe.pendingSince};
+ const key=assignmentScope(),previous=autoAssignmentProbe?.key===key?autoAssignmentProbe:null;
+ const stamps=previous&&automaticAssignment()?{calculatedAt:autoAssignment.last_calculated_at??null,lineupChangedAt:autoAssignment.lineup_changed_at??null,dataObservedAt:autoAssignment.calculation_observed_at??null}:{};
+ if(autoAssignmentLoading?.key===key)return {state:"checking",pendingSince:autoAssignmentLoading.pendingSince,checkedAt:previous?.checkedAt??null,...stamps};
+ if(previous)return {state:previous.state,checkedAt:previous.checkedAt,pendingSince:previous.pendingSince,...stamps};
  return {state:"initial"};
 }
 function automaticAssignment(){
@@ -447,10 +448,20 @@ async function refreshAutomaticAssignment(force=false,fast=false){
  const current=()=>autoAssignmentLoading===request&&assignmentScope()===key&&id===clanId&&epoch===accountEpoch&&rev===revision&&cy===planReview?.cycle_id&&!changedSerial&&!saving&&!hydrating&&!blocked&&!editingDialog();
  storage.updateStrategicActivity?.();
  try{
-  const {data,error}=await sb.from("cwl_strategic_assignments").select("clan_id,base_revision,cycle_id,snapshot").eq("clan_id",id).eq("base_revision",rev).eq("cycle_id",cy).maybeSingle();
+  const read=columns=>sb.from("cwl_strategic_assignments").select(columns).eq("clan_id",id).eq("base_revision",rev).eq("cycle_id",cy).maybeSingle();
+  const baseColumns="clan_id,base_revision,cycle_id,snapshot";
+  let {data,error}=await read(baseColumns+",last_calculated_at,lineup_changed_at,calculation_observed_at");
+  // Old schema or a delayed PostgREST schema refresh must not hide a valid plan.
+  if(current()&&["42703","PGRST204"].includes(error?.code))({data,error}=await read(baseColumns));
   if(!current())return;
   autoAssignmentProbe={key,state:error?"error":data?"available":"waiting",checkedAt:Date.now(),pendingSince};
-  if(!error&&JSON.stringify(data)!==JSON.stringify(autoAssignment)){autoAssignment=data;storage.rerender()}
+  if(!error){
+   const planKey=x=>JSON.stringify(x?[x.clan_id,x.base_revision,x.cycle_id,x.snapshot]:null);
+   const changed=planKey(data)!==planKey(autoAssignment);
+   autoAssignment=data;
+   // Telemetry-only changes must not close dialogs, reset scroll or rerun the solver.
+   if(changed)storage.rerender();
+  }
  }catch{
   if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now(),pendingSince};
  }finally{
@@ -556,7 +567,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.46.0",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.46.1",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -613,7 +624,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.46.0").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.46.1").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});

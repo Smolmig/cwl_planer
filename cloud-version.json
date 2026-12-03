@@ -1,5 +1,5 @@
 {
-  "version": "v1.46.0",
+  "version": "v1.46.1",
   "released": "2026-12-03",
-  "summary": "CWL: Berechtigte können die intelligente Aufstellung neu berechnen und den Auftragsstatus verfolgen. Der bisherige gültige Plan bleibt währenddessen sichtbar."
+  "summary": "CWL zeigt letzte erfolgreiche Berechnung, tatsächliche Aufstellungsänderung und Clash-Datenstand getrennt. Auch ein unverändertes Ergebnis erhält einen echten Berechnungszeitpunkt."
 }
