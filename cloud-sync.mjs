@@ -559,7 +559,7 @@ function runStrategicPreviewInWorker(payload){
   try{worker.postMessage(payload)}catch{finish(Error("strategic_preview_worker_unavailable"))}
  });
 }
-async function loadStrategicPilot(mode,expected,draft,report=()=>{}){
+async function loadStrategicPilot(mode,expected,draft,report=()=>{},allowRecentHistory=false){
  const same=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready};
  const actor=user?.id,localRole=role;
  if(!same()||!actor||!["owner","editor"].includes(localRole))throw Error("strategic_context_changed");
@@ -574,7 +574,7 @@ async function loadStrategicPilot(mode,expected,draft,report=()=>{}){
  if(!same())throw Error("strategic_context_changed");
  const input=preparePilotInput({context:expected,profile:structuredClone(storage.getProfile()),currentPlan:structuredClone(storage.getPlannedLineups()),draft});
  report("Spielerhistorie für "+input.members.length+" Spieler laden und auswerten …");
- const history=await stats.readStrategicHistory(input.members);
+ const history=await stats.readStrategicHistory(input.members,{allowRecent:allowRecentHistory});
  if(!same())throw Error("strategic_context_changed");
  let projection=null;
  if(expected.phase==="daily"){
