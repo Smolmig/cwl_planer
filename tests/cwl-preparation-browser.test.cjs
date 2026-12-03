@@ -129,10 +129,11 @@ test("Chromium: real CWL phase workspaces, read-only preparation swaps and refre
     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="settings"]').click();
     assert.equal(await card.isVisible(),false);
     assert.equal(await page.locator("#planCwlSeasonEntry").isVisible(),false);
-    assert.equal(await page.locator("#planReviewDisclosure").getAttribute("open"),"");
-    assert.equal(await page.locator("#planReviewDisclosure>summary").isVisible(),false);
+    assert.equal(await page.locator("#view-plan #planReviewPanel").count(),0);
+    assert.equal(await page.locator("#membersReviewManageHost #planReviewPanel").count(),1);
+    assert.equal(await page.locator("#planReviewPanel").isVisible(),false);
     assert.equal(await page.locator("#planStrategicPilot>summary").isVisible(),false);
-    if(width>=1000){const a=await page.locator("#planStrategicPilot").boundingBox(),b=await page.locator("#planReviewPanel").boundingBox();assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,"parallel planning columns on desktop")}
+    if(width>=1000){const a=await page.locator("#planOverview").boundingBox(),b=await page.locator("#planStrategicPilot").boundingBox();assert.ok(b.x>a.x&&Math.abs(a.y-b.y)<2,"compact overview and planning columns on desktop")}
     await page.evaluate(()=>window.__reviewLive.render());
     assert.equal(await card.isVisible(),false,"refresh must preserve settings view");
     await page.locator('#livePlanWorkspaceNav [data-live-plan-view="days"]').click();
