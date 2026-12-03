@@ -1796,6 +1796,13 @@ async function checkRemoteChanges(reason="poll"){
   // An in-flight CAS save will decide whether the revision actually collided.
   // Do not turn our own successful save into a conflict while awaiting its reply.
   if(saving)return;
+  if(changedSerial&&!blocked&&memberRuleMergeScope()){
+   remotePending=true;
+   if(editingDialog()){text("cloudSyncFeedback","Neuer Stand verfügbar · Bearbeitung zuerst schließen");return}
+   clearTimeout(debounce);
+   await writeCloud({knownRemoteRevision:remoteRev});
+   return;
+  }
   const isConflict=Boolean(changedSerial||blocked);
   const isEditing=editingDialog();
   if(isConflict||isEditing){
@@ -1848,7 +1855,58 @@ async function loadCloudProfile(automatic=false){
  status(data?"Cloud: gespeichert":"Cloud: noch leer",!data);
  return true;
 }
-async function writeCloud(){
+// An opt-in server adapter is the only permitted stale-CAS retry path.
+// No client-side merge may reach the ordinary full-profile UPDATE.
+function memberRuleMergeScope(){
+ const clanTag=clans.find(c=>c.id===clanId)?.clash_tag;
+ if(!cloud.active||!user?.id||!clanId||!clanTag||!["owner","editor"].includes(role)||
+  !planReview?.cycle_id||planReview.season!==currentSeason()||typeof planReview.locked!=="boolean"||
+  (role==="editor"&&planReview.locked)||manualRosterPending())return null;
+ return {clanId,clanTag,actor:user.id,role,cycleId:planReview.cycle_id,season:planReview.season,locked:planReview.locked};
+}
+async function readMemberRuleMergeLatest(expected){
+ const id=expected.clanId,actor=expected.actor;
+ const [m,c,r,p]=await Promise.all([
+  sb.from("cwl_clan_memberships").select("role").eq("clan_id",id).eq("user_id",actor).maybeSingle(),
+  sb.from("cwl_clans").select("clash_tag,owner_user_id").eq("id",id).maybeSingle(),
+  sb.from("cwl_plan_review_state").select("cycle_id,season,locked").eq("clan_id",id).maybeSingle(),
+  sb.from("cwl_cloud_profiles").select("revision,profile_json").eq("clan_id",id).maybeSingle()
+ ]);
+ if([m,c,r,p].some(x=>x.error||!x.data)||
+   (m.data.role==="owner")!==(c.data.owner_user_id===actor))return null;
+ return {scope:{clanId:id,clanTag:c.data.clash_tag,actor,role:m.data.role,
+  cycleId:r.data.cycle_id,season:r.data.season,locked:r.data.locked},revision:p.data.revision,profile:p.data.profile_json};
+}
+function memberRuleConflictMessage(result,profile){
+ const conflict=result?.conflicts?.[0],member=profile?.members?.find(m=>m.id===conflict?.id);
+ const field={participating:"Teilnahme",fixed:"FIX",targetDays:"Einsatzziel",rotationWeight:"Rotation",statuses:"Tagesregel"}[conflict?.field]||"Einsatzregeln";
+ const label=v=>({auto:"AUTO",must:"MUSS",out:"RAUS",true:"Ja",false:"Nein"}[String(v)]??(v===null?"–":String(v)));
+ if(conflict&&member){
+  const prefix=member.name+" · "+field+(conflict.day?" · Tag "+conflict.day:"");
+  if(conflict.reason==="different_values")return prefix+": Du "+label(conflict.local)+", Cloud "+label(conflict.remote)+".";
+  if(conflict.reason==="day_not_editable")return prefix+" ist nicht mehr bearbeitbar.";
+  return prefix+": abhängige Änderungen müssen gemeinsam geprüft werden.";
+ }
+ if(result?.mustReadLatest)return "Speicherbestätigung fehlt. Bitte zuerst den aktuellen Cloud-Stand prüfen.";
+ if(result?.reason==="combined_plan_invalid")return "Die kombinierten Regeln ergeben keine gültige Aufstellung.";
+ return "Der neue gemeinsame Stand kann nicht sicher automatisch übernommen werden.";
+}
+async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseSerial,isCurrent}){
+ if(!scope||!rawBase||!baseSerial||!Number.isSafeInteger(expectedRevision)||!isCurrent())
+  return {ok:false,reason:"retry_unavailable"};
+ let module;
+ try{module=await import("./cloud-member-rule-retry.mjs?v=1.46.1")}catch{return {ok:false,reason:"retry_unavailable"}}
+ if(!isCurrent())return {ok:false,reason:"local_context_changed"};
+ return module.retryMemberRuleConflict({scope,baseRevision:expectedRevision,rawBase,
+  base:JSON.parse(baseSerial),local:JSON.parse(snapshot),isCurrent,readLatest:readMemberRuleMergeLatest,
+  serverValidatesOnly:true,commitChecked:async body=>{
+   // Non-2xx, timeout or lost receipt: never assume no write and retry blindly.
+   const {data,error}=await sb.functions.invoke("coc-member-rule-commit",{body});
+   if(error)throw error;
+   return data;
+  }});
+}
+async function writeCloud({knownRemoteRevision=null}={}){
  if(!cloud.active||blocked||hydrating||saving||role==="viewer"||!changedSerial||!clanId)return;
  if(role==="editor"&&planIsLocked()){
    status("Cloud: Änderungsvorschlag noch nicht eingereicht",true);
@@ -1856,7 +1914,12 @@ async function writeCloud(){
  }
  if(!navigator.onLine){blocked=true;status("Cloud: offline – nicht gespeichert",true);return}
  const snapshot=changedSerial,id=clanId,expectedRevision=revision,epoch=accountEpoch,actor=user?.id;
- let committed=false;
+ const baseSerial=lastSerial,rawBase=rawSavedProfile?JSON.parse(JSON.stringify(rawSavedProfile)):null,scope=memberRuleMergeScope();
+ const sameAccount=()=>id===clanId&&epoch===accountEpoch&&actor===user?.id;
+ const currentDraft=()=>sameAccount()&&revision===expectedRevision&&changedSerial===snapshot&&
+  JSON.stringify(storage.getProfile())===snapshot&&!!scope&&JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope)&&
+  !blocked&&!hydrating&&!editingDialog()&&navigator.onLine;
+ let committed=false,deferred=false;
  saving=true;status("Cloud: speichert …",false);
  try{
   let out;
@@ -1865,20 +1928,54 @@ async function writeCloud(){
    out=await sb.from("cwl_cloud_profiles").insert({clan_id:id,profile_json:profile})
      .select("revision").single();
   }else{
-   const res=await sb.from("cwl_cloud_profiles").update({profile_json:profile})
+   const res=Number.isSafeInteger(knownRemoteRevision)&&knownRemoteRevision>expectedRevision?{data:[],error:null}:
+     await sb.from("cwl_cloud_profiles").update({profile_json:profile})
      .eq("clan_id",id).eq("revision",expectedRevision).select("revision");
+   if(!sameAccount())return;
    if(!res.error && (res.data||[]).length!==1){
-    blocked=true;throw Error("Konflikt: Jemand hat den Cloud-Stand inzwischen geändert. Bitte Cloud neu laden.");
+    if(editingDialog()&&scope){deferred=true;remotePending=true;status("Cloud: Abgleich nach Bearbeitung",true);return}
+    status("Cloud: gemeinsame Änderungen werden geprüft …");
+    const result=await tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseSerial,isCurrent:currentDraft});
+    if(!sameAccount())return;
+    if(result.ok&&result.mayHydrate&&currentDraft()){
+     // Preserve local UI selections with the existing same-clan hydration path.
+     // Store raw confirmed JSON separately from browser-normalized defaults.
+     hydrating=true;
+     try{
+      storage.switchToCloud(result.profile);
+      rawSavedProfile=JSON.parse(JSON.stringify(result.profile));
+      lastSerial=JSON.stringify(storage.getProfile());revision=result.revision;changedSerial=null;
+      blocked=false;remotePending=false;committed=true;
+     }finally{hydrating=false}
+     lastNotifiedRevision=Math.max(lastNotifiedRevision,Number(revision||0));
+     hideChangeToast();
+     text("cloudSyncFeedback","✓ Gemeinsame Änderungen automatisch zusammengeführt");
+     status("Cloud: gespeichert");live.refreshAfterProfileChange?.();void loadPlanReview(id).catch(console.warn);audit().catch(console.warn);
+     return;
+    }
+    // A changed draft before the checked write can be retried on the next
+    // normal save. A successful/uncertain commit with a newer local draft
+    // must never be overwritten by hydration or an unchecked full update.
+    if(!result.ok&&result.reason==="local_context_changed"&&changedSerial!==snapshot&&!blocked&&
+      JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope)){
+     deferred=editingDialog();remotePending=true;status("Cloud: neuere Änderungen werden geprüft",true);return;
+    }
+    blocked=true;remotePending=true;
+    const message=result.ok?"Gemeinsame Änderungen gespeichert. Neuere lokale Eingaben bleiben geschützt.":memberRuleConflictMessage(result,profile);
+    showChangeToast(message+" · Deine offenen Änderungen bleiben erhalten.",true,expectedRevision,result.revision??knownRemoteRevision);
+    text("cloudSyncFeedback",message);status("Cloud: gemeinsame Änderung prüfen",true);
+    return;
    }
    out={data:res.data?.[0],error:res.error};
   }
   if(out.error)throw out.error;
-  if(id!==clanId||epoch!==accountEpoch||actor!==user?.id)return;
+  if(!sameAccount())return;
   revision=out.data.revision;lastSerial=snapshot;rawSavedProfile=JSON.parse(snapshot);committed=true;
   if(changedSerial===snapshot)changedSerial=null;
   status(changedSerial?"Cloud: neue Änderungen offen":"Cloud: gespeichert");
   audit().catch(console.warn);
  }catch(e){
+  if(!sameAccount())return;
   if(/duplicate key|23505|revision|Konflikt/i.test(String(e.message)))blocked=true;
   status("Cloud: nicht gespeichert",true);
   error(e);
@@ -1888,7 +1985,7 @@ async function writeCloud(){
    storage.updateStrategicActivity?.();
    pollPendingAutomaticAssignment();
   }
-  if(!blocked&&changedSerial&&changedSerial!==lastSerial)debounce=setTimeout(()=>writeCloud(),250);
+  if(sameAccount()&&!deferred&&!blocked&&changedSerial&&changedSerial!==lastSerial)debounce=setTimeout(()=>writeCloud(),250);
  }
 }
 async function applyVerifiedPause({preview,note}){

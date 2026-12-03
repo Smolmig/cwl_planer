@@ -77,9 +77,9 @@ export function validateMergedMemberPlan({profile,scope,observation,core,now=Dat
 // commitChecked atomically checks scope, revision, exact remote baseline
 // and observation bounds; false/missing acknowledgements are NOT success.
 export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,local,
- readLatest,readObservation,isCurrent,commitChecked,core,clock=()=>Date.now()}={}){
+ readLatest,readObservation,isCurrent,commitChecked,core,clock=()=>Date.now(),serverValidatesOnly=false}={}){
  if(!usableScope(scope)||!positiveInt(baseRevision)||typeof readLatest!=="function"||
-  typeof readObservation!=="function"||typeof isCurrent!=="function"||
+  (!serverValidatesOnly&&typeof readObservation!=="function")||typeof isCurrent!=="function"||
   typeof commitChecked!=="function")return fail("retry_unavailable");
  const expected=clone(scope),current=()=>isCurrent()===true;
  if(!current())return fail("local_context_changed");
@@ -92,20 +92,23 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
    return fail("remote_scope_changed");
   merge=prepareMemberRuleMerge({...original,remote:remote.profile});
   if(!merge.ok)return merge;
-  observation=await readObservation(expected);
+  // Browser integration delegates fresh Clash verification to the checked
+  // Edge endpoint. Never label a cached client payload as a fresh observation.
+  // Existing isolated callers can still perform the extra local validation.
+  if(!serverValidatesOnly){
+   observation=await readObservation(expected);
+   if(!current())return fail("local_context_changed");
+   const checked=validateMergedMemberPlan({profile:merge.merged,scope:expected,observation,core,now:clock()});
+   if(!checked.ok)return checked;
+   const commitNow=clock();
+   if(!Number.isFinite(commitNow)||commitNow<observation.observedAt||commitNow-observation.observedAt>15000)return fail("fresh_phase_required");
+   if(commitNow>=checked.validUntil)return fail("phase_or_format_changed");
+  }
   if(!current())return fail("local_context_changed");
-  const checked=validateMergedMemberPlan({profile:merge.merged,scope:expected,observation,core,now:clock()});
-  if(!checked.ok)return checked;
-  // Even an idempotent result needs a checked acknowledgement of the exact
-  // revision and scope; the server must not write a second revision.
-  if(!current())return fail("local_context_changed");
-  const commitNow=clock();
-  if(!Number.isFinite(commitNow)||commitNow<observation.observedAt||commitNow-observation.observedAt>15000)return fail("fresh_phase_required");
-  if(commitNow>=checked.validUntil)return fail("phase_or_format_changed");
   commitStarted=true;
   const result=await commitChecked({scope:expected,expectedRevision:remote.revision,
    expectedProfile:remote.profile,profile:merge.merged,requiresWrite:merge.requiresWrite,
-   observedAt:observation.observedAt});
+   observedAt:observation?.observedAt??null});
   // Only an explicit atomic rejection with a no-write guarantee is final.
   // Missing or malformed acknowledgements might follow a successful write.
   if(result?.ok===false&&result.written===false)return fail("checked_commit_rejected");
