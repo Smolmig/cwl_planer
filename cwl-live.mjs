@@ -871,6 +871,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     }
     refresh.textContent=fetching?"CWL wird geladen …":"↻ CWL-Daten";
     refresh.disabled=fetching;
+    if(fetching)refresh.setAttribute("data-cwl-loading","true");else refresh.removeAttribute("data-cwl-loading");
     const info=effective();
     const detailsWarning=current?.detailsStatus==="unavailable"
       ?" · ⚠ Kriegsdetails derzeit nicht abrufbar"
