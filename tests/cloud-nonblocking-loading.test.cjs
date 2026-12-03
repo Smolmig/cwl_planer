@@ -97,3 +97,26 @@ test("assignment progress UI distinguishes status, leaves other controls alone a
  state="error";run();assert.equal(nodes.strategicAssignmentTrack.hidden,true);assert.match(nodes.strategicAssignmentActivityText.textContent,/nicht geprüft/);
  nodes.strategicPublishedStatus.dataset.planStatus="published";run();assert.equal(nodes.strategicAssignmentActivity.hidden,true);
 });
+
+test("stats progress reports real received counts and guards every page by request scope",()=>{
+ const stats=read("cwl-stats.mjs");
+ const load=block(stats,"async function load(force=false)","async function importFile(");
+ assert.match(load,/notice\(message,"loading"\)/);
+ for(const rows of ["ww","collected","missedRows"]){
+  const at=load.indexOf(rows+".push(");
+  assert.ok(at>0);
+  assert.match(load.slice(at-110,at),/epoch!==version\|\|context\(\).clanId!==id/);
+  assert.ok(load.slice(at,at+250).includes(rows+'.length.toLocaleString("de-AT")'));
+ }
+ assert.match(load,/notice\("Fehler beim Laden der Statistik: "\+String\(e.message\|\|e\),"error"\)/);
+ assert.match(load,/if\(epoch===version\)\{loading=false;loadingClan=null;render\(\)\}/);
+});
+test("shared loading rail respects reduced motion and is attached to real operation state",()=>{
+ assert.match(html,/\[data-cwl-loading="true"\]:not\(\[hidden\]\)::after/);
+ assert.match(html,/@media\(prefers-reduced-motion:reduce\)\{\s*\[data-cwl-loading="true"\]::after,#statsFeedback\[data-state="loading"\]::after\{animation:none\}/);
+ assert.match(read("cwl-live.mjs"),/if\(fetching\)refresh.setAttribute\("data-cwl-loading","true"\);else refresh.removeAttribute/);
+ assert.match(read("cwl-group-archive.mjs"),/busy=true;loadError=false;\s*if\(!sameClan\|\|!rows.length\)render\(\);\s*else refresh\?\.setAttribute\("data-cwl-loading","true"\)/);
+ for(const name of ["cwl-goldpass-view.mjs","cwl-activity-campaign-view.mjs","cwl-activity-member-view.mjs","cloud-portable-backup-ui.mjs"])
+  assert.match(read(name),/cwlLoading="true"/,name);
+ assert.match(sync,/loadingStatus.removeAttribute\?\.\("data-cwl-loading"\)/);
+});
