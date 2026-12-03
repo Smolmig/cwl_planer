@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/experimental/strategic-calculation-timestamps.sql'
+      - 'supabase/migrations/20261203190505_cwl_strategic_calculation_timestamps.sql'
       - 'tests/sql/strategic-calculation-timestamps-fixture.sql'
       - '.github/workflows/strategic-calculation-timestamps-sql.yml'
       - 'supabase/functions/coc-stats-collector/**'
@@ -30,7 +31,8 @@ jobs:
           mkdir -p generated
           mv supabase/migrations/*.sql generated/
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
-          cp "$GITHUB_WORKSPACE/supabase/experimental/strategic-calculation-timestamps.sql" generated/*.sql
+          cmp "$GITHUB_WORKSPACE/supabase/experimental/strategic-calculation-timestamps.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261203190505_cwl_strategic_calculation_timestamps.sql"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261203190505_cwl_strategic_calculation_timestamps.sql" generated/*.sql
           umask 077
           supabase status -o env > local.env
       - name: Apply base schema and verify SQL contract

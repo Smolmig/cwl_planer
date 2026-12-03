@@ -88,7 +88,7 @@ test("off-season archive button navigates to the real group and plan archives wi
   assert.match(app,/#view-plan\.plan-between-cwl-mode ~ #view-summary \.summary-live-card/);
   assert.match(app,/Einsätze zwischen den CWLs/);
   assert.match(read("cloud-release-history.mjs"),/"version": "v1\.45\.1"/);
-  assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.46.0");
+  assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.46.1");
   assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
  }finally{dom.window.close()}
 });
