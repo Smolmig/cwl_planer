@@ -33,7 +33,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message="Wird geladen …";render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    apply(r);message=""}
@@ -65,7 +65,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(list.length&&!testMode){
   const picker=select([["","Gespeicherte Verlosung wählen"],...list.map(x=>[x.id,x.title+" · "+x.start+" – "+x.end])],current?.id||"");
   picker.disabled=busy||dirty;picker.onchange=()=>{if(picker.value)read(picker.value)};root.append(field("Verlosung",picker));}
-  if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");root.append(m)}
+  if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),started=!!current&&date>=draft.start,locked=!!current?.official;
   if(locked){

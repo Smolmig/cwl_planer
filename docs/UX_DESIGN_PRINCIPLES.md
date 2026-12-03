@@ -22,14 +22,14 @@ Der Nutzer hat den aktuellen Mitglieder-Tab ausdrücklich als solide Designbasis
 - **Vergleichbarkeit:** gemeinsame Spalten, ein primärer Wert, eindeutige Einheit, Name vollständig lesbar. Keine redundanten Badges oder standardmäßig aufgeblähten Erklärungen. Ausnahmehinweise (z. B. Basis: RH18 + 19) nur wenn tatsächlich relevant; neutral bei reinen Datenhinweisen.
 - **Responsive:** Desktop/Ultrawide sinnvoll für parallele Information verwenden, Eingabefelder und lange Texte begrenzen. Mobil kompakte vollständige Zeilen, mindestens 44px für wichtige Aktionen, keine horizontalen Überläufe oder abgeschnittenen Namen.
 - **Wiederverwendung statt Sonderdesign:** bestehende Typografie, Theme-Tokens, Button-/Filter-/Tab-/Disclosure-Muster verwenden. Grün/Orange/Rot ausschließlich semantisch, kein neuer flächiger Kartenstil.
-- **Abnahme:** repräsentative echte Browser-Screenshots bei 320/390/430/1366/3440 CSS-px, Dark/Light, realistische Inhalte, Scroll-/Fokus-Erhalt und Touch/Tastatur. Bei Listen mit vergleichbarer Informationsdichte gelten die Mitglieder-Referenztests als Mindeststandard; abweichende Anwendungsfälle mit eigenem begründetem Layout-Gate. Keine Verschlechterung der bereits bestätigten Mitgliederansicht.
+- **Abnahme:** repräsentative echte Browser-Screenshots bei 320/360/390/430 (Smartphones), 768/1024 (Tablet bzw. schmale Fenster), 1100/1280/1366/1440/1920 (normale Laptops/Desktops) und 2560/3440 CSS-px (große Monitore), Dark/Light plus Theme-Stichproben, realistische Inhalte, Scroll-/Fokus-Erhalt und Touch/Tastatur. Layoutwechsel nach tatsächlich verfügbarer Inhaltsbreite, auch bei geöffneter/geschlossener Seitenleiste und Zoom, nicht allein nach der Monitorgröße. Bei Listen mit vergleichbarer Informationsdichte gelten die Mitglieder-Referenztests als Mindeststandard; abweichende Anwendungsfälle mit eigenem begründetem Layout-Gate. Keine Verschlechterung der bereits bestätigten Mitgliederansicht.
 
 Referenz: [Neuentwurf der Mitglieder/Kaderplanung](ROSTER_WORKSPACE_REDESIGN.md), [responsive Abnahme](MEMBERS_RESPONSIVE_WORKSPACE.md), PR #370/#371/#372/#373. Das Nutzerfeedback ist eine Designfreigabe der aktuellen Mitgliederansicht, keine pauschale Abnahme aller App-Bereiche.
 
 ## Ergänzung 03.12.2026: laufende CWL
 
 - Kriegstage: Gruppenstand direkt erreichbar; Vorbereitung mit einer gemeinsamen markierten Aufstellung (15 tatsächliche Spieler, rote Auswechselkacheln, grüne Statusanzeige, Einwechselspieler in der Kurzliste und Popover), keine redundante Wechsel-Unteransicht.
-- Planung & Freigabe: direkte Bereiche ohne weitere äußere Disclosure. Auf breiten Bildschirmen parallel anordnen; bei Mobilbreite untereinander. Rollen-/Speicherregeln und Mitglieder/Kaderansicht unverändert.
+- Planungsmodus: eigener direkter Arbeitsbereich; Freigabe/Vorschläge ausschließlich in Mitglieder. Desktop: kompakte Navigation, schmale Informationsspalte und parallele Hauptfläche für den tatsächlichen Kriegstag; Modusfelder sinnvoll begrenzen statt volle Breite. Mobile einspaltig. Bei temporär fehlender Live-Bestätigung Einstellungen sichtbar lassen, aber Änderungen/Berechnung sperren. Rollen-/Speicherregeln unverändert.
 
 ## 1. Informationsarchitektur & Navigation
 
@@ -220,3 +220,11 @@ Dies sind praktische Designprinzipien für *unsere* App, kein wörtlicher Abdruc
 
 ## Semantische Hinweise (Nutzerwunsch 26.11.2026)
 Dezente rot/grün getönte Statusflächen mit kleinem Warnsymbol bzw. Haken und explizitem Titel. Theme-Textfarbe, keine bloße Farbcodierung, keine Kartenstapel. Nur echte Konflikte, belegte positive Ergebnisse und handlungsrelevante Empfehlungen hervorheben. Kontrast, mobile Umbrüche und WebKit prüfen.
+
+
+## Nicht blockierende Ladezustände (Nutzerwunsch 03.12.2026)
+- Gemeinsames ruhiges, themeabhängiges Bewegungsmuster für längere Abrufe/Berechnungen; Status in der betroffenen Ansicht, ohne weitere Karten oder Modal-Overlays. Reduced Motion respektieren. Bei einer sicheren Erstinitialisierung oder einem tatsächlichen Clanwechsel darf das bestehende Tenant-Sicherheitsgate bleiben.
+- Echte Phasen und empfangene Mengen anzeigen, z. B. geladene Kriege/Angriffe; keine erfundenen Prozentwerte, keine nicht beobachteten Serverphasen. Wartezeit auf ein Serverergebnis ist keine nachgewiesene aktive Berechnung.
+- Gleicher Clan: vorhandene gültige Daten, Eingaben, Navigation und Fokus während einer Aktualisierung erhalten. Fehler und Offline klar vom laufenden Abruf unterscheiden; manuelle Wiederholung anbieten, ohne parallele Schreibvorgänge auszulösen.
+- Fachlich identische Eingaben wiederverwenden; Cache-Schlüssel und verspätete Antworten an Benutzer/Clan/Rolle/Revisions-/Saisonkontext binden. CPU-intensive Vorschau außerhalb des UI-Threads berechnen. Änderungen an tatsächlichen Regeln, Gegnern und Nachweisen weiterhin berücksichtigen.
+- Releaseprüfung: lange Antwort, Fehler, schneller Clanwechsel, doppelter Klick, Reduced Motion, mobile und Desktop-Ansicht. Kein automatischer Fortschritts- oder Auth-Sicherheitsverlust zugunsten einer schöneren Animation.

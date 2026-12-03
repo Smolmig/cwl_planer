@@ -1,5 +1,5 @@
 {
-  "version": "v1.45.1",
+  "version": "v1.45.2",
   "released": "2026-12-03",
-  "summary": "CWL: markierte Aufstellung mit direktem Wechselabgleich, Gruppenstand bei den Kriegstagen und übersichtliche Planung. November-CWL-Daten werden bei bestätigter Herkunft berücksichtigt."
+  "summary": "Kriegstage nutzen den Desktop-Platz besser. Planfreigabe und Vorschläge findest du bei den Mitgliedern; der Planungsmodus bleibt bei kurzen Aktualisierungsproblemen sichtbar."
 }

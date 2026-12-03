@@ -159,8 +159,10 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   if(c.sharedMode){mode.value=c.sharedMode;modeNote.textContent=c.modeDraft?"Dein Vorschlag · noch nicht gemeinsam gespeichert.":c.canSetMode?"Gemeinsame Clan-Einstellung · gilt bis zur nächsten Änderung.":"Gemeinsamer Modus · aktuell nicht bearbeitbar."}else modeNote.textContent="";
   autoStatus.hidden=!c.sharedMode;autoStatus.dataset.active=String(c.automatic===true);autoStatus.textContent=c.modeDraft?"Änderung vorgeschlagen · noch nicht gemeinsam freigegeben":c.automatic?"Automatik aktiv · Berechnung auf dem Server. Der Status oben zeigt, welcher Plan tatsächlich gilt.":"Automatische Planung aus · Standardplan; strategische Vorschau optional.";
   autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
-  button.textContent=c.phase==="daily"&&c.automatic?"Berechnungsdetails prüfen":"Vorschau berechnen";
+  button.textContent=busy?"Wird verarbeitet …":stored?(c.phase==="daily"&&c.automatic?"Berechnungsdetails aktualisieren":"Vorschau neu berechnen"):(c.phase==="daily"&&c.automatic?"Berechnungsdetails prüfen":"Vorschau berechnen");
   button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
+  if(c.ready&&status.textContent==="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.")status.textContent="";
+  if(c.stale){autoStatus.dataset.active="false";autoStatus.textContent="CWL-Daten oder Zugriff werden erneut geprüft. Die Einstellungen bleiben sichtbar; Änderungen sind vorübergehend gesperrt.";}
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
   syncRosterStep();
  }
@@ -269,22 +271,28 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   try{
    const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:c.sharedParticipation?[]:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
    sync();
-   const result=await load(expectedMode,c,draft),latest=getContext();
+   const report=message=>{
+    const current=getContext();
+    if(ticket!==sequence||current?.key!==c.key||current?.token!==c.token||!current.ready)return;
+    status.textContent=message;
+    syncRosterStep();
+   };
+   const result=await load(expectedMode,c,draft,report,true),latest=getContext();
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
    if(!result||result.canApply!==false||result.mode!==expectedMode||result.kind!==c.phase||!Number.isFinite(result.expiresAt)||result.expiresAt<=clock())throw Error("invalid_result");
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
    if(result.kind==="roster"){renderRoster(result);if(isRosterWorkspace())selectRosterStep("result",root.open)}else renderDaily(result);
    armExpiry();
   }catch(error){if(ticket===sequence){
-    const reason={strategic_context_changed:"Plan wurde während der Prüfung aktualisiert.",strategic_access:"Zugriff oder Clan-Verknüpfung konnte nicht bestätigt werden.",strategic_live_unavailable:"Aktuelle CWL-Daten konnten nicht bestätigt werden.",pilot_live_unavailable:"CWL-Format oder registrierter Kader konnte nicht bestätigt werden.",pilot_live_scope:"CWL-Datenstand abgelaufen oder unpassend.",pilot_plan_conflict:"Planungsregeln oder aktuelle Aufstellung verhindern eine sichere Empfehlung.",strategic_history_unavailable:"Spielerhistorie derzeit nicht vollständig verfügbar.",pilot_history_unavailable:"Spielerhistorie derzeit nicht verfügbar."}[error?.message]||"Berechnungsdetails derzeit nicht verfügbar.";
+    const reason={strategic_context_changed:"Plan wurde während der Prüfung aktualisiert.",strategic_access:"Zugriff oder Clan-Verknüpfung konnte nicht bestätigt werden.",strategic_live_unavailable:"Aktuelle CWL-Daten konnten nicht bestätigt werden.",pilot_live_unavailable:"CWL-Format oder registrierter Kader konnte nicht bestätigt werden.",pilot_live_scope:"CWL-Datenstand abgelaufen oder unpassend.",pilot_plan_conflict:"Planungsregeln oder aktuelle Aufstellung verhindern eine sichere Empfehlung.",strategic_history_unavailable:"Spielerhistorie derzeit nicht vollständig verfügbar.",pilot_history_unavailable:"Spielerhistorie derzeit nicht verfügbar.",strategic_preview_worker_unavailable:"Berechnungsmodul konnte nicht gestartet werden. Bitte App neu laden und erneut versuchen.",strategic_preview_timeout:"Die Berechnung hat das Zeitlimit erreicht. Bitte erneut versuchen."}[error?.message]||"Berechnungsdetails derzeit nicht verfügbar.";
     clear(reason+" Dein Plan bleibt unverändert.");
    }}
   finally{if(ticket===sequence){busy=false;sync()}}
  }
- autoButton.addEventListener("click",async()=>{const c=getContext();if(!c?.canSetMode||busy)return;try{await setMode(c.sharedMode,c,!c.automatic)}catch{clear("Einstellung konnte nicht gespeichert werden.")}sync()});
+ autoButton.addEventListener("click",async()=>{const c=getContext();if(!c?.canSetMode||!c.ready||busy)return;try{await setMode(c.sharedMode,c,!c.automatic)}catch{clear("Einstellung konnte nicht gespeichert werden.")}sync()});
  button.addEventListener("click",run);mode.addEventListener("change",async()=>{
   const c=getContext(),value=mode.value;sequence++;busy=false;clear("Gewählten Modus neu berechnen.");
-  if(!c?.sharedMode||!c.canSetMode||typeof setMode!=="function"){sync();return}
+  if(!c?.sharedMode||!c.canSetMode||!c.ready||typeof setMode!=="function"){sync();return}
   const ticket=++sequence;busy=true;mode.disabled=button.disabled=true;status.textContent="Leistungsmodus wird geändert …";
   try{await setMode(value,c,c.automatic===true)}
   catch{if(getContext()?.key===c.key){clear("Modus konnte nicht sicher gespeichert werden. Bitte Cloud-Stand prüfen.");status.classList.add("strategic-notice","is-warning")}}

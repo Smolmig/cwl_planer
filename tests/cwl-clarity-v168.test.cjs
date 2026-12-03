@@ -60,7 +60,11 @@ test("member tab opens actual approval controls on same page, not by switching t
  assert.match(html,/id="membersReviewManageHost"/);
  assert.match(html,/class="plan-review-chevron"[^>]*><svg viewBox/);
  assert.match(sync,/function openPlanReviewInMembers\(\)/);
- assert.match(sync,/host\.append\(panel\)/);
+ const {JSDOM}=require("jsdom");
+ const doc=new JSDOM(html).window.document;
+ assert.ok(doc.querySelector("#view-members #membersReviewManageHost #planReviewPanel"));
+ assert.equal(doc.querySelector("#view-plan #planReviewPanel"),null);
+ assert.doesNotMatch(sync,/host\.append\(panel\)/);
  assert.match(sync,/bind\("membersReviewOpenPlan","click",openPlanReviewInMembers\)/);
  assert.match(sync,/function restorePlanReviewToPlan\(\)/);
  assert.doesNotMatch(sync.slice(sync.indexOf("function openPlanReviewInMembers()"),sync.indexOf('bind("planRefreshSuggestions"')),/\.navbtn\[data-view="plan"\]/);

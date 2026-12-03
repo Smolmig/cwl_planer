@@ -78,6 +78,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
     if(Array.isArray(incoming))serverSeasons=incoming.filter(validSeason);
     rebuildSeasons();
    }
+   message="CWL-Saison und gespeicherte Losregeln abrufen …";render();
    const target=season;
    if(!target){message="Noch keine CWL-Saison vorhanden.";return}
    const result=await api({context:c,season:target,action:"read"});
@@ -130,7 +131,8 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  function render(){
   root.replaceChildren();
   if(!seasons.length){
-   root.append(el("p",busy?"Serverstand wird geladen …":message||"Noch keine belegten CWL-Daten dieses Clans gespeichert.","season-empty"));
+   const info=el("p",busy?(message||"Serverstand wird geladen …"):message||"Noch keine belegten CWL-Daten dieses Clans gespeichert.","season-empty");
+   info.setAttribute("role","status");if(busy)info.dataset.cwlLoading="true";root.append(info);
    if(api&&!busy){const retry=el("button","Serverstand laden","btn small");retry.type="button";retry.onclick=()=>loadServer({includeList:true});root.append(retry)}
    return;
   }
@@ -149,7 +151,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   refreshButton.type="button";refreshButton.disabled=busy;
   refreshButton.onclick=()=>{if(api){resetDraft();refresh();loadServer({includeList:true})}else refresh()};
   top.append(refreshButton);root.append(top);
-  if(message){const msg=el("p",message,"statusline");msg.setAttribute("role","status");root.append(msg)}
+  if(message){const msg=el("p",message,"statusline");msg.setAttribute("role","status");if(busy)msg.dataset.cwlLoading="true";root.append(msg)}
   if(server?.official){renderOfficial(server);return}
   // Final server data is authoritative; partial local live evidence is just a
   // provisional preview and never enables a draw.

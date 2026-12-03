@@ -40,8 +40,7 @@ test("member approval uses its original trigger to close, with no floating Schli
  assert.doesNotMatch(html,/id="membersReviewClose"/);
  assert.match(html,/id="membersReviewOpenPlan" aria-expanded="false" aria-controls="membersReviewManageHost"/);
  const dom=new JSDOM('<div id="view-members"><button id="membersReviewOpenPlan" aria-expanded="false"></button>'+
-  '<section id="membersReviewManageHost" hidden></section></div>'+
-  '<section id="planReviewPanel"><details id="planReviewDisclosure"><summary>Freigabe</summary></details></section>'+
+  '<section id="membersReviewManageHost" hidden><section id="planReviewPanel"><details id="planReviewDisclosure"><summary>Freigabe</summary></details></section></section></div>'+
   '<div id="mobileDaySwitcher"></div>');
  const document=dom.window.document;
  const start=sync.indexOf("function restorePlanReviewToPlan(){");
@@ -62,7 +61,9 @@ test("member approval uses its original trigger to close, with no floating Schli
  assert.equal(document.getElementById("planReviewDisclosure").open,true);
  functions.openPlanReviewInMembers();
  assert.equal(document.getElementById("membersReviewManageHost").hidden,true);
- assert.equal(document.getElementById("planReviewPanel").nextElementSibling.id,"mobileDaySwitcher");
+ assert.equal(document.getElementById("planReviewPanel").parentElement.id,"membersReviewManageHost");
+ assert.equal(document.getElementById("planReviewDisclosure").open,false);
+ assert.equal(document.activeElement,trigger,"closing preserves trigger focus");
  assert.equal(refreshes,2);
 });
 test("gold mobile navigation is anchored in flow, never overlays player cards",{
