@@ -266,3 +266,104 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   assert.deepEqual(errors,[]);assert.ok(remote.every(url=>!url.includes("supabase.co")));
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
+
+
+test("manual recompute in actual Cloud shell: separate read and write, old result stays visible, responsive status panel", {timeout:90000}, async()=>{
+ const sync=fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8");
+ const start=sync.indexOf("function createManualRecomputeController("),end=sync.indexOf("const manualRecompute=createManualRecomputeController",start);
+ const renderStart=sync.indexOf(" render:({visible,disabled,label,message})=>{",end),renderEnd=sync.indexOf("\n});",renderStart);
+ assert.ok(start>=0&&end>start&&renderStart>end&&renderEnd>renderStart,"production controller and DOM adapter exist");
+ const sources={controller:sync.slice(start,end),render:sync.slice(renderStart,renderEnd).trim().replace(/^render:/,"")};
+ const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-live-core.mjs","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
+  if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
+  if(!files.has(name)){res.writeHead(404);res.end();return}
+  res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html; charset=utf-8":"text/javascript; charset=utf-8"});
+  res.end(fs.readFileSync(path.join(root,name)));
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));
+ let browser;
+ try{
+  browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});page.setDefaultTimeout(10000);
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",r=>r.request().url().startsWith("http://127.0.0.1:")?r.continue():r.abort());
+  await page.goto("http://127.0.0.1:"+server.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+  await page.evaluate(({controller,render})=>{
+   const $=id=>document.getElementById(id);
+   const create=new Function(controller+"\nreturn createManualRecomputeController")();
+   let manualRecompute;
+   const adapter=eval("("+render+")");
+   const ctx={key:"clan-a:4",clan:"clan-a",revision:4,cycle:"cycle-a",online:true,ready:true};
+   window.__manualCtx=ctx;window.__manualCalls=[];window.__manualRefreshes=0;window.__manualReads=0;window.__manualTime=100000;
+   manualRecompute=create({
+    context:()=>window.__manualCtx,
+    rpc:(name,args)=>new Promise(resolve=>window.__manualCalls.push({name,args,resolve})),
+    render:adapter,refresh:()=>window.__manualRefreshes++,now:()=>window.__manualTime
+   });
+   window.__manual=manualRecompute;
+   window.__manualReply=(i,data,error=null)=>window.__manualCalls[i].resolve({data,error});
+   const profile=window.CWLLegacy.getProfile();profile.config.strategicAuto=true;
+   window.CWLCloud={active:true,getAutomaticAssignmentActivity:()=>({state:"available",checkedAt:Date.now()}),refreshAutomaticAssignment:()=>window.__manualReads++};
+   document.body.classList.add("cloud-mode");
+   const host=$("strategicPublishedStatus");host.hidden=false;host.dataset.planStatus="published";
+   $("strategicPublishedText").textContent="Intelligente Aufstellung aktiv · Ausgewogen";
+   $("view-plan").dataset.livePlanView="days";
+   window.CWLLegacy.updateStrategicActivity();
+   void manualRecompute.poll();
+  },sources);
+  const panel=page.locator("#strategicPublishedStatus"),manual=page.locator("#strategicManualRecompute"),button=page.locator("#strategicManualButton"),status=page.locator("#strategicManualStatus"),read=page.locator("#strategicAssignmentRefresh");
+  assert.equal(await manual.isVisible(),false,"manual control requires successful capability read");
+  await page.evaluate(()=>window.__manualReply(0,null));
+  await manual.waitFor({state:"visible"});assert.equal(await button.isEnabled(),true);
+  assert.equal(await manual.evaluate(n=>n.parentElement.id),"strategicPublishedStatus","both actions share the explicit grid cell");
+  const calls=()=>page.evaluate(()=>window.__manualCalls.map(({name,args})=>({name,args})));
+  await read.click();assert.equal(await page.evaluate(()=>window.__manualReads),1);
+  assert.equal((await calls()).length,1,"read action does not enqueue a recomputation");
+  const original=await panel.locator("#strategicPublishedText").innerText();
+  await button.click();assert.equal(await button.isDisabled(),true);
+  await page.evaluate(()=>window.__manual.submit());assert.equal((await calls()).length,2,"duplicate click does not enqueue");
+  assert.deepEqual((await calls())[1],{name:"cwl_request_strategic_recompute",args:{p_clan:"clan-a",p_revision:4,p_cycle:"cycle-a"}});
+  const receipt={requestId:"req-a",revision:4,cycleId:"cycle-a"};
+  await page.evaluate(r=>window.__manualReply(1,{...r,status:"queued"}),receipt);
+  await page.waitForFunction(()=>window.__manualCalls.length===3);
+  assert.match(await status.innerText(),/angefordert/);assert.equal(await button.isDisabled(),true);
+  await page.evaluate(r=>window.__manualReply(2,{...r,status:"running"}),receipt);
+  await page.waitForFunction(()=>document.getElementById("strategicManualStatus").textContent.includes("Server berechnet"));
+  assert.equal(await panel.locator("#strategicPublishedText").innerText(),original);
+  assert.equal(await panel.getAttribute("data-plan-status"),"published");
+  assert.equal(await page.locator("#strategicAssignmentTrack").isVisible(),false,"valid plan does not masquerade as pending standard fallback");
+  const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
+  for(const view of ["days","settings"]){
+   await page.evaluate(v=>document.getElementById("view-plan").dataset.livePlanView=v,view);
+   for(const width of [320,390,430,768,1024,1366,1920,3440]){
+    await page.setViewportSize({width,height:900});
+    for(const theme of ["arena","dark","light"]){
+     await page.evaluate(t=>document.documentElement.dataset.theme=t,theme);
+     const geometry=await manual.evaluate(n=>{
+      const a=n.getBoundingClientRect(),b=n.parentElement.getBoundingClientRect(),btn=n.querySelector("button").getBoundingClientRect();
+      return {within:a.width>0&&a.left>=b.left-2&&a.right<=b.right+2,scroll:n.scrollWidth<=n.clientWidth+2,touch:btn.height>=43};
+     });
+     assert.ok(geometry.within&&geometry.scroll&&geometry.touch,"manual panel geometry "+view+"/"+width+"/"+theme+" "+JSON.stringify(geometry));
+     assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"shell overflow "+view+"/"+width+"/"+theme);
+     if(dir&&theme==="arena"&&[390,1366].includes(width))await panel.screenshot({path:path.join(dir,"manual-recompute-"+view+"-"+width+".png")});
+    }
+   }
+  }
+  await page.evaluate(()=>{window.__manualTime+=5000;void window.__manual.poll()});
+  await page.waitForFunction(()=>window.__manualCalls.length===4);
+  await page.evaluate(r=>window.__manualReply(3,{...r,status:"published"}),receipt);
+  await page.waitForFunction(()=>window.__manualRefreshes===1);
+  assert.match(await status.innerText(),/abgeschlossen/);assert.equal(await button.isEnabled(),true);
+  assert.equal(await panel.locator("#strategicPublishedText").innerText(),original);
+  // A stale response from a previous tenant must not display an old receipt.
+  await page.evaluate(()=>{window.__manualTime+=16000;void window.__manual.poll()});
+  await page.waitForFunction(()=>window.__manualCalls.length===5);
+  await page.evaluate(()=>{window.__manualCtx=null;window.__manual.render()});
+  await manual.waitFor({state:"hidden"});
+  await page.evaluate(r=>window.__manualReply(4,{...r,status:"running"}),receipt);
+  assert.equal(await manual.isVisible(),false);assert.equal(await page.evaluate(()=>window.__manualRefreshes),1);
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+});

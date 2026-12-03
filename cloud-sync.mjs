@@ -651,7 +651,7 @@ function createManualRecomputeController({context,rpc,render,refresh,now=()=>Dat
  function view(ctx){
   if(!ctx){render({visible:false});return}
   const working=flight?.kind==="submit";
-  const messages={queued:"Berechnung angefordert · wartet auf den Server.",running:"Server berechnet die Aufstellung …",published:"Neue Aufstellung berechnet · Ergebnis wird abgeglichen.",unchanged:"Berechnung abgeschlossen · Aufstellung unverändert.",failed:"Neuberechnung fehlgeschlagen. Der bisherige Plan bleibt erhalten.",superseded:"Auftrag durch einen neueren Planstand oder Rechtewechsel ungültig.",expired:"Berechnungsauftrag abgelaufen. Bitte erneut versuchen.",
+  const messages={queued:"Berechnung angefordert · wartet auf den Server.",running:"Server berechnet die Aufstellung …",published:"Neuberechnung abgeschlossen · neuer Serverplan verfügbar.",unchanged:"Berechnung abgeschlossen · Aufstellung unverändert.",failed:"Neuberechnung fehlgeschlagen. Der bisherige Plan bleibt erhalten.",superseded:"Auftrag durch einen neueren Planstand oder Rechtewechsel ungültig.",expired:"Berechnungsauftrag abgelaufen. Bitte erneut versuchen.",
    automatic_pending:"Automatische Berechnung bereits ausstehend.",busy:"Server gerade beschäftigt. Bitte erneut versuchen.",scope_changed:"Planstand geändert. Bitte den aktuellen Stand prüfen.",request_error:"Anforderung nicht bestätigt. Status wird erneut geprüft."};
   let message=working?"Berechnung wird angefordert …":(messages[notice]||messages[receipt?.status]||"Nur die intelligente Aufstellung neu berechnen.");
   if(readError&&!working)message="Auftragsstatus derzeit nicht abrufbar."+(pending()?" Letzter bekannter Stand: "+messages[receipt.status]:"");
