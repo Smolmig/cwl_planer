@@ -14,7 +14,8 @@ insert into public.cwl_plan_review_state(clan_id,cycle_id,season,locked) values
 select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
 insert into public.cwl_cloud_profiles(clan_id,profile_json) values
  ('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',jsonb_build_object('config',jsonb_build_object('strategicAuto',true,'strategicMode','balanced','days',7,'slots',15),
- 'cwlLive',jsonb_build_object('season',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM'),'clanTag','#P02')));
+ 'cwlLive',jsonb_build_object('season',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM'),'clanTag','#P02'),
+ 'members',(select jsonb_agg(jsonb_build_object('id','p'||i)) from generate_series(1,15) i)));
 -- The real publication RPC is tested by strategic-assignment-fixture. This
 -- synthetic row is intentionally only the queue's current-result witness.
 set local role authenticated;
@@ -25,14 +26,15 @@ do $$declare a jsonb;begin
  if a->>'status' is distinct from 'scope_changed' then raise exception 'stale revision accepted';end if;
  if has_table_privilege(current_user,'public.cwl_strategic_manual_requests','select') or
  has_function_privilege(current_user,'public.cwl_claim_manual_strategic_recompute()','execute') or
- has_function_privilege(current_user,'public.cwl_finish_manual_strategic_recompute(uuid,text)','execute')
+ has_function_privilege(current_user,'public.cwl_finish_manual_strategic_recompute(uuid,text)','execute') or
+ has_function_privilege(current_user,'public.cwl_publish_manual_strategic_assignment(uuid,uuid,uuid,text,uuid,bigint,timestamptz,jsonb)','execute')
  then raise exception 'client can bypass queue';end if;
 end;$$;
 reset role;
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
 insert into public.cwl_strategic_assignments(clan_id,cycle_id,base_revision,observed_at,snapshot)
- values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,clock_timestamp(),
+ values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',1,clock_timestamp()-interval '1 minute',
  jsonb_build_object('clanTag','#P02','season',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM')));
 reset role;
 set local role authenticated;
@@ -92,6 +94,12 @@ do $$declare a jsonb;begin
  perform set_config('test.second',a->>'requestId',true);
 end;$$;
 reset role;
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+do $begin
+ if (public.cwl_claim_manual_strategic_recompute()->>'requestId') is distinct from current_setting('test.second') then raise exception 'editor claim failed';end if;
+end;$;
+reset role;
 update public.cwl_clan_memberships set role='viewer' where user_id='22222222-2222-4222-8222-222222222222';
 select set_config('request.jwt.claim.sub','',true);
 set local role service_role;
@@ -110,4 +118,44 @@ do $$begin
  exists(select 1 from public.cwl_strategic_recompute_claims)
  then raise exception 'queue mutated existing state';end if;
 end;$$;
+-- A fully valid candidate must fail if the requesting editor has been
+-- revoked after claim; the owner may immediately replace that stale job.
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+do $test$
+declare s jsonb; c uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; o uuid:='11111111-1111-4111-8111-111111111111'; cy uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+begin
+ s:=jsonb_build_object('source','collector','version',1,'clanId',c,'clanTag','#P02','season',to_char(clock_timestamp() at time zone 'UTC','YYYY-MM'),
+ 'observedAt',floor(extract(epoch from clock_timestamp())*1000),
+ 'plan',(select jsonb_agg(jsonb_build_object('day',d,'lineup',(select jsonb_agg('p'||i) from generate_series(1,15) i)) order by d) from generate_series(1,7) d),
+ 'observedRounds',(select jsonb_agg(case when d=1 then jsonb_build_object('day',d,'available',true,'warTag','#PQQ','state','preparation') else jsonb_build_object('day',d,'available',false) end order by d) from generate_series(1,7) d),
+ 'registeredTags',(select jsonb_agg('#P'||substr('0289PYLQGRJCUV',1+(i/13),1)||substr('0289PYLQGRJCUV',1+(i%13),1)) from generate_series(0,14) i),
+ 'anchorWarTag','#PQQ','ruleKey','fixture');
+ perform set_config('test.snapshot',s::text,true);
+ if public.cwl_publish_manual_strategic_assignment(current_setting('test.second')::uuid,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'revoked editor published';end if;
+ if exists(select 1 from public.cwl_strategic_assignments where snapshot->>'source'='collector') then raise exception 'revoked actor changed assignment';end if;
+ if public.cwl_finish_manual_strategic_recompute(current_setting('test.second')::uuid,'published') then raise exception 'forged publication receipt';end if;
+end;$test$;
+reset role;
+set local role authenticated;
+select set_config('request.jwt.claim.sub','11111111-1111-4111-8111-111111111111',true);
+do $declare a jsonb;begin
+ a:=public.cwl_request_strategic_recompute('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',1,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb');
+ if a->>'status' is distinct from 'queued' or a->>'requestId' is not distinct from current_setting('test.second') then raise exception 'revoked actor blocked new owner job';end if;
+ perform set_config('test.third',a->>'requestId',true);
+end;$;
+reset role;
+select set_config('request.jwt.claim.sub','',true);
+set local role service_role;
+do $test$
+declare s jsonb:=current_setting('test.snapshot')::jsonb; c uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; o uuid:='11111111-1111-4111-8111-111111111111'; cy uuid:='bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb'; q uuid:=current_setting('test.third')::uuid;
+begin
+ if (public.cwl_claim_manual_strategic_recompute()->>'requestId') is distinct from q::text then raise exception 'owner replacement not claimed';end if;
+ if public.cwl_publish_manual_strategic_assignment(current_setting('test.second')::uuid,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'old request published';end if;
+ if not public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'valid owner publication rejected';end if;
+ if not exists(select 1 from public.cwl_strategic_manual_requests where request_id=q and status='published' and finished_at is not null) then raise exception 'publication receipt not atomic';end if;
+ if public.cwl_publish_manual_strategic_assignment(q,c,o,'#P02',cy,1,clock_timestamp()+interval '1 minute',s) then raise exception 'completed job published again';end if;
+ if (select revision from public.cwl_cloud_profiles where clan_id=c)<>1 then raise exception 'manual publication changed approved input';end if;
+end;$test$;
+reset role;
 rollback;

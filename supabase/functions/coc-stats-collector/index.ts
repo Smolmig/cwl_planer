@@ -299,8 +299,9 @@ async function runPendingStrategic(settings){
   const scan=await retrieveGames(context.clanTag,settings.gameKey,deadline,new Set(),null,true,true);
   const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline});
   if(!result.ok){await finish("failed");return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason,strategicPerformance:result.performance});}
-  const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline});
-  await finish(result.changed?(changed?"published":"failed"):"unchanged");
+  const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline,manualRequestId:pending.requestId??null});
+  // Successful manual publication commits its receipt in the same SQL transaction.
+  if(!changed)await finish(result.changed?"failed":"unchanged");
   return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicPerformance:result.performance,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
  }catch{try{await finish("failed")}catch{/* Unconfirmed receipt will expire; never claim success. */}return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }

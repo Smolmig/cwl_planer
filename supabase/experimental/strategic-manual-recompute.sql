@@ -64,7 +64,9 @@ begin
  -- also prevents an intake racing the manual worker's initial lease acquisition.
  if not pg_try_advisory_xact_lock(70621,38001) then return jsonb_build_object('status','busy');end if;
  select * into q from public.cwl_strategic_manual_requests where clan_id=p_clan for update nowait;
- if found and q.base_revision=p_revision and q.cycle_id=p_cycle and q.clan_tag=c.clash_tag and q.locked=r.locked then
+ if found and q.base_revision=p_revision and q.cycle_id=p_cycle and q.clan_tag=c.clash_tag and q.locked=r.locked
+ and exists(select 1 from public.cwl_clan_memberships old_actor where old_actor.clan_id=p_clan and old_actor.user_id=q.actor_id and old_actor.role=q.actor_role
+ and ((old_actor.role='owner' and c.owner_user_id=q.actor_id) or (old_actor.role='editor' and not r.locked))) then
   if q.status in ('queued','running') and q.requested_at>n-interval '5 minutes'
   then return private.cwl_manual_request_receipt(q);end if;
   if coalesce(q.finished_at,q.requested_at)>n-interval '60 seconds'
@@ -157,12 +159,51 @@ end;$$;
 revoke all on function public.cwl_claim_manual_strategic_recompute() from public,anon,authenticated,service_role;
 grant execute on function public.cwl_claim_manual_strategic_recompute() to service_role;
 
+-- Atomic manual publication: a permission, plan or lease change during
+-- computation must not publish the stale manual result. Lock the approved
+-- inputs in the existing publication order, then membership and request.
+-- The normal publisher remains the sole validator and writer of assignments.
+create function public.cwl_publish_manual_strategic_assignment(p_request uuid,p_clan uuid,p_owner uuid,p_tag text,p_cycle uuid,p_revision bigint,p_valid_until timestamptz,p_snapshot jsonb)
+returns boolean language plpgsql security invoker set search_path='' as $
+declare q public.cwl_strategic_manual_requests; r public.cwl_plan_review_state; p public.cwl_cloud_profiles;
+ c public.cwl_clans; m public.cwl_clan_memberships; actor uuid; n timestamptz;
+begin
+ if current_user<>'service_role' or auth.uid() is not null then raise exception 'service_only' using errcode='42501';end if;
+ select actor_id into actor from public.cwl_strategic_manual_requests where request_id=p_request and clan_id=p_clan;
+ if actor is null then return false;end if;
+ select * into r from public.cwl_plan_review_state where clan_id=p_clan for share nowait;
+ select * into p from public.cwl_cloud_profiles where clan_id=p_clan for share nowait;
+ select * into c from public.cwl_clans where id=p_clan for share nowait;
+ select * into m from public.cwl_clan_memberships where clan_id=p_clan and user_id=actor for share nowait;
+ select * into q from public.cwl_strategic_manual_requests where request_id=p_request and clan_id=p_clan for update nowait;
+ n:=clock_timestamp();
+ if q.request_id is null or q.actor_id is distinct from actor or q.status is distinct from 'running'
+ or q.claimed_at is null or q.requested_at<=n-interval '5 minutes'
+ or r.clan_id is null or p.clan_id is null or c.id is null or m.user_id is null
+ or q.base_revision is distinct from p_revision or q.base_revision is distinct from p.revision
+ or q.cycle_id is distinct from p_cycle or q.cycle_id is distinct from r.cycle_id
+ or q.clan_tag is distinct from p_tag or q.clan_tag is distinct from c.clash_tag
+ or q.season is distinct from r.season or q.season is distinct from to_char(n at time zone 'UTC','YYYY-MM')
+ or q.locked is distinct from r.locked or c.owner_user_id is distinct from p_owner
+ or m.role is distinct from q.actor_role
+ or (m.role='owner' and c.owner_user_id is distinct from actor)
+ or (m.role='editor' and r.locked is distinct from false)
+ then return false;end if;
+ if not public.cwl_publish_strategic_assignment(p_clan,p_owner,p_tag,p_cycle,p_revision,p_valid_until,p_snapshot)
+ then return false;end if;
+ update public.cwl_strategic_manual_requests set status='published',finished_at=clock_timestamp() where request_id=p_request;
+ return true;
+exception when lock_not_available or deadlock_detected or serialization_failure then return false;
+end;$;
+revoke all on function public.cwl_publish_manual_strategic_assignment(uuid,uuid,uuid,text,uuid,bigint,timestamptz,jsonb) from public,anon,authenticated,service_role;
+grant execute on function public.cwl_publish_manual_strategic_assignment(uuid,uuid,uuid,text,uuid,bigint,timestamptz,jsonb) to service_role;
+
 create function public.cwl_finish_manual_strategic_recompute(p_request uuid,p_status text)
 returns boolean language plpgsql security invoker set search_path='' as $$
 declare affected integer;
 begin
  if current_user<>'service_role' or auth.uid() is not null then raise exception 'service_only' using errcode='42501';end if;
- if p_status is null or p_status not in ('published','unchanged','failed','superseded') then return false;end if;
+ if p_status is null or p_status not in ('unchanged','failed','superseded') then return false;end if;
  update public.cwl_strategic_manual_requests t set
  status=case when exists(select 1 from public.cwl_cloud_profiles p join public.cwl_plan_review_state r on r.clan_id=p.clan_id
  join public.cwl_clans c on c.id=p.clan_id where p.clan_id=t.clan_id and p.revision=t.base_revision
@@ -170,9 +211,7 @@ begin
  and exists(select 1 from public.cwl_clan_memberships m where m.clan_id=t.clan_id and m.user_id=t.actor_id and m.role=t.actor_role
  and ((m.role='owner' and c.owner_user_id=t.actor_id) or (m.role='editor' and not r.locked)))
  and p.profile_json#>'{config,strategicAuto}'='true'::jsonb)
- then case when p_status='published' and not exists(select 1 from public.cwl_strategic_assignments a
- where a.clan_id=t.clan_id and a.base_revision=t.base_revision and a.cycle_id=t.cycle_id and a.updated_at>=t.claimed_at)
- then 'failed' else p_status end else 'superseded' end,finished_at=clock_timestamp()
+ then p_status else 'superseded' end,finished_at=clock_timestamp()
  where t.request_id=p_request and t.status='running';
  get diagnostics affected=row_count;
  return affected=1;
