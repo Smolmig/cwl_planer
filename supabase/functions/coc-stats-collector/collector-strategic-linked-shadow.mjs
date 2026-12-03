@@ -1,7 +1,7 @@
 // Explicit read-only comparison. NOT called by the production collector.
 // No linked candidate may be published until all source permissions can be
 // revalidated atomically by the database at the point of publication.
-import {selectOwnerLinkedHistoryScope} from "./collector-strategic-linked-scope.mjs";
+import {selectTargetOwnerReadableHistoryScope} from "./collector-strategic-linked-scope.mjs";
 import {readStrategicArchives,readVerifiedAutomaticHistory} from "./collector-strategic-runner.mjs";
 import {buildAutomaticStrategicCandidate} from "./collector-strategic-cycle.mjs";
 import {projectStrategicGroup} from "../coc-cwl-status/strategic-projection.mjs";
@@ -13,12 +13,17 @@ export async function readOwnerScope({rest,settings,context}){
  const {clanId,clanTag,ownerId}=context;
  if(!uuid(ownerId)||!uuid(clanId))return fail("scope_unverified");
  const owner=encodeURIComponent(ownerId);
- const [clans,memberships]=await Promise.all([
-  rest(settings,"cwl_clans?select=id,clash_tag,owner_user_id&owner_user_id=eq."+owner+"&order=id.asc&limit=10"),
-  rest(settings,"cwl_clan_memberships?select=clan_id,user_id,role&user_id=eq."+owner+"&role=eq.owner&order=clan_id.asc&limit=10")
- ]);
- return selectOwnerLinkedHistoryScope({clanId,clanTag,ownerId,clans,memberships,
-  complete:Array.isArray(clans)&&Array.isArray(memberships)&&clans.length<10&&memberships.length<10});
+ // The service-role client must first discover the target owner's actual
+ // memberships, never enumerate all clans or infer access from their names.
+ const memberships=await rest(settings,"cwl_clan_memberships?select=clan_id,user_id,role&user_id=eq."+owner+"&role=in.(owner,editor)&order=clan_id.asc&limit=10");
+ if(!Array.isArray(memberships)||!memberships.length||memberships.length>=10||
+    memberships.some(m=>!uuid(m?.clan_id)||m.user_id!==ownerId||!["owner","editor"].includes(m.role))||
+    new Set(memberships.map(m=>m.clan_id)).size!==memberships.length||
+    !memberships.some(m=>m.clan_id===clanId&&m.role==="owner"))return fail("scope_unverified");
+ const ids=memberships.map(m=>m.clan_id).sort();
+ const clans=await rest(settings,"cwl_clans?select=id,clash_tag,owner_user_id&id=in.("+ids.join(",")+")&order=id.asc&limit=10");
+ return selectTargetOwnerReadableHistoryScope({clanId,clanTag,ownerId,clans,memberships,
+  complete:Array.isArray(clans)&&clans.length===ids.length});
 }
 export async function loadLinkedShadowHistory({rest,settings,context,asOf,activeSeason,liveRounds=[],deadline}){
  if(!Number.isFinite(asOf)||!Number.isFinite(deadline)||Date.now()>deadline-35000)return fail("budget_or_cutoff");
