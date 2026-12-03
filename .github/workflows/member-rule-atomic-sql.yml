@@ -5,6 +5,9 @@ on:
       - 'supabase/experimental/member-rule-commit-ticket.sql'
       - 'tests/sql/member-rule-commit-ticket-fixture.sql'
       - 'tests/sql/member-rule-commit-races.sh'
+      - 'tests/member-rule-atomic-http.py'
+      - 'cloud-member-rule-*.mjs'
+      - 'supabase/functions/coc-member-rule-commit/**'
       - '.github/workflows/member-rule-atomic-sql.yml'
   workflow_dispatch:
 permissions:
@@ -54,6 +57,11 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -v keep_fixture=1 -f tests/sql/member-rule-commit-ticket-fixture.sql
           bash tests/sql/member-rule-commit-races.sh
+      - name: Verify genuine password sessions and PostgREST atomic commits
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          python3 tests/member-rule-atomic-http.py
       - uses: actions/upload-artifact@v4
         if: success()
         with:

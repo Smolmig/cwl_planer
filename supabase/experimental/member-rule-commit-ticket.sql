@@ -22,6 +22,7 @@ grant usage on schema private to service_role;
 grant insert,delete,select on private.cwl_member_rule_commit_tickets to service_role;
 -- service_role bypasses RLS; no end-user access to the ticket table.
 create index cwl_member_rule_ticket_expiry on private.cwl_member_rule_commit_tickets(actor,valid_until);
+create index cwl_member_rule_ticket_global_expiry on private.cwl_member_rule_commit_tickets(valid_until,id);
 
 create function public.cwl_issue_member_rule_ticket(
  p_actor uuid,p_clan uuid,p_tag text,p_role text,p_cycle uuid,p_season text,p_locked boolean,
@@ -50,7 +51,15 @@ begin
       (b.m-array['participating','fixed','targetDays','rotationWeight','statuses']) is distinct from
       (c.m-array['participating','fixed','targetDays','rotationWeight','statuses']))
  then raise exception 'disallowed_profile_change' using errcode='22023';end if;
- delete from private.cwl_member_rule_commit_tickets where actor=p_actor and valid_until<=clock_timestamp();
+ -- Serialize issuance only, not redemption or a network/solver operation.
+ -- Fail closed instead of waiting for a competing issuance or exceeding bounds.
+ if not pg_try_advisory_xact_lock(70621,38002) then raise exception 'ticket_busy' using errcode='55P03';end if;
+ delete from private.cwl_member_rule_commit_tickets where id in (
+   select id from private.cwl_member_rule_commit_tickets where valid_until<=clock_timestamp()
+   order by valid_until,id limit 128 for update skip locked);
+ if (select count(*) from private.cwl_member_rule_commit_tickets where actor=p_actor)>=8 or
+    (select count(*) from private.cwl_member_rule_commit_tickets)>=256
+ then raise exception 'ticket_capacity' using errcode='54000';end if;
  insert into private.cwl_member_rule_commit_tickets(actor,clan_id,clan_tag,actor_role,cycle_id,season,locked,
    expected_revision,expected_profile,candidate,requires_write,valid_until)
  values(p_actor,p_clan,p_tag,p_role,p_cycle,p_season,p_locked,p_revision,p_expected,p_candidate,p_write,p_until)
