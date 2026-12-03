@@ -50,3 +50,12 @@ test("preparation advice remains strictly read-only and cached lineups cannot im
 });
 
 test("all strategic browser modules bypass offline service-worker cache",()=>{const sw=read("service-worker.js");assert.ok(sw.includes("cwl-strategic-[a-z-]+\\.mjs"));});
+
+test("notification UI modules share the current release cache key and remain outside offline storage",()=>{
+ const sync=read("cloud-sync.mjs"),view=read("cwl-notification-view.mjs"),sw=read("service-worker.js"),html=read("cloud-app.html");
+ assert.ok(sync.includes("./cwl-notification-view.mjs?v=1.48.0"));
+ assert.ok(view.includes("./cwl-notification-core.mjs?v=1.48.0"));
+ assert.ok(sw.includes("cwl-notification-[a-z-]+\\.mjs"));
+ assert.ok(sync.includes("#cwlNotificationDialog[open]"));
+ assert.ok(html.includes("Gelesen-Markierungen gelten nur auf diesem Gerät"));
+});
