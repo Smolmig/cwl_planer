@@ -1695,7 +1695,7 @@ async function checkRemoteChanges(reason="poll"){
    return;
   }
   const fromRevision=localRev;
-  const applied=await loadCloudProfile(true);
+  const applied=await loadCloudProfile("background");
   if(!applied||id!==clanId||epoch!==accountEpoch)return;
   remotePending=false;
   // Successful automatic sync is routine, not an interruption. Keep the
@@ -1718,7 +1718,7 @@ async function loadCloudProfile(automatic=false){
   .select("profile_json,revision").eq("clan_id",target).maybeSingle();
  if(err)throw err;
  if(target!==clanId||epoch!==accountEpoch||actor!==user?.id)return false;
- if(automatic&&(changedSerial||saving||blocked||revision!==baseline||editingDialog()))return false;
+ if(automatic==="background"&&(changedSerial||saving||blocked||revision!==baseline||editingDialog()))return false;
  if(!automatic && changedSerial && !await storage.confirmAction("Nicht gespeicherte Änderungen verwerfen und Cloud-Stand laden?",{title:"Änderungen verwerfen?",confirmText:"Cloud-Stand laden",danger:true}))return false;
  if(target!==clanId||epoch!==accountEpoch||actor!==user?.id)return false;
  const profile=data?.profile_json||storage.blank(clans.find(c=>c.id===clanId)?.name||"Neuer Clan");
