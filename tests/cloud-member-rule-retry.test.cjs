@@ -1,0 +1,96 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict");
+const core=require("../cwl-planning-core.js");
+const load=()=>import("../cloud-member-rule-retry.mjs");
+const copy=v=>JSON.parse(JSON.stringify(v));
+const now=Date.parse("2026-12-03T15:00:00Z");
+const member=i=>({id:"m"+i,name:"Player "+i,playerTag:"#2P"+("0289PYLQGRJCUV"[Math.floor(i/14)])+("0289PYLQGRJCUV"[i%14]),participating:true,fixed:false,targetDays:null,rotationWeight:"balanced",statuses:Array(7).fill("auto"),townHall:19});
+function fixture({started=false,locked=false,role="owner",count=19}={}){
+ const members=Array.from({length:count},(_,i)=>member(i));
+ const scope={clanId:"clan-1",clanTag:"#2PQ",actor:"u",role,cycleId:"cycle",season:"2026-12",locked};
+ const round={day:1,available:true,warTag:"#2PR",state:started?"inWar":"preparation",teamSize:15,startTime:started?"20261203T140000.000Z":"20261203T220000.000Z",endTime:"20261204T220000.000Z",clan:{tag:scope.clanTag,members:members.slice(0,15).map(m=>({tag:m.playerTag,name:m.name,townHallLevel:19,attacks:[]}))},opponent:{tag:"#2PV",members:[]}};
+ const payload={ok:true,active:true,clanTag:scope.clanTag,season:scope.season,warCount:7,rounds:[round,...Array.from({length:6},(_,i)=>({day:i+2,available:false}))]};
+ const base={id:"p",config:{slots:15,days:7},members,archivedMembers:[],locks:Array.from({length:7},()=>({locked:false,lineup:[]})),cwlLive:{clanTag:scope.clanTag,season:scope.season,rounds:copy(payload.rounds),warCount:7}};
+ const local=copy(base),remote=copy(base);
+ local.members[0].statuses[2]="out";remote.members[1].statuses[3]="out";
+ const state={current:true,reads:0,observations:0,writes:0,acknowledgements:0,dbRevision:5,db:remote};
+ const args={scope,baseRevision:4,rawBase:copy(base),base,local,core,clock:()=>now,
+  isCurrent:()=>state.current,
+  readLatest:async()=>{state.reads++;return {scope:copy(scope),revision:state.dbRevision,profile:copy(state.db)}},
+  readObservation:async()=>{state.observations++;return {payload:copy(payload),observedAt:now}},
+  commitChecked:async req=>{
+   state.acknowledgements++;
+   if(req.expectedRevision!==state.dbRevision)return {ok:false};
+   assert.deepEqual(req.scope,scope);assert.deepEqual(req.expectedProfile,state.db);
+   if(req.requiresWrite){state.db=copy(req.profile);state.dbRevision++;state.writes++}
+   return {ok:true,revision:state.dbRevision,written:req.requiresWrite};
+  }};
+ return {args,state,scope,base,local,remote,payload};
+}
+test("checked retry uses one exact CAS and combines both disjoint changes",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture();
+ const r=await retryMemberRuleConflict(f.args);
+ assert.equal(r.ok,true);assert.equal(r.revision,6);assert.equal(r.mayHydrate,true);
+ assert.equal(f.state.writes,1);assert.equal(f.state.reads,1);assert.equal(f.state.observations,1);
+ assert.equal(f.state.db.members[0].statuses[2],"out");assert.equal(f.state.db.members[1].statuses[3],"out");
+ assert.equal(f.local.members[1].statuses[3],"auto");
+});
+test("identical change acknowledges latest revision without bumping it",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture();
+ f.remote.members[0].statuses[2]="out";
+ const r=await retryMemberRuleConflict(f.args);
+ assert.equal(r.ok,true);assert.equal(r.written,false);assert.equal(r.revision,5);
+ assert.equal(f.state.writes,0);assert.equal(f.state.acknowledgements,1);
+});
+test("viewer, locked editor, role changes and changed cycle never commit",async()=>{
+ const {retryMemberRuleConflict}=await load();
+ for(const opt of [{role:"viewer"},{role:"editor",locked:true}]){
+  const f=fixture(opt);assert.equal((await retryMemberRuleConflict(f.args)).ok,false);
+  assert.equal(f.state.reads,0);assert.equal(f.state.writes,0);
+ }
+ for(const change of [{role:"viewer"},{locked:true},{cycleId:"next"},{season:"2027-01"},{actor:"another"}]){
+  const f=fixture();f.args.readLatest=async()=>({scope:{...f.scope,...change},revision:5,profile:f.remote});
+  assert.equal((await retryMemberRuleConflict(f.args)).reason,"remote_scope_changed");
+  assert.equal(f.state.acknowledgements,0);
+ }
+});
+test("stale phase, new opponent, imminent battle or changed actual roster blocks retry",async()=>{
+ const {retryMemberRuleConflict}=await load();
+ for(const change of [f=>{f.payload.rounds[0].state="inWar"},f=>{f.payload.rounds[0].startTime="20261203T150020.000Z"},f=>{f.payload.rounds[0].clan.members[0].tag=f.base.members[18].playerTag},f=>{f.payload.rounds[0].warTag="#2PV"},f=>{f.payload.pending=true}]){
+  const f=fixture();change(f);assert.equal((await retryMemberRuleConflict(f.args)).ok,false);assert.equal(f.state.acknowledgements,0);
+ }
+ const f=fixture();f.args.readObservation=async()=>({payload:f.payload,observedAt:now-15001});
+ assert.equal((await retryMemberRuleConflict(f.args)).reason,"fresh_phase_required");assert.equal(f.state.acknowledgements,0);
+});
+test("started war is fixed to actual roster, even without historical lock",async()=>{
+ const {validateMergedMemberPlan,retryMemberRuleConflict}=await load(),f=fixture({started:true});
+ const result=validateMergedMemberPlan({profile:f.base,scope:f.scope,observation:{payload:f.payload,observedAt:now},core,now});
+ assert.equal(result.ok,true);assert.equal(result.locks[0].locked,true);
+ assert.deepEqual(result.plan.dayPlans[0].lineup,f.base.members.slice(0,15).map(m=>m.id));
+ assert.equal(f.base.locks[0].locked,false);
+ f.local.members[0].statuses[0]="out";assert.equal((await retryMemberRuleConflict(f.args)).ok,false);
+ assert.equal(f.state.acknowledgements,0);
+});
+test("both changes individually valid but combined capacity insufficient: never commit",async()=>{
+ const {retryMemberRuleConflict}=await load(),f=fixture({count:16});
+ f.local.members[0].statuses=Array(7).fill("auto");f.local.members[0].statuses[0]="out";
+ f.remote.members[1].statuses=Array(7).fill("auto");f.remote.members[1].statuses[0]="out";
+ const r=await retryMemberRuleConflict(f.args);
+ assert.equal(r.reason,"combined_plan_invalid");assert.equal(f.state.acknowledgements,0);
+});
+test("new local changes during read stop retry; changes during commit forbid hydration",async()=>{
+ const {retryMemberRuleConflict}=await load();let f=fixture(),read=f.args.readLatest;
+ f.args.readLatest=async s=>{const r=await read(s);f.state.current=false;return r};
+ assert.equal((await retryMemberRuleConflict(f.args)).reason,"local_context_changed");assert.equal(f.state.acknowledgements,0);
+ f=fixture();const commit=f.args.commitChecked;
+ f.args.commitChecked=async req=>{const r=await commit(req);f.state.current=false;return r};
+ const r=await retryMemberRuleConflict(f.args);assert.equal(r.ok,true);assert.equal(r.mayHydrate,false);assert.equal(f.state.writes,1);
+});
+test("third writer or invalid acknowledgement never loops or declares success",async()=>{
+ const {retryMemberRuleConflict}=await load();
+ for(const response of [{ok:false},{ok:true,revision:7,written:true},{ok:true,revision:6,written:false},null]){
+  const f=fixture();let calls=0;
+  f.args.commitChecked=async()=>{calls++;return response};
+  const r=await retryMemberRuleConflict(f.args);assert.equal(r.reason,"checked_commit_rejected");assert.equal(calls,1);
+ }
+});
