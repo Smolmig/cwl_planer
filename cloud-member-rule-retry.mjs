@@ -77,13 +77,14 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
   typeof commitChecked!=="function")return fail("retry_unavailable");
  const expected=clone(scope),current=()=>isCurrent()===true;
  if(!current())return fail("local_context_changed");
- let remote,observation,merge;
+ let remote,observation,merge,commitStarted=false;
  try{
+  const original=clone({rawBase,base,local});
   remote=await readLatest(expected);
   if(!current())return fail("local_context_changed");
   if(!scopeEqual(expected,remote?.scope)||!positiveInt(remote.revision)||remote.revision<=baseRevision)
    return fail("remote_scope_changed");
-  merge=prepareMemberRuleMerge({rawBase,base,local,remote:remote.profile});
+  merge=prepareMemberRuleMerge({...original,remote:remote.profile});
   if(!merge.ok)return merge;
   observation=await readObservation(expected);
   if(!current())return fail("local_context_changed");
@@ -91,6 +92,9 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
   if(!checked.ok)return checked;
   // Even an idempotent result needs a checked acknowledgement of the exact
   // revision and scope; the server must not write a second revision.
+  if(!current())return fail("local_context_changed");
+  if(clock()-observation.observedAt>15000)return fail("fresh_phase_required");
+  commitStarted=true;
   const result=await commitChecked({scope:expected,expectedRevision:remote.revision,
    expectedProfile:remote.profile,profile:merge.merged,requiresWrite:merge.requiresWrite,
    observedAt:observation.observedAt});
@@ -101,5 +105,5 @@ export async function retryMemberRuleConflict({scope,baseRevision,rawBase,base,l
   // never cause caller hydration of the older result.
   return {ok:true,revision:result.revision,profile:merge.merged,written:result.written,
    localChanges:merge.localChanges,remoteChanges:merge.remoteChanges,mayHydrate:current()};
- }catch{return fail("retry_failed")}
+ }catch{return fail(commitStarted?"commit_outcome_unknown":"retry_failed",{mustReadLatest:commitStarted})}
 }
