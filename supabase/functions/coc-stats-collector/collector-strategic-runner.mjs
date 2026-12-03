@@ -48,6 +48,7 @@ export async function readVerifiedAutomaticHistory({rest,settings,clanId,clanTag
  // Only this one app tenant. Legacy null-origin CWL rows require an
  // exact finished group/own-lineup witness; wrong non-null origin stays out.
  const allWars=await readAll(rest,settings,"cwl_stat_wars",scope+"&select=clan_id,war_key,war_type,started_at,source,source_clash_tag,updated_at,finalized,missed_log_complete,team_size,opponent_tag,roster_tags&finalized=eq.true&or=(and(war_type.eq.normal,started_at.gte."+cutoff+"),and(war_type.eq.cwl,started_at.gte."+cwlCutoff+"))&order=war_key.asc",500);
+ if(allWars.some(w=>w.clan_id!==clanId))throw Error("history_scope");
  const wars=allWars.filter(w=>w.source_clash_tag===clanTag||w.source_clash_tag==null&&w.war_type==="cwl");
  // Normal CW keys include the fractional-second separator in the official UTC timestamp.
  // Keep the bounded allowlist; quoted PostgREST values still reject delimiters/quotes.
@@ -65,7 +66,8 @@ export async function readVerifiedAutomaticHistory({rest,settings,clanId,clanTag
  const legacy=wars.some(w=>w.source_clash_tag==null&&w.source==="api");
  const seasons=[...new Set([completedSeason,activeSeason])].filter(Boolean);
  let lineups=[];
- if(legacy&&seasons.length&&Date.now()<deadline-20000){
+ if(legacy&&seasons.length){
+  if(Date.now()>=deadline-20000)return {ok:false,reason:"budget"};
   const filter=scope+"&season=in.("+seasons.join(",")+")";
   lineups=await readAll(rest,settings,"cwl_own_lineup_archives",filter+"&select=clan_id,season,day,war_tag,state,team_size,lineup_json,updated_at&order=season.asc,day.asc",500);
  }

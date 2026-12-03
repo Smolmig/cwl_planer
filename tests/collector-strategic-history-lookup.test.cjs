@@ -8,7 +8,7 @@ async function exercise(warKey){
  const rest=async(_settings,path)=>{
   queries.push(path);
   if(path.startsWith("cwl_group_archives?"))return [];
-  if(path.startsWith("cwl_stat_wars?"))return [{war_key:warKey,source_clash_tag:clanTag,war_type:"normal"}];
+  if(path.startsWith("cwl_stat_wars?"))return [{clan_id:clanId,war_key:warKey,source_clash_tag:clanTag,war_type:"normal"}];
   throw stop;
  };
  const args={rest,settings:{},context:{clanId,clanTag},scan:{strategicGroup:{},strategicResults:new Map(),strategicObservedAt:now},deadline:now+120000};
@@ -92,7 +92,7 @@ function groupArchive(id,ct,season,seed,finished=5){
    rounds:Array.from({length:5},(_,i)=>({day:i+1,matches:[{available:true,warTag:warTag(seed+i),
    state:i<finished?"warEnded":"preparation",teamSize:15,clan:{tag:ct},opponent:{tag:opponents[i]}}]}))}};
 }
-function shadowFixture({revoke=false,foreignRow=false,foreignMembership=false,transfer=false,overlap=false}={}){
+function shadowFixture({revoke=false,foreignRow=false,foreignWar=false,foreignMembership=false,transfer=false,overlap=false}={}){
  const x=explicitEditorScope(),queries=[],asOf=Date.UTC(2027,0,5),player="#PYL",linkedTag="#PGR";
  const own=groupArchive(clanId,clanTag,"2026-12",10),dec=groupArchive(linked,linkedTag,"2026-12",30),
   nov=groupArchive(linked,linkedTag,"2026-11",50),jan=groupArchive(linked,linkedTag,"2027-01",70,1);
@@ -124,7 +124,7 @@ function shadowFixture({revoke=false,foreignRow=false,foreignMembership=false,tr
   const id=q.get("clan_id")?.slice(3);
   assert.ok([clanId,linked].includes(id),"history reads must be explicitly tenant-scoped");
   if(table==="cwl_group_archives")return archives[id];
-  if(table==="cwl_stat_wars")return allWars[id];
+  if(table==="cwl_stat_wars")return allWars[id].concat(foreignWar&&id===linked?[{...fresh,clan_id:foreignClan,source_clash_tag:"#PQL"}]:[]);
   if(table==="cwl_stat_attacks")return allWars[id].map(hits).concat(foreignRow&&id===linked?[{...hits(fresh),clan_id:foreignClan}]:[]);
   if(table==="cwl_stat_missed")return [];
   throw Error("unexpected table "+table);
@@ -143,7 +143,7 @@ test("shadow loader reads only confirmed memberships and merges exact primary se
 });
 test("shadow loader fails closed on revoked access, transfer, foreign rows and cross-clan duplicate player/war",async()=>{
  const {loadLinkedShadowHistory}=await shadowLoader();
- for(const [options,reason] of [[{revoke:true},"scope_changed"],[{transfer:true},"scope_changed"],[{foreignRow:true},"history_unavailable"],[{foreignMembership:true},"scope_unverified"],[{overlap:true},"history_conflict"]]){
+ for(const [options,reason] of [[{revoke:true},"scope_changed"],[{transfer:true},"scope_changed"],[{foreignRow:true},"history_unavailable"],[{foreignWar:true},"history_unavailable"],[{foreignMembership:true},"scope_unverified"],[{overlap:true},"history_conflict"]]){
   const {args,queries}=shadowFixture(options),r=await loadLinkedShadowHistory(args);
   assert.equal(r.ok,false,JSON.stringify(options));assert.equal(r.reason,reason);assert.equal(r.history,undefined);
   if(options.foreignMembership)assert.equal(queries.length,1);
