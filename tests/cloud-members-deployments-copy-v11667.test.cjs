@@ -53,10 +53,10 @@ test("copy-only Cloud release keeps the current public history and offline PWA i
  const version=JSON.parse(read("cloud-version.json"));
  const history=read("cloud-release-history.mjs");
  assert.equal(version.version,"v1.45.4");
- assert.match(html,/Neu in v1\.45\.3/);
- assert.match(history,/"version": "v1\.45\.3"/);
+ assert.match(html,/Neu in v1\.45\.4/);
+ assert.match(history,/"version": "v1\.45\.4"/);
  assert.match(history,/"title": "Vorläufige Spielerform bei belegten Fehlangriffen"/);
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
  assert.match(html,/const DATA_VERSION=9/);
- assert.match(read("CHANGELOG.md"),/\[1\.45\.3\]/);
+ assert.match(read("CHANGELOG.md"),/\[1\.45\.4\]/);
 });
