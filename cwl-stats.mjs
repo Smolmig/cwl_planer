@@ -1088,7 +1088,7 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
       const local={clanTag:ctx.clanTag,clanName:ctx.clanName||ctx.clanTag,...reconciled};
       const merged=ctx.clanTag?mergeMemberFormClans(local,linked.sources):reconciled;
       memberFormHistory={...merged,partial:!!(merged.partial||linked.partial)};
-      strategicSnapshot={clanId:id,version:epoch,at:Date.now(),sourceIds:[id,...linked.sources.map(s=>s.clanId)]};
+      strategicSnapshot={clanId:id,clanTag:ctx.clanTag,role:ctx.role,version:epoch,at:Date.now(),sourceIds:[id,...linked.sources.map(s=>s.clanId)]};
       sourceReconciliation=reconciled;
       scope=id;wars=reconciled.wars;attacks=reconciled.attacks;
       missedEvents=reconciled.missedEvents;collectorHealth=latestHealth;
@@ -1581,10 +1581,16 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
   syncPeriodChoices();
   bind();
   setStatsSection(section);
-  async function readStrategicHistory(members){
+  async function readStrategicHistory(members,{allowRecent=false}={}){
     const ctx=context();
     if(!ctx.active||!ctx.clanId||!ctx.clanTag||!["owner","editor"].includes(ctx.role))throw Error("strategic_access");
-    await load(true);
+    // Only the read-only preview may reuse a recently completed, same-scope
+    // history load. Publication still requests fresh evidence. Source access
+    // is revalidated below on both paths.
+    const recent=strategicSnapshot,age=Date.now()-(recent?.at??0);
+    if(!(allowRecent&&!loading&&memberFormHistory&&recent?.version===version&&scope===ctx.clanId&&
+      recent.clanId===ctx.clanId&&recent.clanTag===ctx.clanTag&&recent.role===ctx.role&&age>=0&&age<=30000))
+      await load(true);
     const captured=strategicSnapshot,history=memberFormHistory;
     const valid=()=>captured&&strategicSnapshot===captured&&version===captured.version&&scope===ctx.clanId&&
       context().active&&context().clanId===ctx.clanId&&context().role===ctx.role&&context().clanTag===ctx.clanTag;
