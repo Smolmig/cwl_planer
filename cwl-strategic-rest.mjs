@@ -11,7 +11,7 @@ function matching(p,a,b){
  const n=cells.reduce((s,c)=>s+c.n,0),w=cells.reduce((s,c)=>s+c.n*(c.kind==="cwl"?2:1),0);
  return n>=4&&w?{n,index:cells.reduce((s,c)=>s+c.smoothedStars*c.n*(c.kind==="cwl"?2:1),0)/w}:null;
 }
-export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false}){
+export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false,comparisonPlan=null}){
  const fail=reason=>({ok:false,reason,changes:[],warnings:[]});
  if(!Object.hasOwn(MODES,mode)||!registered?.verified||registered.season!==group?.season||tag(registered.clanTag)!==group.selectedClanTag||registered.observedAt!==group.observedAt||
  !Array.isArray(registered.tags)||!Array.isArray(members)||!Array.isArray(currentPlan)||currentPlan.length!==days||typeof planStandard!=="function"||![15,30].includes(slots)||![5,7].includes(days))return fail("scope");
@@ -151,6 +151,8 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   const countById=new Map(countCosts.map(row=>[row.id,row.costs]));
   const counts=plan=>new Map(members.map(m=>[m.id,plan.filter(d=>d.lineup.includes(m.id)).length]));
   const before=counts(base),after=counts(resultView.plan);
+  const previous=Array.isArray(comparisonPlan)&&comparisonPlan.length===days&&comparisonPlan.every((p,i)=>p?.day===i+1&&Array.isArray(p.lineup)&&p.lineup.length===slots&&new Set(p.lineup).size===slots&&p.lineup.every(id=>ids.has(id)))?comparisonPlan:null;
+  const previousCounts=previous?counts(previous):null;
   const rowFor=(id,d)=>{
    const m=ids.get(id),x=match.get(id+"|"+d),p=profiles.get(id);
    if(!m)return null;
@@ -159,6 +161,7 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
    const open=pending.get(id)||0;
    return {id,townHall:m.townHall,rule:!roster.find(a=>a.id===id)?.participating?"not_eligible":m.statuses?.[d-1]==="out"?"out":m.fixed?"fixed":m.statuses?.[d-1]==="must"?"must":exact(m)?"exact":"auto",
     targetDays:exact(m)?Number(m.targetDays):null,rotationWeight:m.rotationWeight??null,played,before:before.get(id),after:after.get(id),
+    previousPublished:previousCounts?.get(id)??null,
     medalStars,openAttacks:open,form:x?{source:x.formSource,referenceRh:x.ref,index:x.index,observed:x.observed,
      n:x.formSource==="matchup"?x.cell?.n??0:x.formSource==="prior_rh"?p?.n??0:null}:null,
     reliability:p?.reliability?{performed:p.reliability.performed,missed:p.reliability.missed,verifiedSlots:p.reliability.verifiedSlots}:null,
@@ -175,7 +178,8 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
    return {day:d.day,opponent:w?{known:true,tag:w.opponentTag,n:op?.attack?.n??0,average:op?.attack?.average??null,adjusted:op?.attack?.adjusted??null,
       pressure:Math.max(.85,Math.min(1.2,1+((op?.attack?.adjusted??2.5)-2.5)*.2))}: {known:false,n:0,average:null,adjusted:null,pressure:1},
     reference:actualKnown?"clash_preparation":"solver_input",added,removed,
-    selected:[...d.lineup],players:[...new Set([...d.lineup,...reference,...active.map(m=>m.id)])].map(id=>rowFor(id,d.day)).filter(Boolean)};
+    selected:[...d.lineup],previous:previous?{added:d.lineup.filter(id=>!previous[d.day-1].lineup.includes(id)),removed:previous[d.day-1].lineup.filter(id=>!d.lineup.includes(id))}:null,
+    players:[...new Set([...d.lineup,...reference,...(previous?.[d.day-1].lineup||[]),...active.map(m=>m.id)])].map(id=>rowFor(id,d.day)).filter(Boolean)};
   })};
  }
  return resultView;
