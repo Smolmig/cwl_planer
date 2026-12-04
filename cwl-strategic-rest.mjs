@@ -162,6 +162,10 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
    return {id,townHall:m.townHall,rule:!roster.find(a=>a.id===id)?.participating?"not_eligible":m.statuses?.[d-1]==="out"?"out":m.fixed?"fixed":m.statuses?.[d-1]==="must"?"must":exact(m)?"exact":"auto",
     targetDays:exact(m)?Number(m.targetDays):null,rotationWeight:m.rotationWeight??null,played,before:before.get(id),after:after.get(id),
     previousPublished:previousCounts?.get(id)??null,
+    currentCwlAttacks:(p?.diagnosticCwlAttacks||[]).flatMap(a=>{
+     const day=(group.wars||[]).find(w=>group.selectedClanTag+"|cwl:"+w.warTag===a.warKey)?.day;
+     return Number.isInteger(day)?[{day,stars:a.stars,destruction:a.destruction,attackerTh:a.attackerTh,defenderTh:a.defenderTh}]:[];
+    }),
     medalStars,openAttacks:open,form:x?{source:x.formSource,referenceRh:x.ref,index:x.index,observed:x.observed,
      n:x.formSource==="matchup"?x.cell?.n??0:x.formSource==="prior_rh"?p?.n??0:null}:null,
     reliability:p?.reliability?{performed:p.reliability.performed,missed:p.reliability.missed,verifiedSlots:p.reliability.verifiedSlots}:null,
