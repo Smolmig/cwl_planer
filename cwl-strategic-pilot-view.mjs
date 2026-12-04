@@ -248,7 +248,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   const nameById=new Map((c?.decisionPlayerNames||[]).map(m=>[m.id,m.name]));
   const name=id=>nameById.get(id)||"Unbekannter Spieler";
   const selector=el("select"),label=el("label","Kriegstag"),host=el("div");
-  selector.id="strategicDecisionDay";label.htmlFor=selector.id;selector.className="name-input";selector.style.cssText="width:100%;min-height:44px;margin:6px 0";
+  selector.id="strategicDecisionDay";label.htmlFor=selector.id;selector.className="name-input";selector.style.cssText=mode.style.cssText+";margin:6px 0";
   for(const d of trace.days){const o=el("option","Tag "+d.day+(d.opponent?.known?" · Gegner bekannt":" · vorläufig"));o.value=String(d.day);selector.append(o)}
   const first=trace.days.find(d=>d.previous?.added?.length||d.added?.length)||trace.days[0];selector.value=String(first.day);
   const number=x=>Number.isFinite(x)?x.toLocaleString("de-AT",{maximumFractionDigits:2}):"–";
@@ -358,6 +358,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  async function run(){
   sync();const c=getContext();if(!c?.ready||busy||root.hidden)return;
   const ticket=++sequence,expectedMode=mode.value;busy=true;clear("Vorschau wird berechnet …");button.disabled=true;mode.disabled=true;root.setAttribute("aria-busy","true");
+  // Already published evidence needs no fresh history or solver round-trip.
+  if(c.phase==="daily"&&c.automatic&&c.publishedDecision)renderDecisionDetails(results,{});
   try{
    const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:c.sharedParticipation?[]:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
    sync();
@@ -376,6 +378,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   }catch(error){if(ticket===sequence){
     const reason={strategic_context_changed:"Plan wurde während der Prüfung aktualisiert.",strategic_access:"Zugriff oder Clan-Verknüpfung konnte nicht bestätigt werden.",strategic_live_unavailable:"Aktuelle CWL-Daten konnten nicht bestätigt werden.",pilot_live_unavailable:"CWL-Format oder registrierter Kader konnte nicht bestätigt werden.",pilot_live_scope:"CWL-Datenstand abgelaufen oder unpassend.",pilot_plan_conflict:"Planungsregeln oder aktuelle Aufstellung verhindern eine sichere Empfehlung.",strategic_history_unavailable:"Spielerhistorie derzeit nicht vollständig verfügbar.",pilot_history_unavailable:"Spielerhistorie derzeit nicht verfügbar.",strategic_preview_worker_unavailable:"Berechnungsmodul konnte nicht gestartet werden. Bitte App neu laden und erneut versuchen.",strategic_preview_timeout:"Die Berechnung hat das Zeitlimit erreicht. Bitte erneut versuchen."}[error?.message]||"Berechnungsdetails derzeit nicht verfügbar.";
     clear(reason+" Dein Plan bleibt unverändert.");
+    const latest=getContext();
+    if(latest?.key===c.key&&latest.token===c.token&&latest.ready&&latest.phase==="daily"&&latest.automatic&&latest.publishedDecision)renderDecisionDetails(results,{});
    }}
   finally{if(ticket===sequence){busy=false;sync()}}
  }
