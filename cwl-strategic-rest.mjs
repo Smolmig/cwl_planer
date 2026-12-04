@@ -146,7 +146,7 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  // be a fresh standard plan after a rule change, not the last published plan.
  const resultView={ok:true,plan:chosen.dayPlans.map(p=>({day:p.day,lineup:[...p.lineup]})),changes,warnings,provisionalDays:provisional,heldDays:held,
   confirmedDays:[...known.keys()].filter(d=>!locks[d-1].locked),fallback:chosen===standard?"minimum_appearance":null,calibrated:false};
- if(explain){
+ if(explain)try{
   const dayById=new Map(dayCosts.map(row=>[row.id,row.costs]));
   const countById=new Map(countCosts.map(row=>[row.id,row.costs]));
   const counts=plan=>new Map(members.map(m=>[m.id,plan.filter(d=>d.lineup.includes(m.id)).length]));
@@ -185,6 +185,9 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
     selected:[...d.lineup],previous:previous?{added:d.lineup.filter(id=>!previous[d.day-1].lineup.includes(id)),removed:previous[d.day-1].lineup.filter(id=>!d.lineup.includes(id))}:null,
     players:[...new Set([...d.lineup,...reference,...(previous?.[d.day-1].lineup||[]),...active.map(m=>m.id)])].map(id=>rowFor(id,d.day)).filter(Boolean)};
   })};
+ }catch{
+  // Diagnostics must never turn an otherwise valid solver result into a failure.
+  // A missing trace is explicitly shown as unavailable by the presentation.
  }
  return resultView;
 }
