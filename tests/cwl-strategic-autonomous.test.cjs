@@ -104,6 +104,7 @@ test("published decision explains a new rule revision without using an obsolete 
  assert.deepEqual(next.next.plan,baseline.next.plan);
  const trace=next.next.decisionDetails;assert.equal(trace.baseRevision,x.saved.revision);assert.equal(trace.observedAt,next.next.observedAt);
  assert.equal(trace.previousObservedAt,prior.observedAt);
+ assert.deepEqual(trace.ruleChanges.changes,[{id:"p0",field:"fixed",before:true,after:false}]);
  for(const d of trace.days){
   const current=next.next.plan[d.day-1].lineup,old=prior.plan[d.day-1].lineup;
   assert.deepEqual(d.selected,current);
@@ -127,4 +128,14 @@ test("decision details distinguish low opponent coverage, unknown pairings and a
  assert.deepEqual(d.added,d.selected.filter(id=>!x.saved.profile_json.members.slice(0,15).map(m=>m.id).includes(id)));
  assert.ok(trace.days.slice(1).every(d=>d.opponent.known===false&&d.opponent.pressure===1));
  assert.ok(trace.days.every(d=>d.players.every(p=>p.medalStars===null)));
+});
+
+test("accepted live 1-star evidence appears in decision diagnostics without changing evidence score or solver",async()=>{
+ const {buildStrategicEvidence}=await import("../cwl-strategic-experiment.mjs"),x=fixture(),m=x.saved.profile_json.members[0],warKey=clanTag+"|cwl:"+tag(100);
+ const args={members:x.saved.profile_json.members,facts:[{warKey,playerTag:m.playerTag,kind:"cwl",attackOrder:1,attackerTh:19,defenderTh:19,stars:1,destruction:72,eventAt:now-60000,observedAt:now}],asOf:now};
+ const regular=buildStrategicEvidence(args),explained=buildStrategicEvidence({...args,diagnosticWarKeys:[warKey]});
+ assert.deepEqual(explained.profiles[0].diagnosticCwlAttacks,[{warKey,stars:1,destruction:72,attackerTh:19,defenderTh:19}]);
+ assert.deepEqual({...explained,profiles:explained.profiles.map(({diagnosticCwlAttacks,...p})=>p)},regular);
+ const bad=buildStrategicEvidence({...args,facts:[args.facts[0],{...args.facts[0],stars:2}],diagnosticWarKeys:[warKey]});
+ assert.deepEqual(bad.profiles[0].diagnosticCwlAttacks,[]);
 });
