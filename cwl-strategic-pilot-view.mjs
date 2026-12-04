@@ -261,6 +261,13 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    if(o.known)host.append(el("p",n+" vergleichbare Angriffe · Ø "+number(o.average)+"★"+(n<12?" · geringe Datenbasis, keine sichere Stärkeeinschätzung.":" · Momentaufnahme, keine Siegprognose.")));
    else host.append(el("p","Kein bestätigter Gegner für diesen Tag. Die Planung ist vorläufig."));
    host.append(el("small","Gegnerfaktor: "+number(o.pressure)+" · Der Faktor gewichtet die Angriffsform, nicht eine verlässliche Vorhersage des Kriegsergebnisses."));
+   const changes=(trace.ruleChanges?.changes||[]).filter(x=>x.field!=="dayRule"||x.day===d.day);
+   if(changes.length||trace.ruleChanges?.mode){
+    host.append(el("h4","Geänderte Vorgaben seit der vorherigen Veröffentlichung"));
+    const value=v=>v===null?"Automatisch":typeof v==="boolean"?(v?"Ja":"Nein"):({auto:"AUTO",must:"MUSS",out:"RAUS",preferred:"Bevorzugt",balanced:"Ausgewogen",less:"Seltener",performance:"Leistung",development:"Förderung"})[v]||String(v);
+    if(trace.ruleChanges.mode)line(host,"Planungsmodus",value(trace.ruleChanges.mode.before)+" → "+value(trace.ruleChanges.mode.after));
+    for(const x of changes)line(host,name(x.id)+" · "+({fixed:"Fix",participating:"Dabei",targetDays:"Einsatzziel",rotationWeight:"Rotation",dayRule:"Tagesregel"})[x.field],value(x.before)+" → "+value(x.after));
+   }
    if(d.previous&&(d.previous.added.length||d.previous.removed.length)){
     host.append(el("h4","Seit der vorherigen veröffentlichten Aufstellung"));
     dailyChange(host,{day:d.day,added:d.previous.added.map(name),removed:d.previous.removed.map(name)});
@@ -285,7 +292,9 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
     if(p.reliability?.verifiedSlots>0)line(card,"Verpasste belegte Angriffe",p.reliability.missed+" / "+p.reliability.verifiedSlots);
     line(card,"Sterne bisher",p.medalStars===null?"Nicht vollständig belegt":p.medalStars+" / 8★");
     if(p.openAttacks)line(card,"Offene Angriffe",String(p.openAttacks));
-    line(card,"Tageskosten (kleiner ist günstiger)",number(p.dayCost));
+    for(const a of p.currentCwlAttacks||[])line(card,"CWL Tag "+a.day+" · RH"+a.attackerTh+" gegen RH"+a.defenderTh,a.stars+"★"+(Number.isFinite(a.destruction)?" · "+a.destruction+" %":""));
+    if(p.rule==="fixed"||p.rule==="must"||p.rule==="out"||p.rule==="not_eligible")card.append(el("small","Harte Vorgabe – keine freie Tagesauswahl."));
+    else line(card,"Tageskosten (kleiner ist günstiger)",number(p.dayCost));
     compare.append(card);
    }
    host.append(compare,el("small","Die Einsätze werden gemeinsam über alle Kriegstage optimiert. Die Tageskosten sind nur ein Teil der Entscheidung; ein einzelner Angriff oder ein direkter Tausch ist damit nicht automatisch als alleinige Ursache bewiesen."));
