@@ -82,15 +82,28 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
   for(const a of s.attacks)history.facts.push({warKey:clanTag+"|"+w.war_key,playerTag:a.attacker_tag,attackOrder:a.attack_order,
     kind:"cwl",attackerTh:a.attacker_th,defenderTh:a.defender_th,stars:a.stars,destruction:a.destruction,eventAt:at,observedAt:asOf});
  }
+ const prior=saved.previous_published_snapshot;
+ const compare=prior?.clanId===clanId&&prior?.clanTag===clanTag&&prior?.season===season&&Number.isFinite(prior?.observedAt)&&prior.observedAt<=asOf?prior.plan:null;
  let rest;
  try{
   const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope});
-  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays});
+  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays,explain:!shadowHistory,comparisonPlan:compare});
  }catch{return fail("solver_unavailable")}
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
  const s={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
   registeredTags:[...registered.tags].sort(),ruleKey:core.strategicRuleKey(p),plan:rest.plan,
   observedAt:asOf,observedRounds};
+ // Bound the optional diagnostic payload. Only players affected by the
+ // previous-publication or current Clash-roster comparison are retained.
+ // No independent prediction, raw history or names are persisted.
+ if(!shadowHistory&&rest.decisionDetails){
+  const detail=rest.decisionDetails;
+  const compact={...detail,observedAt:asOf,baseRevision:saved.revision,previousObservedAt:compare?prior.observedAt:null,days:detail.days.map(d=>{
+   const affected=new Set([...d.added,...d.removed,...(d.previous?.added||[]),...(d.previous?.removed||[])]);
+   return {...d,players:d.players.filter(p=>affected.has(p.id))};
+  })};
+  if(new TextEncoder().encode(JSON.stringify({...s,decisionDetails:compact})).length<110000)s.decisionDetails=compact;
+ }
  if(core.resolvePublishedStrategicPlan({profile:{...p,strategicPlan:s},clanId,locks,standard,live}).status!=="published")return fail("publication_invalid");
  // The comparison result deliberately cannot be passed to the existing
  // single-clan publication RPC. It never contains a publishable snapshot.
