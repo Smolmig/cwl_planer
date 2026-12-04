@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.49.0] - 2026-12-04
+
+- Berechnungsdetails pro Kriegstag: geänderte Vorgaben, Wechsel zur vorherigen Veröffentlichung und zur Clash-Aufstellung, belegte Form und Einsätze, Gegnerdaten und deren Unsicherheit.
+- Gespeicherte Gründe sofort sichtbar, auch wenn eine aktuelle Vorschau scheitert. Ältere Aufstellungen ohne Diagnose werden nicht rückwirkend erklärt.
+- Diagnose bleibt unabhängig von der gültigen Aufstellung; keine Änderungen an Solver-Gewichtung, Mitgliedervorgaben oder Datenbankschema.
+
 ## [1.48.0] - 2026-12-03
 
 - Benachrichtigungszentrale in der Kopfzeile mit relevanten Clanänderungen, Handlungsbedarf und gerätebezogenem Lesestatus. Technische Abgleiche erzeugen keine Meldung.
