@@ -18,6 +18,27 @@ export function automaticScope({enabled,clanId,clanTag,clan,ownerMembership,save
   season===new Date(now).toISOString().slice(0,7)&&p?.cwlLive?.season===season&&p.cwlLive.clanTag===clanTag&&
   p.config?.strategicAuto===true&&modes.includes(p.config?.strategicMode)&&p.cwlLiveIgnoredSeason!==season&&!p.cocManualEmergency?.pending;
 }
+// Only report recognized changes between two scoped rule fingerprints.
+// These are changes in inputs, not a claim that one was the sole cause.
+function explainRuleChanges(previous,current){
+ try{
+  const a=JSON.parse(previous),b=JSON.parse(current);
+  if(!Array.isArray(a)||!Array.isArray(b)||a.length!==4||b.length!==4||a[0]!==b[0]||a[1]!==b[1]||
+   ![a[2],b[2]].every(m=>modes.includes(m))||![a[3],b[3]].every(rows=>Array.isArray(rows)&&rows.length<=50&&rows.every(r=>Array.isArray(r)&&r.length===12&&typeof r[0]==="string"&&validTag(r[1]))&&new Set(rows.map(r=>r[0])).size===rows.length))return null;
+  const old=new Map(a[3].map(r=>[r[0],r])),changes=[];
+  for(const row of b[3]){
+   const prior=old.get(row[0]);if(!prior||prior[1]!==row[1])continue;
+   for(const [field,i,valid] of [["participating",3,v=>typeof v==="boolean"],["fixed",4,v=>typeof v==="boolean"],["targetDays",7,v=>v===null||Number.isInteger(v)&&v>=1&&v<=7],["rotationWeight",8,v=>[null,"preferred","balanced","less"].includes(v)]]){
+    if(valid(prior[i])&&valid(row[i])&&prior[i]!==row[i])changes.push({id:row[0],field,before:prior[i],after:row[i]});
+   }
+   for(let d=0;d<b[1];d++){
+    const before=prior[11]?.[d]??"auto",after=row[11]?.[d]??"auto";
+    if(["auto","must","out"].includes(before)&&["auto","must","out"].includes(after)&&before!==after)changes.push({id:row[0],field:"dayRule",day:d+1,before,after});
+   }
+  }
+  return {mode:a[2]===b[2]?null:{before:a[2],after:b[2]},changes};
+ }catch{return null}
+}
 export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
  const p=saved?.profile_json,season=p?.cwlLive?.season,mode=p?.config?.strategicMode;
  if(!validId(clanId)||!validTag(clanTag)||!Number.isSafeInteger(saved?.revision)||!p||
@@ -98,7 +119,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  // No independent prediction, raw history or names are persisted.
  if(!shadowHistory&&rest.decisionDetails){
   const detail=rest.decisionDetails;
-  const compact={...detail,observedAt:asOf,baseRevision:saved.revision,previousObservedAt:compare?prior.observedAt:null,days:detail.days.map(d=>{
+  const compact={...detail,observedAt:asOf,baseRevision:saved.revision,previousObservedAt:compare?prior.observedAt:null,ruleChanges:compare?explainRuleChanges(prior.ruleKey,s.ruleKey):null,days:detail.days.map(d=>{
    const affected=new Set([...d.added,...d.removed,...(d.previous?.added||[]),...(d.previous?.removed||[])]);
    return {...d,players:d.players.filter(p=>affected.has(p.id))};
   })};
