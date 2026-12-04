@@ -52,8 +52,9 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261127165456_cwl_strategic_appwide_queue.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
-          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/strategic-started-war-publication.sql
-          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/strategic-started-war-publication.sql
+          cmp supabase/experimental/strategic-started-war-publication.sql supabase/migrations/20261204080507_strategic_started_war_publication.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261204080507_strategic_started_war_publication.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261204080507_strategic_started_war_publication.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-started-war-publication-fixture.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-assignment-fixture.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-manual-recompute-fixture.sql
