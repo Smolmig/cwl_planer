@@ -5,6 +5,9 @@ on:
       - 'supabase/experimental/strategic-calculation-timestamps.sql'
       - 'supabase/migrations/20261203190505_cwl_strategic_calculation_timestamps.sql'
       - 'tests/sql/strategic-calculation-timestamps-fixture.sql'
+      - 'supabase/experimental/strategic-started-war-publication.sql'
+      - 'supabase/migrations/*_strategic_started_war_publication.sql'
+      - 'tests/sql/strategic-started-war-publication-fixture.sql'
       - '.github/workflows/strategic-calculation-timestamps-sql.yml'
       - 'supabase/functions/coc-stats-collector/**'
   workflow_dispatch:
@@ -49,6 +52,9 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261127165456_cwl_strategic_appwide_queue.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261203165212_cwl_strategic_manual_recompute.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/strategic-started-war-publication.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/strategic-started-war-publication.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-started-war-publication-fixture.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-assignment-fixture.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-manual-recompute-fixture.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-calculation-timestamps-fixture.sql
