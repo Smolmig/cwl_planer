@@ -11,7 +11,7 @@ function matching(p,a,b){
  const n=cells.reduce((s,c)=>s+c.n,0),w=cells.reduce((s,c)=>s+c.n*(c.kind==="cwl"?2:1),0);
  return n>=4&&w?{n,index:cells.reduce((s,c)=>s+c.smoothedStars*c.n*(c.kind==="cwl"?2:1),0)/w}:null;
 }
-export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[]}){
+export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false,comparisonPlan=null}){
  const fail=reason=>({ok:false,reason,changes:[],warnings:[]});
  if(!Object.hasOwn(MODES,mode)||!registered?.verified||registered.season!==group?.season||tag(registered.clanTag)!==group.selectedClanTag||registered.observedAt!==group.observedAt||
  !Array.isArray(registered.tags)||!Array.isArray(members)||!Array.isArray(currentPlan)||currentPlan.length!==days||typeof planStandard!=="function"||![15,30].includes(slots)||![5,7].includes(days))return fail("scope");
@@ -89,7 +89,8 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   // when current matchup evidence is unavailable or the day is unknown.
   const observed=(w?cell?.index??general:general??cell?.index)??null,key=d+"|"+m.townHall+"|"+ref;
   if(observed!==null){if(!peerIndices.has(key))peerIndices.set(key,[]);peerIndices.get(key).push(observed)}
-  match.set(m.id+"|"+d,{cell,ref,observed,key,pressure});
+  match.set(m.id+"|"+d,{cell,ref,observed,key,pressure,
+   ...(explain?{formSource:observed===null?"fallback":w?(cell?"matchup":"prior_rh"):(general!==null?"prior_rh":"matchup"),opponentN:op?.attack?.n??0,opponentAverage:op?.attack?.average??null,opponentAdjusted:op?.attack?.adjusted??null}: {})});
  }
  // Missing evidence receives the same-RH peer median when available.
  // General prior-RH form is for lineup costs, not target-specific claims.
@@ -97,6 +98,7 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   const x=match.get(m.id+"|"+d),peers=(peerIndices.get(x.key)||[]).slice().sort((a,b)=>a-b);
   const median=peers.length?(peers[Math.floor((peers.length-1)/2)]+peers[Math.floor(peers.length/2)])/2:2.5;
   x.index=(x.observed??median)-Math.max(0,x.ref-m.townHall)*.35;
+  if(explain&&x.observed===null)x.formSource=peers.length?"peer_median":"neutral";
  }
  const stable=new Set(stableDays.filter(d=>Number.isInteger(d)&&d>=1&&d<=days));
  const dayCosts=active.map(m=>({id:m.id,costs:Array.from({length:days},(_,i)=>{
@@ -138,6 +140,54 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
   const added=p.lineup.filter(id=>!base[i].lineup.includes(id)),removed=base[i].lineup.filter(id=>!p.lineup.includes(id));
   return added.length||removed.length?[{day:p.day,added,removed}]:[];
  });
- return {ok:true,plan:chosen.dayPlans.map(p=>({day:p.day,lineup:[...p.lineup]})),changes,warnings,provisionalDays:provisional,heldDays:held,
+ // Diagnostic evidence only. Never feed these fields back into the optimizer.
+ // Keep per-day changes as sets, not invented one-to-one player pairings.
+ // A published comparison with the old plan is a separate concern: base can
+ // be a fresh standard plan after a rule change, not the last published plan.
+ const resultView={ok:true,plan:chosen.dayPlans.map(p=>({day:p.day,lineup:[...p.lineup]})),changes,warnings,provisionalDays:provisional,heldDays:held,
   confirmedDays:[...known.keys()].filter(d=>!locks[d-1].locked),fallback:chosen===standard?"minimum_appearance":null,calibrated:false};
+ if(explain)try{
+  const dayById=new Map(dayCosts.map(row=>[row.id,row.costs]));
+  const countById=new Map(countCosts.map(row=>[row.id,row.costs]));
+  const counts=plan=>new Map(members.map(m=>[m.id,plan.filter(d=>d.lineup.includes(m.id)).length]));
+  const before=counts(base),after=counts(resultView.plan);
+  const previous=Array.isArray(comparisonPlan)&&comparisonPlan.length===days&&comparisonPlan.every((p,i)=>p?.day===i+1&&Array.isArray(p.lineup)&&p.lineup.length===slots&&new Set(p.lineup).size===slots&&p.lineup.every(id=>ids.has(id)))?comparisonPlan:null;
+  const previousCounts=previous?counts(previous):null;
+  const rowFor=(id,d)=>{
+   const m=ids.get(id),x=match.get(id+"|"+d),p=profiles.get(id);
+   if(!m)return null;
+   const played=[...actualDays].filter(day=>base[day-1].lineup.includes(id)).length;
+   const medalStars=complete?(stars.get(tag(m.playerTag))||0):null;
+   const open=pending.get(id)||0;
+   return {id,townHall:m.townHall,rule:!roster.find(a=>a.id===id)?.participating?"not_eligible":m.statuses?.[d-1]==="out"?"out":m.fixed?"fixed":m.statuses?.[d-1]==="must"?"must":exact(m)?"exact":"auto",
+    targetDays:exact(m)?Number(m.targetDays):null,rotationWeight:m.rotationWeight??null,played,before:before.get(id),after:after.get(id),
+    previousPublished:previousCounts?.get(id)??null,
+    currentCwlAttacks:(p?.diagnosticCwlAttacks||[]).flatMap(a=>{
+     const day=(group.wars||[]).find(w=>group.selectedClanTag+"|cwl:"+w.warTag===a.warKey)?.day;
+     return Number.isInteger(day)?[{day,stars:a.stars,destruction:a.destruction,attackerTh:a.attackerTh,defenderTh:a.defenderTh}]:[];
+    }),
+    medalStars,openAttacks:open,form:x?{source:x.formSource,referenceRh:x.ref,index:x.index,observed:x.observed,
+     n:x.formSource==="matchup"?x.cell?.n??0:x.formSource==="prior_rh"?p?.n??0:null}:null,
+    reliability:p?.reliability?{performed:p.reliability.performed,missed:p.reliability.missed,verifiedSlots:p.reliability.verifiedSlots}:null,
+    dayCost:dayById.get(id)?.[d-1]??null,countCost:after.get(id)>0?countById.get(id)?.[after.get(id)-1]??null:null};
+  };
+  resultView.decisionDetails={version:1,mode,fallback:resultView.fallback,baseline:"solver_input",days:resultView.plan.filter(d=>!locks[d.day-1].locked).map(d=>{
+   const w=known.get(d.day),op=strength.get(w?.opponentTag),original=base[d.day-1].lineup;
+   const actual=w&&Array.isArray(w.ownRoster)?w.ownRoster.map(m=>byTag.get(tag(m.tag))):null;
+   const actualKnown=actual&&actual.length===slots&&actual.every(Boolean)&&new Set(actual).size===slots;
+   const reference=actualKnown?actual:original;
+   const added=d.lineup.filter(id=>!reference.includes(id)),removed=reference.filter(id=>!d.lineup.includes(id));
+   // All eligible candidates for a future day can be compared on demand,
+   // including a swap that was already present when the preview was opened.
+   return {day:d.day,opponent:w?{known:true,tag:w.opponentTag,n:op?.attack?.n??0,average:op?.attack?.average??null,adjusted:op?.attack?.adjusted??null,
+      pressure:Math.max(.85,Math.min(1.2,1+((op?.attack?.adjusted??2.5)-2.5)*.2))}: {known:false,n:0,average:null,adjusted:null,pressure:1},
+    reference:actualKnown?"clash_preparation":"solver_input",added,removed,
+    selected:[...d.lineup],previous:previous?{added:d.lineup.filter(id=>!previous[d.day-1].lineup.includes(id)),removed:previous[d.day-1].lineup.filter(id=>!d.lineup.includes(id))}:null,
+    players:[...new Set([...d.lineup,...reference,...(previous?.[d.day-1].lineup||[]),...active.map(m=>m.id)])].map(id=>rowFor(id,d.day)).filter(Boolean)};
+  })};
+ }catch{
+  // Diagnostics must never turn an otherwise valid solver result into a failure.
+  // A missing trace is explicitly shown as unavailable by the presentation.
+ }
+ return resultView;
 }

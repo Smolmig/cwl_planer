@@ -86,3 +86,56 @@ test("read-only linked comparison feeds verified additional evidence to the same
  assert.equal(await publishAutomatic({rest:async()=>{called=true;return true},settings:{},context:x,result:{...result,changed:true,validUntil:Date.now()+60000},deadline:Date.now()+60000}),false);
  assert.equal(called,false);
 });
+
+test("published decision explains a new rule revision without using an obsolete lineup as solver input",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod,x=fixture(),first=buildAutomaticStrategicCandidate(x);
+ assert.ok(first.ok,first.reason);
+ x.saved.previous_published_snapshot=first.next;
+ // A deliberately different old published lineup is useful for explaining,
+ // but cannot become the optimizer baseline after changing member rules.
+ const prior=structuredClone(first.next);
+ const d=prior.plan[1],out=d.lineup.find(id=>id!=="p0"),incoming=x.saved.profile_json.members.find(m=>!d.lineup.includes(m.id)).id;
+ d.lineup[d.lineup.indexOf(out)]=incoming;
+ x.saved.previous_published_snapshot=prior;
+ x.saved.profile_json.members[0].fixed=false;x.saved.revision++;
+ const baseline=buildAutomaticStrategicCandidate({...x,saved:{...x.saved,previous_published_snapshot:null}});
+ const next=buildAutomaticStrategicCandidate(x);
+ assert.ok(baseline.ok,baseline.reason);assert.ok(next.ok,next.reason);
+ assert.deepEqual(next.next.plan,baseline.next.plan);
+ const trace=next.next.decisionDetails;assert.equal(trace.baseRevision,x.saved.revision);assert.equal(trace.observedAt,next.next.observedAt);
+ assert.equal(trace.previousObservedAt,prior.observedAt);
+ assert.deepEqual(trace.ruleChanges.changes,[{id:"p0",field:"fixed",before:true,after:false}]);
+ for(const d of trace.days){
+  const current=next.next.plan[d.day-1].lineup,old=prior.plan[d.day-1].lineup;
+  assert.deepEqual(d.selected,current);
+  assert.deepEqual(d.previous.added,current.filter(id=>!old.includes(id)));
+  assert.deepEqual(d.previous.removed,old.filter(id=>!current.includes(id)));
+  for(const p of d.players)assert.equal(p.previousPublished,prior.plan.filter(day=>day.lineup.includes(p.id)).length);
+ }
+ assert.ok(JSON.stringify(next.next).length<110000);
+ const foreign=buildAutomaticStrategicCandidate({...x,saved:{...x.saved,previous_published_snapshot:{...prior,clanId:ownerId}}});
+ assert.ok(foreign.ok);assert.equal(foreign.next.decisionDetails.previousObservedAt,null);
+ assert.ok(foreign.next.decisionDetails.days.every(d=>d.previous===null));
+});
+test("decision details distinguish low opponent coverage, unknown pairings and actual preparation",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod,x=fixture(),g=x.projection.group;
+ g.clanStrength=[{clanTag:g.upcoming[0].opponentTag,attack:{n:2,average:1,adjusted:2.2}}];
+ const r=buildAutomaticStrategicCandidate(x);assert.ok(r.ok,r.reason);
+ const trace=r.next.decisionDetails,d=trace.days[0];
+ assert.equal(d.opponent.n,2);assert.equal(d.opponent.average,1);
+ assert.ok(Math.abs(d.opponent.pressure-.94)<1e-10);
+ assert.equal(d.reference,"clash_preparation");
+ assert.deepEqual(d.added,d.selected.filter(id=>!x.saved.profile_json.members.slice(0,15).map(m=>m.id).includes(id)));
+ assert.ok(trace.days.slice(1).every(d=>d.opponent.known===false&&d.opponent.pressure===1));
+ assert.ok(trace.days.every(d=>d.players.every(p=>p.medalStars===null)));
+});
+
+test("accepted live 1-star evidence appears in decision diagnostics without changing evidence score or solver",async()=>{
+ const {buildStrategicEvidence}=await import("../cwl-strategic-experiment.mjs"),x=fixture(),m=x.saved.profile_json.members[0],warKey=clanTag+"|cwl:"+tag(100);
+ const args={members:x.saved.profile_json.members,facts:[{warKey,playerTag:m.playerTag,kind:"cwl",attackOrder:1,attackerTh:19,defenderTh:19,stars:1,destruction:72,eventAt:now-60000,observedAt:now}],asOf:now};
+ const regular=buildStrategicEvidence(args),explained=buildStrategicEvidence({...args,diagnosticWarKeys:[warKey]});
+ assert.deepEqual(explained.profiles[0].diagnosticCwlAttacks,[{warKey,stars:1,destruction:72,attackerTh:19,defenderTh:19}]);
+ assert.deepEqual({...explained,profiles:explained.profiles.map(({diagnosticCwlAttacks,...p})=>p)},regular);
+ const bad=buildStrategicEvidence({...args,facts:[args.facts[0],{...args.facts[0],stars:2}],diagnosticWarKeys:[warKey]});
+ assert.deepEqual(bad.profiles[0].diagnosticCwlAttacks,[]);
+});

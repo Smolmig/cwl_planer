@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.49.0",
+  "releaseType": "minor",
+  "date": "2026-12-04",
+  "title": "CWL: Aufstellungsentscheidungen nachvollziehen",
+  "description": "CWL: Berechnungsdetails zeigen die Gründe für Aufstellungsänderungen, betroffene Spieler und die Datenbasis des Gegners. Die Planung selbst bleibt unverändert."
+},
+  {
   "version": "v1.48.0",
   "releaseType": "minor",
   "date": "2026-12-03",
