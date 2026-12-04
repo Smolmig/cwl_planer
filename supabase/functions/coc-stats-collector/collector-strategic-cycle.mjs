@@ -117,14 +117,14 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  // Bound the optional diagnostic payload. Only players affected by the
  // previous-publication or current Clash-roster comparison are retained.
  // No independent prediction, raw history or names are persisted.
- if(!shadowHistory&&rest.decisionDetails){
+ if(!shadowHistory&&rest.decisionDetails)try{
   const detail=rest.decisionDetails;
   const compact={...detail,observedAt:asOf,baseRevision:saved.revision,previousObservedAt:compare?prior.observedAt:null,ruleChanges:compare?explainRuleChanges(prior.ruleKey,s.ruleKey):null,days:detail.days.map(d=>{
    const affected=new Set([...d.added,...d.removed,...(d.previous?.added||[]),...(d.previous?.removed||[])]);
    return {...d,players:d.players.filter(p=>affected.has(p.id))};
   })};
   if(new TextEncoder().encode(JSON.stringify({...s,decisionDetails:compact})).length<110000)s.decisionDetails=compact;
- }
+ }catch{/* Optional diagnostics never block the validated assignment. */}
  if(core.resolvePublishedStrategicPlan({profile:{...p,strategicPlan:s},clanId,locks,standard,live}).status!=="published")return fail("publication_invalid");
  // The comparison result deliberately cannot be passed to the existing
  // single-clan publication RPC. It never contains a publishable snapshot.
