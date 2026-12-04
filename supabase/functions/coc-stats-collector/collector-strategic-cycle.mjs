@@ -107,7 +107,7 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  const compare=prior?.clanId===clanId&&prior?.clanTag===clanTag&&prior?.season===season&&Number.isFinite(prior?.observedAt)&&prior.observedAt<=asOf?prior.plan:null;
  let rest;
  try{
-  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope});
+  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope,diagnosticWarKeys:shadowHistory?null:observedRounds.filter(r=>r.state==="inWar"||r.state==="warEnded").map(r=>clanTag+"|cwl:"+r.warTag)});
   rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays,explain:!shadowHistory,comparisonPlan:compare});
  }catch{return fail("solver_unavailable")}
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
