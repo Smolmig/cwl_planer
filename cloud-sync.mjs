@@ -475,7 +475,7 @@ async function refreshAutomaticAssignment(force=false,fast=false){
    const changed=planKey(data)!==planKey(autoAssignment);
    autoAssignment=data;
    // Telemetry-only changes must not close dialogs, reset scroll or rerun the solver.
-   if(changed)storage.rerender();
+   if(changed||(data&&!document.getElementById("strategicPublishedStatus")?.matches('[data-plan-status="published"]')))storage.rerender();
   }
  }catch{
   if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now(),pendingSince};
@@ -489,8 +489,10 @@ async function refreshAutomaticAssignment(force=false,fast=false){
 function pollPendingAutomaticAssignment(){
  if(document.hidden)return;
  const activity=automaticAssignmentActivity();
- if(activity.state!=="initial"&&activity.state!=="waiting")return;
- if(activity.state==="waiting"&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)return;
+ if(activity.state!=="initial"&&activity.state!=="waiting"&&activity.state!=="error")return;
+ // Slow down after the estimate expires; never stop reading a pending result.
+ if((activity.state==="waiting"||activity.state==="error")&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)
+  return refreshAutomaticAssignment(false,false).catch(()=>{});
  return refreshAutomaticAssignment(false,true).catch(()=>{});
 }
 const betaScope=()=>!strategicSuspended&&cloud.active&&user?.id&&clanId&&["owner","editor"].includes(role)&&clans.find(c=>c.id===clanId)?.clash_tag?
@@ -522,7 +524,7 @@ function sharedStrategicMode(profile){
  return STRATEGIC_MODES.includes(profile?.config?.strategicMode)?profile.config.strategicMode:"balanced";
 }
 async function setSharedStrategicMode(value,expected,enable=true){
- const valid=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready&&c.canSetMode};
+ const valid=()=>{const c=strategicContext(true);return c?.key===expected.key&&c.settingsToken===expected.settingsToken&&c.settingsReady&&c.canSetMode};
  if(!STRATEGIC_MODES.includes(value)||!valid()||saving||hydrating||blocked||!navigator.onLine)throw Error("strategic_mode_unavailable");
  if(!await refreshBetaGrant(true)||!valid()||saving||hydrating||blocked)throw Error("strategic_mode_unavailable");
  if(storage.getProfile().config.strategicMode===value&&storage.getProfile().config.strategicAuto===enable)return;
@@ -569,9 +571,16 @@ function strategicContext(display=false){
  const {phase,season,previousSeason,observedAt}=observation;
  const stale=!grantReady||observation.stale===true;
  const plan=storage.getPlannedLineups(),ready=phase==="roster"||storage.getPlanningState()?.ok===true;
+ // Shared configuration is not an approval of a computed lineup. The
+ // derived result may change while the fresh access check is in flight.
+ const settingsToken=JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.config,changedSerial]);
+ const settingsReady=grantReady&&!blocked&&!hydrating&&!saving&&navigator.onLine&&!manualRosterPending()&&
+  (!changedSerial||role==="editor"&&planIsLocked())&&
+  (phase==="daily"?!!planReview?.cycle_id&&planReview.season===season&&profile.cwlLive?.season===season&&!profile.cocManualEmergency?.pending:!stale);
  return {key:JSON.stringify([accountEpoch,user.id,clanId,tag,role,phase,season,previousSeason||null]),
    token:JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.strategicPlan,profile.config,profile.members,profile.archivedMembers,profile.locks,plan.map(p=>[p.day,p.lineup]),lifecycle.snapshot?.rounds?.map(w=>[w.warTag,w.state,w.available]),ready]),
    phase,season,previousSeason:previousSeason||null,observedAt,clanId,clanTag:tag,role:role==="owner"?"owner":"vice",slots:profile.config.slots,days:profile.config.days,stale,
+   settingsToken,settingsReady,
    sharedMode:strategicPilotEnabled?null:sharedStrategicMode(profile),canSetMode:!strategicPilotEnabled&&!(role==="editor"&&planIsLocked()&&phase==="roster"),modeDraft:role==="editor"&&planIsLocked()&&!!changedSerial,
    automatic:profile.config.strategicAuto===true,
    canPublish:!strategicPilotEnabled&&profile.config.strategicAuto!==true&&phase==="daily"&&!!planReview&&planReview.season===season&&!saving&&revision!=null&&(!changedSerial||role==="editor"&&planIsLocked()),
