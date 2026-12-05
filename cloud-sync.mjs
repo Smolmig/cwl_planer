@@ -475,7 +475,7 @@ async function refreshAutomaticAssignment(force=false,fast=false){
    const changed=planKey(data)!==planKey(autoAssignment);
    autoAssignment=data;
    // Telemetry-only changes must not close dialogs, reset scroll or rerun the solver.
-   if(changed||(data&&!document.getElementById("strategicPublishedStatus")?.matches('[data-plan-status="published"]')))storage.rerender();
+   if(changed||(data&&document.getElementById?.("strategicPublishedStatus")?.dataset.planStatus==="pending"))storage.rerender();
   }
  }catch{
   if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now(),pendingSince};
@@ -485,13 +485,14 @@ async function refreshAutomaticAssignment(force=false,fast=false){
 }
 // The regular membership/profile/review poll remains the authority. Only
 // a missing result for a recently saved scope gets a short foreground read
-// burst; no extra solver invocation and no fast retries on network errors.
+// burst; after 90 seconds continue at the normal read cadence. No extra
+// solver invocation and no fast retries on network errors.
 function pollPendingAutomaticAssignment(){
  if(document.hidden)return;
  const activity=automaticAssignmentActivity();
  if(activity.state!=="initial"&&activity.state!=="waiting"&&activity.state!=="error")return;
  // Slow down after the estimate expires; never stop reading a pending result.
- if((activity.state==="waiting"||activity.state==="error")&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)
+ if(activity.state==="error"||activity.state==="waiting"&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)
   return refreshAutomaticAssignment(false,false).catch(()=>{});
  return refreshAutomaticAssignment(false,true).catch(()=>{});
 }
@@ -775,7 +776,14 @@ const cloud={
  getActiveClanId:()=>clanId,
  getAutomaticStrategicPlan:automaticAssignment,
  getAutomaticAssignmentActivity:automaticAssignmentActivity,
- refreshAutomaticAssignment:()=>refreshAutomaticAssignment(true),
+ refreshAutomaticAssignment:async()=>{
+  // Check for a newer saved revision first, then its actual published plan.
+  // The ordinary conflict/role guards remain in charge of profile hydration.
+  const id=clanId,epoch=accountEpoch;
+  if(!id||!cloud.active||changedSerial||saving||hydrating||blocked||editingDialog()||!navigator.onLine)return;
+  await checkRemoteChanges("manual-plan-check");
+  if(id===clanId&&epoch===accountEpoch)await refreshAutomaticAssignment(true);
+ },
  // Presentation only; never saved in a shared plan or change history.
  getMemberSortPreference(){
   if(!user?.id||!clanId)return null;
@@ -1828,7 +1836,7 @@ async function checkRemoteChanges(reason="poll"){
   if(err)throw err;
   if(id!==clanId||epoch!==accountEpoch)return;
   const remoteRev=Number(data?.revision||0),localRev=Number(revision||0);
-  if(remoteRev<=localRev){void refreshAutomaticAssignment().catch(()=>{});return}
+  if(remoteRev<=localRev){if(reason!=="manual-plan-check")void refreshAutomaticAssignment().catch(()=>{});return}
   // An in-flight CAS save will decide whether the revision actually collided.
   // Do not turn our own successful save into a conflict while awaiting its reply.
   if(saving)return;
