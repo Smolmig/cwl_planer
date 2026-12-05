@@ -520,3 +520,49 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
+
+
+test("shared mode and automation settings remain usable while the derived preview is unavailable",{timeout:90000},async()=>{
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url||"/","http://localhost").pathname;
+  if(name==="/settings-test.html"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"});res.end('<main id="view-plan"><div id="anchor"></div></main>');return}
+  if(name!=="/cwl-strategic-pilot-view.mjs"){res.writeHead(404);res.end();return}
+  res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"});res.end(fs.readFileSync(path.join(root,name.slice(1))));
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));let browser;
+ try{
+  browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
+  const page=await browser.newPage({viewport:{width:390,height:844}});page.setDefaultTimeout(10000);
+  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+  await page.goto("http://127.0.0.1:"+server.address().port+"/settings-test.html");
+  await page.evaluate(async()=>{
+   const {createStrategicPilotView}=await import("/cwl-strategic-pilot-view.mjs");
+   window.ctx={key:"A",token:"plan1",settingsToken:"settings1",ready:false,settingsReady:true,canSetMode:true,phase:"daily",role:"owner",sharedMode:"performance",automatic:true,slots:15,days:7,stale:true};
+   window.calls=[];
+   window.view=createStrategicPilotView({anchor:document.getElementById("anchor"),getContext:()=>window.ctx,load:()=>{throw Error("No preview must run")},
+    setMode:(value,ctx,enable)=>new Promise((resolve,reject)=>window.calls.push({value,enable,key:ctx.key,resolve,reject}))});
+  });
+  const panel=page.locator("#planStrategicPilot"),mode=page.locator("#strategicPilotMode"),toggle=page.locator("#strategicAutoToggle"),calculate=page.locator("#strategicPilotCalculate");
+  await panel.locator(":scope > summary").click();
+  assert.equal(await mode.isEnabled(),true);assert.equal(await toggle.isEnabled(),true);assert.equal(await calculate.isDisabled(),true);
+  await mode.selectOption("balanced");await panel.getByText("Einstellung wird gespeichert …",{exact:true}).waitFor();
+  assert.equal(await toggle.isDisabled(),true);
+  await page.evaluate(()=>{window.ctx={...window.ctx,token:"plan2",ready:true,stale:false};window.view.sync()});
+  assert.equal(await mode.inputValue(),"balanced");assert.equal(await mode.isDisabled(),true);
+  await panel.getByText("Einstellung wird gespeichert …",{exact:true}).waitFor();
+  await page.evaluate(()=>{window.ctx={...window.ctx,sharedMode:"balanced",token:"plan3",settingsToken:"settings2"};window.view.sync();window.calls[0].resolve()});
+  await panel.getByText("Einstellung gespeichert.",{exact:true}).waitFor();assert.equal(await mode.inputValue(),"balanced");assert.equal(await toggle.isEnabled(),true);
+  await toggle.click();await panel.getByText("Einstellung wird gespeichert …",{exact:true}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.calls.map(({value,enable})=>[value,enable])),[["balanced",true],["balanced",false]]);
+  await page.evaluate(()=>{window.ctx={...window.ctx,automatic:false,token:"plan4",settingsToken:"settings3"};window.view.sync();window.calls[1].resolve()});
+  await panel.getByText("Einstellung gespeichert.",{exact:true}).waitFor();assert.equal(await toggle.getAttribute("aria-checked"),"false");
+  await toggle.click();await panel.getByText("Einstellung wird gespeichert …",{exact:true}).waitFor();
+  await page.evaluate(()=>{window.calls[2].reject(Error("save failed"))});await panel.getByText("Einstellung nicht bestätigt. Bitte Cloud-Stand prüfen.",{exact:true}).waitFor();
+  assert.equal(await toggle.getAttribute("aria-checked"),"false");
+  await mode.selectOption("development");await panel.getByText("Einstellung wird gespeichert …",{exact:true}).waitFor();
+  await page.evaluate(()=>{window.ctx={...window.ctx,key:"B",token:"other",sharedMode:"performance",settingsToken:"other",automatic:true};window.view.sync();window.calls[3].resolve()});
+  await panel.locator(":scope > summary").click();assert.equal(await mode.inputValue(),"performance");
+  assert.equal(await panel.getByText("Einstellung gespeichert.",{exact:true}).isVisible(),false);assert.equal(await toggle.isEnabled(),true);
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+});
