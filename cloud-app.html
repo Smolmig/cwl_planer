@@ -6102,19 +6102,21 @@ function updateStrategicActivity(){
  if(!visible){stop();button.hidden=true;return}
  const messages={initial:"Serverstand noch nicht geprüft.",available:"Serverstand vorhanden, aber noch nicht für die aktuelle Planung verwendbar.",offline:"Offline · Serverstand derzeit nicht abrufbar.",blocked:"Serverabgleich pausiert, bis die Bearbeitung abgeschlossen ist.",error:"Serverstand konnte nicht geprüft werden."};
  const running=!published&&(a.state==="checking"||a.state==="waiting");
- const checkedLabel=a.checkedAt?"Serverstand geprüft: "+new Date(a.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}):"Serverstand abrufen";
- const message=published?(a.state==="error"?messages.error:a.state==="offline"?messages.offline:checkedLabel):running?"Plan gespeichert · Serverergebnis ausstehend. Du kannst weiterarbeiten.":(messages[a.state]||messages.initial);
+ const checkedLabel=a.checkedAt?"Serverstand geprüft: "+new Date(a.checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit",second:"2-digit"}):"Serverstand abrufen";
+ const message=published?(a.state==="error"?messages.error:a.state==="offline"?messages.offline:a.state==="checking"?"Serverstand wird geprüft …":checkedLabel):running?"Plan gespeichert · Serverergebnis ausstehend. Du kannst weiterarbeiten.":(messages[a.state]||messages.initial);
  if(caption.textContent!==message)caption.textContent=message;
  if(running){
   const tick=()=>{
    const current=window.CWLCloud?.getAutomaticAssignmentActivity?.();
    const value=current&&["checking","waiting"].includes(current.state)?estimateAssignmentWait(current.pendingSince):null;
    if(!value||host.dataset.planStatus==="published"){track.hidden=true;if(estimate)estimate.hidden=true;return}
-   track.hidden=false;track.style?.setProperty("--assignment-progress",value.percent+"%");
+   // The estimate describes elapsed waiting, not solver progress. Once it
+   // expires, stop showing a percentage as though the solver were stuck.
+   track.hidden=value.remaining===null;track.style?.setProperty("--assignment-progress",value.percent+"%");
    if(estimate&&percent&&remaining){
     estimate.hidden=false;
-    const label="ca. "+value.percent+" %";
-    const eta=value.remaining===null?"Dauert länger als erwartet":"Noch ca. "+value.remaining+" s";
+    const label=value.remaining===null?"Ergebnis ausstehend":"ca. "+value.percent+" %";
+    const eta=value.remaining===null?"Dauert länger als erwartet · Serverstand wird weiter geprüft":"Noch ca. "+value.remaining+" s";
     if(percent.textContent!==label)percent.textContent=label;
     if(remaining.textContent!==eta)remaining.textContent=eta;
    }
@@ -6129,7 +6131,13 @@ function updateStrategicActivity(){
  if(button.disabled!==unavailable)button.disabled=unavailable;
  button.textContent="Planstand prüfen";
  button.title="Gespeicherten Serverstand prüfen; startet keine Neuberechnung.";
- button.onclick=()=>window.CWLCloud?.refreshAutomaticAssignment?.();
+ button.onclick=()=>{
+  const pending=window.CWLCloud?.refreshAutomaticAssignment?.();
+  if(pending&&typeof pending.then==="function"){
+   caption.textContent="Serverstand wird geprüft …";
+   void pending.then(()=>updateStrategicActivity(),()=>{updateStrategicActivity();caption.textContent="Serverstand konnte nicht geprüft werden."});
+  }
+ };
 }
 // A render or navigation does not change planning inputs. Keep just one
 // in-memory base result, never a saved/authoritative assignment.
