@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.48.1] - 2026-12-06
+
+- CWL: Leistungsmodus und Automatik getrennt von der Aufstellungsberechnung speichern; sichtbare Bestätigung und geschützte Konfliktbehandlung.
+- Manuelle Rechenaufträge lösen den vorhandenen Serverdienst auch bei aktueller Revision aus; Planstand prüft Profilrevision und veröffentlichte Aufstellung.
+- Warteanzeige endet ohne künstlichen 95-%-Stillstand; der Ergebnisabruf läuft weiter. Keine Änderungen an Solvergewichten, Mitgliederdaten oder gestarteten Kriegstagen.
+
 ## [1.48.0] - 2026-12-03
 
 - Benachrichtigungszentrale in der Kopfzeile mit relevanten Clanänderungen, Handlungsbedarf und gerätebezogenem Lesestatus. Technische Abgleiche erzeugen keine Meldung.

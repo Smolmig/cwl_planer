@@ -4,6 +4,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  const root=el("details");root.id="planStrategicPilot";root.hidden=true;root.className="strategic-pilot";root.style.cssText="border-block:1px solid var(--line);margin:10px 0;padding:0 4px;min-width:0;overflow-wrap:anywhere";
  const summary=el("summary","Intelligenter Planer · Beta");summary.style.cssText="min-height:44px;padding:10px 0;font-weight:750";
  const inner=el("div"),subtitle=el("p"),label=el("label","Leistungsmodus"),mode=el("select"),modeNote=el("small");modeNote.className="statusline";subtitle.className="statusline";mode.id="strategicPilotMode";label.htmlFor=mode.id;
+ const settingsStatus=el("p");settingsStatus.className="statusline";settingsStatus.setAttribute("role","status");settingsStatus.hidden=true;
  const autoStatus=el("p");autoStatus.className="strategic-auto-status";autoStatus.setAttribute("role","status");
  const autoButton=el("button");autoButton.type="button";autoButton.className="btn";autoButton.style.cssText="min-height:44px";autoButton.id="strategicAutoToggle";
  const controls=el("div");controls.className="strategic-roster-controls";controls.style.cssText="max-width:480px;min-width:0;display:grid;gap:6px";
@@ -29,7 +30,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  details.append(ds,rows);
  const heading=el("h3","Intelligenten Planer konfigurieren");heading.hidden=true;
  const liveHeading=el("h3","Planungsmodus");liveHeading.className="strategic-live-heading";
- controls.append(heading,liveHeading,autoStatus,autoButton,field(label,mode),modeNote,draftFields,button);
+ controls.append(heading,liveHeading,autoStatus,autoButton,field(label,mode),modeNote,settingsStatus,draftFields,button);
  const resultPane=el("div");resultPane.className="strategic-roster-result-pane";resultPane.append(status,results,details);
  subtitle.classList.add("strategic-roster-intro");
  const stepbar=el("div");stepbar.className="strategic-roster-stepbar";stepbar.hidden=true;stepbar.setAttribute("role","group");stepbar.setAttribute("aria-label","Kaderplanung Schritte");
@@ -43,6 +44,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  inner.append(subtitle,stepbar,controls,participationPane,resultPane);
  root.append(summary,inner);anchor.insertAdjacentElement("afterend",root);
  let scope=null,token=null,sequence=0,busy=false,stored=null,expiryTimer=null,candidates=[],candidateSignature="",answers=new Map(),rosterStep="config";
+ let settingsPending=null;
+ const settingsReady=c=>!!c?.canSetMode&&(c.settingsReady??c.ready);
  function isRosterWorkspace(){return root.dataset.workspace==="roster"}
  function syncRosterStep(){
   const active=isRosterWorkspace();
@@ -145,7 +148,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  }
  function sync(){
   const c=getContext(),next=c?.key??null,nextToken=c?.token??null;
-  if(next!==scope){sequence++;busy=false;scope=next;token=nextToken;root.open=false;details.open=false;mode.value="balanced";rosterStep="config";
+  if(next!==scope){sequence++;busy=false;settingsPending=null;settingsStatus.hidden=true;settingsStatus.textContent="";scope=next;token=nextToken;root.open=false;details.open=false;mode.value="balanced";rosterStep="config";
    answers.clear();candidates=[];candidateSignature="";answersHost.replaceChildren();counts.textContent="";search.value="";participation.open=false;
    if(c){format.value=String(c.slots);days.value=String(c.days)}clear()}
   else if(nextToken!==token||!c?.ready&&(busy||stored)){sequence++;busy=false;token=nextToken;clear("Planstand geändert oder nicht verfügbar. Bitte neu berechnen.")}
@@ -156,13 +159,13 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   format.disabled=days.disabled=search.disabled=!c.ready||busy;
   for(const select of answersHost.querySelectorAll("select"))select.disabled=!c.ready||busy;
   subtitle.textContent=c.phase==="roster"?(c.sharedParticipation?"Kaderempfehlung aus euren gemeinsamen Mitgliedervorgaben. Anmeldung in Clash noch nicht bestätigt.":"Kaderentwurf für die nächste CWL · Anmeldung und Teilnahme nicht bestätigt."):"Automatik und Modus · Beta";
-  if(c.sharedMode){mode.value=c.sharedMode;modeNote.textContent=c.modeDraft?"Dein Vorschlag · noch nicht gemeinsam gespeichert.":c.canSetMode?"Gemeinsame Clan-Einstellung · gilt bis zur nächsten Änderung.":"Gemeinsamer Modus · aktuell nicht bearbeitbar."}else modeNote.textContent="";
+  if(c.sharedMode){mode.value=settingsPending?.value??c.sharedMode;modeNote.textContent=c.modeDraft?"Dein Vorschlag · noch nicht gemeinsam gespeichert.":c.canSetMode?"Gemeinsame Clan-Einstellung · gilt bis zur nächsten Änderung.":"Gemeinsamer Modus · aktuell nicht bearbeitbar."}else modeNote.textContent="";
   autoStatus.hidden=!c.sharedMode;autoStatus.dataset.active=String(c.automatic===true);autoStatus.textContent=c.modeDraft?"Änderung vorgeschlagen · noch nicht gemeinsam freigegeben":c.automatic?"Automatik aktiv · Berechnung auf dem Server. Der Status oben zeigt, welcher Plan tatsächlich gilt.":"Automatische Planung aus · Standardplan; strategische Vorschau optional.";
-  autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!c.canSetMode||!c.ready||busy;
+  autoButton.hidden=!c.sharedMode;autoButton.setAttribute("role","switch");autoButton.setAttribute("aria-checked",String(c.automatic===true));autoButton.textContent="Automatische Planung "+(c.automatic?"an":"aus");autoButton.title=c.automatic?"Aufstellung wird serverseitig berechnet. Mitgliedervorgaben bleiben erhalten.":"Nach Freigabe der Mitgliedervorgaben berechnet der Server die Aufstellung beim nächsten Abruf.";autoButton.disabled=!settingsReady(c)||busy||!!settingsPending;
   button.textContent=busy?"Wird verarbeitet …":stored?(c.phase==="daily"&&c.automatic?"Berechnungsdetails aktualisieren":"Vorschau neu berechnen"):(c.phase==="daily"&&c.automatic?"Berechnungsdetails prüfen":"Vorschau berechnen");
-  button.disabled=!c.ready||busy;mode.disabled=!c.ready||busy||!!c.sharedMode&&!c.canSetMode;root.setAttribute("aria-busy",String(busy));
+  button.disabled=!c.ready||busy||!!settingsPending;mode.disabled=busy||!!settingsPending||(c.sharedMode?!settingsReady(c):!c.ready);root.setAttribute("aria-busy",String(busy||!!settingsPending));
   if(c.ready&&status.textContent==="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.")status.textContent="";
-  if(c.stale){autoStatus.dataset.active="false";autoStatus.textContent="CWL-Daten oder Zugriff werden erneut geprüft. Die Einstellungen bleiben sichtbar; Änderungen sind vorübergehend gesperrt.";}
+  if(c.stale){autoStatus.dataset.active="false";autoStatus.textContent=settingsReady(c)?"CWL-Daten werden erneut geprüft. Die Einstellungen sind verfügbar; die Vorschau wartet auf aktuelle Daten.":"CWL-Daten oder Zugriff werden erneut geprüft. Die Einstellungen bleiben sichtbar; Änderungen sind vorübergehend gesperrt.";}
   if(!c.ready&&!status.textContent)status.textContent="Vorschau derzeit nicht verfügbar. Bitte Planstand prüfen.";
   syncRosterStep();
  }
@@ -312,13 +315,25 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    }}
   finally{if(ticket===sequence){busy=false;sync()}}
  }
- autoButton.addEventListener("click",async()=>{const c=getContext();if(!c?.canSetMode||!c.ready||busy)return;try{await setMode(c.sharedMode,c,!c.automatic)}catch{clear("Einstellung konnte nicht gespeichert werden.")}sync()});
- button.addEventListener("click",run);mode.addEventListener("change",async()=>{
-  const c=getContext(),value=mode.value;sequence++;busy=false;clear("Gewählten Modus neu berechnen.");
-  if(!c?.sharedMode||!c.canSetMode||!c.ready||typeof setMode!=="function"){sync();return}
-  const ticket=++sequence;busy=true;mode.disabled=button.disabled=true;status.textContent="Leistungsmodus wird geändert …";
-  try{await setMode(value,c,c.automatic===true)}
-  catch{if(getContext()?.key===c.key){clear("Modus konnte nicht sicher gespeichert werden. Bitte Cloud-Stand prüfen.");status.classList.add("strategic-notice","is-warning")}}
-  finally{if(ticket===sequence){busy=false;sync()}}
+ // The configuration write has its own lifecycle, independent of previews.
+ async function changeSettings(c,value,enable){
+  if(!settingsReady(c)||busy||settingsPending||typeof setMode!=="function"){sync();return}
+  const request={key:c.key,value,enable};settingsPending=request;
+  sequence++;clear("Einstellung geändert. Berechnungsdetails bei Bedarf neu prüfen.");
+  settingsStatus.hidden=false;settingsStatus.textContent="Einstellung wird gespeichert …";sync();
+  try{
+   await setMode(value,c,enable);
+   if(settingsPending!==request||getContext()?.key!==request.key)return;
+   settingsStatus.textContent=getContext()?.modeDraft?"Im Entwurf geändert · Vorschlag noch einreichen.":"Einstellung gespeichert.";
+  }catch{
+   if(settingsPending===request&&getContext()?.key===request.key)
+    settingsStatus.textContent="Einstellung nicht bestätigt. Bitte Cloud-Stand prüfen.";
+  }finally{if(settingsPending===request){settingsPending=null;sync()}}
+ }
+ autoButton.addEventListener("click",()=>{const c=getContext();void changeSettings(c,c?.sharedMode,!c?.automatic)});
+ button.addEventListener("click",run);mode.addEventListener("change",()=>{
+  const c=getContext(),value=mode.value;
+  if(!c?.sharedMode){sequence++;busy=false;clear("Gewählten Modus neu berechnen.");sync();return}
+  void changeSettings(c,value,c.automatic===true);
  });sync();return {sync,relocate(nextAnchor){if(nextAnchor&&root.previousElementSibling!==nextAnchor){nextAnchor.insertAdjacentElement("afterend",root);syncMemberWorkspace()}}};
 }
