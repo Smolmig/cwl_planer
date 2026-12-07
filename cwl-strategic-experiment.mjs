@@ -36,7 +36,7 @@ function rosterOf(members,includeFormer=false){
 // eventAt: conservative completed-war timestamp OR actual attack timestamp.
 // observedAt: first verifiable availability of that fact, not merely the war date.
 // Unknown observation dates are deliberately excluded (avoid hindsight in backtests).
-export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf,cwlScope=null}={}){
+export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf,cwlScope=null,diagnosticWarKeys=null}={}){
  if(!validTime(asOf)||!Array.isArray(facts)||!Array.isArray(obligations))throw Error("invalid_evidence");
  const roster=rosterOf(members,true),byTag=new Map(roster.map(m=>[m.playerTag,m]));
  const audit={outsideWindow:0,unavailableAtCutoff:0,invalid:0,duplicates:0,conflicting:0,olderTownHall:0,retainedOlderEqual:0};
@@ -130,6 +130,7 @@ export function buildStrategicEvidence({members=[],facts=[],obligations=[],asOf,
   const performed=verified.filter(o=>o.result==="performed").length,missed=verified.length-performed;
   return {id:m.id,playerTag:m.playerTag,townHall:m.townHall,n,score,sensitivity,previousRhN,currentRhN:n-previousRhN,
    evidence:n===0?"unknown":n<4?"limited":n<8?"trend":"observed",
+   ...(Array.isArray(diagnosticWarKeys)?{diagnosticCwlAttacks:own.filter(f=>f.kind==="cwl"&&diagnosticWarKeys.includes(f.warKey)).map(f=>({warKey:f.warKey,stars:f.stars,destruction:f.destruction,attackerTh:f.attackerTh,defenderTh:f.defenderTh}))}: {}),
    contexts:cells.filter(c=>c.attackerTh===m.townHall),previousRhContexts:equal.filter(c=>c.attackerTh<m.townHall),reliability:{performed,missed,verifiedSlots:verified.length,observedRate:verified.length?performed/verified.length:null}};
  });
  return {model:EXPERIMENT_MODEL_VERSION,asOf,windowDays:30,cwlScope,calibrated:false,profiles,audit};

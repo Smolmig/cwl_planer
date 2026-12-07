@@ -574,16 +574,24 @@ function strategicContext(display=false){
  const plan=storage.getPlannedLineups(),ready=phase==="roster"||storage.getPlanningState()?.ok===true;
  // Shared configuration is not an approval of a computed lineup. The
  // derived result may change while the fresh access check is in flight.
+ // Explain only the current, already-authorized automatic assignment.
+ // Never present a freshly computed browser preview as its historical cause.
+ const published=phase==="daily"&&!stale?automaticAssignment():null,trace=published?.decisionDetails;
+ const publishedDecision=trace?.version===1&&trace.baseRevision===revision&&trace.observedAt===published.observedAt&&published.season===season&&published.clanTag===tag&&Array.isArray(trace.days)&&trace.days.length<=profile.config.days&&trace.days.every(d=>{
+  const current=plan.find(p=>p.day===d.day);
+  return current&&!current.locked&&Array.isArray(d.selected)&&Array.isArray(current.lineup)&&d.selected.length===current.lineup.length&&new Set(d.selected).size===d.selected.length&&d.selected.every(id=>current.lineup.includes(id));
+ })?trace:null;
  const settingsToken=JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.config,changedSerial]);
  const settingsReady=grantReady&&!blocked&&!hydrating&&!saving&&navigator.onLine&&!manualRosterPending()&&
   (!changedSerial||role==="editor"&&planIsLocked())&&
   (phase==="daily"?!!planReview?.cycle_id&&planReview.season===season&&profile.cwlLive?.season===season&&!profile.cocManualEmergency?.pending:!stale);
  return {key:JSON.stringify([accountEpoch,user.id,clanId,tag,role,phase,season,previousSeason||null]),
-   token:JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.strategicPlan,profile.config,profile.members,profile.archivedMembers,profile.locks,plan.map(p=>[p.day,p.lineup]),lifecycle.snapshot?.rounds?.map(w=>[w.warTag,w.state,w.available]),ready]),
+   token:JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.strategicPlan,profile.config,profile.members,profile.archivedMembers,profile.locks,plan.map(p=>[p.day,p.lineup]),lifecycle.snapshot?.rounds?.map(w=>[w.warTag,w.state,w.available]),publishedDecision?.observedAt??null,ready]),
    phase,season,previousSeason:previousSeason||null,observedAt,clanId,clanTag:tag,role:role==="owner"?"owner":"vice",slots:profile.config.slots,days:profile.config.days,stale,
    settingsToken,settingsReady,
    sharedMode:strategicPilotEnabled?null:sharedStrategicMode(profile),canSetMode:!strategicPilotEnabled&&!(role==="editor"&&planIsLocked()&&phase==="roster"),modeDraft:role==="editor"&&planIsLocked()&&!!changedSerial,
    automatic:profile.config.strategicAuto===true,
+   publishedDecision,decisionPlayerNames:phase==="daily"?[...(profile.members||[]),...(profile.archivedMembers||[])].map(m=>({id:m.id,name:m.name})):[],
    canPublish:!strategicPilotEnabled&&profile.config.strategicAuto!==true&&phase==="daily"&&!!planReview&&planReview.season===season&&!saving&&revision!=null&&(!changedSerial||role==="editor"&&planIsLocked()),
    sharedParticipation:true,
    candidates:phase==="roster"?profile.members.filter(m=>!["former","kept"].includes(m.cocSyncState)&&m.participating!==false).map(m=>({id:m.id,tag:m.playerTag,name:m.name,fixed:!!m.fixed})):[],

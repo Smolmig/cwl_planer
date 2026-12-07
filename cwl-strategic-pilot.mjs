@@ -95,7 +95,7 @@ export function buildPilotPreview({input,history,projection,mode,planStandard,no
  !Number.isFinite(validUntil)||validUntil<=now||validUntil>asOf+300000)throw Error("pilot_live_scope");
  // No guessed league rules: unknown rules cannot trigger a table-based switch.
  const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope??null});
- const rest=planStrategicRest({group,evidence,registered:projection.registered,members,currentPlan:plan,manualLocks:locks,mode,slots:c.slots,days:c.days,planStandard});
+ const rest=planStrategicRest({group,evidence,registered:projection.registered,members,currentPlan:plan,manualLocks:locks,mode,slots:c.slots,days:c.days,planStandard,explain:true});
  const p=previewDailyStrategy({group,standings:projection.standings,evidence,members,registered:projection.registered,currentPlan:plan,manualLocks:locks,mode,role:c.role,asOf,season:c.season,selectedClanTag:c.clanTag,slots:c.slots,days:c.days});
  const liveTargets=previewLiveStrategicTargets({group,evidence,selectedClanTag:c.clanTag,season:c.season,asOf,now}).map(w=>({...w,suggestions:w.suggestions.map(({attackerTag,...a})=>({...a,name:members.find(m=>m.playerTag===attackerTag)?.name||"Position "+a.attackerPosition}))}));
  if(!p.ok&&!liveTargets.length)throw Error("pilot_plan_conflict");

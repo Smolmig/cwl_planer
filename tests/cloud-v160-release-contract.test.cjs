@@ -59,3 +59,11 @@ test("notification UI modules share the current release cache key and remain out
  assert.ok(sync.includes("#cwlNotificationDialog[open]"));
  assert.ok(html.includes("Gelesen-Markierungen gelten nur auf diesem Gerät"));
 });
+
+test("decision details release keeps current published evidence distinct from preview",()=>{
+ const sync=read("cloud-sync.mjs"),view=read("cwl-strategic-pilot-view.mjs"),html=read("cloud-app.html");
+ assert.ok(sync.includes("trace.baseRevision===revision"));
+ assert.ok(sync.includes("trace.observedAt===published.observedAt"));
+ assert.ok(view.includes("Für die veröffentlichte Aufstellung ist keine damalige Begründung gespeichert"));
+ assert.ok(html.includes("Warum diese Aufstellung?"));
+});
