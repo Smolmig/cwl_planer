@@ -142,8 +142,8 @@ test("pending assignment gets a bounded foreground-only read burst without a sol
  f.advance(5000);f.ctx.document.hidden=true;tick();assert.equal(f.requests.length,1);
  f.ctx.document.hidden=false;tick();assert.equal(f.requests.length,2);
  f.requests[1].resolve({data:null,error:null});await new Promise(resolve=>setImmediate(resolve));
- f.advance(90000);tick();assert.equal(f.requests.length,2,"burst ends after 90 seconds");
- const normal=f.run();assert.equal(f.requests.length,3);f.requests[2].resolve({data:null,error:null});await normal;
+ f.advance(90000);const normal=tick();assert.equal(f.requests.length,3,"after 90 seconds reads continue at normal cadence");f.requests[2].resolve({data:null,error:null});await normal;
+ f.advance(5000);tick();assert.equal(f.requests.length,3,"no fast burst after the estimate expires");
  f.ctx.revision=5;tick();assert.equal(f.requests.length,4,"new saved revision gets its own burst");
  f.requests[3].resolve({data:null,error:Error("network")});await new Promise(resolve=>setImmediate(resolve));
  f.advance(5000);tick();assert.equal(f.requests.length,4,"errors use normal poll");
@@ -177,7 +177,7 @@ test("estimated assignment progress fills steadily, never claims completion and 
  assert.equal(nodes.strategicAssignmentRefresh.disabled,false);
  now+=7000;timer();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 70 %");
  assert.equal(nodes.strategicAssignmentRemaining.textContent,"Noch ca. 21 s");
- now=95000;timer();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 95 %");
+ now=95000;timer();assert.equal(nodes.strategicAssignmentPercent.textContent,"Ergebnis ausstehend");assert.equal(nodes.strategicAssignmentTrack.hidden,true);
  assert.match(nodes.strategicAssignmentRemaining.textContent,/länger als erwartet/);
  activity={state:"waiting",pendingSince:now};run();assert.equal(nodes.strategicAssignmentPercent.textContent,"ca. 0 %");
  activity={state:"offline"};run();assert.equal(nodes.strategicAssignmentRefresh.disabled,true);assert.equal(nodes.strategicAssignmentEstimate.hidden,true);assert.equal(timer,null);
@@ -246,4 +246,14 @@ test("old schema fallback keeps the current assignment readable",async()=>{
  assert.equal(f.requests.length,2);
  f.requests[1].resolve({data:{clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}},error:null});await p;
  assert.equal(f.state(),"available");assert.equal(f.plan().plan[0],1);
+});
+
+
+test("a published server result can repair a still-pending visible plan without repeated normal rendering",async()=>{
+ const f=fixture(),host={dataset:{planStatus:"pending"}};
+ f.ctx.document.getElementById=id=>id==="strategicPublishedStatus"?host:null;
+ const row={clan_id:"A",base_revision:4,cycle_id:"cycle",snapshot:{plan:[1]}};
+ let p=f.run();f.requests[0].resolve({data:row,error:null});await p;assert.equal(f.renders(),1);
+ f.advance(15000);p=f.run();f.requests[1].resolve({data:row,error:null});await p;assert.equal(f.renders(),2);
+ host.dataset.planStatus="published";f.advance(15000);p=f.run();f.requests[2].resolve({data:row,error:null});await p;assert.equal(f.renders(),2);
 });

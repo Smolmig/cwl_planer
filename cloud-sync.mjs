@@ -1,13 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.48.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.48.0";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.48.0";
-import { createCwlLive } from "./cwl-live.mjs?v=1.48.0";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.48.0";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.48.0";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.48.0";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.48.0";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.48.0";
+import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.48.1";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.48.1";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.48.1";
+import { createCwlLive } from "./cwl-live.mjs?v=1.48.1";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.48.1";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.48.1";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.48.1";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.48.1";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.48.1";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -475,7 +475,7 @@ async function refreshAutomaticAssignment(force=false,fast=false){
    const changed=planKey(data)!==planKey(autoAssignment);
    autoAssignment=data;
    // Telemetry-only changes must not close dialogs, reset scroll or rerun the solver.
-   if(changed)storage.rerender();
+   if(changed||(data&&document.getElementById?.("strategicPublishedStatus")?.dataset.planStatus==="pending"))storage.rerender();
   }
  }catch{
   if(current())autoAssignmentProbe={key,state:"error",checkedAt:Date.now(),pendingSince};
@@ -485,12 +485,15 @@ async function refreshAutomaticAssignment(force=false,fast=false){
 }
 // The regular membership/profile/review poll remains the authority. Only
 // a missing result for a recently saved scope gets a short foreground read
-// burst; no extra solver invocation and no fast retries on network errors.
+// burst; after 90 seconds continue at the normal read cadence. No extra
+// solver invocation and no fast retries on network errors.
 function pollPendingAutomaticAssignment(){
  if(document.hidden)return;
  const activity=automaticAssignmentActivity();
- if(activity.state!=="initial"&&activity.state!=="waiting")return;
- if(activity.state==="waiting"&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)return;
+ if(activity.state!=="initial"&&activity.state!=="waiting"&&activity.state!=="error")return;
+ // Slow down after the estimate expires; never stop reading a pending result.
+ if(activity.state==="error"||activity.state==="waiting"&&Date.now()-(autoAssignmentProbe?.pendingSince??0)>=90000)
+  return refreshAutomaticAssignment(false,false).catch(()=>{});
  return refreshAutomaticAssignment(false,true).catch(()=>{});
 }
 const betaScope=()=>!strategicSuspended&&cloud.active&&user?.id&&clanId&&["owner","editor"].includes(role)&&clans.find(c=>c.id===clanId)?.clash_tag?
@@ -522,7 +525,7 @@ function sharedStrategicMode(profile){
  return STRATEGIC_MODES.includes(profile?.config?.strategicMode)?profile.config.strategicMode:"balanced";
 }
 async function setSharedStrategicMode(value,expected,enable=true){
- const valid=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready&&c.canSetMode};
+ const valid=()=>{const c=strategicContext(true);return c?.key===expected.key&&c.settingsToken===expected.settingsToken&&c.settingsReady&&c.canSetMode};
  if(!STRATEGIC_MODES.includes(value)||!valid()||saving||hydrating||blocked||!navigator.onLine)throw Error("strategic_mode_unavailable");
  if(!await refreshBetaGrant(true)||!valid()||saving||hydrating||blocked)throw Error("strategic_mode_unavailable");
  if(storage.getProfile().config.strategicMode===value&&storage.getProfile().config.strategicAuto===enable)return;
@@ -569,9 +572,16 @@ function strategicContext(display=false){
  const {phase,season,previousSeason,observedAt}=observation;
  const stale=!grantReady||observation.stale===true;
  const plan=storage.getPlannedLineups(),ready=phase==="roster"||storage.getPlanningState()?.ok===true;
+ // Shared configuration is not an approval of a computed lineup. The
+ // derived result may change while the fresh access check is in flight.
+ const settingsToken=JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.config,changedSerial]);
+ const settingsReady=grantReady&&!blocked&&!hydrating&&!saving&&navigator.onLine&&!manualRosterPending()&&
+  (!changedSerial||role==="editor"&&planIsLocked())&&
+  (phase==="daily"?!!planReview?.cycle_id&&planReview.season===season&&profile.cwlLive?.season===season&&!profile.cocManualEmergency?.pending:!stale);
  return {key:JSON.stringify([accountEpoch,user.id,clanId,tag,role,phase,season,previousSeason||null]),
    token:JSON.stringify([revision,planReview?.cycle_id,planReview?.locked,profile.id,profile.strategicPlan,profile.config,profile.members,profile.archivedMembers,profile.locks,plan.map(p=>[p.day,p.lineup]),lifecycle.snapshot?.rounds?.map(w=>[w.warTag,w.state,w.available]),ready]),
    phase,season,previousSeason:previousSeason||null,observedAt,clanId,clanTag:tag,role:role==="owner"?"owner":"vice",slots:profile.config.slots,days:profile.config.days,stale,
+   settingsToken,settingsReady,
    sharedMode:strategicPilotEnabled?null:sharedStrategicMode(profile),canSetMode:!strategicPilotEnabled&&!(role==="editor"&&planIsLocked()&&phase==="roster"),modeDraft:role==="editor"&&planIsLocked()&&!!changedSerial,
    automatic:profile.config.strategicAuto===true,
    canPublish:!strategicPilotEnabled&&profile.config.strategicAuto!==true&&phase==="daily"&&!!planReview&&planReview.season===season&&!saving&&revision!=null&&(!changedSerial||role==="editor"&&planIsLocked()),
@@ -582,7 +592,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.48.0",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.48.1",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -639,7 +649,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.48.0").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.48.1").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});
@@ -766,7 +776,14 @@ const cloud={
  getActiveClanId:()=>clanId,
  getAutomaticStrategicPlan:automaticAssignment,
  getAutomaticAssignmentActivity:automaticAssignmentActivity,
- refreshAutomaticAssignment:()=>refreshAutomaticAssignment(true),
+ refreshAutomaticAssignment:async()=>{
+  // Check for a newer saved revision first, then its actual published plan.
+  // The ordinary conflict/role guards remain in charge of profile hydration.
+  const id=clanId,epoch=accountEpoch;
+  if(!id||!cloud.active||changedSerial||saving||hydrating||blocked||editingDialog()||!navigator.onLine)return;
+  await checkRemoteChanges("manual-plan-check");
+  if(id===clanId&&epoch===accountEpoch)await refreshAutomaticAssignment(true);
+ },
  // Presentation only; never saved in a shared plan or change history.
  getMemberSortPreference(){
   if(!user?.id||!clanId)return null;
@@ -1819,7 +1836,7 @@ async function checkRemoteChanges(reason="poll"){
   if(err)throw err;
   if(id!==clanId||epoch!==accountEpoch)return;
   const remoteRev=Number(data?.revision||0),localRev=Number(revision||0);
-  if(remoteRev<=localRev){void refreshAutomaticAssignment().catch(()=>{});return}
+  if(remoteRev<=localRev){if(reason!=="manual-plan-check")void refreshAutomaticAssignment().catch(()=>{});return}
   // An in-flight CAS save will decide whether the revision actually collided.
   // Do not turn our own successful save into a conflict while awaiting its reply.
   if(saving)return;
@@ -1929,7 +1946,7 @@ async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseS
   return {ok:false,reason:"retry_unavailable"};
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  let module;
- try{module=await import("./cloud-member-rule-retry.mjs?v=1.48.0")}catch{return {ok:false,reason:"retry_unavailable"}}
+ try{module=await import("./cloud-member-rule-retry.mjs?v=1.48.1")}catch{return {ok:false,reason:"retry_unavailable"}}
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  return module.retryMemberRuleConflict({scope,baseRevision:expectedRevision,rawBase,
   base:JSON.parse(baseSerial),local:JSON.parse(snapshot),isCurrent,readLatest:readMemberRuleMergeLatest,
@@ -1979,7 +1996,7 @@ async function writeCloud({knownRemoteRevision=null}={}){
       JSON.stringify(storage.getProfile())===latestDraft&&!blocked&&!hydrating&&!editingDialog()&&navigator.onLine&&
       JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope);
      try{
-      const module=await import("./cloud-member-rule-retry.mjs?v=1.48.0");
+      const module=await import("./cloud-member-rule-retry.mjs?v=1.48.1");
       result=await module.continueConfirmedMemberRuleCommit({scope,confirmed:confirmedFirst,
        previousDraft:profile,nextDraft:JSON.parse(latestDraft),normalize:p=>storage.normalize(p),
        isCurrent:canHydrate,commitChecked:checkedMemberRuleCommit});

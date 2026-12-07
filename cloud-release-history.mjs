@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.48.1",
+    "releaseType": "patch",
+    "date": "2026-12-08",
+    "title": "CWL: Planungsmodus und Serverabgleich stabilisiert",
+    "description": "CWL: Leistungsmodus und Automatik lassen sich unabhängig vom Berechnungsergebnis speichern. Manuelle Neuberechnungen werden zuverlässig angestoßen; Planstand und Warteanzeige bleiben nachvollziehbar."
+  },
+  {
   "version": "v1.48.0",
   "releaseType": "minor",
   "date": "2026-12-03",
