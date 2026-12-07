@@ -6,7 +6,7 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
-## [1.48.1] - 2026-12-06
+## [1.48.1] - 2026-12-08
 
 - CWL: Leistungsmodus und Automatik getrennt von der Aufstellungsberechnung speichern; sichtbare Bestätigung und geschützte Konfliktbehandlung.
 - Manuelle Rechenaufträge lösen den vorhandenen Serverdienst auch bei aktueller Revision aus; Planstand prüft Profilrevision und veröffentlichte Aufstellung.
