@@ -1,5 +1,5 @@
 {
-  "version": "v1.48.1",
+  "version": "v1.49.0",
   "released": "2026-12-08",
-  "summary": "CWL: Leistungsmodus und Automatik lassen sich unabhängig vom Berechnungsergebnis speichern. Manuelle Neuberechnungen werden zuverlässig angestoßen; Planstand und Warteanzeige bleiben nachvollziehbar."
+  "summary": "CWL: Berechnungsdetails zeigen Wechsel, geänderte Vorgaben, Angriffsform, Einsätze und Gegnerdaten je Kriegstag. Veröffentlichte Begründungen bleiben von aktuellen Vorschauen getrennt."
 }
