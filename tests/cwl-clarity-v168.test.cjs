@@ -23,8 +23,12 @@ test("CWL Hitrate explicitly counts three-star attacks, not simply all attacks",
  assert.equal(absent.attacks,0);
  assert.match(absent.label,/noch keine belegten Angriffe/);
  assert.doesNotMatch(html,/const cwlHitRate=currentCwlTripleRate/);
- assert.doesNotMatch(html,/cwl-performance-current/);
- assert.match(html,/<span class="cwl-performance-recent" title=/);
+ const card=html.slice(html.indexOf("function memberCompactPerformance("),html.indexOf("function refreshPlanMetric("));
+ assert.match(card,/p\.executed\+" AG"/);
+ assert.match(card,/CWL aktuell: /);
+ assert.match(card,/Anteil der ausgeführten Angriffe dieser Liga mit 3★/);
+ assert.match(card,/line\("cwl-performance-current"/);
+ assert.doesNotMatch(card,/getRecentPlayerStats|cwlBySeason/);
 });
 test("seven recorded attacks disclose how many of this season are included",async()=>{
  const core=await import("file://"+path.join(root,"cwl-stats-core.mjs"));
@@ -43,9 +47,10 @@ test("seven recorded attacks disclose how many of this season are included",asyn
  assert.equal(stats.hitRate,50);
  assert.equal(stats.cwlBySeason["2026-11"],1);
  const html=read("cloud-app.html");
- assert.match(html,/recent\?\.cwlBySeason\?\.\[season\]/);
- assert.match(html,/AG dieser CWL enthalten/);
- assert.match(html,/aktuelle CWL noch nicht enthalten/);
+ const card=html.slice(html.indexOf("function memberCompactPerformance("),html.indexOf("function refreshPlanMetric("));
+ assert.doesNotMatch(card,/getRecentPlayerStats|cwlBySeason/,"recent attack stats remain available but are no longer the plan metric");
+ assert.match(card,/memberSelectedForm\(m,"combined"\)/);
+ assert.match(card,/currentCwlDisplayProgress\(\)/);
 });
 test("war history displays war size, recorded count and unknown import completeness",()=>{
  const stats=read("cwl-stats.mjs");

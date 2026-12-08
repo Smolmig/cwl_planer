@@ -801,6 +801,14 @@ const cloud={
   if(!user?.id||!clanId||!["cw","cwl","combined","stars","triples","reliability"].includes(value))return;
   try{localStorage.setItem("cwl-member-metric:"+user.id+":"+clanId,value)}catch{}
  },
+ getPlanMetricPreference(){
+  if(!user?.id||!clanId)return null;
+  try{return localStorage.getItem("cwl-plan-metric:"+user.id+":"+clanId)}catch{return null}
+ },
+ setPlanMetricPreference(value){
+  if(!user?.id||!clanId||!["combined","current-cwl"].includes(value))return;
+  try{localStorage.setItem("cwl-plan-metric:"+user.id+":"+clanId,value)}catch{}
+ },
  getActiveClanTag:()=>clans.find(c=>c.id===clanId)?.clash_tag||null,
  getActivitySession:()=>accountEpoch,
  async activityMemberRequest(request){
@@ -1144,7 +1152,7 @@ const cloud={
   if(!this.active)return;
   // The UI is deliberately non-editable for viewers; RLS also enforces this server-side.
   const keep=new Set(["planRefreshSuggestions","copyFullPlanBtn","singleDayMode","allDaysMode","nextDayBtn",
-    "mobileOverviewToggle","cwlLiveRefresh","planCwlSeasonOpen","memberSearch","memberFilter","summarySearch","summaryFilter","themeSelect","updateAppBtn",
+    "mobileOverviewToggle","cwlLiveRefresh","planCwlSeasonOpen","planMetricSelect","memberMetricSelect","memberSearch","memberFilter","summarySearch","summaryFilter","themeSelect","updateAppBtn",
     "exportProfileBtn","exportAllBtn","settingsCloudManage","settingsClose","openReleaseHistory","reportBugBtn","moreSettingsBack","moreSettingsCloudBackup"]);
   for(const el of document.querySelectorAll("#view-plan button,#view-plan input,#view-plan select,#view-members button,#view-members input,#view-members select,#view-summary button,#view-summary input,#view-summary select,#view-settings button,#view-settings input,#view-settings select,"+
     "#view-more-settings button,#view-more-settings input,#view-more-settings select")){
@@ -2853,7 +2861,7 @@ function editingDialog(){
  if(document.querySelector(".modal.open,.inline-action-panel.open"))return true;
  const active=document.activeElement;
  // A completed mode selection retains DOM focus; it is not an unsaved draft.
- if(["strategicPilotMode","memberSearch","memberFilter","memberSort","memberMetricSelect","summarySearch","summaryFilter"].includes(active?.id))return false;
+ if(["strategicPilotMode","planMetricSelect","memberSearch","memberFilter","memberSort","memberMetricSelect","summarySearch","summaryFilter"].includes(active?.id))return false;
  return Boolean(active?.matches("input:not([readonly]),textarea,select,[contenteditable='true']")&&
   active.closest("#view-members,#view-plan,#view-summary"));
 }

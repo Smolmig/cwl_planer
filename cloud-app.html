@@ -3671,6 +3671,13 @@ html[data-theme] #view-more-settings .latest-changelog{
  display:block;flex:0 0 100%;font-size:10px;font-weight:400;
  line-height:1.35;color:var(--muted);
 }
+#view-plan .plan-metric-control:not([hidden]){display:flex;align-items:center;justify-content:space-between;gap:6px 12px;flex-wrap:wrap;margin-top:8px;font-size:12px;color:var(--muted)}
+#view-plan #planMetricSelect{min-width:0;max-width:100%;width:auto;min-height:44px;font-size:12px}
+#view-plan .plan-performance-value{display:contents}
+#view-plan .player-chip .cwl-performance-recent{white-space:normal;overflow-wrap:anywhere;flex:0 0 100%;font-weight:600;color:var(--text);line-height:1.35}
+#view-plan .player-chip .cwl-performance-current{flex:0 0 100%;font-size:10px;color:var(--muted);line-height:1.35;overflow-wrap:anywhere}
+.cwl-swap-popover .plan-performance-value{display:contents}
+.cwl-swap-popover .cwl-performance-current{display:block;font-size:10px;color:var(--muted)}
 /* Member approval shares its own heading with the action trigger; one
    separator and one set of real controls, not a second dismissible card. */
 #membersReviewManageHost{
@@ -4825,6 +4832,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   <div class="day-switcher-header"><span class="day-switcher-label">Kriegstag wählen</span><div class="desktop-day-mode" role="group" aria-label="Tagesansicht"><button type="button" class="btn small" id="singleDayMode" aria-pressed="false">Einzeltag</button><button type="button" class="btn small" id="allDaysMode" aria-pressed="true">Alle Tage</button></div></div>
   <div class="cwl-day-jumps" role="group" aria-label="Aktuelle CWL-Tage"><button type="button" class="btn small" id="cwlCurrentDayBtn" hidden>Aktueller Krieg</button><button type="button" class="btn small" id="cwlPrepDayBtn" hidden>Vorbereitung</button></div>
   <div class="mobile-day-tabs" id="mobileDayTabs"></div>
+  <div id="planMetricControl" class="plan-metric-control" hidden><label for="planMetricSelect">Leistungsanzeige</label><select id="planMetricSelect" class="sort-select" aria-label="Leistungsanzeige im Plan"><option value="combined">Kombi-Form</option><option value="current-cwl">CWL aktuell</option></select></div>
 </div>
   <div id="planDays"></div>
   <details id="planCwlPostseason" class="plan-last-cwl" hidden open>
@@ -5747,7 +5755,7 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
   <p><b>Rotation:</b> „Ausgewogen“ verteilt freie Einsätze möglichst fair. „Bevorzugt“ und „Seltener“ entscheiden bei ähnlichen Einsatzchancen, wer eher einen Tag mehr oder weniger bekommt. Ein genaues Einsatzziel bleibt immer verbindlich. Bisherige Prio-Werte bleiben bis zur bewussten Umstellung erhalten.</p>
   <p><b>Form im Mitglieder-Tab:</b> Die letzte dokumentierte CWL hat Vorrang. Hat der Spieler dort keinen belegten Angriff, zeigt die App als Ersatz die letzten fünf abgeschlossenen CWs. Die Zahl der vergleichbaren Angriffe zählt nur Angriffe gegen dieselbe Rathausstufe.</p>
   <p><b>3★-Quote und Zuverlässigkeit:</b> Die Quote bewertet nur tatsächlich ausgeführte Angriffe gegen gleiches RH. Die Zuverlässigkeit berücksichtigt ausgeführte und sicher verpasste Pflichtangriffe, auch gegen andere RH. Unvollständige Nachweise werden nicht zu erfundenen Nullsternen; ≈ bedeutet vorläufig.</p>
-  <p><b>Stärke in der Tagesplanung:</b> Andere Planansichten können zusätzlich die kurzfristige 3★-Statistik aus bis zu sieben gespeicherten Angriffen zeigen. Diese ist nicht identisch mit der Mitglieder-Form.</p>
+  <p><b>Stärke in der Tagesplanung:</b> Im Cloud-Plan zeigt die Kombi-Form denselben Wert wie in Mitglieder. „CWL aktuell: Hitrate“ ist der Anteil der belegten ausgeführten Angriffe dieser Liga mit 3 Sternen; die Anzahl der Angriffe steht daneben. Ohne belegten Angriff bleibt der Wert offen. Über Leistungsanzeige kannst du persönlich zwischen Kombi-Form und CWL aktuell wechseln, ohne den gemeinsamen Plan zu verändern.</p>
   <p><b>Rathausstufe (RH):</b> „Aus Clash übernommen“ heißt: Die Clan-API liefert die Stufe, sie wird hier nicht manuell eingestellt. Die Rathausstufe allein erzwingt keinen Einsatz.</p>
   </div>
   <div class="member-help-source" id="memberHelpSource" aria-live="polite"></div>
@@ -6300,6 +6308,7 @@ function renderPlanDayWarnings(dp){
 function planLineupPlayerChip(m,progress=null){return `<div class="player-chip${m.fixed?" fixed-player":""}" data-player-tag="${esc(normalizePlayerTag(m.playerTag||""))}">${esc(displayMemberName(m))}${isDuplicateMember(m)&&!m.playerTag?` <span class="dup-inline" title="Doppelter Name">!</span>`:""}${m.fixed?` <span class="player-fixed-badge" title="Fixspieler">FIX</span>`:""}<span class="player-meta">${memberTownHallMarkup(m)}${memberCompactPerformance(m,progress)}</span></div>`}
 function renderPlan(){
  const root=document.getElementById("planDays");
+ syncPlanMetricControl();
  const liveProgress=currentCwlDisplayProgress();
  // A background sync re-renders all day cards; keep the user's expanded plan rotation.
  // Profile/day-count guard prevents carrying disclosures into another clan.
@@ -6506,22 +6515,31 @@ function currentCwlDisplayProgress(results=window.CWLCloud?.getObservedCwlAttack
  }
  return byId;
 }
+function planMetric(){
+ const raw=window.CWLCloud?.getPlanMetricPreference?.();
+ return raw==="current-cwl"?"current-cwl":"combined";
+}
+function syncPlanMetricControl(){
+ const control=document.getElementById("planMetricControl"),select=document.getElementById("planMetricSelect");
+ if(!control||!select)return;
+ control.hidden=!window.CWLCloud?.active;
+ if(!control.hidden&&select.value!==planMetric())select.value=planMetric();
+}
+// Personal display only: the same current form helper as Members, and the
+// existing verified current-season attack counts. No historical 7-AG proxy.
 function memberCompactPerformance(m,progress=null){
  if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
- const recent=m.playerTag?window.CWLCloudStats?.getRecentPlayerStats?.(m.playerTag):null;
- const season=String(state.cwlLive?.season||"");
- const included=season?Number(recent?.cwlBySeason?.[season]||0):null;
- // Compact on every plan player card; full sample/source context stays
- // accessible in the title and Members/Statistics instead of filling the card.
- const basis=recent?.attacks?
-  "3★ "+recent.hitRate+" % · "+recent.attacks+" AG":"3★ – · keine AG";
- const full=recent?.attacks?
-  "Letzte "+recent.attacks+" gespeicherte AG (CW/CWL) · 3★-Quote: "+
-  recent.hitRate+" %":"Letzte 7 gespeicherte AG (CW/CWL) · keine Daten";
- const note=included===null?"":included?
-  " · "+included+" AG dieser CWL enthalten":
-  " · aktuelle CWL noch nicht enthalten";
  const p=(progress||currentCwlDisplayProgress())?.get(m.id);
+ const metric=planMetric();
+ const hit=p?.executed>0&&Number.isFinite(p.hitRate)
+  ?"Hitrate "+p.hitRate+" % · "+p.executed+" AG"
+  :p?.identifiable?"Hitrate – · noch kein belegter AG":"Hitrate – · keine belegten Daten";
+ const hitTitle="CWL aktuell: Anteil der ausgeführten Angriffe dieser Liga mit 3★; offene, ungeklärte und verpasste Angriffe sind keine ausgeführten AG."+
+  (p?.unknown?" "+p.unknown+" Einsatz/Einsätze ungeklärt; Quote der belegten AG.":"");
+ const form=metric==="combined"?memberSelectedForm(m,"combined"):null,value=memberMetricValue(form,"combined");
+ const provisional=value!==null&&(form?.formProvisional||form?.attacks<6||form?.formIndex==null);
+ const formText="Kombi-Form: "+(value===null?"–":(provisional?"≈ ":"")+value+"/100");
+ const formTitle="Kombi-Form wie in Mitglieder · "+(value===null?"Keine vergleichbaren Daten":(form?.attacks||0)+" AG"+(provisional?" · vorläufig":""));
  const played=lastPlan?.playedCounts?.[m.id]||0,planned=lastPlan?.counts?.[m.id]||0;
  const schedule=p?
   p.executed+" ausgeführt · "+p.open+" offen"+
@@ -6531,11 +6549,22 @@ function memberCompactPerformance(m,progress=null){
  const context=p?
   " · "+p.completed+" Kriegstage abgeschlossen"+
    (p.running?" · "+p.running+" Angriff(e) im laufenden Krieg":"")+
-   " · nur in dieser CWL belegte Angriffe":
-  "";
- return '<span class="cwl-performance-recent" title="'+esc(full+note)+
-  '" aria-label="'+esc(full+note)+'">'+esc(basis)+'</span>'+
-  '<span class="cwl-performance-schedule" title="'+esc(schedule+context)+'">'+esc(schedule)+'</span>';
+   " · nur in dieser CWL belegte Angriffe":"";
+ const line=(cls,label,title)=>'<span class="'+cls+'" title="'+esc(title)+'" aria-label="'+esc(label+" · "+title)+'">'+esc(label)+'</span>';
+ return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'" data-plan-performance-tag="'+esc(m.playerTag||"")+'">'+
+  (metric==="current-cwl"?line("cwl-performance-recent","CWL aktuell: "+hit,hitTitle):
+   line("cwl-performance-recent",formText,formTitle)+line("cwl-performance-current","CWL aktuell: "+hit,hitTitle))+
+  line("cwl-performance-schedule",schedule,schedule+context)+'</span>';
+}
+// Do not rebuild lineups, popovers, days, or the shared profile for a display change.
+function refreshPlanMetric(){
+ const progress=currentCwlDisplayProgress(),members=new Map(allKnownMembers().map(m=>[m.id,m]));
+ for(const node of document.querySelectorAll(".plan-performance-value[data-plan-performance-id]")){
+  const m=members.get(node.dataset.planPerformanceId)||{playerTag:node.dataset.planPerformanceTag};
+  const template=document.createElement("template");template.innerHTML=memberCompactPerformance(m,progress);
+  if(template.content.firstElementChild)node.replaceWith(template.content.firstElementChild);
+ }
+ syncPlanMetricControl();
 }
 function memberPerformance(m){
  if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
@@ -8481,6 +8510,7 @@ document.getElementById("summaryList").addEventListener("click",event=>{
  summaryOpenMemberId=summaryOpenMemberId===id?null:id;
  renderSummary();
 });
+document.getElementById("planMetricSelect").onchange=e=>{if(window.CWLCloud?.active){window.CWLCloud.setPlanMetricPreference?.(e.target.value);refreshPlanMetric()}};
 document.getElementById("memberMetricSelect").onchange=e=>{if(window.CWLCloud?.active){window.CWLCloud.setMemberMetricPreference?.(e.target.value);renderMembers()}};
 document.getElementById("memberSortSelect").onchange=e=>{if(window.CWLCloud?.active){const legacy={"form-cw":"cw","form-cwl":"cwl","form-combined":"combined","recent-stars":"stars"}[e.target.value];window.CWLCloud.setMemberMetricPreference?.(legacy||memberMetric());window.CWLCloud.setMemberSortPreference?.(legacy?"performance":e.target.value);renderMembers();return}state.config.memberSort=e.target.value;renderAll("Sortierung gespeichert ✓")};
 document.getElementById("helpBtn").onclick=openHelpPage;
