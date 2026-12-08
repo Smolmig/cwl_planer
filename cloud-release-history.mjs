@@ -7,8 +7,8 @@ export const releaseHistory = [
     "version": "v1.49.0",
     "releaseType": "minor",
     "date": "2026-12-08",
-    "title": "CWL: Aufstellungsentscheidungen nachvollziehen",
-    "description": "CWL: Berechnungsdetails zeigen Wechsel, geänderte Vorgaben, Angriffsform, Einsätze und Gegnerdaten je Kriegstag. Veröffentlichte Begründungen bleiben von aktuellen Vorschauen getrennt."
+    "title": "CWL: Aufstellung, Leistung und Berechnung",
+    "description": "CWL: Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle Hitrate vergleichen. Vorschauen zeigen ihre tatsächliche Laufzeit; unabhängige Datenabfragen laufen parallel."
   },
   {
     "version": "v1.48.1",

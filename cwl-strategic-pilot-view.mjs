@@ -141,7 +141,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  format.addEventListener("change",invalidateDraft);days.addEventListener("change",invalidateDraft);
 
  const clock=()=>Date.now();
- function clear(message=""){status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message;if(isRosterWorkspace()&&rosterStep==="result")rosterStep="config";syncRosterStep()}
+ function clear(message=""){status.removeAttribute("title");status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message;if(isRosterWorkspace()&&rosterStep==="result")rosterStep="config";syncRosterStep()}
  function armExpiry(){
   if(!stored)return;
   expiryTimer=setTimeout(()=>{expiryTimer=null;sync()},Math.max(0,stored.expiresAt-clock()));
@@ -376,6 +376,11 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
    if(!result||result.canApply!==false||result.mode!==expectedMode||result.kind!==c.phase||!Number.isFinite(result.expiresAt)||result.expiresAt<=clock())throw Error("invalid_result");
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
+   const t=result.previewTiming;
+   if(t&&Number.isFinite(t.totalMs)){
+    status.textContent+=" · Berechnet in "+(t.totalMs/1000).toLocaleString("de-AT",{maximumFractionDigits:1})+" s";
+    status.title=[["Zugriff",t.membershipMs],["Berechtigung",t.capabilityMs],["Modul",t.moduleMs],["Spielerhistorie",t.historyMs],["CWL-Daten",t.projectionMs],["Zugriff erneut",t.recheckMembershipMs],["Berechtigung erneut",t.recheckCapabilityMs],["Berechnungsmodul",t.solverMs]].filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+": "+(v/1000).toLocaleString("de-AT",{maximumFractionDigits:2})+" s").join(" · ")+" · Parallele Schritte überlappen.";
+   }else status.removeAttribute("title");
    if(result.kind==="roster"){renderRoster(result);if(isRosterWorkspace())selectRosterStep("result",root.open)}else renderDaily(result);
    armExpiry();
   }catch(error){if(ticket===sequence){

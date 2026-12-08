@@ -37,10 +37,16 @@ export async function loadMemberFormClans(sb,ctx,{asOf=Date.now()}={}){
       .gte("started_at",new Date(asOf-180*day).toISOString()).order("war_key"),2000);
    const attacks=[],missedEvents=[];
    for(const keys of groups(wars.map(w=>w.war_key),40)){
-    attacks.push(...await paged(()=>sb.from("cwl_stat_attacks").select("*").eq("clan_id",c.id)
-      .in("war_key",keys).order("war_key").order("attacker_tag").order("attack_order")));
-    missedEvents.push(...await paged(()=>sb.from("cwl_stat_missed").select("*").eq("clan_id",c.id)
-      .in("war_key",keys).order("war_key").order("player_tag")));
+    // Two independent streams per bounded batch, without widening scope.
+    // Wait for both to settle before proceeding to another clan or batch.
+    const [hits,misses]=await Promise.allSettled([
+     paged(()=>sb.from("cwl_stat_attacks").select("*").eq("clan_id",c.id)
+      .in("war_key",keys).order("war_key").order("attacker_tag").order("attack_order")),
+     paged(()=>sb.from("cwl_stat_missed").select("*").eq("clan_id",c.id)
+      .in("war_key",keys).order("war_key").order("player_tag"))
+    ]);
+    if(hits.status!=="fulfilled"||misses.status!=="fulfilled")throw Error("form_history_unavailable");
+    attacks.push(...hits.value);missedEvents.push(...misses.value);
    }
    if([...wars,...attacks,...missedEvents].some(r=>r.clan_id!==c.id))throw Error("form_clan_scope");
    const result=reconcileClashPerkApiHistory(wars,attacks,missedEvents);

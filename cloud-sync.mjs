@@ -619,37 +619,45 @@ function runStrategicPreviewInWorker(payload){
 async function loadStrategicPilot(mode,expected,draft,report=()=>{},allowRecentHistory=false){
  const same=()=>{const c=strategicContext();return c?.key===expected.key&&c.token===expected.token&&c.ready};
  const actor=user?.id,localRole=role;
+ const started=performance.now(),timings={};
+ const measure=async(key,task)=>{const at=performance.now();try{return await task()}finally{timings[key]=Math.max(0,Math.round(performance.now()-at))}};
  if(!same()||!actor||!["owner","editor"].includes(localRole))throw Error("strategic_context_changed");
  async function membership(){
   const {data,error}=await sb.from("cwl_clan_memberships").select("role").eq("clan_id",expected.clanId).eq("user_id",actor).maybeSingle();
   if(error||data?.role!==localRole||!same())throw Error("strategic_access");
  }
  report("Zugriff und Clanstand prüfen …");
- await membership();
- if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access");
- const {preparePilotInput,buildPilotPreview}=await import("./cwl-strategic-pilot.mjs");
+ const [,,pilot]=await Promise.all([
+  measure("membershipMs",membership),
+  measure("capabilityMs",async()=>{if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access")}),
+  measure("moduleMs",()=>import("./cwl-strategic-pilot.mjs"))
+ ]);
+ const {preparePilotInput,buildPilotPreview}=pilot;
  if(!same())throw Error("strategic_context_changed");
  const input=preparePilotInput({context:expected,profile:structuredClone(storage.getProfile()),currentPlan:structuredClone(storage.getPlannedLineups()),draft});
  report("Spielerhistorie für "+input.members.length+" Spieler laden und auswerten …");
- const history=await stats.readStrategicHistory(input.members,{allowRecent:allowRecentHistory});
+ const history=await measure("historyMs",()=>stats.readStrategicHistory(input.members,{allowRecent:allowRecentHistory}));
  if(!same())throw Error("strategic_context_changed");
  let projection=null;
  if(expected.phase==="daily"){
   report("Aktuelle CWL- und Gegnerdaten abrufen …");
-  const {data,error}=strategicPilotEnabled?await sb.functions.invoke("coc-cwl-status",{body:{clanId:expected.clanId,strategic:true}}):await sb.functions.invoke("coc-cwl-strategy-beta",{body:{clanId:expected.clanId,action:"preview"}});
+  // The live observation must be at least as recent as the history snapshot.
+  // Do not parallelize these two reads and silently relax that cutoff.
+  const {data,error}=await measure("projectionMs",()=>strategicPilotEnabled?sb.functions.invoke("coc-cwl-status",{body:{clanId:expected.clanId,strategic:true}}):sb.functions.invoke("coc-cwl-strategy-beta",{body:{clanId:expected.clanId,action:"preview"}}));
   if(error||!data?.ok||!data.active||data.clanTag!==expected.clanTag||data.season!==expected.season||!data.strategic)throw Error("strategic_live_unavailable");
   projection=data.strategic;
  }
  report("Datenstand und Berechtigungen abgleichen …");
- await membership();
- if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access");
+ await Promise.all([measure("recheckMembershipMs",membership),measure("recheckCapabilityMs",async()=>{if(!strategicPilotEnabled&&!await refreshBetaGrant(true))throw Error("strategic_access")})]);
+ if(!same())throw Error("strategic_context_changed");
  report("Aufstellung und Empfehlungen berechnen …");
  const payload={input,history,projection,mode,now:Date.now()};
  // Worker-capable browsers keep rendering/navigation responsive during CPU work.
  // Preserve the established pure fallback only for environments without Worker.
- const result=typeof Worker==="function"?await runStrategicPreviewInWorker(payload):buildPilotPreview({...payload,planStandard:window.CWLPlanningCore.planCwl});
+ const result=await measure("solverMs",()=>typeof Worker==="function"?runStrategicPreviewInWorker(payload):buildPilotPreview({...payload,planStandard:window.CWLPlanningCore.planCwl}));
  if(!same())throw Error("strategic_context_changed");
- return result;
+ // Duration-only diagnostic, scoped to this successful preview; never write it to the shared profile.
+ return {...result,previewTiming:{...timings,totalMs:Math.max(0,Math.round(performance.now()-started))}};
 }
 function strategicAnchor(c){return $(c?.phase==="roster"?"membersStrategicAnchor":"planCwlSeasonEntry")}
 function syncStrategicPilot(){
@@ -808,6 +816,14 @@ const cloud={
  setMemberMetricPreference(value){
   if(!user?.id||!clanId||!["cw","cwl","combined","stars","triples","reliability"].includes(value))return;
   try{localStorage.setItem("cwl-member-metric:"+user.id+":"+clanId,value)}catch{}
+ },
+ getPlanMetricPreference(){
+  if(!user?.id||!clanId)return null;
+  try{return localStorage.getItem("cwl-plan-metric:"+user.id+":"+clanId)}catch{return null}
+ },
+ setPlanMetricPreference(value){
+  if(!user?.id||!clanId||!["combined","current-cwl"].includes(value))return;
+  try{localStorage.setItem("cwl-plan-metric:"+user.id+":"+clanId,value)}catch{}
  },
  getActiveClanTag:()=>clans.find(c=>c.id===clanId)?.clash_tag||null,
  getActivitySession:()=>accountEpoch,
@@ -1152,7 +1168,7 @@ const cloud={
   if(!this.active)return;
   // The UI is deliberately non-editable for viewers; RLS also enforces this server-side.
   const keep=new Set(["planRefreshSuggestions","copyFullPlanBtn","singleDayMode","allDaysMode","nextDayBtn",
-    "mobileOverviewToggle","cwlLiveRefresh","planCwlSeasonOpen","memberSearch","memberFilter","summarySearch","summaryFilter","themeSelect","updateAppBtn",
+    "mobileOverviewToggle","cwlLiveRefresh","planCwlSeasonOpen","planMetricSelect","memberMetricSelect","memberSearch","memberFilter","summarySearch","summaryFilter","themeSelect","updateAppBtn",
     "exportProfileBtn","exportAllBtn","settingsCloudManage","settingsClose","openReleaseHistory","reportBugBtn","moreSettingsBack","moreSettingsCloudBackup"]);
   for(const el of document.querySelectorAll("#view-plan button,#view-plan input,#view-plan select,#view-members button,#view-members input,#view-members select,#view-summary button,#view-summary input,#view-summary select,#view-settings button,#view-settings input,#view-settings select,"+
     "#view-more-settings button,#view-more-settings input,#view-more-settings select")){
@@ -2861,7 +2877,7 @@ function editingDialog(){
  if(document.querySelector(".modal.open,.inline-action-panel.open"))return true;
  const active=document.activeElement;
  // A completed mode selection retains DOM focus; it is not an unsaved draft.
- if(["strategicPilotMode","memberSearch","memberFilter","memberSort","memberMetricSelect","summarySearch","summaryFilter"].includes(active?.id))return false;
+ if(["strategicPilotMode","planMetricSelect","memberSearch","memberFilter","memberSort","memberMetricSelect","summarySearch","summaryFilter"].includes(active?.id))return false;
  return Boolean(active?.matches("input:not([readonly]),textarea,select,[contenteditable='true']")&&
   active.closest("#view-members,#view-plan,#view-summary"));
 }

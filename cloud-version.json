@@ -1,5 +1,5 @@
 {
   "version": "v1.49.0",
   "released": "2026-12-08",
-  "summary": "CWL: Berechnungsdetails zeigen Wechsel, geänderte Vorgaben, Angriffsform, Einsätze und Gegnerdaten je Kriegstag. Veröffentlichte Begründungen bleiben von aktuellen Vorschauen getrennt."
+  "summary": "CWL: Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle Hitrate vergleichen. Vorschauen zeigen ihre tatsächliche Laufzeit; unabhängige Datenabfragen laufen parallel."
 }
