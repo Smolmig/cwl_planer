@@ -6536,7 +6536,7 @@ function memberCompactPerformance(m,progress=null){
   :p?.identifiable?"Hitrate – · noch kein belegter AG":"Hitrate – · keine belegten Daten";
  const hitTitle="CWL aktuell: Anteil der ausgeführten Angriffe dieser Liga mit 3★; offene, ungeklärte und verpasste Angriffe sind keine ausgeführten AG."+
   (p?.unknown?" "+p.unknown+" Einsatz/Einsätze ungeklärt; Quote der belegten AG.":"");
- const form=memberSelectedForm(m,"combined"),value=memberMetricValue(form,"combined");
+ const form=metric==="combined"?memberSelectedForm(m,"combined"):null,value=memberMetricValue(form,"combined");
  const provisional=value!==null&&(form?.formProvisional||form?.attacks<6||form?.formIndex==null);
  const formText="Kombi-Form: "+(value===null?"–":(provisional?"≈ ":"")+value+"/100");
  const formTitle="Kombi-Form wie in Mitglieder · "+(value===null?"Keine vergleichbaren Daten":(form?.attacks||0)+" AG"+(provisional?" · vorläufig":""));
@@ -6551,7 +6551,7 @@ function memberCompactPerformance(m,progress=null){
    (p.running?" · "+p.running+" Angriff(e) im laufenden Krieg":"")+
    " · nur in dieser CWL belegte Angriffe":"";
  const line=(cls,label,title)=>'<span class="'+cls+'" title="'+esc(title)+'" aria-label="'+esc(label+" · "+title)+'">'+esc(label)+'</span>';
- return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'">'+
+ return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'" data-plan-performance-tag="'+esc(m.playerTag||"")+'">'+
   (metric==="current-cwl"?line("cwl-performance-recent","CWL aktuell: "+hit,hitTitle):
    line("cwl-performance-recent",formText,formTitle)+line("cwl-performance-current","CWL aktuell: "+hit,hitTitle))+
   line("cwl-performance-schedule",schedule,schedule+context)+'</span>';
@@ -6560,8 +6560,7 @@ function memberCompactPerformance(m,progress=null){
 function refreshPlanMetric(){
  const progress=currentCwlDisplayProgress(),members=new Map(allKnownMembers().map(m=>[m.id,m]));
  for(const node of document.querySelectorAll(".plan-performance-value[data-plan-performance-id]")){
-  const m=members.get(node.dataset.planPerformanceId);
-  if(!m)continue;
+  const m=members.get(node.dataset.planPerformanceId)||{playerTag:node.dataset.planPerformanceTag};
   const template=document.createElement("template");template.innerHTML=memberCompactPerformance(m,progress);
   if(template.content.firstElementChild)node.replaceWith(template.content.firstElementChild);
  }
