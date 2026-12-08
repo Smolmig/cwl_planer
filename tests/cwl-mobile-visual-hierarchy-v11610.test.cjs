@@ -18,22 +18,22 @@ test("plan performance fits in a quiet side line while retaining exact sources",
  const end=html.indexOf("function memberPerformance(m){",start);
  assert.ok(start>=0&&end>start);
  const fn=vm.runInNewContext(html.slice(start,end)+";memberCompactPerformance",{
-  window:{CWLCloud:{active:true},CWLCloudStats:{getRecentPlayerStats:()=>({
-   hitRate:86,attacks:7,cwlBySeason:{"2026-11":2}
-  })}},
+  window:{CWLCloud:{active:true}},
+  planMetric:()=>"combined",memberSelectedForm:()=>({attacks:8,formIndex:82}),memberMetricValue:b=>b?.formIndex??null,
   state:{cwlLive:{season:"2026-11"}},
   lastPlan:{playedCounts:{kaizen:2},counts:{kaizen:7}},
   currentCwlDisplayProgress:()=>new Map([["kaizen",{
-   executed:2,open:5,unknown:0,missed:0,completed:2,running:0
+   identifiable:true,executed:2,hitRate:50,open:5,unknown:0,missed:0,completed:2,running:0
   }]]),
   esc:v=>String(v).replaceAll("&","&amp;").replaceAll('"',"&quot;")
  });
  const markup=fn({id:"kaizen",playerTag:"#PYL"});
  const wrapper=new JSDOM("<div>"+markup+"</div>").window.document;
- assert.equal(wrapper.querySelector(".cwl-performance-recent").textContent,"3★ 86 % · 7 AG");
+ assert.equal(wrapper.querySelector(".cwl-performance-recent").textContent,"Kombi-Form: 82/100");
+ assert.equal(wrapper.querySelector(".cwl-performance-current").textContent,"CWL aktuell: Hitrate 50 % · 2 AG");
  assert.equal(wrapper.querySelector(".cwl-performance-schedule").textContent,"2 ausgeführt · 5 offen");
- assert.match(wrapper.querySelector(".cwl-performance-recent").title,/7 gespeicherte AG \(CW\/CWL\)/);
- assert.match(wrapper.querySelector(".cwl-performance-recent").getAttribute("aria-label"),/2 AG dieser CWL enthalten/);
+ assert.match(wrapper.querySelector(".cwl-performance-recent").title,/Kombi-Form wie in Mitglieder · 8 AG/);
+ assert.match(wrapper.querySelector(".cwl-performance-current").getAttribute("aria-label"),/Anteil der ausgeführten Angriffe dieser Liga mit 3★/);
  assert.doesNotMatch(wrapper.body.textContent,/Letzte 7 gespeicherte AG/);
 });
 test("member approval uses its original trigger to close, with no floating Schließen button",()=>{
@@ -83,7 +83,7 @@ test("gold mobile navigation is anchored in flow, never overlays player cards",{
      list.innerHTML='<div class="day-card" style="height:2500px">'+
        '<div class="lineup"><div class="player-chip fixed-player">KAIZEN <span class="player-fixed-badge">FIX</span>'+
        '<span class="player-meta"><span class="member-townhall">RH18</span>'+
-       '<span class="cwl-performance-recent">3★ 86 % · 7 AG</span>'+
+       '<span class="cwl-performance-recent">Kombi-Form: 82/100</span><span class="cwl-performance-current">CWL aktuell: Hitrate 50 % · 2 AG</span>'+
        '<span class="cwl-performance-schedule">2 gespielt · 5 geplant</span>'+
        '</span></div></div></div>';
     });
@@ -102,7 +102,7 @@ test("gold mobile navigation is anchored in flow, never overlays player cards",{
     assert.equal(before.position,"static","day bar is not sticky at "+width);
     assert.equal(before.background,"rgba(0, 0, 0, 0)");
     assert.equal(before.label,"none");
-    assert.equal(before.rateWeight,"500");
+    assert.equal(before.rateWeight,"600");
     assert.ok(before.scrollWidth<=before.viewport+2,"horizontal scroll at "+width);
     await page.evaluate(()=>window.scrollTo(0,1200));
     const after=await page.evaluate(()=>({
