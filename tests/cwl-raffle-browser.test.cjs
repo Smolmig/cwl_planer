@@ -24,7 +24,8 @@ test("Ticket reveal centers the real winning ticket and fits recording viewports
    await page.setViewportSize({width,height});await page.evaluate(()=>window.show(800));
    const pending=page.locator("[data-raffle-animation]"),winner=page.locator("[data-raffle-winner]");
    assert.equal(await winner.isVisible(),false);
-   await page.waitForTimeout(875);
+   await page.locator(".draw-stage.settled").waitFor({state:"visible"});
+   assert.match(await pending.innerText(),/Das Gewinnlos steht fest!/);
    const geometry=await page.locator(".draw-stage").evaluate(n=>{
     const a=n.getBoundingClientRect(),tile=n.querySelector(".draw-tile:nth-child(37)").getBoundingClientRect();
     return {center:Math.abs((a.left+a.right)/2-(tile.left+tile.right)/2),noOverflow:document.documentElement.scrollWidth<=innerWidth+2};

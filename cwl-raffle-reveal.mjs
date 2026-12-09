@@ -64,7 +64,12 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  .draw-reveal .draw-progress span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#9b7034,#ffe5a0);transform-origin:left;animation:draw-progress var(--duration) linear both}
  .draw-reveal .draw-skip{min-height:44px;padding:8px 18px;color:#e3c88e;background:transparent;border:1px solid #806431;border-radius:10px;cursor:pointer;font:inherit}
  .draw-reveal .draw-winner{position:relative;padding:14px 18px;animation:draw-winner-in .7s cubic-bezier(.16,1,.3,1) both;z-index:2}
- .draw-reveal .draw-crown{display:grid;place-items:center;width:84px;height:84px;margin:12px auto 16px;color:#201509;font-size:40px;border-radius:24px;background:linear-gradient(140deg,#ffe6a5,#c18730);box-shadow:0 0 45px #dca44955;transform:rotate(-5deg)}
+ .draw-reveal .draw-crown{display:grid;place-items:center;width:86px;height:86px;margin:12px auto 16px;color:#38250b;border:1px solid #fff1bd;border-radius:26px;background:linear-gradient(145deg,#fff1bc,#dfb15d 58%,#ab7530);box-shadow:0 0 45px #dca44955,inset 0 1px 2px #fff3;transform:rotate(-5deg)}
+ .draw-reveal .draw-crown svg{width:53px;height:53px;filter:drop-shadow(0 1px 0 #fff6)}
+ .draw-reveal .draw-stage.settled .draw-marker{box-shadow:0 0 40px #ffcf7770,inset 0 0 36px #f4be5536;border-color:#ffe8ab}
+ .draw-reveal .draw-stage.settled .draw-tile.is-selected{background:linear-gradient(150deg,#634824,#29221a)}
+ .draw-reveal .draw-stage.settled .draw-tile.is-selected strong{color:#ffdc88}
+ .draw-reveal .draw-winner .draw-tag{font-variant-numeric:tabular-nums}
  .draw-reveal .draw-winner h3{margin:8px 0;font-size:clamp(28px,7vw,60px);font-weight:900;color:#ffdc88;line-height:1.06;overflow-wrap:anywhere;letter-spacing:-.045em}
  .draw-reveal .draw-winner .draw-tag{color:#d5c6a9;font-size:13px}
  .draw-reveal .draw-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
@@ -79,15 +84,17 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  const motion=animate&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
  const duration=Math.max(0,Math.min(12000,Number.isFinite(delay)?delay:8200));
  wrap.style.setProperty("--duration",duration+"ms");
+ const phase=el("p","Die Lose laufen …","draw-subtitle");
  pending.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"GOLDPASS · OFFIZIELLE ZIEHUNG","draw-label"),
-  el("h3","Wer gewinnt?","draw-title"),el("p","Die Lose laufen …","draw-subtitle"));
+  el("h3","Wer gewinnt?","draw-title"),phase);
  const reel=raffleReel(rows,ticket,winnerTag);
+ let stage=null;
  if(reel){
-  const stage=el("div","","draw-stage"),track=el("div","","draw-track"),marker=el("div","","draw-marker");
+  stage=el("div","","draw-stage");const track=el("div","","draw-track"),marker=el("div","","draw-marker");
   stage.setAttribute("aria-hidden","true");track.style.setProperty("--end",String(-reel.stop-.5));
   if(motion)track.classList.add("spinning");
-  for(const t of reel.tiles){
-   const tile=el("div","","draw-tile");tile.append(el("small","LOS "+String(t.ticket).padStart(3,"0")),el("strong",t.name));track.append(tile);
+  for(const [i,t] of reel.tiles.entries()){
+   const tile=el("div","","draw-tile"+(i===reel.stop?" is-selected":""));tile.append(el("small","LOS "+String(t.ticket).padStart(3,"0")),el("strong",t.name));track.append(tile);
   }
   stage.append(track,marker);pending.append(stage);
  }
@@ -95,8 +102,12 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  const status=el("p",reel?reel.total+" gültige Lose · ein Gewinner":"Das gespeicherte Ergebnis wird enthüllt.","draw-subtitle");status.setAttribute("role","status");pending.append(status);
  const skip=el("button","Ergebnis anzeigen","draw-skip");skip.type="button";pending.append(skip);
  result.setAttribute("role","status");
+ const trophy=el("div","","draw-crown"),ns="http://www.w3.org/2000/svg",symbol=document.createElementNS(ns,"svg");
+ trophy.setAttribute("aria-hidden","true");symbol.setAttribute("viewBox","0 0 64 64");symbol.setAttribute("fill","none");symbol.setAttribute("stroke","currentColor");symbol.setAttribute("stroke-width","3.4");symbol.setAttribute("stroke-linejoin","round");symbol.setAttribute("stroke-linecap","round");
+ for(const d of ["M19 11h26v12c0 12-6 18-13 18S19 35 19 23V11Z","M19 16H8v5c0 7 5 11 13 11M45 16h11v5c0 7-5 11-13 11M32 41v10m-13 5h26m-21-5h16v5","m32 17 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"]){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);symbol.append(p)}
+ trophy.append(symbol);
  result.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"OFFIZIELLES ERGEBNIS","draw-label"),
-  el("div","♛","draw-crown"),el("p","Herzlichen Glückwunsch!","draw-subtitle"),el("h3",String(winnerName||winnerTag||"")),
+  trophy,el("p","Herzlichen Glückwunsch!","draw-subtitle"),el("h3",String(winnerName||winnerTag||"")),
   el("p",String(winnerTag||""),"draw-tag"));
  if(subtitle)result.append(el("p",subtitle,"draw-subtitle"));
  if(reel)result.append(el("p","Gewinnlos "+(ticket+1)+" von "+reel.total,"draw-subtitle"));
@@ -104,15 +115,20 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  for(let i=0;i<32;i++){const p=el("i");p.style.setProperty("--x",(i*37%100)+"%");p.style.setProperty("--c",["#fbd789","#d09c47","#fff5d8","#8eaa95"][i%4]);p.style.setProperty("--r",(i*79%720-360)+"deg");p.style.setProperty("--drift",(i*29%160-80)+"px");p.style.setProperty("--d",(i%7)*.07+"s");sparks.append(p)}
  wrap.append(style,pending,result,sparks,drawRandomnessInfo(weighted,test));
  result.dataset.raffleWinner="true";pending.dataset.raffleAnimation="true";
- let timer=null,shown=false;
- const reveal=()=>{if(shown)return;shown=true;if(timer!==null){clearTimeout(timer);timer=null}
+ const timers=[];let shown=false;
+ const later=(ms,action)=>timers.push(setTimeout(()=>{if(wrap.isConnected&&!shown)action()},ms));
+ const reveal=()=>{if(shown)return;shown=true;for(const t of timers)clearTimeout(t);
   pending.hidden=true;result.hidden=false;sparks.hidden=!motion;onReveal();};
  skip.onclick=reveal;
  if(motion){
   result.hidden=true;
   const frame=globalThis.requestAnimationFrame;
   if(typeof frame==="function")frame(()=>{if(wrap.isConnected&&!shown&&typeof wrap.scrollIntoView==="function")wrap.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})});
-  timer=setTimeout(()=>{if(wrap.isConnected)reveal()},duration+(reel?650:0));
+  if(reel){
+   if(duration>=3000)later(Math.round(duration*.72),()=>{phase.textContent="Die Entscheidung fällt …"});
+   later(duration,()=>{stage.classList.add("settled");phase.textContent="Das Gewinnlos steht fest!"});
+  }
+  later(duration+(reel?950:0),reveal);
  }
  else{result.classList.remove("draw-winner");reveal()}
  return wrap;
