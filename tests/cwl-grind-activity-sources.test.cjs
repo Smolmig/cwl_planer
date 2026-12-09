@@ -36,3 +36,14 @@ test("Games Champion snapshots require identity, valid counter and explicit acco
  assert.equal(gamesChampionSnapshot(player,{...profile,achievements:[]},"2026-12-01T00:00:00Z"),null);
  assert.equal(gamesChampionDelta(b,{...a,observedAt:"2026-12-03T00:00:00.000Z"}),null);
 });
+
+test("canonical timestamp normalization is idempotent and accepts both provider and ISO forms",async()=>{
+ const {gamesChampionSnapshot,gamesChampionDelta}=await load();
+ const profile={tag:player,achievements:[{name:"Games Champion",village:"home",value:5}]};
+ for(const date of ["20261201T000000.000Z","2026-12-01T00:00:00Z","2026-12-01T00:00:00.000Z"]){
+  const a=gamesChampionSnapshot(player,profile,date);
+  assert.equal(a.observedAt,"2026-12-01T00:00:00.000Z");
+  const b={...a,observedAt:"2026-12-02T00:00:00.000Z",value:9};
+  assert.equal(gamesChampionDelta(a,b).value,4);
+ }
+});

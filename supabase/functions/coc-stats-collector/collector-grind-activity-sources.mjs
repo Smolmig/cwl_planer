@@ -6,7 +6,7 @@ const count=x=>Number.isSafeInteger(x)&&x>=0;
 function timestamp(x){
  if(typeof x!=="string")return null;
  const compact=/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\.\d{3})?Z$/.exec(x);
- const iso=compact?compact[1]+"-"+compact[2]+"-"+compact[3]+"T"+compact[4]+":"+compact[5]+":"+compact[6]+(compact[7]||".000")+"Z":x.replace(/(\d{2})Z$/,"$1.000Z");
+ const iso=compact?compact[1]+"-"+compact[2]+"-"+compact[3]+"T"+compact[4]+":"+compact[5]+":"+compact[6]+(compact[7]||".000")+"Z":x.replace(/(:\d{2})Z$/,"$1.000Z");
  if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(iso))return null;
  const ms=Date.parse(iso);
  return Number.isFinite(ms)&&new Date(ms).toISOString()===iso?iso:null;
