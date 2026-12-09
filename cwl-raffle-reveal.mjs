@@ -108,7 +108,7 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  const reveal=()=>{if(shown)return;shown=true;if(timer!==null){clearTimeout(timer);timer=null}
   pending.hidden=true;result.hidden=false;sparks.hidden=!motion;onReveal();};
  skip.onclick=reveal;
- if(motion){result.hidden=true;timer=setTimeout(()=>{if(wrap.isConnected)reveal()},duration)}
+ if(motion){result.hidden=true;timer=setTimeout(()=>{if(wrap.isConnected)reveal()},duration+(reel?650:0))}
  else{result.classList.remove("draw-winner");reveal()}
  return wrap;
 }

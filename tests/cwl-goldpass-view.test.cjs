@@ -28,13 +28,17 @@ test("Owner preview recalculates without mutating profile and clears on loss of 
   const root=document.getElementById("root"),view=createGoldpassPreview({root,getProfile:()=>profile,getContext:()=>context});
   assert.equal(view.open(),true);
   assert.match(root.textContent,/Keine offizielle Ziehung möglich/);
+  assert.match(root.textContent,/0 Lose insgesamt/);
+  const minimum=[...root.querySelectorAll("label")].find(x=>x.textContent==="Mindestanzahl").querySelector("input");
+  minimum.value="1";minimum.dispatchEvent(new dom.window.Event("input"));
   assert.match(root.textContent,/4 Lose insgesamt/);
   assert.equal(root.querySelector("img"),null);
-  assert.match(root.textContent,/2 Lose = 1 Los für Angriffe \+ 1 Los für Dreier/);
+  assert.match(root.textContent,/4 Lose = 1 Los für Angriffe \+ 3 Lose für Dreier/);
   assert.equal(root.querySelector("details").open,false);
   root.querySelector("details").open=true;
   const numberInputs=root.querySelectorAll('input[type="number"]');
-  numberInputs[1].value="4";numberInputs[1].dispatchEvent(new dom.window.Event("input"));
+  const triple=[...root.querySelectorAll("label")].find(x=>x.textContent==="Bonus je 3★-Angriff").querySelector("input");
+  triple.value="4";triple.dispatchEvent(new dom.window.Event("input"));
   assert.match(root.textContent,/5 Lose insgesamt/);
   const organizer=[...root.querySelectorAll("label")].find(x=>x.textContent==="Veranstalter").querySelector("input");
   organizer.checked=true;organizer.dispatchEvent(new dom.window.Event("change"));
@@ -134,5 +138,24 @@ test("historical template deliberately applies complete rules, leaves eligibilit
   assert.equal(button("Offiziell ziehen").disabled,true);
   button("Regeln speichern").click();await new Promise(r=>setImmediate(r));
   assert.deepEqual(stored.rules,RAFFLE_PRESETS.october);assert.equal(stored.eligibility[player].discord,true);assert.equal(calls.filter(q=>q.action==="draw").length,0);
+ }finally{if(before===undefined)delete global.document;else global.document=before;dom.window.close()}
+});
+
+test("New draft recommended threshold and missed rule can be saved before complete evidence",async()=>{
+ const {createGoldpassPreview}=await import("../cwl-goldpass-view.mjs");
+ const {RAFFLE_PRESETS,rafflePreview}=await import("../cwl-goldpass-core.mjs");
+ const dom=new JSDOM("<main></main>"),before=global.document;global.document=dom.window.document;
+ try{
+  const e={complete:false,ended:1,warCount:5,players:[{tag:player,name:"Spieler",appearances:1,attacks:1,stars:3,one:0,two:0,three:1,missed:0}]};
+  let saved={revision:0,rules:RAFFLE_PRESETS.balanced,eligibility:{},organizerConfirmed:false};
+  const calls=[],api=async q=>{calls.push(q);if(q.action==="save")saved={revision:1,rules:q.rules,eligibility:q.eligibility,organizerConfirmed:q.organizerConfirmed};return {...saved,evidence:e,preview:rafflePreview(e,saved.rules,saved.eligibility),witness:"w"}};
+  const root=document.querySelector("main"),view=createGoldpassPreview({root,getProfile:()=>({cwlLive:snapshot("2026-11")}),getContext:()=>({owner:true,clanId:"A",clanTag:own}),api});
+  view.open();await new Promise(r=>setImmediate(r));
+  const button=t=>[...root.querySelectorAll("button")].find(b=>b.textContent===t);
+  assert.match(root.textContent,/0 Lose insgesamt/);assert.equal(button("Offiziell ziehen").disabled,true);
+  assert.equal(saved.revision,0);assert.equal(calls.length,1);
+  button("Regeln speichern").click();await new Promise(r=>setImmediate(r));
+  assert.deepEqual(saved.rules,RAFFLE_PRESETS.fair);assert.equal(button("Offiziell ziehen").disabled,true);
+  assert.equal(calls.filter(q=>q.action==="draw").length,0);
  }finally{if(before===undefined)delete global.document;else global.document=before;dom.window.close()}
 });

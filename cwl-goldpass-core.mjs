@@ -4,7 +4,7 @@ const validTag=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 export const DEFAULT_RAFFLE_RULES=Object.freeze({minimumType:"none",minimum:0,base:1,one:0,two:0,three:2,perStar:0,requireDiscord:false});
 export const RAFFLE_PRESETS=Object.freeze({
- fair:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:3,perAttack:1,highBonus:0,perfectBonus:0}),
+ fair:Object.freeze({...DEFAULT_RAFFLE_RULES,minimumType:"triples",minimum:3,base:0,three:3,perAttack:1,highBonus:0,perfectBonus:0,excludeMissed:true}),
  balanced:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:1,perAttack:1,highBonus:1,perfectBonus:1}),
  performance:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:2,perAttack:1,highBonus:1,perfectBonus:1}),
  participation:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:1,perAttack:2,highBonus:0,perfectBonus:0}),
@@ -26,14 +26,14 @@ export function normalizeRaffleRules(input={}){
  if(!["none","triples","stars","attacks"].includes(r.minimumType))throw Error("invalid_minimum");
  const limit=r.minimumType==="stars"?21:r.minimumType==="none"?0:7;
  if(!integer(r.minimum,0,limit)||!["base","one","two","three","perStar","perAttack","highBonus","perfectBonus"].every(k=>integer(r[k],0,100))||
-    typeof r.requireDiscord!=="boolean")throw Error("invalid_weights");
- return Object.fromEntries([...Object.keys(DEFAULT_RAFFLE_RULES),"perAttack","highBonus","perfectBonus"].map(k=>[k,r[k]]));
+    typeof r.requireDiscord!=="boolean"||(Object.hasOwn(input,"excludeMissed")&&typeof r.excludeMissed!=="boolean"))throw Error("invalid_weights");
+ return Object.fromEntries([...Object.keys(DEFAULT_RAFFLE_RULES),"perAttack","highBonus","perfectBonus",...(Object.hasOwn(input,"excludeMissed")?["excludeMissed"]:[])].map(k=>[k,r[k]]));
 }
 // Compare all persisted rule fields, not just ticket weights. Missing
 // optional legacy fields normalize to zero, never to new preset values.
 export function rafflePresetKey(r){
  try{const n=normalizeRaffleRules(r);return Object.entries(RAFFLE_PRESETS).find(([,p])=>{
-  const expected=normalizeRaffleRules(p);return Object.keys(expected).every(k=>expected[k]===n[k])
+  const expected=normalizeRaffleRules(p);return Object.keys(expected).every(k=>expected[k]===n[k])&&(expected.excludeMissed===true)===(n.excludeMissed===true)
  })?.[0]||"custom"}catch{return "custom"}
 }
 export function collectRaffleEvidence(snapshot,expectedClan){
@@ -93,9 +93,10 @@ export function rafflePreview(evidence,input={},eligibility={}){
   else if(e.excluded===true)reason="Manuell ausgeschlossen";
   else if(rules.requireDiscord&&e.discord!==true)reason="Discord nicht bestätigt";
   else if(metric<rules.minimum&&e.override!==true)reason="Mindestleistung nicht erreicht";
+  else if(rules.excludeMissed===true&&integer(p.missed,1,p.appearances-p.attacks)&&e.missedException!==true)reason="Angriff vergessen";
   const tickets=reason?0:raffleTicketBreakdown(p,rules,evidence.warCount).reduce((sum,[,n])=>sum+n,0);
   if(!reason&&!tickets)reason="Keine Lose nach aktueller Regel";
-  return {...p,eligible:!reason,reason,tickets,decision:{organizer:e.organizer===true,excluded:e.excluded===true,discord:e.discord===true,override:e.override===true}};
+  return {...p,eligible:!reason,reason,tickets,decision:{organizer:e.organizer===true,excluded:e.excluded===true,discord:e.discord===true,override:e.override===true,...(e.missedException===true?{missedException:true}:{})}};
  });
  const total=rows.reduce((n,p)=>n+p.tickets,0);
  return {rules,total,rows:rows.map(p=>({...p,probability:total?p.tickets/total:0})),

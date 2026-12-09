@@ -87,8 +87,21 @@ test("Fair recommendation rewards triples, modestly rewards additional attacks a
  const make=(tag,attacks,three)=>({tag,appearances:Math.max(attacks,1),attacks,three,two:attacks-three,one:0,stars:3*three+2*(attacks-three)});
  const players=[make(a,4,4),make(b,7,4),make(enemy,7,0),make("#J9QL",7,7),make("#R9QL",0,0)];
  const p=rafflePreview({warCount:7,complete:true,players},RAFFLE_PRESETS.fair);
- assert.deepEqual(p.rows.map(r=>r.tickets),[16,19,7,28,0]);
+ assert.deepEqual(p.rows.map(r=>r.tickets),[16,19,0,28,0]);
  assert.equal(rafflePresetKey(RAFFLE_PRESETS.fair),"fair");
- assert.equal(p.rows[2].eligible,true);assert.equal(p.rows[4].eligible,false);
+ assert.equal(p.rows[2].eligible,false);assert.equal(p.rows[4].eligible,false);
  assert.equal(rafflePreview({warCount:5,complete:true,players:[make(a,4,4)]},RAFFLE_PRESETS.fair).total,16);
+});
+
+test("confirmed missed attack excludes by default, exception does not waive minimum or Discord",async()=>{
+ const {rafflePreview,RAFFLE_PRESETS}=await load();
+ const players=[{tag:a,appearances:5,attacks:4,stars:12,one:0,two:0,three:4,missed:1},
+ {tag:b,appearances:5,attacks:4,stars:10,one:0,two:2,three:2,missed:0,unknown:1}];
+ const e={complete:false,warCount:7,players},rules=RAFFLE_PRESETS.fair;
+ assert.deepEqual(rafflePreview(e,rules).rows.map(p=>p.tickets),[0,0]);
+ assert.deepEqual(rafflePreview(e,rules,{[a]:{missedException:true},[b]:{missedException:true}}).rows.map(p=>p.tickets),[16,0]);
+ assert.equal(rafflePreview(e,{...rules,minimum:0}).rows[1].tickets,10);
+ assert.equal(rafflePreview(e,{...rules,requireDiscord:true},{[a]:{missedException:true}}).rows[0].tickets,0);
+ assert.equal(rafflePreview(e,{...rules,excludeMissed:false}).rows[0].tickets,16);
+ assert.throws(()=>rafflePreview(e,{...rules,excludeMissed:"true"}),/invalid_weights/);
 });
