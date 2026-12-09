@@ -166,7 +166,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);root.append(saveBtn);
   if(!current)return;
   root.append(n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
-   n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord und Abstimmungen werden manuell gesetzt.","statusline"),
+   n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Spenden starten bei null; nur eindeutig im Zeitraum belegte Zuwächse werden angerechnet. Frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord und Abstimmungen werden manuell gesetzt.","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
   if(Array.isArray(current.pool)&&current.pool.length){
    const testResult=n("div"),test=button("Testziehung starten",()=>{
@@ -190,6 +190,10 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    for(const check of p.checks||[]){
     const numeric=typeof check.minimum==="number";
     card.append(n("p",names[check.metric]+": "+(numeric?(check.value??"–")+" / "+check.minimum:({met:"Ja",unmet:"Nein",unknown:"Unbekannt"})[check.status])+(numeric?" · "+(check.status==="met"?"Ziel belegt":"Ziel noch nicht belegt"):""),"statusline"));
+    if(check.metric==="donations"){
+     const ambiguous=p.evidence?.donations?.ambiguousIntervals;
+     if(Number.isSafeInteger(ambiguous)&&ambiguous>0)card.append(n("small",ambiguous+" "+(ambiguous===1?"Spendenintervall konnte":"Spendenintervalle konnten")+" nicht eindeutig dem Zeitraum zugeordnet werden und "+(ambiguous===1?"wurde":"wurden")+" nicht angerechnet.","statusline"));
+    }
     if(numeric){const r=draft.rules.find(x=>x.metric===check.metric);if(r)try{const pace=activityGoalPace(r,draft,date);card.append(n("small","Orientierung: "+Math.round(pace.perWeek)+"/Woche · bis heute etwa "+pace.expected,"statusline"))}catch{}}
    }
    const d=draft.decisions[p.tag]||{},discord=select([["","Unbekannt"],["yes","Ja"],["no","Nein"]],p.discord===true?"yes":p.discord===false?"no":"");

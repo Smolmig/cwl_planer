@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'supabase/experimental/grind-donation-intervals.sql'
+      - 'supabase/experimental/grind-donation-campaign.sql'
+      - 'tests/sql/cwl-grind-donation-campaign.sql'
       - 'tests/sql/cwl-grind-donation-intervals.sql'
       - '.github/workflows/grind-donation-interval-sql.yml'
 permissions:
@@ -40,6 +42,12 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261113230000_cwl_clan_loyalty_absence_greatest_fix.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-intervals.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-donation-intervals.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261031125500_cwl_private_attack_history_stats.sql
+          # Later live schema has this provenance column; only this fixture supplies it.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "ALTER TABLE public.cwl_stat_wars ADD COLUMN IF NOT EXISTS source_clash_tag text;"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/cwl-activity-campaign-release.sql -f scripts/cwl-activity-member-marks-release.sql -f scripts/cwl-activity-person-pool-release.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-campaign.sql -f tests/sql/cwl-grind-donation-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
       - name: Stop disposable database
         if: always()
         run: |
