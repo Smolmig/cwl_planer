@@ -1,5 +1,5 @@
 {
   "version": "v1.51.1",
   "released": "2026-12-09",
-  "summary": "Grind: Spendenfortschritt sicher auf den Kampagnenzeitraum begrenzen, belegte Zuwächse bei Resets erhalten und unklare Intervalle anzeigen. Datensicherung erhält die neuen Beobachtungsintervalle."
+  "summary": "Grind: Spendenfortschritt sicher auf den Kampagnenzeitraum begrenzen und unklare Intervalle anzeigen. Backup und Wiederherstellung erhalten belegte Zuwächse."
 }
