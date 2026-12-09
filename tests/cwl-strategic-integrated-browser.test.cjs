@@ -194,6 +194,10 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   const cwl=page.locator("#view-goldpass"),grind=page.locator("#view-activity-goldpass");
   const cwlBtn=name=>cwl.getByRole("button",{name,exact:true}),grindBtn=name=>grind.getByRole("button",{name,exact:true});
   const preset=cwl.locator('select:has(option[value="october"])');
+  const advanced=cwl.getByText("Weitere Losregeln & Vorlagen",{exact:true});
+  await cwlBtn("Empfohlene Regel verwenden").waitFor();
+  assert.equal(await preset.isVisible(),false,"advanced rules initially collapsed");
+  await advanced.click();
   try{await preset.waitFor()}catch(e){throw Error("Goldpass did not render: "+JSON.stringify({active:await cwl.evaluate(n=>n.classList.contains("active")),content:await cwl.locator("#goldpassContent").textContent(),calls:await page.evaluate(()=>window.__goldCalls),errors}),{cause:e})}
   await preset.selectOption("october");
   assert.match(await cwl.innerText(),/75 Lose insgesamt/);
@@ -242,6 +246,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   // Unsaved CWL settings and sandbox remain independent across both real tabs.
   await grindBtn("CWL-Verlosung").click();
   assert.equal(await preset.inputValue(),"october");
+  assert.equal(await preset.isVisible(),false,"legacy template remains selected without reopening advanced settings");
   await cwlBtn("Regeln speichern").click();
   await cwl.getByText("Regeln gespeichert.",{exact:true}).waitFor();
   await cwlBtn("Offiziell ziehen").click();

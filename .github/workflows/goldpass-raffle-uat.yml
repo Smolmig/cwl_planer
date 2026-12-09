@@ -5,6 +5,7 @@ on:
       - 'cwl-goldpass-*.mjs'
       - 'cwl-raffle-reveal.mjs'
       - 'supabase/experimental/goldpass-*.sql'
+      - 'supabase/migrations/*_goldpass_missed_attack_policy.sql'
       - 'tests/sql/cwl-goldpass-*.sql'
       - 'tests/cwl-goldpass-*.test.cjs'
       - 'tests/cwl-raffle-*.test.cjs'
@@ -44,7 +45,8 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/cwl-goldpass-official-release.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/cwl-goldpass-fair-rules-release.sql
           (cd "$LOCAL_WORK" && supabase migration new goldpass_missed_attack_policy)
-          cp supabase/experimental/goldpass-missed-attack-policy.sql "$LOCAL_WORK"/supabase/migrations/*_goldpass_missed_attack_policy.sql
+          cmp supabase/experimental/goldpass-missed-attack-policy.sql supabase/migrations/20261209141454_goldpass_missed_attack_policy.sql
+          cp supabase/migrations/20261209141454_goldpass_missed_attack_policy.sql "$LOCAL_WORK"/supabase/migrations/*_goldpass_missed_attack_policy.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/supabase/migrations/*_goldpass_missed_attack_policy.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-goldpass-missed-attack-policy.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-goldpass-fair-rules-rollback-fixture.sql -c ROLLBACK

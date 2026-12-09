@@ -108,7 +108,12 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  const reveal=()=>{if(shown)return;shown=true;if(timer!==null){clearTimeout(timer);timer=null}
   pending.hidden=true;result.hidden=false;sparks.hidden=!motion;onReveal();};
  skip.onclick=reveal;
- if(motion){result.hidden=true;timer=setTimeout(()=>{if(wrap.isConnected)reveal()},duration+(reel?650:0))}
+ if(motion){
+  result.hidden=true;
+  const frame=globalThis.requestAnimationFrame;
+  if(typeof frame==="function")frame(()=>{if(wrap.isConnected&&!shown&&typeof wrap.scrollIntoView==="function")wrap.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})});
+  timer=setTimeout(()=>{if(wrap.isConnected)reveal()},duration+(reel?650:0));
+ }
  else{result.classList.remove("draw-winner");reveal()}
  return wrap;
 }
