@@ -37,3 +37,21 @@ test("Manual participation is independent of Discord membership and unknown stay
  assert.equal(check(rules,evidence,{discord:true,voted:true,organizer:true}).status,"excluded");
  assert.throws(()=>check([{metric:"cwStars",minimum:28},{metric:"cwStars",minimum:1}],evidence));
 });
+
+test("Live observed case-folded Ranked and HomeVillage types normalize without guessing other modes",async()=>{
+ const {normalizeBattleLog}=await load();
+ const result=normalizeBattleLog(player,[battle("Ranked"),battle("RANKED"),battle("HomeVillage"),battle("HOME_VILLAGE"),battle("rankedbattle"),battle("pvp"),battle("Ranked","20261125T183002.000Z",{attack:false})]);
+ assert.deepEqual(result.records.map(x=>x.mode),["HOME_VILLAGE","RANKED"]);
+ assert.equal(result.defenses,1);assert.equal(result.rejected,2);assert.equal(result.coverage,"unknown");
+});
+test("Missing opponent metadata cannot duplicate an attack and contradictory opponents quarantine it",async()=>{
+ const {normalizeBattleLog}=await load();
+ const missing=battle("Ranked",undefined,{opponentPlayerTag:null});
+ const known=battle("ranked");
+ for(const records of [[missing,known],[known,missing]]){
+  const r=normalizeBattleLog(player,records);
+  assert.equal(r.records.length,1);assert.equal(r.records[0].opponentTag,"#8PYL");
+ }
+ const conflict=normalizeBattleLog(player,[missing,known,battle("Ranked",undefined,{opponentPlayerTag:"#G9QL"}),known]);
+ assert.equal(conflict.records.length,0);assert.equal(conflict.ambiguous,1);
+});
