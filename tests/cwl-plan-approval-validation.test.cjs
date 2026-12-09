@@ -44,7 +44,7 @@ test("No approval when planner engine fails to load or profile is invalid",()=>{
 test("Owner lock, editor submission and owner acceptance all enforce validation",()=>{
  assert.match(cloud,/if\(lock\)assertPlanningReady\(storage\.getProfile\(\)\)/);
  assert.match(cloud,/assertPlanningReady\(proposal\)/);
- assert.match(cloud,/assertPlanningReady\(proposed\.suggested_profile\)/);
+ assert.match(cloud,/assertPlanningReady\(preview\.profile\)/);
  assert.match(cloud,/toggleButton\.disabled=invalid/);
  assert.match(cloud,/submitButton\.disabled=!changedSerial\|\|storage\.getPlanningState/);
  assert.match(html,/getPlanningState:\(\)=>\(\{ok:lastPlan\?\.ok===true/);

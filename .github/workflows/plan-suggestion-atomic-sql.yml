@@ -30,7 +30,8 @@ jobs:
           supabase migration new plan_suggestion_three_way
           mkdir -p generated
           mv supabase/migrations/*.sql generated/
-          cp "$GITHUB_WORKSPACE/supabase/experimental/plan-suggestion-three-way.sql" generated/*.sql
+          cmp "$GITHUB_WORKSPACE/supabase/experimental/plan-suggestion-three-way.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261208225208_plan_suggestion_three_way.sql"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261208225208_plan_suggestion_three_way.sql" generated/*.sql
           supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
           umask 077
           supabase status -o env > local.env
