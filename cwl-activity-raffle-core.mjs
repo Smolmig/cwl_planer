@@ -49,6 +49,29 @@ export function normalizeBattleLog(playerTag,items){
  return {records:[...records.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp)||a.key.localeCompare(b.key)),
   rejected,defenses,ambiguous:conflicts.size,coverage:"unknown"};
 }
+// Grind Multiplayer counts only wins (at least one star), not all attempts.
+// Normalize and quarantine conflicting events BEFORE filtering losses.
+// Ranked and Legend retain all confirmed offensive attempts, including 0 stars.
+// This projection is a lower bound only, not a proof of complete history or
+// membership in a campaign clan at battle time.
+export function projectBattleGrind(playerTag,items,{start,end}={}){
+ const lo=parseBattleTime(start),hi=parseBattleTime(end);
+ if(!lo||!hi||lo>=hi)throw Error("invalid_battle_window");
+ const normalized=normalizeBattleLog(playerTag,items);
+ const inside=normalized.records.filter(r=>r.timestamp>=lo&&r.timestamp<hi);
+ const counted=inside.filter(r=>r.mode!=="HOME_VILLAGE"||r.stars>=1);
+ const evidence={};
+ for(const [mode,prefix] of [["HOME_VILLAGE","home"],["RANKED","ranked"],["LEGEND","legend"]]){
+  const rows=counted.filter(r=>r.mode===mode);
+  // An absent mode is unknown, not a confirmed zero.
+  if(!rows.length)continue;
+  const values={Attacks:rows.length,Stars:rows.reduce((n,r)=>n+r.stars,0)};
+  if(mode!=="LEGEND")values.Triples=rows.filter(r=>r.stars===3).length;
+  for(const [key,value] of Object.entries(values))evidence[prefix+key]={value,coverage:"lower_bound"};
+ }
+ return {evidence,counted,excludedHomeLosses:inside.filter(r=>r.mode==="HOME_VILLAGE"&&r.stars===0).length,
+  rejected:normalized.rejected,defenses:normalized.defenses,ambiguous:normalized.ambiguous,coverage:"unknown"};
+}
 // A threshold may be established by a lower bound for monotonic counts only.
 // A provisional percentage cannot be treated as a lower bound.
 export function evaluateActivityRequirement(rule,evidence,marks={}){
