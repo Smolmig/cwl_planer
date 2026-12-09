@@ -226,6 +226,30 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
     }
    }
   }
+  // Full motion in the real Cloud shell, without an official draw RPC.
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await cwlBtn("Testziehung starten").click();
+  const running=cwl.locator("[data-raffle-animation]");
+  const winner=cwl.locator("[data-raffle-winner]");
+  await running.waitFor({state:"visible"});
+  assert.equal(await winner.isVisible(),false);
+  assert.equal(await running.locator(".draw-track").evaluate(n=>getComputedStyle(n).animationDuration),"8.2s");
+  assert.equal(await running.locator(".draw-tile").count(),40);
+  await page.evaluate(()=>window.CWLGoldpassPreview.refresh());
+  assert.equal(await running.isVisible(),true,"background refresh must not cut off animation");
+  await running.locator(".draw-stage.settled").waitFor({state:"visible"});
+  const distance=await running.locator(".draw-stage").evaluate(n=>{
+   const a=n.getBoundingClientRect(),b=n.querySelector(".draw-tile.is-selected").getBoundingClientRect();
+   return Math.abs((a.left+a.right-b.left-b.right)/2);
+  });
+  assert.ok(distance<2,"real Cloud shell centers actual winning ticket");
+  if(dir)await page.screenshot({path:path.join(dir,"goldpass-cloud-reel-390.png")});
+  await winner.waitFor({state:"visible"});
+  assert.match(await winner.innerText(),/Gewinnlos \d+ von 75/);
+  if(dir)await page.screenshot({path:path.join(dir,"goldpass-cloud-winner-390.png")});
+  assert.deepEqual(await count(),[]);
+  await page.emulateMedia({reducedMotion:"reduce"});
   await check(cwl,"cwl");
   await cwlBtn("Grind-Verlosung").click();await grindBtn("Testen").waitFor();
   // Wait for the list request to finish rather than relying on timing.

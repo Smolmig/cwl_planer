@@ -1,5 +1,5 @@
 {
-  "version": "v1.50.0",
+  "version": "v1.51.0",
   "released": "2026-12-09",
-  "summary": "CWL: Kurzfristige Notfallwechsel mit möglichst wenigen Änderungen an der nächsten Aufstellung. Der aktivierte Schutz hält die Aufstellung bei Live-Abgleichen stabil und erklärt notwendige Wechsel."
+  "summary": "CWL-Goldpass: einfache Losregel, wählbare Mindestdreier und Fehlangriff-Ausnahmen. Neue Losbahn mit Gewinner-Enthüllung für CWL und Grind."
 }
