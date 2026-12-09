@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 17
     strategy:
       matrix:
-        mode: [legacy, fresh, multi]
+        mode: [legacy, fresh, multi, missing-history]
     services:
       postgres:
         image: postgres:17
@@ -38,6 +38,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: Build isolated PostgreSQL 17 RLS and real two-clan 17-area source
+        if: matrix.mode != 'missing-history'
         run: |
           set -euo pipefail
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-cloud-export-fixture.sql
@@ -50,6 +51,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261121101000_cwl_atomic_multi_clan_restore.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120142000_cwl_witnessed_atomic_missing_history_recovery.sql
       - name: Preserve legacy witness or prove new field through real restore
+        if: matrix.mode != 'missing-history'
         env:
           MODE: ${{ matrix.mode }}
         run: |
@@ -66,3 +68,46 @@ jobs:
             fi
             test "$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.cwl_clan_donation_observations WHERE clan_id='88888888-8888-4888-8888-888888888888' AND interval_start=observed_at-interval '1 hour';")" = 1
           fi
+      - name: Missing-history restore with exact interval and rollback
+        if: matrix.mode == 'missing-history'
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-cloud-export-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120142000_cwl_witnessed_atomic_missing_history_recovery.sql
+          # The extension verifies every restore projection; define the other
+          # workers using the real migrations (not a mock).
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120160000_cwl_witnessed_pristine_new_clan_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261121101000_cwl_atomic_multi_clan_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/grind-portable-interval-column.sql -f supabase/experimental/grind-donation-portable.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("tests/sql/portable-witnessed-missing-history-check.sql").read_text()
+          a="SET ROLE authenticated;\nSET request.jwt.claim.sub="
+          assert a in s
+          s=s.replace(a, "UPDATE public.cwl_clan_donation_observations SET interval_start=observed_at-interval '1 hour';\n"+a, 1)
+          a="RAISE NOTICE 'PASS: all original 17-table data now exact;"
+          assert s.count(a)==1
+          s=s.replace(a,"IF NOT EXISTS(SELECT 1 FROM public.cwl_clan_donation_observations WHERE clan_id=v_id AND interval_start=observed_at-interval '1 hour') THEN RAISE EXCEPTION 'exact donation interval lost'; END IF;\n "+a)
+          Path("/tmp/grind-missing-history.sql").write_text(s)
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/grind-missing-history.sql
+      - name: Verify encrypted COPY roundtrip of the new field (synthetic only)
+        if: matrix.mode == 'fresh'
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          # Only local synthetic rows. Match the encrypted backup's COPY data
+          # representation; verify content as well as row count on recovery.
+          pg_dump --data-only --table=public.cwl_clan_donation_observations --no-owner --no-privileges > "$work/data.sql"
+          grep -E '^COPY .*interval_start.* FROM stdin;' "$work/data.sql" >/dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          psql -X -qAt -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM public.cwl_clan_donation_observations ORDER BY clan_id,source_clash_tag,player_tag,observed_at) TO STDOUT" > "$work/before"
+          psql -X -v ON_ERROR_STOP=1 -c "TRUNCATE public.cwl_clan_donation_observations" -f "$work/recovered.sql"
+          psql -X -qAt -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM public.cwl_clan_donation_observations ORDER BY clan_id,source_clash_tag,player_tag,observed_at) TO STDOUT" > "$work/after"
+          cmp "$work/before" "$work/after"

@@ -278,4 +278,5 @@ test("optional donation interval preserves historical format 1 hash and binds ne
  const edited=JSON.parse(JSON.stringify(updated));delete edited.clans[0].tables.cwl_clan_donation_observations[0].interval_start;
  await assert.rejects(()=>m.verifyPortableCloudBackup(edited),/Integritätsprüfung/);
  d.interval_start="2026-11-19T05:00:00Z";await assert.rejects(()=>backup([c]),/Beobachtungsintervall/);
+ d.interval_start=d.observed_at;await assert.rejects(()=>backup([c]),/Beobachtungsintervall/);
 });

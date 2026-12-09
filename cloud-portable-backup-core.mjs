@@ -98,7 +98,7 @@ function normalizedRows(raw,spec,clanId){
    if(copy.interval_start===null)delete copy.interval_start;
    if(Object.hasOwn(copy,"interval_start")){
     const lo=Date.parse(copy.interval_start),hi=Date.parse(copy.observed_at);
-    if(typeof copy.interval_start!=="string"||!Number.isFinite(lo)||!Number.isFinite(hi)||lo>hi||hi-lo>10800000)
+    if(typeof copy.interval_start!=="string"||!Number.isFinite(lo)||!Number.isFinite(hi)||lo>=hi||hi-lo>10800000)
      reject(spec.name+": ungültiges Beobachtungsintervall.");
    }
   }
