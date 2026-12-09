@@ -111,7 +111,7 @@ revoke all on function private.cwl_merge_plan_suggestion(jsonb,jsonb,jsonb) from
 
 -- Bind acceptance to meaningful live phase / started roster, not score polling.
 create function private.cwl_suggestion_phase_key(p jsonb) returns jsonb
-language sql immutable set search_path='' as $
+language sql immutable set search_path='' as $$
  select jsonb_build_object('season',p->'cwlLive'->'season','clanTag',p->'cwlLive'->'clanTag',
   'warCount',p->'cwlLive'->'warCount','ignored',p->'cwlLiveIgnoredSeason',
   'rounds',coalesce((select jsonb_agg(jsonb_build_array(r->'day',r->'available',r->'warTag',r->'state',
@@ -122,7 +122,7 @@ language sql immutable set search_path='' as $
     else null end) order by ord)
     from jsonb_array_elements(case when jsonb_typeof(p->'cwlLive'->'rounds')='array'
       then p->'cwlLive'->'rounds' else '[]'::jsonb end) with ordinality as rounds(r,ord)),'[]'::jsonb));
-$;
+$$;
 revoke all on function private.cwl_suggestion_phase_key(jsonb) from public,anon,authenticated;
 
 -- One authorization/locking path for preview and commit. Existing checked RPC

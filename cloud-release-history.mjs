@@ -8,7 +8,7 @@ export const releaseHistory = [
     "releaseType": "minor",
     "date": "2026-12-09",
     "title": "CWL: Aufstellung, Leistung und Berechnung",
-    "description": "CWL: Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle Hitrate vergleichen. Vorschauen zeigen ihre tatsächliche Laufzeit; unabhängige Datenabfragen laufen parallel. Planvorschläge lassen sich trotz unabhängiger Aktualisierungen übernehmen."
+    "description": "Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle CWL-Hitrate vergleichen, Vorschauen schneller laden und unabhängige Änderungen bei Planvorschlägen erhalten."
   },
   {
     "version": "v1.48.1",
