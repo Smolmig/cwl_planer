@@ -194,12 +194,16 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   const cwl=page.locator("#view-goldpass"),grind=page.locator("#view-activity-goldpass");
   const cwlBtn=name=>cwl.getByRole("button",{name,exact:true}),grindBtn=name=>grind.getByRole("button",{name,exact:true});
   const preset=cwl.locator('select:has(option[value="october"])');
+  const advanced=cwl.getByText("Weitere Losregeln & Vorlagen",{exact:true});
+  await cwlBtn("Empfohlene Regel verwenden").waitFor();
+  assert.equal(await preset.isVisible(),false,"advanced rules initially collapsed");
+  await advanced.click();
   try{await preset.waitFor()}catch(e){throw Error("Goldpass did not render: "+JSON.stringify({active:await cwl.evaluate(n=>n.classList.contains("active")),content:await cwl.locator("#goldpassContent").textContent(),calls:await page.evaluate(()=>window.__goldCalls),errors}),{cause:e})}
   await preset.selectOption("october");
   assert.match(await cwl.innerText(),/75 Lose insgesamt/);
   assert.equal(await cwlBtn("Offiziell ziehen").isDisabled(),true);
   const count=()=>page.evaluate(()=>window.__goldCalls.filter(x=>/:(save|create|draw|discord)$/.test(x)));
-  await cwlBtn("Testziehung starten").click();await cwl.getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor();assert.deepEqual(await count(),[]);
+  await cwlBtn("Testziehung starten").click();await cwl.locator("[data-raffle-winner]").getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor({state:"visible"});assert.equal(await cwl.locator("[data-raffle-animation]").isVisible(),false);assert.deepEqual(await count(),[]);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
   async function check(view,name){
    for(const width of [320,390,430,1366,1440]){
@@ -222,6 +226,31 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
     }
    }
   }
+  // Full motion in the real Cloud shell, without an official draw RPC.
+  await page.setViewportSize({width:390,height:844});
+  await page.emulateMedia({reducedMotion:"no-preference"});
+  await cwlBtn("Testziehung starten").click();
+  const running=cwl.locator("[data-raffle-animation]");
+  const winner=cwl.locator("[data-raffle-winner]");
+  await running.waitFor({state:"visible"});
+  assert.equal(await winner.isVisible(),false);
+  assert.equal(await running.locator(".draw-track").evaluate(n=>getComputedStyle(n).animationDuration),"8.2s");
+  assert.equal(await running.locator(".draw-tile").count(),40);
+  // Re-enter via the actual shell entry point; the public access wrapper only exposes accessChanged.
+  await page.evaluate(()=>openGoldpassPreview());
+  assert.equal(await running.isVisible(),true,"reopening the current workspace must not cut off animation");
+  await running.locator(".draw-stage.settled").waitFor({state:"visible"});
+  const distance=await running.locator(".draw-stage").evaluate(n=>{
+   const a=n.getBoundingClientRect(),b=n.querySelector(".draw-tile.is-selected").getBoundingClientRect();
+   return Math.abs((a.left+a.right-b.left-b.right)/2);
+  });
+  assert.ok(distance<2,"real Cloud shell centers actual winning ticket");
+  if(dir)await page.screenshot({path:path.join(dir,"goldpass-cloud-reel-390.png")});
+  await winner.waitFor({state:"visible"});
+  assert.match(await winner.innerText(),/Gewinnlos \d+ von 75/);
+  if(dir)await page.screenshot({path:path.join(dir,"goldpass-cloud-winner-390.png")});
+  assert.deepEqual(await count(),[]);
+  await page.emulateMedia({reducedMotion:"reduce"});
   await check(cwl,"cwl");
   await cwlBtn("Grind-Verlosung").click();await grindBtn("Testen").waitFor();
   // Wait for the list request to finish rather than relying on timing.
@@ -235,13 +264,14 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   assert.match(await grind.locator(".goldpass-estimate-warning").innerText(),/21 verlangt, maximal 6/);
   assert.equal(await grind.getByLabel("Mindestziel Normale CW-Sterne").inputValue(),"21");
   await grindBtn("Ausgewogener Grind").click();
-  await grindBtn("Testziehung starten").click();await grind.getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor();
+  await grindBtn("Testziehung starten").click();await grind.locator("[data-raffle-winner]").getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor({state:"visible"});assert.equal(await grind.locator("[data-raffle-animation]").isVisible(),false);
   assert.deepEqual(await count(),[]);
   assert.equal(await grindBtn("Verlosung anlegen").count(),0);
   await check(grind,"grind-test");
   // Unsaved CWL settings and sandbox remain independent across both real tabs.
   await grindBtn("CWL-Verlosung").click();
   assert.equal(await preset.inputValue(),"october");
+  assert.equal(await preset.isVisible(),false,"legacy template remains selected without reopening advanced settings");
   await cwlBtn("Regeln speichern").click();
   await cwl.getByText("Regeln gespeichert.",{exact:true}).waitFor();
   await cwlBtn("Offiziell ziehen").click();

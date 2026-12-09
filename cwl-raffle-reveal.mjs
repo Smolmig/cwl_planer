@@ -21,61 +21,118 @@ export function raffleWheel(rows,ticket){
  });
  return {segments,total,rotation:Number.isInteger(ticket)&&ticket>=0&&ticket<total?1440+360-(ticket+.5)/total*360:0};
 }
-export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=false,subtitle="",delay=1800,onReveal=()=>{},rows=[],ticket=null,test=false}){
+// Deterministic presentation of actual tickets. No additional random draw.
+// A coprime step walks the real ticket pool; every displayed ticket resolves
+// to its real owner. The supplied winning index is the final centered card.
+export function raffleReel(rows,ticket,winnerTag){
+ const pool=(rows||[]).filter(r=>Number.isSafeInteger(r.tickets)&&r.tickets>0);
+ const total=pool.reduce((s,r)=>s+r.tickets,0);
+ if(!Number.isSafeInteger(total)||total<1||!Number.isSafeInteger(ticket)||ticket<0||ticket>=total||
+    new Set(pool.map(r=>r.tag)).size!==pool.length)return null;
+ const lookup=n=>{let pos=n;for(const p of pool){if(pos<p.tickets)return {tag:p.tag,name:String(p.name||p.tag),ticket:n+1};pos-=p.tickets}return null};
+ if(lookup(ticket)?.tag!==winnerTag)return null;
+ const gcd=(a,b)=>{while(b){[a,b]=[b,a%b]}return a};
+ let step=Math.max(1,Math.floor(total*.618));
+ while(gcd(step,total)!==1)step--;
+ const stop=36,tiles=Array.from({length:stop+4},(_,i)=>lookup(((ticket+(i-stop)*step)%total+total)%total));
+ return {tiles,stop,total};
+}
+export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=false,subtitle="",delay=8200,onReveal=()=>{},rows=[],ticket=null,test=false}){
  const wrap=el("section","","draw-reveal");
  const style=el("style",`
- .draw-reveal{position:relative;overflow:hidden;text-align:center;border:1px solid var(--primary,#c59b50);border-radius:16px;padding:20px;margin:12px 0 18px;isolation:isolate}
- .draw-reveal .draw-randomness-info{position:absolute;top:10px;right:10px;z-index:2;text-align:left;max-width:min(290px,calc(100% - 20px))}
- .draw-randomness-info summary{display:grid;place-items:center;list-style:none;border:1px solid var(--line,#888);border-radius:50%;width:26px;height:26px;font-weight:700;cursor:pointer;margin-left:auto}
+ .draw-reveal{position:relative;overflow:hidden;text-align:center;border:1px solid #806431;border-radius:20px;margin:12px 0 18px;isolation:isolate;color:#f8ecd0;background:radial-gradient(ellipse at 50% 0%,#3d2c17 0%,#1b1815 38%,#101013 82%);padding:clamp(16px,4vw,36px) 0}
+ .draw-reveal .draw-randomness-info{position:absolute;top:10px;right:10px;z-index:4;text-align:left;max-width:min(290px,calc(100% - 20px))}
+ .draw-randomness-info summary{display:grid;place-items:center;list-style:none;border:1px solid #806431;border-radius:50%;width:44px;height:44px;font-weight:700;cursor:pointer;margin-left:auto}
  .draw-randomness-info summary::-webkit-details-marker{display:none}
- .draw-randomness-info[open] p{padding:10px;background:var(--card,#242424);border:1px solid var(--line,#888);border-radius:8px;line-height:1.5}
- .draw-reveal .draw-ticket{width:74px;height:48px;display:grid;place-items:center;margin:14px auto;border:2px solid #c59b50;border-radius:10px;font-size:26px;color:#c59b50}
- .draw-reveal .draw-spin{animation:draw-ticket-spin .48s ease-in-out infinite alternate}
- .draw-reveal .draw-winner{animation:draw-winner-in .45s cubic-bezier(.16,1,.3,1) both}
- .draw-reveal .draw-winner h3{margin:8px 0;font-size:clamp(22px,5vw,36px);color:var(--primary,#c59b50);overflow-wrap:anywhere}
- .draw-reveal .wheel-shell{position:relative;width:min(220px,74vw);aspect-ratio:1;margin:20px auto 10px}
- .draw-reveal .wheel-disc{width:100%;height:100%;border-radius:50%;border:2px solid var(--line,#888);box-sizing:border-box;transform:rotate(var(--wheel-angle,0deg))}
- .draw-reveal .wheel-disc.spinning{animation:raffle-wheel-spin 1.8s cubic-bezier(.12,.62,.15,1) both}
- .draw-reveal .wheel-pointer{position:absolute;top:-7px;left:50%;transform:translateX(-50%);z-index:1;border-left:9px solid transparent;border-right:9px solid transparent;border-top:17px solid #fff;filter:drop-shadow(0 1px 2px #111)}
- .draw-reveal .wheel-legend{display:grid;grid-template-columns:repeat(auto-fit,minmax(110px,1fr));gap:5px 12px;text-align:left;max-height:180px;overflow:auto;margin:8px 0}
- .draw-reveal .wheel-legend-item{display:flex;align-items:center;gap:6px;min-width:0;font-size:12px}
- .draw-reveal .wheel-legend-name{flex:1;overflow-wrap:anywhere}
- .draw-reveal .wheel-swatch{width:10px;height:10px;border-radius:2px;flex-shrink:0}
- @keyframes raffle-wheel-spin{from{transform:rotate(0deg)}to{transform:rotate(var(--wheel-angle))}}
+ .draw-randomness-info[open] p{padding:10px;background:#1a1715;color:#f8ecd0;border:1px solid #806431;border-radius:8px;line-height:1.5}
  .draw-reveal [hidden]{display:none!important}
- .draw-reveal .draw-sparks{position:absolute;inset:0;pointer-events:none;z-index:-1;background:radial-gradient(ellipse at 50% 20%,rgba(197,155,80,.22),transparent 65%)}
- @keyframes draw-ticket-spin{from{transform:rotate(-12deg) translateY(-4px)}to{transform:rotate(12deg) translateY(4px)}}
- @keyframes draw-winner-in{from{opacity:0;transform:scale(.88) translateY(8px)}to{opacity:1;transform:none}}
+ .draw-reveal .draw-label{letter-spacing:.18em;font-size:11px;font-weight:800;color:#e3bb6a;margin:0 40px 10px;text-transform:uppercase}
+ .draw-reveal .draw-title{font-size:clamp(25px,5vw,43px);font-weight:850;letter-spacing:-.04em;margin:0 18px 6px;color:#fff4d8}
+ .draw-reveal .draw-subtitle{font-size:13px;color:#c5bba8;margin:0 20px;line-height:1.55}
+ .draw-reveal .draw-stage{position:relative;overflow:hidden;margin:26px 0 16px;height:clamp(112px,28vw,170px);--tile:clamp(124px,31vw,220px);border-block:1px solid #6f5633;background:#0d0e10}
+ .draw-reveal .draw-track{position:absolute;left:50%;top:0;bottom:0;display:flex;width:max-content;transform:translate3d(calc(var(--tile) * var(--end)),0,0)}
+ .draw-reveal .draw-track.spinning{animation:draw-reel var(--duration) cubic-bezier(.08,.72,.10,1) both}
+ .draw-reveal .draw-tile{box-sizing:border-box;flex:0 0 var(--tile);width:var(--tile);min-width:0;padding:13px 10px;display:grid;align-content:center;gap:7px;justify-items:center;border-inline-end:1px solid #4d3e2b;background:linear-gradient(150deg,#24232a,#17171d);overflow:hidden}
+ .draw-reveal .draw-tile strong{font-size:clamp(14px,3vw,20px);color:#fff3dd;overflow-wrap:anywhere;line-height:1.15;max-width:100%;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden}
+ .draw-reveal .draw-tile small{color:#d2ae6b;font-size:10px;letter-spacing:.12em}
+ .draw-reveal .draw-stage:after{content:"";position:absolute;inset:0;pointer-events:none;background:linear-gradient(90deg,#0d0e10 0%,transparent 24%,transparent 76%,#0d0e10 100%)}
+ .draw-reveal .draw-marker{position:absolute;left:50%;top:0;bottom:0;width:var(--tile);transform:translateX(-50%);border-inline:2px solid #f8cd76;box-shadow:0 0 30px #f4be5540,inset 0 0 25px #f4be5514;pointer-events:none;z-index:1}
+ .draw-reveal .draw-marker:before,.draw-reveal .draw-marker:after{content:"";position:absolute;left:50%;transform:translateX(-50%);border-inline:10px solid transparent}
+ .draw-reveal .draw-marker:before{top:0;border-top:13px solid #ffdc88}
+ .draw-reveal .draw-marker:after{bottom:0;border-bottom:13px solid #ffdc88}
+ .draw-reveal .draw-progress{height:3px;width:min(66%,360px);margin:18px auto;background:#403726;overflow:hidden;border-radius:3px}
+ .draw-reveal .draw-progress span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#9b7034,#ffe5a0);transform-origin:left;animation:draw-progress var(--duration) linear both}
+ .draw-reveal .draw-skip{min-height:44px;padding:8px 18px;color:#e3c88e;background:transparent;border:1px solid #806431;border-radius:10px;cursor:pointer;font:inherit}
+ .draw-reveal .draw-winner{position:relative;padding:14px 18px;animation:draw-winner-in .7s cubic-bezier(.16,1,.3,1) both;z-index:2}
+ .draw-reveal .draw-crown{display:grid;place-items:center;width:86px;height:86px;margin:12px auto 16px;color:#38250b;border:1px solid #fff1bd;border-radius:26px;background:linear-gradient(145deg,#fff1bc,#dfb15d 58%,#ab7530);box-shadow:0 0 45px #dca44955,inset 0 1px 2px #fff3;transform:rotate(-5deg)}
+ .draw-reveal .draw-crown svg{width:53px;height:53px;filter:drop-shadow(0 1px 0 #fff6)}
+ /* The logical stop and the CSS timeline may differ by one frame under load.
+    The settled phase always uses the exact final transform, not a sampled frame. */
+ .draw-reveal .draw-stage.settled .draw-track.spinning{animation:none}
+ .draw-reveal .draw-stage.settled .draw-marker{box-shadow:0 0 40px #ffcf7770,inset 0 0 36px #f4be5536;border-color:#ffe8ab}
+ .draw-reveal .draw-stage.settled .draw-tile.is-selected{background:linear-gradient(150deg,#634824,#29221a)}
+ .draw-reveal .draw-stage.settled .draw-tile.is-selected strong{color:#ffdc88}
+ .draw-reveal .draw-winner .draw-tag{font-variant-numeric:tabular-nums}
+ .draw-reveal .draw-winner h3{margin:8px 0;font-size:clamp(28px,7vw,60px);font-weight:900;color:#ffdc88;line-height:1.06;overflow-wrap:anywhere;letter-spacing:-.045em}
+ .draw-reveal .draw-winner .draw-tag{color:#d5c6a9;font-size:13px}
+ .draw-reveal .draw-confetti{position:absolute;inset:0;pointer-events:none;overflow:hidden;z-index:1}
+ .draw-reveal .draw-confetti i{position:absolute;left:var(--x);top:-12px;width:7px;height:12px;background:var(--c);transform:rotate(var(--r));animation:draw-confetti 2.4s var(--d) cubic-bezier(.15,.55,.5,1) both}
+ @keyframes draw-confetti{0%{opacity:0;transform:translateY(-20px) rotate(0)}12%{opacity:1}100%{opacity:0;transform:translate3d(var(--drift),360px,0) rotate(var(--r))}}
+ @keyframes draw-reel{from{transform:translate3d(calc(var(--tile) * -2.5),0,0)}to{transform:translate3d(calc(var(--tile) * var(--end)),0,0)}}
+ @keyframes draw-progress{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+ @keyframes draw-winner-in{from{opacity:0;transform:scale(.88) translateY(12px)}to{opacity:1;transform:none}}
  @media(prefers-reduced-motion:reduce){.draw-reveal *{animation:none!important}}
  `);
- const pending=el("div"),ticketIcon=el("div","✦","draw-ticket draw-spin"),status=el("p","Das Ergebnis wird enthüllt …","statusline");
- status.setAttribute("role","status");ticketIcon.setAttribute("aria-hidden","true");
- const skip=el("button","Ergebnis anzeigen","btn small");skip.type="button";pending.append(ticketIcon,status,skip);
- const result=el("div","","draw-winner");result.setAttribute("role","status");
- const top=el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"OFFIZIELLES ERGEBNIS","more-eyebrow");
- const heading=el("h3",String(winnerName||winnerTag||""));
- result.append(top,el("div","♛","draw-ticket"),heading,el("p",String(winnerTag||""),"statusline"));
- if(subtitle)result.append(el("p",subtitle,"statusline"));
- wrap.append(style,el("div","","draw-sparks"));
- const wheel=raffleWheel(rows,ticket);
- if(wheel){
-  const shell=el("div","","wheel-shell"),disc=el("div","","wheel-disc"),pointer=el("div","","wheel-pointer");
-  shell.setAttribute("aria-hidden","true");disc.style.background="conic-gradient("+wheel.segments.map(s=>s.color+" "+s.from+"deg "+s.to+"deg").join(",")+")";
-  disc.style.setProperty("--wheel-angle",wheel.rotation+"deg");
-  if(animate&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches)disc.classList.add("spinning");
-  shell.append(disc,pointer);wrap.append(shell);
-  const legend=el("details"),legendRows=el("div","","wheel-legend");
-  for(const s of wheel.segments){const item=el("div","","wheel-legend-item"),swatch=el("span","","wheel-swatch");swatch.style.backgroundColor=s.color;swatch.setAttribute("aria-hidden","true");
-   item.append(swatch,el("span",String(s.name||s.tag),"wheel-legend-name"),el("span",new Intl.NumberFormat("de-AT",{style:"percent",maximumFractionDigits:2}).format(s.tickets/wheel.total)));legendRows.append(item)}
-  legend.append(el("summary","Anteile am Glücksrad"),legendRows);wrap.append(legend);
- }
- wrap.append(pending,result,drawRandomnessInfo(weighted,test));
- result.dataset.raffleWinner="true";pending.dataset.raffleAnimation="true";
+ const pending=el("div"),result=el("div","","draw-winner");
  const motion=animate&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
- let timer=null;
- const reveal=()=>{if(timer!==null){clearTimeout(timer);timer=null}wrap.querySelector(".wheel-disc")?.classList.remove("spinning");pending.hidden=true;result.hidden=false;onReveal();};
+ const duration=Math.max(0,Math.min(12000,Number.isFinite(delay)?delay:8200));
+ wrap.style.setProperty("--duration",duration+"ms");
+ const phase=el("p","Die Lose laufen …","draw-subtitle");
+ pending.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"GOLDPASS · OFFIZIELLE ZIEHUNG","draw-label"),
+  el("h3","Wer gewinnt?","draw-title"),phase);
+ const reel=raffleReel(rows,ticket,winnerTag);
+ let stage=null;
+ if(reel){
+  stage=el("div","","draw-stage");const track=el("div","","draw-track"),marker=el("div","","draw-marker");
+  stage.setAttribute("aria-hidden","true");track.style.setProperty("--end",String(-reel.stop-.5));
+  if(motion)track.classList.add("spinning");
+  for(const [i,t] of reel.tiles.entries()){
+   const tile=el("div","","draw-tile"+(i===reel.stop?" is-selected":""));tile.append(el("small","LOS "+String(t.ticket).padStart(3,"0")),el("strong",t.name));track.append(tile);
+  }
+  stage.append(track,marker);pending.append(stage);
+ }
+ const progress=el("div","","draw-progress");progress.setAttribute("aria-hidden","true");progress.append(el("span"));pending.append(progress);
+ const status=el("p",reel?reel.total+" gültige Lose · ein Gewinner":"Das gespeicherte Ergebnis wird enthüllt.","draw-subtitle");status.setAttribute("role","status");pending.append(status);
+ const skip=el("button","Ergebnis anzeigen","draw-skip");skip.type="button";pending.append(skip);
+ result.setAttribute("role","status");
+ const trophy=el("div","","draw-crown"),ns="http://www.w3.org/2000/svg",symbol=document.createElementNS(ns,"svg");
+ trophy.setAttribute("aria-hidden","true");symbol.setAttribute("viewBox","0 0 64 64");symbol.setAttribute("fill","none");symbol.setAttribute("stroke","currentColor");symbol.setAttribute("stroke-width","3.4");symbol.setAttribute("stroke-linejoin","round");symbol.setAttribute("stroke-linecap","round");
+ for(const d of ["M19 11h26v12c0 12-6 18-13 18S19 35 19 23V11Z","M19 16H8v5c0 7 5 11 13 11M45 16h11v5c0 7-5 11-13 11M32 41v10m-13 5h26m-21-5h16v5","m32 17 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"]){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);symbol.append(p)}
+ trophy.append(symbol);
+ result.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"OFFIZIELLES ERGEBNIS","draw-label"),
+  trophy,el("p","Herzlichen Glückwunsch!","draw-subtitle"),el("h3",String(winnerName||winnerTag||"")),
+  el("p",String(winnerTag||""),"draw-tag"));
+ if(subtitle)result.append(el("p",subtitle,"draw-subtitle"));
+ if(reel)result.append(el("p","Gewinnlos "+(ticket+1)+" von "+reel.total,"draw-subtitle"));
+ const sparks=el("div","","draw-confetti");sparks.hidden=true;sparks.setAttribute("aria-hidden","true");
+ for(let i=0;i<32;i++){const p=el("i");p.style.setProperty("--x",(i*37%100)+"%");p.style.setProperty("--c",["#fbd789","#d09c47","#fff5d8","#8eaa95"][i%4]);p.style.setProperty("--r",(i*79%720-360)+"deg");p.style.setProperty("--drift",(i*29%160-80)+"px");p.style.setProperty("--d",(i%7)*.07+"s");sparks.append(p)}
+ wrap.append(style,pending,result,sparks,drawRandomnessInfo(weighted,test));
+ result.dataset.raffleWinner="true";pending.dataset.raffleAnimation="true";
+ const timers=[];let shown=false;
+ const later=(ms,action)=>timers.push(setTimeout(()=>{if(wrap.isConnected&&!shown)action()},ms));
+ const reveal=()=>{if(shown)return;shown=true;for(const t of timers)clearTimeout(t);
+  pending.hidden=true;result.hidden=false;sparks.hidden=!motion;onReveal();};
  skip.onclick=reveal;
- if(motion){result.hidden=true;timer=setTimeout(()=>{if(wrap.isConnected)reveal()},Math.max(0,Math.min(2500,delay)))}
+ if(motion){
+  result.hidden=true;
+  const frame=globalThis.requestAnimationFrame;
+  if(typeof frame==="function")frame(()=>{if(wrap.isConnected&&!shown&&typeof wrap.scrollIntoView==="function")wrap.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})});
+  if(reel){
+   if(duration>=3000)later(Math.round(duration*.72),()=>{phase.textContent="Die Entscheidung fällt …"});
+   later(duration,()=>{stage.classList.add("settled");phase.textContent="Das Gewinnlos steht fest!"});
+  }
+  later(duration+(reel?950:0),reveal);
+ }
  else{result.classList.remove("draw-winner");reveal()}
  return wrap;
 }

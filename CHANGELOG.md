@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.51.0] - 2026-12-09
+
+- Neue empfohlene CWL-Goldpass-Vorlage: 1 Los je Angriff, 3 Zusatzlose je Dreier, vorgeschlagene Mindestleistung drei Dreier, bestätigte Fehlangriffe standardmäßig Ausschluss mit individueller Ausnahme.
+- Gespeicherte Regeln und frühere Ziehungen bleiben unverändert. Andere Vorlagen und Gewichte weiterhin in den erweiterten Einstellungen.
+- Animierte Losbahn mit echtem Gewinnlos, Stoppmoment, Trophäe und Konfetti für CWL und Grind; Testziehung bleibt unverbindlich, reduzierte Bewegung wird berücksichtigt.
+- Serverseitige Teilnahmeprüfung erweitert; offizielle Ziehung weiterhin nur bei vollständig bestätigter Saison und einmalig gespeichert.
+
 ## [1.50.0] - 2026-12-09
 
 - Optionaler serverseitiger Aufstellungsschutz für kurzfristige Tagesregeländerungen: kleinste notwendige Wechselanzahl hat Vorrang vor statistischer Optimierung des nächsten bestätigten Vorbereitungstags.

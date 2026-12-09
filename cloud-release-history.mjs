@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.51.0",
+    "releaseType": "minor",
+    "date": "2026-12-09",
+    "title": "Goldpass: Faire Lose und neue Ziehung",
+    "description": "CWL-Regeln einfach vorbereiten, Mindestdreier und Fehlangriff-Ausnahmen festlegen. Neue Losbahn mit Gewinner-Enthüllung für CWL und Grind."
+  },
+  {
     "version": "v1.50.0",
     "releaseType": "minor",
     "date": "2026-12-09",
