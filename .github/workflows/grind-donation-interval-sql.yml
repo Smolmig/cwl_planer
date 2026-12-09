@@ -48,6 +48,39 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/cwl-activity-campaign-release.sql -f scripts/cwl-activity-member-marks-release.sql -f scripts/cwl-activity-person-pool-release.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-campaign.sql -f tests/sql/cwl-grind-donation-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
+      - name: Generate the exact coordinated migration candidate
+        run: |
+          set -euo pipefail
+          (cd "$LOCAL_WORK" && supabase migration new grind_donation_campaign_intervals)
+          target=$(find "$LOCAL_WORK/supabase/migrations" -name '*_grind_donation_campaign_intervals.sql')
+          test -n "$target"
+          test "$(printf '%s\n' "$target" | wc -l)" = 1
+          mkdir -p "$LOCAL_WORK/generated"
+          {
+            printf '%s\n' 'BEGIN;' 'LOCK TABLE public.cwl_activity_campaigns IN SHARE ROW EXCLUSIVE MODE;'
+            cat <<'SQL'
+          DO $guard$
+          BEGIN
+            IF EXISTS (SELECT 1 FROM public.cwl_activity_campaigns WHERE official IS NULL)
+            THEN RAISE EXCEPTION 'Finish or explicitly migrate open Grind campaigns before changing donation evidence'; END IF;
+          END
+          $guard$;
+          SQL
+            cat supabase/experimental/grind-donation-intervals.sql
+            printf '\n'
+            cat supabase/experimental/grind-donation-portable.sql
+            printf '\n'
+            cat supabase/experimental/grind-donation-campaign.sql
+            printf '\n%s\n' 'COMMIT;'
+          } > "$target"
+          cp "$target" "$LOCAL_WORK/generated/"
+          basename "$target"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: grind-coordinated-cli-migration
+          path: ${{ env.LOCAL_WORK }}/generated/*.sql
+          if-no-files-found: error
       - name: Stop disposable database
         if: always()
         run: |
