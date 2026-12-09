@@ -1,5 +1,5 @@
 {
-  "version": "v1.48.1",
-  "released": "2026-12-08",
-  "summary": "CWL: Leistungsmodus und Automatik lassen sich unabhängig vom Berechnungsergebnis speichern. Manuelle Neuberechnungen werden zuverlässig angestoßen; Planstand und Warteanzeige bleiben nachvollziehbar."
+  "version": "v1.49.0",
+  "released": "2026-12-09",
+  "summary": "CWL: Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle Hitrate vergleichen. Vorschauen zeigen ihre tatsächliche Laufzeit; unabhängige Datenabfragen laufen parallel. Planvorschläge lassen sich trotz unabhängiger Aktualisierungen übernehmen."
 }

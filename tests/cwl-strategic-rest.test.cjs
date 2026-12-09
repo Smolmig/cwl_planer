@@ -157,3 +157,18 @@ test("real global solver distinguishes all three modes in 15- and 30-player CWL"
   console.log("mode comparison",JSON.stringify({slots,days,strong,weak,runs}));
  }
 });
+
+test("optional decision trace cannot alter solver objectives, results or fallback on malformed diagnostic data",async()=>{
+ const {planStrategicRest}=await load("cwl-strategic-rest.mjs");
+ for(const mode of ["performance","balanced","development"]){
+  const s=fixture(),objectives=[];
+  const args={...s,mode,planStandard:a=>{if(a.strategicObjective)objectives.push(structuredClone(a.strategicObjective));return planCwl(a)}};
+  const baseline=planStrategicRest(args),explained=planStrategicRest({...args,explain:true});
+  assert.ok(baseline.ok,baseline.reason);assert.ok(explained.decisionDetails);
+  const {decisionDetails,...rest}=explained;assert.deepEqual(rest,baseline);
+  s.evidence.profiles[0].diagnosticCwlAttacks={invalid:true};
+  const invalid=planStrategicRest({...args,explain:true});
+  assert.deepEqual(invalid,baseline);
+  assert.deepEqual(objectives[0],objectives[1]);assert.deepEqual(objectives[0],objectives[2]);
+ }
+});

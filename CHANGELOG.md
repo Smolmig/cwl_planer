@@ -6,6 +6,15 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.49.0] - 2026-12-09
+
+- CWL-Berechnungsdetails erklären konkrete Wechsel, Regeländerungen, Einsatzverteilung, Form, 8-Sterne-Ziele und Gegnerdaten pro Kriegstag.
+- Gespeicherte Rechenfaktoren einer veröffentlichten Aufstellung bleiben von einer neu berechneten Vorschau getrennt. Bei älteren Plänen ohne Begründung werden keine historischen Ursachen erfunden.
+- Persönliche Leistungsanzeige im Plan: Kombi-Form wie in Mitglieder und Hitrate der aktuellen CWL, alternativ nur aktuelle CWL; keine künstliche Null bei fehlenden Angriffen.
+- Vorschau mit gemessener Gesamtdauer und Phasenzeiten; unabhängige Zugriffs- und Historienabfragen begrenzt parallel. Keine Änderung des Auswertungszeitfensters.
+- Planvorschläge: unabhängige Änderungen und Angriffsupdates bleiben erhalten. Nur echte Konflikte oder eine geänderte Kriegsphase erfordern eine erneute Prüfung; die tatsächliche Aufstellung gestarteter Kriege bleibt geschützt.
+- Keine Änderung an Solvergewichten oder gestarteten Kriegstagen. Stabilitätskorrekturen aus v1.48.1 bleiben erhalten.
+
 ## [1.48.1] - 2026-12-08
 
 - CWL: Leistungsmodus und Automatik getrennt von der Aufstellungsberechnung speichern; sichtbare Bestätigung und geschützte Konfliktbehandlung.

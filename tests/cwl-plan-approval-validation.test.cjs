@@ -44,8 +44,26 @@ test("No approval when planner engine fails to load or profile is invalid",()=>{
 test("Owner lock, editor submission and owner acceptance all enforce validation",()=>{
  assert.match(cloud,/if\(lock\)assertPlanningReady\(storage\.getProfile\(\)\)/);
  assert.match(cloud,/assertPlanningReady\(proposal\)/);
- assert.match(cloud,/assertPlanningReady\(proposed\.suggested_profile\)/);
+ assert.match(cloud,/assertPlanningReady\(preview\.profile\)/);
  assert.match(cloud,/toggleButton\.disabled=invalid/);
  assert.match(cloud,/submitButton\.disabled=!changedSerial\|\|storage\.getPlanningState/);
  assert.match(html,/getPlanningState:\(\)=>\(\{ok:lastPlan\?\.ok===true/);
+});
+
+test("fresh preview validates actual started roster even before history lock is persisted",()=>{
+ const approve=build(true),p=profile({targetDays:1,statuses:["auto","must","auto","auto","auto","auto","auto"]});
+ p.members.forEach((m,i)=>m.playerTag="#P"+i);
+ p.cwlLive={season:new Date().toISOString().slice(0,7),clanTag:"#P02",rounds:[{
+  day:1,available:true,state:"inWar",teamSize:15,clan:{tag:"#P02",members:p.members.filter(m=>m.id!=="B").map(m=>({tag:m.playerTag}))}
+ }]};
+ const before=JSON.stringify(p);
+ assert.throws(()=>approve(p),/nicht freigabefähig/);
+ assert.equal(JSON.stringify(p),before);
+ p.members.find(m=>m.id==="A").statuses[1]="auto";
+ const result=approve(p);
+ assert.equal(result.counts.A,1);
+ assert.equal(result.dayPlans[0].locked,true);
+ assert.equal(p.locks.length,0);
+ p.cwlLive.rounds[0].clan.members.pop();
+ assert.throws(()=>approve(p),/noch nicht vollständig bestätigt/);
 });

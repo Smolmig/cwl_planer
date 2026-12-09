@@ -1,0 +1,68 @@
+name: Plan suggestion atomic SQL UAT
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/plan-suggestion-three-way.sql'
+      - 'supabase/migrations/*plan_suggestion_three_way.sql'
+      - 'tests/sql/plan-suggestion-three-way-fixture.sql'
+      - 'cloud-sync.mjs'
+      - '.github/workflows/plan-suggestion-atomic-sql.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  isolated:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LOCAL_WORK: /tmp/cwl-proposal-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+      - name: Start disposable Supabase and generate migration
+        run: |
+          set -euo pipefail
+          mkdir -p "$LOCAL_WORK"
+          cd "$LOCAL_WORK"
+          supabase init --yes
+          supabase migration new plan_suggestion_three_way
+          mkdir -p generated
+          mv supabase/migrations/*.sql generated/
+          cmp "$GITHUB_WORKSPACE/supabase/experimental/plan-suggestion-three-way.sql" "$GITHUB_WORKSPACE/supabase/migrations/20261208225208_plan_suggestion_three_way.sql"
+          cp "$GITHUB_WORKSPACE/supabase/migrations/20261208225208_plan_suggestion_three_way.sql" generated/*.sql
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          umask 077
+          supabase status -o env > local.env
+      - name: Verify real schema and checked RPCs
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          for migration in \
+            20261029225544_cwl_cloud_pilot_schema.sql \
+            20261029231032_cwl_clan_creation_owner_read_policy.sql \
+            20261029232620_cwl_shared_alpha_invitations_activity.sql \
+            20261030100706_cwl_profile_snapshots_recovery.sql \
+            20261102224500_cwl_plan_review_workflow.sql \
+            20261103004500_audit_meaningful_sections.sql \
+            20261104124937_cwl_group_archive_secure_read_only.sql \
+            20261111163500_cwl_review_cycle_cas_checked_rpc.sql \
+            20261111164500_cwl_review_retire_legacy_rpc.sql \
+            20261111192000_cwl_review_final_actual_round_five_or_seven.sql
+          do
+            psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "supabase/migrations/$migration"
+          done
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/generated/*.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/plan-suggestion-three-way-fixture.sql
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: cli-generated-plan-suggestion-migration
+          path: ${{ env.LOCAL_WORK }}/generated/*.sql
+      - name: Stop disposable database
+        if: always()
+        run: |
+          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup) || true; fi
+          rm -rf "$LOCAL_WORK"

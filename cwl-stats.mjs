@@ -1,5 +1,5 @@
-import {validateHistoryFile,computeWarStats,selectStatWars,computeRecentAttackStats,computeThMatchupComparison,groupCwlRuns,computeStatsTimeline,computeTrendPlotGeometry,formatTrendPeriod,computePlayerDuel,describeWarSelection,selectWarDateScope,computePlayerFormWindows,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,sortPlayerFormRows,cleanTag} from "./cwl-stats-core.mjs?v=1.48.1";
-import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.37.0";
+import {validateHistoryFile,computeWarStats,selectStatWars,computeRecentAttackStats,computeThMatchupComparison,groupCwlRuns,computeStatsTimeline,computeTrendPlotGeometry,formatTrendPeriod,computePlayerDuel,describeWarSelection,selectWarDateScope,computePlayerFormWindows,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,sortPlayerFormRows,cleanTag} from "./cwl-stats-core.mjs?v=1.49.0";
+import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.49.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
 import {readClashPerkXlsx,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.19.1";
 import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.22.2";
@@ -1032,52 +1032,70 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
       // Keep all available completed wars. A pair of ClashPerk limit-100
       // exports already fills 200 rows before the scheduled collector adds
       // any new war. Never silently call a partial sample "all history".
-      const ww=[];
-      for(let offset=0;offset<10000;offset+=500){
-        const {data:part,error:e1}=await sb.from("cwl_stat_wars").select("*")
-          .eq("clan_id",id).order("started_at",{ascending:false})
-          .range(offset,offset+499);
-        if(e1)throw e1;
-        if(epoch!==version||context().clanId!==id)return;
-        ww.push(...(part||[]));
-        progress(ww.length.toLocaleString("de-AT")+" Kriege geladen · Kriegshistorie");
-        if(!part||part.length<500)break;
-        if(offset+500>=10000)throw Error("Statistik umfasst mehr als 10.000 Kriege; Datenabruf bitte erweitern.");
+      // Three independent RLS-scoped streams, each with serial pagination.
+      // Bound concurrency to three data queries (+ one small health lookup).
+      // Do not publish partial results when one stream fails or scope changes.
+      let cancelled=false;
+      async function readWars(){
+        const ww=[];
+        for(let offset=0;offset<10000;offset+=500){
+          const {data:part,error:e1}=await sb.from("cwl_stat_wars").select("*")
+            .eq("clan_id",id).order("started_at",{ascending:false})
+            .range(offset,offset+499);
+          if(e1)throw e1;
+          if(cancelled||epoch!==version||context().clanId!==id)return null;
+          ww.push(...(part||[]));
+          progress(ww.length.toLocaleString("de-AT")+" Kriege geladen · Kriegshistorie");
+          if(!part||part.length<500)break;
+          if(offset+500>=10000)throw Error("Statistik umfasst mehr als 10.000 Kriege; Datenabruf bitte erweitern.");
+        }
+        return ww;
       }
-      progress(ww.length.toLocaleString("de-AT")+" Kriege geladen · Angriffe abrufen …");
-      const collected=[];
-      for(let offset=0;offset<60000;offset+=800){
-        const {data:aa,error:e2}=await sb.from("cwl_stat_attacks").select("*")
-          .eq("clan_id",id).order("war_key").order("attacker_tag").order("attack_order")
-          .range(offset,offset+799);
-        if(e2)throw e2;
-        if(epoch!==version||context().clanId!==id)return;
-        collected.push(...(aa||[]));
-        progress(collected.length.toLocaleString("de-AT")+" Angriffe geladen · Angriffshistorie");
-        if(!aa||aa.length<800)break;
-        if(offset+800>=60000)throw Error("Zu viele Angriffsdatensätze; vollständiger Abruf erforderlich.");
+      async function readAttacks(){
+        const collected=[];
+        for(let offset=0;offset<60000;offset+=800){
+          const {data:aa,error:e2}=await sb.from("cwl_stat_attacks").select("*")
+            .eq("clan_id",id).order("war_key").order("attacker_tag").order("attack_order")
+            .range(offset,offset+799);
+          if(e2)throw e2;
+          if(cancelled||epoch!==version||context().clanId!==id)return null;
+          collected.push(...(aa||[]));
+          progress(collected.length.toLocaleString("de-AT")+" Angriffe geladen · Angriffshistorie");
+          if(!aa||aa.length<800)break;
+          if(offset+800>=60000)throw Error("Zu viele Angriffsdatensätze; vollständiger Abruf erforderlich.");
+        }
+        return collected;
       }
-      progress("Angriffshistorie geladen · verpasste Angriffe prüfen …");
-      const missedRows=[];
-      for(let offset=0;offset<20000;offset+=800){
-        const {data:mm,error:e3}=await sb.from("cwl_stat_missed").select("*")
-          .eq("clan_id",id).order("war_key").order("player_tag").range(offset,offset+799);
-        if(e3)throw e3;
-        if(epoch!==version||context().clanId!==id)return;
-        missedRows.push(...(mm||[]));
-        progress(missedRows.length.toLocaleString("de-AT")+" Nachweise geladen · verpasste Angriffe");
-        if(!mm||mm.length<800)break;
-        if(offset+800>=20000)throw Error("Zu viele Missed-Datensätze; vollständiger Abruf erforderlich.");
+      async function readMisses(){
+        const missedRows=[];
+        for(let offset=0;offset<20000;offset+=800){
+          const {data:mm,error:e3}=await sb.from("cwl_stat_missed").select("*")
+            .eq("clan_id",id).order("war_key").order("player_tag").range(offset,offset+799);
+          if(e3)throw e3;
+          if(cancelled||epoch!==version||context().clanId!==id)return null;
+          missedRows.push(...(mm||[]));
+          progress(missedRows.length.toLocaleString("de-AT")+" Nachweise geladen · verpasste Angriffe");
+          if(!mm||mm.length<800)break;
+          if(offset+800>=20000)throw Error("Zu viele Missed-Datensätze; vollständiger Abruf erforderlich.");
+        }
+        return missedRows;
       }
-      progress("Aktualität der Kriegsdaten prüfen …");
-      let latestHealth=null;
-      try{
-        const {data:healthRows,error:healthError}=await sb.from("cwl_stat_collector_status")
-          .select("last_checked_at,last_success_at,last_error,observed_wars,observed_attacks")
-          .eq("clan_id",id).limit(1);
-        if(!healthError)latestHealth=healthRows?.[0]||null;
-      }catch{/* The stats panel stays usable during an older DB migration. */}
-      if(epoch!==version||context().clanId!==id)return;
+      async function readHealth(){
+        let latestHealth=null;
+        try{
+          const {data:healthRows,error:healthError}=await sb.from("cwl_stat_collector_status")
+            .select("last_checked_at,last_success_at,last_error,observed_wars,observed_attacks")
+            .eq("clan_id",id).limit(1);
+          if(!healthError)latestHealth=healthRows?.[0]||null;
+        }catch{/* The stats panel stays usable during an older DB migration. */}
+        if(cancelled||epoch!==version||context().clanId!==id)return null;
+        return latestHealth;
+      }
+
+      let ww,collected,missedRows,latestHealth;
+      try{[ww,collected,missedRows,latestHealth]=await Promise.all([readWars(),readAttacks(),readMisses(),readHealth()]);}
+      catch(error){cancelled=true;throw error}
+      if(epoch!==version||context().clanId!==id||!ww||!collected||!missedRows)return;
       // Collapse only verified duplicate API + ClashPerk wars within this clan.
       // Original source rows remain in the database for traceability.
       const reconciled=reconcileClashPerkApiHistory(ww,collected,missedRows);

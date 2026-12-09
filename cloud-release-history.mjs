@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.49.0",
+    "releaseType": "minor",
+    "date": "2026-12-09",
+    "title": "CWL: Aufstellung, Leistung und Berechnung",
+    "description": "Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle CWL-Hitrate vergleichen, Vorschauen schneller laden und unabhängige Änderungen bei Planvorschlägen erhalten."
+  },
+  {
     "version": "v1.48.1",
     "releaseType": "patch",
     "date": "2026-12-08",

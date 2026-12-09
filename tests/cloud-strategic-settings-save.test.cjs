@@ -6,7 +6,7 @@ function fixture(){
  const profile={id:"p",config:{slots:15,days:7,strategicMode:"performance",strategicAuto:true},members:[],archivedMembers:[],locks:[],cwlLive:{season:"2026-12"}};
  let plan=[{day:1,lineup:["a"]}],observation={phase:"daily",season:"2026-12",observedAt:100},ok=true,rendered=0,local=0,saved=0,resolveGrant;
  const ctx=vm.createContext({
-  strategicPilotEnabled:false,betaAllowed:()=>true,betaScope:()=>"scope",betaGrant:{key:"scope",ok:true},
+  automaticAssignment:()=>null,strategicPilotEnabled:false,betaAllowed:()=>true,betaScope:()=>"scope",betaGrant:{key:"scope",ok:true},
   strategicSuspended:false,accountEpoch:1,user:{id:"u"},clanId:"A",clans:[{id:"A",clash_tag:"#P02"},{id:"B",clash_tag:"#P08"}],role:"owner",revision:4,
   planReview:{cycle_id:"cycle",season:"2026-12",locked:true},planIsLocked:()=>ctx.planReview.locked,
   changedSerial:null,blocked:false,hydrating:false,saving:false,navigator:{onLine:true},manualRosterPending:()=>false,

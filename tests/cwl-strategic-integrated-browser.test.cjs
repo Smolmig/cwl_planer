@@ -566,3 +566,57 @@ test("shared mode and automation settings remain usable while the derived previe
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
 });
+
+test("published decision details are visible without waiting for a fresh preview and never cross clan scope",{timeout:90000},async()=>{
+ const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-strategic-pilot-view.mjs"]);
+ const server=http.createServer((req,res)=>{
+  const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
+  if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
+  if(!files.has(name)){res.writeHead(404);res.end();return}
+  res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html; charset=utf-8":"text/javascript; charset=utf-8"});res.end(fs.readFileSync(path.join(root,name)));
+ });
+ await new Promise(r=>server.listen(0,"127.0.0.1",r));let browser;
+ try{
+  browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
+  const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"}),errors=[];
+  page.on("pageerror",e=>errors.push(e.message));
+  await page.route("**/*",r=>r.request().url().startsWith("http://127.0.0.1:")?r.continue():r.abort());
+  await page.goto("http://127.0.0.1:"+server.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+  await page.evaluate(async()=>{
+   const {createStrategicPilotView}=await import("/cwl-strategic-pilot-view.mjs");
+   const row=(id,after,stars)=>({id,townHall:19,rule:"auto",targetDays:null,rotationWeight:null,played:1,before:5,after,previousPublished:5,medalStars:stars,openAttacks:0,form:{source:"matchup",referenceRh:19,index:2.4,observed:2.4,n:8},reliability:{verifiedSlots:8,missed:0},dayCost:108,currentCwlAttacks:[{day:1,stars,destruction:72,attackerTh:19,defenderTh:19}]});
+   const trace={version:1,mode:"performance",observedAt:Date.now()-60000,baseRevision:17,ruleChanges:{mode:null,changes:[{id:"w",field:"fixed",before:true,after:false}]},days:[
+    {day:2,opponent:{known:true,n:2,average:1,pressure:.94},reference:"clash_preparation",added:["s"],removed:["g"],previous:{added:["s"],removed:["g"]},selected:["s"],players:[row("s",6,1),row("g",4,2)]},
+    {day:3,opponent:{known:false,n:0,average:null,pressure:1},reference:"solver_input",added:[],removed:[],previous:{added:[],removed:[]},selected:["g"],players:[]}
+   ]};
+   window.__decisionContext={key:"decision-a",token:"rev17",phase:"daily",season:"2026-12",ready:true,role:"owner",clanTag:"#P02",slots:15,days:7,sharedMode:"performance",automatic:true,canSetMode:true,publishedDecision:trace,decisionPlayerNames:[{id:"w",name:"Test Weiss"},{id:"s",name:"Test Summunizer"},{id:"g",name:"Test Galaxy"}]};
+   window.__decisionPilot=createStrategicPilotView({anchor:document.getElementById("planCwlSeasonEntry"),getContext:()=>window.__decisionContext,load:()=>new Promise((_r,reject)=>{window.__decisionReject=()=>reject(Error("strategic_live_unavailable"))})});
+   document.body.classList.add("cloud-mode");window.__decisionPilot.sync();
+  });
+  const entry=page.locator("#planStrategicPilot");
+  await entry.locator(":scope > summary").click();await page.locator("#strategicPilotCalculate").click();
+  const section=entry.locator(".strategic-decision-details");
+  await section.waitFor({state:"visible"});
+  assert.match(await section.innerText(),/Rechenfaktoren der veröffentlichten Aufstellung/);
+  assert.match(await section.innerText(),/Test Weiss · Fix/);
+  assert.match(await section.innerText(),/Ja → Nein/);
+  assert.match(await section.innerText(),/Test Summunizer/);assert.match(await section.innerText(),/Test Galaxy/);
+  assert.match(await section.innerText(),/2 vergleichbare Angriffe/);assert.match(await section.innerText(),/geringe Datenbasis/);
+  assert.match(await section.innerText(),/1★ · 72 %/);
+  for(const width of [320,390,1366,3440]){
+   await page.setViewportSize({width,height:900});
+   for(const theme of ["arena","dark","light"]){
+    await page.evaluate(t=>{document.documentElement.dataset.theme=t},theme);
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+    assert.ok(await section.evaluate(n=>n.scrollWidth<=n.clientWidth+2),"decision overflow "+width+" "+theme);
+   }
+  }
+  await section.getByLabel("Kriegstag").selectOption("3");assert.match(await section.innerText(),/Kein bestätigter Gegner/);
+  await page.evaluate(()=>window.__decisionReject());
+  await page.getByText("Aktuelle CWL-Daten konnten nicht bestätigt werden. Dein Plan bleibt unverändert.",{exact:true}).waitFor();
+  assert.equal(await section.isVisible(),true);assert.match(await section.innerText(),/veröffentlichten Aufstellung/);
+  await page.evaluate(()=>{window.__decisionContext={...window.__decisionContext,key:"decision-b",token:"rev1",publishedDecision:null,decisionPlayerNames:[]};window.__decisionPilot.sync()});
+  assert.equal(await section.count(),0);assert.doesNotMatch(await entry.textContent(),/Test Summunizer|Test Galaxy|Test Weiss/);
+  assert.deepEqual(errors,[]);
+ }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
+});

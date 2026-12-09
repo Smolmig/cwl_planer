@@ -11,18 +11,18 @@ test("cloud release version, banner, module cache-busting and metadata remain sy
  const sync=read("cloud-sync.mjs");
  const live=read("cwl-live.mjs");
  const json=JSON.parse(read("cloud-version.json"));
- assert.equal(json.version,"v1.48.1");
+ assert.equal(json.version,"v1.49.0");
  assert.match(json.summary,/Update-Verlauf|Mitglieder|Clanverwaltung|Clanwechsel|Statistik|Vergleich|CWL|Form|Einsatz|Freigabe|Vorschlag|Sicherung|Backup|wiederherstellen/);
- assert.equal(json.released,"2026-12-08");
- assert.match(read("CHANGELOG.md"),/## \[1\.48\.1\] - 2026-12-08/);
- assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.48\.1"\)/,"updated lazy view must use the release cache key");
- assert.match(html,/const APP_VERSION="v1\.48\.1"/);
- assert.match(html,/Neu in v1\.48\.1/);
- assert.match(html,/cloud-sync\.mjs\?v=1\.48\.1/);
- assert.match(html,/cwl-planning-core\.js\?v=1\.48\.1/);
- assert.match(html,/cwl-deployment-filters\.js\?v=1\.48\.1/);
+ assert.equal(json.released,"2026-12-09");
+ assert.match(read("CHANGELOG.md"),/## \[1\.49\.0\] - 2026-12-09/);
+ assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.49\.0"\)/,"updated lazy view must use the release cache key");
+ assert.match(html,/const APP_VERSION="v1\.49\.0"/);
+ assert.match(html,/Neu in v1\.49\.0/);
+ assert.match(html,/cloud-sync\.mjs\?v=1\.49\.0/);
+ assert.match(html,/cwl-planning-core\.js\?v=1\.49\.0/);
+ assert.match(html,/cwl-deployment-filters\.js\?v=1\.49\.0/);
  for(const mod of ["cloud-backups","cwl-live","cwl-stats","cwl-current-war"])
-  assert.ok(sync.includes('"./'+mod+'.mjs?v=1.48.1"'),mod+" must be cache-busted");
+  assert.ok(sync.includes('"./'+mod+'.mjs?v=1.49.0"'),mod+" must be cache-busted");
  assert.match(live,/cwl-live-core\.mjs\?v=1\.31\.2/);
  assert.match(live,/cwl-verified-pause\.mjs\?v=1\.27\.0/);
  assert.doesNotMatch(html,/v1\.5\.2(?=["<])/,"old live version not visible");
@@ -53,9 +53,17 @@ test("all strategic browser modules bypass offline service-worker cache",()=>{co
 
 test("notification UI modules share the current release cache key and remain outside offline storage",()=>{
  const sync=read("cloud-sync.mjs"),view=read("cwl-notification-view.mjs"),sw=read("service-worker.js"),html=read("cloud-app.html");
- assert.ok(sync.includes("./cwl-notification-view.mjs?v=1.48.1"));
- assert.ok(view.includes("./cwl-notification-core.mjs?v=1.48.1"));
+ assert.ok(sync.includes("./cwl-notification-view.mjs?v=1.49.0"));
+ assert.ok(view.includes("./cwl-notification-core.mjs?v=1.49.0"));
  assert.ok(sw.includes("cwl-notification-[a-z-]+\\.mjs"));
  assert.ok(sync.includes("#cwlNotificationDialog[open]"));
  assert.ok(html.includes("Gelesen-Markierungen gelten nur auf diesem Gerät"));
+});
+
+test("decision details release keeps current published evidence distinct from preview",()=>{
+ const sync=read("cloud-sync.mjs"),view=read("cwl-strategic-pilot-view.mjs"),html=read("cloud-app.html");
+ assert.ok(sync.includes("trace.baseRevision===revision"));
+ assert.ok(sync.includes("trace.observedAt===published.observedAt"));
+ assert.ok(view.includes("Für die veröffentlichte Aufstellung ist keine damalige Begründung gespeichert"));
+ assert.ok(html.includes("Warum diese Aufstellung?"));
 });

@@ -141,7 +141,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  format.addEventListener("change",invalidateDraft);days.addEventListener("change",invalidateDraft);
 
  const clock=()=>Date.now();
- function clear(message=""){status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message;if(isRosterWorkspace()&&rosterStep==="result")rosterStep="config";syncRosterStep()}
+ function clear(message=""){status.removeAttribute("title");status.classList.remove("strategic-notice","is-warning","is-positive");if(expiryTimer!==null){clearTimeout(expiryTimer);expiryTimer=null}results.replaceChildren();rows.replaceChildren();details.hidden=true;stored=null;status.textContent=message;if(isRosterWorkspace()&&rosterStep==="result")rosterStep="config";syncRosterStep()}
  function armExpiry(){
   if(!stored)return;
   expiryTimer=setTimeout(()=>{expiryTimer=null;sync()},Math.max(0,stored.expiresAt-clock()));
@@ -238,6 +238,72 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   const day=el("strong","Tag "+change.day),out=el("span","↓ Raus: "+(change.removed.join(", ")||"–")),incoming=el("span","↑ Rein: "+(change.added.join(", ")||"–"));
   out.className="strategic-change-out";incoming.className="strategic-change-in";row.append(day,out,incoming);parent.append(row);
  }
+ function renderDecisionDetails(parent,s){
+  const c=getContext(),published=c?.automatic?c.publishedDecision:null;
+  const trace=published||s.rest?.decisionDetails;
+  const section=el("section");section.className="strategic-decision-details";
+  section.style.cssText="min-width:0;border:1px solid var(--line);border-radius:12px;padding:12px;margin:12px 0";
+  section.append(el("h4","Warum diese Aufstellung?"));
+  if(published)section.append(el("p","Rechenfaktoren der veröffentlichten Aufstellung · "+new Date(published.observedAt).toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"})));
+  else if(c?.automatic)section.append(el("p","Für die veröffentlichte Aufstellung ist keine damalige Begründung gespeichert. Der folgende aktuelle Vergleich erklärt sie nicht rückwirkend."));
+  else section.append(el("p","Rechenfaktoren der aktuellen Vorschau, noch nicht veröffentlicht."));
+  if(!Array.isArray(trace?.days)||!trace.days.length){section.append(el("p","Keine geprüften zukünftigen Kriegstage mit Berechnungsdetails."));parent.append(section);return}
+  const nameById=new Map((c?.decisionPlayerNames||[]).map(m=>[m.id,m.name]));
+  const name=id=>nameById.get(id)||"Unbekannter Spieler";
+  const selector=el("select"),label=el("label","Kriegstag"),host=el("div");
+  selector.id="strategicDecisionDay";label.htmlFor=selector.id;selector.className="name-input";selector.style.cssText=mode.style.cssText+";margin:6px 0";
+  for(const d of trace.days){const o=el("option","Tag "+d.day+(d.opponent?.known?" · Gegner bekannt":" · vorläufig"));o.value=String(d.day);selector.append(o)}
+  const first=trace.days.find(d=>d.previous?.added?.length||d.added?.length)||trace.days[0];selector.value=String(first.day);
+  const number=x=>Number.isFinite(x)?x.toLocaleString("de-AT",{maximumFractionDigits:2}):"–";
+  const formSources={matchup:"Passende Angriffe",prior_rh:"Allgemeine Form inkl. früherer RH-Stufe",peer_median:"Vergleichswert ähnlicher Spieler",neutral:"Neutraler Ersatzwert"};
+  const rules={fixed:"FIX",must:"MUSS",out:"RAUS",exact:"Festes Einsatzziel",not_eligible:"Nicht verfügbar",auto:"Automatisch"};
+  function selected(){
+   const d=trace.days.find(x=>String(x.day)===selector.value);host.replaceChildren();if(!d)return;
+   const o=d.opponent||{},n=Number.isInteger(o.n)&&o.n>=0?o.n:0;
+   host.append(el("strong",o.known?"Gegnerdaten bei dieser Berechnung":"Gegner noch unbekannt"));
+   if(o.known)host.append(el("p",n+" vergleichbare Angriffe · Ø "+number(o.average)+"★"+(n<12?" · geringe Datenbasis, keine sichere Stärkeeinschätzung.":" · Momentaufnahme, keine Siegprognose.")));
+   else host.append(el("p","Kein bestätigter Gegner für diesen Tag. Die Planung ist vorläufig."));
+   host.append(el("small","Gegnerfaktor: "+number(o.pressure)+" · Der Faktor gewichtet die Angriffsform, nicht eine verlässliche Vorhersage des Kriegsergebnisses."));
+   const changes=(trace.ruleChanges?.changes||[]).filter(x=>x.field!=="dayRule"||x.day===d.day);
+   if(changes.length||trace.ruleChanges?.mode){
+    host.append(el("h4","Geänderte Vorgaben seit der vorherigen Veröffentlichung"));
+    const value=v=>v===null?"Automatisch":typeof v==="boolean"?(v?"Ja":"Nein"):({auto:"AUTO",must:"MUSS",out:"RAUS",preferred:"Bevorzugt",balanced:"Ausgewogen",less:"Seltener",performance:"Leistung",development:"Förderung"})[v]||String(v);
+    if(trace.ruleChanges.mode)line(host,"Planungsmodus",value(trace.ruleChanges.mode.before)+" → "+value(trace.ruleChanges.mode.after));
+    for(const x of changes)line(host,name(x.id)+" · "+({fixed:"Fix",participating:"Dabei",targetDays:"Einsatzziel",rotationWeight:"Rotation",dayRule:"Tagesregel"})[x.field],value(x.before)+" → "+value(x.after));
+   }
+   if(d.previous&&(d.previous.added.length||d.previous.removed.length)){
+    host.append(el("h4","Seit der vorherigen veröffentlichten Aufstellung"));
+    dailyChange(host,{day:d.day,added:d.previous.added.map(name),removed:d.previous.removed.map(name)});
+   }
+   if(d.added.length||d.removed.length){
+    host.append(el("h4",d.reference==="clash_preparation"?"Gegenüber der erfassten Clash-Aufstellung":"Gegenüber dem Ausgangsplan der Berechnung"));
+    dailyChange(host,{day:d.day,added:d.added.map(name),removed:d.removed.map(name)});
+   }
+   const affected=new Set([...d.added,...d.removed,...(d.previous?.added||[]),...(d.previous?.removed||[])]);
+   if(!affected.size){host.append(el("p","Keine belegte Abweichung für diesen Vergleich."));return}
+   if(trace.fallback)host.append(el("p","Mindestteilnahme hat Vorrang: Standardaufstellung als Schutzlösung. Die folgenden Werte sind die geprüften Rechenfaktoren."));
+   const compare=el("div");compare.style.cssText="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,230px),1fr));gap:8px;margin:10px 0";
+   for(const p of (d.players||[]).filter(p=>affected.has(p.id))){
+    const card=el("div");card.style.cssText="min-width:0;border:1px solid var(--line);border-radius:10px;padding:10px;overflow-wrap:anywhere";
+    const included=d.selected.includes(p.id);
+    card.append(el("strong",(included?"Rein / dabei · ":"Raus / nicht gesetzt · ")+name(p.id)),el("p","RH"+p.townHall+" · "+(rules[p.rule]||"–")+(p.targetDays!==null?" · Ziel "+p.targetDays+" Einsätze":"")));
+    const old=p.previousPublished??p.before;
+    line(card,p.previousPublished!==null?"Einsätze vorher → jetzt":"Einsätze Ausgangsplan → jetzt",old+" → "+p.after);
+    line(card,"Davon bereits gestartet",String(p.played));
+    line(card,"Angriffsform (Rechenindex)",number(p.form?.index)+(p.form?.n!==null&&p.form?.n!==undefined?" · "+p.form.n+" AG":""));
+    if(p.form)card.append(el("small",(formSources[p.form.source]||"Keine belegte Form")+" · Vergleich RH"+p.form.referenceRh));
+    if(p.reliability?.verifiedSlots>0)line(card,"Verpasste belegte Angriffe",p.reliability.missed+" / "+p.reliability.verifiedSlots);
+    line(card,"Sterne bisher",p.medalStars===null?"Nicht vollständig belegt":p.medalStars+" / 8★");
+    if(p.openAttacks)line(card,"Offene Angriffe",String(p.openAttacks));
+    for(const a of p.currentCwlAttacks||[])line(card,"CWL Tag "+a.day+" · RH"+a.attackerTh+" gegen RH"+a.defenderTh,a.stars+"★"+(Number.isFinite(a.destruction)?" · "+a.destruction+" %":""));
+    if(p.rule==="fixed"||p.rule==="must"||p.rule==="out"||p.rule==="not_eligible")card.append(el("small","Harte Vorgabe – keine freie Tagesauswahl."));
+    else line(card,"Tageskosten (kleiner ist günstiger)",number(p.dayCost));
+    compare.append(card);
+   }
+   host.append(compare,el("small","Die Einsätze werden gemeinsam über alle Kriegstage optimiert. Die Tageskosten sind nur ein Teil der Entscheidung; ein einzelner Angriff oder ein direkter Tausch ist damit nicht automatisch als alleinige Ursache bewiesen."));
+  }
+  selector.addEventListener("change",selected);section.append(label,selector,host);selected();parent.append(section);
+ }
  function dailyPlayerDetails(s){
   const nav=el("div"),medalPane=el("section"),targetPane=el("section");nav.className="strategic-detail-nav";nav.setAttribute("role","group");nav.setAttribute("aria-label","Berechnungsdetails");
   const medals=el("button","8-Sterne-Ziele"),targets=el("button","Angriffsziele");
@@ -260,6 +326,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
   results.replaceChildren();rows.replaceChildren();details.hidden=false;const v=s.display;
   const overview=el("div");overview.className="strategic-daily-overview";overview.append(el("p",v.tableStatus),el("small",v.dataStatus));
   results.append(el("h3","Tagesstrategie"),overview);
+  renderDecisionDetails(results,s);
   for(const w of s.liveTargets||[]){
    const section=el("section");section.className="strategic-live-targets";
    section.append(el("h4","Tag "+w.day+" · Offene Angriffe"),el("p",w.openAttacks+" offen · "+w.untripledBases+" Basen unter 3★"));
@@ -294,6 +361,8 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  async function run(){
   sync();const c=getContext();if(!c?.ready||busy||root.hidden)return;
   const ticket=++sequence,expectedMode=mode.value;busy=true;clear("Vorschau wird berechnet …");button.disabled=true;mode.disabled=true;root.setAttribute("aria-busy","true");
+  // Already published evidence needs no fresh history or solver round-trip.
+  if(c.phase==="daily"&&c.automatic&&c.publishedDecision)renderDecisionDetails(results,{});
   try{
    const draft=c.phase==="roster"?{slots:Number(format.value),days:Number(days.value),answers:c.sharedParticipation?[]:candidates.filter(m=>answers.has(m.id)).map(m=>({id:m.id,tag:m.tag,intent:answers.get(m.id)}))}:null;
    sync();
@@ -307,11 +376,18 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
    if(ticket!==sequence||latest?.key!==c.key||latest?.token!==c.token||!latest.ready)return;
    if(!result||result.canApply!==false||result.mode!==expectedMode||result.kind!==c.phase||!Number.isFinite(result.expiresAt)||result.expiresAt<=clock())throw Error("invalid_result");
    stored=result;status.textContent=result.historyNote+" · Beta: Empfehlungen manuell prüfen. Dein Plan bleibt unverändert.";
+   const t=result.previewTiming;
+   if(t&&Number.isFinite(t.totalMs)){
+    status.textContent+=" · Berechnet in "+(t.totalMs/1000).toLocaleString("de-AT",{maximumFractionDigits:1})+" s";
+    status.title=[["Zugriff",t.membershipMs],["Berechtigung",t.capabilityMs],["Modul",t.moduleMs],["Spielerhistorie",t.historyMs],["CWL-Daten",t.projectionMs],["Zugriff erneut",t.recheckMembershipMs],["Berechtigung erneut",t.recheckCapabilityMs],["Berechnungsmodul",t.solverMs]].filter(([,v])=>Number.isFinite(v)).map(([k,v])=>k+": "+(v/1000).toLocaleString("de-AT",{maximumFractionDigits:2})+" s").join(" · ")+" · Parallele Schritte überlappen.";
+   }else status.removeAttribute("title");
    if(result.kind==="roster"){renderRoster(result);if(isRosterWorkspace())selectRosterStep("result",root.open)}else renderDaily(result);
    armExpiry();
   }catch(error){if(ticket===sequence){
     const reason={strategic_context_changed:"Plan wurde während der Prüfung aktualisiert.",strategic_access:"Zugriff oder Clan-Verknüpfung konnte nicht bestätigt werden.",strategic_live_unavailable:"Aktuelle CWL-Daten konnten nicht bestätigt werden.",pilot_live_unavailable:"CWL-Format oder registrierter Kader konnte nicht bestätigt werden.",pilot_live_scope:"CWL-Datenstand abgelaufen oder unpassend.",pilot_plan_conflict:"Planungsregeln oder aktuelle Aufstellung verhindern eine sichere Empfehlung.",strategic_history_unavailable:"Spielerhistorie derzeit nicht vollständig verfügbar.",pilot_history_unavailable:"Spielerhistorie derzeit nicht verfügbar.",strategic_preview_worker_unavailable:"Berechnungsmodul konnte nicht gestartet werden. Bitte App neu laden und erneut versuchen.",strategic_preview_timeout:"Die Berechnung hat das Zeitlimit erreicht. Bitte erneut versuchen."}[error?.message]||"Berechnungsdetails derzeit nicht verfügbar.";
     clear(reason+" Dein Plan bleibt unverändert.");
+    const latest=getContext();
+    if(latest?.key===c.key&&latest.token===c.token&&latest.ready&&latest.phase==="daily"&&latest.automatic&&latest.publishedDecision)renderDecisionDetails(results,{});
    }}
   finally{if(ticket===sequence){busy=false;sync()}}
  }
