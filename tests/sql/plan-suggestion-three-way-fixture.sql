@@ -78,4 +78,19 @@ do $$begin
  exception when serialization_failure then if sqlerrm<>'suggestion_preview_changed' then raise;end if;end;
  if not exists(select 1 from public.cwl_plan_suggestions where id=current_setting('test.race')::uuid and status='pending') then raise exception 'race lost proposal';end if;
 end;$$;
+-- A phase transition requires revalidation even if the change is on a different day.
+select set_config('test.phasepreview',(public.cwl_preview_plan_suggestion_checked(current_setting('test.race')::uuid,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',current_setting('test.season'))->'profile')::text,true);
+update public.cwl_cloud_profiles set profile_json=jsonb_set(profile_json,'{cwlLive,rounds,1,state}','"inWar"') where clan_id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+do $begin
+ begin
+  perform public.cwl_resolve_plan_suggestion_checked(current_setting('test.race')::uuid,true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',current_setting('test.season'),current_setting('test.phasepreview')::jsonb);
+  raise exception 'phase transition ignored';
+ exception when serialization_failure then if sqlerrm<>'suggestion_preview_changed' then raise;end if;end;
+ if not exists(select 1 from public.cwl_plan_suggestions where id=current_setting('test.race')::uuid and status='pending') then raise exception 'phase change lost proposal';end if;
+end;$;
+select set_config('test.phasefresh',(public.cwl_preview_plan_suggestion_checked(current_setting('test.race')::uuid,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',current_setting('test.season'))->'profile')::text,true);
+select public.cwl_resolve_plan_suggestion_checked(current_setting('test.race')::uuid,true,'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb',current_setting('test.season'),current_setting('test.phasefresh')::jsonb);
+do $begin
+ if not exists(select 1 from public.cwl_cloud_profiles where profile_json#>>'{cwlLive,rounds,1,state}'='inWar' and profile_json#>>'{members,1,statuses,3}'='out') then raise exception 'phase or merged rule lost';end if;
+end;$;
 rollback;

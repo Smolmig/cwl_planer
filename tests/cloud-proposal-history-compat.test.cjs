@@ -46,3 +46,25 @@ test("Vize cannot delete played members or manually edit played days during appr
  assert.match(sync,/const restricted=role==="editor"&&planIsLocked\(\)/);
  assert.match(sync,/rawSavedProfile=original/);
 });
+
+test("editor cannot rebind a reviewed draft to a different revision or discard newer draft",async()=>{
+ const source=sync.slice(sync.indexOf("async function submitPlanSuggestion(){"),sync.indexOf("async function decidePlanSuggestion("));
+ for(const scenario of ["revision","draft","duringRequest"]){
+  const original=JSON.stringify({members:[{id:"a"}]}),newDraft=JSON.stringify({members:[{id:"b"}]});
+  let calls=0,reloads=0,refreshes=0;
+  const ctx={clanId:"clan",accountEpoch:1,role:"editor",changedSerial:original,revision:4,rawSavedProfile:null,
+   assertReviewSeasonAvailable:()=>{},planIsLocked:()=>true,reviewCycleToken:()=>({p_expected_cycle:"cycle",p_expected_season:"2026-12"}),reviewRpcError:e=>e,
+   assertPlanningReady:()=>{},suggestionChanges:()=>["change"],storage:{toast:()=>{},confirmAction:async()=>{
+    if(scenario==="revision")ctx.revision=5;
+    if(scenario==="draft")ctx.changedSerial=newDraft;
+    return true;
+   }},
+   sb:{rpc:async(name,payload)=>{calls++;assert.equal(payload.p_base_revision,4);ctx.changedSerial=newDraft;return {error:null};}},
+   loadCloudProfile:async()=>reloads++,loadPlanReview:async()=>refreshes++,audit:async()=>{},clearTimeout:()=>{},debounce:null,console};
+  const submit=vm.runInNewContext(source+";submitPlanSuggestion",ctx);
+  if(scenario==="duringRequest"){await submit();assert.equal(calls,1);assert.equal(refreshes,1);}
+  else{await assert.rejects(submit(),/inzwischen geändert/);assert.equal(calls,0);}
+  assert.equal(reloads,0);
+  assert.equal(ctx.changedSerial,scenario==="revision"?original:newDraft);
+ }
+});

@@ -109,6 +109,22 @@ begin
 end;$$;
 revoke all on function private.cwl_merge_plan_suggestion(jsonb,jsonb,jsonb) from public,anon,authenticated;
 
+-- Bind acceptance to meaningful live phase / started roster, not score polling.
+create function private.cwl_suggestion_phase_key(p jsonb) returns jsonb
+language sql immutable set search_path='' as $
+ select jsonb_build_object('season',p->'cwlLive'->'season','clanTag',p->'cwlLive'->'clanTag',
+  'warCount',p->'cwlLive'->'warCount','ignored',p->'cwlLiveIgnoredSeason',
+  'rounds',coalesce((select jsonb_agg(jsonb_build_array(r->'day',r->'available',r->'warTag',r->'state',
+    r->'teamSize',r->'startTime',r->'clan'->'tag',r->'opponent'->'tag',
+    case when r->>'state' in ('inWar','warEnded') then
+     coalesce((select jsonb_agg(m->>'tag' order by m->>'tag') from jsonb_array_elements(
+      case when jsonb_typeof(r->'clan'->'members')='array' then r->'clan'->'members' else '[]'::jsonb end) m),'[]'::jsonb)
+    else null end) order by ord)
+    from jsonb_array_elements(case when jsonb_typeof(p->'cwlLive'->'rounds')='array'
+      then p->'cwlLive'->'rounds' else '[]'::jsonb end) with ordinality as rounds(r,ord)),'[]'::jsonb));
+$;
+revoke all on function private.cwl_suggestion_phase_key(jsonb) from public,anon,authenticated;
+
 -- One authorization/locking path for preview and commit. Existing checked RPC
 -- retains its signature; a new explicit overload binds confirmation to the validated candidate.
 create function private.cwl_review_suggestion_candidate(p_suggestion uuid,p_expected_cycle uuid,p_expected_season text,
@@ -141,10 +157,12 @@ begin
   if p_legacy then
    -- Old clients validated the original whole draft, not a newly merged plan.
    -- Permit only identical planning content (live-only updates), otherwise require new client.
-   if (candidate-array['cwlLive','updatedAt']) is distinct from (s.suggested_profile-array['cwlLive','updatedAt']) then
+   if (candidate-array['cwlLive','updatedAt']) is distinct from (s.suggested_profile-array['cwlLive','updatedAt'])
+      or private.cwl_suggestion_phase_key(b) is distinct from private.cwl_suggestion_phase_key(candidate) then
     raise exception 'suggestion_preview_required' using errcode='40001';end if;
   elsif p_expected_profile is null or
-     (candidate-array['cwlLive','updatedAt']) is distinct from (p_expected_profile-array['cwlLive','updatedAt']) then
+     (candidate-array['cwlLive','updatedAt']) is distinct from (p_expected_profile-array['cwlLive','updatedAt'])
+     or private.cwl_suggestion_phase_key(candidate) is distinct from private.cwl_suggestion_phase_key(p_expected_profile) then
    raise exception 'suggestion_preview_changed' using errcode='40001';
   end if;
   if candidate is distinct from pr.profile_json then
