@@ -44,3 +44,12 @@ test("start/end instants are UTC inputs, including actual 23h and 25h Vienna day
   assert.deepEqual(donationWindow(s,[event,edge],{start,end}),{value:100,coverage:"lower_bound",ambiguous:1});
  }
 });
+
+test("legacy upper-width envelopes overlap without implying duplicate donation increments",async()=>{
+ const {legacyDonationInterval,donationWindow}=await load();
+ const a=legacyDonationInterval(s,{observedAt:base+4*h,positiveDelta:100}),b=legacyDonationInterval(s,{observedAt:base+5*h,positiveDelta:200});
+ assert.equal(donationWindow(s,[a,b],{start:base,end:base+8*h}).value,300);
+ const exact={...s,from:base+3*h,to:base+4*h,delta:100};
+ assert.equal(donationWindow(s,[a,exact],{start:base+2*h,end:base+8*h}).value,100);
+ assert.equal(donationWindow(s,[exact,a],{start:base+2*h,end:base+8*h}).value,100);
+});

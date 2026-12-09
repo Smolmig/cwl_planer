@@ -47,13 +47,22 @@ export function donationWindow(scope,events,{start,end}){
   if(!time(e.from)||!time(e.to)||e.to<=e.from||e.to-e.from>MAX_GAP||!counter(e.delta)||!e.delta)throw Error("invalid_interval");
   if(unique.has(e.to)){
    const old=unique.get(e.to);
-   if(old.from!==e.from||old.delta!==e.delta)throw Error("conflicting_event");
+   if(old.delta!==e.delta)throw Error("conflicting_event");
+   if(old.from!==e.from){
+    // Historical envelopes can overlap and may be refined by an exact interval.
+    if(old.legacyBound===true&&e.legacyBound!==true&&e.from>=old.from)unique.set(e.to,e);
+    else if(!(e.legacyBound===true&&old.legacyBound!==true&&old.from>=e.from))throw Error("conflicting_event");
+   }else if(old.legacyBound===true&&e.legacyBound!==true)unique.set(e.to,e);
   }else unique.set(e.to,e);
  }
  let priorEnd=-1;
  for(const e of [...unique.values()].sort((a,b)=>a.to-b.to)){
-  if(e.from<priorEnd)throw Error("overlapping_event");
-  priorEnd=e.to;
+  // A legacy three-hour envelope is not the true interval. Two such
+  // envelopes can overlap even when their archived deltas are independent.
+  if(e.legacyBound!==true){
+   if(e.from<priorEnd)throw Error("overlapping_event");
+   priorEnd=e.to;
+  }
   // Campaign bounds are [start,end), matching the existing Vienna dates.
   if(e.to<=start||e.from>=end)continue;
   if(e.from<start||e.to>=end){ambiguous++;continue}
