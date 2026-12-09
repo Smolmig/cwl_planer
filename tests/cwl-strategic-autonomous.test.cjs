@@ -273,6 +273,18 @@ test("gated candidate matches shadow, preserves latest protected lineup across r
  assert.deepEqual(a.next.urgentRepair.lastChange.removed,[removed]);
  assert.equal(a.expectedRevision,x.saved.revision);assert.equal(a.expectedCycle,x.review.cycle_id);
  assert.ok(a.next.decisionDetails,"ordinary explanation retained");
+ assert.deepEqual(a.publicationReference,{cycleId:x.review.cycle_id,revision:x.saved.automatic_revision,observedAt:first.next.observedAt});
+ assert.equal(a.next._repairReference,undefined);
+ const {publishAutomatic}=await import("../supabase/functions/coc-stats-collector/collector-strategic-runner.mjs");
+ for(const manualRequestId of [null,"request"]){
+  const fresh={...a,validUntil:Date.now()+60000};let calls=0;
+  assert.equal(await publishAutomatic({rest:async(_settings,url,args)=>{
+   calls++;assert.equal(url,manualRequestId?"rpc/cwl_publish_manual_strategic_assignment":"rpc/cwl_publish_strategic_assignment");
+   assert.deepEqual(args.rows.p_snapshot._repairReference,a.publicationReference);
+   assert.equal(args.rows.p_snapshot.urgentRepair,a.next.urgentRepair);return true;
+  },settings:{},context:x,result:fresh,deadline:Date.now()+60000,manualRequestId}),true);
+  assert.equal(calls,1);assert.equal(a.next._repairReference,undefined);
+ }
  x.saved.previous_published_snapshot=a.next;x.saved.automatic_snapshot=a.next;x.saved.automatic_revision=x.saved.revision;
  x.now+=1000;x.projection.group.observedAt+=1000;x.projection.registered.observedAt+=1000;
  const stable=buildAutomaticStrategicCandidate({...x,urgentRepairPolicy:policy});
@@ -293,5 +305,9 @@ test("gated candidate matches shadow, preserves latest protected lineup across r
  started.quality.preparationWindows=[{day:2,warTag:tag(101),startAt:now+600000}];
  const next=buildAutomaticStrategicCandidate({...x,projection:started,urgentRepairPolicy:policy});
  assert.ok(next.ok,next.reason);assert.ok(next.changed);assert.equal(next.next.urgentRepair,undefined);
+ assert.deepEqual(next.publicationReference,{cycleId:x.review.cycle_id,revision:x.saved.automatic_revision,observedAt:later.next.observedAt});
+ const disabled=buildAutomaticStrategicCandidate(x);
+ assert.ok(disabled.ok,disabled.reason);assert.ok(disabled.changed);assert.equal(disabled.next.urgentRepair,undefined);
+ assert.deepEqual(disabled.publicationReference,next.publicationReference);
  assert.deepEqual(next.next.plan[0].lineup,started.group.wars[0].ownRoster.map(m=>x.saved.profile_json.members.find(p=>p.playerTag===m.tag).id));
 });

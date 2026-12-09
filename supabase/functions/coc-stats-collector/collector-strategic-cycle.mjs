@@ -193,5 +193,14 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
   // updated verified deadline or changed protected lineup do.
   x.urgentRepair?[x.urgentRepair.day,x.urgentRepair.warTag,x.urgentRepair.startAt,x.urgentRepair.lineup]:null]:null);
  if(saved.automatic_revision===saved.revision&&semantic(saved.automatic_snapshot)===semantic(s))return {ok:true,changed:false};
- return {ok:true,changed:true,expectedRevision:saved.revision,expectedCycle:review.cycle_id,validUntil,next:s};
+ // Bind every repair/retirement to the exact previously read derived row.
+ // This is transport metadata only, not part of the stored snapshot.
+ const needsWitness=!!s.urgentRepair||!!prior?.urgentRepair;
+ const publicationReference=needsWitness?{
+  cycleId:saved.previous_published_cycle,revision:saved.automatic_revision,observedAt:prior?.observedAt
+ }:null;
+ if(needsWitness&&(!publicationReference.cycleId||!Number.isSafeInteger(publicationReference.revision)||
+    !Number.isSafeInteger(publicationReference.observedAt)))return fail("repair_reference_unavailable");
+ return {ok:true,changed:true,expectedRevision:saved.revision,expectedCycle:review.cycle_id,validUntil,next:s,
+  ...(publicationReference?{publicationReference}:{})};
 }

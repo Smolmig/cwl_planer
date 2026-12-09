@@ -106,7 +106,8 @@ export async function publishAutomatic({rest,settings,context,result,deadline,ma
  const data=await rest(settings,manualRequestId?"rpc/cwl_publish_manual_strategic_assignment":"rpc/cwl_publish_strategic_assignment",{method:"POST",rows:{
   ...(manualRequestId?{p_request:manualRequestId}:{}),
   p_clan:context.clanId,p_owner:context.ownerId,p_tag:context.clanTag,p_cycle:result.expectedCycle,
-  p_revision:result.expectedRevision,p_valid_until:new Date(result.validUntil).toISOString(),p_snapshot:result.next
+  p_revision:result.expectedRevision,p_valid_until:new Date(result.validUntil).toISOString(),
+  p_snapshot:result.publicationReference?{...result.next,_repairReference:result.publicationReference}:result.next
  },returnData:true});
  return data===true;
 }
