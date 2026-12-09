@@ -3,6 +3,7 @@
 // computation. Review lock protects human inputs, not derived assignments.
 import {buildStrategicEvidence} from "../../../cwl-strategic-experiment.mjs";
 import {planStrategicRest} from "../../../cwl-strategic-rest.mjs";
+import {selectUrgentRepairReference} from "../../../cwl-strategic-repair.mjs";
 import {adaptStrategicHistory} from "../../../cwl-strategic-history-adapter.mjs";
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const validTag=x=>/^#[0289PYLQGRJCUV]{3,15}$/.test(x);
@@ -39,7 +40,7 @@ function explainRuleChanges(previous,current){
   return {mode:a[2]===b[2]?null:{before:a[2],after:b[2]},changes};
  }catch{return null}
 }
-export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
+export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,shadowRepairPolicy=null,urgentRepairPolicy=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
  const p=saved?.profile_json,season=p?.cwlLive?.season,mode=p?.config?.strategicMode;
  if(!validId(clanId)||!validTag(clanTag)||!Number.isSafeInteger(saved?.revision)||!p||
    p.config?.strategicAuto!==true||!modes.includes(mode)||!review?.cycle_id||typeof review.locked!=="boolean"||
@@ -86,6 +87,26 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
   // Newly revealed matchup or a changed phase must be free to reoptimize.
   return w.available===prior?.available&&(!w.available||w.warTag===prior.warTag&&w.state===prior.state)?[i+1]:[];
  }):[];
+ // Shadow comparisons never publish. A separate service-side gate is
+ // disabled by default; only the trusted runner can supply its policy.
+ const isRepairShadow=shadowRepairPolicy!==null;
+ let repairReference=null;
+ if(isRepairShadow||urgentRepairPolicy!==null){
+  if(shadowHistory||isRepairShadow&&urgentRepairPolicy!==null)return {...fail("mixed_shadow_scope"),shadowOnly:true};
+  const policy=isRepairShadow?shadowRepairPolicy:urgentRepairPolicy;
+  const ref=selectUrgentRepairReference({saved,review,clanId,clanTag,projection,observedRounds,locks,
+   ruleKey:core.strategicRuleKey(p),now,maxLeadMs:policy?.maxLeadMs});
+  if(ref.ok)repairReference=ref;
+  else if(isRepairShadow)return {...ref,shadowOnly:true};
+  else {
+   // A bad reference is not permission to reshuffle an already protected
+   // preparation day. Explicit mode changes and a new war release protection.
+   const marker=saved.previous_published_snapshot?.urgentRepair;
+   const activeMarker=marker&&observedRounds.some(r=>r.day===marker.day&&r.warTag===marker.warTag&&r.state==="preparation");
+   if(activeMarker&&ref.reason!=="mode_changed")return fail("urgent_repair_reference_unavailable");
+   // Without an active marker this is ordinary planning, not a repair.
+  }
+ }
  let history;
  try{
   const ns=w=>clanTag+"|"+w;
@@ -108,12 +129,44 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  let rest;
  try{
   const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope,diagnosticWarKeys:shadowHistory?null:observedRounds.filter(r=>r.state==="inWar"||r.state==="warEnded").map(r=>clanTag+"|cwl:"+r.warTag)});
-  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays,explain:!shadowHistory,comparisonPlan:compare});
+  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays,explain:!shadowHistory&&!isRepairShadow,comparisonPlan:compare,
+   shadowRepair:isRepairShadow?repairReference:null,urgentRepair:isRepairShadow?null:repairReference});
  }catch{return fail("solver_unavailable")}
- if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
+ if(isRepairShadow&&repairReference){
+  if(!rest.ok||rest.shadowOnly!==true||!rest.comparison?.ok)return {...fail(rest.reason||"repair_solver_conflict"),shadowOnly:true};
+  const candidate={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
+   registeredTags:[...registered.tags].sort(),ruleKey:core.strategicRuleKey(p),plan:rest.comparison.plan,observedAt:asOf,observedRounds};
+  if(core.resolvePublishedStrategicPlan({profile:{...p,strategicPlan:candidate},clanId,locks,standard,live}).status!=="published")
+   return {...fail("repair_validation"),shadowOnly:true};
+  // Deliberately omit next, validUntil and CAS fields. Neither publication
+  // nor timestamp-recording paths may consume this comparison.
+  // Marker is for an explicitly simulated next snapshot in replay tests only.
+  // Never return the candidate or fields used by the publication RPC.
+  const replayMarker={version:1,cycleId:review.cycle_id,day:repairReference.day,
+   warTag:repairReference.warTag,startAt:repairReference.startAt,ruleKey:candidate.ruleKey,
+   referenceRevision:saved.revision,referenceObservedAt:asOf,
+   lineup:[...rest.comparison.plan[repairReference.day-1].lineup]};
+  return {ok:true,shadowOnly:true,repairReference,comparison:rest.comparison,replayMarker};
+ }
+ if(!rest.ok||rest.heldDays.length)return fail(repairReference?"urgent_repair_conflict":"solver_conflict");
  const s={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
   registeredTags:[...registered.tags].sort(),ruleKey:core.strategicRuleKey(p),plan:rest.plan,
   observedAt:asOf,observedRounds};
+ if(repairReference){
+  const comparison=rest.repairComparison;
+  if(!comparison?.ok)return fail("repair_validation");
+  // Persist only the latest verified desired lineup, not the pre-repair
+  // baseline. The marker is derived data, never a manual/past-day lock.
+  const old=saved.previous_published_snapshot?.urgentRepair;
+  const previousEvent=old?.lastChange;
+  const hasChange=comparison.repair.added.length>0||repairReference.changes.length>0;
+  s.urgentRepair={version:1,cycleId:review.cycle_id,day:repairReference.day,
+   warTag:repairReference.warTag,startAt:repairReference.startAt,ruleKey:s.ruleKey,
+   referenceRevision:saved.revision,referenceObservedAt:asOf,
+   lineup:[...s.plan[repairReference.day-1].lineup],
+   lastChange:hasChange?{observedAt:asOf,changes:repairReference.changes,
+    added:comparison.repair.added,removed:comparison.repair.removed,explanation:comparison.explanation}:previousEvent??null};
+ }
  // Bound the optional diagnostic payload. Only players affected by the
  // previous-publication or current Clash-roster comparison are retained.
  // No independent prediction, raw history or names are persisted.
@@ -135,7 +188,19 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  // insertion-order JSON of nested objects received via PostgREST.
  const semantic=x=>JSON.stringify(x?[x.clanId,x.clanTag,x.season,x.anchorWarTag,x.registeredTags,x.ruleKey,
   x.plan.map(d=>[d.day,d.lineup]),
-  x.observedRounds.map(w=>[w.day,w.available,w.warTag??null,w.state??null,w.lineup??null])]:null);
+  x.observedRounds.map(w=>[w.day,w.available,w.warTag??null,w.state??null,w.lineup??null]),
+  // Fresh timestamps alone do not force a write. Activation, expiry, an
+  // updated verified deadline or changed protected lineup do.
+  x.urgentRepair?[x.urgentRepair.day,x.urgentRepair.warTag,x.urgentRepair.startAt,x.urgentRepair.lineup]:null]:null);
  if(saved.automatic_revision===saved.revision&&semantic(saved.automatic_snapshot)===semantic(s))return {ok:true,changed:false};
- return {ok:true,changed:true,expectedRevision:saved.revision,expectedCycle:review.cycle_id,validUntil,next:s};
+ // Bind every repair/retirement to the exact previously read derived row.
+ // This is transport metadata only, not part of the stored snapshot.
+ const needsWitness=!!s.urgentRepair||!!prior?.urgentRepair;
+ const publicationReference=needsWitness?{
+  cycleId:saved.previous_published_cycle,revision:saved.automatic_revision,observedAt:prior?.observedAt
+ }:null;
+ if(needsWitness&&(!publicationReference.cycleId||!Number.isSafeInteger(publicationReference.revision)||
+    !Number.isSafeInteger(publicationReference.observedAt)))return fail("repair_reference_unavailable");
+ return {ok:true,changed:true,expectedRevision:saved.revision,expectedCycle:review.cycle_id,validUntil,next:s,
+  ...(publicationReference?{publicationReference}:{})};
 }

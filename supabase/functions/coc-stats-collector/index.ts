@@ -6,7 +6,7 @@ import {hasCronHeaders,validCronHeaderShape,verifyIndependentCron} from "./colle
 import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound} from "./collector-core.mjs";
 import {rosterEvidence} from "./collector-roster.mjs";
 import {officialNewLeague,buildSeasonRollover} from "./collector-season-rollover.mjs";
-import {automaticEnabled} from "./collector-strategic-config.mjs";
+import {automaticEnabled,urgentRepairPolicy} from "./collector-strategic-config.mjs";
 
 const GAME="https://cocproxy.royaleapi.dev/v1";
 const MAX_TAGS=32,MAX_CLANS_PER_RUN=5,PER_RUN_BUDGET_MS=105000;
@@ -297,7 +297,7 @@ async function runPendingStrategic(settings){
   const context=await runner.loadAutomaticContext({rest,settings,clanId:pending.clanId,clanTag:pending.clanTag,enabled});
   if(!context||context.saved.revision!==pending.revision||context.review.cycle_id!==pending.cycleId){await finish("superseded");return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:"context_changed"});}
   const scan=await retrieveGames(context.clanTag,settings.gameKey,deadline,new Set(),null,true,true);
-  const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline});
+  const result=await runner.calculateAutomatic({rest,settings,context,scan,deadline,urgentRepairPolicy:urgentRepairPolicy(Deno.env.get("CWL_STRATEGIC_URGENT_REPAIR_MINUTES"))});
   if(!result.ok){await finish("failed");return response({ok:true,strategicComputed:0,strategicSkipped:1,strategicReason:result.reason,strategicPerformance:result.performance});}
   const changed=result.changed&&await runner.publishAutomatic({rest,settings,context,result,deadline,manualRequestId:pending.requestId??null});
   if(!result.changed)await runner.recordUnchangedAutomatic({rest,settings,context,result,deadline});
@@ -420,7 +420,7 @@ export default {
         try{
           const current=await strategicRunner.loadAutomaticContext({rest,settings,clanId:id,clanTag:gameTag,enabled:strategicEnabled});
           if(!current||current.saved.revision!==context.saved.revision||current.review.cycle_id!==context.review.cycle_id){strategicSkipped++;continue}
-          const result=await strategicRunner.calculateAutomatic({rest,settings,context:current,scan,deadline});
+          const result=await strategicRunner.calculateAutomatic({rest,settings,context:current,scan,deadline,urgentRepairPolicy:urgentRepairPolicy(Deno.env.get("CWL_STRATEGIC_URGENT_REPAIR_MINUTES"))});
           for(const key of Object.keys(strategicPerformance))strategicPerformance[key]+=result.performance?.[key]??0;
           if(result.ok){strategicComputed++;if(result.changed){if(await strategicRunner.publishAutomatic({rest,settings,context:current,result,deadline}))strategicChanged++;else strategicSkipped++}else await strategicRunner.recordUnchangedAutomatic({rest,settings,context:current,result,deadline})}else strategicSkipped++;
         }catch{strategicSkipped++}

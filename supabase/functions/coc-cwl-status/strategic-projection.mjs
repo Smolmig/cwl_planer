@@ -125,6 +125,7 @@ export function projectStrategicGroup({group,results,clanTag,season,observedAt,r
  if(rules)standings.ruleEvidence={source:rules.source,verifiedAt:rules.verifiedAt,promotionPlaces:rules.promotionPlaces,demotionPlaces:rules.demotionPlaces};
  return {status:consistent?"preview_data":"unverified_registration",registered:consistent?registered:null,group:groupView,standings,scoreSnapshot:scores,
  format:{teamSize,attacksPerMember:1,attacksPerMemberReported:!formats.has("not_reported")},quality:{unverifiedCounters,unverifiedPreparation,observedAt,readStartedAt,
- validUntil:Math.min(readStartedAt+300000,...analyzed.upcoming.map(w=>preparationEnds.get(w.warTag))),serverReadTimeNotExactAttackTime:true},
+ validUntil:Math.min(readStartedAt+300000,...analyzed.upcoming.map(w=>preparationEnds.get(w.warTag))),
+ preparationWindows:analyzed.upcoming.map(w=>({day:w.day,warTag:w.warTag,startAt:preparationEnds.get(w.warTag)})),serverReadTimeNotExactAttackTime:true},
  limitations:["shadow_only",...(rules?[]:["league_rules_not_verified"]),"not_a_historical_snapshot_store","no_automatic_apply"]};
 }

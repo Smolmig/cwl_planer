@@ -1,6 +1,7 @@
 // Global strategic assignment using the existing hard-constraint min-cost
 // solver. Unknown future pairings are provisional, not actual attack targets.
 import {strategicReliabilityPenalty} from "./cwl-strategic-experiment.mjs";
+import {compareUrgentLineupRepair} from "./cwl-strategic-repair.mjs";
 const MODES={performance:{rotation:24,medal:8,development:0},balanced:{rotation:90,medal:110,development:12},development:{rotation:100,medal:135,development:65}};
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(x=>b.includes(x));
@@ -11,7 +12,7 @@ function matching(p,a,b){
  const n=cells.reduce((s,c)=>s+c.n,0),w=cells.reduce((s,c)=>s+c.n*(c.kind==="cwl"?2:1),0);
  return n>=4&&w?{n,index:cells.reduce((s,c)=>s+c.smoothedStars*c.n*(c.kind==="cwl"?2:1),0)/w}:null;
 }
-export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false,comparisonPlan=null}){
+export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false,comparisonPlan=null,shadowRepair=null,urgentRepair=null}){
  const fail=reason=>({ok:false,reason,changes:[],warnings:[]});
  if(!Object.hasOwn(MODES,mode)||!registered?.verified||registered.season!==group?.season||tag(registered.clanTag)!==group.selectedClanTag||registered.observedAt!==group.observedAt||
  !Array.isArray(registered.tags)||!Array.isArray(members)||!Array.isArray(currentPlan)||currentPlan.length!==days||typeof planStandard!=="function"||![15,30].includes(slots)||![5,7].includes(days))return fail("scope");
@@ -131,11 +132,23 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  }
  const standard=planStandard({members:roster,locks,slots,days});
  if(!standard.ok)return fail("hard_rules");
- const result=planStandard({members:roster,locks,slots,days,strategicObjective:{mode,dayCosts,countCosts}});
- if(!result.ok)return fail("hard_rules");
- // No statistical zero-appearance exclusion, even if an expensive long
- // augmenting path would defeat the first-seat preference.
- const chosen=active.some(m=>standard.counts[m.id]>0&&result.counts[m.id]===0)?standard:result;
+ let repairComparison=null,chosen;
+ const repair=shadowRepair||urgentRepair;
+ if(repair){
+  if(shadowRepair&&urgentRepair||held.length||!known.has(repair.day)||locks[repair.day-1]?.locked)return fail("repair_phase");
+  // Identical objective and registered roster in shadow and gated live paths.
+  repairComparison=compareUrgentLineupRepair({planStandard,members:roster,locks,slots,days,
+   strategicObjective:{mode,dayCosts,countCosts},preparationDay:repair.day,previousLineup:repair.lineup});
+  if(shadowRepair)return repairComparison.ok?{ok:true,shadowOnly:true,comparison:repairComparison}:{...repairComparison,shadowOnly:true};
+  if(!repairComparison.ok)return fail(repairComparison.reason||"repair_constraints");
+  chosen={dayPlans:repairComparison.plan,counts:repairComparison.counts};
+ }else{
+  const result=planStandard({members:roster,locks,slots,days,strategicObjective:{mode,dayCosts,countCosts}});
+  if(!result.ok)return fail("hard_rules");
+  // No statistical zero-appearance exclusion, even if an expensive long
+  // augmenting path would defeat the first-seat preference.
+  chosen=active.some(m=>standard.counts[m.id]>0&&result.counts[m.id]===0)?standard:result;
+ }
  const changes=chosen.dayPlans.flatMap((p,i)=>{
   const added=p.lineup.filter(id=>!base[i].lineup.includes(id)),removed=base[i].lineup.filter(id=>!p.lineup.includes(id));
   return added.length||removed.length?[{day:p.day,added,removed}]:[];
@@ -145,7 +158,8 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  // A published comparison with the old plan is a separate concern: base can
  // be a fresh standard plan after a rule change, not the last published plan.
  const resultView={ok:true,plan:chosen.dayPlans.map(p=>({day:p.day,lineup:[...p.lineup]})),changes,warnings,provisionalDays:provisional,heldDays:held,
-  confirmedDays:[...known.keys()].filter(d=>!locks[d-1].locked),fallback:chosen===standard?"minimum_appearance":null,calibrated:false};
+  confirmedDays:[...known.keys()].filter(d=>!locks[d-1].locked),fallback:chosen===standard?"minimum_appearance":null,calibrated:false,
+  ...(repairComparison?{repairComparison}: {})};
  if(explain)try{
   const dayById=new Map(dayCosts.map(row=>[row.id,row.costs]));
   const countById=new Map(countCosts.map(row=>[row.id,row.costs]));

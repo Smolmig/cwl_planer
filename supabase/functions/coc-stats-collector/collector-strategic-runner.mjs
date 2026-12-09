@@ -21,7 +21,7 @@ export async function loadAutomaticContext({rest,settings,clanId,clanTag,enabled
  if(!automaticScope({enabled,clanId,clanTag,clan:c,ownerMembership:membership,saved:p,review:r}))return null;
  const rows=await rest(settings,"cwl_strategic_assignments?select=base_revision,cycle_id,snapshot&clan_id=eq."+encodeURIComponent(clanId)+"&limit=1");
  const last=rows[0];
- return {saved:{...p,automatic_revision:last?.base_revision??null,previous_published_snapshot:last?.cycle_id===r.cycle_id&&last.snapshot?.clanId===clanId&&last.snapshot?.clanTag===clanTag&&last.snapshot?.season===r.season?last.snapshot:null,automatic_snapshot:last?.cycle_id===r.cycle_id&&last.snapshot?.ruleKey===globalThis.CWLPlanningCore.strategicRuleKey(p.profile_json)?last.snapshot:null},review:r,clanId,clanTag,ownerId:c.owner_user_id};
+ return {saved:{...p,automatic_revision:last?.base_revision??null,previous_published_cycle:last?.cycle_id??null,previous_published_snapshot:last?.cycle_id===r.cycle_id&&last.snapshot?.clanId===clanId&&last.snapshot?.clanTag===clanTag&&last.snapshot?.season===r.season?last.snapshot:null,automatic_snapshot:last?.cycle_id===r.cycle_id&&last.snapshot?.ruleKey===globalThis.CWLPlanningCore.strategicRuleKey(p.profile_json)?last.snapshot:null},review:r,clanId,clanTag,ownerId:c.owner_user_id};
 }
 async function readAll(rest,settings,table,query,max){
  const rows=[];
@@ -75,7 +75,7 @@ export async function readVerifiedAutomaticHistory({rest,settings,clanId,clanTag
  }
  return {ok:true,historyRows:selectVerifiedStrategicHistory({clanId,clanTag,wars,attacks,missedEvents,groups,lineups,asOf})};
 }
-export async function calculateAutomatic({rest,settings,context,scan,deadline}){
+export async function calculateAutomatic({rest,settings,context,scan,deadline,urgentRepairPolicy=null}){
  if(Date.now()>deadline-35000||!scan.strategicGroup||!(scan.strategicResults instanceof Map))return {ok:false,reason:"budget_or_group"};
  const {clanId,clanTag}=context;
  if(!Number.isFinite(scan.strategicObservedAt))return {ok:false,reason:"history_cutoff"};
@@ -93,7 +93,7 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  // All fresh evidence and authorization reads above remain mandatory.
  const memo=solverMemo.wrap(core,[clanId,clanTag,context.ownerId,context.review.cycle_id,context.review.locked,context.saved.revision],{warm:!!context.ownerId});
  const candidateStarted=Date.now();
- const result=buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core,solve:memo.plan,now});
+ const result=buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core,solve:memo.plan,now,urgentRepairPolicy});
  // This evidence timestamp is only eligible for recording after a successful
  // same-scope candidate, never after a skipped/failed/shadow calculation.
  const unchangedObservation=result.ok===true&&result.changed===false&&!result.shadowOnly?{observedAt:asOf,validUntil:projection.quality?.validUntil}:null;
@@ -106,7 +106,8 @@ export async function publishAutomatic({rest,settings,context,result,deadline,ma
  const data=await rest(settings,manualRequestId?"rpc/cwl_publish_manual_strategic_assignment":"rpc/cwl_publish_strategic_assignment",{method:"POST",rows:{
   ...(manualRequestId?{p_request:manualRequestId}:{}),
   p_clan:context.clanId,p_owner:context.ownerId,p_tag:context.clanTag,p_cycle:result.expectedCycle,
-  p_revision:result.expectedRevision,p_valid_until:new Date(result.validUntil).toISOString(),p_snapshot:result.next
+  p_revision:result.expectedRevision,p_valid_until:new Date(result.validUntil).toISOString(),
+  p_snapshot:result.publicationReference?{...result.next,_repairReference:result.publicationReference}:result.next
  },returnData:true});
  return data===true;
 }

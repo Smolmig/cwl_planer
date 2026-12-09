@@ -31,6 +31,25 @@ function planCwl({members = [], archivedMembers = [], locks = [], slots = 15, da
   const addConflict = text => { if (!conflicts.includes(text)) conflicts.push(text); };
   const participants = roster.filter(m => m.participating && m.cocSyncState !== 'former' && String(m.name || '').trim());
   const active = new Map(participants.map(m => [m.id, m]));
+  // Experimental, explicitly requested urgent-day objective. No production
+  // caller opts in yet. The reference is not a lock or a published candidate.
+  const repair = strategicObjective?.repair ?? null;
+  let preserve = null, minimum = new Set(), repairPenalty = 0;
+  if (repair !== null) {
+    if (!strategic || !Number.isInteger(repair.day) || repair.day < 1 || repair.day > days ||
+        locked[repair.day - 1] || !Array.isArray(repair.lineup) || repair.lineup.length !== slots ||
+        new Set(repair.lineup).size !== slots || repair.lineup.some(id => !all.has(id)) ||
+        !Array.isArray(repair.minimumIds) || new Set(repair.minimumIds).size !== repair.minimumIds.length ||
+        repair.minimumIds.some(id => !active.has(id)))
+      throw new RangeError("Ungültige kurzfristige Reparaturreferenz.");
+    preserve = new Set(repair.lineup);
+    minimum = new Set(repair.minimumIds);
+    // Each optional seat has at most 10,006 day cost + 10,150 count
+    // cost. Forced/locked assignments have no variable objective cost.
+    // Thus one extra urgent-day swap dominates the entire ordinary score
+    // range. Integer arithmetic remains far below Number.MAX_SAFE_INTEGER.
+    repairPenalty = slots * days * 20156 + 1;
+  }
   const required = Array.from({length: days}, () => []);
   const available = new Map(participants.map(m => [m.id, []]));
   const lockedCount = new Map();
@@ -81,6 +100,11 @@ function planCwl({members = [], archivedMembers = [], locks = [], slots = 15, da
   const exactDemand = [...exact.values()].reduce((sum, n) => sum + Math.max(0, n), 0);
   if (exactDemand > futureSeats)
     addConflict(`Einsatzziele benötigen ${exactDemand} weitere Plätze, verfügbar sind nach Fix/MUSS nur ${futureSeats}.`);
+  const minimumOptional = new Set([...minimum].filter(id => !exact.has(id) &&
+    !(lockedCount.get(id) || forcedCount.get(id))));
+  if (exactDemand + minimumOptional.size > futureSeats ||
+      [...minimumOptional].some(id => !available.get(id)?.length))
+    addConflict("Die Mindestteilnahme kann mit diesen Vorgaben nicht eingehalten werden.");
 
   const assigned = Array.from({length: days}, () => []);
   if (!conflicts.length && futureSeats) {
@@ -120,14 +144,18 @@ function planCwl({members = [], archivedMembers = [], locks = [], slots = 15, da
         const openOutDays = m.statuses?.slice(0, days).filter((status, day) => !locked[day] && status === 'out').length || 0;
         const compensation = openOutDays === 1 && options.length ? -30 : 0;
         const legacy = m.rotationWeight == null ? Math.max(0, Math.min(5, Number(m.priority) || 0)) : 0;
-        for (let n = 1; n <= options.length; n++)
-          addEdge(S, node, 1, (countCosts.get(m.id)?.[previously+n-1] ?? (100 * (2 * (previously + n) - 1))) + weight + compensation - 6 * legacy + (strategic?105:0));
+        for (let n = 1; n <= options.length; n++) {
+          const cost = (countCosts.get(m.id)?.[previously+n-1] ?? (100 * (2 * (previously + n) - 1))) + weight + compensation - 6 * legacy + (strategic?105:0);
+          if (n === 1 && minimumOptional.has(m.id)) addLower(S, node, 1, 1, cost);
+          else addEdge(S, node, 1, cost);
+        }
       }
       for (const d of options) {
         const day = dayNode.get(d);
         if (day == null) continue;
         const seed = [...String(m.id)].reduce((v, c) => (v * 31 + c.charCodeAt(0)) % 997, 0);
-        assignmentEdges.push({id: m.id, day: d, edge: addEdge(node, day, 1, (dayCosts.get(m.id)?.[d]??0)+(seed + d * 17) % 7)});
+        const preserveCost = preserve && d === repair.day - 1 && !preserve.has(m.id) ? repairPenalty : 0;
+        assignmentEdges.push({id: m.id, day: d, edge: addEdge(node, day, 1, (dayCosts.get(m.id)?.[d]??0)+(seed + d * 17) % 7 + preserveCost)});
       }
     }
     for (const [d, node] of dayNode) addLower(node, T, slots - required[d].length, slots - required[d].length);

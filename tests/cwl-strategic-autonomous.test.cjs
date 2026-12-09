@@ -139,3 +139,175 @@ test("accepted live 1-star evidence appears in decision diagnostics without chan
  const bad=buildStrategicEvidence({...args,facts:[args.facts[0],{...args.facts[0],stars:2}],diagnosticWarKeys:[warKey]});
  assert.deepEqual(bad.profiles[0].diagnosticCwlAttacks,[]);
 });
+
+test("urgent repair shadow is same-cycle, explicit-rule and phase scoped; regular candidate unchanged",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod;
+ const {publishAutomatic,recordUnchangedAutomatic}=await import("../supabase/functions/coc-stats-collector/collector-strategic-runner.mjs");
+ const x=fixture(),first=buildAutomaticStrategicCandidate(x);
+ assert.ok(first.ok,first.reason);
+ const prior=first.next,day=1,warTag=x.projection.group.upcoming[0].warTag;
+ x.saved.previous_published_snapshot=prior;x.saved.previous_published_cycle=x.review.cycle_id;x.saved.automatic_revision=x.saved.revision;
+ x.saved.revision++;
+ const removed=prior.plan[0].lineup.find(id=>id!=="p0"&&id!=="p2");
+ x.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="out";
+ x.projection.quality.preparationWindows=[{day,warTag,startAt:now+600000}];
+ const regular=buildAutomaticStrategicCandidate(x),before=JSON.stringify(x);
+ const policy={maxLeadMs:3600000},r=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+ assert.ok(r.ok,r.reason);assert.equal(r.shadowOnly,true);assert.equal(r.next,undefined);assert.equal(r.expectedRevision,undefined);
+ assert.deepEqual(r.comparison.repair.removed,[removed]);assert.equal(r.comparison.repair.added.length,1);
+ assert.equal(JSON.stringify(x),before);
+ assert.deepEqual(buildAutomaticStrategicCandidate(x),regular);
+ let called=false;const rest=async()=>{called=true;return true};
+ assert.equal(await publishAutomatic({rest,settings:{},context:x,result:{...r,changed:true,validUntil:Date.now()+60000},deadline:Date.now()+60000}),false);
+ assert.equal(await recordUnchangedAutomatic({rest,settings:{},context:x,result:{...r,changed:false,unchangedObservation:{observedAt:now,validUntil:Date.now()+60000}},deadline:Date.now()+60000}),false);
+ assert.equal(called,false);
+ for(const [reason,alter,pol] of [
+  ["reference_scope",a=>a.saved.previous_published_cycle="foreign",policy],
+  ["reference_scope",a=>a.saved.previous_published_snapshot.clanId=ownerId,policy],
+  ["outside_verified_window",a=>a.projection.quality.preparationWindows[0].startAt=now-1,policy],
+  ["outside_verified_window",a=>a.projection.quality.preparationWindows=[],policy],
+  ["outside_verified_window",a=>{}, {maxLeadMs:1000}],
+  ["lead_policy_required",a=>{},{}],
+  ["not_same_preparation",a=>a.saved.previous_published_snapshot.observedRounds[0].warTag=tag(99),policy],
+  ["other_rule_change",a=>a.saved.profile_json.members[1].townHall=18,policy],
+  ["no_target_rule_change",a=>a.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="auto",policy]
+ ]){
+  const copy={...x,saved:structuredClone(x.saved),projection:structuredClone(x.projection)};
+  alter(copy);
+  const out=buildAutomaticStrategicCandidate({...copy,shadowRepairPolicy:pol});
+  assert.equal(out.reason,reason);assert.equal(out.next,undefined);
+ }
+ // Repeated fresh observations with the same explicit rule and reference
+ // may not introduce more churn. Attacks alone are not a trigger.
+ const later={...x,projection:structuredClone(x.projection),now:now+1000};
+ later.projection.group.observedAt+=1000;later.projection.registered.observedAt+=1000;
+ assert.deepEqual(buildAutomaticStrategicCandidate({...later,shadowRepairPolicy:policy}).comparison.repair,r.comparison.repair);
+ // Revert a previous explicit OUT: the most recently published repair is
+ // the reference, not the original team. Do not gratuitously swap back.
+ const returned={...x,saved:structuredClone(x.saved),projection:structuredClone(x.projection)};
+ const repairedSnapshot={...prior,ruleKey:core.strategicRuleKey(x.saved.profile_json),plan:r.comparison.plan};
+ returned.saved.previous_published_snapshot=repairedSnapshot;returned.saved.automatic_revision=x.saved.revision;returned.saved.revision++;
+ returned.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="auto";
+ const revert=buildAutomaticStrategicCandidate({...returned,shadowRepairPolicy:policy});
+ assert.ok(revert.ok,revert.reason);assert.deepEqual(revert.comparison.repair,{added:[],removed:[]});
+ // Once that war starts it cannot be repaired, even if a future day
+ // remains in preparation.
+ const started={...x,saved:structuredClone(x.saved),projection:structuredClone(x.projection)};
+ started.projection.group.wars=[{...started.projection.group.upcoming[0],state:"inWar",status:undefined}];
+ started.projection.group.upcoming=[{...started.projection.group.upcoming[0],day:2,warTag:tag(101)}];
+ started.projection.quality.preparationWindows=[{day:2,warTag:tag(101),startAt:now+600000}];
+ const rejected=buildAutomaticStrategicCandidate({...started,shadowRepairPolicy:policy});
+ assert.equal(rejected.reason,"not_same_preparation");assert.equal(rejected.next,undefined);
+});
+
+test("shadow continuation protects latest repaired team on live-only revisions and stops at new phase",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod;
+ const x=fixture(),first=buildAutomaticStrategicCandidate(x);
+ assert.ok(first.ok,first.reason);
+ x.saved.previous_published_snapshot=first.next;x.saved.previous_published_cycle=x.review.cycle_id;
+ x.saved.automatic_revision=x.saved.revision;x.saved.revision++;
+ const removed=first.next.plan[0].lineup.find(id=>id!=="p0"&&id!=="p2");
+ x.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="out";
+ x.projection.quality.preparationWindows=[{day:1,warTag:x.projection.group.upcoming[0].warTag,startAt:now+600000}];
+ const policy={maxLeadMs:3600000},a=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+ assert.ok(a.ok,a.reason);assert.equal(a.repairReference.kind,"initial");
+ assert.equal(a.comparison.explanation.minimumSwaps,1);
+ assert.deepEqual(a.comparison.explanation.requiredRemovals,[{id:removed,reason:"out"}]);
+ assert.equal(a.comparison.explanation.otherNecessarySwaps,0);
+ // Test fixture simulates a successful publication; the real shadow result
+ // cannot be published, including when a marker is returned.
+ const simulated={...first.next,ruleKey:a.replayMarker.ruleKey,observedAt:a.replayMarker.referenceObservedAt,
+  plan:a.comparison.plan,urgentRepair:a.replayMarker};
+ x.saved.previous_published_snapshot=simulated;x.saved.automatic_snapshot=simulated;x.saved.automatic_revision=x.saved.revision;
+ for(let i=0;i<3;i++){
+  x.now+=1000;x.projection.group.observedAt+=1000;x.projection.registered.observedAt+=1000;
+  if(i===1)x.saved.revision++;
+  const r=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+  assert.ok(r.ok,r.reason);assert.equal(r.repairReference.kind,"continuation");
+  assert.deepEqual(r.comparison.repair,{added:[],removed:[]});
+  assert.deepEqual(r.comparison.plan[0].lineup.slice().sort(),simulated.plan[0].lineup.slice().sort());
+  assert.equal(r.next,undefined);
+ }
+ // Revert the emergency rule while still in preparation: no mandatory swap back.
+ x.saved.revision++;x.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="auto";
+ const revert=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+ assert.ok(revert.ok,revert.reason);assert.deepEqual(revert.comparison.repair,{added:[],removed:[]});
+ // Tampered scope or marker cannot extend the protected phase.
+ const corrupt=structuredClone(x.saved.previous_published_snapshot);
+ corrupt.urgentRepair.referenceRevision--;
+ assert.equal(buildAutomaticStrategicCandidate({...x,saved:{...x.saved,previous_published_snapshot:corrupt},shadowRepairPolicy:policy}).reason,"repair_marker_mismatch");
+ const changed=structuredClone(x.projection);
+ changed.quality.preparationWindows[0].startAt+=1000;
+ const shifted=buildAutomaticStrategicCandidate({...x,projection:changed,shadowRepairPolicy:policy});
+ assert.ok(shifted.ok,shifted.reason);assert.equal(shifted.replayMarker.startAt,changed.quality.preparationWindows[0].startAt);
+ assert.deepEqual(shifted.comparison.repair,{added:[],removed:[]});
+ const started=structuredClone(x.projection);
+ started.group.wars=[{...started.group.upcoming[0],state:"inWar",status:undefined}];
+ started.group.upcoming=[{...started.group.upcoming[0],day:2,warTag:tag(101)}];
+ started.quality.preparationWindows=[{day:2,warTag:tag(101),startAt:now+600000}];
+ assert.equal(buildAutomaticStrategicCandidate({...x,projection:started,shadowRepairPolicy:policy}).reason,"not_same_preparation");
+});
+
+test("service gate is off by default, bounded explicit scenarios only",async()=>{
+ const {urgentRepairPolicy}=await import("../supabase/functions/coc-stats-collector/collector-strategic-config.mjs");
+ for(const v of [undefined,null,"","true","0","15","121"," 60 ",60])assert.equal(urgentRepairPolicy(v),null);
+ for(const n of [30,60,120])assert.deepEqual(urgentRepairPolicy(String(n)),{maxLeadMs:n*60000});
+});
+test("gated candidate matches shadow, preserves latest protected lineup across revisions and expires on phase change",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod;
+ const x=fixture(),first=buildAutomaticStrategicCandidate(x);
+ assert.ok(first.ok,first.reason);
+ x.saved.previous_published_snapshot=first.next;x.saved.previous_published_cycle=x.review.cycle_id;x.saved.automatic_revision=x.saved.revision;
+ x.saved.revision++;
+ const removed=first.next.plan[0].lineup.find(id=>id!=="p0"&&id!=="p2");
+ x.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="out";
+ x.projection.quality.preparationWindows=[{day:1,warTag:x.projection.group.upcoming[0].warTag,startAt:now+600000}];
+ const policy={maxLeadMs:3600000};
+ const ordinary=buildAutomaticStrategicCandidate(x);
+ assert.ok(ordinary.ok);assert.equal(ordinary.next.urgentRepair,undefined);
+ const a=buildAutomaticStrategicCandidate({...x,urgentRepairPolicy:policy});
+ const shadow=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+ assert.ok(a.ok,a.reason);assert.ok(a.changed);assert.ok(shadow.ok,shadow.reason);
+ assert.deepEqual(a.next.plan,shadow.comparison.plan);
+ assert.equal(a.next.urgentRepair.lastChange.explanation.minimumSwaps,1);
+ assert.deepEqual(a.next.urgentRepair.lastChange.removed,[removed]);
+ assert.equal(a.expectedRevision,x.saved.revision);assert.equal(a.expectedCycle,x.review.cycle_id);
+ assert.ok(a.next.decisionDetails,"ordinary explanation retained");
+ assert.deepEqual(a.publicationReference,{cycleId:x.review.cycle_id,revision:x.saved.automatic_revision,observedAt:first.next.observedAt});
+ assert.equal(a.next._repairReference,undefined);
+ const {publishAutomatic}=await import("../supabase/functions/coc-stats-collector/collector-strategic-runner.mjs");
+ for(const manualRequestId of [null,"request"]){
+  const fresh={...a,validUntil:Date.now()+60000};let calls=0;
+  assert.equal(await publishAutomatic({rest:async(_settings,url,args)=>{
+   calls++;assert.equal(url,manualRequestId?"rpc/cwl_publish_manual_strategic_assignment":"rpc/cwl_publish_strategic_assignment");
+   assert.deepEqual(args.rows.p_snapshot._repairReference,a.publicationReference);
+   assert.equal(args.rows.p_snapshot.urgentRepair,a.next.urgentRepair);return true;
+  },settings:{},context:x,result:fresh,deadline:Date.now()+60000,manualRequestId}),true);
+  assert.equal(calls,1);assert.equal(a.next._repairReference,undefined);
+ }
+ x.saved.previous_published_snapshot=a.next;x.saved.automatic_snapshot=a.next;x.saved.automatic_revision=x.saved.revision;
+ x.now+=1000;x.projection.group.observedAt+=1000;x.projection.registered.observedAt+=1000;
+ const stable=buildAutomaticStrategicCandidate({...x,urgentRepairPolicy:policy});
+ assert.ok(stable.ok,stable.reason);
+ if(stable.changed)assert.deepEqual(stable.next.plan[0].lineup,a.next.plan[0].lineup);
+ x.saved.revision++;
+ x.saved.profile_json.members[1].townHall=18;
+ const later=buildAutomaticStrategicCandidate({...x,urgentRepairPolicy:policy});
+ assert.ok(later.ok,later.reason);assert.ok(later.changed);assert.deepEqual(later.next.plan[0].lineup,a.next.plan[0].lineup);
+ assert.deepEqual(later.next.urgentRepair.lastChange,a.next.urgentRepair.lastChange);
+ x.saved.previous_published_snapshot=later.next;x.saved.automatic_snapshot=later.next;x.saved.automatic_revision=x.saved.revision;
+ const missing=structuredClone(x.projection);missing.quality.preparationWindows=[];
+ const held=buildAutomaticStrategicCandidate({...x,projection:missing,urgentRepairPolicy:policy});
+ assert.equal(held.reason,"urgent_repair_reference_unavailable");assert.equal(held.next,undefined);
+ const started=structuredClone(x.projection);
+ started.group.wars=[{...started.group.upcoming[0],state:"inWar",status:undefined}];
+ started.group.upcoming=[{...started.group.upcoming[0],day:2,warTag:tag(101)}];
+ started.quality.preparationWindows=[{day:2,warTag:tag(101),startAt:now+600000}];
+ const next=buildAutomaticStrategicCandidate({...x,projection:started,urgentRepairPolicy:policy});
+ assert.ok(next.ok,next.reason);assert.ok(next.changed);assert.equal(next.next.urgentRepair,undefined);
+ assert.deepEqual(next.publicationReference,{cycleId:x.review.cycle_id,revision:x.saved.automatic_revision,observedAt:later.next.observedAt});
+ const disabled=buildAutomaticStrategicCandidate(x);
+ assert.ok(disabled.ok,disabled.reason);assert.ok(disabled.changed);assert.equal(disabled.next.urgentRepair,undefined);
+ assert.deepEqual(disabled.publicationReference,next.publicationReference);
+ assert.deepEqual(next.next.plan[0].lineup,started.group.wars[0].ownRoster.map(m=>x.saved.profile_json.members.find(p=>p.playerTag===m.tag).id));
+});

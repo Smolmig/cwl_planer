@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.50.0",
+    "releaseType": "minor",
+    "date": "2026-12-09",
+    "title": "CWL: Kurzfristige Aufstellungswechsel",
+    "description": "Bei aktiviertem Aufstellungsschutz möglichst wenige Spieler kurzfristig tauschen, das reparierte Team bei Live-Abgleichen erhalten und notwendige Wechsel nachvollziehen."
+  },
+  {
     "version": "v1.49.0",
     "releaseType": "minor",
     "date": "2026-12-09",
