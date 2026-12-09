@@ -37,7 +37,9 @@ test("notification bell and native dialog fit mobile and desktop, scope reset cl
     });
     assert.ok(Object.values(geometry).every(Boolean),JSON.stringify({width,height,theme,geometry}));
     if(dir&&theme==="arena")await page.screenshot({path:path.join(dir,"notifications-"+width+".png")});
-    await page.keyboard.press("Escape");assert.equal(await dialog.isVisible(),false);
+    await page.keyboard.press("Escape");await dialog.waitFor({state:"hidden",timeout:3000});
+    await page.waitForFunction(()=>document.activeElement===document.getElementById("cwlNotificationButton"),null,{timeout:3000});
+    assert.equal(await dialog.isVisible(),false);
     assert.equal(await bell.evaluate(n=>document.activeElement===n),true,"native dialog restores focus");
    }
   }

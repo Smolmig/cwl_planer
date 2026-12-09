@@ -199,3 +199,49 @@ test("urgent repair shadow is same-cycle, explicit-rule and phase scoped; regula
  const rejected=buildAutomaticStrategicCandidate({...started,shadowRepairPolicy:policy});
  assert.equal(rejected.reason,"not_same_preparation");assert.equal(rejected.next,undefined);
 });
+
+test("shadow continuation protects latest repaired team on live-only revisions and stops at new phase",async()=>{
+ const {buildAutomaticStrategicCandidate}=await mod;
+ const x=fixture(),first=buildAutomaticStrategicCandidate(x);
+ assert.ok(first.ok,first.reason);
+ x.saved.previous_published_snapshot=first.next;x.saved.previous_published_cycle=x.review.cycle_id;
+ x.saved.automatic_revision=x.saved.revision;x.saved.revision++;
+ const removed=first.next.plan[0].lineup.find(id=>id!=="p0"&&id!=="p2");
+ x.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="out";
+ x.projection.quality.preparationWindows=[{day:1,warTag:x.projection.group.upcoming[0].warTag,startAt:now+600000}];
+ const policy={maxLeadMs:3600000},a=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+ assert.ok(a.ok,a.reason);assert.equal(a.repairReference.kind,"initial");
+ assert.equal(a.comparison.explanation.minimumSwaps,1);
+ assert.deepEqual(a.comparison.explanation.requiredRemovals,[{id:removed,reason:"out"}]);
+ assert.equal(a.comparison.explanation.otherNecessarySwaps,0);
+ // Test fixture simulates a successful publication; the real shadow result
+ // cannot be published, including when a marker is returned.
+ const simulated={...first.next,ruleKey:a.replayMarker.ruleKey,observedAt:a.replayMarker.referenceObservedAt,
+  plan:a.comparison.plan,urgentRepair:a.replayMarker};
+ x.saved.previous_published_snapshot=simulated;x.saved.automatic_snapshot=simulated;x.saved.automatic_revision=x.saved.revision;
+ for(let i=0;i<3;i++){
+  x.now+=1000;x.projection.group.observedAt+=1000;x.projection.registered.observedAt+=1000;
+  if(i===1)x.saved.revision++;
+  const r=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+  assert.ok(r.ok,r.reason);assert.equal(r.repairReference.kind,"continuation");
+  assert.deepEqual(r.comparison.repair,{added:[],removed:[]});
+  assert.deepEqual(r.comparison.plan[0].lineup.slice().sort(),simulated.plan[0].lineup.slice().sort());
+  assert.equal(r.next,undefined);
+ }
+ // Revert the emergency rule while still in preparation: no mandatory swap back.
+ x.saved.revision++;x.saved.profile_json.members.find(m=>m.id===removed).statuses[0]="auto";
+ const revert=buildAutomaticStrategicCandidate({...x,shadowRepairPolicy:policy});
+ assert.ok(revert.ok,revert.reason);assert.deepEqual(revert.comparison.repair,{added:[],removed:[]});
+ // Tampered scope or marker cannot extend the protected phase.
+ const corrupt=structuredClone(x.saved.previous_published_snapshot);
+ corrupt.urgentRepair.referenceRevision--;
+ assert.equal(buildAutomaticStrategicCandidate({...x,saved:{...x.saved,previous_published_snapshot:corrupt},shadowRepairPolicy:policy}).reason,"repair_marker_mismatch");
+ const changed=structuredClone(x.projection);
+ changed.quality.preparationWindows[0].startAt+=1000;
+ assert.equal(buildAutomaticStrategicCandidate({...x,projection:changed,shadowRepairPolicy:policy}).reason,"repair_marker_mismatch");
+ const started=structuredClone(x.projection);
+ started.group.wars=[{...started.group.upcoming[0],state:"inWar",status:undefined}];
+ started.group.upcoming=[{...started.group.upcoming[0],day:2,warTag:tag(101)}];
+ started.quality.preparationWindows=[{day:2,warTag:tag(101),startAt:now+600000}];
+ assert.equal(buildAutomaticStrategicCandidate({...x,projection:started,shadowRepairPolicy:policy}).reason,"not_same_preparation");
+});

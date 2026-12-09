@@ -16,9 +16,11 @@ export function compareUrgentLineupRepair({planStandard, members, locks=[], slot
     return {ok:false,reason:"repair_reference"};
   const standard=planStandard({members,locks,slots,days});
   if(!standard.ok)return {ok:false,reason:"hard_rules",conflicts:standard.conflicts};
-  const normal=planStandard({members,locks,slots,days,strategicObjective});
+  const ordinary=planStandard({members,locks,slots,days,strategicObjective});
   const minimumIds=members.filter(m=>m.participating&&m.cocSyncState!=="former"&&
     String(m.name||"").trim()&&standard.counts[m.id]>0).map(m=>m.id);
+  // Match the actual non-repair path, including its minimum-appearance fallback.
+  const normal=ordinary.ok&&minimumIds.some(id=>!ordinary.counts[id])?standard:ordinary;
   const repaired=planStandard({members,locks,slots,days,strategicObjective:{
     ...strategicObjective,repair:{day:preparationDay,lineup:[...previousLineup],minimumIds}
   }});
@@ -29,7 +31,20 @@ export function compareUrgentLineupRepair({planStandard, members, locks=[], slot
     return {added:lineup.filter(id=>!previousLineup.includes(id)),
       removed:previousLineup.filter(id=>!lineup.includes(id))};
   };
-  return {ok:true,day:preparationDay,normal:changes(normal),repair:changes(repaired),
+  const delta=changes(repaired),previous=new Set(previousLineup),d=preparationDay-1;
+  const eligible=m=>m.participating===true&&m.cocSyncState!=="former"&&String(m.name||"").trim()&&m.statuses?.[d]!=="out";
+  const requiredRemovals=delta.removed.flatMap(id=>{
+   const m=byId.get(id);
+   return !eligible(m)?[{id,reason:m.statuses?.[d]==="out"?"out":"not_eligible"}]:[];
+  });
+  const requiredAdditions=delta.added.flatMap(id=>{
+   const m=byId.get(id);
+   return eligible(m)&&!previous.has(id)&&(m.fixed||m.statuses?.[d]==="must")?[{id,reason:m.fixed?"fixed":"must"}]:[];
+  });
+  return {ok:true,day:preparationDay,normal:changes(normal),repair:delta,
+    explanation:{minimumSwaps:delta.added.length,requiredRemovals,requiredAdditions,
+     otherNecessarySwaps:delta.added.length-Math.max(requiredRemovals.length,requiredAdditions.length),
+     constraints:["daily_rules","exact_targets","minimum_appearance","started_rosters"]},
     plan:repaired.dayPlans.map(d=>({day:d.day,lineup:[...d.lineup]})),
     counts:repaired.counts,minimumIds,shadowOnly:true};
 }
@@ -96,7 +111,18 @@ export function selectUrgentRepairReference({saved,review,clanId,clanTag,project
   if(!["auto","must","out"].includes(x)||!["auto","must","out"].includes(y))return fail("rule_fingerprint");
   if(x!==y)changes.push({id:row[0],before:x,after:y});
  }
- if(!changes.length||saved.automatic_revision===saved.revision)return fail("no_target_rule_change");
- return {ok:true,day,warTag:round.warTag,startAt:w[0].startAt,leadMs:w[0].startAt-asOf,
+ // A simulated previously accepted repair can keep its own latest lineup
+ // stable on subsequent score-only reads. Never restart from the pre-repair
+ // team. This marker is only consumed by the explicit shadow path.
+ const marker=s.urgentRepair;
+ const continued=marker!==undefined;
+ if(continued&&(!marker||marker.version!==1||marker.cycleId!==review.cycle_id||
+    marker.day!==day||marker.warTag!==round.warTag||marker.startAt!==w[0].startAt||
+    marker.ruleKey!==s.ruleKey||marker.referenceRevision!==saved.automatic_revision||
+    marker.referenceObservedAt!==s.observedAt||!same(marker.lineup,s.plan[day-1].lineup)))
+   return fail("repair_marker_mismatch");
+ if(!continued&&(!changes.length||saved.automatic_revision===saved.revision))return fail("no_target_rule_change");
+ if(changes.length&&saved.automatic_revision===saved.revision)return fail("rule_fingerprint");
+ return {ok:true,kind:continued?"continuation":"initial",day,warTag:round.warTag,startAt:w[0].startAt,leadMs:w[0].startAt-asOf,
    referenceObservedAt:s.observedAt,referenceRevision:saved.automatic_revision,lineup:[...s.plan[day-1].lineup],changes};
 }

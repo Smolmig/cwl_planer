@@ -128,7 +128,13 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
    return {...fail("repair_validation"),shadowOnly:true};
   // Deliberately omit next, validUntil and CAS fields. Neither publication
   // nor timestamp-recording paths may consume this comparison.
-  return {ok:true,shadowOnly:true,repairReference,comparison:rest.comparison};
+  // Marker is for an explicitly simulated next snapshot in replay tests only.
+  // Never return the candidate or fields used by the publication RPC.
+  const replayMarker={version:1,cycleId:review.cycle_id,day:repairReference.day,
+   warTag:repairReference.warTag,startAt:repairReference.startAt,ruleKey:candidate.ruleKey,
+   referenceRevision:saved.revision,referenceObservedAt:asOf,
+   lineup:[...rest.comparison.plan[repairReference.day-1].lineup]};
+  return {ok:true,shadowOnly:true,repairReference,comparison:rest.comparison,replayMarker};
  }
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
  const s={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
