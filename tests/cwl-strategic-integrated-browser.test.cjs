@@ -236,8 +236,9 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   assert.equal(await winner.isVisible(),false);
   assert.equal(await running.locator(".draw-track").evaluate(n=>getComputedStyle(n).animationDuration),"8.2s");
   assert.equal(await running.locator(".draw-tile").count(),40);
-  await page.evaluate(()=>window.CWLGoldpassPreview.refresh());
-  assert.equal(await running.isVisible(),true,"background refresh must not cut off animation");
+  // Re-enter via the actual shell entry point; the public access wrapper only exposes accessChanged.
+  await page.evaluate(()=>openGoldpassPreview());
+  assert.equal(await running.isVisible(),true,"reopening the current workspace must not cut off animation");
   await running.locator(".draw-stage.settled").waitFor({state:"visible"});
   const distance=await running.locator(".draw-stage").evaluate(n=>{
    const a=n.getBoundingClientRect(),b=n.querySelector(".draw-tile.is-selected").getBoundingClientRect();
