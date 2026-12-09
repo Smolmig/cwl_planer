@@ -4,6 +4,9 @@ on:
     paths:
       - 'supabase/experimental/grind-raid-evidence.sql'
       - 'tests/sql/cwl-grind-raid-evidence.sql'
+      - 'supabase/experimental/grind-raid-scope.sql'
+      - 'tests/sql/cwl-grind-raid-scope.sql'
+      - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
       - 'tests/cwl-grind-raid-capture.test.cjs'
       - 'supabase/functions/coc-stats-collector/collector-grind-raid-runner.mjs'
@@ -41,6 +44,16 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029231032_cwl_clan_creation_owner_read_policy.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-raid-evidence.sql -f tests/sql/cwl-grind-raid-evidence.sql
+          # Use the actual campaign table and owner policy from the existing
+          # production DDL, not a simplified replacement schema.
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("scripts/cwl-activity-campaign-release.sql").read_text()
+          a=s.index("create table public.cwl_activity_campaigns")
+          b=s.index("create table public.cwl_activity_member_marks",a)
+          Path("/tmp/raid-scope-campaign.sql").write_text(s[a:b])
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f /tmp/raid-scope-campaign.sql -f supabase/experimental/grind-raid-scope.sql -f tests/sql/cwl-grind-raid-scope.sql
       - name: Stop disposable database
         if: always()
         run: |

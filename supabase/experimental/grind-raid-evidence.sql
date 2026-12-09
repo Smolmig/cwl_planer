@@ -97,6 +97,9 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $raid$
   SELECT o.members FROM private.cwl_grind_raid_observations o JOIN unique_seasons u USING(start_at) CROSS JOIN bounds b
   WHERE o.clan_id=p_clan AND o.source_clash_tag=p_tag AND o.start_at>=b.lo AND o.end_at<b.hi
   AND EXISTS(SELECT 1 FROM public.cwl_clans c WHERE c.id=p_clan AND c.clash_tag=p_tag)
+  AND NOT EXISTS(SELECT 1 FROM private.cwl_grind_raid_observations x
+    WHERE x.clan_id=o.clan_id AND x.source_clash_tag=o.source_clash_tag
+      AND x.start_at<>o.start_at AND x.start_at<o.end_at AND x.end_at>o.start_at)
  )
  SELECT m->>'tag',sum((m->>'attacks')::bigint)::bigint,sum((m->>'capitalGold')::bigint)::bigint,
    count(*) FILTER(WHERE m->>'attacks'=m->>'limit'),count(*)
@@ -104,3 +107,33 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $raid$
 $raid$;
 REVOKE ALL ON FUNCTION private.cwl_grind_raid_window(uuid,text,date,date) FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION private.cwl_grind_raid_window(uuid,text,date,date) TO service_role;
+
+-- Separate campaign-level completeness signal. Counts observed season starts,
+-- never expected weekends: missing provider records are not a failure or a zero.
+CREATE FUNCTION private.cwl_grind_raid_coverage(p_clan uuid,p_tag text,p_start date,p_end date)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $raid$
+ WITH bounds AS (
+  SELECT p_start::timestamp AT TIME ZONE 'Europe/Vienna' lo,
+    (p_end+1)::timestamp AT TIME ZONE 'Europe/Vienna' hi
+  WHERE p_end>=p_start
+ ), observations AS (
+  SELECT o.* FROM private.cwl_grind_raid_observations o
+  JOIN public.cwl_clans c ON c.id=o.clan_id AND c.clash_tag=o.source_clash_tag
+  WHERE o.clan_id=p_clan AND o.source_clash_tag=p_tag
+ ), classified AS (
+  SELECT o.start_at,
+   count(*)>1 OR bool_or(EXISTS(SELECT 1 FROM observations x WHERE x.start_at<>o.start_at
+      AND x.start_at<o.end_at AND x.end_at>o.start_at)) AS conflicting,
+   bool_or(o.start_at<b.lo OR o.end_at>=b.hi) AS partial,
+   bool_or(o.start_at<b.hi AND o.end_at>b.lo) AS touches
+  FROM observations o CROSS JOIN bounds b GROUP BY o.start_at
+ )
+ SELECT jsonb_build_object('coverage','lower_bound',
+   'verifiedWeekends',count(*) FILTER(WHERE touches AND NOT conflicting AND NOT partial),
+   'conflictingStarts',count(*) FILTER(WHERE touches AND conflicting),
+   'boundaryStarts',count(*) FILTER(WHERE touches AND NOT conflicting AND partial),
+   'expectedWeekends',null)
+ FROM classified
+$raid$;
+REVOKE ALL ON FUNCTION private.cwl_grind_raid_coverage(uuid,text,date,date) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION private.cwl_grind_raid_coverage(uuid,text,date,date) TO service_role;

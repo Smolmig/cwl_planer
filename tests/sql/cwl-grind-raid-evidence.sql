@@ -32,7 +32,22 @@ BEGIN
  IF r->>'conflictingSeasons'<>'1' OR r->>'inserted'<>'2' THEN RAISE EXCEPTION 'conflict not recorded %',r;END IF;
  SELECT * INTO p FROM private.cwl_grind_raid_window(c,'#2PYL','2026-03-01','2026-03-31') WHERE player_tag='#G9QL';
  IF p.raid_attacks<>6 OR p.capital_gold<>12000 OR p.observed_weekends<>1 THEN RAISE EXCEPTION 'conflicting season counted %',p;END IF;
- IF has_function_privilege('authenticated','public.cwl_record_grind_raid_evidence(uuid,text,jsonb)','execute')
+ -- A second start overlapping the otherwise verified weekend is also a conflict.
+ IF private.cwl_grind_raid_coverage(c,'#2PYL','2026-03-01','2026-03-31')<>'{"coverage":"lower_bound","verifiedWeekends":1,"conflictingStarts":1,"boundaryStarts":0,"expectedWeekends":null}'::jsonb
+ THEN RAISE EXCEPTION 'coverage classification mismatch';END IF;
+ IF private.cwl_grind_raid_coverage(c,'#2PYL','2026-03-14','2026-03-31')->>'boundaryStarts'<>'1'
+ THEN RAISE EXCEPTION 'partial weekend not reported';END IF;
+ r:=public.cwl_record_grind_raid_evidence(c,'#2PYL',jsonb_build_array(next_season||'{"start":"2026-03-13T08:00:00.000Z"}'));
+ IF EXISTS(SELECT 1 FROM private.cwl_grind_raid_window(c,'#2PYL','2026-03-01','2026-03-31'))
+ THEN RAISE EXCEPTION 'overlapping start double credited';END IF;
+ IF private.cwl_grind_raid_coverage(c,'#2PYL','2026-03-01','2026-03-31')->>'conflictingStarts'<>'3'
+ THEN RAISE EXCEPTION 'overlap not classified';END IF;
+ IF private.cwl_grind_raid_coverage(other,'#8PYL','2026-03-01','2026-03-31')->>'verifiedWeekends'<>'0'
+ OR private.cwl_grind_raid_coverage(other,'#8PYL','2026-03-01','2026-03-31')->'expectedWeekends'<>'null'::jsonb
+ THEN RAISE EXCEPTION 'missing data misclassified';END IF;
+ IF has_function_privilege('authenticated','private.cwl_grind_raid_coverage(uuid,text,date,date)','execute')
+  OR has_function_privilege('anon','private.cwl_grind_raid_coverage(uuid,text,date,date)','execute')
+  OR has_function_privilege('authenticated','public.cwl_record_grind_raid_evidence(uuid,text,jsonb)','execute')
   OR has_function_privilege('anon','public.cwl_record_grind_raid_evidence(uuid,text,jsonb)','execute')
   OR has_function_privilege('authenticated','private.cwl_grind_raid_window(uuid,text,date,date)','execute')
   OR has_table_privilege('authenticated','private.cwl_grind_raid_observations','SELECT')
