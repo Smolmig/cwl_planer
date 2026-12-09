@@ -589,7 +589,7 @@ test("published decision details are visible without waiting for a fresh preview
     {day:2,opponent:{known:true,n:2,average:1,pressure:.94},reference:"clash_preparation",added:["s"],removed:["g"],previous:{added:["s"],removed:["g"]},selected:["s"],players:[row("s",6,1),row("g",4,2)]},
     {day:3,opponent:{known:false,n:0,average:null,pressure:1},reference:"solver_input",added:[],removed:[],previous:{added:[],removed:[]},selected:["g"],players:[]}
    ]};
-   window.__decisionContext={key:"decision-a",token:"rev17",phase:"daily",season:"2026-12",ready:true,role:"owner",clanTag:"#P02",slots:15,days:7,sharedMode:"performance",automatic:true,canSetMode:true,publishedDecision:trace,decisionPlayerNames:[{id:"w",name:"Test Weiss"},{id:"s",name:"Test Summunizer"},{id:"g",name:"Test Galaxy"}]};
+   window.__decisionContext={key:"decision-a",token:"rev17",phase:"daily",season:"2026-12",ready:true,role:"owner",clanTag:"#P02",slots:15,days:7,sharedMode:"performance",automatic:true,canSetMode:true,publishedDecision:trace,publishedRepair:{day:2,startAt:Date.now()+600000,lastChange:{observedAt:trace.observedAt,added:["s"],removed:["g"],explanation:{minimumSwaps:1,requiredRemovals:[{id:"g",reason:"out"}],requiredAdditions:[],otherNecessarySwaps:0}}},decisionPlayerNames:[{id:"w",name:"Test Weiss"},{id:"s",name:"Test Summunizer"},{id:"g",name:"Test Galaxy"}]};
    window.__decisionPilot=createStrategicPilotView({anchor:document.getElementById("planCwlSeasonEntry"),getContext:()=>window.__decisionContext,load:()=>new Promise((_r,reject)=>{window.__decisionReject=()=>reject(Error("strategic_live_unavailable"))})});
    document.body.classList.add("cloud-mode");window.__decisionPilot.sync();
   });
@@ -598,6 +598,9 @@ test("published decision details are visible without waiting for a fresh preview
   const section=entry.locator(".strategic-decision-details");
   await section.waitFor({state:"visible"});
   assert.match(await section.innerText(),/Rechenfaktoren der veröffentlichten Aufstellung/);
+  assert.match(await section.innerText(),/Aufstellung geschützt · Tag 2/);
+  assert.match(await section.innerText(),/1 notwendiger Wechsel/);
+  assert.match(await section.innerText(),/RAUS-Vorgabe/);
   assert.match(await section.innerText(),/Test Weiss · Fix/);
   assert.match(await section.innerText(),/Ja → Nein/);
   assert.match(await section.innerText(),/Test Summunizer/);assert.match(await section.innerText(),/Test Galaxy/);
@@ -615,7 +618,7 @@ test("published decision details are visible without waiting for a fresh preview
   await page.evaluate(()=>window.__decisionReject());
   await page.getByText("Aktuelle CWL-Daten konnten nicht bestätigt werden. Dein Plan bleibt unverändert.",{exact:true}).waitFor();
   assert.equal(await section.isVisible(),true);assert.match(await section.innerText(),/veröffentlichten Aufstellung/);
-  await page.evaluate(()=>{window.__decisionContext={...window.__decisionContext,key:"decision-b",token:"rev1",publishedDecision:null,decisionPlayerNames:[]};window.__decisionPilot.sync()});
+  await page.evaluate(()=>{window.__decisionContext={...window.__decisionContext,key:"decision-b",token:"rev1",publishedDecision:null,publishedRepair:null,decisionPlayerNames:[]};window.__decisionPilot.sync()});
   assert.equal(await section.count(),0);assert.doesNotMatch(await entry.textContent(),/Test Summunizer|Test Galaxy|Test Weiss/);
   assert.deepEqual(errors,[]);
  }finally{if(browser)await browser.close();await new Promise(r=>server.close(r))}
