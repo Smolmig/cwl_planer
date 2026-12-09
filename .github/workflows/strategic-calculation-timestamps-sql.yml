@@ -6,6 +6,7 @@ on:
       - 'supabase/migrations/20261203190505_cwl_strategic_calculation_timestamps.sql'
       - 'tests/sql/strategic-calculation-timestamps-fixture.sql'
       - 'supabase/experimental/strategic-urgent-repair-reference.sql'
+      - 'supabase/migrations/*_strategic_urgent_repair_reference.sql'
       - 'tests/sql/strategic-urgent-repair-reference-fixture.sql'
       - 'supabase/experimental/strategic-started-war-publication.sql'
       - 'supabase/migrations/*_strategic_started_war_publication.sql'
@@ -63,7 +64,8 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-calculation-timestamps-fixture.sql
           # Generate the new migration filename with CLI, not a guessed stamp.
           (cd "$LOCAL_WORK" && supabase migration new strategic_urgent_repair_reference)
-          cp supabase/experimental/strategic-urgent-repair-reference.sql "$LOCAL_WORK"/supabase/migrations/*_strategic_urgent_repair_reference.sql
+          cmp supabase/experimental/strategic-urgent-repair-reference.sql supabase/migrations/20261209132347_strategic_urgent_repair_reference.sql
+          cp supabase/migrations/20261209132347_strategic_urgent_repair_reference.sql "$LOCAL_WORK"/supabase/migrations/*_strategic_urgent_repair_reference.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/supabase/migrations/*_strategic_urgent_repair_reference.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK"/supabase/migrations/*_strategic_urgent_repair_reference.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/strategic-urgent-repair-reference-fixture.sql

@@ -1,5 +1,5 @@
 {
-  "version": "v1.49.0",
+  "version": "v1.50.0",
   "released": "2026-12-09",
-  "summary": "CWL: Aufstellungsentscheidungen nachvollziehen, Kombi-Form und aktuelle Hitrate vergleichen. Vorschauen zeigen ihre tatsächliche Laufzeit; unabhängige Datenabfragen laufen parallel. Planvorschläge lassen sich trotz unabhängiger Aktualisierungen übernehmen."
+  "summary": "CWL: Kurzfristige Notfallwechsel mit möglichst wenigen Änderungen an der nächsten Aufstellung. Der aktivierte Schutz hält die Aufstellung bei Live-Abgleichen stabil und erklärt notwendige Wechsel."
 }

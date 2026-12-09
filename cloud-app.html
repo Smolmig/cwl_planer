@@ -5161,14 +5161,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.49.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.50.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.49.0</strong><span>CWL: Aufstellung, Leistung und Berechnung</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.50.0</strong><span>CWL: Kurzfristige Aufstellungswechsel</span></div>
       <ul>
-       <li><b>Warum diese Aufstellung?</b> Berechnungsdetails zeigen Wechsel und geänderte Vorgaben je Kriegstag.</li>
-       <li><b>Leistung:</b> Kombi-Form wie in Mitglieder und Hitrate der laufenden CWL; persönlich umschaltbar.</li>
-       <li><b>Berechnung:</b> Vorschauzeit messbar, unabhängige Abfragen parallel; veröffentlichte Begründungen bleiben getrennt.</li>
-       <li><b>Planvorschläge:</b> Unabhängige Änderungen bleiben erhalten; echte Konflikte werden verständlich angezeigt.</li>
+       <li><b>Notfallwechsel:</b> Bei aktiviertem Aufstellungsschutz werden kurzfristig nur notwendige Spielerwechsel empfohlen.</li>
+       <li><b>Stabilität:</b> Live-Abgleiche behalten eine bereits reparierte Aufstellung möglichst bei.</li>
+       <li><b>Berechnungsdetails:</b> Der letzte Notfallwechsel wird mit den belegten Vorgaben erklärt.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5435,6 +5434,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
    <p><b>Benachrichtigungen:</b> Die Glocke in der Kopfzeile zeigt relevante Änderungen anderer Clanmitglieder und bestätigte Freigabeereignisse. Unter „Handlungsbedarf“ findest du offene Freigabeaufgaben. Gelesen-Markierungen gelten nur auf diesem Gerät und für den jeweiligen Clan und Account. Der Änderungslog enthält weitere Aktivitäten; echte Speicherkonflikte werden weiterhin direkt angezeigt.</p>
    <p><b>CWL auf breiten Bildschirmen:</b> Die Kriegstagsansicht nutzt bei genügend Platz drei Bereiche für Übersicht, Aufstellung und Gruppenkontext. Auf normalen Bildschirmen und Mobilgeräten passt sich die Anordnung automatisch an. Der Planungsmodus bleibt separat erreichbar.</p>
    <p><b>Berechnungsdetails:</b> Unter Plan → Planungsmodus → Berechnungsdetails prüfen findest du „Warum diese Aufstellung?“. Wähle einen Kriegstag; die vorherige Veröffentlichung und das in Clash erfasste Team werden getrennt verglichen. Form, Einsatzzahlen, Vorgaben und Gegnerstichprobe beziehen sich auf den jeweiligen Berechnungszeitpunkt. Fehlende alte Begründungen werden nicht durch heutige Daten ersetzt. Ein niedrigerer Tageskostenwert ist nur ein Teil der gemeinsamen Mehrtagesoptimierung.</p>
+   <p><b>Kurzfristige Wechsel:</b> Wenn der serverseitige Aufstellungsschutz aktiv ist und du kurz vor dem bestätigten Kampfbeginn eine Tagesregel änderst, werden möglichst wenige Spieler des nächsten Teams ausgetauscht. FIX, MUSS, RAUS, feste Einsatzziele und Mindestteilnahme bleiben gültig. Neue Angriffe allein lösen keinen Notfallwechsel aus. Der zuletzt reparierte Kader bleibt bis zum Kampfbeginn geschützt; bei einem ausdrücklichen Moduswechsel endet der Schutz. Die Änderung in Clash erfolgt weiterhin manuell.</p>
    <div class="cloud-help-grid">
     <div><b>Intelligenter CWL-Planer (Beta)</b><p>In allen mit Clash verbundenen Cloud-Clans findest du vor der CWL die Kaderempfehlungen unter Mitglieder, während der Liga die Strategie unter Plan. Wähle Leistung, Ausgewogen oder Förderung. Deine Mitgliedervorgaben (Dabei, Fix, Ausfälle und Einsatzziele) gelten weiterhin. Bei gesperrten Vorgaben kann der Vize Änderungen vorschlagen; erst der Clanführer gibt sie frei. Die aktivierte automatische Planung berechnet die gemeinsame Aufstellung serverseitig auch ohne geöffneten Browser. Neue gespeicherte Vorgaben können zeitnah, Kriegsdaten regelmäßig neu einfließen. Gestartete Kriege verwenden die bestätigte tatsächliche Aufstellung. Bei fehlenden oder widersprüchlichen Daten kann die strategische Berechnung ausstehen; der normale Plan bleibt verfügbar. Angriffsziele und Kaderempfehlungen sind unverbindliche Hinweise, keine automatischen Änderungen in Clash. Basislayout, Armeestrategie und individuelle Matchups bleiben eure Entscheidung. Die Bewertung ist noch nicht in einer echten Liga erprobt.</p></div>
     <div><b>Planer-Zugänge</b><p>Über das Wolkensymbol öffnest du „Clan & Konto“. Der Besitzer verwaltet alle Zugänge und Einladungen. Vizes dürfen eigene Links bearbeiten sowie Beobachter entfernen oder sperren. Die Rollen betreffen nur den Planer, nicht den Clash-Clan. Ohne verbundenen Clan gibt es noch keine Planer-Zugänge; der Clanname und Clan-Tag beim Hinzufügen sind nur Eingabebeispiele und keine Kontoempfehlungen.</p></div>
@@ -5863,15 +5863,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.49.0"></script>
-<script src="./clan-management-missed-core.js?v=1.49.0"></script>
-<script src="./clan-management-cw-core.js?v=1.49.0"></script>
-<script src="./clan-management-cw-view.js?v=1.49.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.49.0"></script>
-<script src="./cwl-planning-core.js?v=1.49.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.49.0"></script>
+<script src="./clan-management-core.js?v=1.50.0"></script>
+<script src="./clan-management-missed-core.js?v=1.50.0"></script>
+<script src="./clan-management-cw-core.js?v=1.50.0"></script>
+<script src="./clan-management-cw-view.js?v=1.50.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.50.0"></script>
+<script src="./cwl-planning-core.js?v=1.50.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.50.0"></script>
 <script>
-const APP_VERSION="v1.49.0";
+const APP_VERSION="v1.50.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8192,7 +8192,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.49.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.50.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8333,7 +8333,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.49.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.50.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8367,7 +8367,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.49.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.50.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8391,7 +8391,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.49.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.50.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8698,6 +8698,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.49.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.50.0"></script>
 </body>
 </html>

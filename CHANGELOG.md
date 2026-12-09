@@ -6,6 +6,14 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.50.0] - 2026-12-09
+
+- Optionaler serverseitiger Aufstellungsschutz für kurzfristige Tagesregeländerungen: kleinste notwendige Wechselanzahl hat Vorrang vor statistischer Optimierung des nächsten bestätigten Vorbereitungstags.
+- Ersatzauswahl und weitere Kriegstage bleiben strategisch optimiert; harte Regeln, feste Einsatzziele, Mindestteilnahme und bereits gestartete Kriege sind geschützt.
+- Reparierte Aufstellungen bleiben bei Live-Abgleichen stabil; gespeicherte Wechselbegründung im vorhandenen Bereich „Warum diese Aufstellung?“.
+- Abgeleitete Veröffentlichung prüft atomar die vorherige Aufstellungsreferenz. Keine Änderungen an Clanprofilen, Planvorschlägen, Spielerform-Gewichtungen oder Offline-Datenformat.
+- Die neue Logik bleibt ohne explizite Serverfreigabe deaktiviert.
+
 ## [1.49.0] - 2026-12-09
 
 - CWL-Berechnungsdetails erklären konkrete Wechsel, Regeländerungen, Einsatzverteilung, Form, 8-Sterne-Ziele und Gegnerdaten pro Kriegstag.
