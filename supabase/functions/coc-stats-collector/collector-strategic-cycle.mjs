@@ -3,6 +3,7 @@
 // computation. Review lock protects human inputs, not derived assignments.
 import {buildStrategicEvidence} from "../../../cwl-strategic-experiment.mjs";
 import {planStrategicRest} from "../../../cwl-strategic-rest.mjs";
+import {selectUrgentRepairReference} from "../../../cwl-strategic-repair.mjs";
 import {adaptStrategicHistory} from "../../../cwl-strategic-history-adapter.mjs";
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const validTag=x=>/^#[0289PYLQGRJCUV]{3,15}$/.test(x);
@@ -39,7 +40,7 @@ function explainRuleChanges(previous,current){
   return {mode:a[2]===b[2]?null:{before:a[2],after:b[2]},changes};
  }catch{return null}
 }
-export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
+export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,projection,historyRows,shadowHistory=null,shadowRepairPolicy=null,liveSnapshots=[],core,solve=core?.planCwl,now=Date.now()}={}){
  const p=saved?.profile_json,season=p?.cwlLive?.season,mode=p?.config?.strategicMode;
  if(!validId(clanId)||!validTag(clanTag)||!Number.isSafeInteger(saved?.revision)||!p||
    p.config?.strategicAuto!==true||!modes.includes(mode)||!review?.cycle_id||typeof review.locked!=="boolean"||
@@ -86,6 +87,15 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
   // Newly revealed matchup or a changed phase must be free to reoptimize.
   return w.available===prior?.available&&(!w.available||w.warTag===prior.warTag&&w.state===prior.state)?[i+1]:[];
  }):[];
+ // Explicit research call only; production callers provide no policy.
+ // Reject mixed cross-clan shadow history and urgent repair scenarios.
+ let repairReference=null;
+ if(shadowRepairPolicy!==null){
+  if(shadowHistory)return {...fail("mixed_shadow_scope"),shadowOnly:true};
+  repairReference=selectUrgentRepairReference({saved,review,clanId,clanTag,projection,observedRounds,locks,
+   ruleKey:core.strategicRuleKey(p),now,maxLeadMs:shadowRepairPolicy?.maxLeadMs});
+  if(!repairReference.ok)return {...repairReference,shadowOnly:true};
+ }
  let history;
  try{
   const ns=w=>clanTag+"|"+w;
@@ -108,8 +118,18 @@ export function buildAutomaticStrategicCandidate({saved,review,clanId,clanTag,pr
  let rest;
  try{
   const evidence=buildStrategicEvidence({members,facts:history.facts,obligations:history.obligations,asOf,cwlScope:history.cwlScope,diagnosticWarKeys:shadowHistory?null:observedRounds.filter(r=>r.state==="inWar"||r.state==="warEnded").map(r=>clanTag+"|cwl:"+r.warTag)});
-  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays,explain:!shadowHistory,comparisonPlan:compare});
+  rest=planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks:p.locks.slice(0,days).flatMap((l,i)=>l?.locked?[{day:i+1,lineup:l.lineup}]:[]),mode,slots,days,planStandard:solve,stableDays,explain:!shadowHistory&&!repairReference,comparisonPlan:compare,shadowRepair:repairReference});
  }catch{return fail("solver_unavailable")}
+ if(repairReference){
+  if(!rest.ok||rest.shadowOnly!==true||!rest.comparison?.ok)return {...fail(rest.reason||"repair_solver_conflict"),shadowOnly:true};
+  const candidate={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
+   registeredTags:[...registered.tags].sort(),ruleKey:core.strategicRuleKey(p),plan:rest.comparison.plan,observedAt:asOf,observedRounds};
+  if(core.resolvePublishedStrategicPlan({profile:{...p,strategicPlan:candidate},clanId,locks,standard,live}).status!=="published")
+   return {...fail("repair_validation"),shadowOnly:true};
+  // Deliberately omit next, validUntil and CAS fields. Neither publication
+  // nor timestamp-recording paths may consume this comparison.
+  return {ok:true,shadowOnly:true,repairReference,comparison:rest.comparison};
+ }
  if(!rest.ok||rest.heldDays.length)return fail("solver_conflict");
  const s={version:1,source:"collector",clanId,clanTag,season,anchorWarTag:prep[0].warTag,
   registeredTags:[...registered.tags].sort(),ruleKey:core.strategicRuleKey(p),plan:rest.plan,

@@ -1,6 +1,7 @@
 // Global strategic assignment using the existing hard-constraint min-cost
 // solver. Unknown future pairings are provisional, not actual attack targets.
 import {strategicReliabilityPenalty} from "./cwl-strategic-experiment.mjs";
+import {compareUrgentLineupRepair} from "./cwl-strategic-repair.mjs";
 const MODES={performance:{rotation:24,medal:8,development:0},balanced:{rotation:90,medal:110,development:12},development:{rotation:100,medal:135,development:65}};
 const tag=x=>typeof x==="string"?x.trim().toUpperCase():"";
 const same=(a,b)=>Array.isArray(a)&&Array.isArray(b)&&a.length===b.length&&new Set(a).size===a.length&&new Set(b).size===b.length&&a.every(x=>b.includes(x));
@@ -11,7 +12,7 @@ function matching(p,a,b){
  const n=cells.reduce((s,c)=>s+c.n,0),w=cells.reduce((s,c)=>s+c.n*(c.kind==="cwl"?2:1),0);
  return n>=4&&w?{n,index:cells.reduce((s,c)=>s+c.smoothedStars*c.n*(c.kind==="cwl"?2:1),0)/w}:null;
 }
-export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false,comparisonPlan=null}){
+export function planStrategicRest({group,evidence,registered,members,currentPlan,manualLocks,mode,slots,days,planStandard,stableDays=[],explain=false,comparisonPlan=null,shadowRepair=null}){
  const fail=reason=>({ok:false,reason,changes:[],warnings:[]});
  if(!Object.hasOwn(MODES,mode)||!registered?.verified||registered.season!==group?.season||tag(registered.clanTag)!==group.selectedClanTag||registered.observedAt!==group.observedAt||
  !Array.isArray(registered.tags)||!Array.isArray(members)||!Array.isArray(currentPlan)||currentPlan.length!==days||typeof planStandard!=="function"||![15,30].includes(slots)||![5,7].includes(days))return fail("scope");
@@ -131,6 +132,14 @@ export function planStrategicRest({group,evidence,registered,members,currentPlan
  }
  const standard=planStandard({members:roster,locks,slots,days});
  if(!standard.ok)return fail("hard_rules");
+ if(shadowRepair){
+  if(held.length||!known.has(shadowRepair.day)||locks[shadowRepair.day-1]?.locked)return fail("repair_phase");
+  // Use exactly the live solver's cost inputs and registration-filtered
+  // roster. Return an isolated comparison, never a regular result.
+  const comparison=compareUrgentLineupRepair({planStandard,members:roster,locks,slots,days,
+   strategicObjective:{mode,dayCosts,countCosts},preparationDay:shadowRepair.day,previousLineup:shadowRepair.lineup});
+  return comparison.ok?{ok:true,shadowOnly:true,comparison}:{...comparison,shadowOnly:true};
+ }
  const result=planStandard({members:roster,locks,slots,days,strategicObjective:{mode,dayCosts,countCosts}});
  if(!result.ok)return fail("hard_rules");
  // No statistical zero-appearance exclusion, even if an expensive long
