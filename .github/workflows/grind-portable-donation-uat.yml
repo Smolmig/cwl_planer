@@ -118,6 +118,21 @@ jobs:
         if: matrix.mode == 'coordinated'
         run: |
           set -euo pipefail
+          # Portable fixture uses plain PostgreSQL, not the Supabase auth
+          # bootstrap. Add only its missing service role and exact owner helper.
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE service_role NOLOGIN;
+          CREATE SCHEMA IF NOT EXISTS extensions;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+          SQL
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql").read_text()
+          a=s.index("create function private.cwl_is_owner(p_clan uuid)")
+          b=s.index("create function private.cwl_can_edit(p_clan uuid)",a)
+          Path("/tmp/grind-fixture-owner.sql").write_text(s[a:b]+"revoke all on function private.cwl_is_owner(uuid) from public;\ngrant execute on function private.cwl_is_owner(uuid) to authenticated;\n")
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/grind-fixture-owner.sql
           psql -X -v ON_ERROR_STOP=1 -f scripts/cwl-activity-campaign-release.sql -f scripts/cwl-activity-member-marks-release.sql -f scripts/cwl-activity-person-pool-release.sql
           # Refuse a changed calculation while a campaign is already open.
           psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO public.cwl_activity_campaigns(clan_id,clan_tag,title,start_date,end_date,rules) SELECT id,clash_tag,'Open guard fixture',current_date,current_date,'[]'::jsonb FROM public.cwl_clans WHERE id='11111111-1111-4111-8111-111111111111';"
