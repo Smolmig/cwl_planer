@@ -88,25 +88,29 @@ export function selectUrgentRepairReference({saved,review,clanId,clanTag,project
      (["inWar","warEnded"].includes(old.state)&&!same(old.lineup,locks[i].lineup))))
     return fail("reference_history");
  }
+ const marker=s.urgentRepair,continued=marker!==undefined;
  const windows=quality.preparationWindows;
  const w=Array.isArray(windows)?windows.filter(w=>w.day===day&&w.warTag===round.warTag):[];
  if(w.length!==1||!Number.isSafeInteger(w[0].startAt)||w[0].startAt<=now||
-    quality.validUntil>w[0].startAt||w[0].startAt-asOf>maxLeadMs)return fail("outside_verified_window");
+    quality.validUntil>w[0].startAt||(!continued&&w[0].startAt-asOf>maxLeadMs))return fail("outside_verified_window");
  // Compare full rule fingerprints except daily status fields. No inference
  // from attack count, form, profile names or opponent ratings. Other-day
  // rule changes may be solved globally, but cannot trigger urgent repair.
  let a,b;
  try{a=JSON.parse(s.ruleKey);b=JSON.parse(ruleKey)}catch{return fail("rule_fingerprint")}
  if(!Array.isArray(a)||!Array.isArray(b)||a.length!==4||b.length!==4||
-    a[0]!==slots||b[0]!==slots||a[1]!==days||b[1]!==days||a[2]!==b[2]||
-    !["balanced","performance","development"].includes(b[2])||![a[3],b[3]].every(rows=>Array.isArray(rows)&&
+    a[0]!==slots||b[0]!==slots||a[1]!==days||b[1]!==days||
+    ![a[2],b[2]].every(m=>["balanced","performance","development"].includes(m))||![a[3],b[3]].every(rows=>Array.isArray(rows)&&
       rows.length<=200&&rows.every(r=>Array.isArray(r)&&r.length===12&&typeof r[0]==="string"&&Array.isArray(r[11]))&&
       new Set(rows.map(r=>r[0])).size===rows.length))return fail("rule_fingerprint");
+ if(a[2]!==b[2])return fail("mode_changed");
  const old=new Map(a[3].map(r=>[r[0],r])),changes=[];
- if(old.size!==b[3].length)return fail("other_rule_change");
+ if(old.size!==b[3].length&&!continued)return fail("other_rule_change");
  for(const row of b[3]){
   const before=old.get(row[0]);
-  if(!before||JSON.stringify(before.slice(0,11))!==JSON.stringify(row.slice(0,11)))return fail("other_rule_change");
+  if(!before){if(continued)continue;return fail("other_rule_change")}
+  if(before[1]!==row[1])return fail("reference_identity");
+  if(!continued&&JSON.stringify(before.slice(0,11))!==JSON.stringify(row.slice(0,11)))return fail("other_rule_change");
   const x=before[11][day-1]??"auto",y=row[11][day-1]??"auto";
   if(!["auto","must","out"].includes(x)||!["auto","must","out"].includes(y))return fail("rule_fingerprint");
   if(x!==y)changes.push({id:row[0],before:x,after:y});
@@ -114,15 +118,13 @@ export function selectUrgentRepairReference({saved,review,clanId,clanTag,project
  // A simulated previously accepted repair can keep its own latest lineup
  // stable on subsequent score-only reads. Never restart from the pre-repair
  // team. This marker is only consumed by the explicit shadow path.
- const marker=s.urgentRepair;
- const continued=marker!==undefined;
  if(continued&&(!marker||marker.version!==1||marker.cycleId!==review.cycle_id||
-    marker.day!==day||marker.warTag!==round.warTag||marker.startAt!==w[0].startAt||
+    marker.day!==day||marker.warTag!==round.warTag||!Number.isSafeInteger(marker.startAt)||marker.startAt<=s.observedAt||
     marker.ruleKey!==s.ruleKey||marker.referenceRevision!==saved.automatic_revision||
     marker.referenceObservedAt!==s.observedAt||!same(marker.lineup,s.plan[day-1].lineup)))
    return fail("repair_marker_mismatch");
  if(!continued&&(!changes.length||saved.automatic_revision===saved.revision))return fail("no_target_rule_change");
- if(changes.length&&saved.automatic_revision===saved.revision)return fail("rule_fingerprint");
+ if(s.ruleKey!==ruleKey&&saved.automatic_revision===saved.revision)return fail("rule_fingerprint");
  return {ok:true,kind:continued?"continuation":"initial",day,warTag:round.warTag,startAt:w[0].startAt,leadMs:w[0].startAt-asOf,
    referenceObservedAt:s.observedAt,referenceRevision:saved.automatic_revision,lineup:[...s.plan[day-1].lineup],changes};
 }

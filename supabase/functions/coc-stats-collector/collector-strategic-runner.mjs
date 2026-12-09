@@ -75,7 +75,7 @@ export async function readVerifiedAutomaticHistory({rest,settings,clanId,clanTag
  }
  return {ok:true,historyRows:selectVerifiedStrategicHistory({clanId,clanTag,wars,attacks,missedEvents,groups,lineups,asOf})};
 }
-export async function calculateAutomatic({rest,settings,context,scan,deadline}){
+export async function calculateAutomatic({rest,settings,context,scan,deadline,urgentRepairPolicy=null}){
  if(Date.now()>deadline-35000||!scan.strategicGroup||!(scan.strategicResults instanceof Map))return {ok:false,reason:"budget_or_group"};
  const {clanId,clanTag}=context;
  if(!Number.isFinite(scan.strategicObservedAt))return {ok:false,reason:"history_cutoff"};
@@ -93,7 +93,7 @@ export async function calculateAutomatic({rest,settings,context,scan,deadline}){
  // All fresh evidence and authorization reads above remain mandatory.
  const memo=solverMemo.wrap(core,[clanId,clanTag,context.ownerId,context.review.cycle_id,context.review.locked,context.saved.revision],{warm:!!context.ownerId});
  const candidateStarted=Date.now();
- const result=buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core,solve:memo.plan,now});
+ const result=buildAutomaticStrategicCandidate({...context,projection,historyRows:{...historyRows,cwlScope},liveSnapshots:scan.snaps,core,solve:memo.plan,now,urgentRepairPolicy});
  // This evidence timestamp is only eligible for recording after a successful
  // same-scope candidate, never after a skipped/failed/shadow calculation.
  const unchangedObservation=result.ok===true&&result.changed===false&&!result.shadowOnly?{observedAt:asOf,validUntil:projection.quality?.validUntil}:null;
