@@ -66,6 +66,9 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  .draw-reveal .draw-winner{position:relative;padding:14px 18px;animation:draw-winner-in .7s cubic-bezier(.16,1,.3,1) both;z-index:2}
  .draw-reveal .draw-crown{display:grid;place-items:center;width:86px;height:86px;margin:12px auto 16px;color:#38250b;border:1px solid #fff1bd;border-radius:26px;background:linear-gradient(145deg,#fff1bc,#dfb15d 58%,#ab7530);box-shadow:0 0 45px #dca44955,inset 0 1px 2px #fff3;transform:rotate(-5deg)}
  .draw-reveal .draw-crown svg{width:53px;height:53px;filter:drop-shadow(0 1px 0 #fff6)}
+ /* The logical stop and the CSS timeline may differ by one frame under load.
+    The settled phase always uses the exact final transform, not a sampled frame. */
+ .draw-reveal .draw-stage.settled .draw-track.spinning{animation:none}
  .draw-reveal .draw-stage.settled .draw-marker{box-shadow:0 0 40px #ffcf7770,inset 0 0 36px #f4be5536;border-color:#ffe8ab}
  .draw-reveal .draw-stage.settled .draw-tile.is-selected{background:linear-gradient(150deg,#634824,#29221a)}
  .draw-reveal .draw-stage.settled .draw-tile.is-selected strong{color:#ffdc88}
