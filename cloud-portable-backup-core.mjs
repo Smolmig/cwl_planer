@@ -24,7 +24,7 @@ const descriptors = [
  ["cwl_missed_owner_decisions","id","id clan_id season war_key day target_day player_tag decision note actor_id created_at","audit"],
  ["cwl_clan_member_tenure","clan_id source_clash_tag player_tag","clan_id source_clash_tag player_tag first_observed_at last_present_at last_observed_at state_changed_at is_present confirmed_seconds observed_visits last_clash_rank last_clash_rank_at rank_before_leave rank_before_leave_at last_donations last_donations_at last_donation_increase_at last_donation_increase_by","observed"],
  ["cwl_clan_management_rules","clan_id","clan_id performance_enabled performance_min_days performance_min_attacks performance_three_star_percent performance_lookback_days loyalty_min_days absence_reset_days revision updated_at loyalty_enabled loyalty_min_donations loyalty_min_active_days loyalty_lookback_days","plan"],
- ["cwl_clan_donation_observations","clan_id source_clash_tag player_tag observed_at","clan_id source_clash_tag player_tag observed_at positive_delta","observed"],
+ ["cwl_clan_donation_observations","clan_id source_clash_tag player_tag observed_at","clan_id source_clash_tag player_tag observed_at positive_delta interval_start","observed"],
  ["cwl_clan_absence_observations","clan_id source_clash_tag player_tag prior_visit_number","clan_id source_clash_tag player_tag prior_visit_number leave_observed_at last_absent_observed_at return_observed_at observed_absent_snapshots current_streak_seconds max_streak_seconds","observed"],
  ["cwl_clan_review_decisions","clan_id source_clash_tag player_tag review_kind","clan_id source_clash_tag player_tag review_kind disposition evidence_fingerprint revision updated_at","audit"],
  ["cwl_clan_cw_missed_decisions","id","id clan_id source_clash_tag war_key player_tag decision note actor_id created_at","audit"]
@@ -88,9 +88,21 @@ function normalizedRows(raw,spec,clanId){
  const sorted=raw.map(row=>{
   requireKeys(row,spec.columns,spec.name);
   if(row.clan_id!==clanId)reject(spec.name+": Datensatz gehört zu einem anderen Clan.");
-  for(const col of spec.columns)if(!Object.hasOwn(row,col))
+  const donation=spec.name==="cwl_clan_donation_observations";
+  for(const col of spec.columns)if(!Object.hasOwn(row,col)&&!(donation&&col==="interval_start"))
    reject(spec.name+": Feld fehlt: "+col);
-  const copy=safeJson(row),id=stableRowKey(copy,spec);
+  const copy=safeJson(row);
+  // Format 1 signed legacy payloads never had this field. Do not normalize
+  // them by adding a null: their existing checksums must remain unchanged.
+  if(donation){
+   if(copy.interval_start===null)delete copy.interval_start;
+   if(Object.hasOwn(copy,"interval_start")){
+    const lo=Date.parse(copy.interval_start),hi=Date.parse(copy.observed_at);
+    if(typeof copy.interval_start!=="string"||!Number.isFinite(lo)||!Number.isFinite(hi)||lo>=hi||hi-lo>10800000)
+     reject(spec.name+": ungültiges Beobachtungsintervall.");
+   }
+  }
+  const id=stableRowKey(copy,spec);
   if(keys.has(id))reject(spec.name+": doppelter Primärschlüssel.");
   keys.add(id);
   return {id,row:copy};

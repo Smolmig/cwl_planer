@@ -1,0 +1,90 @@
+name: Grind donation interval SQL UAT
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/grind-donation-intervals.sql'
+      - 'supabase/migrations/20261209154435_grind_donation_campaign_intervals.sql'
+      - 'supabase/experimental/grind-donation-campaign.sql'
+      - 'tests/sql/cwl-grind-donation-campaign.sql'
+      - 'tests/sql/cwl-grind-donation-intervals.sql'
+      - '.github/workflows/grind-donation-interval-sql.yml'
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LOCAL_WORK: /tmp/cwl-grind-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+      - name: Disposable database
+        run: |
+          set -euo pipefail
+          mkdir -p "$LOCAL_WORK"
+          cd "$LOCAL_WORK"
+          supabase init --yes
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          umask 077
+          supabase status -o env > local.env
+      - name: Real collector functions and shadow interval replay
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029231032_cwl_clan_creation_owner_read_policy.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110114500_cwl_clan_member_tenure.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110145500_cwl_clan_rank_donation_evidence.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110182000_cwl_clan_loyalty_evidence.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261113230000_cwl_clan_loyalty_absence_greatest_fix.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-intervals.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-donation-intervals.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261031125500_cwl_private_attack_history_stats.sql
+          # Later live schema has this provenance column; only this fixture supplies it.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "ALTER TABLE public.cwl_stat_wars ADD COLUMN IF NOT EXISTS source_clash_tag text;"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/cwl-activity-campaign-release.sql -f scripts/cwl-activity-member-marks-release.sql -f scripts/cwl-activity-person-pool-release.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-campaign.sql -f tests/sql/cwl-grind-donation-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
+      - name: Generate the exact coordinated migration candidate
+        run: |
+          set -euo pipefail
+          (cd "$LOCAL_WORK" && supabase migration new grind_donation_campaign_intervals)
+          target=$(find "$LOCAL_WORK/supabase/migrations" -name '*_grind_donation_campaign_intervals.sql')
+          test -n "$target"
+          test "$(printf '%s\n' "$target" | wc -l)" = 1
+          mkdir -p "$LOCAL_WORK/generated"
+          {
+            printf '%s\n' 'BEGIN;' 'LOCK TABLE public.cwl_activity_campaigns IN SHARE ROW EXCLUSIVE MODE;'
+            cat <<'SQL'
+          DO $guard$
+          BEGIN
+            IF EXISTS (SELECT 1 FROM public.cwl_activity_campaigns WHERE official IS NULL)
+            THEN RAISE EXCEPTION 'Finish or explicitly migrate open Grind campaigns before changing donation evidence'; END IF;
+          END
+          $guard$;
+          SQL
+            cat supabase/experimental/grind-donation-intervals.sql
+            printf '\n'
+            cat supabase/experimental/grind-donation-portable.sql
+            printf '\n'
+            cat supabase/experimental/grind-donation-campaign.sql
+            printf '\n%s\n' 'COMMIT;'
+          } > "$target"
+          cmp "$target" supabase/migrations/20261209154435_grind_donation_campaign_intervals.sql
+          cp "$target" "$LOCAL_WORK/generated/"
+          basename "$target"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: grind-coordinated-cli-migration
+          path: ${{ env.LOCAL_WORK }}/generated/*.sql
+          if-no-files-found: error
+      - name: Stop disposable database
+        if: always()
+        run: |
+          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup) || true; fi
+          rm -rf "$LOCAL_WORK"

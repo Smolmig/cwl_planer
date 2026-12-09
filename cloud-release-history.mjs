@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.51.1",
+    "releaseType": "patch",
+    "date": "2026-12-09",
+    "title": "Grind: Spendenfortschritt zuverlässig abgrenzen",
+    "description": "Nur belegte Spendenzuwächse im Kampagnenzeitraum zählen. Unklare Intervalle werden angezeigt; vorhandene Fortschritte und Sicherungen bleiben erhalten."
+  },
+  {
     "version": "v1.51.0",
     "releaseType": "minor",
     "date": "2026-12-09",

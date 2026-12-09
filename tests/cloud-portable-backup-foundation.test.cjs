@@ -262,3 +262,21 @@ test("collector rejects a changed authenticated session before delivering data",
  sb.auth.getUser=async()=>({data:{user:{id:++calls===1?OWNER:FOREIGN}},error:null});
  await getError(()=>m.collectOwnerCloudBackup({sb,clanIds:[A]}),/Benutzersitzung/);
 });
+
+test("optional donation interval preserves historical format 1 hash and binds new evidence",async()=>{
+ const m=await import("../cloud-portable-backup-core.mjs");
+ const c=basicClan(),d=row("cwl_clan_donation_observations",{source_clash_tag:TAG,player_tag:TAG,observed_at:"2026-11-19T10:00:00Z",positive_delta:50});
+ delete d.interval_start;c.tables.cwl_clan_donation_observations=[d];
+ const legacy=await backup([c]);
+ d.interval_start=null;
+ assert.equal((await backup([c])).sha256,legacy.sha256);
+ assert.deepEqual((await m.verifyPortableCloudBackup(legacy)).clans[0].tables.cwl_clan_donation_observations[0],(await m.verifyPortableCloudBackup(await backup([c]))).clans[0].tables.cwl_clan_donation_observations[0]);
+ d.interval_start="2026-11-19T09:00:00Z";
+ const updated=await backup([c]);
+ assert.notEqual(updated.sha256,legacy.sha256);
+ assert.equal((await m.verifyPortableCloudBackup(updated)).clans[0].tables.cwl_clan_donation_observations[0].interval_start,d.interval_start);
+ const edited=JSON.parse(JSON.stringify(updated));delete edited.clans[0].tables.cwl_clan_donation_observations[0].interval_start;
+ await assert.rejects(()=>m.verifyPortableCloudBackup(edited),/Integritätsprüfung/);
+ d.interval_start="2026-11-19T05:00:00Z";await assert.rejects(()=>backup([c]),/Beobachtungsintervall/);
+ d.interval_start=d.observed_at;await assert.rejects(()=>backup([c]),/Beobachtungsintervall/);
+});

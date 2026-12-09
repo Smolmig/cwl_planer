@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.51.1] - 2026-12-09
+
+- Grind-Spendenfortschritt auf sicher belegte Kampagnenintervalle begrenzt; bestätigte Zuwächse bei Resets und Rückkehr erhalten, späte Beitritte möglich.
+- Unklare Grenzintervalle sichtbar; Datenlücken bleiben unbekannt statt geschätzt.
+- Optionale Beobachtungsintervalle in bestehenden Datensicherungen erhalten, frühere signierte Sicherungen weiterhin gültig.
+- Keine neuen Trackingkriterien oder Bonuslose freigegeben.
+
 ## [1.51.0] - 2026-12-09
 
 - Neue empfohlene CWL-Goldpass-Vorlage: 1 Los je Angriff, 3 Zusatzlose je Dreier, vorgeschlagene Mindestleistung drei Dreier, bestätigte Fehlangriffe standardmäßig Ausschluss mit individueller Ausnahme.

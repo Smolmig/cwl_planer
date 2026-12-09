@@ -1,0 +1,148 @@
+name: Grind portable donation interval UAT
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/grind-donation-portable.sql'
+      - 'supabase/migrations/20261209154435_grind_donation_campaign_intervals.sql'
+      - 'tests/sql/grind-portable-*.sql'
+      - 'cloud-portable-backup-core.mjs'
+      - '.github/workflows/grind-portable-donation-uat.yml'
+permissions:
+  contents: read
+jobs:
+  donation-portable-roundtrip:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 17
+    strategy:
+      matrix:
+        mode: [legacy, fresh, multi, missing-history, coordinated]
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: synthetic-only
+          POSTGRES_DB: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGDATABASE: postgres
+      PGUSER: postgres
+      PGPASSWORD: synthetic-only
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build isolated PostgreSQL 17 RLS and real two-clan 17-area source
+        if: matrix.mode != 'missing-history'
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-cloud-export-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-cloud-restore-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-pristine-clan-restore-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120160000_cwl_witnessed_pristine_new_clan_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-multi-clan-restore-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261121101000_cwl_atomic_multi_clan_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120142000_cwl_witnessed_atomic_missing_history_recovery.sql
+      - name: Preserve legacy witness or prove new field through real restore
+        if: matrix.mode != 'missing-history' && matrix.mode != 'coordinated'
+        env:
+          MODE: ${{ matrix.mode }}
+        run: |
+          set -euo pipefail
+          if [[ "$MODE" == legacy ]]; then
+            psql -X -v ON_ERROR_STOP=1 -f tests/sql/grind-portable-legacy-receipt.sql -f tests/sql/grind-portable-interval-column.sql -f supabase/experimental/grind-donation-portable.sql -f tests/sql/grind-portable-legacy-replay.sql
+          else
+            psql -X -v ON_ERROR_STOP=1 -f tests/sql/grind-portable-interval-column.sql -f supabase/experimental/grind-donation-portable.sql
+            psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_clan_donation_observations SET interval_start=observed_at-interval '1 hour' WHERE clan_id='11111111-1111-4111-8111-111111111111';"
+            if [[ "$MODE" == fresh ]]; then
+              psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-pristine-clan-restore-check.sql
+            else
+              psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-multi-clan-restore-check.sql
+            fi
+            test "$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.cwl_clan_donation_observations WHERE clan_id='88888888-8888-4888-8888-888888888888' AND interval_start=observed_at-interval '1 hour';")" = 1
+          fi
+      - name: Missing-history restore with exact interval and rollback
+        if: matrix.mode == 'missing-history'
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-cloud-export-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120142000_cwl_witnessed_atomic_missing_history_recovery.sql
+          # The extension verifies every restore projection; define the other
+          # workers using the real migrations (not a mock).
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261120160000_cwl_witnessed_pristine_new_clan_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261121101000_cwl_atomic_multi_clan_restore.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/grind-portable-interval-column.sql -f supabase/experimental/grind-donation-portable.sql
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("tests/sql/portable-witnessed-missing-history-check.sql").read_text()
+          a="SET ROLE authenticated;\nSET request.jwt.claim.sub="
+          assert a in s
+          s=s.replace(a, "UPDATE public.cwl_clan_donation_observations SET interval_start=observed_at-interval '1 hour';\n"+a, 1)
+          a="RAISE NOTICE 'PASS: all original 17-table data now exact;"
+          assert s.count(a)==1
+          s=s.replace(a,"IF NOT EXISTS(SELECT 1 FROM public.cwl_clan_donation_observations WHERE clan_id=v_id AND interval_start=observed_at-interval '1 hour') THEN RAISE EXCEPTION 'exact donation interval lost'; END IF;\n "+a)
+          Path("/tmp/grind-missing-history.sql").write_text(s)
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/grind-missing-history.sql
+      - name: Verify encrypted COPY roundtrip of the new field (synthetic only)
+        if: matrix.mode == 'fresh'
+        env:
+          PG_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          set -euo pipefail
+          umask 077
+          work="$(mktemp -d)"
+          trap 'rm -rf "$work"' EXIT
+          # Only local synthetic rows. Match the encrypted backup's COPY data
+          # representation; verify content as well as row count on recovery.
+          docker exec "$PG_CONTAINER" pg_dump -U postgres -d postgres --data-only --table=public.cwl_clan_donation_observations --no-owner --no-privileges > "$work/data.sql"
+          grep -E '^COPY .*interval_start.* FROM stdin;' "$work/data.sql" >/dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          psql -X -qAt -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM public.cwl_clan_donation_observations ORDER BY clan_id,source_clash_tag,player_tag,observed_at) TO STDOUT" > "$work/before"
+          psql -X -v ON_ERROR_STOP=1 -c "TRUNCATE public.cwl_clan_donation_observations" -f "$work/recovered.sql"
+          psql -X -qAt -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM public.cwl_clan_donation_observations ORDER BY clan_id,source_clash_tag,player_tag,observed_at) TO STDOUT" > "$work/after"
+          cmp "$work/before" "$work/after"
+      - name: Apply exact coordinated migration and prove atomic refusal and recovery
+        if: matrix.mode == 'coordinated'
+        run: |
+          set -euo pipefail
+          # Portable fixture uses plain PostgreSQL, not the Supabase auth
+          # bootstrap. Add only its missing service role and exact owner helper.
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          CREATE ROLE service_role NOLOGIN;
+          CREATE SCHEMA IF NOT EXISTS extensions;
+          CREATE EXTENSION IF NOT EXISTS pgcrypto WITH SCHEMA extensions;
+          SQL
+          python3 - <<'PY'
+          from pathlib import Path
+          s=Path("supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql").read_text()
+          a=s.index("create function private.cwl_is_owner(p_clan uuid)")
+          b=s.index("create function private.cwl_can_edit(p_clan uuid)",a)
+          Path("/tmp/grind-fixture-owner.sql").write_text(s[a:b]+"revoke all on function private.cwl_is_owner(uuid) from public;\ngrant execute on function private.cwl_is_owner(uuid) to authenticated;\n")
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/grind-fixture-owner.sql
+          psql -X -v ON_ERROR_STOP=1 -f scripts/cwl-activity-campaign-release.sql -f scripts/cwl-activity-member-marks-release.sql -f scripts/cwl-activity-person-pool-release.sql
+          # Refuse a changed calculation while a campaign is already open.
+          psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO public.cwl_activity_campaigns(clan_id,clan_tag,title,start_date,end_date,rules) SELECT id,clash_tag,'Open guard fixture',current_date,current_date,'[]'::jsonb FROM public.cwl_clans WHERE id='11111111-1111-4111-8111-111111111111';"
+          if psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154435_grind_donation_campaign_intervals.sql >/tmp/grind-guard.log 2>&1; then
+            echo "Migration unexpectedly allowed an open campaign"; exit 1
+          fi
+          grep -F 'Finish or explicitly migrate open Grind campaigns' /tmp/grind-guard.log
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM information_schema.columns WHERE table_schema='public' AND table_name='cwl_clan_donation_observations' AND column_name='interval_start';")" = 0
+          psql -X -v ON_ERROR_STOP=1 -c "DELETE FROM public.cwl_activity_campaigns WHERE title='Open guard fixture';"
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261209154435_grind_donation_campaign_intervals.sql
+          psql -X -v ON_ERROR_STOP=1 -c "UPDATE public.cwl_clan_donation_observations SET interval_start=observed_at-interval '1 hour' WHERE clan_id='11111111-1111-4111-8111-111111111111';"
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-pristine-clan-restore-check.sql
+          test "$(psql -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM public.cwl_clan_donation_observations WHERE clan_id='88888888-8888-4888-8888-888888888888' AND interval_start=observed_at-interval '1 hour';")" = 1

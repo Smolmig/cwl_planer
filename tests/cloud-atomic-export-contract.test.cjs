@@ -5,6 +5,11 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const sql=fs.readFileSync(path.join(root,"supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql"),"utf8");
+const patch=fs.readFileSync(path.join(root,"supabase/experimental/grind-donation-portable.sql"),"utf8");
+const anchor=patch.match(/old_anchor:=\$old\$([\s\S]*?)\$old\$;/)[1];
+const replacement=patch.match(/new_anchor:=\$new\$([\s\S]*?)\$new\$;/)[1];
+assert.equal(sql.split(anchor).length,2,"export extension must match the immutable base once");
+const effectiveSql=sql.replace(anchor,()=>replacement);
 const fixture=fs.readFileSync(path.join(root,"tests/sql/portable-cloud-export-fixture.sql"),"utf8");
 const workflow=fs.readFileSync(path.join(root,".github/workflows/portable-cloud-export-ci.yml"),"utf8");
 const A="11111111-1111-4111-8111-111111111111";
@@ -32,7 +37,7 @@ test("SQL owner-snapshot has explicit 17 projections matching the portable manif
  const {PORTABLE_CLOUD_TABLES}=await import("../cloud-portable-backup-core.mjs");
  assert.equal(PORTABLE_CLOUD_TABLES.length,17);
  for(const spec of PORTABLE_CLOUD_TABLES){
-  const match=sql.match(new RegExp(
+  const match=effectiveSql.match(new RegExp(
    "SELECT\\s+([a-z0-9_,\\s]+)\\s+FROM public\\."+spec.name+
    "\\s+WHERE clan_id = v_clan\\.id\\s+ORDER BY ([a-z0-9_,\\s]+)\\s+LIMIT 100001","i"
   ));
@@ -43,7 +48,7 @@ test("SQL owner-snapshot has explicit 17 projections matching the portable manif
   assert.deepEqual(order,spec.key,"primary-key order drift "+spec.name);
   assert.match(fixture,new RegExp("CREATE TABLE public\\."+spec.name+"\\s*\\("));
  }
- const actual=[...sql.matchAll(/FROM public\.(cwl_[a-z_]+)\s+WHERE clan_id = v_clan\.id/g)];
+ const actual=[...effectiveSql.matchAll(/FROM public\.(cwl_[a-z_]+)\s+WHERE clan_id = v_clan\.id/g)];
  assert.equal(actual.length,17);
 });
 test("SQL function is STABLE INVOKER, has fail-closed rights and contains no data writes",()=>{
@@ -166,4 +171,13 @@ test("preview does not authorize a cross-tag or target RLS-denied restore",async
  await assert.rejects(()=>core.previewOwnerCloudRestore({
   sb:rpcMock(wrongTag),file,mapping:{[A]:"not-a-uuid"}
  }),/Ungültige oder doppelte Zielclans/);
+});
+
+test("effective export retains all previous security checks and omits only unknown interval values",()=>{
+ assert.match(effectiveSql,/STABLE\s+SECURITY INVOKER/);
+ assert.match(effectiveSql,/c\.owner_user_id = v_owner/);
+ assert.match(effectiveSql,/m\.role = 'owner'/);
+ assert.match(effectiveSql,/CASE WHEN item\.interval_start IS NULL THEN to_jsonb\(item\)-'interval_start' ELSE to_jsonb\(item\) END/);
+ assert.match(effectiveSql,/observed_at, positive_delta, interval_start/);
+ assert.equal(effectiveSql.split(replacement).length,2);
 });

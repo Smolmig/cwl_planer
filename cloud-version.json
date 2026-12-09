@@ -1,5 +1,5 @@
 {
-  "version": "v1.51.0",
+  "version": "v1.51.1",
   "released": "2026-12-09",
-  "summary": "CWL-Goldpass: einfache Losregel, wählbare Mindestdreier und Fehlangriff-Ausnahmen. Neue Losbahn mit Gewinner-Enthüllung für CWL und Grind."
+  "summary": "Grind: Spendenfortschritt sicher auf den Kampagnenzeitraum begrenzen und unklare Intervalle anzeigen. Backup und Wiederherstellung erhalten belegte Zuwächse."
 }
