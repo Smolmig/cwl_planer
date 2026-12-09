@@ -86,7 +86,7 @@ test("editor rights, legacy rotation and notes coexist without mutating offline 
  assert.match(html,/markRosterAbsenceEdit\(m,"note"\)/);
  assert.match(sync,/hasApiClan:\(\)=>!!clans\.find/);
  assert.match(sync,/assertPlanningReady\(proposal\)/);
- assert.match(sync,/assertPlanningReady\(proposed\.suggested_profile\)/);
+ assert.match(sync,/assertPlanningReady\(preview\.profile\)/);
  assert.match(sync,/unusuallyManyDeparted/);
  assert.match(fs.readFileSync(path.join(root,"index.html"),"utf8"),/const APP_VERSION="v1\.1\.0";/);
 });

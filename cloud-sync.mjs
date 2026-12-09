@@ -116,6 +116,11 @@ const reviewCycleToken=()=>({
  p_expected_season:planReview?.season||currentSeason()
 });
 function reviewRpcError(err){
+ const message=String(err?.message||err);
+ if(/suggestion_field_conflict/.test(message))return Error("Dieser Vorschlag und der aktuelle Plan ändern dieselbe Einstellung unterschiedlich. Bitte mit dem Vize abstimmen und neu einreichen.");
+ if(/suggestion_base_unavailable/.test(message))return Error("Der ursprüngliche Planstand ist nicht mehr verfügbar. Bitte den Vorschlag neu einreichen.");
+ if(/suggestion_preview_changed|suggestion_preview_required|stale_revision/.test(message))return Error("Der Plan wurde inzwischen geändert. Bitte aktualisieren und den Vorschlag erneut prüfen.");
+ if(/played_days_changed|suggestion_strategic_outdated/.test(message))return Error("Ein Kriegstag oder die strategische Aufstellung hat sich inzwischen geändert. Bitte den Vorschlag aktualisieren.");
  if(/stale_plan_cycle|season_outdated|cwl_season_finished|new_season_not_confirmed/i.test(String(err?.message||err)))
   return Error("Die CWL-Planung hat sich geändert oder ist beendet. Bitte aktualisiere den gemeinsamen Plan.");
  return err;
@@ -133,7 +138,7 @@ function assertPlanningReady(profile){
  return result;
 }
 function suggestionChanges(suggestion){
- const prev=storage.getProfile(),draft=suggestion.suggested_profile;
+ const prev=suggestion.base_profile||storage.getProfile(),draft=suggestion.suggested_profile;
  if(!prev||!draft)return ["Vorgeschlagene Planänderung"];
  const old=new Map((prev.members||[]).map(m=>[m.id,m]));
  const fields=["name","note","participating","fixed","priority","rotationWeight","townHall","threeStar","targetDays","statuses"];
@@ -273,7 +278,7 @@ function renderPlanReview(){
  const host=$("planReviewSuggestions");
  const visible=planSuggestions.filter(x=>planReview?.season===currentSeason()&&(owner?x.status==="pending":x.author_id===user?.id)).slice(0,20);
  // Do not replace an unchanged review list every 15 seconds (focus and open context).
- const signature=JSON.stringify(visible.map(s=>[s.id,s.status,s.base_revision,s.submitted_at,s.suggested_profile]));
+ const signature=JSON.stringify(visible.map(s=>[s.id,s.status,s.base_revision,s.submitted_at,s.base_profile,s.suggested_profile]));
  if(host.dataset.reviewSignature===signature)return;
  host.dataset.reviewSignature=signature;host.replaceChildren();
  if(!visible.length){
@@ -311,7 +316,7 @@ async function loadPlanReview(expected=clanId){
    sb.from("cwl_plan_review_state").select("cycle_id,season,locked").eq("clan_id",expected).maybeSingle(),
    role==="viewer"?Promise.resolve({data:[],error:null}):
    sb.from("cwl_plan_suggestions")
-     .select("id,cycle_id,author_id,base_revision,suggested_profile,status,submitted_at")
+     .select("id,cycle_id,author_id,base_revision,base_profile,suggested_profile,status,submitted_at")
      .eq("clan_id",expected).order("submitted_at",{ascending:false}).limit(40)
  ]);
  if(stateResult.error)throw stateResult.error;
@@ -381,30 +386,37 @@ async function submitPlanSuggestion(){
 async function decidePlanSuggestion(id,action){
  assertReviewSeasonAvailable();
  if(!clanId||!["owner","editor"].includes(role))throw Error("Keine Berechtigung.");
- const token=reviewCycleToken();
+ const token=reviewCycleToken(),expectedClan=clanId,expectedEpoch=accountEpoch;
  if(action==="withdraw"){
    const {error}=await sb.rpc("cwl_withdraw_plan_suggestion_checked",{p_suggestion:id,...token});
    if(error)throw reviewRpcError(error);
  }else{
    if(role!=="owner")throw Error("Nur der Clanführer kann Vorschläge entscheiden.");
+   await ensureSaved();
+   let preview=null;
    if(action==="accept"){
-     const proposed=planSuggestions.find(s=>String(s.id)===String(id));
-     if(!proposed)throw Error("Vorschlag nicht mehr vorhanden. Bitte Vorschläge aktualisieren.");
-     assertPlanningReady(proposed.suggested_profile);
-     if(JSON.stringify(proposed.suggested_profile?.strategicPlan??null)!==JSON.stringify(storage.getProfile()?.strategicPlan??null)&&proposed.suggested_profile?.strategicPlan){
-      const p=proposed.suggested_profile,core=window.CWLPlanningCore,locks=storage.getPlanningLocks(),standard=core.planCwl({members:p.members,archivedMembers:p.archivedMembers,locks,slots:p.config.slots,days:p.config.days});
-      if(core.resolvePublishedStrategicPlan({profile:p,clanId,locks,standard,live:storage.getProfile().cwlLive}).status!=="published")throw Error("Strategischer Vorschlag ist nicht mehr aktuell. Bitte neu berechnen.");
+     const {data,error}=await sb.rpc("cwl_preview_plan_suggestion_checked",{p_suggestion:id,...token});
+     if(error)throw reviewRpcError(error);
+     if(!data?.profile||!data?.current)throw Error("Vorschlag konnte nicht geprüft werden. Bitte aktualisieren.");
+     preview=data;
+     assertPlanningReady(preview.profile);
+     if(JSON.stringify(preview.profile?.strategicPlan??null)!==JSON.stringify(preview.current?.strategicPlan??null)&&preview.profile?.strategicPlan){
+      const p=preview.profile,core=window.CWLPlanningCore,locks=storage.getPlanningLocks(),standard=core.planCwl({members:p.members,archivedMembers:p.archivedMembers,locks,slots:p.config.slots,days:p.config.days});
+      if(core.resolvePublishedStrategicPlan({profile:p,clanId,locks,standard,live:preview.current.cwlLive}).status!=="published")throw Error("Strategischer Vorschlag ist nicht mehr aktuell. Bitte neu berechnen.");
      }
    }
-   await ensureSaved();
+   const diff=preview?suggestionChanges({base_profile:preview.current,suggested_profile:preview.profile}):[];
    if(!await storage.confirmAction(action==="accept"?
-     "Den Vorschlag verbindlich übernehmen? Die gemeinsame CWL-Planung wird sofort aktualisiert.":
+     diff.join("; ")+"\n\nDiesen Vorschlag verbindlich übernehmen? Neuere unabhängige Änderungen bleiben erhalten.":
      "Diesen Änderungsvorschlag ablehnen?",
      {title:action==="accept"?"Vorschlag übernehmen":"Vorschlag ablehnen",
        confirmText:action==="accept"?"Übernehmen":"Ablehnen"}))return;
    assertReviewSeasonAvailable();
- const {error}=await sb.rpc("cwl_resolve_plan_suggestion_checked",{
-    p_suggestion:id,p_accept:action==="accept",...token
+   if(expectedClan!==clanId||expectedEpoch!==accountEpoch||role!=="owner"||
+      token.p_expected_cycle!==reviewCycleToken().p_expected_cycle||token.p_expected_season!==reviewCycleToken().p_expected_season)
+     throw Error("Clan oder Saison haben sich geändert. Bitte aktualisieren.");
+   const {error}=await sb.rpc("cwl_resolve_plan_suggestion_checked",{
+    p_suggestion:id,p_accept:action==="accept",...token,...(preview?{p_expected_profile:preview.profile}:{})
    });
    if(error)throw reviewRpcError(error);
    if(action==="accept")await loadCloudProfile(true);
