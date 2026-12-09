@@ -104,9 +104,11 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     try{
      const opts=wars===""?{}:{normalWars:Number(wars)};
      const scenarios=options.map(({p})=>presetTargets(p.id,draft.start,draft.end,opts));
-     const a=scenarios[0].assumptions;
+     const a=scenarios[0].assumptions,calendar=scenarios[0].calendar;
      estimate.append(n("p",a.normalWars+" normale CWs · maximal "+a.maximumStars+" Sterne · "+a.maximumAttacks+" Angriffe je Spieler.","statusline"),
       n("p",a.estimated?"Schätzung: 2 normale CWs/Woche, Tage 1–7 je Monat ausgenommen. Tatsächlicher Spielplan kann abweichen.":"Eigene CW-Anzahl. Tatsächliche Einsätze können abweichen.","statusline"));
+     estimate.append(n("p","Voraussichtlich vollständig im Zeitraum: "+calendar.raid.full+" Raid-Wochenenden · "+calendar.ranked.full+" Ranked-Turniere (außer Legende I).","statusline"));
+     if(calendar.raid.partial||calendar.ranked.partial)estimate.append(n("small","Angebrochene Wochenenden und Turniere nicht mitgerechnet. Clanspiele erst nach bestätigtem Termin; Spielplan kann abweichen.","statusline"));
      for(const [i,{b,summary}] of options.entries()){
       const scenario=scenarios[i],same=ruleKey(scenario.rules)===ruleKey(draft.rules);
       b.disabled=busy;b.setAttribute("aria-pressed",String(same));

@@ -38,3 +38,21 @@ test("Deadline is checked again after provider read and before each tenant write
  read:async()=>{t=3000;return payload},record:async p=>{writes.push(p.p_clan);t=17000},deadline:28000,now:()=>t});
  assert.deepEqual(writes,[a]);assert.equal(r.requests,1);assert.equal(r.skippedScopes,2);
 });
+
+test("Optional Raid collection is off by default, after a deadline, and for stale linked tags",async()=>{
+ const {runCampaignRaidCapture}=await load();let scopeReads=0;const writes=[],reads=[];
+ const opts={linkedGroups:[["#2PYL",[a,b]],["#8PYL",[c]]],loadScopes:async()=>{scopeReads++;return [{clan_id:a,source_clash_tag:"#2PYL"},{clan_id:b,source_clash_tag:"#8PYL"},{clan_id:d,source_clash_tag:"#2PYL"}]},
+ read:async p=>{reads.push(p);return payload},record:async p=>{writes.push(p);return {inserted:1,duplicates:0}},deadline:100000,now:()=>0};
+ for(const enabled of [undefined,false,"false","TRUE","1"])assert.deepEqual(await runCampaignRaidCapture({...opts,enabled}),{enabled:false});
+ assert.equal(scopeReads,0);
+ assert.deepEqual(await runCampaignRaidCapture({...opts,enabled:"true",deadline:34000}),{enabled:true,status:"budget"});
+ assert.equal(scopeReads,0);
+ const r=await runCampaignRaidCapture({...opts,enabled:"true"});
+ assert.equal(scopeReads,1);assert.equal(r.successfulScopes,1);assert.deepEqual(writes.map(x=>x.p_clan),[a]);assert.equal(reads.length,1);
+});
+test("Rechecked campaign closure is a skip rather than successful collection; scope failure is isolated",async()=>{
+ const {runCampaignRaidCapture}=await load();
+ const opts={enabled:"true",linkedGroups:[["#2PYL",[a]]],loadScopes:async()=>[{clan_id:a,source_clash_tag:"#2PYL"}],read:async()=>payload,record:async()=>({inserted:0,duplicates:0,skipped:"no_open_raid_scope"}),deadline:100000,now:()=>0};
+ const r=await runCampaignRaidCapture(opts);assert.equal(r.successfulScopes,0);assert.equal(r.skippedScopes,1);
+ assert.deepEqual(await runCampaignRaidCapture({...opts,loadScopes:async()=>{throw Error("sensitive source")}}),{enabled:true,status:"scope_unavailable"});
+});

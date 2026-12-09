@@ -39,3 +39,23 @@ test("Pace is an orientation only and final-day draw is blocked",async()=>{
  assert.equal(campaignPreview(c,players,"2026-12-15").ready,true);
  assert.equal(campaignPreview(c,[...players,{tag:"#8PYL",evidence:{donations:{value:500,coverage:"lower_bound"}}}],"2026-12-15").ready,false);
 });
+
+test("Christmas Grind calendar counts only whole Raid and Ranked windows; partial events are visible but not eligible",async()=>{
+ const {activityCalendar,presetTargets}=await load();
+ const c=activityCalendar("2026-12-11","2026-12-24");
+ assert.equal(c.raid.full,2);assert.equal(c.ranked.full,1);
+ assert.deepEqual(c.raid.windows.filter(x=>x.full).map(x=>[x.start,x.end]),[["2026-12-11","2026-12-14"],["2026-12-18","2026-12-21"]]);
+ assert.deepEqual(c.ranked.windows.filter(x=>x.full).map(x=>[x.start,x.end]),[["2026-12-14","2026-12-21"]]);
+ assert.equal(c.ranked.partial,2);assert.equal(c.legendI.full,null);assert.equal(c.clanGames.full,null);
+ assert.equal(c.confidence,"estimated");
+ assert.equal(activityCalendar("2026-12-12","2026-12-13").raid.full,0);
+ assert.equal(activityCalendar("2026-12-18","2026-12-20").raid.full,0);
+ assert.equal(activityCalendar("2026-12-18","2026-12-21").raid.full,1);
+ assert.equal(activityCalendar("2026-12-14","2026-12-20").ranked.full,0);
+ assert.equal(activityCalendar("2026-12-14","2026-12-21").ranked.full,1);
+ assert.equal(activityCalendar("2026-12-15","2026-12-21").ranked.full,0);
+ assert.equal(activityCalendar("2026-12-28","2027-01-04").ranked.full,1);
+ assert.equal(activityCalendar("2026-03-27","2026-03-30").raid.full,1);
+ assert.equal(presetTargets("active","2026-12-11","2026-12-24").calendar.raid.full,2);
+ assert.throws(()=>activityCalendar("2026-12-24","2026-12-11"));
+});

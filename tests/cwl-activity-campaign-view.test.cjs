@@ -92,6 +92,7 @@ test("Grind preset estimates update live without silently rewriting draft rules"
   assert.equal(goal().value,"21");
   assert.equal(btn("Aktiver Clan").getAttribute("aria-pressed"),"true");
   assert.match(info(),/6 normale CWs · maximal 36 Sterne/);
+  assert.match(info(),/Voraussichtlich vollständig im Zeitraum: 4 Raid-Wochenenden · 3 Ranked-Turniere/);
   assert.match(root.textContent,/21 CW-Sterne/);
   const assumed=()=>control("Erwartete normale CWs (optional)");
   set(assumed(),"1","input");

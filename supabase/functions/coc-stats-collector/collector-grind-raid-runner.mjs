@@ -38,9 +38,30 @@ export async function collectRaidEvidence({linkedGroups,eligibleClanIds,read,rec
   for(const id of ids){
    if(report.writes>=maxWrites||deadline-now()<12000){report.skippedScopes++;continue}
    report.writes++;
-   try{await record({p_clan:id,p_tag:gameTag,p_seasons:batch.observations});report.successfulScopes++}
+   try{
+    const result=await record({p_clan:id,p_tag:gameTag,p_seasons:batch.observations});
+    if(result?.skipped==="no_open_raid_scope")report.skippedScopes++;
+    else if(result&&typeof result==="object"&&result.inserted===0&&result.duplicates===0)report.emptyScopes++;
+    else report.successfulScopes++;
+   }
    catch{report.writeFailures++}
   }
  }
  return report;
+}
+
+// Production candidate: only an explicit server environment switch enables
+// new work. No additional HTTP request body, user option or auth path.
+export async function runCampaignRaidCapture({enabled,linkedGroups,loadScopes,read,record,deadline,now=Date.now}){
+ if(enabled!=="true")return {enabled:false};
+ if(deadline-now()<35000)return {enabled:true,status:"budget"};
+ try{
+  const scopes=await loadScopes();
+  if(!Array.isArray(scopes)||scopes.length>5000||scopes.some(x=>!uuid(x?.clan_id)||!tag(x?.source_clash_tag)))return {enabled:true,status:"scope_unavailable"};
+  // Both independent sources must agree about the app clan / Clash tag.
+  const allowed=new Set(scopes.map(x=>x.clan_id+"|"+x.source_clash_tag));
+  const eligibleClanIds=[...new Set(linkedGroups.flatMap(([t,ids])=>ids.filter(id=>allowed.has(id+"|"+t))))];
+  const result=await collectRaidEvidence({linkedGroups,eligibleClanIds,read,record,deadline,now,maxRequests:5,maxWrites:10});
+  return {enabled:true,status:"checked",...result};
+ }catch{return {enabled:true,status:"scope_unavailable"}}
 }

@@ -11,6 +11,27 @@ export function activityPeriod(start,end){
  if(days<1||days>366)throw Error("invalid_period");
  return {start,end,days,weeks:days/7};
 }
+// Planning estimates only: never use this calendar as proof of actual
+// attendance or source coverage. All event dates are Vienna calendar dates.
+// Ranked counts the signup/reset day as part of the full tournament window.
+// Legend I has a different format and must not use this weekly denominator.
+export function activityCalendar(start,end){
+ activityPeriod(start,end);
+ const lo=dateMs(start),hi=dateMs(end),day=t=>new Date(t).toISOString().slice(0,10);
+ const raid=[],ranked=[];
+ for(let t=lo-7*DAY;t<=hi;t+=DAY){
+  const weekday=new Date(t).getUTCDay();
+  for(const [list,duration] of [[weekday===5?raid:null,3],[weekday===1?ranked:null,7]]){
+   if(!list)continue;
+   const finish=t+duration*DAY;
+   if(finish<lo)continue;
+   list.push({start:day(t),end:day(finish),full:t>=lo&&finish<=hi});
+  }
+ }
+ const summarize=list=>({full:list.filter(x=>x.full).length,partial:list.filter(x=>!x.full).length,windows:list});
+ return {confidence:"estimated",raid:summarize(raid),ranked:summarize(ranked),
+  legendI:{full:null,reason:"separate_format"},clanGames:{full:null,reason:"event_dates_unconfirmed"}};
+}
 export const ACTIVITY_PRESETS=Object.freeze([
  Object.freeze({id:"balanced",name:"Ausgewogener Grind",description:"Regelmäßige Teilnahme ohne täglichen Pflicht-Grind.",donationsPerWeek:700,warParticipation:0.65,starsPerAttack:2,rankedPct:65,raidPct:75}),
  Object.freeze({id:"active",name:"Aktiver Clan",description:"Für regelmäßige CW-Spieler und aktive Spender.",donationsPerWeek:1000,warParticipation:0.8,starsPerAttack:2.4,rankedPct:80,raidPct:90}),
@@ -31,11 +52,12 @@ export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,ra
  const attacks=wars*2,plannedAttacks=Math.floor(attacks*p.warParticipation);
  const cwStars=Math.floor(plannedAttacks*p.starsPerAttack);
  const donations=Math.max(1,Math.round(p.donationsPerWeek*period.weeks/25)*25);
+ const calendar=activityCalendar(start,end);
  const rules=[{metric:"donations",minimum:donations}];
  if(cwStars>0)rules.push({metric:"cwStars",minimum:cwStars});
  if(ranked)rules.push({metric:"rankedParticipationPct",minimum:p.rankedPct});
  if(raids)rules.push({metric:"raidParticipationPct",minimum:p.raidPct});
- return {preset:p.id,period,rules,assumptions:{normalWars:wars,estimated:normalWars===undefined,cwlOverlap,
+ return {preset:p.id,period,rules,calendar,assumptions:{normalWars:wars,estimated:normalWars===undefined,cwlOverlap,
   maximumAttacks:attacks,maximumStars:attacks*3,plannedAttacks,starsPerAttack:p.starsPerAttack,
   donationsPerWeek:p.donationsPerWeek,rankedPct:p.rankedPct,raidPct:p.raidPct}};
 }

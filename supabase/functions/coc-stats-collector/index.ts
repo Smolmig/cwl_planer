@@ -426,6 +426,20 @@ export default {
         }catch{strategicSkipped++}
       }
     }
+    // Optional Grind capture only after ordinary CWL, roster and strategic work.
+    // Default OFF until schema, backup and campaign/owner UAT are released.
+    let grindRaid={enabled:false};
+    if(Deno.env.get("CWL_GRIND_RAID_CAPTURE_ENABLED")==="true"){
+      try{
+        const {runCampaignRaidCapture}=await import("./collector-grind-raid-runner.mjs");
+        grindRaid=await runCampaignRaidCapture({
+          enabled:"true",linkedGroups:selected,deadline,
+          loadScopes:()=>rest(settings,"rpc/cwl_grind_raid_capture_scopes",{method:"POST",rows:{},returnData:true}),
+          read:path=>activityProbeRead(path,settings.gameKey),
+          record:rows=>rest(settings,"rpc/cwl_record_grind_raid_campaign_evidence",{method:"POST",rows,returnData:true})
+        });
+      }catch{grindRaid={enabled:true,status:"unavailable"}}
+    }
     // No tags, player identities, API keys or raw war data in logs/response.
     return response({
       ok:errors===0&&tenureWriteErrors===0&&tenureSkippedProfiles===0&&seasonRolloverErrors===0,
@@ -433,7 +447,7 @@ export default {
       observedWars,observedAttacks,observedEndedWars:completed,
       tenureObservedProfiles,tenureSkippedProfiles,tenureWriteErrors,
       rosterFailureClasses,seasonRollovers,seasonRolloverErrors,strategicComputed,strategicChanged,strategicSkipped,strategicPerformance,
-      moreBatches:count>1,scheduledBatch:part+1,batches:count
+      grindRaid,moreBatches:count>1,scheduledBatch:part+1,batches:count
     },errors||tenureWriteErrors||tenureSkippedProfiles||seasonRolloverErrors?503:200);
   }
 };
