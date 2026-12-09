@@ -203,7 +203,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   assert.match(await cwl.innerText(),/75 Lose insgesamt/);
   assert.equal(await cwlBtn("Offiziell ziehen").isDisabled(),true);
   const count=()=>page.evaluate(()=>window.__goldCalls.filter(x=>/:(save|create|draw|discord)$/.test(x)));
-  await cwlBtn("Testziehung starten").click();await cwl.getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor();assert.deepEqual(await count(),[]);
+  await cwlBtn("Testziehung starten").click();await cwl.locator("[data-raffle-winner]").getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor({state:"visible"});assert.equal(await cwl.locator("[data-raffle-animation]").isVisible(),false);assert.deepEqual(await count(),[]);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
   async function check(view,name){
    for(const width of [320,390,430,1366,1440]){
@@ -239,7 +239,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   assert.match(await grind.locator(".goldpass-estimate-warning").innerText(),/21 verlangt, maximal 6/);
   assert.equal(await grind.getByLabel("Mindestziel Normale CW-Sterne").inputValue(),"21");
   await grindBtn("Ausgewogener Grind").click();
-  await grindBtn("Testziehung starten").click();await grind.getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor();
+  await grindBtn("Testziehung starten").click();await grind.locator("[data-raffle-winner]").getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor({state:"visible"});assert.equal(await grind.locator("[data-raffle-animation]").isVisible(),false);
   assert.deepEqual(await count(),[]);
   assert.equal(await grindBtn("Verlosung anlegen").count(),0);
   await check(grind,"grind-test");
