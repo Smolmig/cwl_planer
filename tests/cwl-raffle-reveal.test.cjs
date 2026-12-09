@@ -38,3 +38,26 @@ test("Wheel segments match tickets and target the selected ticket without bias",
  assert.equal((360-w.rotation%360)%360,225);
  assert.equal(raffleWheel([],0),null);
 });
+
+test("Reel uses actual ticket owners and the supplied selected index, never a new winner",async()=>{
+ const {raffleReel}=await import("../cwl-raffle-reveal.mjs");
+ const rows=[{tag:"#A",name:"A",tickets:1},{tag:"#B",name:"B",tickets:3},{tag:"#C",name:"C",tickets:0}];
+ for(let i=0;i<4;i++){const expected=i===0?"#A":"#B",r=raffleReel(rows,i,expected);
+  assert.equal(r.tiles[r.stop].ticket,i+1);assert.equal(r.tiles[r.stop].tag,expected);
+  for(const t of r.tiles){assert.equal(t.tag,t.ticket===1?"#A":"#B");assert.ok(t.ticket>=1&&t.ticket<=4)}
+ }
+ assert.equal(raffleReel(rows,2,"#A"),null);
+ assert.equal(raffleReel(rows,4,"#B"),null);
+ assert.equal(raffleReel([],0,"#A"),null);
+});
+test("Reveal skip is idempotent and preview contains actual ticket labels",async()=>{
+ const {renderDrawReveal}=await import("../cwl-raffle-reveal.mjs");
+ const dom=new JSDOM("<main></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;
+ try{global.matchMedia=()=>({matches:false});let count=0;
+ const r=renderDrawReveal({winnerName:"B",winnerTag:"#B",rows:[{tag:"#A",name:"A",tickets:1},{tag:"#B",name:"B",tickets:3}],ticket:2,animate:true,onReveal:()=>count++});
+ document.querySelector("main").append(r);
+ assert.equal(r.querySelectorAll(".draw-tile").length,40);assert.match(r.querySelector(".draw-tile:nth-child(37)").textContent,/LOS 003B/);
+ const skip=r.querySelector(".draw-skip");skip.click();skip.click();assert.equal(count,1);
+ assert.match(r.querySelector("[data-raffle-winner]").textContent,/Gewinnlos 3 von 4/);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});

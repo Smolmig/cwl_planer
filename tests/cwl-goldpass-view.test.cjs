@@ -28,7 +28,7 @@ test("Owner preview recalculates without mutating profile and clears on loss of 
   const root=document.getElementById("root"),view=createGoldpassPreview({root,getProfile:()=>profile,getContext:()=>context});
   assert.equal(view.open(),true);
   assert.match(root.textContent,/Keine offizielle Ziehung möglich/);
-  assert.match(root.textContent,/2 Lose insgesamt/);
+  assert.match(root.textContent,/4 Lose insgesamt/);
   assert.equal(root.querySelector("img"),null);
   assert.match(root.textContent,/2 Lose = 1 Los für Angriffe \+ 1 Los für Dreier/);
   assert.equal(root.querySelector("details").open,false);

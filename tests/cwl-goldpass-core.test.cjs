@@ -81,3 +81,14 @@ test("October template requires four triples and Discord, no starter tickets; le
  assert.equal(rafflePresetKey({...RAFFLE_PRESETS.balanced,requireDiscord:true}),"custom");
  assert.equal(rafflePreview(e,DEFAULT_RAFFLE_RULES).rows[1].tickets,13);
 });
+
+test("Fair recommendation rewards triples, modestly rewards additional attacks and gives every actual attacker a chance",async()=>{
+ const {rafflePreview,RAFFLE_PRESETS,rafflePresetKey}=await load();
+ const make=(tag,attacks,three)=>({tag,appearances:Math.max(attacks,1),attacks,three,two:attacks-three,one:0,stars:3*three+2*(attacks-three)});
+ const players=[make(a,4,4),make(b,7,4),make(enemy,7,0),make("#J9QL",7,7),make("#R9QL",0,0)];
+ const p=rafflePreview({warCount:7,complete:true,players},RAFFLE_PRESETS.fair);
+ assert.deepEqual(p.rows.map(r=>r.tickets),[16,19,7,28,0]);
+ assert.equal(rafflePresetKey(RAFFLE_PRESETS.fair),"fair");
+ assert.equal(p.rows[2].eligible,true);assert.equal(p.rows[4].eligible,false);
+ assert.equal(rafflePreview({warCount:5,complete:true,players:[make(a,4,4)]},RAFFLE_PRESETS.fair).total,16);
+});

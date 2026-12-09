@@ -4,6 +4,7 @@ const validTag=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 export const DEFAULT_RAFFLE_RULES=Object.freeze({minimumType:"none",minimum:0,base:1,one:0,two:0,three:2,perStar:0,requireDiscord:false});
 export const RAFFLE_PRESETS=Object.freeze({
+ fair:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:3,perAttack:1,highBonus:0,perfectBonus:0}),
  balanced:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:1,perAttack:1,highBonus:1,perfectBonus:1}),
  performance:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:2,perAttack:1,highBonus:1,perfectBonus:1}),
  participation:Object.freeze({...DEFAULT_RAFFLE_RULES,base:0,three:1,perAttack:2,highBonus:0,perfectBonus:0}),
