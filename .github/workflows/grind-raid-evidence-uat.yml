@@ -16,6 +16,7 @@ on:
       - 'scripts/generate-grind-qualification-parity.mjs'
       - 'tests/sql/cwl-grind-flexible-pool.sql'
       - 'tests/sql/cwl-grind-flexible-restored-draw.sql'
+      - 'supabase/migrations/20261210082254_grind_flexible_qualification.sql'
       - 'supabase/experimental/grind-flexible-pool.sql'
       - 'supabase/experimental/grind-flexible-qualification.sql'
       - 'cwl-grind-qualification.mjs'
@@ -106,6 +107,7 @@ jobs:
             cat supabase/experimental/grind-flexible-pool.sql
             printf '\n%s\n' 'COMMIT;'
           } > "$target"
+          cmp "$target" supabase/migrations/20261210082254_grind_flexible_qualification.sql
           cp "$target" "$LOCAL_WORK/generated/"
           basename "$target"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
