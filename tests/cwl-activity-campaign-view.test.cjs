@@ -370,3 +370,23 @@ test("Grind deletion requires confirmation, preserves list on failure, and clear
   fail=false;btn("Verlosung löschen").click();await tick();assert.equal(calls.at(-1).revision,3);assert.equal(calls.at(-1).id,saved.id);assert.match(root.textContent,/Verlosung gelöscht/);assert.equal(btn("Verlosung löschen"),undefined);assert.deepEqual([...picker().options].map(o=>o.value),["","other"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+
+test("Winner review is shown only after a draw and keeps its original receipt",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[],tag="#2PYL";
+  const receipt={winner:{name:"Spieler A",tag},pool:[{name:"Spieler A",tag}],ticket:0,rows:[],witness:"fixture"};
+  let saved={id:"saved",title:"Existing",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,official:receipt,winnerReview:{status:"pending"}},confirmed=false;
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmWinnerReview:async()=>confirmed,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="review_winner")saved={...saved,revision:saved.revision+1,winnerReview:{status:req.discord?"confirmed":"not_confirmed"}};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),picker=()=>root.querySelector(".grind-saved-picker");
+  v.open();await tick();assert.equal(btn("Discord bestätigen"),undefined);
+  picker().value=saved.id;picker().dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.match(root.querySelector(".grind-winner-review").textContent,/Discord-Mitgliedschaft prüfen/);
+  btn("Discord bestätigen").click();await tick();assert.equal(calls.filter(r=>r.action==="review_winner").length,0);
+  confirmed=true;btn("Noch nicht bestätigt").click();await tick();assert.equal(calls.at(-1).discord,false);assert.equal(calls.at(-1).revision,2);assert.equal(btn("Noch nicht bestätigt"),undefined);assert.ok(btn("Discord bestätigen"));
+  btn("Discord bestätigen").click();await tick();assert.equal(calls.at(-1).revision,3);assert.equal(calls.at(-1).discord,true);assert.match(root.querySelector(".grind-winner-review").textContent,/Discord bestätigt/);assert.equal(btn("Discord bestätigen"),undefined);assert.deepEqual(saved.official,receipt);
+  assert.equal(calls.filter(r=>r.action==="draw").length,0);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
