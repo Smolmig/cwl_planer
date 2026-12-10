@@ -91,7 +91,7 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
 // returned; token, cursor and player tags must not enter collector logs.
 // The future live caller must provide time-bounded I/O and independently
 // authorized scope/record callbacks.
-export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finish,loadScopes,read,record,deadline,now=Date.now,maxRequests=12,maxWrites=12}){
+export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finish,loadScopes,read,record,deadline,now=Date.now,maxRequests=12,maxWrites=12,parallelism=1}){
  if(enabled!=="true")return {enabled:false};
  if(typeof claim!=="function"||typeof finish!=="function"||typeof loadScopes!=="function"||
   !Number.isFinite(deadline)||typeof now!=="function")throw Error("invalid_rotation_context");
@@ -107,9 +107,10 @@ export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finis
   if(until-now()<47000)report={enabled:true,status:"budget"};
   else{
    const scopes=await loadScopes(lease.token);
-   const result=await collectBattleEvidence({enabled,linkedGroups,scopes,cursor:lease.cursor,read,record:rows=>record(rows,lease.token),deadline:until-12000,now,maxRequests,maxWrites});
+   const capture=parallelism>1?collectBattleEvidenceFast:collectBattleEvidence;
+   const result=await capture({enabled,linkedGroups,scopes,cursor:lease.cursor,read,record:rows=>record(rows,lease.token),deadline:until-12000,now,maxRequests,maxWrites,parallelism});
    const {nextCursor,...safe}=result;
-   next=result.attemptedPlayers>0?nextCursor:null;
+   next=result.attemptedPlayers>0||result.oversizedPlayers>0?nextCursor:null;
    report={...safe,status:"checked"};
   }
  }catch{report={enabled:true,status:"scope_unavailable"}}
@@ -119,3 +120,66 @@ export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finis
  // its cursor was not committed. The next run safely repeats observations.
  return {...report,cursorSaved:saved};
 }
+
+ // Fast lane: each wave reserves its full read and write capacity BEFORE any
+ // I/O. Only already started requests can overlap a provider 429. The
+ // sequential runner still validates identity, scopes and every stored row.
+ export async function collectBattleEvidenceFast({enabled,linkedGroups,scopes,cursor=null,read,record,deadline,now=Date.now,maxRequests=48,maxWrites=48,parallelism=4}){
+  if(enabled!=="true")return {enabled:false};
+  if(!Array.isArray(linkedGroups)||!Array.isArray(scopes)||scopes.length>10000||scopes.some(s=>!validScope(s))||
+   (cursor!==null&&!tag(cursor))||!bounded(maxRequests,48)||!bounded(maxWrites,48)||
+   !Number.isInteger(parallelism)||parallelism<1||parallelism>4||!Number.isFinite(deadline)||typeof now!=="function"||
+   typeof read!=="function"||typeof record!=="function")throw Error("invalid_fast_battle_context");
+  const linked=new Map();
+  for(const g of linkedGroups){
+   if(!Array.isArray(g)||g.length!==2||!tag(g[0])||!Array.isArray(g[1])||g[1].some(id=>!uuid(id)))throw Error("invalid_battle_linkage");
+   for(const id of g[1]){
+    if(linked.has(id)&&linked.get(id)!==g[0])throw Error("ambiguous_battle_linkage");
+    linked.set(id,g[0]);
+   }
+  }
+  const players=new Map();
+  for(const s of scopes){
+   if(linked.get(s.clan_id)!==s.source_clash_tag)continue;
+   if(!players.has(s.player_tag))players.set(s.player_tag,[]);
+   players.get(s.player_tag).push(s);
+  }
+  const ordered=rotated([...players.keys()].sort(),cursor);
+  const fields=["requests","writes","attemptedPlayers","successfulScopes","readFailures","writeFailures","identityMismatches","emptyScopes","skippedScopes"];
+  const report={enabled:true,...Object.fromEntries(fields.map(k=>[k,0])),rateLimited:false,nextCursor:cursor,eligiblePlayers:ordered.length,oversizedPlayers:0};
+  let offset=0,halt=false;
+  const guardedRead=async path=>{
+   if(halt)return {status:429};
+   const result=await read(path);
+   if(result?.status===429)halt=true;
+   return result;
+  };
+  while(offset<ordered.length&&!halt&&deadline-now()>=30000){
+   const wave=[];let reservedWrites=0;
+   while(offset<ordered.length&&wave.length<parallelism&&report.requests+2*(wave.length+1)<=maxRequests){
+    const player=ordered[offset],list=players.get(player);
+    // One account may be linked to several independent tenant profiles.
+    const counts=new Map();
+    for(const s of list){
+     if(!counts.has(s.source_clash_tag))counts.set(s.source_clash_tag,new Set());
+     counts.get(s.source_clash_tag).add(s.clan_id);
+    }
+    const writes=Math.max(...[...counts.values()].map(x=>x.size));
+    // Do not silently drop a tenant and claim a successful full poll.
+    if(writes>12||writes>maxWrites){if(wave.length)break;report.oversizedPlayers++;report.nextCursor=player;offset++;continue}
+    if(report.writes+reservedWrites+writes>maxWrites)break;
+    wave.push({player,list,writes});reservedWrites+=writes;offset++;
+   }
+   if(!wave.length)break;
+   const results=await Promise.all(wave.map(({list,writes})=>collectBattleEvidence({
+    enabled,linkedGroups,scopes:list,cursor:null,read:guardedRead,record,deadline,now,maxRequests:2,maxWrites:writes
+   })));
+   for(let i=0;i<results.length;i++){
+    const result=results[i];
+    for(const field of fields)report[field]+=result[field];
+    if(result.attemptedPlayers>0)report.nextCursor=wave[i].player;
+    if(result.rateLimited)halt=true;
+   }
+  }
+  report.rateLimited=halt;return report;
+ }

@@ -24,3 +24,12 @@ test("scheduled bridge requires opt-in, authentic lease and empty poll, and retu
  const result=await run(ctx);assert.equal(result.cursorSaved,true);assert.equal(result.emptyScopes,1);assert.equal(reads.length,2);assert.equal(calls.length,4);assert.ok(!JSON.stringify(result).includes(tag)&&!JSON.stringify(result).includes(token));
  const edge=read(prefix+"index.ts");assert.ok(edge.indexOf("let grindBattle")>edge.indexOf("let grindRaid"));assert.match(edge,/CWL_GRIND_BATTLE_CAPTURE_ENABLED"\)==="true"/);
 });
+
+test("dedicated lane is separate from CWL and requires both environment switches after verified cron",()=>{
+ const edge=read(prefix+"index.ts");
+ const fn=edge.slice(edge.indexOf("async function runGrindBattleFastLane"),edge.indexOf("export default"));
+ assert.match(fn,/CWL_GRIND_BATTLE_CAPTURE_ENABLED/);assert.match(fn,/CWL_GRIND_BATTLE_FAST_LANE_ENABLED/);
+ assert.match(fn,/fastLane:true/);assert.doesNotMatch(fn,/retrieveGames|archiveForAppClan|runPendingStrategic/);
+ assert.ok(edge.indexOf("if(body?.grindBattlePending===true)")>edge.indexOf("if(!await verifyIndependentCron"));
+ assert.match(edge,/CWL_GRIND_BATTLE_FAST_LANE_ENABLED"\)!=="true"/);
+});

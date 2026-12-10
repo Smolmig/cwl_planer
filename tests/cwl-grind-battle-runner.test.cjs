@@ -99,3 +99,24 @@ test("valid empty responses update freshness, malformed responses do not, and pa
  const y=await run({...context,...m,scopes,read:async path=>({status:200,body:path.endsWith("/battlelog")?{}:{tag:p,clan:{tag}}})});
  assert.equal(y.writes,0);assert.equal(y.readFailures,1);
 });
+
+test("fast lane covers 50-player roster in three ideal rounds, retains fairness and caps concurrent I/O",async()=>{
+ const {collectBattleEvidenceFast:run}=await load();
+ const alphabet="0289PYLQGRJCUV",players=Array.from({length:50},(_,i)=>"#P"+alphabet[Math.floor(i/alphabet.length)]+alphabet[i%alphabet.length]+"Q");
+ const scopes=players.map(t=>scope(a,tag,t));let cursor=null,active=0,peak=0;const seen=new Set(),sizes=[];
+ for(let round=0;round<3;round++){
+  const result=await run({...context,scopes,cursor,maxRequests:48,maxWrites:48,parallelism:4,
+   read:async path=>{active++;peak=Math.max(peak,active);await Promise.resolve();active--;return {status:200,body:path.endsWith("/battlelog")?{items:[item(2)]}:{tag:playerFrom(path),clan:{tag}}}},
+   record:async rows=>{active++;peak=Math.max(peak,active);await Promise.resolve();active--;seen.add(rows.p_player);return {inserted:rows.p_rows.length,duplicates:0}}});
+  assert.ok(result.requests<=48&&result.writes<=48);sizes.push(result.attemptedPlayers);cursor=result.nextCursor;
+ }
+ assert.deepEqual(sizes,[24,24,24]);assert.equal(seen.size,50);assert.equal(peak,4);
+});
+test("fast lane halts after a rate-limited wave, respects full tenant reservations and budget",async()=>{
+ const {collectBattleEvidenceFast:run}=await load(),m=mocks(),scopes=[scope(a,tag,p),scope(b,tag,p),scope(a,tag,q),scope(a,tag,r)];
+ let x=await run({...context,...m,scopes,maxWrites:2,parallelism:4});assert.equal(x.writes,2);assert.equal(x.attemptedPlayers,1);
+ let calls=0;
+ x=await run({...context,...m,scopes,maxRequests:48,parallelism:2,read:async()=>{calls++;return {status:429}}});
+ assert.equal(x.rateLimited,true);assert.ok(calls<=2);assert.ok(x.attemptedPlayers<=2);
+ x=await run({...context,...m,scopes,deadline:now()+29000});assert.equal(x.requests,0);
+});

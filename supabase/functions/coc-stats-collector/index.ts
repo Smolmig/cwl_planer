@@ -306,6 +306,18 @@ async function runPendingStrategic(settings){
   return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicPerformance:result.performance,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
  }catch{try{await finish("failed")}catch{/* Unconfirmed receipt will expire; never claim success. */}return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }
+// Isolated Grind fast lane: authenticated internal Cron only, no CWL work.
+async function runGrindBattleFastLane(settings){
+ if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")!=="true"||Deno.env.get("CWL_GRIND_BATTLE_FAST_LANE_ENABLED")!=="true")return response({ok:true,grindBattle:{enabled:false}});
+ const deadline=Date.now()+PER_RUN_BUDGET_MS;
+ try{
+  const groups=await loadLinkedClans(settings);
+  const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
+  const grindBattle=await collectScheduledGrindBattles({enabled:"true",rest,settings,linkedGroups:groups,deadline,fastLane:true,
+   read:path=>activityProbeRead(path,settings.gameKey)});
+  return response({ok:true,grindBattle});
+ }catch{return response({ok:false,error:"grind_battle_unavailable"},503)}
+}
 export default {
   fetch:async request=>{
     if(request.method!=="POST")return response({ok:false,error:"method_not_allowed"},405);
@@ -326,6 +338,7 @@ export default {
       console.info("collector_verified_trigger=internal_cron");
       let body;try{body=await request.json()}catch{return response({ok:false,error:"invalid_body"},400)}
       if(body?.strategicPending===true)return runPendingStrategic(settings);
+      if(body?.grindBattlePending===true)return runGrindBattleFastLane(settings);
     }else{
       // GitHub's short-lived JWT is verified against its real issuer's JWKS
       // and exact immutable workflow/repository identity (unchanged).
@@ -444,7 +457,7 @@ export default {
     // Experimental Battlelog capture is opt-in in BOTH environment and DB.
     // Always after ordinary collection and Raid. A failure is isolated.
     let grindBattle:Record<string,unknown>={enabled:false};
-    if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")==="true"){
+    if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")==="true"&&Deno.env.get("CWL_GRIND_BATTLE_FAST_LANE_ENABLED")!=="true"){
       try{
         const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
         grindBattle=await collectScheduledGrindBattles({
