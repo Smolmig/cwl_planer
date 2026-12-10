@@ -75,7 +75,7 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
  if(Array.isArray(current.pool)&&current.pool.length===0)return {kind:"empty",title:"Keine gültigen Lose",detail:"Niemand ist nach dem aktuellen Stand qualifiziert. Es kann kein Gewinner gezogen werden.",allowed:false};
  return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
 }
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -101,7 +101,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -120,7 +120,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     try{const state=await publicationApi({action:"status",id:current.id,context:c});if(token===serial&&key(context())===scope)publication=validPublication(state)}catch{}
    }
   }
-  catch(e){if(token===serial&&key(context())===scope)message=/ambiguous_activity_time/.test(String(e?.message))?"Die Uhrzeit ist wegen der Zeitumstellung nicht eindeutig. Bitte eine andere Uhrzeit wählen.":/invalid_activity_time/.test(String(e?.message))?"Bitte einen gültigen Beginn in der Zukunft und ein späteres Ende wählen.":/activity_started_rules_locked/.test(String(e?.message))?"Das Event hat bereits begonnen. Zeitraum und Ziele sind fixiert. Bitte neu laden.":/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/winner_replacement_pool_not_empty/.test(String(e?.message))?"Es gibt noch gültige Lose für eine Nachziehung.":/winner_replacement_pool_empty/.test(String(e?.message))?"Keine weiteren gültigen Lose vorhanden.":/activity_already_drawn/.test(String(e?.message))?"Offiziell gezogene Verlosungen bleiben erhalten.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
+  catch(e){if(token===serial&&key(context())===scope)message=/ambiguous_activity_time/.test(String(e?.message))?"Die Uhrzeit ist wegen der Zeitumstellung nicht eindeutig. Bitte eine andere Uhrzeit wählen.":/invalid_activity_time/.test(String(e?.message))?"Bitte einen gültigen Beginn in der Zukunft und ein späteres Ende wählen.":/activity_started_rules_locked/.test(String(e?.message))?"Das Event hat bereits begonnen. Zeitraum und Ziele sind fixiert. Bitte neu laden.":/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/activity_empty_not_ready/.test(String(e?.message))?"Abschluss nicht möglich: Bitte offene Nachweise und den Lostopf prüfen.":/winner_replacement_pool_not_empty/.test(String(e?.message))?"Es gibt noch gültige Lose für eine Nachziehung.":/winner_replacement_pool_empty/.test(String(e?.message))?"Keine weiteren gültigen Lose vorhanden.":/activity_already_drawn/.test(String(e?.message))?"Offiziell gezogene Verlosungen bleiben erhalten.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
   finally{if(token===serial&&key(context())===scope){busy=false;render()}}
  }
  function validPublication(state){
@@ -169,7 +169,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   return request({action:current?"save":"create",...clone(draft),...timing,revision:current?.revision},r=>{adopt(r);list=[{id:r.id,title:r.title,start:r.start,end:r.end},...list.filter(x=>x.id!==r.id)]})
  }
  async function removeCampaign(){
-  if(!deleteAvailable||!current||current.official||dirty||busy||testMode)return;
+  if(!deleteAvailable||!current||current.official||current.closedAt||dirty||busy||testMode)return;
   const before=serial,old=current,c=context();let confirmed=false;
   try{confirmed=await confirmDelete(old)}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
@@ -192,6 +192,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   try{confirmed=await (close?confirmUnawarded(old,receipt,reason):confirmReplacement(old,receipt,reason))}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
   return request({action:close?"close_unawarded":"replace_winner",id:old.id,revision:old.revision,title:reason},result=>{adopt(result);animateNextDraw=!close});
+ }
+ async function closeEmpty(){
+  if(!current||current.official||current.closedAt||dirty||busy||testMode||!current.witness||!current.rows?.length)return;
+  const before=serial,old=current,c=context();let confirmed=false;
+  try{confirmed=await confirmEmpty(old)}catch{return}
+  if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
+  return request({action:"close_empty",id:old.id,revision:old.revision,witness:old.witness},adopt);
  }
  async function draw(){
   if(testMode||!current?.ready||dirty||busy||current.official)return;
@@ -320,7 +327,8 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),timed=Object.hasOwn(draft,'startTime'),started=!!current&&(current.startAt?current.started===true||clock().getTime()>=Date.parse(current.startAt):date>=draft.start),ended=!!current&&(current.endAt?current.ended===true||clock().getTime()>=Date.parse(current.endAt):date>draft.end),locked=!!current?.official;
-  if(locked)renderPublication();
+  if(locked||current?.closedAt)renderPublication();
+  if(current?.closedAt){const panel=n("section","","grind-draw-status");panel.append(n("h3","Ohne Gewinner abgeschlossen"),n("p","Keine gültigen Lose vorhanden. Es wurde kein Gewinner gezogen.","statusline"),n("p","Abgeschlossen: "+localLabel(current.closedAt),"statusline"));root.append(panel);return;}
   if(locked){
    const initial=current.official,history=Array.isArray(current.replacementDraws)?current.replacementDraws:[],o=history.at(-1)||initial;
    const animate=animateNextDraw;animateNextDraw=false;
@@ -517,6 +525,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(current.drawReadyAfter)drawPanel.append(n("p","Frühestmögliche Ziehung: "+localLabel(current.drawReadyAfter),"statusline"));
   drawPanel.append(n("p",(current.qualified||0)+" qualifiziert · "+ticketTotal(wheelRows(current.pool||[]))+" gültige Lose","statusline"));
   const drawButton=button("Gewinner offiziell ziehen",draw,busy||!drawStatus.allowed);drawButton.classList.add("primary");drawPanel.append(drawButton);
+  if(drawStatus.kind==="empty"&&current.rows?.length&&current.witness)drawPanel.append(button("Ohne Gewinner abschließen",closeEmpty,busy||dirty));
   root.append(drawPanel,n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
   const trackingInfo=n("details","","grind-owner-tracking-info");trackingInfo.append(n("summary","Wie werden Aktivitäten gewertet?"),n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Nur eindeutig im Zeitraum belegte Spenden werden angerechnet; frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord-Mitgliedschaft erst beim Gewinn prüfen; keine Abstimmung für neue Events.","statusline"));root.append(trackingInfo);
