@@ -1,3 +1,9 @@
+> Latest: #425 v1.57.0 all eight versioned workflows green; production deletion migration 20261210165642 installed and verified, existing event/link unchanged. Do NOT reapply. Website release pending merge/Pages. Next Discord winner workflow. See last section of GRIND_PILOT_RELEASE.md.
+
+> Latest: #425 v1.57.0 deletion candidate. Isolated deletion SQL + backup/replay tests green, versioned CI pending. No new production migration yet. v1.56.0 deployed. See last section of GRIND_PILOT_RELEASE.md.
+
+> Latest: #423 v1.56.0 merged e2971f6e, Pages pending at checkpoint; #424 follow-up branch feature/grind-delete-undrawn implements deletion candidate, not installed. Ranked/home goals active; no need to wait for Legend-1. Read latest GRIND_PILOT_RELEASE.md. Never reapply previous migrations.
+
 > Latest: #423 v1.56.0 candidate, functional commit 9d83fc2c passed all five CI workflows. Public official replay, planner-origin-only return and hidden dirty picker complete; versioned CI and Pages release next. No DB migration required. See GRIND_PILOT_RELEASE.md last section.
 
 > Latest: v1.55.1 deployed (a7461021, Pages 48584916522), independent source migration 20261210154759 already installed; Multiplayer goals enabled, other new modes disabled. Current work public replay branch. See latest section GRIND_PILOT_RELEASE.md.
