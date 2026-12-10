@@ -23,11 +23,13 @@ BEGIN
 END $test$;
 SET LOCAL ROLE authenticated;
 DO $test$
-DECLARE c uuid:='f4300000-0000-4000-8000-000000000002'; a uuid:='f4300000-0000-4000-8000-000000000003'; r jsonb; receipt jsonb; hist jsonb; rev bigint; oldtag text; firsttag text;
+DECLARE c uuid:='f4300000-0000-4000-8000-000000000002'; a uuid:='f4300000-0000-4000-8000-000000000003'; r jsonb; receipt jsonb; hist jsonb; rev bigint; oldtag text; firsttag text; pub uuid; original_public jsonb; projection jsonb;
 BEGIN
  r:=public.cwl_activity_manage(c,'read',a);
  r:=public.cwl_activity_manage(c,'draw',a,1,p_witness=>r->>'witness');
  receipt:=r->'official';rev:=(r->>'revision')::bigint;oldtag:=receipt#>>'{winner,tag}';
+ pub:=(public.cwl_grind_publication_manage(c,a,'publish')->>'publicId')::uuid;
+ original_public:=public.cwl_grind_public_read(pub);
  IF jsonb_array_length(receipt->'pool')<>3 THEN RAISE EXCEPTION 'fixture pool wrong';END IF;
  BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,rev,p_title=>'unclaimed');RAISE EXCEPTION 'replacement without review';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_not_pending' THEN RAISE;END IF;END;
  r:=public.cwl_activity_manage(c,'review_winner',a,rev,p_discord=>false);rev:=(r->>'revision')::bigint;
@@ -46,6 +48,8 @@ BEGIN
  BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,(r->>'revision')::bigint,p_title=>'declined');RAISE EXCEPTION 'confirmed prize replaced';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_not_pending' THEN RAISE;END IF;END;
  r:=public.cwl_activity_manage(c,'read',a);
  IF r->'official' IS DISTINCT FROM receipt OR r->'replacementDraws' IS DISTINCT FROM hist OR r#>>'{winnerReview,status}' IS DISTINCT FROM 'confirmed' THEN RAISE EXCEPTION 'read did not preserve history';END IF;
+ projection:=public.cwl_grind_public_read(pub);
+ IF projection->'official' IS DISTINCT FROM original_public->'official' OR projection->>'prizeStatus' IS DISTINCT FROM 'confirmed' OR jsonb_array_length(projection->'replacementDraws')<>2 OR jsonb_array_length(projection#>'{replacementDraws,1,pool}')<>1 OR projection#>'{replacementDraws,0}' ? 'reason' OR projection#>'{replacementDraws,0}' ? 'drawnBy' THEN RAISE EXCEPTION 'public replacement projection invalid';END IF;
 END $test$;
 RESET ROLE;
 ROLLBACK;
