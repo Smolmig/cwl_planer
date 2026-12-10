@@ -1,6 +1,10 @@
 -- EXPERIMENTAL, depends on grind-winner-review.sql. Do not deploy before
 -- owner UI, public projection/replay, and backup compatibility are complete.
 -- Original receipt is immutable; only append subsequent independent receipts.
+ALTER TABLE public.cwl_activity_campaigns DROP CONSTRAINT cwl_activity_winner_review_valid;
+ALTER TABLE public.cwl_activity_campaigns ADD CONSTRAINT cwl_activity_winner_review_valid CHECK (
+ winner_review IS NULL OR (official IS NOT NULL AND jsonb_typeof(winner_review)='object'
+ AND coalesce(winner_review->>'status','') IN ('pending','confirmed','not_confirmed','unawarded')));
 ALTER TABLE public.cwl_activity_campaigns ADD COLUMN replacement_draws jsonb NOT NULL DEFAULT '[]'::jsonb;
 ALTER TABLE public.cwl_activity_campaigns ADD CONSTRAINT cwl_activity_replacements_valid CHECK (
  jsonb_typeof(replacement_draws)='array' AND (replacement_draws='[]'::jsonb OR official IS NOT NULL));
@@ -56,16 +60,26 @@ CREATE OR REPLACE FUNCTION private.cwl_activity_manage(
 ) RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $function$
 DECLARE actor uuid:=auth.uid(); own text; c public.cwl_activity_campaigns%rowtype; result jsonb; replacement jsonb; prior jsonb;
 BEGIN
- IF p_action IN ('draw','review_winner','replace_winner') THEN
+ IF p_action IN ('draw','review_winner','replace_winner','close_unawarded') THEN
   SELECT clash_tag INTO own FROM public.cwl_clans WHERE id=p_clan AND owner_user_id=actor FOR SHARE;
   IF actor IS NULL OR NOT FOUND OR coalesce(own,'') !~ '^#[0289PYLQGRJCUV]{3,15}$' THEN RAISE EXCEPTION 'activity_owner_only' USING ERRCODE='42501';END IF;
   SELECT * INTO c FROM public.cwl_activity_campaigns WHERE id=p_id AND clan_id=p_clan AND clan_tag=own FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'activity_not_found' USING ERRCODE='42501';END IF;
-  IF p_action='replace_winner' THEN
+  IF p_action IN ('replace_winner','close_unawarded') THEN
    IF p_revision IS DISTINCT FROM c.revision THEN RAISE EXCEPTION 'activity_revision_conflict' USING ERRCODE='40001';END IF;
    IF c.official IS NULL OR coalesce(c.winner_review->>'status','')<>'not_confirmed' THEN RAISE EXCEPTION 'winner_replacement_not_pending';END IF;
    IF p_title IS NULL OR p_title NOT IN ('unclaimed','declined','ineligible') THEN RAISE EXCEPTION 'winner_replacement_reason_required';END IF;
    prior:=coalesce(c.replacement_draws->-1,c.official);
+   IF p_action='close_unawarded' THEN
+    IF EXISTS(SELECT 1 FROM jsonb_array_elements(prior->'pool') e
+      WHERE e->>'tag'<>prior#>>'{winner,tag}'
+      AND NOT (coalesce(prior#>>'{winner,groupKey}','')<>'' AND coalesce(e->>'groupKey','')=prior#>>'{winner,groupKey}'))
+    THEN RAISE EXCEPTION 'winner_replacement_pool_not_empty';END IF;
+    UPDATE public.cwl_activity_campaigns SET winner_review=jsonb_build_object('status','unawarded','reviewedAt',now(),'reviewedBy',actor,'reason',p_title),
+     revision=revision+1,updated_at=now() WHERE id=c.id RETURNING * INTO c;
+    result:=private.cwl_activity_manage_internal(actor,p_clan,'read',c.id);
+    RETURN result||jsonb_build_object('winnerReview',c.winner_review,'replacementDraws',c.replacement_draws);
+   END IF;
    replacement:=private.cwl_grind_next_draw(prior,actor,p_title);
    UPDATE public.cwl_activity_campaigns SET replacement_draws=replacement_draws||jsonb_build_array(replacement),
     winner_review=jsonb_build_object('status','pending'),revision=revision+1,updated_at=now() WHERE id=c.id RETURNING * INTO c;
@@ -116,7 +130,7 @@ GRANT EXECUTE ON FUNCTION private.cwl_activity_manage(uuid,text,uuid,bigint,text
 CREATE OR REPLACE FUNCTION public.cwl_grind_public_read(p_public uuid)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $public$
  SELECT p.payload||CASE WHEN a.winner_review IS NOT NULL AND p.payload->'official' IS NOT NULL AND p.payload->'official'<>'null'::jsonb
- THEN jsonb_build_object('prizeStatus',CASE WHEN a.winner_review->>'status'='confirmed' THEN 'confirmed' ELSE 'pending' END)
+ THEN jsonb_build_object('prizeStatus',CASE WHEN a.winner_review->>'status'='confirmed' THEN 'confirmed' WHEN a.winner_review->>'status'='unawarded' THEN 'unawarded' ELSE 'pending' END)
  ||CASE WHEN jsonb_array_length(a.replacement_draws)>0 THEN jsonb_build_object('replacementDraws',(
    SELECT jsonb_agg(jsonb_build_object('winnerId',private.cwl_grind_public_player_ref(p_public,d#>>'{winner,tag}'),
     'ticket',d->'ticket','drawnAt',d->'drawnAt','pool',(
