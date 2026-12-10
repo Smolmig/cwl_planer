@@ -1,3 +1,5 @@
+> Latest 10.12.2026 20:34 CET: #427 merged main dcca90ae, production SQL installed and collector v27 deployed; fast flag still false pending normal writer verification. Combined candidate #439 includes #426/#434/#438 and per-goal policies; CI pending. Do not reapply installed migration. See last section of GRIND_PILOT_RELEASE.md.
+
 > Latest: #426 v1.58.0 prepared, functional acc987f0 all nine CI green; final versioned CI pending. #427 fast roster 014ab185 all seven workflows green, separate rollout. #428 three-day post-handover cleanup accepted, #429 loyalty redesign deferred. No new production migration or deletion yet. See latest GRIND_PILOT_RELEASE.md.
 
 > Latest: winner review candidate fixed after static SQL review; use feature/grind-winner-review-fixed only. Earlier branches incomplete or malformed. PR/CI blocked by connector errors; no production installation. v1.57.0 live.

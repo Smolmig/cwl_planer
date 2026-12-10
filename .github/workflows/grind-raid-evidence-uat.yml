@@ -28,6 +28,9 @@ on:
       - 'tests/sql/cwl-grind-public-progress.sql'
       - 'tests/sql/cwl-grind-new-source-campaign.sql'
       - 'supabase/experimental/grind-battle-*.sql'
+      - 'tests/sql/cwl-grind-fast-roster.sql'
+      - 'supabase/functions/coc-stats-collector/collector-grind-fast-roster.mjs'
+      - 'tests/cwl-grind-fast-roster.test.cjs'
       - 'supabase/experimental/grind-games-counter.sql'
       - 'tests/sql/cwl-grind-raid-eventwide.sql'
       - 'tests/sql/cwl-grind-raid-goal-policy.sql'
@@ -155,6 +158,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-exact-time-campaign.sql -f tests/sql/cwl-grind-exact-time-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-independent-readiness.sql -f tests/sql/cwl-grind-independent-source-readiness.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-delete-undrawn.sql -f tests/sql/cwl-grind-delete-undrawn.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-fast-roster.sql -f tests/sql/cwl-grind-fast-roster.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-winner-review.sql -f tests/sql/cwl-grind-winner-review.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-replacement-draw.sql -f tests/sql/cwl-grind-replacement-draw.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-winner-review.sql
@@ -340,4 +344,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/cwl-grind-raid-capture.test.cjs tests/cwl-grind-activity-sources.test.cjs tests/collector-activity-probe.test.cjs tests/cwl-grind-raid-runner.test.cjs
+      - run: node --test tests/cwl-grind-raid-capture.test.cjs tests/cwl-grind-activity-sources.test.cjs tests/collector-activity-probe.test.cjs tests/cwl-grind-raid-runner.test.cjs tests/cwl-grind-fast-roster.test.cjs
