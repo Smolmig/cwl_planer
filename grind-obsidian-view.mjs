@@ -39,13 +39,13 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
   dialogState={kind:'replay'};
   dialog.replaceChildren(add(n('div','','dialog-title'),n('h2','Offizielle Ziehung · Wiedergabe'),closeButton()),
    n('p','Die Ziehung ist bereits abgeschlossen. Die Animation zeigt nur das gespeicherte Ergebnis.','muted'),
-   renderDrawReveal({winnerName:winner.name,winnerTag:winner.id,rows,ticket:o.ticket,animate:true,weighted:rows.some(p=>p.tickets!==1),publicReplay:true,forfeited:previous,pendingReview:!previous&&model.prizeStatus==='pending',subtitle:(previous?'Frühere Ziehung · Gewinn verfallen · ':'Gespeichert am ')+date(o.drawnAt)}));
+   renderDrawReveal({winnerName:winner.name,winnerTag:winner.id,rows,ticket:o.ticket,animate:true,weighted:rows.some(p=>p.tickets!==1),publicReplay:true,forfeited:previous||model.prizeStatus==='unawarded',pendingReview:!previous&&model.prizeStatus==='pending',subtitle:(previous?'Frühere Ziehung · Gewinn verfallen · ':'Gespeichert am ')+date(o.drawnAt)}));
   showDialog('Offizielle Ziehung · Wiedergabe');
  }
  function official(){
   if(!model.official)return null;
   const rounds=[model.official,...model.replacementDraws],o=rounds.at(-1),p=model.players.find(x=>x.id===o.winnerId),total=o.pool.reduce((sum,e)=>sum+e.tickets,0);
-  const section=add(n('section','','surface official-result'),n('span','OFFIZIELLES ERGEBNIS','eyebrow gold'),n('h2',p?.name||'Gezogener Spieler'),n('p','Gewinnlos '+(o.ticket+1)+' von '+total),n('small','Gespeichert am '+date(o.drawnAt)),...(model.prizeStatus?[n('p',model.prizeStatus==='confirmed'?'Gewinnfreigabe bestätigt':'Gewinnübergabe noch offen','muted')]:[]),button('Ziehung ansehen',()=>replay(o),'primary','trophy'));
+  const section=add(n('section','','surface official-result'),n('span','OFFIZIELLES ERGEBNIS','eyebrow gold'),n('h2',model.prizeStatus==='unawarded'?'Ohne Gewinnvergabe abgeschlossen':p?.name||'Gezogener Spieler'),n('p',(model.prizeStatus==='unawarded'?'Letzte Ziehung: '+p.name+' · ':'')+'Gewinnlos '+(o.ticket+1)+' von '+total),n('small','Gespeichert am '+date(o.drawnAt)),...(model.prizeStatus?[n('p',model.prizeStatus==='confirmed'?'Gewinnfreigabe bestätigt':model.prizeStatus==='unawarded'?'Keine weiteren gültigen Lose vorhanden.':'Gewinnübergabe noch offen','muted')]:[]),button('Ziehung ansehen',()=>replay(o),'primary','trophy'));
   if(rounds.length>1){
    const h=n('details');h.append(n('summary','Bisherige Ziehungen'));
    for(const [i,d] of rounds.slice(0,-1).entries()){const player=model.players.find(x=>x.id===d.winnerId);h.append(n('p',(i?'Nachziehung '+i:'Erste Ziehung')+' · '+player.name+' · Gewinn verfallen','muted'),button('Wiedergabe '+(i+1),()=>replay(d),'quiet','trophy'))}
