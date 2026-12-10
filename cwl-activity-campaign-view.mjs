@@ -44,10 +44,10 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
- let includeRaid=false,chosenPreset="active";
+ let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
  const reset=()=>{if(loadCapabilities)raidAvailable=false;includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
- function adopt(result){chosenPreset="active";includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{})};dirty=false;wars=""}
- function fresh(sandbox=false){chosenPreset="active";includeRaid=raidAvailable;testMode=sandbox;const start=today();current=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
+ function adopt(result){chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{})};dirty=false;wars=""}
+ function fresh(sandbox=false){chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const start=today();current=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
  function applyPreset(id){
   try{
    const opts={...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:includeRaid&&(raidAvailable||testMode)};
@@ -91,8 +91,8 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const p=policyOf(draft.rules);if(!p)return;
   const ids=categoryIds(draft.rules),required=p.requiredCategories.filter(k=>ids.includes(k));
   if(!ids.length){draft.rules=draft.rules.filter(r=>r.metric!=="qualificationPolicy");return}
-  const min=Math.max(required.length?0:1,Math.min(p.minimumOptionalCategories,ids.length-required.length));
-  const next={...p,requiredCategories:required,minimumOptionalCategories:min};
+  const min=qualificationMode==="all"?ids.length:Math.max(required.length?0:1,Math.min(p.minimumOptionalCategories,ids.length-required.length));
+  const next={...p,requiredCategories:qualificationMode==="all"?[]:required,minimumOptionalCategories:min};
   if(p.bonus)next.bonus={...p.bonus,performance:p.bonus.performance.filter(x=>{
    const base=draft.rules.find(r=>r.metric===x.metric);return base&&typeof base.minimum==="number"&&x.minimum>base.minimum;
   })};
@@ -107,50 +107,85 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   dirty=true;render();
  }
  function renderPolicy(started){
-  const disabled=busy||started,policy=policyOf(draft.rules),ids=categoryIds(draft.rules);
+  const disabled=busy||started,stored=policyOf(draft.rules),ids=categoryIds(draft.rules);
+  const policy=stored??{requiredCategories:[],minimumOptionalCategories:ids.length};
   root.append(n("h3","Qualifikation"));
-  const mode=select([["all","Alle Ziele erfüllen"],["flex","Pflicht- und Wahlkategorien"]],policy?"flex":"all");
-  mode.disabled=disabled||(!ids.length&&!policy);
-  mode.onchange=()=>setPolicy(mode.value==="flex"?{requiredCategories:[],minimumOptionalCategories:ids.length}:null);
+  const mode=select([["all","Alle Kategorien erfüllen"],["flex","X von Y Kategorien erfüllen"]],qualificationMode);
+  mode.disabled=disabled||!ids.length;
+  mode.onchange=()=>{
+   qualificationMode=mode.value;
+   if(qualificationMode==="all")setPolicy(policy.bonus?{requiredCategories:[],minimumOptionalCategories:ids.length,bonus:policy.bonus}:null);
+   else setPolicy({...policy,minimumOptionalCategories:Math.max(1,ids.length-1)});
+  };
   root.append(field("Teilnahmeregel",mode));
-  if(!policy)return;
+  if(!ids.length)return;
   const patch=p=>setPolicy({...policy,...p});
-  root.append(n("p","Alle gewählten Ziele innerhalb einer Kategorie gehören zusammen. Discord und Abstimmungen bleiben Pflicht, wenn ausgewählt.","statusline"));
-  for(const id of [...new Set([...ids,...policy.requiredCategories])]){
-   const active=ids.includes(id);
-   const ctl=select([["optional","Wahlkategorie"],["required","Pflichtkategorie"]],policy.requiredCategories.includes(id)?"required":"optional");
-   ctl.disabled=disabled;ctl.onchange=()=>patch({requiredCategories:ctl.value==="required"?[...new Set([...policy.requiredCategories,id])]:policy.requiredCategories.filter(x=>x!==id)});
-   root.append(field((categoryLabels[id]||id)+(active?"":" (kein Ziel ausgewählt)"),ctl));
-  }
-  const optionalCount=ids.filter(id=>!policy.requiredCategories.includes(id)).length;
-  const min=input("number",policy.minimumOptionalCategories);min.min=policy.requiredCategories.length?"0":"1";min.max=String(optionalCount);min.step="1";min.disabled=disabled;
-  min.onchange=()=>patch({minimumOptionalCategories:min.value===""?-1:Number(min.value)});
-  root.append(field("Benötigte Wahlkategorien",min),n("p",policy.requiredCategories.length+" Pflichtkategorien + "+policy.minimumOptionalCategories+" von "+optionalCount+" Wahlkategorien.","statusline"));
+  const required=policy.requiredCategories,optionalCount=ids.filter(id=>!required.includes(id)).length;
+  if(qualificationMode==="flex"){
+   const min=input("number",policy.minimumOptionalCategories);min.min=required.length?"0":"1";min.max=String(optionalCount);min.step="1";min.disabled=disabled;
+   min.onchange=()=>patch({minimumOptionalCategories:min.value===""?-1:Number(min.value)});
+   root.append(field("Benötigte Wahlkategorien",min),n("p",required.length?required.length+" Pflichtkategorien + "+policy.minimumOptionalCategories+" von "+optionalCount+" Wahlkategorien.":policy.minimumOptionalCategories+" von "+ids.length+" Kategorien erfüllen.","statusline"));
+   const advanced=n("details");advanced.open=advancedQualification;advanced.ontoggle=()=>{advancedQualification=advanced.open};
+   advanced.append(n("summary","Einzelne Pflichtkategorien (optional)"));
+   for(const id of [...new Set([...ids,...required])]){
+    const active=ids.includes(id);
+    const ctl=select([["optional","Wahlkategorie"],["required","Pflichtkategorie"]],required.includes(id)?"required":"optional");
+    ctl.disabled=disabled;ctl.onchange=()=>{
+     const next=ctl.value==="required"?[...new Set([...required,id])]:required.filter(x=>x!==id);
+     patch({requiredCategories:next,minimumOptionalCategories:Math.max(next.length?0:1,Math.min(policy.minimumOptionalCategories,ids.filter(k=>!next.includes(k)).length))});
+    };
+    advanced.append(field((categoryLabels[id]||id)+(active?"":" (kein Ziel ausgewählt)"),ctl));
+   }
+   root.append(advanced);
+  }else root.append(n("p","Alle "+ids.length+" gewählten Kategorien erfüllen.","statusline"));
+  root.append(n("small","Mehrere Ziele innerhalb einer Kategorie gehören zusammen. Discord und Abstimmungen bleiben Pflicht, wenn ausgewählt.","statusline"));
   const enable=input("checkbox",!!policy.bonus);enable.disabled=disabled;
-  enable.onchange=()=>patch({bonus:enable.checked?{baseTickets:4,cap:2,extraCategories:true,performance:[]}:null});
+  enable.onchange=()=>{
+   if(!enable.checked&&qualificationMode==="all"){setPolicy(null);return}
+   patch({bonus:enable.checked?{baseTickets:4,cap:2,extraCategories:true,performance:[]}:null});
+  };
   root.append(field("Bonuslose aktivieren",enable));
   if(policy.bonus){
    const b=policy.bonus,update=x=>patch({bonus:{...b,...x}}),base=input("number",b.baseTickets),cap=input("number",b.cap),extra=input("checkbox",b.extraCategories);
    base.min="1";base.max="20";base.step="1";cap.min="1";cap.max=String(b.baseTickets);cap.step="1";
    for(const e of [base,cap,extra])e.disabled=disabled;
    base.onchange=()=>update({baseTickets:Number(base.value)});cap.onchange=()=>update({cap:Number(cap.value)});extra.onchange=()=>update({extraCategories:extra.checked});
-   const row=n("div","","goldpass-controls");row.append(field("Grundlose",base),field("Maximale Bonuslose",cap));root.append(row,field("Bonus für zusätzliche Wahlkategorien",extra));
-   root.append(n("p","Optional ein höheres Leistungsziel je Kategorie festlegen. Pro Kategorie höchstens ein Bonuslos; nur qualifizierte Teilnehmer erhalten Lose.","statusline"));
+   root.append(n("p",b.baseTickets+" Grundlose + bis zu "+b.cap+" Bonuslose pro qualifiziertem Spieler.","statusline"));
+   const row=n("div","","goldpass-controls");row.append(field("Grundlose",base),field("Maximale Bonuslose",cap));root.append(row);
+   if(qualificationMode==="flex")root.append(field("Bonus für zusätzliche Wahlkategorien",extra));
+   else root.append(n("small","Bei allen Pflichtzielen sind Bonuslose durch höhere Leistungsziele möglich.","statusline"));
+   const detail=n("details");detail.open=advancedBonus;detail.ontoggle=()=>{advancedBonus=detail.open};
+   detail.append(n("summary","Höhere Leistungsziele (optional)"),n("p","Pro Kategorie höchstens ein Bonuslos; nur qualifizierte Teilnehmer erhalten Lose.","statusline"));
+   let ceilings={};
+   try{
+    const p=presetTargets(chosenPreset,draft.start,draft.end,{...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:true});
+    ceilings={cwStars:p.assumptions.maximumStars,cwAttacks:p.assumptions.maximumAttacks,cwTriples:p.assumptions.maximumAttacks,raidCompletedWeekends:p.calendar.raid.full};
+   }catch{}
    const bonusIds=[...new Set([...ids,...b.performance.map(r=>grindMetricCategory(r.metric)).filter(Boolean)])];
    for(const id of bonusIds){
-    const choices=goalsOnly(draft.rules).filter(r=>grindMetricCategory(r.metric)===id&&typeof r.minimum==="number"&&!legacyRaid(r.metric));
+    const choices=goalsOnly(draft.rules).filter(r=>grindMetricCategory(r.metric)===id&&typeof r.minimum==="number"&&!legacyRaid(r.metric)&&(!Object.hasOwn(ceilings,r.metric)||r.minimum<ceilings[r.metric]));
     const previous=b.performance.find(r=>grindMetricCategory(r.metric)===id);
     const opts=[["","Kein Leistungsbonus"],...choices.map(r=>[r.metric,names[r.metric]])];
-    if(previous&&!choices.some(r=>r.metric===previous.metric))opts.push([previous.metric,(names[previous.metric]||previous.metric)+" (Ziel fehlt)"]);
+    if(previous&&!choices.some(r=>r.metric===previous.metric))opts.push([previous.metric,(names[previous.metric]||previous.metric)+" (Ziel prüfen)"]);
+    if(!choices.length&&!previous)continue;
     const ctl=select(opts,previous?.metric||"");ctl.disabled=disabled;
     const setPerformance=r=>update({performance:[...b.performance.filter(x=>grindMetricCategory(x.metric)!==id),...(r?[r]:[])]});
-    ctl.onchange=()=>{const r=choices.find(x=>x.metric===ctl.value);setPerformance(r?{metric:r.metric,minimum:r.minimum+1}:null)};
-    root.append(field("Leistungsbonus "+(categoryLabels[id]||id),ctl));
-    if(previous){const threshold=input("number",previous.minimum);threshold.min=String((choices.find(x=>x.metric===previous.metric)?.minimum??0)+1);threshold.step="1";threshold.disabled=disabled;
-     threshold.onchange=()=>setPerformance({...previous,minimum:Number(threshold.value)});root.append(field("Bonusziel "+(names[previous.metric]||previous.metric),threshold))}
+    ctl.onchange=()=>{
+     const r=choices.find(x=>x.metric===ctl.value);
+     setPerformance(r?{metric:r.metric,minimum:Math.min(ceilings[r.metric]??Number.MAX_SAFE_INTEGER,r.minimum+Math.max(1,Math.ceil(r.minimum*0.25)))}:null);
+    };
+    detail.append(field("Leistungsbonus "+(categoryLabels[id]||id),ctl));
+    if(previous){
+     const threshold=input("number",previous.minimum);threshold.min=String((choices.find(x=>x.metric===previous.metric)?.minimum??0)+1);threshold.step="1";threshold.disabled=disabled;
+     if(Object.hasOwn(ceilings,previous.metric))threshold.max=String(ceilings[previous.metric]);
+     threshold.onchange=()=>setPerformance({...previous,minimum:Number(threshold.value)});
+     detail.append(field("Bonusziel "+(names[previous.metric]||previous.metric),threshold));
+     if(Object.hasOwn(ceilings,previous.metric)&&previous.minimum>ceilings[previous.metric])detail.append(n("p","Bonusziel überschreitet die geschätzten Möglichkeiten im Zeitraum.","goldpass-estimate-warning"));
+    }
    }
+   root.append(detail);
   }
-  try{validateDraftRules(draft.rules,current?.rules)}catch{root.append(n("p","Regeln noch nicht gültig. Prüfe die benötigten Kategorien, fehlende Ziele und Bonusgrenzen. Änderungen werden nicht automatisch angepasst.","goldpass-estimate-warning"))}
+  try{validateDraftRules(draft.rules,current?.rules)}catch{root.append(n("p","Regeln noch nicht gültig. Prüfe die benötigten Kategorien, fehlende Ziele und Bonusgrenzen.","goldpass-estimate-warning"))}
  }
  function decision(tag,patch){draft.decisions[tag]={...(draft.decisions[tag]||{}),...patch};for(const k of Object.keys(draft.decisions[tag]))if(draft.decisions[tag][k]===undefined)delete draft.decisions[tag][k];dirty=true;render()}
  function render(){

@@ -175,7 +175,8 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   set("Bonusziel Spenden","4000");assert.ok(btn("Testziehung starten"));
   set("Benötigte Wahlkategorien","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
   set("Benötigte Wahlkategorien","1");assert.ok(btn("Testziehung starten"));
-  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren"),undefined);assert.ok(btn("Testziehung starten"));
+  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);assert.ok(btn("Testziehung starten"));
+  control("Bonuslose aktivieren").click();assert.equal(control("Bonuslose aktivieren").checked,false);assert.ok(btn("Testziehung starten"));
   assert.deepEqual(calls,["list"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
@@ -224,5 +225,30 @@ test("template keeps chosen CW metric and suggests period-specific new goals, no
   assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Angriffe"]').value,"7");
   assert.equal(control("Hauptstadtgold"),undefined);assert.equal(control("Raid-Angriffe"),undefined);
   assert.ok(control("Vollständige Raid-Wochenenden"));
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("All-category mode can enable performance bonuses; flexible mode shows simple count and hides advanced settings by default",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const v=createActivityCampaignView({root,getContext:()=>c,api:async()=>[],today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  const set=(t,value)=>{const e=control(t);assert.ok(e,t);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
+  v.open();await tick();btn("Testen").click();
+  assert.equal(control("Teilnahmeregel").value,"all");
+  assert.equal(control("Benötigte Wahlkategorien"),undefined);
+  control("Bonuslose aktivieren").click();
+  assert.equal(control("Bonuslose aktivieren").checked,true);
+  assert.equal(control("Leistungsbonus Spenden").closest("details").open,false);
+  set("Leistungsbonus Spenden","donations");
+  assert.ok(Number(control("Bonusziel Spenden").value)>Number(root.querySelector('[aria-label="Mindestziel Spenden"]').value));
+  set("Teilnahmeregel","flex");
+  assert.equal(control("Benötigte Wahlkategorien").value,"1");
+  assert.equal(control("Spenden").type,"checkbox");
+  assert.ok([...root.querySelectorAll("details")].some(d=>d.querySelector("summary")?.textContent==="Einzelne Pflichtkategorien (optional)"&&!d.open));
+  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
