@@ -1,0 +1,50 @@
+name: Storage retention SQL safety
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/cwl-cron-log-retention.sql'
+      - 'tests/sql/cwl-cron-log-retention.sql'
+      - '.github/workflows/resource-retention-uat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Replay exact scheduled delete, not against production
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: local_fixture_only
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          from pathlib import Path
+          sql=Path("supabase/experimental/cwl-cron-log-retention.sql").read_text()
+          pieces=sql.split("$job$")
+          assert len(pieces)==3
+          delete=pieces[1].strip()
+          assert delete.startswith("DELETE FROM cron.job_run_details")
+          delete=delete.replace("cron.job_run_details","fixture_runs").replace("cron.job j","fixture_jobs j")
+          fixture=Path("tests/sql/cwl-cron-log-retention.sql").read_text()
+          assert fixture.count("-- RETENTION_DELETE")==2
+          Path("/tmp/retention-fixture.sql").write_text(fixture.replace("-- RETENTION_DELETE",delete))
+          PY
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/retention-fixture.sql
