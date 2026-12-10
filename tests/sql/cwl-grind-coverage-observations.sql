@@ -17,8 +17,17 @@ BEGIN
  IF (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c AND counter=10)<>2 OR
  (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c AND counter IS NULL)<>2 OR
  EXISTS(SELECT 1 FROM private.cwl_grind_donation_samples WHERE clan_id=other) THEN RAISE EXCEPTION 'sample capture mismatch';END IF;
- PERFORM private.cwl_record_grind_battle_campaign_evidence(c,'#2PYL','#G9QL','[]','clean');
- PERFORM private.cwl_record_grind_battle_campaign_evidence(c,'#2PYL','#G9QL','[]','partial');
+END $test$;
+-- The production scope uses statement_timestamp(); a roster committed in the
+-- same SQL statement is deliberately too new. Simulate the separate RPCs.
+DO $test$
+DECLARE c uuid:='f4410000-0000-4000-8000-000000000002'; r jsonb;
+BEGIN
+ IF NOT EXISTS(SELECT 1 FROM private.cwl_grind_battle_capture_scopes() WHERE clan_id=c AND player_tag='#G9QL') THEN RAISE EXCEPTION 'fixture battle scope missing';END IF;
+ r:=private.cwl_record_grind_battle_campaign_evidence(c,'#2PYL','#G9QL','[]','clean');
+ IF r ? 'skipped' THEN RAISE EXCEPTION 'clean poll skipped %',r;END IF;
+ r:=private.cwl_record_grind_battle_campaign_evidence(c,'#2PYL','#G9QL','[]','partial');
+ IF r ? 'skipped' THEN RAISE EXCEPTION 'partial poll skipped %',r;END IF;
  IF (SELECT count(*) FROM private.cwl_grind_battle_poll_observations WHERE clan_id=c AND normalized_count=0 AND accepted_count=0 AND oldest_normalized_at IS NULL)<>2 OR
  (SELECT count(*) FROM private.cwl_grind_battle_poll_observations WHERE clan_id=c AND quality='partial')<>1 THEN RAISE EXCEPTION 'empty/partial poll evidence mismatch';END IF;
 END $test$;
