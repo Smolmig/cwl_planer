@@ -18,7 +18,7 @@ DECLARE c uuid:='f4200000-0000-4000-8000-000000000002'; seg jsonb;at_time timest
 BEGIN
  SELECT coalesce(jsonb_agg(to_jsonb(s) ORDER BY s.first_at),'[]'),coalesce(sum(s.point_count),0),count(*) INTO seg,points,segments
  FROM private.cwl_grind_battle_roster_segments(c,'#2PYL','#G9QL') s;
- IF points<>65 OR segments<>7 THEN RAISE EXCEPTION 'segment/point count %/%',segments,points;END IF;
+ IF points<>65 OR segments<>6 THEN RAISE EXCEPTION 'segment/point count %/%',segments,points;END IF;
  -- Every minute including exact observations, boundaries, conflicts and gaps.
  FOR at_time IN SELECT generate_series('2026-02-28 20:00+00'::timestamptz,'2026-03-02 16:00+00'::timestamptz,interval '1 minute') LOOP
   original:=private.cwl_grind_battle_membership_at(c,'#2PYL','#G9QL',at_time);

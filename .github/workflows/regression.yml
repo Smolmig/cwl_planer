@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 concurrency:
   group: cwl-regression-${{ github.ref }}
   cancel-in-progress: true
@@ -26,9 +27,10 @@ jobs:
           CWL_UX_SCREENSHOTS: ux-screenshots
         run: node --test tests/*.test.cjs
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure() || github.event_name == 'workflow_dispatch'
         with:
           name: member-form-ux-screenshots
           path: ux-screenshots/*.png
           if-no-files-found: ignore
           retention-days: 7
+

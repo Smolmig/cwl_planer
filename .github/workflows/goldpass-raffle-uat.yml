@@ -77,7 +77,9 @@ jobs:
           CWL_TEST_BROWSER: ${{ matrix.browser }}
           CWL_UX_SCREENSHOTS: ux-screenshots
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure() || github.event_name == 'workflow_dispatch'
         with:
           name: raffle-${{ matrix.browser }}-screenshots
           path: ux-screenshots/*.png
+          retention-days: 7
+

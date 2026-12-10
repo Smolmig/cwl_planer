@@ -53,9 +53,10 @@ jobs:
           path: /tmp/strategic-demo.html
           retention-days: 14
       - uses: actions/upload-artifact@v4
-        if: always()
+        if: failure() || github.event_name == 'workflow_dispatch'
         with:
           name: strategic-screenshots-${{ matrix.engine }}
           path: ux-strategic/*.png
           if-no-files-found: ignore
           retention-days: 7
+
