@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.55.0] - 2026-12-10
+- Neue Grind-Veranstaltungen: minutengenaue Start- und Endzeit in Europe/Vienna, Zeitgrenzen auch in Auswertung und öffentlichen Daten. Bestehende Kalendertag-Events behalten ihre Regeln.
+- Verwaltung in Event, Ziele, Qualifikation und Teilnehmer & Ziehung gegliedert, Teilnehmer per Suche auswählen. Neue Events ohne Abstimmung oder laufende Discord-Markierungen.
+- Unklare Zählerintervalle werden konservativ nicht angerechnet. Technischer Datennachlauf mindestens 30 Minuten vor Ziehung; keine Verlängerung des Wertungszeitraums.
+- Ranked/Multiplayer/Clanspiele weiterhin abhängig von bestätigter Live-Erfassung und Serverfreigabe.
+
 ## [1.54.0] - 2026-12-10
 - Eigenständige Grind-Eventseite ohne Login im freigegebenen Obsidian Gold V4.1-Design, vollständige Spielerkarten, gemerkte Auswahl, responsive Navigation und Dialoge.
 - Owner-Freigabe, widerrufbarer Link, serverseitig vorberechnete Fortschrittsdaten und offizieller Gewinner. Automatische Aktualisierung mit getrennten Quellzeitpunkten.
