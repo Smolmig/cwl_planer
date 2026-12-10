@@ -100,7 +100,7 @@ export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,ra
 export function activityGoalPace(rule,period,nowDate){
  const {days}=activityPeriod(period.start,period.end);
  const elapsed=Math.max(0,Math.min(days,Math.floor((dateMs(nowDate)-dateMs(period.start))/DAY)+1));
- if(typeof rule.minimum!=="number"||rule.metric.endsWith("Pct"))return {elapsed,days,perWeek:null,expected:null};
+ if(typeof rule.minimum!=="number"||rule.metric.endsWith("Pct")||rule.metric==="clanGamesPoints"||rule.metric==="raidCompletedWeekends")return {elapsed,days,perWeek:null,expected:null};
  return {elapsed,days,perWeek:rule.minimum*7/days,expected:Math.floor(rule.minimum*elapsed/days)};
 }
 export function campaignPhase(campaign,today){

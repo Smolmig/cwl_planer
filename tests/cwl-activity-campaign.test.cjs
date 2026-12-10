@@ -119,3 +119,8 @@ test("December multiplier only affects overlapping home days, not unrelated week
  assert.equal(other.suggestions.homeAttacks,70);
  assert.equal(event.suggestions.rankedAttacks,other.suggestions.rankedAttacks);
 });
+
+test("Clan Games and completed raid weekends have no linear pre-event pace",async()=>{
+ const {activityGoalPace}=await load();
+ for(const metric of ["clanGamesPoints","raidCompletedWeekends"]){const p=activityGoalPace({metric,minimum:4000},{start:"2026-12-11",end:"2026-12-28"},"2026-12-15");assert.equal(p.expected,null);assert.equal(p.perWeek,null);}
+});

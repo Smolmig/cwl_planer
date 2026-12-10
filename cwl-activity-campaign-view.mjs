@@ -454,6 +454,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
       n("p",a.estimated?"Schätzung: 2 normale CWs/Woche, Tage 1–7 je Monat ausgenommen. Tatsächlicher Spielplan kann abweichen.":"Eigene CW-Anzahl. Tatsächliche Einsätze können abweichen.","statusline"));
      estimate.append(n("p","Voraussichtlich vollständig im Zeitraum: "+calendar.raid.full+" Raid-Wochenenden · "+calendar.ranked.full+" Ranked-Turniere (außer Legende I).","statusline"));
      estimate.append(n("small","Clanspiele: "+calendar.clanGames.full+" vollständige Runde(n) · "+calendar.clanGames.partial+" angebrochene · "+(calendar.clanGames.confirmed?"Dezember-Termin bestätigt (22.–28.12.2026).":"Termine außerhalb Dezember 2026 sind Schätzungen.")+" Ranked-Ziele sind zeitanteilige Vorschläge; das Angriffslimit hängt von der Liga ab.","statusline"));
+     if(selected.includes("clanGamesPoints")&&calendar.clanGames.full===0)estimate.append(n("p","Keine vollständige Clanspielrunde im Zeitraum. Ein bereits manuell gewähltes Ziel bleibt erhalten; bitte Termin und Erreichbarkeit prüfen.","goldpass-estimate-warning"));
      if(a.boostedDays>0)estimate.append(n("small","Multiplayer: für Battle Options (9.–23.12.) werden die betroffenen Tage als Planungsannahme um 25 % höher angesetzt.","statusline"));
      for(const [i,{b,summary}] of options.entries()){
       const scenario=scenarios[i],same=ruleKey(scenario.rules)===ruleKey(draft.rules);
@@ -625,7 +626,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      const ambiguous=p.evidence?.donations?.ambiguousIntervals;
      if(Number.isSafeInteger(ambiguous)&&ambiguous>0)card.append(n("small",ambiguous+" "+(ambiguous===1?"Spendenintervall konnte":"Spendenintervalle konnten")+" nicht eindeutig dem Zeitraum zugeordnet werden und "+(ambiguous===1?"wurde":"wurden")+" nicht angerechnet.","statusline"));
     }
-    if(numeric&&!isRaid(check.metric)){const r=draft.rules.find(x=>x.metric===check.metric);if(r)try{const pace=activityGoalPace(r,draft,date);card.append(n("small","Orientierung: "+Math.round(pace.perWeek)+"/Woche · bis heute etwa "+pace.expected,"statusline"))}catch{}}
+    if(numeric&&!isRaid(check.metric)&&!isGames(check.metric)){const r=draft.rules.find(x=>x.metric===check.metric);if(r)try{const pace=activityGoalPace(r,draft,date);card.append(n("small","Orientierung: "+Math.round(pace.perWeek)+"/Woche · bis heute etwa "+pace.expected,"statusline"))}catch{}}
    }
    const d=draft.decisions[p.tag]||{},discord=select([["","Unbekannt"],["yes","Ja"],["no","Nein"]],p.discord===true?"yes":p.discord===false?"no":"");
    discord.disabled=busy||dirty;discord.onchange=()=>request({action:"discord",player:p.tag,discord:discord.value===""?null:discord.value==="yes",refreshId:current.id},adopt);

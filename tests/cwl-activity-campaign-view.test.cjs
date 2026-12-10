@@ -279,6 +279,11 @@ test("New sources require server capabilities outside sandbox; explicit preset c
   btn("Grind-Challenge").click();
   assert.equal(goal("Ranked-Angriffe").value,"60");assert.equal(goal("Multiplayer-Siege").value,"665");assert.equal(goal("Clanspiele-Punkte").value,"4000");
   assert.match(root.textContent,/Alle Vorschläge sind frei editierbar/);assert.match(root.textContent,/Beispiel-Fortschritt/);
+  control("Bonuslose aktivieren").click();
+  const gameBonus=control("Leistungsbonus Clanspiele-Punkte");gameBonus.value="clanGamesPoints";gameBonus.dispatchEvent(new dom.window.Event("change"));
+  assert.equal(control("Bonusziel Clanspiele-Punkte").value,"10000");
+  btn("Aktiver Clan").click();assert.equal(goal("Clanspiele-Punkte").value,"3000");assert.equal(control("Bonusziel Clanspiele-Punkte").value,"8000");
+  btn("Ausgewogener Grind").click();assert.equal(goal("Clanspiele-Punkte").value,"2000");assert.equal(control("Bonusziel Clanspiele-Punkte").value,"6000");
   assert.equal(btn("Verlosung anlegen"),undefined);
   caps={raidAvailable:false,battleAvailable:true,gamesAvailable:false};
   btn("Test beenden").click();await tick();btn("Neue Verlosung").click();
