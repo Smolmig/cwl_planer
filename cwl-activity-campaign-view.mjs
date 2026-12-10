@@ -76,14 +76,14 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
 }
 export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
- let publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null;
+ let publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
  const battleReady=k=>k.startsWith('home')?homeAvailable:k.startsWith('legend')?legendAvailable:rankedAvailable;
  const stopFinalization=()=>{if(finalizationTimer!==null){root.ownerDocument.defaultView?.clearTimeout(finalizationTimer);finalizationTimer=null}};
  const reset=()=>{stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
- function adopt(result){if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
+ function adopt(result){if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;lastReadAt=clock().getTime();draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
  function fresh(sandbox=false){section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const next=timedAvailable?viennaParts(new Date(Math.ceil((clock().getTime()+5*60000)/1800000)*1800000)):null,start=next?.date??today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{},...(next?{startTime:next.time,endTime:"20:00"}:{})};dirty=true;wars="";applyPreset("active");render()}
  function applyPreset(id){
   try{
@@ -595,18 +595,20 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   collect("players");show(section);
   // Only refresh a read-only, visible, unchanged saved campaign. Never trigger a draw.
   if(autoRefresh&&current.drawReadyAfter&&!locked&&!dirty&&!busy&&isActive()){
-   const win=root.ownerDocument.defaultView,deadline=Date.parse(current.drawReadyAfter),now=clock().getTime();
-   const next=drawStatus.kind==="grace"?Math.max(1000,deadline-now+500):drawStatus.kind==="active"?Math.min(60000,Math.max(1000,Date.parse(current.endAt)-now+500)):60000;
+   const win=root.ownerDocument.defaultView,deadline=Date.parse(current.drawReadyAfter),end=Date.parse(current.endAt),now=clock().getTime();
+   const boundary=[end,deadline].filter(t=>Number.isFinite(t)&&lastReadAt!==null&&t>lastReadAt).sort((a,b)=>a-b)[0];
+   const next=Number.isFinite(boundary)?Math.max(500,boundary-now+500):NaN;
    const refresh=()=>{
     finalizationTimer=null;
     if(!isActive()||!root.isConnected||key(context())!==scope||!current?.id||dirty||busy||current.official)return;
+    if(clock().getTime()<boundary){finalizationTimer=win.setTimeout(refresh,Math.min(2147483647,boundary-clock().getTime()+500));return;}
     const focused=root.ownerDocument.activeElement;
     if(root.ownerDocument.hidden||(focused&&root.contains(focused)&&focused.matches("input,textarea,select"))||root.ownerDocument.querySelector("dialog[open]")){
      finalizationTimer=win.setTimeout(refresh,10000);return;
     }
     read(current.id);
    };
-   if(win&&Number.isFinite(next)&&drawStatus.kind!=="ready")finalizationTimer=win.setTimeout(refresh,Math.min(next,60000));
+   if(win&&Number.isFinite(next)&&drawStatus.kind!=="ready")finalizationTimer=win.setTimeout(refresh,Math.min(next,2147483647));
   }
  }
  return {open(){const c=context();if(!c){reset();scope=null;return false}if(scope!==key(c)){reset();scope=key(c)}render();if(!dirty)listLoad();return true},
