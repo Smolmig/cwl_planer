@@ -308,7 +308,9 @@ async function runPendingStrategic(settings){
 }
 // Isolated Grind fast lane: authenticated internal Cron only, no CWL work.
 async function runGrindBattleFastLane(settings){
- if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")!=="true"||Deno.env.get("CWL_GRIND_BATTLE_FAST_LANE_ENABLED")!=="true")return response({ok:true,grindBattle:{enabled:false}});
+ // The signed cron lane is opt-in via the administrator-owned DB lease.
+ // Explicit false remains an emergency stop; ordinary collector stays unchanged.
+ if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")==="false"||Deno.env.get("CWL_GRIND_BATTLE_FAST_LANE_ENABLED")==="false")return response({ok:true,grindBattle:{enabled:false}});
  const deadline=Date.now()+PER_RUN_BUDGET_MS;
  try{
   const groups=await loadLinkedClans(settings);

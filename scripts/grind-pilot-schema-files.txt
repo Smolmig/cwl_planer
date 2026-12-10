@@ -1,0 +1,13 @@
+supabase/experimental/grind-raid-goal-policy.sql
+supabase/experimental/grind-raid-eventwide.sql
+supabase/experimental/grind-battle-evidence.sql
+supabase/experimental/grind-battle-scope.sql
+supabase/experimental/grind-battle-control.sql
+supabase/experimental/grind-battle-membership.sql
+supabase/experimental/grind-battle-progress.sql
+supabase/experimental/grind-battle-bridge.sql
+supabase/experimental/grind-games-counter.sql
+supabase/experimental/grind-games-bridge.sql
+supabase/experimental/grind-new-source-campaign.sql
+supabase/experimental/grind-public-progress.sql
+supabase/experimental/grind-public-refresh.sql

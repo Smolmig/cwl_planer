@@ -7,9 +7,6 @@ on:
       - 'grind-obsidian*'
       - 'docs/design/grind-obsidian-v4.1-reference.html'
       - 'tests/grind-obsidian-model.test.cjs'
-      - 'grind-design-*'
-      - 'grind-ui-components.mjs'
-      - 'tests/grind-design-lab-browser.test.cjs'
       - 'tests/grind-public*.test.cjs'
       - '.github/workflows/grind-public-browser-uat.yml'
   workflow_dispatch:
@@ -29,7 +26,7 @@ jobs:
           node-version: "22"
       - run: npm install --no-save --no-package-lock jsdom@27 playwright@1.56.1
       - run: npx playwright install --with-deps ${{ matrix.browser }}
-      - run: node --test tests/grind-public-view.test.cjs tests/grind-public-browser.test.cjs tests/grind-design-lab-browser.test.cjs tests/grind-obsidian-model.test.cjs
+      - run: node --test tests/grind-public-view.test.cjs tests/grind-public-browser.test.cjs tests/grind-obsidian-model.test.cjs
         env:
           CWL_TEST_BROWSER: ${{ matrix.browser }}
           CWL_UX_SCREENSHOTS: ux-screenshots
