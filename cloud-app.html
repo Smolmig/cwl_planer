@@ -2754,6 +2754,21 @@ html:is([data-theme="light"],[data-theme="cyberlight"]) :is(#view-goldpass,#view
  #view-activity-goldpass .goldpass-controls:has(.goldpass-preset) .statusline{margin:4px 0}
 }
 
+/* Grind owner editor: separate workflow panels; no page-long participant detail list. */
+#view-activity-goldpass .grind-owner-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:8px 0;border-bottom:1px solid var(--line)}
+#view-activity-goldpass .grind-owner-nav .btn{flex:1 1 130px;min-height:44px}
+#view-activity-goldpass .grind-owner-nav .btn[aria-pressed=true],#view-activity-goldpass .grind-owner-player-list .btn[aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
+#view-activity-goldpass .grind-owner-panel[hidden]{display:none!important}
+#view-activity-goldpass .grind-owner-panel{display:grid;gap:8px;align-content:start;min-width:0}
+#view-activity-goldpass .grind-owner-panel h3{margin:12px 0 2px}
+#view-activity-goldpass .grind-owner-save{display:flex;justify-content:flex-end;margin:12px 0;gap:8px}
+#view-activity-goldpass .grind-owner-player-picker{display:grid;gap:8px;min-width:0}
+#view-activity-goldpass .grind-owner-player-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px;max-height:216px;overflow:auto;padding:3px}
+#view-activity-goldpass .grind-owner-player-list .btn{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:44px}
+#view-activity-goldpass .grind-owner-panel .goldpass-controls,#view-activity-goldpass .grind-owner-panel .goldpass-goal{max-width:100%}
+@media(min-width:1100px){#view-activity-goldpass .grind-owner-panel[data-grind-panel=event] .goldpass-controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){#view-activity-goldpass .grind-owner-nav .btn{flex-basis:42%}#view-activity-goldpass .grind-owner-save .btn{width:100%}}
+
 /* Optional install guidance inside More, never a recurring overlay. */
 .install-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .install-suggestion[hidden]{display:none!important}
@@ -5161,13 +5176,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.54.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.55.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.54.0</strong><span>Grind: Öffentliche Eventseite</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.55.0</strong><span>Grind: Kompakte Verwaltung und genaue Eventzeiten</span></div>
       <ul>
-       <li><b>Grind:</b> Pflichtkategorien und eine Mindestanzahl an Wahlkategorien festlegen.</li>
-       <li><b>Bonuslose:</b> Zusätzliche Kategorien oder höhere Ziele optional belohnen; die maximale Loszahl bleibt begrenzt.</li>
-       <li><b>Fairness:</b> Ungeklärte Lose vor der Ziehung prüfen. CWL bleibt eine getrennte Verlosung.</li>
+       <li><b>Event:</b> Beginn und Ende mit Datum und Uhrzeit festlegen. Österreichische Lokalzeit.</li>
+       <li><b>Verwaltung:</b> Event, Ziele, Qualifikation und Teilnehmer &amp; Ziehung getrennt bearbeiten.</li>
+       <li><b>Teilnahme:</b> Keine Abstimmung als neues Grind-Ziel. Discord-Mitgliedschaft beim Gewinn prüfen. Alte Events bleiben unverändert.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5866,15 +5881,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.54.0"></script>
-<script src="./clan-management-missed-core.js?v=1.54.0"></script>
-<script src="./clan-management-cw-core.js?v=1.54.0"></script>
-<script src="./clan-management-cw-view.js?v=1.54.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.54.0"></script>
-<script src="./cwl-planning-core.js?v=1.54.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.54.0"></script>
+<script src="./clan-management-core.js?v=1.55.0"></script>
+<script src="./clan-management-missed-core.js?v=1.55.0"></script>
+<script src="./clan-management-cw-core.js?v=1.55.0"></script>
+<script src="./clan-management-cw-view.js?v=1.55.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.55.0"></script>
+<script src="./cwl-planning-core.js?v=1.55.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.55.0"></script>
 <script>
-const APP_VERSION="v1.54.0";
+const APP_VERSION="v1.55.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8195,7 +8210,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.54.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.55.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8336,7 +8351,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.54.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.55.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8370,7 +8385,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.54.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.55.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8394,7 +8409,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.54.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.55.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8704,6 +8719,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.54.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.55.0"></script>
 </body>
 </html>

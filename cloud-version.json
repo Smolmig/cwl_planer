@@ -1,5 +1,5 @@
 {
-  "version": "v1.54.0",
+  "version": "v1.55.0",
   "released": "2026-12-10",
-  "summary": "Grind: öffentliche Eventseite im Obsidian-Gold-Design, Linkverwaltung und automatische Fortschrittsanzeige. Neue Aktivitätsquellen zunächst im Pilotbetrieb."
+  "summary": "Grind: kompakte Verwaltung, genaue Start- und Endzeiten in österreichischer Lokalzeit und keine Abstimmung als neues Teilnahmeziel. Bestehende Events bleiben unverändert."
 }

@@ -42,10 +42,10 @@ test("Grind UI creates a dated campaign, updates member marks, confirms one serv
   const beforeTest=calls.length;button("Testziehung starten").click();
   assert.match(root.textContent,/TESTZIEHUNG – UNVERBINDLICH/);
   assert.equal(calls.length,beforeTest);assert.equal(saved.revision,1);
-  change(control("Discord (dauerhaft)"),"yes");await tick();
-  assert.equal(control("Discord (dauerhaft)").value,"yes");
-  change(control("Abgestimmt (diese Verlosung)"),"yes");button("Änderungen speichern").click();await tick();
-  assert.equal(saved.decisions[tag].voted,true);
+  assert.equal(control("Discord (dauerhaft)"),undefined);assert.equal(control("Abgestimmt (diese Verlosung)"),undefined);
+  button("Teilnehmer & Ziehung").click();assert.equal(root.querySelector("[data-grind-panel=players]").hidden,false);assert.equal(root.querySelector("[data-grind-panel=goals]").hidden,true);
+  control("Veranstalter").click();button("Änderungen speichern").click();await tick();
+  assert.equal(saved.decisions[tag].organizer,true);
   now="2027-01-01";button("Fortschritt neu laden").click();await tick();
   assert.equal(button("Gewinner offiziell ziehen").disabled,false);
   button("Gewinner offiziell ziehen").click();await tick();assert.equal(calls.filter(x=>x.action==="draw").length,0);
@@ -303,5 +303,28 @@ test("Owner publication controls confirm sharing, keep stable link and clear it 
   btn("Link deaktivieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']"),null);
   assert.deepEqual(calls,["status","publish","refresh","withdraw"]);
   assert.equal(view.accessChanged({...ctx,session:2}),false);assert.equal(root.textContent,"");
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+
+test("Grind editor separates panels and keeps only one participant detail card; legacy manual rules remain editable",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1};const saved={id:"legacy",title:"Test",start:"2026-12-11",end:"2026-12-24",rules:[{metric:"donations",minimum:100},{metric:"discord",minimum:true},{metric:"voted",minimum:true}],decisions:{},revision:1,rows:Array.from({length:50},(_,i)=>({tag:"#P"+i,name:"Player "+i,status:"unknown",checks:[]})),pool:[],qualified:0,unknown:50,ready:false};
+ const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",api:async req=>req.action==="list"?[saved]:saved});v.open();await tick();const sel=root.querySelector("select");sel.value=saved.id;sel.dispatchEvent(new dom.window.Event("change"));await tick();
+ const panel=id=>root.querySelector("[data-grind-panel="+id+"]");assert.equal(panel("event").hidden,false);assert.equal(panel("goals").hidden,true);root.querySelector("[data-section=players]").click();assert.equal(panel("players").hidden,false);assert.equal(panel("players").querySelectorAll(".goldpass-player").length,0);
+ const search=root.querySelector("[aria-label='Teilnehmer suchen']");search.value="Player 49";search.dispatchEvent(new dom.window.Event("input"));assert.equal(root.querySelectorAll(".grind-owner-player-list button").length,1);root.querySelector(".grind-owner-player-list button").click();assert.equal(panel("players").querySelectorAll(".goldpass-player").length,1);assert.match(panel("players").textContent,/Discord \(dauerhaft\)/);assert.match(panel("players").textContent,/Abgestimmt \(diese Verlosung\)/);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+
+test("Timed owner UI sends explicit local minutes, never manual Discord or vote rules, and preserves server lock",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+ const v=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,today:()=>"2026-12-10",clock:()=>new Date("2026-12-10T14:00:00Z"),api:async req=>{calls.push(req);if(req.action==="list")return [];return {id:req.id,title:req.title,start:req.start,end:req.end,startAt:"2026-12-11T07:00:00Z",endAt:"2026-12-24T19:00:00Z",started:false,ended:false,revision:1,rules:req.rules,decisions:{},rows:[],pool:[],qualified:0,unknown:0,ready:false}}});
+ const b=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select"),set=(label,value)=>{const e=control(label);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
+ v.open();await tick();b("Neue Verlosung").click();assert.ok(control("Startzeit"));assert.equal(control("Endzeit").value,"20:00");
+ set("Start","2026-12-11");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:00");
+ assert.equal(control("Discord vertreten"),undefined);assert.equal(control("Abgestimmt / reagiert"),undefined);
+ b("Verlosung anlegen").click();await tick();const req=calls.find(r=>r.action==="create");assert.equal(req.startLocal,"2026-12-11T08:00");assert.equal(req.endLocal,"2026-12-24T20:00");assert.equal(control("Startzeit").value,"08:00");assert.equal(control("Endzeit").value,"20:00");assert.equal(control("Startzeit").disabled,false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });

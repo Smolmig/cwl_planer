@@ -51,7 +51,7 @@ export function grindObsidianModel(snapshot){
    mandatoryOpen:groups.some(g=>g.required&&g.status!=="met")||manual.some(g=>!g.met),
    remainingOptional:Math.max(0,minimumOptional-groups.filter(g=>!g.required&&g.status==="met").length)};
  });
- return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,refreshedAt:snapshot.refreshedAt,
+ return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,startAt:snapshot.startAt??null,endAt:snapshot.endAt??null,refreshedAt:snapshot.refreshedAt,
   players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
   participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,

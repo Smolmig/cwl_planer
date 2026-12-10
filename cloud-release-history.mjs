@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.55.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Genaue Eventzeiten und kompakte Verwaltung",
+    "description": "Grind: kompakte Verwaltung, genaue Start- und Endzeiten in österreichischer Lokalzeit und keine Abstimmung als neues Teilnahmeziel. Bestehende Events bleiben unverändert."
+  },
+  {
     "version": "v1.54.0",
     "releaseType": "minor",
     "date": "2026-12-10",

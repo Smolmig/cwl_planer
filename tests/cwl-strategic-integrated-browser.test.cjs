@@ -258,15 +258,19 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await grindBtn("Testen").click();await grind.getByText("Testmodus · nur Beispieldaten",{exact:true}).waitFor();
   await grind.getByLabel("Start",{exact:true}).evaluate(e=>{e.value="2026-12-01";e.dispatchEvent(new Event("change"))});
   await grind.getByLabel("Ende (einschließlich)",{exact:true}).evaluate(e=>{e.value="2026-12-31";e.dispatchEvent(new Event("change"))});
+  await grind.locator("[data-section=goals]").click();
+  assert.equal(await grind.locator("[data-grind-panel=event]").isVisible(),false);
   await grindBtn("Aktiver Clan").click();
   assert.equal(await grind.getByLabel("Mindestziel Normale CW-Sterne").inputValue(),"21");
   await grind.getByLabel("Erwartete normale CWs (optional)").fill("1");
   assert.match(await grind.locator(".goldpass-estimate-warning").innerText(),/21 verlangt, maximal 6/);
   assert.equal(await grind.getByLabel("Mindestziel Normale CW-Sterne").inputValue(),"21");
   await grindBtn("Ausgewogener Grind").click();
+  await grind.locator("[data-section=players]").click();
   await grindBtn("Testziehung starten").click();await grind.locator("[data-raffle-winner]").getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor({state:"visible"});assert.equal(await grind.locator("[data-raffle-animation]").isVisible(),false);
   assert.deepEqual(await count(),[]);
   assert.equal(await grindBtn("Verlosung anlegen").count(),0);
+  await grind.locator("[data-section=goals]").click();
   await check(grind,"grind-test");
   // Unsaved CWL settings and sandbox remain independent across both real tabs.
   await grindBtn("CWL-Verlosung").click();
@@ -283,6 +287,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await cwlBtn("Grind-Verlosung").click();await grindBtn("Test beenden").click();
   await grind.locator("select").waitFor();
   await grind.locator('select:has(option[value="fixture-campaign"])').selectOption("fixture-campaign");
+  await grind.locator("[data-section=players]").click();
   await grindBtn("Gewinner offiziell ziehen").waitFor();
   await grindBtn("Gewinner offiziell ziehen").click();
   await page.locator("#inlineActionPanel").getByRole("button",{name:"Abbrechen",exact:true}).click();
