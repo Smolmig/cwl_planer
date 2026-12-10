@@ -8,7 +8,11 @@ const sourceNames={donations:'Spenden',wars:'Clankriege',raid:'Raid',battle:'Ran
 export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
  let id=null,snapshot=null,model=null,chosen=null,active='overview',query='',filter=false,pending=false,failed=false,unavailable=false,generation=0,controller=null,timer=null,destroyed=false,dialogState=null;
  const routes=[['overview','Übersicht','overview'],['players','Spieler','users'],['event','Event','trophy']];
- const fromPlanner=new URLSearchParams(win.location.search).get('from')==='planner';
+ // Navigation origin is presentation only, never an authentication signal.
+ // Consume the URL marker so even a manually copied address remains public-only.
+ const openedFromPlanner=new URLSearchParams(win.location.search).get('from')==='planner';
+ const fromPlanner=openedFromPlanner||win.history?.state?.grindPlannerReturn===true;
+ if(openedFromPlanner){try{const clean=new URL(win.location.href);clean.searchParams.delete('from');win.history.replaceState({...win.history.state,grindPlannerReturn:true},'',clean.href)}catch{}}
  const shell=createShell(root,{routes,onRoute:navigate,returnToPlanner:fromPlanner}),{main,dialog,notice}=shell;
  const storageKey=()=> 'cwl-grind-player:'+id;
  const readChoice=()=>{try{return win.localStorage.getItem(storageKey())}catch{return null}};

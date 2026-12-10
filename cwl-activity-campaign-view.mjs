@@ -273,9 +273,9 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(dirty){for(const b of toolbar.children)b.hidden=true;toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy))}
   root.append(toolbar);
   if(testMode)root.append(n("h3","Testmodus · nur Beispieldaten"),n("p","Zeitraum und Ziele ausprobieren. Keine Kampagne, kein Tracking und kein offizieller Gewinner werden gespeichert.","statusline"));
-  if(list.length&&!testMode){
+  if(list.length&&!testMode&&!dirty){
   const picker=select([["","Gespeicherte Verlosung wählen"],...list.map(x=>[x.id,x.title+" · "+x.start+" – "+x.end])],current?.id||"");
-  picker.disabled=busy||dirty;picker.onchange=()=>{if(picker.value)read(picker.value)};root.append(field("Verlosung",picker));}
+  picker.classList.add("grind-saved-picker");picker.disabled=busy;picker.onchange=()=>{if(picker.value)read(picker.value)};root.append(field("Verlosung",picker));}
   if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),timed=Object.hasOwn(draft,'startTime'),started=!!current&&(current.startAt?current.started===true||clock().getTime()>=Date.parse(current.startAt):date>=draft.start),ended=!!current&&(current.endAt?current.ended===true||clock().getTime()>=Date.parse(current.endAt):date>draft.end),locked=!!current?.official;

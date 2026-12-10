@@ -261,6 +261,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await page.evaluate(()=>{window.__timedGrind=true});
   await grindBtn("Kampagnen aktualisieren").click();
   await grindBtn("Neue Verlosung").click();
+  assert.equal(await grind.locator(".grind-saved-picker").count(),0);
   const timedForm=grind.locator(".grind-owner-period");
   // The actual capability adapter is exercised below; existing fixture fallback
   // is covered by the separate legacy-date test.
@@ -283,6 +284,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>{window.__timedGrind=false});
   await grindBtn("Entwurf verwerfen").click();
+  await grind.locator(".grind-saved-picker").waitFor({state:"visible"});
   await grindBtn("Kampagnen aktualisieren").click();
   await grindBtn("Testen").click();await grind.getByText("Testmodus · nur Beispieldaten",{exact:true}).waitFor();
   await grind.getByLabel("Start",{exact:true}).evaluate(e=>{e.value="2026-12-01";e.dispatchEvent(new Event("change"))});

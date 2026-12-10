@@ -333,3 +333,20 @@ test("Timed owner UI sends explicit local minutes, never manual Discord or vote 
  b("Verlosung anlegen").click();await tick();const req=calls.find(r=>r.action==="create");assert.equal(req.startLocal,"2026-12-11T08:00");assert.equal(req.endLocal,"2026-12-24T20:00");assert.equal(control("Startzeit").value,"08:00");assert.equal(control("Endzeit").value,"20:00");assert.equal(control("Startzeit").disabled,false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+
+test("Saved campaign picker disappears while editing and returns after discard without switching or writing",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  const saved={id:"saved",title:"Existing",start:"2026-12-11",end:"2026-12-24",rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",api:async req=>{calls.push(req.action);return req.action==="list"?[saved]:saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),picker=()=>root.querySelector(".grind-saved-picker");
+  v.open();await tick();assert.ok(picker());btn("Neue Verlosung").click();assert.equal(picker(),null);
+  btn("Entwurf verwerfen").click();await tick();assert.ok(picker());assert.deepEqual(calls,["list","list"]);
+  picker().value=saved.id;picker().dispatchEvent(new dom.window.Event("change"));await tick();assert.equal(picker().value,saved.id);
+  const title=root.querySelector(".grind-period-name input");title.value="Changed";title.dispatchEvent(new dom.window.Event("change"));assert.equal(picker(),null);
+  btn("Entwurf verwerfen").click();await tick();assert.ok(picker());assert.deepEqual(calls,["list","list","read","list"]);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
