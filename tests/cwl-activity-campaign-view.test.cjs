@@ -107,3 +107,25 @@ test("Grind preset estimates update live without silently rewriting draft rules"
   assert.deepEqual(calls,["list"]);assert.equal(btn("Verlosung anlegen"),undefined);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("Raid criteria are gated in real campaigns, sandbox can opt into whole-weekend estimates without writes",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],c={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const v=createActivityCampaignView({root,getContext:()=>c,api:async req=>{calls.push(req.action);return []},today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();btn("Neue Verlosung").click();
+  assert.equal(control("Vollständige Raid-Wochenenden"),undefined);
+  btn("Entwurf verwerfen").click();await tick();btn("Testen").click();
+  const end=control("Ende (einschließlich)");end.value="2026-12-24";end.dispatchEvent(new dom.window.Event("change"));
+  control("Raid-Wochenenden in Zielvorlagen einbeziehen").click();
+  btn("Grind-Challenge").click();
+  const goal=root.querySelector('[aria-label="Mindestziel Vollständige Raid-Wochenenden"]');
+  assert.equal(goal.value,"2");assert.match(root.textContent,/2 volle Raid-Wochenenden/);
+  assert.equal(btn("Verlosung anlegen"),undefined);
+  assert.deepEqual(calls,["list","list"]);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});

@@ -38,7 +38,7 @@ export const ACTIVITY_PRESETS=Object.freeze([
  Object.freeze({id:"challenge",name:"Grind-Challenge",description:"Ambitioniert, aber unter dem angenommenen Leistungsmaximum.",donationsPerWeek:1500,warParticipation:0.9,starsPerAttack:2.6,rankedPct:90,raidPct:100})
 ]);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
-export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,raids=false}={}){
+export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,raids=false,raidWeekends=false}={}){
  const period=activityPeriod(start,end),p=ACTIVITY_PRESETS.find(x=>x.id===id);
  if(!p)throw Error("invalid_preset");
  // Explicit scenario, not a calendar prediction. Default: two normal wars
@@ -57,6 +57,7 @@ export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,ra
  if(cwStars>0)rules.push({metric:"cwStars",minimum:cwStars});
  if(ranked)rules.push({metric:"rankedParticipationPct",minimum:p.rankedPct});
  if(raids)rules.push({metric:"raidParticipationPct",minimum:p.raidPct});
+ if(raidWeekends&&calendar.raid.full>0)rules.push({metric:"raidCompletedWeekends",minimum:Math.max(1,Math.floor(calendar.raid.full*p.raidPct/100))});
  return {preset:p.id,period,rules,calendar,assumptions:{normalWars:wars,estimated:normalWars===undefined,cwlOverlap,
   maximumAttacks:attacks,maximumStars:attacks*3,plannedAttacks,starsPerAttack:p.starsPerAttack,
   donationsPerWeek:p.donationsPerWeek,rankedPct:p.rankedPct,raidPct:p.raidPct}};

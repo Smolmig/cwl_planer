@@ -59,3 +59,12 @@ test("Christmas Grind calendar counts only whole Raid and Ranked windows; partia
  assert.equal(presetTargets("active","2026-12-11","2026-12-24").calendar.raid.full,2);
  assert.throws(()=>activityCalendar("2026-12-24","2026-12-11"));
 });
+
+test("Raid presets opt in to complete weekends, never estimated participation percentages",async()=>{
+ const {presetTargets}=await load();
+ const p=presetTargets("active","2026-12-11","2026-12-24",{raidWeekends:true});
+ assert.deepEqual(p.rules.filter(r=>r.metric.startsWith("raid")),[{metric:"raidCompletedWeekends",minimum:1}]);
+ assert.equal(presetTargets("challenge","2026-12-11","2026-12-24",{raidWeekends:true}).rules.find(r=>r.metric==="raidCompletedWeekends").minimum,2);
+ assert.equal(presetTargets("active","2026-12-12","2026-12-13",{raidWeekends:true}).rules.some(r=>r.metric.startsWith("raid")),false);
+ assert.equal(presetTargets("active","2026-12-11","2026-12-24").rules.some(r=>r.metric.startsWith("raid")),false);
+});
