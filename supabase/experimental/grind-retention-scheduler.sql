@@ -13,10 +13,11 @@ BEGIN
  IF EXISTS(SELECT 1 FROM cron.job WHERE jobname='cwl-grind-retention') THEN
   RAISE EXCEPTION 'retention schedule already exists; inspect manually';
  END IF;
- -- Run hourly, a single 100-parent batch; exact cutoff enforced by executor.
- v_job_id:=cron.schedule('cwl-grind-retention','47 * * * *','SELECT private.cwl_grind_retention_tick()');
+ -- Every five minutes, offset from the fast collector and publication refresh.
+ -- One 500-parent batch; exact cutoff enforced by executor.
+ v_job_id:=cron.schedule('cwl-grind-retention','4-59/5 * * * *','SELECT private.cwl_grind_retention_tick()');
  PERFORM cron.alter_job(v_job_id,active=>false);
- IF NOT EXISTS(SELECT 1 FROM cron.job j WHERE j.jobid=v_job_id AND NOT j.active AND j.command='SELECT private.cwl_grind_retention_tick()') THEN
+ IF NOT EXISTS(SELECT 1 FROM cron.job j WHERE j.jobid=v_job_id AND NOT j.active AND j.schedule='4-59/5 * * * *' AND j.command='SELECT private.cwl_grind_retention_tick()') THEN
   RAISE EXCEPTION 'inactive schedule could not be verified';
  END IF;
 END $guard$;
