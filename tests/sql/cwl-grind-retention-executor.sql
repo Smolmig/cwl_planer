@@ -20,20 +20,24 @@ BEGIN
  jsonb_build_object('pool','[]'::jsonb,'closedAt',hi+interval '1 hour','unknown',0,'qualified',0));
  INSERT INTO private.cwl_grind_donation_samples
  VALUES(c,'#2PYL','#G9QL',lo,lo,100,1),
- (c,'#2PYL','#G9QL',now()-interval '1 hour',now()-interval '1 hour',120,1);
+ (c,'#2PYL','#Q9QL',lo,lo,200,1),
+ (c,'#2PYL','#G9QL',now()-interval '1 hour',now()-interval '1 hour',120,1),
+ (c,'#2PYL','#G9QL',lo-interval '2 days',lo-interval '2 days',95,1);
  INSERT INTO private.cwl_grind_battle_poll_observations
  (clan_id,source_clash_tag,player_tag,observed_at,quality,normalized_count,accepted_count)
- VALUES(c,'#2PYL','#G9QL',hi+interval '2 hours','clean',0,0);
+ VALUES(c,'#2PYL','#G9QL',hi+interval '2 hours','clean',0,0),
+ (c,'#2PYL','#Q9QL',hi+interval '2 hours','clean',0,0);
  INSERT INTO private.cwl_grind_battle_response_coverage
- VALUES(c,'#2PYL','#G9QL',hi+interval '2 hours',hi+interval '2 hours',hi+interval '2 hours',0,0,NULL,NULL,false);
+ VALUES(c,'#2PYL','#G9QL',hi+interval '2 hours',hi+interval '2 hours',hi+interval '2 hours',0,0,NULL,NULL,false),
+ (c,'#2PYL','#Q9QL',hi+interval '2 hours',hi+interval '2 hours',hi+interval '2 hours',0,0,NULL,NULL,false);
 
  r:=private.cwl_grind_retention_execute(true,100);
- IF r->>'status'<>'preview' OR r#>>'{candidates,donationSamples}'<>'1'
- OR r#>>'{candidates,battlePolls}'<>'1'
- OR r#>>'{candidates,rawResponseMetadata}'<>'1' THEN
+ IF r->>'status'<>'preview' OR r#>>'{candidates,donationSamples}'<>'2'
+ OR r#>>'{candidates,battlePolls}'<>'2'
+ OR r#>>'{candidates,rawResponseMetadata}'<>'2' THEN
   RAISE EXCEPTION 'dry-run preview mismatch: %',r;
  END IF;
- IF (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c)<>2 THEN
+ IF (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c)<>4 THEN
   RAISE EXCEPTION 'dry run mutated samples';
  END IF;
  BEGIN
@@ -48,7 +52,7 @@ BEGIN
  IF private.cwl_grind_retention_execute(true,1)#>>'{candidates,donationSamples}' IS NULL THEN
   RAISE EXCEPTION 'limit preview empty';
  END IF;
- IF (SELECT count(*) FROM private.cwl_grind_battle_response_coverage WHERE clan_id=c)<>1 THEN
+ IF (SELECT count(*) FROM private.cwl_grind_battle_response_coverage WHERE clan_id=c)<>2 THEN
   RAISE EXCEPTION 'child prematurely deleted';
  END IF;
  IF EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) x
@@ -58,11 +62,17 @@ BEGIN
 
  -- Explicitly enable only inside a transaction which rolls back.
  UPDATE private.cwl_grind_retention_config SET enabled=true WHERE singleton=true;
+ r:=private.cwl_grind_retention_execute(false,1);
+ IF (r->>'deleted')::int<>1 OR (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c)<>3 THEN RAISE EXCEPTION 'batch must not delete all players at same timestamp: %',r; END IF;
+ r:=private.cwl_grind_retention_execute(false,1);
+ IF (r->>'deleted')::int<>1 THEN RAISE EXCEPTION 'second player lost %',r; END IF;
+ r:=private.cwl_grind_retention_execute(false,1);
+ IF (r->>'deleted')::int<>2 OR (SELECT count(*) FROM private.cwl_grind_battle_response_coverage WHERE clan_id=c)<>1 THEN RAISE EXCEPTION 'battle child key mismatch %',r; END IF;
  r:=private.cwl_grind_retention_execute(false,100);
- IF r->>'status'<>'completed' OR (r->>'deleted')::int<>3 THEN
+ IF r->>'status'<>'completed' OR (r->>'deleted')::int<>2 THEN
   RAISE EXCEPTION 'unexpected deletion accounting: %',r;
  END IF;
- IF (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c)<>1
+ IF (SELECT count(*) FROM private.cwl_grind_donation_samples WHERE clan_id=c)<>2
  OR EXISTS(SELECT 1 FROM private.cwl_grind_battle_poll_observations WHERE clan_id=c)
  OR EXISTS(SELECT 1 FROM private.cwl_grind_battle_response_coverage WHERE clan_id=c) THEN
   RAISE EXCEPTION 'wrong rows kept or removed';
