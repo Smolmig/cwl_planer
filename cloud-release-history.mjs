@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.55.1",
+    "releaseType": "patch",
+    "date": "2026-12-10",
+    "title": "Grind: Smartphone-Layout und getrennte Spielmodi",
+    "description": "Grind: korrigierte Smartphone-Verwaltung mit sauber gruppierten Datums- und Uhrzeitfeldern sowie unabhängigen Freigaben für Multiplayer, Ranked und Legende."
+  },
+  {
     "version": "v1.55.0",
     "releaseType": "minor",
     "date": "2026-12-10",

@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.55.1] - 2026-12-10
+- Grind-Verwaltung: native Datum-/Uhrzeitfelder ohne Überlappungen, klarer Beginn/Ende, kompakte Aktionen, bessere Reiterwechsel, erklärende Details optional.
+- Getrennte Freigaben für Multiplayer, Ranked und Legende; neue Ziele nur nach tatsächlicher Quellprüfung. Alte Events bleiben unverändert.
+
 ## [1.55.0] - 2026-12-10
 - Neue Grind-Veranstaltungen: minutengenaue Start- und Endzeit in Europe/Vienna, Zeitgrenzen auch in Auswertung und öffentlichen Daten. Bestehende Kalendertag-Events behalten ihre Regeln.
 - Verwaltung in Event, Ziele, Qualifikation und Teilnehmer & Ziehung gegliedert, Teilnehmer per Suche auswählen. Neue Events ohne Abstimmung oder laufende Discord-Markierungen.

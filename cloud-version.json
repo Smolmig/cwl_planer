@@ -1,5 +1,5 @@
 {
-  "version": "v1.55.0",
+  "version": "v1.55.1",
   "released": "2026-12-10",
-  "summary": "Grind: kompakte Verwaltung, genaue Start- und Endzeiten in österreichischer Lokalzeit und keine Abstimmung als neues Teilnahmeziel. Bestehende Events bleiben unverändert."
+  "summary": "Grind: korrigierte Smartphone-Verwaltung mit sauber gruppierten Datums- und Uhrzeitfeldern sowie unabhängigen Freigaben für Multiplayer, Ranked und Legende."
 }

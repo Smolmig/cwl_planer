@@ -182,6 +182,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
     },
     activityCampaignRequest:async q=>{
      window.__goldCalls.push("grind:"+q.action);
+     if(q.action==="capabilities")return {timedAvailable:window.__timedGrind===true};
      if(q.action==="list")return [grind];
      if(q.action==="draw"){if(q.witness!==grind.witness)throw Error("witness");grind={...grind,revision:2,official:{winner:pool[0],pool,ticket:0,rows:grind.rows,witness:grind.witness,rules:grind.rules}}}
      return grind;
@@ -255,6 +256,34 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await cwlBtn("Grind-Verlosung").click();await grindBtn("Testen").waitFor();
   // Wait for the list request to finish rather than relying on timing.
   await grind.locator('select').waitFor();
+  // Timed form geometry in the actual Cloud shell, including WebKit native controls.
+  // Inject timed capability only for this draft. No server writes.
+  await page.evaluate(()=>{window.__timedGrind=true});
+  await grindBtn("Kampagnen aktualisieren").click();
+  await grindBtn("Neue Verlosung").click();
+  const timedForm=grind.locator(".grind-owner-period");
+  // The actual capability adapter is exercised below; existing fixture fallback
+  // is covered by the separate legacy-date test.
+  await timedForm.waitFor();
+  await grind.getByLabel("Startzeit",{exact:true}).waitFor();
+  for(const width of [320,360,375,390,430,768,1366,1920]){
+   await page.setViewportSize({width,height:844});
+   await page.waitForFunction(w=>innerWidth===w,width);
+   const geometry=await timedForm.evaluate(form=>{
+    const f=form.getBoundingClientRect(),items=[...form.querySelectorAll("input")].map(e=>{const r=e.getBoundingClientRect(),p=e.parentElement.getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,parentLeft:p.left,parentRight:p.right}});
+    return {f:{left:f.left,right:f.right},items};
+   });
+   assert.equal(geometry.items.length,5);
+   for(const a of geometry.items)assert.ok(a.left>=a.parentLeft-1&&a.right<=a.parentRight+1&&a.right<=geometry.f.right+1,JSON.stringify({width,a,geometry}));
+   for(let i=0;i<geometry.items.length;i++)for(let j=i+1;j<geometry.items.length;j++){const a=geometry.items[i],b=geometry.items[j];assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,"overlap "+width+" "+i+" "+j)}
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"timed form overflow "+width);
+   assert.deepEqual(await timedForm.locator(".grind-period-heading").allTextContents(),["Eventbeginn","Eventende"]);
+   if(dir&&[320,390,1366].includes(width))await grind.locator("#activityGoldpassContent").screenshot({path:path.join(dir,"grind-timed-owner-"+width+".png")});
+  }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{window.__timedGrind=false});
+  await grindBtn("Entwurf verwerfen").click();
+  await grindBtn("Kampagnen aktualisieren").click();
   await grindBtn("Testen").click();await grind.getByText("Testmodus · nur Beispieldaten",{exact:true}).waitFor();
   await grind.getByLabel("Start",{exact:true}).evaluate(e=>{e.value="2026-12-01";e.dispatchEvent(new Event("change"))});
   await grind.getByLabel("Ende (einschließlich)",{exact:true}).evaluate(e=>{e.value="2026-12-31";e.dispatchEvent(new Event("change"))});

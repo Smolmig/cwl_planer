@@ -53,6 +53,13 @@ jobs:
           path: /tmp/strategic-demo.html
           retention-days: 14
       - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: grind-timed-owner-${{ matrix.engine }}
+          path: ux-strategic/grind-timed-owner-*.png
+          if-no-files-found: error
+          retention-days: 14
+      - uses: actions/upload-artifact@v4
         if: failure() || github.event_name == 'workflow_dispatch'
         with:
           name: strategic-screenshots-${{ matrix.engine }}
