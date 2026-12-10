@@ -1,3 +1,5 @@
+> Latest 10.12.2026 16:15 CET: exact-time production migration 20261210151543 applied and verified, legacy event unchanged. All eight functional CI workflows green. #421 v1.55.0 website release pending final versioned CI. DO NOT apply SQL again. Read GRIND_PILOT_RELEASE.md last section.
+
 > Latest checkpoint 10.12.2026 16:13 CET: #421 exact-time SQL + owner and public browser UAT green, v1.55.0 candidate metadata prepared; full regression and production install/release pending. Real post-creation multiplayer confirmed, ranked still pending. Read last section of GRIND_PILOT_RELEASE.md.
 
 > Latest: real pilot created, v1.54.0 live, first battle observations recorded. Current owner usability and exact event time follow-up in PR for feature/grind-owner-compact-and-time; see final section of GRIND_PILOT_RELEASE.md. Do not restart or reapply backend.
