@@ -2816,6 +2816,9 @@ html[data-theme="arena"] #view-activity-goldpass .grind-owner-save .primary{back
 #view-activity-goldpass .grind-participation-actions input[type=checkbox]{width:22px;height:22px;flex:none}
 #view-activity-goldpass .grind-participation-actions .goldpass-field:has(select){flex-direction:column;align-items:stretch;min-width:120px}
 @media(max-width:360px){#view-activity-goldpass .grind-participation-actions .goldpass-field{flex-basis:100%}}
+#view-activity-goldpass .grind-delete-campaign{justify-self:end;margin-top:12px;border-color:#c45c5c;color:#d36b6b;background:transparent;white-space:normal;max-width:100%}
+#view-activity-goldpass .grind-delete-campaign:hover:not(:disabled){background:#b3484814}
+@media(max-width:540px){#view-activity-goldpass .grind-delete-campaign{justify-self:stretch}}
 /* Optional install guidance inside More, never a recurring overlay. */
 .install-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .install-suggestion[hidden]{display:none!important}
@@ -8463,6 +8466,7 @@ async function openActivityGoldpass(){
     loadCapabilities:context=>window.CWLCloud.activityCampaignRequest({action:"capabilities",context}),
     publicationApi:request=>window.CWLCloud.activityPublicationRequest(request),
     confirmPublication:(action,campaign)=>confirmInline(action==="publish"?"Alle Personen mit dem Link können den Fortschritt sämtlicher Teilnehmer und das spätere Ergebnis sehen.": "Der aktuelle Link wird ungültig. Eine erneute Freigabe erzeugt einen neuen Link.",{title:action==="publish"?campaign.title+" veröffentlichen?":"Eventlink deaktivieren?",confirmText:action==="publish"?"Veröffentlichen":"Deaktivieren",danger:action==="withdraw"}),
+    confirmDelete:campaign=>confirmInline("Der öffentliche Eventlink wird ungültig. Die Verlosung und ihre Einstellungen werden dauerhaft entfernt. Allgemeine Aktivitätsdaten bleiben erhalten.",{title:campaign.title+" löschen?",confirmText:"Verlosung löschen",danger:true}),
     confirmDraw:campaign=>confirmInline(campaign.title+" · "+campaign.qualified+" qualifizierte Teilnehmer. Der Gewinner wird einmalig und dauerhaft gespeichert.",{title:"Grind-Verlosung abschließen?",confirmText:"Gewinner ziehen",danger:true})});
   }
   activityGoldpassView.open();
