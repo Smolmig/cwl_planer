@@ -311,8 +311,11 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const title=input("text",draft.title),start=input("date",draft.start),end=input("date",draft.end);
   title.maxLength=80;title.disabled=busy;title.onchange=()=>{draft.title=title.value;dirty=true;render()};
   for(const [key,e] of [["start",start],["end",end]]){e.disabled=busy||started;e.onchange=()=>{draft[key]=e.value;dirty=true;render()}}
-  const nameField=field("Name",title);nameField.classList.add("grind-period-name");settings.append(nameField,field("Start",start));
+  const nameField=field("Name der Veranstaltung",title);nameField.classList.add("grind-period-name");settings.append(nameField);
+  if(timed)settings.append(n("h4","Eventbeginn","grind-period-heading"));
+  settings.append(field("Start",start));
   if(timed){const st=input("time",draft.startTime);st.step="60";st.disabled=busy||started;st.onchange=()=>{draft.startTime=st.value;dirty=true;render()};settings.append(field("Startzeit",st))}
+  if(timed)settings.append(n("h4","Eventende","grind-period-heading"));
   settings.append(field(timed?"Ende":"Ende (einschließlich)",end));
   if(timed){const et=input("time",draft.endTime);et.step="60";et.disabled=busy||started;et.onchange=()=>{draft.endTime=et.value;dirty=true;render()};settings.append(field("Endzeit",et))}
   root.append(settings);
@@ -427,7 +430,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    }catch{root.append(n("p","Bitte einen gültigen Zeitraum und mindestens ein gültiges Ziel wählen.","statusline"))}
    collect("players");show(section);return;
   }
-  const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);const savebar=n("div","","grind-owner-save");savebar.append(saveBtn);root.append(savebar);activeStart=root.children.length;
+  const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);const savebar=n("div","","grind-owner-save");saveBtn.classList.add("primary");savebar.append(saveBtn);root.append(savebar);activeStart=root.children.length;
   if(!current){navigation.lastElementChild.disabled=true;show(section==="players"?"event":section);return;}
   root.append(n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));

@@ -199,7 +199,7 @@ test("Legacy Grind CWL goals remain visible and unchanged until explicitly remov
   v.open();await tick();const picker=control("Verlosung");picker.value="legacy";picker.dispatchEvent(new dom.window.Event("change"));await tick();
   assert.equal(control("CWL-Sterne").checked,true);assert.equal(root.querySelector('[aria-label="Mindestziel CWL-Sterne"]').disabled,true);
   assert.equal(control("CWL-Angriffe"),undefined);
-  const title=control("Name");title.value="Legacy umbenannt";title.dispatchEvent(new dom.window.Event("change"));
+  const title=control("Name der Veranstaltung");title.value="Legacy umbenannt";title.dispatchEvent(new dom.window.Event("change"));
   btn("Änderungen speichern").click();await tick();assert.equal(saved.rules[1].metric,"cwlStars");
   control("CWL-Sterne").click();assert.equal(control("CWL-Sterne"),undefined);
   assert.ok(control("Normale CW-Sterne"));btn("Änderungen speichern").click();await tick();

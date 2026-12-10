@@ -277,6 +277,8 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
    for(const a of geometry.items)assert.ok(a.left>=a.parentLeft-1&&a.right<=a.parentRight+1&&a.right<=geometry.f.right+1,JSON.stringify({width,a,geometry}));
    for(let i=0;i<geometry.items.length;i++)for(let j=i+1;j<geometry.items.length;j++){const a=geometry.items[i],b=geometry.items[j];assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,"overlap "+width+" "+i+" "+j)}
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"timed form overflow "+width);
+   assert.deepEqual(await timedForm.locator(".grind-period-heading").allTextContents(),["Eventbeginn","Eventende"]);
+   if(dir&&[320,390,1366].includes(width))await grind.locator("#activityGoldpassContent").screenshot({path:path.join(dir,"grind-timed-owner-"+width+".png")});
   }
   await page.setViewportSize({width:390,height:844});
   await page.evaluate(()=>{window.__timedGrind=false});
