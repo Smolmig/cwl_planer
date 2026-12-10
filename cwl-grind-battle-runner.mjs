@@ -67,18 +67,19 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
   const batch=battleObservationBatch(player,profile.body.tag,battles.body,new Date(now()).toISOString());
   for(const list of matching){
    if(report.writes>=maxWrites||deadline-now()<10000){report.skippedScopes++;continue}
-   // Keep all same-instant variants in a matching window if at least one mode
-   // is enabled. Otherwise a conflicting cross-mode variant could disappear.
-   const relevantTimes=new Set(batch.observations.filter(r=>list.some(s=>r.timestamp>=s.start&&r.timestamp<s.end&&s.modes.includes(r.mode))).map(r=>r.timestamp));
-   const rows=batch.observations.filter(r=>relevantTimes.has(r.timestamp));
+   // Send all window candidates to the guarded writer. It can see retained
+   // variants from earlier polls and keep a later cross-mode correction.
+   const rows=batch.observations.filter(r=>list.some(s=>r.timestamp>=s.start&&r.timestamp<s.end));
    if(!rows.length){report.emptyScopes++;continue}
    report.writes++;
    try{
     const result=await record({p_clan:list[0].clan_id,p_tag:currentTag,p_player:player,p_rows:rows});
     if(result?.skipped){report.skippedScopes++;continue}
-    if(!Number.isSafeInteger(result?.inserted)||!Number.isSafeInteger(result?.duplicates)||result.inserted<0||result.duplicates<0||
-       result.inserted+result.duplicates>rows.length){report.writeFailures++;continue}
-    report.successfulScopes++;
+    const filtered=result?.filtered??0;
+    if(!Number.isSafeInteger(filtered)||filtered<0||!Number.isSafeInteger(result?.inserted)||!Number.isSafeInteger(result?.duplicates)||result.inserted<0||result.duplicates<0||
+       result.inserted+result.duplicates+filtered!==rows.length){report.writeFailures++;continue}
+    if(result.inserted+result.duplicates===0)report.emptyScopes++;
+    else report.successfulScopes++;
    }catch{report.writeFailures++}
   }
  }

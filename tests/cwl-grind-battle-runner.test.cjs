@@ -26,7 +26,7 @@ test("one pair of reads per player; tenant-specific windows and conflicting vari
  const result=await run({...context,...m,scopes:[scope(a,tag,p,1,5),scope(b,tag,p,3,5,["HOME_VILLAGE"]),scope(c,foreign,p),scope(a,foreign,q)]});
  assert.equal(result.requests,2);assert.equal(result.writes,2);
  assert.equal(m.writes[0].p_clan,a);assert.equal(m.writes[1].p_clan,b);
- assert.deepEqual(m.writes[0].p_rows.map(x=>[x.timestamp,x.mode]).sort(),[[ts(2),"RANKED"],[ts(4),"HOME_VILLAGE"],[ts(4),"RANKED"]].sort());
+ assert.deepEqual(m.writes[0].p_rows.map(x=>[x.timestamp,x.mode]).sort(),[[ts(2),"RANKED"],[ts(3),"HOME_VILLAGE"],[ts(4),"HOME_VILLAGE"],[ts(4),"RANKED"]].sort());
  assert.deepEqual(m.writes[1].p_rows.map(x=>[x.timestamp,x.mode]).sort(),[[ts(3),"HOME_VILLAGE"],[ts(4),"HOME_VILLAGE"],[ts(4),"RANKED"]].sort());
 });
 test("cursor rotates across players and never exceeds request ceiling",async()=>{
@@ -55,4 +55,10 @@ test("deadline and write ceiling stop work; stale scope, failed write and empty 
  x=await run({...context,...m,scopes,record:async()=>({skipped:"no_open_scope"})});assert.equal(x.successfulScopes,0);assert.equal(x.skippedScopes,2);
  x=await run({...context,...m,scopes,record:async()=>null});assert.equal(x.writeFailures,2);
  const empty=mocks({items:[]});x=await run({...context,...empty,scopes});assert.equal(x.emptyScopes,2);assert.equal(x.writes,0);
+});
+
+test("a correction-only response is forwarded for server reconciliation, and filtered rows are not credited",async()=>{
+ const {collectBattleEvidence:run}=await load(),m=mocks({items:[item(2,"homeVillage")]});
+ let x=await run({...context,...m,scopes:[scope(a,tag,p)],record:async v=>{assert.equal(v.p_rows[0].mode,"HOME_VILLAGE");return {inserted:0,duplicates:0,filtered:1}}});
+ assert.equal(x.successfulScopes,0);assert.equal(x.emptyScopes,1);
 });
