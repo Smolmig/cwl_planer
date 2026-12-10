@@ -62,13 +62,13 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
   const sample=profileCounter?.(player,profile.body,new Date(now()).toISOString())??null;
   let batch=null,stop=false;
   if(deadline-now()>=18000){
-   let battles;report.requests++;
+   let battles;const readStarted=new Date(now()).toISOString();report.requests++;
    try{battles=await read(path+"/battlelog")}catch{}
    if(battles?.status===429){report.rateLimited=true;stop=true}
    else if(battles?.status!==200)report.readFailures++;
    else{
     const candidate=battleObservationBatch(player,profile.body.tag,battles.body,new Date(now()).toISOString());
-    if(candidate.issues.length)report.readFailures++;else batch=candidate;
+    if(candidate.issues.length)report.readFailures++;else batch={...candidate,pollMeta:{...candidate.pollMeta,readStarted}};
    }
   }else stop=true;
   if(!batch&&!sample){if(stop)break;continue}
@@ -80,7 +80,7 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
    const rows=batch?batch.observations.filter(r=>list.some(s=>r.timestamp>=s.start&&r.timestamp<s.end)):null;
    report.writes++;
    try{
-    const result=await record({p_clan:list[0].clan_id,p_tag:currentTag,p_player:player,p_rows:rows,p_poll_quality:pollQuality,...(sample?{p_games_at:sample.observedAt,p_games_value:sample.value}:{})});
+    const result=await record({p_clan:list[0].clan_id,p_tag:currentTag,p_player:player,p_rows:rows,p_poll_quality:pollQuality,...(batch?{p_poll_meta:batch.pollMeta}:{}),...(sample?{p_games_at:sample.observedAt,p_games_value:sample.value}:{})});
     if(result?.skipped){report.skippedScopes++;continue}
     if(sample){if(["baseline","increase","unchanged","new_visit","gap","reset","boundary","duplicate_or_old"].includes(result?.games?.status))report.gamesPolls++;else report.gamesFailures++;}
     if(!batch)continue;

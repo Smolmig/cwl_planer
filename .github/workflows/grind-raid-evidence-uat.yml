@@ -51,6 +51,8 @@ on:
       - 'tests/sql/cwl-grind-empty-pool-closure.sql'
       - 'supabase/experimental/grind-coverage-observations.sql'
       - 'tests/sql/cwl-grind-coverage-observations.sql'
+      - 'supabase/experimental/grind-raw-response-coverage.sql'
+      - 'tests/sql/cwl-grind-raw-response-coverage.sql'
       - 'cwl-grind-qualification.mjs'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
@@ -169,6 +171,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-goal-policy-integration.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-empty-pool-closure.sql -f tests/sql/cwl-grind-empty-pool-closure.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-coverage-observations.sql -f tests/sql/cwl-grind-coverage-observations.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-raw-response-coverage.sql -f tests/sql/cwl-grind-raw-response-coverage.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants

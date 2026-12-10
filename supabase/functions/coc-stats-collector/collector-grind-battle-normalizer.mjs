@@ -7,7 +7,7 @@ const modes=new Map([["home_village","HOME_VILLAGE"],["homevillage","HOME_VILLAG
 const canonicalMode=x=>typeof x==="string"?modes.get(x.toLowerCase()):undefined;
 const finite=x=>typeof x==="number"&&Number.isFinite(x)&&x>=0;
 const validTag=x=>typeof x==="string"&&tagPattern.test(x);
-function parseBattleTime(s){
+export function parseBattleTime(s){
  if(typeof s!=="string")return null;
  const compact=/^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})(\.\d{3})?Z$/.exec(s);
  const iso=compact?compact[1]+"-"+compact[2]+"-"+compact[3]+"T"+compact[4]+":"+compact[5]+":"+compact[6]+(compact[7]||".000")+"Z":s;
