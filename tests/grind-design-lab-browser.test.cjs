@@ -14,6 +14,7 @@ test("Design Lab v2 keeps complete category cards and one adaptive shell across 
   assert.equal(await page.locator(".player-grid .panel").count(),12);
   for(const [width,height] of [[320,700],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[3440,1440]]){
    await page.setViewportSize({width,height});
+   await page.waitForFunction(w=>innerWidth===w&&matchMedia("(min-width:1000px)").matches===(w>=1000),width);
    const geo=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth+2,nav:getComputedStyle(document.querySelector(".nav")).flexDirection,columns:getComputedStyle(document.querySelector(".player-grid")).gridTemplateColumns.split(" ").length,goals:[...document.querySelectorAll(".player-grid .panel")].every(p=>p.querySelectorAll(".goal").length===6)}));
    assert.equal(geo.overflow,false,JSON.stringify({width,geo}));assert.equal(geo.nav,width>=1000?"column":"row");assert.ok(geo.goals);
    if(width>=1366)assert.ok(geo.columns>=2,JSON.stringify({width,geo}));
