@@ -26,3 +26,14 @@ END
 $handover$;
 REVOKE ALL ON FUNCTION public.cwl_grind_confirm_handover(uuid,uuid,bigint,boolean) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.cwl_grind_confirm_handover(uuid,uuid,bigint,boolean) TO authenticated;
+
+-- Advertise capability via existing owner-only wrapper; fail closed if upstream changed.
+DO $patch$
+DECLARE f regprocedure:='private.cwl_activity_manage(uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean)'::regprocedure;
+ d text:=pg_get_functiondef(f);
+ a text:=' IF p_action=''read'' THEN';
+ b text:=' IF p_action=''capabilities'' THEN result:=result||jsonb_build_object(''handoverAvailable'',true);END IF;'||chr(10)||a;
+BEGIN
+ IF (length(d)-length(replace(d,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'handover capability anchor changed';END IF;
+ EXECUTE replace(d,a,b);
+END $patch$;
