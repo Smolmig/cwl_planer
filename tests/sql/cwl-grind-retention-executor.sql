@@ -89,7 +89,9 @@ BEGIN
  IF (SELECT to_jsonb(a) FROM public.cwl_activity_campaigns a WHERE id=event_id) IS DISTINCT FROM before_event THEN
   RAISE EXCEPTION 'campaign receipt removed';
  END IF;
+ SELECT count(*) INTO before_runs FROM private.cwl_grind_retention_runs;
  r:=private.cwl_grind_retention_tick();
- IF (r->>'deleted')::int<>0 THEN RAISE EXCEPTION 'non-idempotent execute %',r; END IF;
+ IF (r->>'deleted')::int<>0 OR (r->>'limit')::int<>500 THEN RAISE EXCEPTION 'non-idempotent execute or wrong scheduled limit %',r; END IF;
+ IF (SELECT count(*) FROM private.cwl_grind_retention_runs)<>before_runs THEN RAISE EXCEPTION 'no-op scheduled execution added audit rows'; END IF;
 END $test$;
 ROLLBACK;
