@@ -1,0 +1,165 @@
+name: Grind Battlelog private evidence UAT
+on:
+  pull_request:
+    paths:
+      - 'cwl-grind-battle-evidence.mjs'
+      - 'cwl-grind-battle-runner.mjs'
+      - 'supabase/functions/coc-stats-collector/collector-grind-battle-*.mjs'
+      - 'supabase/functions/coc-stats-collector/index.ts'
+      - 'supabase/experimental/grind-battle-bridge.sql'
+      - 'tests/sql/cwl-grind-battle-bridge.sql'
+      - 'tests/cwl-grind-battle-bridge.test.cjs'
+      - 'tests/cwl-grind-battle-runner.test.cjs'
+      - 'cwl-activity-raffle-core.mjs'
+      - 'tests/cwl-grind-battle-evidence.test.cjs'
+      - 'supabase/experimental/grind-battle-evidence.sql'
+      - 'supabase/experimental/grind-battle-scope.sql'
+      - 'supabase/experimental/grind-battle-control.sql'
+      - 'supabase/experimental/grind-battle-membership.sql'
+      - 'supabase/experimental/grind-battle-roster-compaction.sql'
+      - 'tests/sql/cwl-grind-battle-roster-compaction.sql'
+      - 'supabase/experimental/grind-battle-progress.sql'
+      - 'supabase/experimental/grind-games-counter.sql'
+      - 'supabase/experimental/grind-games-bridge.sql'
+      - 'tests/sql/cwl-grind-games-bridge.sql'
+      - 'tests/sql/cwl-grind-games-counter.sql'
+      - 'tests/sql/cwl-grind-battle-progress.sql'
+      - 'tests/sql/cwl-grind-battle-membership.sql'
+      - 'tests/sql/cwl-grind-battle-control.sql'
+      - 'scripts/verify_portable_witness_archive.py'
+      - 'tests/sql/cwl-grind-battle-scope.sql'
+      - 'scripts/cwl-activity-campaign-release.sql'
+      - 'supabase/migrations/20261110114500_cwl_clan_member_tenure.sql'
+      - 'tests/sql/cwl-grind-battle-evidence.sql'
+      - '.github/workflows/grind-battle-evidence-uat.yml'
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LOCAL_WORK: /tmp/cwl-battle-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+      - name: Disposable database
+        run: |
+          set -euo pipefail
+          mkdir -p "$LOCAL_WORK"
+          cd "$LOCAL_WORK"
+          supabase init --yes
+          # Isolate all configured listener ports; runner host may already use
+          # the CLI defaults. Retry only disposable container startup.
+          python3 - <<'PY'
+          import re, socket
+          from pathlib import Path
+          config=Path("supabase/config.toml")
+          used=[]
+          def fresh(match):
+              sock=socket.socket()
+              sock.bind(("127.0.0.1",0))
+              used.append(sock)
+              return match.group(1)+str(sock.getsockname()[1])+match.group(2)
+          raw=config.read_text()
+          config.write_text(re.sub(r"(?m)^(\s*(?:port|shadow_port|inspector_port)\s*=\s*)\d+(\s*(?:#.*)?$)",fresh,raw))
+          for sock in used: sock.close()
+          PY
+          if ! supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor; then
+            supabase stop --no-backup || true
+            supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          fi
+          umask 077
+          supabase status -o env > local.env
+      - name: Private Battlelog evidence and ACL
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029231032_cwl_clan_creation_owner_read_policy.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-evidence.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-battle-evidence.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110114500_cwl_clan_member_tenure.sql
+          # Exact campaign-table DDL only; unrelated historical functions are not needed in this isolated fixture.
+          sed '/^create table public.cwl_activity_member_marks(/,$d' scripts/cwl-activity-campaign-release.sql > "$LOCAL_WORK/campaign-table.sql"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/campaign-table.sql" -f supabase/experimental/grind-battle-scope.sql -f tests/sql/cwl-grind-battle-scope.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-control.sql -f tests/sql/cwl-grind-battle-control.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-membership.sql -f tests/sql/cwl-grind-battle-membership.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-progress.sql -f tests/sql/cwl-grind-battle-progress.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-bridge.sql -f tests/sql/cwl-grind-battle-bridge.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-roster-compaction.sql -f tests/sql/cwl-grind-battle-roster-compaction.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-games-counter.sql -f tests/sql/cwl-grind-games-counter.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-games-bridge.sql -f tests/sql/cwl-grind-games-bridge.sql
+      - name: Encrypted private-schema recovery for battle variants, rotation cursor and membership points
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/backup"
+          mkdir -p "$work"
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          fixture=Path("tests/sql/cwl-grind-battle-evidence.sql").read_text().rstrip()
+          assert fixture.endswith("ROLLBACK;")
+          (Path(sys.argv[1])/"seed.sql").write_text(fixture[:-len("ROLLBACK;")]+"COMMIT;\n")
+          roster=Path("tests/sql/cwl-grind-battle-membership.sql").read_text().rstrip()
+          assert roster.endswith("ROLLBACK;")
+          (Path(sys.argv[1])/"roster-seed.sql").write_text(roster[:-len("ROLLBACK;")]+"COMMIT;\n")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql" -f "$work/roster-seed.sql"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE private.cwl_grind_battle_control SET enabled=false,cursor_tag='#G9QL';"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "INSERT INTO private.cwl_grind_battle_poll_status(clan_id,source_clash_tag,player_tag,last_poll_at,last_clean_at,last_quality) VALUES ('f4170000-0000-4000-8000-000000000022','#2PYL','#G9QL','2026-03-10T12:30:00Z','2026-03-10T12:00:00Z','partial');"
+          supabase db dump --db-url "$DB_URL" --schema private -f "$work/schema.sql"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/data.sql"
+          grep -E '^CREATE TABLE .*cwl_grind_battle_observations' "$work/schema.sql" >/dev/null
+          grep -E '^CREATE TABLE .*cwl_grind_battle_control' "$work/schema.sql" >/dev/null
+          grep -E '^CREATE TABLE .*cwl_grind_battle_roster_points' "$work/schema.sql" >/dev/null
+          grep -E '^CREATE TABLE .*cwl_grind_battle_poll_status' "$work/schema.sql" >/dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          sections=copy_sections(root/"recovered.sql")
+          variants=sections["private.cwl_grind_battle_observations"]
+          control=sections["private.cwl_grind_battle_control"]
+          points=sections["private.cwl_grind_battle_roster_points"]
+          assert len(variants["rows"])==7
+          assert len(control["rows"])==1
+          assert len(points["rows"])==8
+          status=sections["private.cwl_grind_battle_poll_status"]
+          assert len(status["rows"])==1
+          (root/"restore.sql").write_text(variants["sql"]+control["sql"]+points["sql"]+status["sql"])
+          PY
+          copy_sql="COPY (SELECT * FROM private.cwl_grind_battle_observations ORDER BY clan_id,source_clash_tag,player_tag,battle_at,mode,stars,destruction,opponent_tag) TO STDOUT"
+          control_sql="COPY (SELECT * FROM private.cwl_grind_battle_control) TO STDOUT"
+          points_sql="COPY (SELECT * FROM private.cwl_grind_battle_roster_points ORDER BY clan_id,source_clash_tag,player_tag,observed_at,is_present,visit_number) TO STDOUT"
+          status_sql="COPY (SELECT * FROM private.cwl_grind_battle_poll_status ORDER BY clan_id,source_clash_tag,player_tag) TO STDOUT"
+          membership_sql="SELECT * FROM private.cwl_grind_battle_membership_review('f4170000-0000-4000-8000-000000000022','#2PYL','#G9QL','2000-01-01','2100-01-01')"
+          replay_sql="SELECT * FROM private.cwl_grind_battle_reconciled('f4170000-0000-4000-8000-000000000002','#2PYL','#G9QL','2026-03-01','2026-03-02')"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$points_sql" -c "$status_sql" -c "$replay_sql" -c "$membership_sql" > "$work/before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "TRUNCATE private.cwl_grind_battle_observations,private.cwl_grind_battle_control,private.cwl_grind_battle_roster_points,private.cwl_grind_battle_poll_status" -f "$work/restore.sql"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$points_sql" -c "$status_sql" -c "$replay_sql" -c "$membership_sql" > "$work/after"
+          cmp "$work/before" "$work/after"
+      - name: Stop disposable database
+        if: always()
+        run: |
+          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup) || true; fi
+          rm -rf "$LOCAL_WORK"
+  adapter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/cwl-grind-battle-evidence.test.cjs tests/cwl-grind-battle-runner.test.cjs tests/cwl-grind-battle-bridge.test.cjs

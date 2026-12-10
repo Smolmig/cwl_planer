@@ -1,0 +1,15 @@
+# START HERE — current project handoff
+Updated 10 December 2026, 15:00 CET. This is a pointer to live repo and documented decisions, not a substitute for checking GitHub/Supabase state.
+
+## Active work: Goldpass Grind
+- Repository Smolmig/cwl_planer, active release PR [#417](https://github.com/Smolmig/cwl_planer/pull/417), feature/351-grind-battle-evidence. Read PR head and current CI before making changes.
+- [Pilot release checklist](GRIND_PILOT_RELEASE.md) is the authoritative chronological handoff: installed migrations, collector version, schedule, gates, next concrete action. Backend already installed; don't repeat migrations.
+- [Accepted design](GRIND_OBSIDIAN_ACCEPTANCE.md): Obsidian Gold V4.1 approved, exact reference HTML stored under docs/design. Responsive top desktop / fixed mobile navigation, pointer spotlight, blur dialog, full category progress, no slogans. Do not redesign now.
+- [Public progress](GRIND_PUBLIC_PROGRESS_ACCEPTANCE.md) and [tracking acceptance](GRIND_TRACKING_ACCEPTANCE.md) describe scope, coverage, public link and source limitations. No CWL or capital gold in new Grind; count complete raid weekends, all available attacks 5/5 or 6/6. Keep accumulated progress across reset/leave/rejoin; tolerate small unobserved short visits, no manual adjudication of ordinary ambiguous attacks. Flexible category qualification and optional bonus tickets. No synthetic data for real event test.
+- User wants real pilot on 10 Dec, official launch 11 Dec if tracking works. Test duration chosen by user; no automatic draw or event creation by assistant. No claim all categories ready until actual source evidence. Current next action CI then UI release; new-source eligibility gates remain disabled until live validation.
+
+## Later, not now
+See [Cloud UX architecture roadmap](CLOUD_UX_ARCHITECTURE_ROADMAP.md). Intelligent planner highest functional priority after Grind; coherent CWL UI later, incremental extraction instead of deleting existing UI. Targeted UI fixes, clan management, help, language switching, eventual Cloud-only transition. Preserve existing behavior and data. Avoid storage/security overhauls unrelated to launch.
+
+## Continuation protocol
+When a new chat starts: read this file from current PR or main if merged, inspect latest branch head, CI, and actual Supabase state. Read relevant acceptance docs and existing implementation before modifying. Record every substantive commit/deployment, current blocker, test outcome, and next executable action in the pilot checklist or successor handoff. Never assume that old chat status equals deployment status.

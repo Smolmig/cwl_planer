@@ -165,17 +165,18 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   view.open();await tick();btn("Testen").click();assert.equal(control("Teilnahmeregel").value,"all");
   for(const name of ["CWL-Sterne","CWL-Angriffe","CWL-Dreier"])assert.equal(control(name),undefined);
   set("Ende (einschließlich)","2026-12-24");btn("Aktiver Clan").click();
-  assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"2000");
+  assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"1800");
   set("Teilnahmeregel","flex");set("Benötigte Wahlkategorien","1");
   control("Bonuslose aktivieren").click();
   assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
   assert.match(root.textContent,/Grundlose \+ .* Bonuslose/);
-  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","2000");
+  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","1800");
   assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
   set("Bonusziel Spenden","4000");assert.ok(btn("Testziehung starten"));
   set("Benötigte Wahlkategorien","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
   set("Benötigte Wahlkategorien","1");assert.ok(btn("Testziehung starten"));
-  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren"),undefined);assert.ok(btn("Testziehung starten"));
+  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);assert.ok(btn("Testziehung starten"));
+  control("Bonuslose aktivieren").click();assert.equal(control("Bonuslose aktivieren").checked,false);assert.ok(btn("Testziehung starten"));
   assert.deepEqual(calls,["list"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
@@ -204,5 +205,103 @@ test("Legacy Grind CWL goals remain visible and unchanged until explicitly remov
   assert.ok(control("Normale CW-Sterne"));btn("Änderungen speichern").click();await tick();
   assert.deepEqual(saved.rules,[{metric:"donations",minimum:100}]);
   assert.equal(control("CWL-Sterne"),undefined);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("template keeps chosen CW metric and suggests period-specific new goals, no capital gold or raw raid goals",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const v=createActivityCampaignView({root,getContext:()=>c,api:async()=>[],today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();btn("Testen").click();
+  const end=control("Ende (einschließlich)");end.value="2026-12-24";end.dispatchEvent(new dom.window.Event("change"));
+  btn("Aktiver Clan").click();control("Normale CW-Sterne").click();control("Normale CW-Angriffe").click();
+  assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Angriffe"]').value,"6");
+  btn("Grind-Challenge").click();
+  assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Sterne"]'),null);
+  assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Angriffe"]').value,"7");
+  assert.equal(control("Hauptstadtgold"),undefined);assert.equal(control("Raid-Angriffe"),undefined);
+  assert.ok(control("Vollständige Raid-Wochenenden"));
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("All-category mode can enable performance bonuses; flexible mode shows simple count and hides advanced settings by default",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const v=createActivityCampaignView({root,getContext:()=>c,api:async()=>[],today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  const set=(t,value)=>{const e=control(t);assert.ok(e,t);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
+  v.open();await tick();btn("Testen").click();
+  assert.equal(control("Teilnahmeregel").value,"all");
+  assert.equal(control("Benötigte Wahlkategorien"),undefined);
+  control("Bonuslose aktivieren").click();
+  assert.equal(control("Bonuslose aktivieren").checked,true);
+  assert.equal(control("Leistungsbonus Spenden").closest("details").open,false);
+  set("Leistungsbonus Spenden","donations");
+  assert.ok(Number(control("Bonusziel Spenden").value)>Number(root.querySelector('[aria-label="Mindestziel Spenden"]').value));
+  set("Teilnahmeregel","flex");
+  assert.equal(control("Benötigte Wahlkategorien").value,"1");
+  assert.equal(control("Spenden").type,"checkbox");
+  assert.ok([...root.querySelectorAll("details")].some(d=>d.querySelector("summary")?.textContent==="Einzelne Pflichtkategorien (optional)"&&!d.open));
+  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("New sources require server capabilities outside sandbox; manual goals survive preset changes",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],ctx={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  let caps={raidAvailable:false,battleAvailable:false,gamesAvailable:false};
+  const v=createActivityCampaignView({root,getContext:()=>ctx,api:async req=>{calls.push(req);return []},loadCapabilities:async()=>caps,today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();btn("Neue Verlosung").click();
+  assert.equal(control("Ranked-Angriffe"),undefined);assert.equal(control("Multiplayer-Siege"),undefined);assert.equal(control("Clanspiele-Punkte"),undefined);
+  btn("Entwurf verwerfen").click();await tick();btn("Testen").click();
+  for(const name of ["Ranked-Angriffe","Multiplayer-Siege","Clanspiele-Punkte"])control(name).click();
+  const goal=t=>root.querySelector('[aria-label="Mindestziel '+t+'"]');
+  goal("Ranked-Angriffe").value="42";goal("Ranked-Angriffe").dispatchEvent(new dom.window.Event("change"));
+  btn("Grind-Challenge").click();
+  assert.equal(goal("Ranked-Angriffe").value,"42");assert.equal(goal("Multiplayer-Siege").value,"100");assert.equal(goal("Clanspiele-Punkte").value,"4000");
+  assert.match(root.textContent,/frei editierbare Startwerte/);assert.match(root.textContent,/Beispiel-Fortschritt/);
+  assert.equal(btn("Verlosung anlegen"),undefined);
+  caps={raidAvailable:false,battleAvailable:true,gamesAvailable:false};
+  btn("Test beenden").click();await tick();btn("Neue Verlosung").click();
+  assert.ok(control("Ranked-Angriffe"));assert.ok(control("Multiplayer-Siege"));assert.equal(control("Clanspiele-Punkte"),undefined);
+  assert.ok(calls.every(c=>c.action==="list"));
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("Owner publication controls confirm sharing, keep stable link and clear it on context change",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>",{url:"https://example.invalid/cwl_planer/cloud-app.html"}),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],ctx={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const id="f4260000-0000-4000-8000-000000000003",publicId="f4260000-0000-4000-8000-000000000007";
+  const saved={id,title:"Test",start:"2026-12-11",end:"2026-12-24",rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  let published=false,confirmed=false,copied="";
+  const view=createActivityCampaignView({root,getContext:()=>ctx,today:()=>"2026-12-11",api:async req=>req.action==="list"?[saved]:saved,
+   publicationApi:async req=>{calls.push(req.action);if(req.action==="publish")published=true;if(req.action==="withdraw")published=false;return {published,publicId:published?publicId:null,refreshedAt:"2026-12-11T00:00:00Z"}},
+   confirmPublication:async()=>confirmed,copyPublicLink:async link=>{copied=link}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  view.open();await tick();const picker=root.querySelector("select");picker.value=id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.deepEqual(calls,["status"]);btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status"]);
+  confirmed=true;btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status","publish"]);
+  const link="https://example.invalid/cwl_planer/grind.html#event="+publicId;
+  assert.equal(root.querySelector("a[target='_blank']").href,link);
+  btn("Link kopieren").click();await tick();assert.equal(copied,link);
+  btn("Fortschritt aktualisieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']").href,link);
+  btn("Link deaktivieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']"),null);
+  assert.deepEqual(calls,["status","publish","refresh","withdraw"]);
+  assert.equal(view.accessChanged({...ctx,session:2}),false);assert.equal(root.textContent,"");
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });

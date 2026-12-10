@@ -306,6 +306,20 @@ async function runPendingStrategic(settings){
   return response({ok:true,strategicComputed:1,strategicChanged:changed?1:0,strategicPerformance:result.performance,strategicSkipped:result.changed&&!changed?1:0,...(result.changed&&!changed?{strategicReason:"publication_rejected"}:{})});
  }catch{try{await finish("failed")}catch{/* Unconfirmed receipt will expire; never claim success. */}return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }
+// Isolated Grind fast lane: authenticated internal Cron only, no CWL work.
+async function runGrindBattleFastLane(settings){
+ // The signed cron lane is opt-in via the administrator-owned DB lease.
+ // Explicit false remains an emergency stop; ordinary collector stays unchanged.
+ if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")==="false"||Deno.env.get("CWL_GRIND_BATTLE_FAST_LANE_ENABLED")==="false")return response({ok:true,grindBattle:{enabled:false}});
+ const deadline=Date.now()+PER_RUN_BUDGET_MS;
+ try{
+  const groups=await loadLinkedClans(settings);
+  const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
+  const grindBattle=await collectScheduledGrindBattles({enabled:"true",rest,settings,linkedGroups:groups,deadline,fastLane:true,
+   read:path=>activityProbeRead(path,settings.gameKey)});
+  return response({ok:true,grindBattle});
+ }catch{return response({ok:false,error:"grind_battle_unavailable"},503)}
+}
 export default {
   fetch:async request=>{
     if(request.method!=="POST")return response({ok:false,error:"method_not_allowed"},405);
@@ -326,6 +340,7 @@ export default {
       console.info("collector_verified_trigger=internal_cron");
       let body;try{body=await request.json()}catch{return response({ok:false,error:"invalid_body"},400)}
       if(body?.strategicPending===true)return runPendingStrategic(settings);
+      if(body?.grindBattlePending===true)return runGrindBattleFastLane(settings);
     }else{
       // GitHub's short-lived JWT is verified against its real issuer's JWKS
       // and exact immutable workflow/repository identity (unchanged).
@@ -441,6 +456,18 @@ export default {
         });
       }catch{grindRaid={enabled:false,status:"unavailable"}}
     }
+    // Experimental Battlelog capture is opt-in in BOTH environment and DB.
+    // Always after ordinary collection and Raid. A failure is isolated.
+    let grindBattle:Record<string,unknown>={enabled:false};
+    if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")==="true"&&Deno.env.get("CWL_GRIND_BATTLE_FAST_LANE_ENABLED")!=="true"){
+      try{
+        const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
+        grindBattle=await collectScheduledGrindBattles({
+          enabled:"true",rest,settings,linkedGroups:selected,deadline,
+          read:path=>activityProbeRead(path,settings.gameKey)
+        });
+      }catch{grindBattle={enabled:true,status:"unavailable"}}
+    }
     // No tags, player identities, API keys or raw war data in logs/response.
     return response({
       ok:errors===0&&tenureWriteErrors===0&&tenureSkippedProfiles===0&&seasonRolloverErrors===0,
@@ -448,7 +475,7 @@ export default {
       observedWars,observedAttacks,observedEndedWars:completed,
       tenureObservedProfiles,tenureSkippedProfiles,tenureWriteErrors,
       rosterFailureClasses,seasonRollovers,seasonRolloverErrors,strategicComputed,strategicChanged,strategicSkipped,strategicPerformance,
-      grindRaid,moreBatches:count>1,scheduledBatch:part+1,batches:count
+      grindRaid,grindBattle,moreBatches:count>1,scheduledBatch:part+1,batches:count
     },errors||tenureWriteErrors||tenureSkippedProfiles||seasonRolloverErrors?503:200);
   }
 };

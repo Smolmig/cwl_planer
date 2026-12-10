@@ -1,0 +1,59 @@
+// Obsidian Gold V4.1 presentation adapter. Never calculate actual tickets
+// or qualification; the published owner snapshot is the sole authority.
+const metrics=Object.freeze({
+ donations:["donations","Spenden","Spenden","gift"],
+ cwStars:["wars","CW-Sterne","CW-Sterne","sword"],cwAttacks:["wars","CW-Angriffe","CW-AG","sword"],cwTriples:["wars","CW-Dreier","CW-Dreier","sword"],
+ raidCompletedWeekends:["raids","Raid-Wochenenden","Raid","shield"],
+ rankedAttacks:["ranked","Ranked-Angriffe","Ranked-AG","rank"],rankedStars:["ranked","Ranked-Sterne","Ranked-ST","rank"],rankedTriples:["ranked","Ranked-Dreier","Ranked-3","rank"],
+ legendAttacks:["ranked","Legenden-Angriffe","Legende-AG","rank"],legendStars:["ranked","Legenden-Sterne","Legende-ST","rank"],
+ homeAttacks:["home","Multiplayer-Siege","MP-Siege","target"],homeStars:["home","Multiplayer-Sterne","MP-Sterne","target"],homeTriples:["home","Multiplayer-Dreier","MP-Dreier","target"],
+ clanGamesPoints:["games","Clanspiele","Clanspiele","game"],
+ discord:[null,"Discord vertreten","Discord","users"],voted:[null,"Abgestimmt / reagiert","Abgestimmt","check"]
+});
+const categoryNames={donations:"Spenden",wars:"Clankriege",raids:"Raid",ranked:"Ranked / Legende",home:"Multiplayer",games:"Clanspiele"};
+const count=(n,fallback=0)=>Number.isSafeInteger(n)&&n>=0?n:fallback;
+const fmt=v=>v==null?"–":typeof v==="boolean"?v?"Ja":"Nein":v.toLocaleString("de-AT");
+const statusText={qualified:"Qualifiziert",unknown:"Noch offen",unmet:"Nicht erfüllt",excluded:"Nicht teilnahmeberechtigt"};
+function goal(c){
+ const [category,label,short,ic]=metrics[c.metric]||[null,c.metric,c.metric,"info"];
+ const value=c.value??null,target=c.minimum;
+ return {metric:c.metric,category,label,short,ic,value,target,met:c.status==="met",status:c.status,
+  coverage:c.coverage??"unknown",
+  valueText:fmt(value),targetText:target===true?"Erforderlich":fmt(target),
+  ratio:target===true?c.status==="met"?1:0:typeof value==="number"&&target>0?Math.max(0,Math.min(1,value/target)):c.status==="met"?1:0
+ };
+}
+export function grindObsidianModel(snapshot){
+ const policy=snapshot.qualificationPolicy??null;
+ const rules=(snapshot.rules||[]).map(r=>goal({...r,value:null,status:"unknown"}));
+ const categories=[...new Set(rules.map(r=>r.category).filter(Boolean))];
+ const required=policy?categories.filter(k=>policy.requiredCategories?.includes(k)):categories;
+ const optional=categories.filter(k=>!required.includes(k));
+ const minimumOptional=policy?count(policy.minimumOptionalCategories):0;
+ const threshold=required.length+minimumOptional;
+ const bonus=policy?.bonus??null;
+ const maximumTickets=bonus?count(bonus.baseTickets,1)+count(bonus.cap):1;
+ const ruleSummary=policy
+ ? (required.length?required.length+" Pflichtkategorien"+(minimumOptional?" + "+minimumOptional+" von "+optional.length+" Wahlkategorien":""):minimumOptional+" von "+categories.length+" Kategorien")
+ : "Alle "+categories.length+" Aktivitätskategorien";
+ const players=snapshot.participants.map(p=>{
+  const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
+  const goals=rules.map(r=>goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"}));
+  const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
+  const met=groups.filter(g=>g.status==="met").length;
+  const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";
+  const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
+  const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
+  return {id:p.id,name:p.name,goals,groups,manual,met,categoryCount:categories.length,threshold,
+   qualified,status:p.status,statusText:statusText[p.status]??"Unbekannt",tickets:p.tickets,
+   base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
+   sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
+   mandatoryOpen:groups.some(g=>g.required&&g.status!=="met")||manual.some(g=>!g.met),
+   remainingOptional:Math.max(0,minimumOptional-groups.filter(g=>!g.required&&g.status==="met").length)};
+ });
+ return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,refreshedAt:snapshot.refreshedAt,
+  players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,
+  manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
+  participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
+  totalTickets:snapshot.totalTickets,official:snapshot.official??null};
+}

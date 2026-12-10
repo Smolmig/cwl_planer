@@ -1,13 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.53.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.53.0";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.53.0";
-import { createCwlLive } from "./cwl-live.mjs?v=1.53.0";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.53.0";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.53.0";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.53.0";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.53.0";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.53.0";
+import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.54.0";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.54.0";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.54.0";
+import { createCwlLive } from "./cwl-live.mjs?v=1.54.0";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.54.0";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.54.0";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.54.0";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.54.0";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.54.0";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -668,7 +668,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.53.0",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.54.0",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -733,7 +733,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.53.0").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.54.0").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});
@@ -920,6 +920,16 @@ const cloud={
   const {data,error:err}=await sb.rpc("cwl_activity_manage",args);
   if(!valid())throw Error("activity_context_changed");
   if(err)throw Error(err.message||"activity_unavailable");
+  return data;
+ },
+ async activityPublicationRequest(request){
+  const expected=clanId,epoch=accountEpoch,actor=user?.id,tag=this.getActiveClanTag();
+  const valid=()=>this.active&&role==="owner"&&!!actor&&!!expected&&clanId===expected&&accountEpoch===epoch&&user?.id===actor&&this.getActiveClanTag()===tag&&request?.context?.clanId===expected&&request?.context?.clanTag===tag&&request?.context?.session===epoch;
+  if(!valid()||!navigator.onLine)throw Error("activity_context_unavailable");
+  if(!["status","publish","refresh","withdraw"].includes(request.action)||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(request.id))throw Error("invalid_publication_request");
+  const {data,error:err}=await sb.rpc("cwl_grind_publication_manage",{p_clan:expected,p_campaign:request.id,p_action:request.action});
+  if(!valid())throw Error("activity_context_changed");
+  if(err)throw Error(err.message||"publication_unavailable");
   return data;
  },
  getGoldpassSession:()=>accountEpoch,
@@ -2038,7 +2048,7 @@ async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseS
   return {ok:false,reason:"retry_unavailable"};
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  let module;
- try{module=await import("./cloud-member-rule-retry.mjs?v=1.53.0")}catch{return {ok:false,reason:"retry_unavailable"}}
+ try{module=await import("./cloud-member-rule-retry.mjs?v=1.54.0")}catch{return {ok:false,reason:"retry_unavailable"}}
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  return module.retryMemberRuleConflict({scope,baseRevision:expectedRevision,rawBase,
   base:JSON.parse(baseSerial),local:JSON.parse(snapshot),isCurrent,readLatest:readMemberRuleMergeLatest,
@@ -2088,7 +2098,7 @@ async function writeCloud({knownRemoteRevision=null}={}){
       JSON.stringify(storage.getProfile())===latestDraft&&!blocked&&!hydrating&&!editingDialog()&&navigator.onLine&&
       JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope);
      try{
-      const module=await import("./cloud-member-rule-retry.mjs?v=1.53.0");
+      const module=await import("./cloud-member-rule-retry.mjs?v=1.54.0");
       result=await module.continueConfirmedMemberRuleCommit({scope,confirmed:confirmedFirst,
        previousDraft:profile,nextDraft:JSON.parse(latestDraft),normalize:p=>storage.normalize(p),
        isCurrent:canHydrate,commitChecked:checkedMemberRuleCommit});

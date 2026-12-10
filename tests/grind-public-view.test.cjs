@@ -1,0 +1,26 @@
+"use strict";
+const {test}=require("node:test"),assert=require("node:assert/strict"),{JSDOM}=require("jsdom");
+const tick=()=>new Promise(r=>setImmediate(r));
+const id="f4260000-0000-4000-8000-000000000007",a="a".repeat(24),b="b".repeat(24);
+function fixture(){return {schemaVersion:1,title:"Grind Test",start:"2026-12-10",end:"2027-01-06",refreshedAt:new Date().toISOString(),rules:[{metric:"donations",minimum:100}],totalTickets:4,participants:[
+{id:a,name:"Alpha",status:"qualified",tickets:4,checks:[{metric:"donations",minimum:100,value:120,status:"met",coverage:"lower_bound"}],sources:{donations:{lastObservedAt:"2026-12-10T12:00:00Z"}}},
+{id:b,name:"Beta <script>",status:"unknown",tickets:0,checks:[{metric:"donations",minimum:100,value:null,status:"unknown"}]}]}}
+test("Anonymous progress remembers player, filters participants, refreshes and fails closed on withdrawal",async()=>{
+ const {mountGrindPublic}=await import("../grind-public-view.mjs");const dom=new JSDOM("<main id='root'></main>",{url:"https://example.invalid/grind.html#event="+id});
+ const root=dom.window.document.getElementById("root"),calls=[];let data=fixture();
+ const read=async event=>{calls.push(event);if(data instanceof Error)throw data;return data};
+ let view=mountGrindPublic({root,read,win:dom.window});
+ await tick();assert.equal(root.querySelectorAll(".people .card").length,2);assert.equal(calls[0],id);assert.equal(root.querySelector("script"),null);
+ root.querySelector(".people button").click();assert.match(root.querySelector(".mine").textContent,/Alpha/);
+ const search=root.querySelector("input[type=search]");search.value="beta";search.dispatchEvent(new dom.window.Event("input"));assert.equal(root.querySelectorAll(".people .card").length,1);assert.match(root.querySelector(".people").textContent,/Beta/);
+ view.destroy();view=mountGrindPublic({root,read,win:dom.window});await tick();assert.match(root.querySelector(".mine").textContent,/Alpha/);
+ data=new Error("network");await view.refresh();assert.match(root.textContent,/veraltet/);assert.match(root.textContent,/Alpha/);
+ data=null;await view.refresh();assert.match(root.textContent,/deaktiviert/);assert.doesNotMatch(root.textContent,/Alpha/);
+ view.destroy();dom.window.close();
+});
+test("Public official result validates winning index; no random winner and malformed data rejected",async()=>{
+ const {validatePublicSnapshot,eventIdFromHash}=await import("../grind-public-view.mjs");
+ assert.equal(eventIdFromHash("#event="+id),id);assert.equal(eventIdFromHash("#event=invalid"),null);
+ const x=fixture();x.official={winnerId:a,ticket:3,pool:[{id:a,name:"Alpha",tickets:4}]};assert.equal(validatePublicSnapshot(x),x);
+ assert.throws(()=>validatePublicSnapshot({...x,official:{...x.official,winnerId:b}}));assert.throws(()=>validatePublicSnapshot({...x,totalTickets:5}));
+});
