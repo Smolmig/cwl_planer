@@ -33,6 +33,7 @@ BEGIN
  IF jsonb_array_length(receipt->'pool')<>3 THEN RAISE EXCEPTION 'fixture pool wrong';END IF;
  BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,rev,p_title=>'unclaimed');RAISE EXCEPTION 'replacement without review';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_not_pending' THEN RAISE;END IF;END;
  r:=public.cwl_activity_manage(c,'review_winner',a,rev,p_discord=>false);rev:=(r->>'revision')::bigint;
+ BEGIN PERFORM public.cwl_activity_manage(c,'close_unawarded',a,rev,p_title=>'unclaimed');RAISE EXCEPTION 'premature closure';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_pool_not_empty' THEN RAISE;END IF;END;
  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"f4300000-0000-4000-8000-000000000009"}',true);
  BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,rev,p_title=>'unclaimed');RAISE EXCEPTION 'outsider allowed';EXCEPTION WHEN insufficient_privilege THEN NULL;END;
  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"f4300000-0000-4000-8000-000000000001"}',true);
@@ -44,12 +45,14 @@ BEGIN
  IF r->'official' IS DISTINCT FROM receipt OR r#>'{replacementDraws,0}' IS DISTINCT FROM hist->0 OR jsonb_array_length(r->'replacementDraws')<>2 OR r#>>'{replacementDraws,1,winner,tag}' IN (oldtag,firsttag) THEN RAISE EXCEPTION 'history mutated or winner repeated';END IF;
  r:=public.cwl_activity_manage(c,'review_winner',a,(r->>'revision')::bigint,p_discord=>false);rev:=(r->>'revision')::bigint;
  BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,rev,p_title=>'unclaimed');RAISE EXCEPTION 'empty replacement pool allowed';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_pool_empty' THEN RAISE;END IF;END;
- r:=public.cwl_activity_manage(c,'review_winner',a,rev,p_discord=>true);hist:=r->'replacementDraws';
- BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,(r->>'revision')::bigint,p_title=>'declined');RAISE EXCEPTION 'confirmed prize replaced';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_not_pending' THEN RAISE;END IF;END;
+ r:=public.cwl_activity_manage(c,'close_unawarded',a,rev,p_title=>'unclaimed');hist:=r->'replacementDraws';
+ IF r#>>'{winnerReview,status}' IS DISTINCT FROM 'unawarded' THEN RAISE EXCEPTION 'closure missing';END IF;
+ BEGIN PERFORM public.cwl_activity_manage(c,'review_winner',a,(r->>'revision')::bigint,p_discord=>true);RAISE EXCEPTION 'closed prize reopened';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_review_not_pending' THEN RAISE;END IF;END;
+ BEGIN PERFORM public.cwl_activity_manage(c,'replace_winner',a,(r->>'revision')::bigint,p_title=>'declined');RAISE EXCEPTION 'closed prize replaced';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'winner_replacement_not_pending' THEN RAISE;END IF;END;
  r:=public.cwl_activity_manage(c,'read',a);
- IF r->'official' IS DISTINCT FROM receipt OR r->'replacementDraws' IS DISTINCT FROM hist OR r#>>'{winnerReview,status}' IS DISTINCT FROM 'confirmed' THEN RAISE EXCEPTION 'read did not preserve history';END IF;
+ IF r->'official' IS DISTINCT FROM receipt OR r->'replacementDraws' IS DISTINCT FROM hist OR r#>>'{winnerReview,status}' IS DISTINCT FROM 'unawarded' THEN RAISE EXCEPTION 'read did not preserve history';END IF;
  projection:=public.cwl_grind_public_read(pub);
- IF projection->'official' IS DISTINCT FROM original_public->'official' OR projection->>'prizeStatus' IS DISTINCT FROM 'confirmed' OR jsonb_array_length(projection->'replacementDraws')<>2 OR jsonb_array_length(projection#>'{replacementDraws,1,pool}')<>1 OR projection#>'{replacementDraws,0}' ? 'reason' OR projection#>'{replacementDraws,0}' ? 'drawnBy' THEN RAISE EXCEPTION 'public replacement projection invalid';END IF;
+ IF projection->'official' IS DISTINCT FROM original_public->'official' OR projection->>'prizeStatus' IS DISTINCT FROM 'unawarded' OR jsonb_array_length(projection->'replacementDraws')<>2 OR jsonb_array_length(projection#>'{replacementDraws,1,pool}')<>1 OR projection#>'{replacementDraws,0}' ? 'reason' OR projection#>'{replacementDraws,0}' ? 'drawnBy' THEN RAISE EXCEPTION 'public replacement projection invalid';END IF;
 END $test$;
 RESET ROLE;
 ROLLBACK;
