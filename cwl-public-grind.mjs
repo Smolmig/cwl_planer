@@ -5,7 +5,7 @@ const METRICS=Object.freeze({
  cwReliabilityPct:"CW-Angriffsquote",raidAttacks:"Raid-Angriffe",raidCompletedWeekends:"Raid-Wochenenden",
  raidParticipationPct:"Raid-Teilnahme",capitalGold:"Kapitalegold"
 });
-const CATEGORIES=Object.freeze({donations:"Spenden",cw:"Clankrieg",raids:"Raid-Wochenenden"});
+const CATEGORIES=Object.freeze({donations:"Spenden",wars:"Clankrieg",raids:"Raid-Wochenenden"});
 const phases=new Set(["scheduled","running","review","drawn"]);
 const statuses=new Set(["qualified","pending","notQualified"]);
 const coverage=new Set(["complete","lower_bound","unknown"]);
@@ -56,7 +56,7 @@ export function normalizePublicGrind(raw){
 }
 export function progressPresentation(g){
  if(g.value===null)return {text:"Noch keine gesicherten Daten",percent:null};
- const prefix=g.coverage==="lower_bound"&&g.value>0?"Mind. ":"";
+ const prefix=g.coverage==="lower_bound"?"Mind. ":"";
  const suffix=g.unit?" "+g.unit:"";
  return {text:prefix+g.value+suffix+" / "+g.minimum+suffix,percent:Math.min(100,g.value/g.minimum*100)};
 }
