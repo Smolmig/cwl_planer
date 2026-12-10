@@ -9,3 +9,6 @@
 - Nächste Schritte: private append-only Speicherung/Conflict-Replay und ACL, tatsächlicher Scope-/Rostervertrag, begrenztes Polling nur bei passenden Kampagnen, Lückenanzeige, Backup/Restore, produktive Verfügbarkeitsfreigabe. Öffentliche Seite später.
 
 Keine Datenbankmutation, kein Collector-Deployment, keine Kampagne oder Ziehung. Noch keine Freigabe von Ranked/Multiplayer/Legend oder Clanspielen.
+
+## Isolierte SQL-Speicherung 10.12.
+Private append-only Varianten mit Tenant/Clash-Clan/Spieler/Zeit/Modus/Sternen/Zerstörung/Gegner, numerisch kanonische Dedupe-Schlüssel, Service-only private Funktionen und RLS. Reconciliation liefert Konfliktzeilen ohne Leistungswerte, optionaler Gegner wird nur ergänzt. Atomare Batchprüfung, Fremdscope, halboffenes Zeitfenster und ACL im lokalen Supabase CI-Fixture; noch kein CI-Ergebnis. Kein öffentliches RPC, keine Clan-Gutschrift aus den accountweiten Daten. v1.53.0-Stand als Basis übernommen. Vor produktiver Nutzung Scope-/Retention-/Backup- und Collector-Gates.

@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.53.0] - 2026-12-10
+- Grind: Pflichtkategorien und eine Mindestanzahl an Wahlkategorien optional kombinieren; bisherige Alle-Ziele-Regeln bleiben Standard.
+- Optional begrenzte Bonuslose für zusätzliche Kategorien oder höhere Ziele, maximal ein Zusatzlos je Kategorie. Ungeklärte mögliche Lose vor der offiziellen Ziehung prüfen.
+- Gewichtete Ziehung und gespeicherter Gewinner-Index, unveränderte frühere Belege; keine neuen CWL-Ziele im Grind.
+- Ranked, Multiplayer und Clanspiele sind noch nicht freigegeben. Manueller Clanexport enthält weiterhin keine Kampagnen.
+
 ## [1.52.0] - 2026-12-10
 - Grind: Raid-Angriffe, vollständige Raid-Wochenenden und Hauptstadtgold als optionale Ziele nach bestätigter Collector-Verfügbarkeit.
 - Zielvorlagen zeigen vollständig mögliche Raid-Wochenenden und reguläre Ranked-Turniere als Zeitraumschätzung. Noch keine Ranked-Wertung.
