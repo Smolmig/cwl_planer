@@ -8,6 +8,7 @@ CREATE TABLE private.cwl_grind_retention_config (
 );
 INSERT INTO private.cwl_grind_retention_config(singleton,enabled) VALUES (true,false)
 ON CONFLICT(singleton) DO NOTHING;
+ALTER TABLE private.cwl_grind_retention_config ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.cwl_grind_retention_config FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE TABLE private.cwl_grind_retention_runs (
@@ -20,6 +21,7 @@ CREATE TABLE private.cwl_grind_retention_runs (
  response_deleted integer NOT NULL,
  status text NOT NULL
 );
+ALTER TABLE private.cwl_grind_retention_runs ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON private.cwl_grind_retention_runs FROM PUBLIC,anon,authenticated,service_role;
 
 CREATE FUNCTION private.cwl_grind_retention_execute(p_dry_run boolean DEFAULT true,p_limit integer DEFAULT 100,p_at timestamptz DEFAULT statement_timestamp())
@@ -131,3 +133,23 @@ END
 $run$;
 REVOKE ALL ON FUNCTION private.cwl_grind_retention_execute(boolean,integer,timestamptz)
  FROM PUBLIC,anon,authenticated,service_role;
+
+-- Scheduler entry point: disabled = no mutation and no recurring audit rows.
+-- No cron job is created by installing this experimental module.
+CREATE FUNCTION private.cwl_grind_retention_tick()
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $tick$
+BEGIN
+ IF NOT pg_try_advisory_xact_lock(7112445,1202621) THEN
+  RETURN jsonb_build_object('status','busy');
+ END IF;
+ IF NOT EXISTS(SELECT 1 FROM private.cwl_grind_retention_config WHERE singleton AND enabled FOR UPDATE) THEN
+  RETURN jsonb_build_object('status','disabled');
+ END IF;
+ BEGIN
+  RETURN private.cwl_grind_retention_execute(false,100);
+ EXCEPTION WHEN lock_not_available THEN
+  RETURN jsonb_build_object('status','busy');
+ END;
+END
+$tick$;
+REVOKE ALL ON FUNCTION private.cwl_grind_retention_tick() FROM PUBLIC,anon,authenticated,service_role;
