@@ -104,10 +104,10 @@ export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finis
  let report={enabled:true,status:"scope_unavailable"},next=null;
  try{
   const until=Math.min(deadline,Date.parse(lease.expires)-5000);
-  if(until-now()<35000)report={enabled:true,status:"budget"};
+  if(until-now()<47000)report={enabled:true,status:"budget"};
   else{
-   const scopes=await loadScopes();
-   const result=await collectBattleEvidence({enabled,linkedGroups,scopes,cursor:lease.cursor,read,record,deadline:until,now,maxRequests,maxWrites});
+   const scopes=await loadScopes(lease.token);
+   const result=await collectBattleEvidence({enabled,linkedGroups,scopes,cursor:lease.cursor,read,record:rows=>record(rows,lease.token),deadline:until-12000,now,maxRequests,maxWrites});
    const {nextCursor,...safe}=result;
    next=result.attemptedPlayers>0?nextCursor:null;
    report={...safe,status:"checked"};

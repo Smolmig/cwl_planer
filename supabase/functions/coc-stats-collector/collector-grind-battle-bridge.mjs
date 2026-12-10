@@ -1,0 +1,14 @@
+// Server-only adapter for the existing REST transport and verified API reader.
+import {runCampaignBattleCapture} from "./collector-grind-battle-runner.mjs";
+export async function collectScheduledGrindBattles({enabled,rest,settings,linkedGroups,deadline,read,now=Date.now}){
+ if(enabled!=="true")return {enabled:false};
+ // Preserve time for lease finalization; no unbounded retries or caller input.
+ if(deadline-now()<50000)return {enabled:true,status:"budget"};
+ const rpc=(name,rows)=>rest(settings,"rpc/"+name,{method:"POST",rows,returnData:true});
+ return runCampaignBattleCapture({enabled,linkedGroups,deadline,now,read,
+  claim:()=>rpc("cwl_grind_battle_claim",{}),
+  loadScopes:token=>rpc("cwl_grind_battle_scopes",{p_token:token}),
+  record:(rows,token)=>rpc("cwl_grind_battle_record",{...rows,p_token:token}),
+  finish:(token,cursor)=>rpc("cwl_grind_battle_finish",{p_token:token,p_cursor:cursor})
+ });
+}

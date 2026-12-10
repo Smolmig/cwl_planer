@@ -441,6 +441,18 @@ export default {
         });
       }catch{grindRaid={enabled:false,status:"unavailable"}}
     }
+    // Experimental Battlelog capture is opt-in in BOTH environment and DB.
+    // Always after ordinary collection and Raid. A failure is isolated.
+    let grindBattle:Record<string,unknown>={enabled:false};
+    if(Deno.env.get("CWL_GRIND_BATTLE_CAPTURE_ENABLED")==="true"){
+      try{
+        const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
+        grindBattle=await collectScheduledGrindBattles({
+          enabled:"true",rest,settings,linkedGroups:selected,deadline,
+          read:path=>activityProbeRead(path,settings.gameKey)
+        });
+      }catch{grindBattle={enabled:true,status:"unavailable"}}
+    }
     // No tags, player identities, API keys or raw war data in logs/response.
     return response({
       ok:errors===0&&tenureWriteErrors===0&&tenureSkippedProfiles===0&&seasonRolloverErrors===0,
@@ -448,7 +460,7 @@ export default {
       observedWars,observedAttacks,observedEndedWars:completed,
       tenureObservedProfiles,tenureSkippedProfiles,tenureWriteErrors,
       rosterFailureClasses,seasonRollovers,seasonRolloverErrors,strategicComputed,strategicChanged,strategicSkipped,strategicPerformance,
-      grindRaid,moreBatches:count>1,scheduledBatch:part+1,batches:count
+      grindRaid,grindBattle,moreBatches:count>1,scheduledBatch:part+1,batches:count
     },errors||tenureWriteErrors||tenureSkippedProfiles||seasonRolloverErrors?503:200);
   }
 };

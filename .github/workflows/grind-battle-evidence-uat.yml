@@ -4,6 +4,11 @@ on:
     paths:
       - 'cwl-grind-battle-evidence.mjs'
       - 'cwl-grind-battle-runner.mjs'
+      - 'supabase/functions/coc-stats-collector/collector-grind-battle-*.mjs'
+      - 'supabase/functions/coc-stats-collector/index.ts'
+      - 'supabase/experimental/grind-battle-bridge.sql'
+      - 'tests/sql/cwl-grind-battle-bridge.sql'
+      - 'tests/cwl-grind-battle-bridge.test.cjs'
       - 'tests/cwl-grind-battle-runner.test.cjs'
       - 'cwl-activity-raffle-core.mjs'
       - 'tests/cwl-grind-battle-evidence.test.cjs'
@@ -78,6 +83,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-control.sql -f tests/sql/cwl-grind-battle-control.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-membership.sql -f tests/sql/cwl-grind-battle-membership.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-progress.sql -f tests/sql/cwl-grind-battle-progress.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-bridge.sql -f tests/sql/cwl-grind-battle-bridge.sql
       - name: Encrypted private-schema recovery for battle variants, rotation cursor and membership points
         run: |
           set -euo pipefail
@@ -147,4 +153,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/cwl-grind-battle-evidence.test.cjs tests/cwl-grind-battle-runner.test.cjs
+      - run: node --test tests/cwl-grind-battle-evidence.test.cjs tests/cwl-grind-battle-runner.test.cjs tests/cwl-grind-battle-bridge.test.cjs
