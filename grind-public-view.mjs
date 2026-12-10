@@ -72,7 +72,7 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
  function card(p,full){
   const card=n("article","","card"),head=n("div","","card-head"),who=n("div");who.append(n("h3",p.name),n("small",statusLabels[p.status],p.status==="qualified"?"qualified":"muted"));
   head.append(who,n("span",fmt(p.tickets)+" Lose","ticket"));card.append(head);
-  const q=p.qualification;if(q&&safeCount(q.optionalMet)&&safeCount(q.minimumOptionalCategories))card.append(n("small",q.optionalMet+"/"+q.minimumOptionalCategories+" Wahlkategorien · "+fmt(q.baseTickets)+" Basis + "+fmt(q.bonusTickets)+" Bonus"+(q.bonusPending?" · Bonus offen":"")));
+  const q=p.qualification;if(q&&safeCount(q.optionalMet)&&safeCount(q.minimumOptionalCategories))card.append(n("small",q.optionalMet+"/"+q.minimumOptionalCategories+(snapshot.qualificationPolicy?.unit==="goal"?" Wahlziele · ":" Wahlkategorien · ")+fmt(q.baseTickets)+" Basis + "+fmt(q.bonusTickets)+" Bonus"+(q.bonusPending?" · Bonus offen":"")));
   for(const c of p.checks){const goal=n("div","","goal"+(c.status==="met"?" met":"")),gh=n("div","","goal-head");gh.append(n("span",labels[c.metric]),n("strong",c.minimum===true?(c.status==="met"?"Erfüllt":c.status==="unmet"?"Nein":"Offen"):fmt(c.value)+" / "+fmt(c.minimum)));goal.append(gh);
    if(typeof c.minimum==="number"){const track=n("div","","track"),fill=n("span");fill.style.width=(c.minimum===0?c.status==="met"?100:0:Math.min(100,(typeof c.value==="number"?c.value:0)/c.minimum*100))+"%";track.setAttribute("aria-hidden","true");track.append(fill);goal.append(track)}
    if(full&&c.status==="unknown")goal.append(n("small",c.value===null?"Noch keine belegten Daten":"Ziel noch nicht belegt"));card.append(goal);
