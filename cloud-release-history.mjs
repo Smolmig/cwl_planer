@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.54.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Öffentliche Eventseite",
+    "description": "Eventlink ohne Anmeldung teilen, eigenen Spieler merken und Fortschritt aller Teilnehmer im Obsidian-Gold-Design ansehen. Ranked, Multiplayer und Clanspiele zunächst nur zur Tracking-Prüfung."
+  },
+  {
     "version": "v1.53.0",
     "releaseType": "minor",
     "date": "2026-12-10",

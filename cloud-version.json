@@ -1,5 +1,5 @@
 {
-  "version": "v1.53.0",
+  "version": "v1.54.0",
   "released": "2026-12-10",
-  "summary": "Grind: flexible Wahlkategorien und optionale Bonuslose. CWL bleibt getrennt; frühere Ziehungen bleiben unverändert."
+  "summary": "Grind: öffentliche Eventseite im Obsidian-Gold-Design, Linkverwaltung und automatische Fortschrittsanzeige. Neue Aktivitätsquellen zunächst im Pilotbetrieb."
 }

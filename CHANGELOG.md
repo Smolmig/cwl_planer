@@ -6,6 +6,12 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.54.0] - 2026-12-10
+- Eigenständige Grind-Eventseite ohne Login im freigegebenen Obsidian Gold V4.1-Design, vollständige Spielerkarten, gemerkte Auswahl, responsive Navigation und Dialoge.
+- Owner-Freigabe, widerrufbarer Link, serverseitig vorberechnete Fortschrittsdaten und offizieller Gewinner. Automatische Aktualisierung mit getrennten Quellzeitpunkten.
+- Battlelog- und Games-Capture im Pilotbetrieb; neue Ziele erst nach Live-Nachweis freigeben. Nur vollständige Raid-Wochenenden als neue Raid-Ziele. CWL unverändert getrennt.
+- Öffentliche Ziehungsanimation und technische Meldungen folgen; bestehende Owner-Ziehung unverändert.
+
 ## [1.53.0] - 2026-12-10
 - Grind: Pflichtkategorien und eine Mindestanzahl an Wahlkategorien optional kombinieren; bisherige Alle-Ziele-Regeln bleiben Standard.
 - Optional begrenzte Bonuslose für zusätzliche Kategorien oder höhere Ziele, maximal ein Zusatzlos je Kategorie. Ungeklärte mögliche Lose vor der offiziellen Ziehung prüfen.
