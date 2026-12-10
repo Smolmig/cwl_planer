@@ -114,3 +114,26 @@ test("Probe selects a different roster entry without a rank hint and reports end
  assert.equal(r.endpoints.raid.hasEndedMemberArray,true);assert.equal(r.endpoints.raid.hasEndedMemberEntries,false);
  assert.equal(r.requests,5);
 });
+
+test("Expanded read-only probe reports actual raid reconciliation, account achievement and ranked log shape without identifiers",async()=>{
+ const {probeActivityApi}=await load();let n=0;
+ const member={tag:player,attacks:6,attackLimit:5,bonusAttackLimit:1,capitalResourcesLooted:24000};
+ const raid={state:"ended",startTime:"20261120T070000.000Z",endTime:"20261123T070000.000Z",totalAttacks:6,members:[member]};
+ const answers=[{items:[{tag:player}]},{items:[raid,raid,{...raid,totalAttacks:7}]},
+ {tag:player,currentLeagueGroupTag:group,currentLeagueSeasonId:"2026-11-23",achievements:[{name:"Games Champion",village:"home",value:9000}]},
+ {items:[{battleType:"ranked",attack:true},{battleType:"unknown-private-identifier"}]},
+ {items:[]},{members:[{tag:player}],attackLogs:[{attackId:"private-id",attackerTag:player,stars:3,destructionPercentage:100,battleTimestamp:"private-date",attacker:{name:"private-name"}}],defenseLogs:[{defenderTag:player,order:1}]}];
+ const r=await probeActivityApi(clan,async()=>({status:200,body:answers[n++]}));
+ assert.equal(n,6);
+ assert.equal(r.endpoints.raid.hasTotalAttacks,true);
+ assert.equal(r.endpoints.raid.reconciliation.reconciledSeasons,1);
+ assert.equal(r.endpoints.raid.reconciliation.issueCounts.attack_total_unreconciled,1);
+ assert.equal(r.endpoints.profile.hasVerifiedHomeGamesChampion,true);
+ assert.deepEqual(r.endpoints.battlelog.knownTypeCounts,{ranked:1});
+ assert.equal(r.endpoints.battlelog.otherTypeCount,1);
+ assert.equal(r.endpoints.leaguegroup.attackShape.fields.attackId,true);
+ assert.equal(r.endpoints.leaguegroup.attackShape.fields.battleTimestamp,true);
+ assert.equal(r.endpoints.leaguegroup.attackShape.hasNestedAttacker,true);
+ assert.equal(r.endpoints.leaguegroup.defenseShape.fields.order,true);
+ assert.doesNotMatch(JSON.stringify(r),/private-id|private-date|private-name|unknown-private-identifier|#8PYL|24000|9000/);
+});

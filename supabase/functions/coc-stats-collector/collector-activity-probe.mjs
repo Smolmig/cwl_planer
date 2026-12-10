@@ -1,5 +1,6 @@
 // Bounded, read-only operator diagnostic. No raw provider data or identifiers
 // may leave this module's report. No database writes; no tracking inference.
+import {raidObservationSummary,gamesChampionSnapshot} from "./collector-grind-activity-sources.mjs";
 const validTag=x=>typeof x==="string"&&/^#[0289PYLQGRJCUV]{3,15}$/.test(x);
 const object=x=>x!==null&&typeof x==="object"&&!Array.isArray(x);
 const nonnegative=x=>Number.isSafeInteger(x)&&x>=0;
@@ -41,7 +42,9 @@ export async function probeActivityApi(clanTag,read){
    hasAttackLimit:sample(raidMembers,x=>nonnegative(x?.attackLimit)),
    hasBonusAttackLimit:sample(raidMembers,x=>nonnegative(x?.bonusAttackLimit)),
    hasMemberLimits:sample(raidMembers,x=>validTag(x?.tag)&&nonnegative(x.attacks)&&nonnegative(x.attackLimit)&&nonnegative(x.bonusAttackLimit)),
-   hasCapitalGold:sample(raidMembers,x=>nonnegative(x?.capitalResourcesLooted))});
+   hasCapitalGold:sample(raidMembers,x=>nonnegative(x?.capitalResourcesLooted)),
+   hasTotalAttacks:sample(ended,x=>nonnegative(x?.totalAttacks)),
+   reconciliation:raidObservationSummary(clanTag,raids)});
  if(!player){report.playerProbe="no_observed_player";return report}
  const path="/players/"+encodeURIComponent(player);
  const profile=await get("profile",path);
@@ -50,7 +53,8 @@ export async function probeActivityApi(clanTag,read){
  const season=verified?seasonId(profile.currentLeagueSeasonId):null;
  mark("profile",{identityMatched:verified,hasCurrentGroup:!!group,hasCurrentSeason:!!season,
   hasGamesChampion:verified&&sample(profile.achievements,x=>x?.name==="Games Champion"&&nonnegative(x.value)),
-  hasAttackWins:verified&&nonnegative(profile.attackWins)});
+  hasAttackWins:verified&&nonnegative(profile.attackWins),
+  hasVerifiedHomeGamesChampion:verified&&!!gamesChampionSnapshot(player,profile,"2000-01-01T00:00:00.000Z")});
  if(!verified){report.playerProbe="profile_not_verified";return report}
  const battles=await get("battlelog",path+"/battlelog"),battleList=items(battles);
  mark("battlelog",{shape:listShape(battles),hasEntries:sample(battleList,object),
@@ -67,6 +71,12 @@ export async function probeActivityApi(clanTag,read){
   hasAttackFields:sample(battleList,x=>x?.attack===true&&typeof x.battleTimestamp==="string"&&
    ["HOME_VILLAGE","RANKED","LEGEND"].includes(x.battleType)&&nonnegative(x.stars)&&x.stars<=3&&
    typeof x.destructionPercentage==="number"&&x.destructionPercentage>=0&&x.destructionPercentage<=100)});
+ // Only report known enum spellings and aggregate unknown values. Never
+ // echo arbitrary upstream strings, dates, player tags, IDs or raw payloads.
+ const knownTypes=["ranked","legend","legendleague","rankedbattle","ranked_battle","home_village","homevillage","multiplayer","pvp","war","clanwar","cwl","friendly","builderbase","builder_base","capital","capitalraid"];
+ const canonical=x=>typeof x==="string"?x.toLowerCase():null;
+ const types=Object.fromEntries(knownTypes.map(k=>[k,(battleList||[]).filter(x=>canonical(x?.battleType)===k).length]).filter(([,n])=>n>0));
+ mark("battlelog",{knownTypeCounts:types,otherTypeCount:(battleList||[]).filter(x=>typeof x?.battleType==="string"&&!knownTypes.includes(canonical(x.battleType))).length});
  const history=await get("leaguehistory",path+"/leaguehistory"),historyList=items(history);
  mark("leaguehistory",{shape:listShape(history),hasEntries:sample(historyList,object)});
  if(group&&season){
@@ -74,6 +84,14 @@ export async function probeActivityApi(clanTag,read){
   mark("leaguegroup",{shape:object(ranked)?"object":"unknown",hasMembers:Array.isArray(ranked?.members),
    hasAttackLogs:Array.isArray(ranked?.attackLogs),hasDefenseLogs:Array.isArray(ranked?.defenseLogs),
    hasPlayer:sample(ranked?.members,x=>x?.tag===player||x?.playerTag===player)});
+  // Fixed capability names, not values; identify which fields are actually
+  // available for a future deduplication and time-window contract.
+  const describeLogs=rows=>{
+   const list=Array.isArray(rows)?rows:[];
+   const fields=["id","attackId","battleId","order","attackOrder","timestamp","battleTimestamp","attackTime","startTime","endTime","attackerTag","defenderTag","playerTag","opponentTag","stars","destructionPercentage","destruction","townHallLevel","attackerTownHallLevel","defenderTownHallLevel","trophies","trophyChange"];
+   return {entries:list.length,fields:Object.fromEntries(fields.filter(k=>list.some(x=>object(x)&&Object.hasOwn(x,k))).map(k=>[k,true])),hasNestedAttacker:sample(list,x=>object(x?.attacker)),hasNestedDefender:sample(list,x=>object(x?.defender))};
+  };
+  mark("leaguegroup",{attackShape:describeLogs(ranked?.attackLogs),defenseShape:describeLogs(ranked?.defenseLogs)});
  }else report.endpoints.leaguegroup={status:"no_current_group_or_season"};
  report.playerProbe="sampled";
  return report;

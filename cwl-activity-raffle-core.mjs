@@ -1,7 +1,10 @@
 // Activity-event foundation (#351). Pure evidence evaluation; no API writes,
 // no draw and no assertion that a provider response is complete.
 const tagPattern=/^#[0289PYLQGRJCUV]{3,15}$/;
-const modes=new Set(["HOME_VILLAGE","RANKED","LEGEND"]);
+// Observed live 09.12. in probe 48372646001 (case-folded ranked/homevillage).
+// Keep existing explicit legacy spellings; never infer mode from trophies or stars.
+const modes=new Map([["home_village","HOME_VILLAGE"],["homevillage","HOME_VILLAGE"],["ranked","RANKED"],["legend","LEGEND"]]);
+const canonicalMode=x=>typeof x==="string"?modes.get(x.toLowerCase()):undefined;
 const metrics=new Set(["donations","cwStars","cwAttacks","cwTriples","cwlStars","cwlAttacks","cwlTriples",
  "cwReliabilityPct","cwlReliabilityPct","rankedAttacks","rankedStars","rankedTriples","rankedParticipationPct",
  "rankedCompletedTournaments","rankedPromotions","legendAttacks","legendStars","homeAttacks","homeStars","homeTriples",
@@ -24,22 +27,50 @@ export function normalizeBattleLog(playerTag,items){
  let rejected=0,defenses=0;
  for(const x of items){
   if(x?.attack===false){defenses++;continue}
-  const timestamp=parseBattleTime(x?.battleTimestamp),mode=x?.battleType,stars=x?.stars,destruction=x?.destructionPercentage;
-  if(x?.attack!==true||!modes.has(mode)||!timestamp||!Number.isInteger(stars)||stars<0||stars>3||
+  const timestamp=parseBattleTime(x?.battleTimestamp),mode=canonicalMode(x?.battleType),stars=x?.stars,destruction=x?.destructionPercentage;
+  if(x?.attack!==true||!mode||!timestamp||!Number.isInteger(stars)||stars<0||stars>3||
      !finite(destruction)||destruction>100){rejected++;continue}
   const opponentTag=validTag(x.opponentPlayerTag)?x.opponentPlayerTag:null;
   // Some farming entries have no opponent tag. A collision with conflicting
   // content is ambiguous; exclude both observations rather than inflate counts.
-  const key=[playerTag,mode,timestamp,opponentTag||""].join("|");
+  // The same account cannot perform two same-mode attacks at the same instant
+  // with provable distinct identities when no provider event ID is available.
+  // Optional opponent metadata must not turn a retry into a second attack.
+  const key=[playerTag,mode,timestamp].join("|");
   const row={key,playerTag,mode,timestamp,opponentTag,stars,destruction};
   if(conflicts.has(key))continue;
-  if(records.has(key)&&JSON.stringify(records.get(key))!==JSON.stringify(row)){
+  const previous=records.get(key);
+  if(previous&&(previous.stars!==row.stars||previous.destruction!==row.destruction||
+     (previous.opponentTag&&row.opponentTag&&previous.opponentTag!==row.opponentTag))){
    records.delete(key);conflicts.add(key);continue;
   }
-  records.set(key,row);
+  records.set(key,previous?.opponentTag&&!row.opponentTag?previous:row);
  }
  return {records:[...records.values()].sort((a,b)=>a.timestamp.localeCompare(b.timestamp)||a.key.localeCompare(b.key)),
   rejected,defenses,ambiguous:conflicts.size,coverage:"unknown"};
+}
+// Grind Multiplayer counts only wins (at least one star), not all attempts.
+// Normalize and quarantine conflicting events BEFORE filtering losses.
+// Ranked and Legend retain all confirmed offensive attempts, including 0 stars.
+// This projection is a lower bound only, not a proof of complete history or
+// membership in a campaign clan at battle time.
+export function projectBattleGrind(playerTag,items,{start,end}={}){
+ const lo=parseBattleTime(start),hi=parseBattleTime(end);
+ if(!lo||!hi||lo>=hi)throw Error("invalid_battle_window");
+ const normalized=normalizeBattleLog(playerTag,items);
+ const inside=normalized.records.filter(r=>r.timestamp>=lo&&r.timestamp<hi);
+ const counted=inside.filter(r=>r.mode!=="HOME_VILLAGE"||r.stars>=1);
+ const evidence={};
+ for(const [mode,prefix] of [["HOME_VILLAGE","home"],["RANKED","ranked"],["LEGEND","legend"]]){
+  const rows=counted.filter(r=>r.mode===mode);
+  // An absent mode is unknown, not a confirmed zero.
+  if(!rows.length)continue;
+  const values={Attacks:rows.length,Stars:rows.reduce((n,r)=>n+r.stars,0)};
+  if(mode!=="LEGEND")values.Triples=rows.filter(r=>r.stars===3).length;
+  for(const [key,value] of Object.entries(values))evidence[prefix+key]={value,coverage:"lower_bound"};
+ }
+ return {evidence,counted,excludedHomeLosses:inside.filter(r=>r.mode==="HOME_VILLAGE"&&r.stars===0).length,
+  rejected:normalized.rejected,defenses:normalized.defenses,ambiguous:normalized.ambiguous,coverage:"unknown"};
 }
 // A threshold may be established by a lower bound for monotonic counts only.
 // A provisional percentage cannot be treated as a lower bound.

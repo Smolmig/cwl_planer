@@ -78,3 +78,39 @@ export function gamesChampionDelta(previous,next){
  return {playerTag:next.playerTag,from:previous.observedAt,to:next.observedAt,
   value:next.value-previous.value,scope:"account",clanVerified:false};
 }
+
+// Build a bounded append-only observation batch from an authenticated clan
+// endpoint. Preserve distinct, individually reconciled variants so a conflict
+// can be quarantined across polls as well as within a single response.
+// Never select a "latest" variant as the truth.
+export function raidObservationBatch(clanTag,payload){
+ if(!tag(clanTag))throw Error("invalid_clan");
+ const list=Array.isArray(payload?.items)?payload.items:null;
+ if(!list||list.length>10)return {observations:[],issues:[list?"raid_batch_too_large":"missing_season_list"],coverage:"unknown"};
+ const distinct=new Map(),byStart=new Map(),issues=[];
+ for(const raw of list){
+  const one=normalizeRaidSeasons(clanTag,{items:[raw]});
+  issues.push(...one.issues);
+  const s=one.seasons[0];if(!s)continue;
+  if(s.members.length>200||s.members.some(p=>p.limit>100||p.capitalGold>9000000000000000)){issues.push("raid_member_outside_storage_bounds");continue}
+  const limits=new Map(raw.members.map(p=>[p.tag,p]));
+  const observation={clanTag,start:s.start,end:s.end,totalAttacks:raw.totalAttacks,
+   members:s.members.map(p=>({...p,baseLimit:limits.get(p.tag).attackLimit,bonusLimit:limits.get(p.tag).bonusAttackLimit}))};
+  const key=JSON.stringify(observation);
+  distinct.set(key,observation);
+  if(!byStart.has(s.start))byStart.set(s.start,new Set());
+  byStart.get(s.start).add(key);
+ }
+ for(const variants of byStart.values())if(variants.size>1)issues.push("conflicting_season");
+ return {observations:[...distinct.values()],issues,coverage:"lower_bound"};
+}
+// No identity-bearing values leave the operator diagnostic.
+export function raidObservationSummary(clanTag,payload){
+ const batch=raidObservationBatch(clanTag,payload);
+ const starts=new Map();
+ for(const x of batch.observations)starts.set(x.start,(starts.get(x.start)||0)+1);
+ return {coverage:batch.coverage,validVariants:batch.observations.length,
+  reconciledSeasons:[...starts.values()].filter(n=>n===1).length,
+  conflictingSeasons:[...starts.values()].filter(n=>n>1).length,
+  issueCounts:Object.fromEntries([...new Set(batch.issues)].map(issue=>[issue,batch.issues.filter(x=>x===issue).length]))};
+}

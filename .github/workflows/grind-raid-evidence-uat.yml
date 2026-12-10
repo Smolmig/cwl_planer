@@ -1,0 +1,139 @@
+name: Grind Raid private evidence UAT
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/grind-raid-evidence.sql'
+      - 'supabase/migrations/20261210063412_grind_raid_campaign_evidence.sql'
+      - 'tests/sql/cwl-grind-raid-evidence.sql'
+      - 'supabase/experimental/grind-raid-scope.sql'
+      - 'tests/sql/cwl-grind-raid-scope.sql'
+      - 'supabase/experimental/grind-raid-campaign.sql'
+      - 'tests/sql/cwl-grind-raid-campaign.sql'
+      - 'tests/sql/cwl-grind-raid-readiness.sql'
+      - 'tests/sql/cwl-grind-raid-backup-seed.sql'
+      - 'cwl-activity-campaign-view.mjs'
+      - 'cwl-activity-campaign.mjs'
+      - 'scripts/cwl-activity-campaign-release.sql'
+      - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
+      - 'tests/cwl-grind-raid-capture.test.cjs'
+      - 'supabase/functions/coc-stats-collector/collector-grind-raid-runner.mjs'
+      - 'tests/cwl-grind-raid-runner.test.cjs'
+      - 'supabase/functions/coc-stats-collector/collector-activity-probe.mjs'
+      - 'tests/collector-activity-probe.test.cjs'
+      - '.github/workflows/grind-raid-evidence-uat.yml'
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      LOCAL_WORK: /tmp/cwl-raid-${{ github.run_id }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 2.122.0
+      - name: Disposable database
+        run: |
+          set -euo pipefail
+          mkdir -p "$LOCAL_WORK"
+          cd "$LOCAL_WORK"
+          supabase init --yes
+          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          umask 077
+          supabase status -o env > local.env
+      - name: Actual service-role raid evidence contract
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029231032_cwl_clan_creation_owner_read_policy.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110114500_cwl_clan_member_tenure.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110145500_cwl_clan_rank_donation_evidence.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261110182000_cwl_clan_loyalty_evidence.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261113230000_cwl_clan_loyalty_absence_greatest_fix.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-intervals.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261031125500_cwl_private_attack_history_stats.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "ALTER TABLE public.cwl_stat_wars ADD COLUMN IF NOT EXISTS source_clash_tag text;"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/cwl-activity-campaign-release.sql -f scripts/cwl-activity-member-marks-release.sql -f scripts/cwl-activity-person-pool-release.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-campaign.sql
+          # Generate and replay the exact coordinated candidate, never write remotely.
+          (cd "$LOCAL_WORK" && supabase migration new grind_raid_campaign_evidence)
+          target=$(find "$LOCAL_WORK/supabase/migrations" -name '*_grind_raid_campaign_evidence.sql')
+          test -n "$target"
+          test "$(printf '%s\n' "$target" | wc -l)" = 1
+          {
+            printf '%s\n' 'BEGIN;'
+            cat supabase/experimental/grind-raid-evidence.sql
+            printf '\n'
+            cat supabase/experimental/grind-raid-scope.sql
+            printf '\n'
+            cat supabase/experimental/grind-raid-campaign.sql
+            printf '\n%s\n' 'COMMIT;'
+          } > "$target"
+          mkdir -p "$LOCAL_WORK/generated"
+          cmp "$target" supabase/migrations/20261210063412_grind_raid_campaign_evidence.sql
+          cp "$target" "$LOCAL_WORK/generated/"
+          basename "$target"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-evidence.sql -f tests/sql/cwl-grind-raid-scope.sql -f tests/sql/cwl-grind-raid-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-readiness.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-donation-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
+      - name: Encrypted private-schema COPY recovery including conflicting variants
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/backup"
+          mkdir -p "$work"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-backup-seed.sql
+          # Identical private-schema dump flags to the production encrypted backup.
+          supabase db dump --db-url "$DB_URL" --schema private -f "$work/schema.sql"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/data.sql"
+          grep -E '^CREATE TABLE .*cwl_grind_raid_observations' "$work/schema.sql" >/dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          section=copy_sections(root/"recovered.sql")["private.cwl_grind_raid_observations"]
+          assert len(section["rows"])==3
+          (root/"raid.sql").write_text(section["sql"])
+          PY
+          copy_sql="COPY (SELECT * FROM private.cwl_grind_raid_observations ORDER BY clan_id,source_clash_tag,start_at,payload_hash) TO STDOUT"
+          window_sql="SELECT * FROM private.cwl_grind_raid_window('f3530000-0000-4000-8000-000000000012','#2PYL','2026-03-01','2026-03-31')"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" > "$work/before"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$window_sql" > "$work/window-before"
+          test "$(cat "$work/window-before")" = '#G9QL|6|14000|1|1'
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "TRUNCATE private.cwl_grind_raid_observations" -f "$work/raid.sql"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" > "$work/after"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$window_sql" > "$work/window-after"
+          cmp "$work/before" "$work/after"
+          cmp "$work/window-before" "$work/window-after"
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: grind-raid-coordinated-cli-migration
+          path: ${{ env.LOCAL_WORK }}/generated/*.sql
+          if-no-files-found: error
+      - name: Stop disposable database
+        if: always()
+        run: |
+          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup) || true; fi
+          rm -rf "$LOCAL_WORK"
+  adapter:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: node --test tests/cwl-grind-raid-capture.test.cjs tests/cwl-grind-activity-sources.test.cjs tests/collector-activity-probe.test.cjs tests/cwl-grind-raid-runner.test.cjs

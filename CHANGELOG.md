@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.52.0] - 2026-12-10
+- Grind: Raid-Angriffe, vollständige Raid-Wochenenden und Hauptstadtgold als optionale Ziele nach bestätigter Collector-Verfügbarkeit.
+- Zielvorlagen zeigen vollständig mögliche Raid-Wochenenden und reguläre Ranked-Turniere als Zeitraumschätzung. Noch keine Ranked-Wertung.
+- Private Raid-Belege mit Konfliktprüfung, verschlüsseltem Serverbackup und unveränderlicher Ziehung. Manueller Clanexport enthält keine Raid-Rohdaten.
+
 ## [1.51.1] - 2026-12-09
 
 - Grind-Spendenfortschritt auf sicher belegte Kampagnenintervalle begrenzt; bestätigte Zuwächse bei Resets und Rückkehr erhalten, späte Beitritte möglich.
