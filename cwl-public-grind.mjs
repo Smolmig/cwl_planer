@@ -65,8 +65,8 @@ export function readSelection(event,storage){
  try{const saved=storage?.getItem(selectionKey(event.id));return event.players.some(p=>p.id===saved)?saved:null;}catch{return null;}
 }
 export function writeSelection(event,storage,playerId){
- if(!event.players.some(p=>p.id===playerId))return false;
- try{storage?.setItem(selectionKey(event.id),playerId);return true;}catch{return false;}
+ if(playerId!==null&&!event.players.some(p=>p.id===playerId))return false;
+ try{if(!storage)return false;if(playerId===null)storage.removeItem(selectionKey(event.id));else storage.setItem(selectionKey(event.id),playerId);return true;}catch{return false;}
 }
 export function filterPlayers(event,query,selected){
  const q=String(query??"").trim().toLocaleLowerCase("de");
