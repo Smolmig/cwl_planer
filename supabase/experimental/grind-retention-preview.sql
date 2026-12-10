@@ -1,7 +1,7 @@
 -- Diagnostic only: a conservative retention preview, never a DELETE.
 -- The 3-day grace is provisional. Discord confirmation is not proof of
--- prize delivery, so confirmed winners remain protected until a dedicated
--- final-handover marker exists. Unknown or legacy receipt states also hold.
+-- prize delivery, so confirmed winners remain protected until the owner
+-- explicitly records handover of the final receipt. Unknown states also hold.
 CREATE FUNCTION private.cwl_grind_retention_preview(p_at timestamptz DEFAULT statement_timestamp())
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $preview$
  WITH valid AS (
@@ -13,6 +13,11 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $previe
    coalesce(a.end_at,(a.end_date+1)::timestamp AT TIME ZONE 'Europe/Vienna') hi,
    CASE WHEN a.empty_closure IS NOT NULL THEN (a.empty_closure->>'closedAt')::timestamptz
         WHEN a.official IS NOT NULL AND a.winner_review->>'status'='unawarded' THEN (a.winner_review->>'reviewedAt')::timestamptz
+        WHEN a.official IS NOT NULL AND a.winner_review->>'status'='confirmed'
+         AND a.winner_review->>'handedBy' IS NOT NULL
+         AND a.winner_review->>'handedWinner'=coalesce(a.replacement_draws->-1,a.official)#>>'{winner,tag}'
+         AND (a.winner_review->>'handedAt')::timestamptz>=greatest((a.winner_review->>'reviewedAt')::timestamptz,(coalesce(a.replacement_draws->-1,a.official)->>'drawnAt')::timestamptz)
+         THEN (a.winner_review->>'handedAt')::timestamptz
         ELSE NULL END safe_final_at
   FROM public.cwl_activity_campaigns a
  ), samples AS (

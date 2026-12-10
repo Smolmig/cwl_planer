@@ -75,7 +75,7 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
  if(Array.isArray(current.pool)&&current.pool.length===0)return {kind:"empty",title:"Keine gültigen Lose",detail:"Niemand ist nach dem aktuellen Stand qualifiziert. Es kann kein Gewinner gezogen werden.",allowed:false};
  return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
 }
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmHandover=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let coverageReview=null,publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -101,7 +101,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",confirmed_review:"Bestätigte Ergebnisse übernehmen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",confirmed_review:"Bestätigte Ergebnisse übernehmen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",confirm_handover:"Goldpass-Übergabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -185,6 +185,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   try{confirmed=await confirmWinnerReview(old,confirmedDiscord)}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
   return request({action:"review_winner",id:old.id,revision:old.revision,discord:confirmedDiscord},adopt);
+ }
+ async function handover(){
+  if(!current?.official||current.winnerReview?.status!=="confirmed"||current.winnerReview.handedAt||dirty||busy||testMode)return;
+  const before=serial,old=current,c=context();let confirmed=false;
+  try{confirmed=await confirmHandover(old)}catch{return}
+  if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
+  return request({action:"confirm_handover",id:old.id,revision:old.revision,confirmed:true},adopt);
  }
  async function replaceWinner(reason,close=false){
   if(!current?.official||!Array.isArray(current.replacementDraws)||current.winnerReview?.status!=="not_confirmed"||dirty||busy||testMode||!["unclaimed","declined","ineligible"].includes(reason))return;
@@ -353,6 +360,10 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    if(["pending","confirmed","not_confirmed","unawarded"].includes(reviewState)){
     review.append(n("h3","Gewinnübergabe"),n("p",reviewState==="unawarded"?"Verlosung ohne Gewinnvergabe abgeschlossen.":o.winner.name+" · "+(reviewState==="confirmed"?"Discord bestätigt":reviewState==="not_confirmed"?"Discord noch nicht bestätigt · Übergabe offen":"Discord-Mitgliedschaft prüfen"),"statusline"));
     if(reviewState!=="confirmed"&&reviewState!=="unawarded"){const actions=n("div","","actions grind-winner-review-actions");actions.append(button("Discord bestätigen",()=>reviewWinner(true),busy));if(reviewState==="pending")actions.append(button("Noch nicht bestätigt",()=>reviewWinner(false),busy));review.append(actions,n("small",Array.isArray(current.replacementDraws)?"Die Gewinnübergabe bleibt offen, bis du den Spieler bestätigt hast oder bewusst einen Ersatz ziehst.":"Nur den gezogenen Spieler prüfen. Keine automatische Ersatzziehung.","statusline"))}
+    if(reviewState==="confirmed"){
+     if(current.winnerReview.handedAt)review.append(n("p","Goldpass übergeben · "+new Date(current.winnerReview.handedAt).toLocaleString("de-AT",{timeZone:"Europe/Vienna"}),"statusline"));
+     else review.append(n("p","Discord ist bestätigt. Die tatsächliche Goldpass-Übergabe ist noch nicht erfasst.","statusline"),button("Goldpass übergeben",handover,busy||dirty));
+    }
     if(reviewState==="not_confirmed"&&Array.isArray(current.replacementDraws)){
      const remaining=o.pool.filter(p=>p.tag!==o.winner.tag&&!(o.winner.groupKey&&p.groupKey===o.winner.groupKey));
      {

@@ -26,6 +26,13 @@ BEGIN
  UPDATE public.cwl_activity_campaigns SET official='{"winner":{"tag":"#G9QL"}}',winner_review=jsonb_build_object('status','confirmed','reviewedAt',hi+interval '1 hour') WHERE id=b;
  r:=private.cwl_grind_retention_preview(at_time);
  IF (r#>>'{sources,donationSamples,protectedEvent}')::int<>(before#>>'{sources,donationSamples,protectedEvent}')::int+1 THEN RAISE EXCEPTION 'Discord confirmation mistaken for delivery';END IF;
+ UPDATE public.cwl_activity_campaigns SET official=jsonb_build_object('winner',jsonb_build_object('tag','#G9QL'),'drawnAt',hi+interval '30 minutes'),
+ winner_review=jsonb_build_object('status','confirmed','reviewedAt',hi+interval '1 hour','handedAt',hi+interval '2 hours','handedBy',owner,'handedWinner','#Q9QL') WHERE id=b;
+ r:=private.cwl_grind_retention_preview(at_time);
+ IF (r#>>'{sources,donationSamples,protectedEvent}')::int<>(before#>>'{sources,donationSamples,protectedEvent}')::int+1 THEN RAISE EXCEPTION 'wrong winner handover accepted';END IF;
+ UPDATE public.cwl_activity_campaigns SET winner_review=winner_review||jsonb_build_object('handedWinner','#G9QL') WHERE id=b;
+ r:=private.cwl_grind_retention_preview(at_time);
+ IF (r#>>'{sources,donationSamples,candidates}')::int<>(before#>>'{sources,donationSamples,candidates}')::int+1 THEN RAISE EXCEPTION 'valid delivered prize not eligible';END IF;
  UPDATE public.cwl_activity_campaigns SET winner_review=jsonb_build_object('status','unawarded','reviewedAt',at_time-interval '2 days') WHERE id=b;
  r:=private.cwl_grind_retention_preview(at_time);
  IF (r#>>'{sources,donationSamples,protectedEvent}')::int<>(before#>>'{sources,donationSamples,protectedEvent}')::int+1 THEN RAISE EXCEPTION 'grace not protected';END IF;
