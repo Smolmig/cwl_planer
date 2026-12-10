@@ -90,3 +90,4 @@ User reports native time picker closes on wheel release. Previous onchange repla
 
 ## Release v1.58.0 preparation
 #426 functional head acc987f0 all 9 CI green. Version/cache and existing regression assertions updated before final CI; no production migration yet. #427 fast roster head 014ab185 all seven CI green, separate release after #426; recheck combined main and deploy with fast lane disabled until both writer paths verified. User accepted 3 days retention after prize handover in #428; later Clan loyalty overhaul #429, not launch priority. No cleanup or draw executed. Real iPhone picker still to verify.
+All 22 version-dependent regression references synchronized. Final versioned CI pending; do not install migration until green. #427 remains separate; #428 retention accepted, #429 loyalty deferred.

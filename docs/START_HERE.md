@@ -1,3 +1,5 @@
+> Latest: #426 v1.58.0 prepared, functional acc987f0 all nine CI green; final versioned CI pending. #427 fast roster 014ab185 all seven workflows green, separate rollout. #428 three-day post-handover cleanup accepted, #429 loyalty redesign deferred. No new production migration or deletion yet. See latest GRIND_PILOT_RELEASE.md.
+
 > Latest: winner review candidate fixed after static SQL review; use feature/grind-winner-review-fixed only. Earlier branches incomplete or malformed. PR/CI blocked by connector errors; no production installation. v1.57.0 live.
 
 > Latest: v1.57.0 Pages success, deletion migration already installed. Winner review branch feature/grind-winner-review-uat adds separate post-draw confirmation status and public generic handover status. Not installed. Read latest GRIND_PILOT_RELEASE.md. No replacement policy yet. Earlier winner review branches incomplete; use current PR.
