@@ -276,6 +276,10 @@ test("New sources require server capabilities outside sandbox; manual goals surv
   caps={raidAvailable:false,battleAvailable:true,gamesAvailable:false};
   btn("Test beenden").click();await tick();btn("Neue Verlosung").click();
   assert.ok(control("Ranked-Angriffe"));assert.ok(control("Multiplayer-Siege"));assert.equal(control("Clanspiele-Punkte"),undefined);
+  caps={raidAvailable:false,battleAvailable:false,homeAvailable:true,rankedAvailable:false,legendAvailable:false,gamesAvailable:false};
+  btn("Entwurf verwerfen").click();await tick();v.open();await tick();btn("Neue Verlosung").click();
+  assert.ok(control("Multiplayer-Siege"));assert.ok(control("Multiplayer-Sterne"));assert.ok(control("Multiplayer-Dreier"));
+  assert.equal(control("Ranked-Angriffe"),undefined);assert.equal(control("Legenden-Angriffe"),undefined);assert.equal(control("Clanspiele-Punkte"),undefined);
   assert.ok(calls.every(c=>c.action==="list"));
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
