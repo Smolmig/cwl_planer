@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.59.0",
+      "releaseType": "minor",
+      "date": "2026-12-10",
+      "title": "Grind: dynamische Stufen und Clanspiele",
+      "description": "Grind: drei zeitabhängige Aktivitätsstufen für Multiplayer, Ranked und weitere Ziele. Optionale Clanspiele mit Grund- und Bonuszielen je Runde; gespeicherte Events bleiben unverändert."
+  },
+  {
     "version": "v1.58.0",
     "releaseType": "minor",
     "date": "2026-12-10",

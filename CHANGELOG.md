@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.59.0] - 2026-12-10
+- Zeitabhängige Grind-Stufen für Multiplayer, Ranked und weitere Ziele, einschließlich ausgewählter Leistungsboni. Aktive Events bleiben unverändert.
+- Clanspiele als optionales Ziel: Grund-/Bonuswerte je vollständiger Runde. Reale Punktzuwächse sind erst während der Spiele überprüfbar.
+- Zeitlich begrenzter Multiplayer-Planungsaufschlag während der Dezember-Battle-Options; danach normale Vorschläge. Kein Fortschrittsmultiplikator.
+
 ## [1.58.0] - 2026-12-10
 - Neue Grind-Verlosungen: jedes Aktivitätsziel einzeln werten, Pflicht-/Wahlziele und begrenzte Bonuslose; bestehende Regeln bleiben unverändert.
 - Verständlicher Eventabschluss mit frühestmöglicher Ziehung, manuelle Nachziehungen aus dem ursprünglichen Lostopf, öffentliche Historie und ausdrücklicher Abschluss ohne Gewinner bei vollständig geklärtem leerem Lostopf.

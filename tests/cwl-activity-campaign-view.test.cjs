@@ -260,7 +260,7 @@ test("All-category mode can enable performance bonuses; flexible mode shows simp
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
 
-test("New sources require server capabilities outside sandbox; manual goals survive preset changes",async()=>{
+test("New sources require server capabilities outside sandbox; explicit preset changes scale new source goals",async()=>{
  const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
  const dom=new JSDOM("<main id='root'></main>"),old=global.document;
  global.document=dom.window.document;
@@ -277,8 +277,13 @@ test("New sources require server capabilities outside sandbox; manual goals surv
   const goal=t=>root.querySelector('[aria-label="Mindestziel '+t+'"]');
   goal("Ranked-Angriffe").value="42";goal("Ranked-Angriffe").dispatchEvent(new dom.window.Event("change"));
   btn("Grind-Challenge").click();
-  assert.equal(goal("Ranked-Angriffe").value,"42");assert.equal(goal("Multiplayer-Siege").value,"100");assert.equal(goal("Clanspiele-Punkte").value,"4000");
-  assert.match(root.textContent,/frei editierbare Startwerte/);assert.match(root.textContent,/Beispiel-Fortschritt/);
+  assert.equal(goal("Ranked-Angriffe").value,"60");assert.equal(goal("Multiplayer-Siege").value,"665");assert.equal(goal("Clanspiele-Punkte").value,"4000");
+  assert.match(root.textContent,/Alle Vorschläge sind frei editierbar/);assert.match(root.textContent,/Beispiel-Fortschritt/);
+  control("Bonuslose aktivieren").click();
+  const gameBonus=control("Leistungsbonus Clanspiele-Punkte");gameBonus.value="clanGamesPoints";gameBonus.dispatchEvent(new dom.window.Event("change"));
+  assert.equal(control("Bonusziel Clanspiele-Punkte").value,"10000");
+  btn("Aktiver Clan").click();assert.equal(goal("Clanspiele-Punkte").value,"3000");assert.equal(control("Bonusziel Clanspiele-Punkte").value,"8000");
+  btn("Ausgewogener Grind").click();assert.equal(goal("Clanspiele-Punkte").value,"2000");assert.equal(control("Bonusziel Clanspiele-Punkte").value,"6000");
   assert.equal(btn("Verlosung anlegen"),undefined);
   caps={raidAvailable:false,battleAvailable:true,gamesAvailable:false};
   btn("Test beenden").click();await tick();btn("Neue Verlosung").click();
