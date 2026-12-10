@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.58.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Gewinnerprüfung und Uhrzeitauswahl",
+    "description": "Grind: Discord-Prüfung beim gezogenen Spieler, öffentliche Gewinnfreigabe und stabilere Datum- und Uhrzeitauswahl auf dem iPhone."
+  },
+  {
     "version": "v1.57.0",
     "releaseType": "minor",
     "date": "2026-12-10",

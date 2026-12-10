@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.58.0] - 2026-12-10
+- Grind: Discord-Mitgliedschaft erst beim gezogenen Spieler bestätigen; ursprünglicher Ziehungsbeleg unverändert, öffentliche Gewinnfreigabe ohne private Prüfdaten.
+- Datum-/Uhrzeitauswahl bleibt während Änderungen eingebunden; laufende Eventregeln klar als gesperrt gekennzeichnet, Speicherbestätigung sichtbar.
+
 ## [1.57.0] - 2026-12-10
 - Grind-Verlosungen ohne offizielle Ziehung können durch den Clanbesitzer nach Bestätigung gelöscht werden, laufende Events mit ausdrücklicher Abbruchbeschriftung.
 - Serverseitige Besitzer- und Revisionsprüfung, öffentliche Links werden ungültig. Offizielle Ziehungsbelege und allgemeine Aktivitätsdaten bleiben erhalten.
