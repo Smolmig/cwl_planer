@@ -1,6 +1,7 @@
 import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.52.0";
 import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.52.0";
 import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.52.0";
+import {grindMetricCategory,evaluateGrindQualification} from "./cwl-grind-qualification.mjs";
 const metrics=[
  ["donations","Spenden",3500],["cwStars","Normale CW-Sterne",28],["cwAttacks","Normale CW-Angriffe",12],
  ["cwTriples","Normale CW-Dreier",8],["cwlStars","CWL-Sterne",15],["cwlAttacks","CWL-Angriffe",5],
@@ -10,6 +11,15 @@ const raidMetrics=[["raidAttacks","Raid-Angriffe",5],["raidCompletedWeekends","V
 const names=Object.fromEntries([...metrics,...raidMetrics].map(([key,label])=>[key,label]));
 const isRaid=k=>raidMetrics.some(([key])=>key===k);
 const personRule={metric:"onePerPerson",minimum:true};
+const categoryLabels={donations:"Spenden",wars:"Clankriege / CWL",raids:"Raid",ranked:"Ranked",home:"Multiplayer",games:"Clanspiele"};
+const goalsOnly=rules=>rules.filter(r=>!["onePerPerson","qualificationPolicy"].includes(r.metric));
+const policyOf=rules=>rules.find(r=>r.metric==="qualificationPolicy")?.minimum??null;
+const categoryIds=rules=>[...new Set(goalsOnly(rules).map(r=>grindMetricCategory(r.metric)).filter(Boolean))].sort();
+function validateDraftRules(rules){
+ const goals=goalsOnly(rules),policy=policyOf(rules);
+ if(!goals.length||goals.some(r=>r.minimum!==true&&(!Number.isSafeInteger(r.minimum)||r.minimum<0)))throw Error("invalid_goals");
+ if(policy)evaluateGrindQualification(goals,{}, {},policy);
+}
 // Official weighted rows contain one entry per participant; old receipts have
 // no ticket field and retain their original one-ticket semantics.
 const wheelRows=pool=>pool.map(p=>({...p,tickets:Object.hasOwn(p,"tickets")?p.tickets:1}));
@@ -34,7 +44,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   try{
    const opts={...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:includeRaid&&(raidAvailable||testMode)};
    const r=presetTargets(id,draft.start,draft.end,opts);
-   draft.rules=[...r.rules,...draft.rules.filter(x=>x.metric==="onePerPerson")];
+   draft.rules=[...r.rules,...draft.rules.filter(x=>["onePerPerson","qualificationPolicy"].includes(x.metric))];
    dirty=true;message="";
   }catch{message="Bitte gültigen Zeitraum und realistische CW-Anzahl wählen."}
  }
@@ -54,7 +64,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  function listLoad(){return request({action:"list"},r=>{if(!Array.isArray(r))throw Error("bad list");list=r})}
  function read(id){if(!dirty)return request({action:"read",id},adopt)}
- function save(){if(!draft||busy||testMode)return;try{activityPeriod(draft.start,draft.end);if(!current&&!raidAvailable&&draft.rules.some(r=>isRaid(r.metric)))throw Error("raid_unavailable");if(!draft.rules.some(r=>r.metric!=="onePerPerson")||draft.rules.some(r=>r.minimum!==true&&(!Number.isInteger(r.minimum)||r.minimum<0)))throw Error("invalid")}catch{message="Zeitraum und mindestens ein gültiges Ziel eingeben.";render();return}
+ function save(){if(!draft||busy||testMode)return;try{activityPeriod(draft.start,draft.end);if(!current&&!raidAvailable&&draft.rules.some(r=>isRaid(r.metric)))throw Error("raid_unavailable");validateDraftRules(draft.rules)}catch{message="Bitte Zeitraum, Ziele, Wahlkategorien und Bonusgrenzen prüfen.";render();return}
   return request({action:current?"save":"create",...clone(draft),revision:current?.revision},r=>{adopt(r);list=[{id:r.id,title:r.title,start:r.start,end:r.end},...list.filter(x=>x.id!==r.id)]})
  }
  async function draw(){
@@ -63,6 +73,57 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   let confirmed=false;try{confirmed=await confirmDraw(old)}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
   return request({action:"draw",id:old.id,revision:old.revision,witness:old.witness},result=>{adopt(result);animateNextDraw=!!result.official});
+ }
+ function setPolicy(policy){
+  draft.rules=draft.rules.filter(r=>r.metric!=="qualificationPolicy");
+  if(policy)draft.rules.push({metric:"qualificationPolicy",minimum:policy});
+  dirty=true;render();
+ }
+ function renderPolicy(started){
+  const disabled=busy||started,policy=policyOf(draft.rules),ids=categoryIds(draft.rules);
+  root.append(n("h3","Qualifikation"));
+  const mode=select([["all","Alle Ziele erfüllen"],["flex","Pflicht- und Wahlkategorien"]],policy?"flex":"all");
+  mode.disabled=disabled||(!ids.length&&!policy);
+  mode.onchange=()=>setPolicy(mode.value==="flex"?{requiredCategories:[],minimumOptionalCategories:ids.length}:null);
+  root.append(field("Teilnahmeregel",mode));
+  if(!policy)return;
+  const patch=p=>setPolicy({...policy,...p});
+  root.append(n("p","Alle gewählten Ziele innerhalb einer Kategorie gehören zusammen. Discord und Abstimmungen bleiben Pflicht, wenn ausgewählt.","statusline"));
+  for(const id of [...new Set([...ids,...policy.requiredCategories])]){
+   const active=ids.includes(id);
+   const ctl=select([["optional","Wahlkategorie"],["required","Pflichtkategorie"]],policy.requiredCategories.includes(id)?"required":"optional");
+   ctl.disabled=disabled;ctl.onchange=()=>patch({requiredCategories:ctl.value==="required"?[...new Set([...policy.requiredCategories,id])]:policy.requiredCategories.filter(x=>x!==id)});
+   root.append(field((categoryLabels[id]||id)+(active?"":" (kein Ziel ausgewählt)"),ctl));
+  }
+  const optionalCount=ids.filter(id=>!policy.requiredCategories.includes(id)).length;
+  const min=input("number",policy.minimumOptionalCategories);min.min=policy.requiredCategories.length?"0":"1";min.max=String(optionalCount);min.step="1";min.disabled=disabled;
+  min.onchange=()=>patch({minimumOptionalCategories:min.value===""?-1:Number(min.value)});
+  root.append(field("Benötigte Wahlkategorien",min),n("p",policy.requiredCategories.length+" Pflichtkategorien + "+policy.minimumOptionalCategories+" von "+optionalCount+" Wahlkategorien.","statusline"));
+  const enable=input("checkbox",!!policy.bonus);enable.disabled=disabled;
+  enable.onchange=()=>patch({bonus:enable.checked?{baseTickets:4,cap:2,extraCategories:true,performance:[]}:null});
+  root.append(field("Bonuslose aktivieren",enable));
+  if(policy.bonus){
+   const b=policy.bonus,update=x=>patch({bonus:{...b,...x}}),base=input("number",b.baseTickets),cap=input("number",b.cap),extra=input("checkbox",b.extraCategories);
+   base.min="1";base.max="20";base.step="1";cap.min="1";cap.max=String(b.baseTickets);cap.step="1";
+   for(const e of [base,cap,extra])e.disabled=disabled;
+   base.onchange=()=>update({baseTickets:Number(base.value)});cap.onchange=()=>update({cap:Number(cap.value)});extra.onchange=()=>update({extraCategories:extra.checked});
+   const row=n("div","","goldpass-controls");row.append(field("Grundlose",base),field("Maximale Bonuslose",cap));root.append(row,field("Bonus für zusätzliche Wahlkategorien",extra));
+   root.append(n("p","Optional ein höheres Leistungsziel je Kategorie festlegen. Pro Kategorie höchstens ein Bonuslos; nur qualifizierte Teilnehmer erhalten Lose.","statusline"));
+   const bonusIds=[...new Set([...ids,...b.performance.map(r=>grindMetricCategory(r.metric)).filter(Boolean)])];
+   for(const id of bonusIds){
+    const choices=goalsOnly(draft.rules).filter(r=>grindMetricCategory(r.metric)===id&&typeof r.minimum==="number");
+    const previous=b.performance.find(r=>grindMetricCategory(r.metric)===id);
+    const opts=[["","Kein Leistungsbonus"],...choices.map(r=>[r.metric,names[r.metric]])];
+    if(previous&&!choices.some(r=>r.metric===previous.metric))opts.push([previous.metric,(names[previous.metric]||previous.metric)+" (Ziel fehlt)"]);
+    const ctl=select(opts,previous?.metric||"");ctl.disabled=disabled;
+    const setPerformance=r=>update({performance:[...b.performance.filter(x=>grindMetricCategory(x.metric)!==id),...(r?[r]:[])]});
+    ctl.onchange=()=>{const r=choices.find(x=>x.metric===ctl.value);setPerformance(r?{metric:r.metric,minimum:r.minimum+1}:null)};
+    root.append(field("Leistungsbonus "+(categoryLabels[id]||id),ctl));
+    if(previous){const threshold=input("number",previous.minimum);threshold.min=String((choices.find(x=>x.metric===previous.metric)?.minimum??0)+1);threshold.step="1";threshold.disabled=disabled;
+     threshold.onchange=()=>setPerformance({...previous,minimum:Number(threshold.value)});root.append(field("Bonusziel "+(names[previous.metric]||previous.metric),threshold))}
+   }
+  }
+  try{validateDraftRules(draft.rules)}catch{root.append(n("p","Regeln noch nicht gültig. Prüfe die benötigten Kategorien, fehlende Ziele und Bonusgrenzen. Änderungen werden nicht automatisch angepasst.","goldpass-estimate-warning"))}
  }
  function decision(tag,patch){draft.decisions[tag]={...(draft.decisions[tag]||{}),...patch};for(const k of Object.keys(draft.decisions[tag]))if(draft.decisions[tag][k]===undefined)delete draft.decisions[tag][k];dirty=true;render()}
  function render(){
@@ -117,7 +178,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     b.classList.add("goldpass-preset");b.setAttribute("aria-pressed","false");
     cell.append(b,n("p",p.description,"statusline"),summary);presets.append(cell);return {p,b,summary};
    });
-   const ruleKey=rules=>JSON.stringify(rules.filter(r=>r.metric!=="onePerPerson").map(r=>[r.metric,r.minimum]).sort((a,b)=>a[0].localeCompare(b[0])));
+   const ruleKey=rules=>JSON.stringify(goalsOnly(rules).map(r=>[r.metric,r.minimum]).sort((a,b)=>a[0].localeCompare(b[0])));
    function refreshEstimate(){
     estimate.replaceChildren();
     try{
@@ -161,12 +222,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    }
    root.append(line);
   }
+  renderPolicy(started);
   const group=input("checkbox",draft.rules.some(r=>r.metric==="onePerPerson"));group.disabled=busy||started;
   group.onchange=()=>{draft.rules=draft.rules.filter(r=>r.metric!=="onePerPerson");if(group.checked)draft.rules.push(personRule);dirty=true;render()};
-  const extra=n("details");extra.append(n("summary","Weitere Teilnahmeoptionen"),field("Nur ein Los pro Person",group),n("p","Verknüpfe Mehrfachaccounts unter Mehr → Clanverwaltung → Mitgliedsmerkmale. Jeder Account muss die Ziele selbst erreichen. Pro Person zählt nur ein qualifizierter Account: der Hauptaccount, falls qualifiziert, sonst der erste qualifizierte Spielertag. Veranstalter werden als Person ausgeschlossen. Nicht zugeordnete Accounts gelten als eigenständige Personen.","statusline"));root.append(extra);
+  const extra=n("details");extra.append(n("summary","Weitere Teilnahmeoptionen"),field(policyOf(draft.rules)?"Mehrfachaccounts als eine Person werten":"Nur ein Los pro Person",group),n("p","Verknüpfe Mehrfachaccounts unter Mehr → Clanverwaltung → Mitgliedsmerkmale. Jeder Account muss die Ziele selbst erreichen. Pro Person zählt nur ein qualifizierter Account: der Hauptaccount, falls qualifiziert, sonst der erste qualifizierte Spielertag. Veranstalter werden als Person ausgeschlossen. Nicht zugeordnete Accounts gelten als eigenständige Personen.","statusline"));root.append(extra);
   root.append(n("p",raidAvailable?"Raid-Ziele zählen vollständig belegte, abgeschlossene Wochenenden. Ranked, Multiplayer und Clanspiele sind noch nicht freigegeben.":"Ranked, Raid und Clanspiele folgen nach tatsächlicher API-/Tracking-Prüfung. Spenden und CW/CWL nutzen die vorhandenen Beobachtungen.","statusline"));
   if(testMode){
-   const rules=draft.rules.filter(r=>r.metric!=="onePerPerson");
+   const rules=goalsOnly(draft.rules);
    const sample=[["#P02","Beispiel A",5200,42,18,10,18,7,4,true,true],["#P08","Beispiel B",4100,30,14,8,12,5,3,true,true],["#P09","Beispiel C",2500,24,12,6,9,4,2,true,false],["#P0Y","Beispiel D",800,9,5,2,6,3,1,false,true],["#P0P","Beispiel E",null,20,10,5,12,5,3,undefined,true]];
    try{
     if(!rules.length)throw Error("no_rules");
@@ -174,12 +236,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      ...Object.fromEntries(metrics.slice(0,7).flatMap(([k],j)=>values[j]===null?[]:[[k,{value:values[j],coverage:"complete"}]])),
      ...Object.fromEntries(raidMetrics.map(([k],j)=>[k,{value:[[18,3,42000],[12,2,26000],[11,1,19000],[5,0,8000],[0,0,0]][i][j],coverage:"complete"}]))
     },marks:{discord:values[7],voted:values[8]}}));
-    const preview=campaignPreview({...draft,rules},rows,draft.end);
-    root.append(n("h3","Beispiel-Fortschritt"),n("p",preview.qualified+" qualifiziert · "+preview.unknown+" offen · fiktive, feste Werte, getrennte Personen","statusline"));
-    const pool=preview.rows.filter(x=>x.status==="qualified").map(x=>({tag:x.tag,name:x.name,tickets:p.tickets??1}));
+    const preview=campaignPreview({...draft,rules,qualificationPolicy:policyOf(draft.rules)},rows,draft.end);
+    root.append(n("h3","Beispiel-Fortschritt"),n("p",preview.qualified+" qualifiziert · "+preview.unknown+" offen"+(Number.isSafeInteger(preview.totalTickets)?" · "+preview.totalTickets+" Lose":"")+" · fiktive, feste Werte, getrennte Personen","statusline"));
+    const pool=preview.rows.filter(x=>x.status==="qualified").map(x=>({tag:x.tag,name:x.name,tickets:x.tickets??1}));
     for(const p of preview.rows){
      const row=n("div","","goldpass-player"),head=n("div","","goldpass-player-head");
      head.append(n("strong",p.name),n("span",({qualified:"Qualifiziert",unknown:"Offen",unmet:"Nicht erfüllt",excluded:"Ausgeschlossen"})[p.status]));row.append(head);
+     if(p.categories)row.append(n("p",p.optionalMet+"/"+p.minimumOptionalCategories+" Wahlkategorien · "+p.baseTickets+" Grundlose + "+p.bonusTickets+" Bonuslose","statusline"));
      row.append(n("p",p.results.map(x=>names[x.metric]+": "+(x.value===null?"–":typeof x.value==="boolean"?(x.value?"Ja":"Nein"):x.value+" / "+x.minimum)).join(" · "),"statusline"));root.append(row);
     }
     const result=n("div");
@@ -244,6 +307,12 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     const commit=()=>decision(p.tag,{resolution:resolution.value||undefined,note:note.value||undefined});
     resolution.onchange=commit;note.onchange=commit;
     card.append(field("Manuelle Klärung bei fehlenden Daten",resolution),field("Begründung (erforderlich)",note));
+   }
+   if(date>draft.end&&(p.qualification?.bonusPending||d.bonusConfirmedOnly)){
+    const review=input("checkbox",d.bonusConfirmedOnly===true),note=input("text",d.note||"");review.disabled=note.disabled=busy;note.maxLength=240;
+    review.onchange=()=>decision(p.tag,{bonusConfirmedOnly:review.checked?true:undefined});
+    note.onchange=()=>decision(p.tag,{note:note.value||undefined});
+    card.append(field("Nur bestätigte Bonuslose nach Prüfung übernehmen",review),field("Begründung Bonusprüfung",note));
    }
    root.append(card);
   }

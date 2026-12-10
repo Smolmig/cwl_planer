@@ -149,3 +149,27 @@ test("Weighted stored Grind draw uses total ticket count and replays the same wi
   assert.deepEqual(calls,["list","read"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
 });
+
+test("Flexible Grind sandbox supports category choices, required goals and bonus limits without writes",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],context={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const view=createActivityCampaignView({root,getContext:()=>context,api:async req=>{calls.push(req.action);return []},today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  const set=(t,value)=>{const e=control(t);assert.ok(e,t);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
+  view.open();await tick();btn("Testen").click();assert.equal(control("Teilnahmeregel").value,"all");
+  set("Teilnahmeregel","flex");set("Benötigte Wahlkategorien","1");
+  control("Bonuslose aktivieren").click();
+  assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
+  assert.match(root.textContent,/Grundlose \+ .* Bonuslose/);
+  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","4000");
+  assert.ok(btn("Testziehung starten"));
+  set("Benötigte Wahlkategorien","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
+  set("Benötigte Wahlkategorien","1");assert.ok(btn("Testziehung starten"));
+  set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren"),undefined);assert.ok(btn("Testziehung starten"));
+  assert.deepEqual(calls,["list"]);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});

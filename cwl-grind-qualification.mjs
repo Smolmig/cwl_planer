@@ -10,7 +10,8 @@ const domains=Object.freeze({
  raidAttacks:"raids",raidCompletedWeekends:"raids",raidParticipationPct:"raids",capitalGold:"raids",
  clanGamesPoints:"games",homeAttacks:"home",homeStars:"home",homeTriples:"home"
 });
-const domain=k=>Object.hasOwn(domains,k)?domains[k]:null;
+export const grindMetricCategory=k=>Object.hasOwn(domains,k)?domains[k]:null;
+const domain=grindMetricCategory;
 const manual=k=>k==="discord"||k==="voted";
 const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const shape=(x,allowed)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).every(k=>allowed.includes(k));
