@@ -65,6 +65,7 @@ on:
       - 'tests/sql/cwl-grind-public-membership.sql'
       - 'supabase/experimental/grind-retention-executor.sql'
       - 'tests/sql/cwl-grind-retention-executor.sql'
+      - 'tests/sql/cwl-grind-retention-recovery-seed.sql'
       - 'supabase/experimental/grind-retention-preview.sql'
       - 'tests/sql/cwl-grind-retention-preview.sql'
       - 'supabase/experimental/grind-confirm-handover.sql'
@@ -380,6 +381,64 @@ jobs:
           psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$audit" > "$work/audit-after"
           cmp "$work/receipt-before" "$work/receipt-after"
           cmp "$work/audit-before" "$work/audit-after"
+      - name: Encrypted retention recovery and immutable public result
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/retention-backup"
+          mkdir -p "$work"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-retention-recovery-seed.sql
+          clan=f4491000-0000-4000-8000-000000000002
+          campaign=f4491000-0000-4000-8000-000000000003
+          public_id=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT public_id FROM private.cwl_grind_publications WHERE campaign_id='$campaign'")
+          test -n "$public_id"
+          receipt="SELECT to_jsonb(c) FROM public.cwl_activity_campaigns c WHERE id='$campaign'"
+          replay="SELECT public.cwl_grind_public_read('$public_id')"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-before"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/public-before"
+          grep '"handedAt"' "$work/receipt-before"
+          grep '"official"' "$work/public-before"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          python3 - "$work" "$clan" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          clan=sys.argv[2]
+          sections=copy_sections(root/"recovered.sql")
+          for name in ("donation_samples","battle_poll_observations","battle_response_coverage"):
+              sec=sections["private.cwl_grind_"+name]
+              i=sec["columns"].index("clan_id")
+              rows=[r for r in sec["rows"] if r.split("\t")[i]==clan]
+              assert len(rows)==1
+              (root/(name+".restore")).write_text(sec["sql"].splitlines()[0]+"\n"+rows[0]+"\n\\.\n")
+          PY
+          for name in donation_samples battle_poll_observations battle_response_coverage; do
+            psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM private.cwl_grind_${name} WHERE clan_id='$clan') TO STDOUT" > "$work/$name.before"
+          done
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -c "UPDATE private.cwl_grind_retention_config SET enabled=true WHERE singleton" -c "SELECT private.cwl_grind_retention_tick()" -c "UPDATE private.cwl_grind_retention_config SET enabled=false WHERE singleton" -c COMMIT
+          for name in donation_samples battle_poll_observations battle_response_coverage; do
+            test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT count(*) FROM private.cwl_grind_${name} WHERE clan_id='$clan'")" = 0
+          done
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-after"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/public-after"
+          cmp "$work/receipt-before" "$work/receipt-after"
+          cmp "$work/public-before" "$work/public-after"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f "$work/donation_samples.restore" -f "$work/battle_poll_observations.restore" -f "$work/battle_response_coverage.restore" -c COMMIT
+          for name in donation_samples battle_poll_observations battle_response_coverage; do
+            psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "COPY (SELECT * FROM private.cwl_grind_${name} WHERE clan_id='$clan') TO STDOUT" > "$work/$name.after"
+            cmp "$work/$name.before" "$work/$name.after"
+          done
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-restored"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/public-restored"
+          cmp "$work/receipt-before" "$work/receipt-restored"
+          cmp "$work/public-before" "$work/public-restored"
       - name: Concurrent owner replacements cannot award two prizes
         run: |
           set -euo pipefail
