@@ -1,3 +1,5 @@
+> Latest 10.12.2026 21:17 CET: #441 live 47 donation samples/28 polls; #442 7/7 CI, migration 20261210201650 installed, collector v28 deployed, merged 026afafd. First raw metadata write pending. Do not reapply SQL. #436 coverage evaluation remains open; see GRIND_PILOT_RELEASE.md.
+
 > Latest 10.12.2026 21:11 CET: #441 coverage observations productive (migration 20261210201108), merged 45de6c77. First real battle polls captured; #442 raw metadata pending CI. No automatic negative scoring yet. See final section of GRIND_PILOT_RELEASE.md.
 
 > Latest 10.12.2026 20:56 CET: v1.58.0 #440 merged main 4d169f44 (8/8 CI). Production migration 20261210195603 installed and verified, do not reapply. Existing 3 campaigns and links unchanged. Pages publication not yet verified. #436 evidence completeness remains open. See final section of GRIND_PILOT_RELEASE.md.
