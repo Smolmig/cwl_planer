@@ -75,7 +75,7 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
  if(Array.isArray(current.pool)&&current.pool.length===0)return {kind:"empty",title:"Keine gültigen Lose",detail:"Niemand ist nach dem aktuellen Stand qualifiziert. Es kann kein Gewinner gezogen werden.",allowed:false};
  return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
 }
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmHandover=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmHandover=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,handoverAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let coverageReview=null,publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -83,7 +83,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
  const battleReady=k=>k.startsWith('home')?homeAvailable:k.startsWith('legend')?legendAvailable:rankedAvailable;
  const stopFinalization=()=>{if(finalizationTimer!==null){root.ownerDocument.defaultView?.clearTimeout(finalizationTimer);finalizationTimer=null}};
- const reset=()=>{coverageReview=null;stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ const reset=()=>{coverageReview=null;stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;handoverAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
  function adopt(result){coverageReview=null;if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;lastReadAt=clock().getTime();draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
  function fresh(sandbox=false){coverageReview=null;section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const next=timedAvailable?viennaParts(new Date(Math.ceil((clock().getTime()+5*60000)/1800000)*1800000)):null,start=next?.date??today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{},...(next?{startTime:next.time,endTime:"20:00"}:{})};dirty=true;wars="";applyPreset("active");draft.rules.push({metric:"qualificationPolicy",minimum:{unit:"goal",requiredCategories:[],minimumOptionalCategories:1}});reconcilePolicy();render()}
  function applyPreset(id){
@@ -112,7 +112,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     homeAvailable=typeof capability?.homeAvailable==='boolean'?capability.homeAvailable:battleAvailable;
     rankedAvailable=typeof capability?.rankedAvailable==='boolean'?capability.rankedAvailable:battleAvailable;
     legendAvailable=typeof capability?.legendAvailable==='boolean'?capability.legendAvailable:battleAvailable;
-    gamesAvailable=capability?.gamesAvailable===true;timedAvailable=capability?.timedAvailable===true;deleteAvailable=capability?.deleteAvailable===true;
+    gamesAvailable=capability?.gamesAvailable===true;timedAvailable=capability?.timedAvailable===true;deleteAvailable=capability?.deleteAvailable===true;handoverAvailable=capability?.handoverAvailable===true;
    }
    apply(r);message=args.action==="confirmed_review"?"Abschlussprüfung gespeichert. Bitte den aktualisierten Lostopf kontrollieren.":args.action==="delete"?"Verlosung gelöscht.":args.action==="save"?"Änderungen gespeichert.":"";
    if(publicationApi&&["read","create","save","draw","discord","confirmed_review"].includes(args.action)&&current?.id){
@@ -187,7 +187,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   return request({action:"review_winner",id:old.id,revision:old.revision,discord:confirmedDiscord},adopt);
  }
  async function handover(){
-  if(!current?.official||current.winnerReview?.status!=="confirmed"||current.winnerReview.handedAt||dirty||busy||testMode)return;
+  if(!handoverAvailable||!current?.official||current.winnerReview?.status!=="confirmed"||current.winnerReview.handedAt||dirty||busy||testMode)return;
   const before=serial,old=current,c=context();let confirmed=false;
   try{confirmed=await confirmHandover(old)}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
@@ -362,7 +362,8 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     if(reviewState!=="confirmed"&&reviewState!=="unawarded"){const actions=n("div","","actions grind-winner-review-actions");actions.append(button("Discord bestätigen",()=>reviewWinner(true),busy));if(reviewState==="pending")actions.append(button("Noch nicht bestätigt",()=>reviewWinner(false),busy));review.append(actions,n("small",Array.isArray(current.replacementDraws)?"Die Gewinnübergabe bleibt offen, bis du den Spieler bestätigt hast oder bewusst einen Ersatz ziehst.":"Nur den gezogenen Spieler prüfen. Keine automatische Ersatzziehung.","statusline"))}
     if(reviewState==="confirmed"){
      if(current.winnerReview.handedAt)review.append(n("p","Goldpass übergeben · "+new Date(current.winnerReview.handedAt).toLocaleString("de-AT",{timeZone:"Europe/Vienna"}),"statusline"));
-     else review.append(n("p","Discord ist bestätigt. Die tatsächliche Goldpass-Übergabe ist noch nicht erfasst.","statusline"),button("Goldpass übergeben",handover,busy||dirty));
+     else if(handoverAvailable)review.append(n("p","Discord ist bestätigt. Die tatsächliche Goldpass-Übergabe ist noch nicht erfasst.","statusline"),button("Goldpass übergeben",handover,busy||dirty));
+     else review.append(n("p","Discord ist bestätigt. Die Übergabebestätigung ist auf diesem Server noch nicht verfügbar.","statusline"));
     }
     if(reviewState==="not_confirmed"&&Array.isArray(current.replacementDraws)){
      const remaining=o.pool.filter(p=>p.tag!==o.winner.tag&&!(o.winner.groupKey&&p.groupKey===o.winner.groupKey));
