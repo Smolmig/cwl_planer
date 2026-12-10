@@ -75,3 +75,25 @@ test("Flexible sandbox preview exposes ticket totals and blocks unresolved bonus
  const legacy=campaignPreview({...c,qualificationPolicy:undefined},players,"2026-12-25");
  assert.equal(legacy.ready,true);assert.equal(Object.hasOwn(legacy,"totalTickets"),false);
 });
+
+test("Explicit goal mode independently counts wins, triples and stars, leaving old policies unchanged",async()=>{
+ const {evaluateGrindQualification:f}=await load();
+ const goals=[{metric:"homeAttacks",minimum:20},{metric:"homeTriples",minimum:20},{metric:"homeStars",minimum:40},{metric:"donations",minimum:100}];
+ const e={homeAttacks:lower(20),homeTriples:complete(0),homeStars:lower(40),donations:lower(0)};
+ const p={unit:"goal",requiredCategories:[],minimumOptionalCategories:2};
+ const result=f(goals,e,{},p);
+ assert.equal(result.status,"qualified");assert.equal(result.optionalMet,2);assert.equal(result.categories.length,4);
+ assert.equal(f(goals,e,{}, {...p,requiredCategories:["homeTriples"],minimumOptionalCategories:1}).status,"unmet");
+ const old=f(goals,e,{}, {requiredCategories:[],minimumOptionalCategories:2});
+ assert.equal(old.status,"unmet");assert.equal(old.optionalMet,0);assert.equal(old.categories.length,2);
+ assert.throws(()=>f(goals,e,{}, {...p,unit:"invalid"}),/invalid_grind_policy/);
+ assert.throws(()=>f(goals,e,{}, {...p,requiredCategories:["home"]}),/invalid_required_categories/);
+});
+test("Goal mode bonuses may reward distinct goals in one domain, never the same goal twice",async()=>{
+ const {evaluateGrindQualification:f}=await load();
+ const goals=[{metric:"homeAttacks",minimum:20},{metric:"homeTriples",minimum:20},{metric:"homeStars",minimum:40}];
+ const e={homeAttacks:lower(40),homeTriples:lower(30),homeStars:lower(40)};
+ const p={unit:"goal",requiredCategories:[],minimumOptionalCategories:1,bonus:{baseTickets:4,cap:3,extraCategories:true,performance:[{metric:"homeAttacks",minimum:40},{metric:"homeTriples",minimum:30}]}};
+ const result=f(goals,e,{},p);assert.equal(result.tickets,7);assert.equal(new Set(result.bonusReasons.map(x=>x.category)).size,3);
+ assert.throws(()=>f(goals,e,{}, {...p,bonus:{...p.bonus,performance:[{metric:"homeAttacks",minimum:40},{metric:"homeAttacks",minimum:50}]}}),/invalid_performance_bonus/);
+});
