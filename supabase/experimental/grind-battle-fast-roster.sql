@@ -13,7 +13,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $fn$
  SELECT s.*, (SELECT max(t.last_observed_at) FROM public.cwl_clan_member_tenure t WHERE t.clan_id=s.clan_id AND t.source_clash_tag=s.clan_tag) last_seen
  FROM scopes s
  )
- SELECT clan_id,clan_tag FROM freshness ORDER BY last_seen NULLS FIRST,clan_tag,clan_id LIMIT 100
+ SELECT f.clan_id,f.clan_tag FROM freshness f WHERE f.last_seen IS NULL OR f.last_seen<=statement_timestamp()-interval '2 minutes' ORDER BY f.last_seen NULLS FIRST,f.clan_tag,f.clan_id LIMIT 100
 $fn$;
 REVOKE ALL ON FUNCTION public.cwl_grind_fast_roster_scopes() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION public.cwl_grind_fast_roster_scopes() TO service_role;
@@ -31,7 +31,7 @@ BEGIN
  PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(p_clan::text,0));
  IF p_fast AND NOT EXISTS(SELECT 1 FROM public.cwl_activity_campaigns a WHERE a.clan_id=p_clan AND a.clan_tag=p_clash_tag AND a.official IS NULL AND clock_timestamp()>=coalesce(a.start_at,a.start_date::timestamp AT TIME ZONE 'Europe/Vienna')-interval '30 minutes' AND clock_timestamp()<coalesce(a.end_at,(a.end_date+1)::timestamp AT TIME ZONE 'Europe/Vienna')+interval '30 minutes') THEN RETURN 0;END IF;
  SELECT max(t.last_observed_at) INTO latest FROM public.cwl_clan_member_tenure t WHERE t.clan_id=p_clan AND t.source_clash_tag=p_clash_tag;
- IF latest IS NOT NULL AND latest>=p_read_started THEN RETURN 0;END IF;
+ IF latest IS NOT NULL AND (latest>=p_read_started OR (p_fast AND latest>p_read_started-interval '2 minutes')) THEN RETURN 0;END IF;
  RETURN public.cwl_observe_clan_roster_evidence(p_clan,p_clash_tag,p_members);
 END
 $fn$;

@@ -1,3 +1,5 @@
+> Latest parallel work: #426 winner review/iPhone picker acc987f0 all nine CI green, not deployed; #427 feature/grind-fast-roster adds scoped 5-min membership/donation collector with stale and recent sample guards, not deployed. See GRIND_PILOT_RELEASE.md and PRs. Existing event unchanged. Do not apply untested SQL or deploy old collector over new.
+
 > Latest: #425 v1.57.0 all eight versioned workflows green; production deletion migration 20261210165642 installed and verified, existing event/link unchanged. Do NOT reapply. Website release pending merge/Pages. Next Discord winner workflow. See last section of GRIND_PILOT_RELEASE.md.
 
 > Latest: #425 v1.57.0 deletion candidate. Isolated deletion SQL + backup/replay tests green, versioned CI pending. No new production migration yet. v1.56.0 deployed. See last section of GRIND_PILOT_RELEASE.md.
