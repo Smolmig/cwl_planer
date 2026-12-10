@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.58.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Einzelziele und offizieller Eventabschluss",
+    "description": "Grind: einzelne Pflicht- und Wahlziele, klare Abschlussanzeige, Gewinnerprüfung und faire Nachziehungen mit öffentlicher Historie. Stabilere Datum- und Uhrzeitauswahl auf dem iPhone."
+  },
+  {
     "version": "v1.57.0",
     "releaseType": "minor",
     "date": "2026-12-10",

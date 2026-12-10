@@ -20,5 +20,20 @@ for(const policy of [
  const expected=evaluateGrindQualification(rules,evidence,marks,policy);
  console.log("IF private.cwl_grind_flexible_qualification("+[rules,evidence,marks,policy].map(q).join(",")+") IS DISTINCT FROM "+q(expected)+" THEN RAISE EXCEPTION 'JS/SQL parity case "+(++index)+"'; END IF;");
 }
+// Distinct overlapping activity thresholds, mandatory goals, capped and pending bonuses.
+const goalRules=[{metric:"homeAttacks",minimum:20},{metric:"homeTriples",minimum:20},{metric:"homeStars",minimum:40},{metric:"donations",minimum:100}];
+for(const wins of [undefined,lower(20),complete(19),lower(40)])
+for(const triples of [undefined,lower(20),complete(0),lower(30)])
+for(const stars of [undefined,lower(60),complete(20)])
+for(const policy of [
+ {unit:"goal",requiredCategories:[],minimumOptionalCategories:2},
+ {unit:"goal",requiredCategories:["homeTriples"],minimumOptionalCategories:1},
+ {unit:"goal",requiredCategories:[],minimumOptionalCategories:2,bonus:{baseTickets:4,cap:2,extraCategories:true,performance:[{metric:"homeAttacks",minimum:40},{metric:"homeTriples",minimum:30}]}}
+]){
+ const evidence={homeAttacks:wins,homeTriples:triples,homeStars:stars,donations:lower(100)};
+ const marks={excluded:index%19===0,organizer:index%23===0};
+ const expected=evaluateGrindQualification(goalRules,evidence,marks,policy);
+ console.log("IF private.cwl_grind_flexible_qualification("+[goalRules,evidence,marks,policy].map(q).join(",")+") IS DISTINCT FROM "+q(expected)+" THEN RAISE EXCEPTION 'JS/SQL parity case "+(++index)+"'; END IF;");
+}
 console.log("IF has_function_privilege('authenticated','private.cwl_grind_flexible_qualification(jsonb,jsonb,jsonb,jsonb)','execute') OR has_function_privilege('anon','private.cwl_grind_flexible_qualification(jsonb,jsonb,jsonb,jsonb)','execute') THEN RAISE EXCEPTION 'private rule helper exposed'; END IF;");
 console.log("RAISE NOTICE 'PASS: "+index+" synthetic JS/SQL parity cases'; END $parity$;\nROLLBACK;");
