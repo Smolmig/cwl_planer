@@ -35,3 +35,8 @@ test("Replacement public chain preserves original tickets and rejects rerolls, a
  for(const round of [{...x.replacementDraws[0],winnerId:a},{...x.replacementDraws[0],ticket:1},{...x.replacementDraws[0],pool:[{id:b,tickets:2}]},{...x.replacementDraws[0],pool:x.official.pool}])assert.throws(()=>validatePublicSnapshot({...x,replacementDraws:[round]}),/invalid_replacement/);
  assert.throws(()=>validatePublicSnapshot({...x,replacementDraws:[...x.replacementDraws,...x.replacementDraws]}),/invalid_replacement/);
 });
+
+test("Unawarded public result must have exhausted the pool",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs");const x=fixture();x.official={winnerId:a,ticket:0,pool:[{id:a,tickets:4}]};x.prizeStatus="unawarded";assert.equal(validatePublicSnapshot(x),x);
+ x.participants[0].tickets=3;x.participants[1].tickets=1;x.official.pool=[{id:a,tickets:3},{id:b,tickets:1}];assert.throws(()=>validatePublicSnapshot(x),/invalid_unawarded_pool/);
+});
