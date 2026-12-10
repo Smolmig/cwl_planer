@@ -1,6 +1,6 @@
 // #351: isolated flexible Grind rule engine. No live draw or source activation.
-// A category is a fixed activity domain, never an arbitrary user-defined label.
-// Missing evidence is unknown. All thresholds within one category must be met.
+// Legacy policies group by domain; explicit unit=goal counts each metric separately.
+// Missing evidence is unknown in both modes.
 import {evaluateActivityEligibility,evaluateActivityRequirement} from "./cwl-activity-raffle-core.mjs";
 const domains=Object.freeze({
  donations:"donations",cwStars:"wars",cwAttacks:"wars",cwTriples:"wars",cwReliabilityPct:"wars",
@@ -11,13 +11,14 @@ const domains=Object.freeze({
  clanGamesPoints:"games",homeAttacks:"home",homeStars:"home",homeTriples:"home"
 });
 export const grindMetricCategory=k=>Object.hasOwn(domains,k)?domains[k]:null;
-const domain=grindMetricCategory;
+export const grindQualificationUnit=(metric,policy)=>grindMetricCategory(metric)===null?null:policy?.unit==="goal"?metric:grindMetricCategory(metric);
 const manual=k=>k==="discord"||k==="voted";
 const int=(n,min,max)=>Number.isSafeInteger(n)&&n>=min&&n<=max;
 const shape=(x,allowed)=>x&&typeof x==="object"&&!Array.isArray(x)&&Object.keys(x).every(k=>allowed.includes(k));
 function policyFor(rules,policy){
- if(!shape(policy,["requiredCategories","minimumOptionalCategories","bonus"])||!Array.isArray(policy.requiredCategories))
+ if(!shape(policy,["requiredCategories","minimumOptionalCategories","bonus","unit"])||(Object.hasOwn(policy,"unit")&&policy.unit!=="goal")||!Array.isArray(policy.requiredCategories))
   throw Error("invalid_grind_policy");
+ const domain=k=>grindQualificationUnit(k,policy);
  const categories=[...new Set(rules.filter(r=>!manual(r.metric)).map(r=>domain(r.metric)))].sort();
  if(categories.includes(null)||!categories.length)throw Error("unsupported_grind_category");
  const required=policy.requiredCategories;
@@ -48,9 +49,9 @@ function earned(categories,performance,minimum,bonus,includeUnknown=false){
  const met=categories.filter(passes),metSet=new Set(met.map(x=>x.category));
  const optional=met.filter(x=>!x.required);
  const extra=Math.max(0,optional.length-minimum);
- // Performance first; at most one bonus per domain. Extra-category tickets
+ // Performance first; at most one bonus per qualification unit. Extra-category tickets
  // can use the remaining optional categories above the minimum, not the
- // same domain already rewarded for performance.
+ // same unit already rewarded for performance.
  const reasons=[];
  for(const p of performance.filter(passes).sort((a,b)=>a.category.localeCompare(b.category))){
   if(metSet.has(p.category)&&reasons.length<bonus.cap)reasons.push({type:"performance",category:p.category,metric:p.metric,minimum:p.minimum});
@@ -68,7 +69,7 @@ function earned(categories,performance,minimum,bonus,includeUnknown=false){
 export function evaluateGrindQualification(rules,evidence,marks={},policy=undefined){
  const base=evaluateActivityEligibility(rules,evidence,marks);
  if(policy===undefined||policy===null)return base;
- const p=policyFor(rules,policy);
+ const p=policyFor(rules,policy),domain=k=>grindQualificationUnit(k,policy);
  const categories=p.categories.map(category=>{
   const checks=base.results.filter(x=>domain(x.metric)===category);
   return {category,required:p.required.includes(category),status:groupStatus(checks),checks};
