@@ -37,7 +37,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator(".dialog-list button").first().click();await page.locator(".hero").waitFor();
   assert.match(await page.locator(".hero").innerText(),/Alpha/);
   assert.equal(await page.locator(".left .goals .goal").count(),6);
-  const bonusGoal=page.locator(".left .goals .goal.bonus-stage");assert.equal(await bonusGoal.count(),1);assert.match(await bonusGoal.innerText(),/Bonusziel/);assert.match(await bonusGoal.locator(".goal-value").innerText(),/5[.\s]000/);assert.equal(await page.locator(".ticket-val").innerText(),"5");
+  const bonusGoal=page.locator(".left .goals .goal.bonus-stage");assert.equal(await bonusGoal.count(),1);assert.match(await bonusGoal.locator(".check").getAttribute("aria-label"),/Bonusziel/);assert.match(await bonusGoal.locator(".goal-value").innerText(),/5[.\s]000/);assert.match(await page.locator(".ticket-val").innerText(),/^5\s*Lose$/);
   assert.equal(await page.locator(".team-grid .member .mini").count(),300);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
   for(const [width,height] of [[320,700],[360,800],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[3440,1440]]){
