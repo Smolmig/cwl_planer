@@ -119,11 +119,14 @@ BEGIN
    WHERE c.kind='donation' AND d.clan_id=c.clan_id AND d.source_clash_tag=c.tag AND d.player_tag=c.player_tag AND d.read_started=c.observed_at;
   GET DIAGNOSTICS donation_count=ROW_COUNT;
  END IF;
- INSERT INTO private.cwl_grind_retention_runs(cutoff_at,dry_run,donation_deleted,battle_deleted,response_deleted,status)
- VALUES(cutoff,p_dry_run,CASE WHEN p_dry_run THEN 0 ELSE donation_count END,
- CASE WHEN p_dry_run THEN 0 ELSE battle_count END,
- CASE WHEN p_dry_run THEN 0 ELSE response_count END,
- CASE WHEN p_dry_run THEN 'preview' ELSE 'completed' END);
+ -- Explicit dry runs are auditable; scheduled no-op cleanup must not grow an audit table forever.
+ IF p_dry_run OR donation_count+battle_count+response_count>0 THEN
+  INSERT INTO private.cwl_grind_retention_runs(cutoff_at,dry_run,donation_deleted,battle_deleted,response_deleted,status)
+  VALUES(cutoff,p_dry_run,CASE WHEN p_dry_run THEN 0 ELSE donation_count END,
+  CASE WHEN p_dry_run THEN 0 ELSE battle_count END,
+  CASE WHEN p_dry_run THEN 0 ELSE response_count END,
+  CASE WHEN p_dry_run THEN 'preview' ELSE 'completed' END);
+ END IF;
  RETURN jsonb_build_object('status',CASE WHEN p_dry_run THEN 'preview' ELSE 'completed' END,
   'enabled',v_enabled,'limit',p_limit,'candidates',
   jsonb_build_object('donationSamples',donation_count,'battlePolls',battle_count,'rawResponseMetadata',response_count),
@@ -146,7 +149,7 @@ BEGIN
   RETURN jsonb_build_object('status','disabled');
  END IF;
  BEGIN
-  RETURN private.cwl_grind_retention_execute(false,100);
+  RETURN private.cwl_grind_retention_execute(false,500);
  EXCEPTION WHEN lock_not_available THEN
   RETURN jsonb_build_object('status','busy');
  END;
