@@ -58,7 +58,7 @@ for(const [v,l] of [[event.players.length,"Spieler"],[event.players.filter(p=>p.
 if(event.winner){const w=el("div",null,"winner");w.append(el("p","Offizieller Gewinner","eyebrow"),el("strong",event.winner.name));byId("winner").append(w)}
 for(const p of filterPlayers(event,"",null)){const o=el("option",p.name);o.value=p.id;byId("player").append(o)}
 byId("player").value=selected||"";
-function pick(id){selected=id||null;if(selected)writeSelection(event,storage,selected);byId("player").value=selected||"";byId("search").value="";render()}
+function pick(id){selected=id||null;writeSelection(event,storage,selected);byId("player").value=selected||"";byId("search").value="";render()}
 function render(){
  const list=filterPlayers(event,byId("search").value,selected),container=byId("cards");container.replaceChildren();byId("count").textContent=list.length+" von "+event.players.length+" Spielern";
  for(const p of list){
