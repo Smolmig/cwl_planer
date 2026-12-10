@@ -1,3 +1,5 @@
+> Latest 10.12.2026 22:09 CET: #444 7/7 CI, migration 20261210210919 installed, merged 32017c9e. No actual review or draw. Next consolidate launch UI and retention. #436 automated negative scoring remains open. See GRIND_PILOT_RELEASE.md.
+
 > Latest 10.12.2026 21:43 CET: #443 5/5 CI, migration 20261210204348 installed, merged 5300b54f. Actual pilot: 50 missing donation baselines; 47 observed log chains/3 no polls; 50 still unknown, no tickets. Do not reapply. Owner UI delivery unverified. #436 policy/evaluation remains open. See GRIND_PILOT_RELEASE.md.
 
 > Latest 10.12.2026 21:17 CET: #441 live 47 donation samples/28 polls; #442 7/7 CI, migration 20261210201650 installed, collector v28 deployed, merged 026afafd. First raw metadata write pending. Do not reapply SQL. #436 coverage evaluation remains open; see GRIND_PILOT_RELEASE.md.
