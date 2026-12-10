@@ -64,14 +64,25 @@ function draftTiming(d){
 }
 const localLabel=x=>{const p=viennaParts(x);return p.date.split("-").reverse().join(".")+" · "+p.time+" Uhr"};
 
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
+export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
+ const deadline=Date.parse(current?.drawReadyAfter);
+ if(dirty)return {kind:"dirty",title:"Änderungen noch nicht gespeichert",detail:"Speichere zuerst die Teilnahmeentscheidungen.",allowed:false};
+ if(!ended)return {kind:"active",title:"Verlosung läuft noch",detail:"Die Ziehung ist erst nach Eventende und abschließendem Datenabgleich möglich.",allowed:false};
+ if(Number.isFinite(deadline)&&now<deadline)return {kind:"grace",title:"Abschließender Datenabgleich",detail:"Die Nachlaufzeit endet um "+localLabel(current.drawReadyAfter)+". Erst danach kann die Ziehung freigegeben werden.",allowed:false};
+ if(current.ready===true)return {kind:"ready",title:"Bereit zur Ziehung",detail:"Die Auswertung ist abgeschlossen. Du kannst den Gewinner jetzt offiziell ziehen.",allowed:true};
+ if((current.unknown||0)>0||(current.pendingBonus||0)>0)return {kind:"review",title:"Teilnahmeberechtigung prüfen",detail:(current.unknown||0)+" Teilnehmer mit offenen Zielen"+(current.pendingBonus?" · "+current.pendingBonus+" offene Bonuswertungen":"")+". Fehlende Nachweise prüfen, bevor gezogen wird.",allowed:false};
+ if(Array.isArray(current.pool)&&current.pool.length===0)return {kind:"empty",title:"Keine gültigen Lose",detail:"Niemand ist nach dem aktuellen Stand qualifiziert. Es kann kein Gewinner gezogen werden.",allowed:false};
+ return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
+}
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
- let publication=null,section="event",selectedPlayer=null,playerQuery="";
+ let publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
  const battleReady=k=>k.startsWith('home')?homeAvailable:k.startsWith('legend')?legendAvailable:rankedAvailable;
- const reset=()=>{section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ const stopFinalization=()=>{if(finalizationTimer!==null){root.ownerDocument.defaultView?.clearTimeout(finalizationTimer);finalizationTimer=null}};
+ const reset=()=>{stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
  function adopt(result){if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
  function fresh(sandbox=false){section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const next=timedAvailable?viennaParts(new Date(Math.ceil((clock().getTime()+5*60000)/1800000)*1800000)):null,start=next?.date??today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{},...(next?{startTime:next.time,endTime:"20:00"}:{})};dirty=true;wars="";applyPreset("active");render()}
  function applyPreset(id){
@@ -290,7 +301,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  function decision(tag,patch){draft.decisions[tag]={...(draft.decisions[tag]||{}),...patch};for(const k of Object.keys(draft.decisions[tag]))if(draft.decisions[tag][k]===undefined)delete draft.decisions[tag][k];dirty=true;render()}
  function render(){
-  root.replaceChildren();
+  stopFinalization();root.replaceChildren();
   const toolbar=n("div","","actions grind-owner-toolbar");
   function fillToolbar(){
    toolbar.replaceChildren();toolbar.dataset.dirty=String(dirty);
@@ -497,7 +508,14 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   }
   const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);const savebar=n("div","","grind-owner-save");saveBtn.classList.add("primary");savebar.append(saveBtn);root.append(savebar);activeStart=root.children.length;
   if(!current){navigation.lastElementChild.disabled=true;show(section==="players"?"event":section);return;}
-  root.append(n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
+  const drawStatus=grindDrawStatus(current,{ended,dirty,now:clock().getTime()}),drawPanel=n("section","","goldpass-player grind-draw-status");
+  drawPanel.dataset.drawState=drawStatus.kind;
+  drawPanel.append(n("h3",drawStatus.title),n("p",drawStatus.detail,"statusline"));
+  if(current.endAt)drawPanel.append(n("p","Eventende: "+localLabel(current.endAt),"statusline"));
+  if(current.drawReadyAfter)drawPanel.append(n("p","Frühestmögliche Ziehung: "+localLabel(current.drawReadyAfter),"statusline"));
+  drawPanel.append(n("p",(current.qualified||0)+" qualifiziert · "+ticketTotal(wheelRows(current.pool||[]))+" gültige Lose","statusline"));
+  const drawButton=button("Gewinner offiziell ziehen",draw,busy||!drawStatus.allowed);drawButton.classList.add("primary");drawPanel.append(drawButton);
+  root.append(drawPanel,n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
   const trackingInfo=n("details","","grind-owner-tracking-info");trackingInfo.append(n("summary","Wie werden Aktivitäten gewertet?"),n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Nur eindeutig im Zeitraum belegte Spenden werden angerechnet; frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord-Mitgliedschaft erst beim Gewinn prüfen; keine Abstimmung für neue Events.","statusline"));root.append(trackingInfo);
   if(Number.isSafeInteger(current.totalTickets))root.append(n("p",current.totalTickets+" bestätigte Lose"+(current.pendingBonus?" · "+current.pendingBonus+" Bonuswertungen noch offen":""),"statusline"));
@@ -573,9 +591,23 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    }
    root.append(card);
   }
-  root.append(n("p",dirty?"Erst Teilnahmeentscheidungen speichern.":!ended?(timed?"Ziehung erst nach Eventende.":"Ziehung erst nach Ende des letzten Tages."):current.drawReadyAfter&&clock().getTime()<Date.parse(current.drawReadyAfter)?"Datennachlauf bis "+localLabel(current.drawReadyAfter)+".":current.ready?"Alle offenen Fälle geklärt. Ziehung bereit.":"Offene Fälle klären; mindestens ein qualifizierter Teilnehmer erforderlich.","statusline"),
-   button("Gewinner offiziell ziehen",draw,busy||dirty||!current.ready));
+
   collect("players");show(section);
+  // Only refresh a read-only, visible, unchanged saved campaign. Never trigger a draw.
+  if(autoRefresh&&current.drawReadyAfter&&!locked&&!dirty&&!busy&&isActive()){
+   const win=root.ownerDocument.defaultView,deadline=Date.parse(current.drawReadyAfter),now=clock().getTime();
+   const next=drawStatus.kind==="grace"?Math.max(1000,deadline-now+500):drawStatus.kind==="active"?Math.min(60000,Math.max(1000,Date.parse(current.endAt)-now+500)):60000;
+   const refresh=()=>{
+    finalizationTimer=null;
+    if(!isActive()||!root.isConnected||key(context())!==scope||!current?.id||dirty||busy||current.official)return;
+    const focused=root.ownerDocument.activeElement;
+    if(root.ownerDocument.hidden||(focused&&root.contains(focused)&&focused.matches("input,textarea,select"))||root.ownerDocument.querySelector("dialog[open]")){
+     finalizationTimer=win.setTimeout(refresh,10000);return;
+    }
+    read(current.id);
+   };
+   if(win&&Number.isFinite(next)&&drawStatus.kind!=="ready")finalizationTimer=win.setTimeout(refresh,Math.min(next,60000));
+  }
  }
  return {open(){const c=context();if(!c){reset();scope=null;return false}if(scope!==key(c)){reset();scope=key(c)}render();if(!dirty)listLoad();return true},
  accessChanged(c){if(key(c)!==scope){reset();scope=null;return false}return true}};
