@@ -54,7 +54,7 @@ test("deadline and write ceiling stop work; stale scope, failed write and empty 
  x=await run({...context,...m,scopes,maxWrites:1});assert.equal(x.writes,1);assert.equal(x.skippedScopes,1);
  x=await run({...context,...m,scopes,record:async()=>({skipped:"no_open_scope"})});assert.equal(x.successfulScopes,0);assert.equal(x.skippedScopes,2);
  x=await run({...context,...m,scopes,record:async()=>null});assert.equal(x.writeFailures,2);
- const empty=mocks({items:[]});x=await run({...context,...empty,scopes});assert.equal(x.emptyScopes,2);assert.equal(x.writes,0);
+ const empty=mocks({items:[]});x=await run({...context,...empty,scopes});assert.equal(x.emptyScopes,2);assert.equal(x.writes,2);assert.ok(empty.writes.every(w=>w.p_poll_quality==='clean'&&w.p_rows.length===0));
 });
 
 test("a correction-only response is forwarded for server reconciliation, and filtered rows are not credited",async()=>{
@@ -91,4 +91,11 @@ test("lost lease or failed scope never reports durable cursor and no attempt lea
  assert.equal(x.attemptedPlayers,0);
  x=await run({...claimed,claim:async()=>({claimed:false}),finish:async()=>{throw Error("unexpected")},loadScopes:async()=>{throw Error("unexpected")}});
  assert.equal(x.status,"not_claimed");
+});
+
+test("valid empty responses update freshness, malformed responses do not, and partial observations are labeled",async()=>{
+ const {collectBattleEvidence:run}=await load(),m=mocks({items:[item(2),{attack:true,battleType:"unknown"}]}),scopes=[scope(a,tag,p)];
+ const x=await run({...context,...m,scopes});assert.equal(x.writes,1);assert.equal(m.writes[0].p_poll_quality,"partial");
+ const y=await run({...context,...m,scopes,read:async path=>({status:200,body:path.endsWith("/battlelog")?{}:{tag:p,clan:{tag}}})});
+ assert.equal(y.writes,0);assert.equal(y.readFailures,1);
 });

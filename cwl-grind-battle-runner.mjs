@@ -65,15 +65,16 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
   if(battles?.status===429){report.rateLimited=true;break}
   if(battles?.status!==200){report.readFailures++;continue}
   const batch=battleObservationBatch(player,profile.body.tag,battles.body,new Date(now()).toISOString());
+  if(batch.issues.length){report.readFailures++;continue}
+  const pollQuality=batch.rejected>0?'partial':'clean';
   for(const list of matching){
    if(report.writes>=maxWrites||deadline-now()<10000){report.skippedScopes++;continue}
    // Send all window candidates to the guarded writer. It can see retained
    // variants from earlier polls and keep a later cross-mode correction.
    const rows=batch.observations.filter(r=>list.some(s=>r.timestamp>=s.start&&r.timestamp<s.end));
-   if(!rows.length){report.emptyScopes++;continue}
    report.writes++;
    try{
-    const result=await record({p_clan:list[0].clan_id,p_tag:currentTag,p_player:player,p_rows:rows});
+    const result=await record({p_clan:list[0].clan_id,p_tag:currentTag,p_player:player,p_rows:rows,p_poll_quality:pollQuality});
     if(result?.skipped){report.skippedScopes++;continue}
     const filtered=result?.filtered??0;
     if(!Number.isSafeInteger(filtered)||filtered<0||!Number.isSafeInteger(result?.inserted)||!Number.isSafeInteger(result?.duplicates)||result.inserted<0||result.duplicates<0||

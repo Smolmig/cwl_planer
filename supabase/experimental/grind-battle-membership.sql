@@ -33,8 +33,6 @@ BEGIN
   AND NEW.last_observed_at>=a.start_date::timestamp AT TIME ZONE 'Europe/Vienna'
   -- Allow one closing observation, but never extend the scoring window.
   AND NEW.last_observed_at<(a.end_date+1)::timestamp AT TIME ZONE 'Europe/Vienna'+interval '3 hours'
-  AND EXISTS(SELECT 1 FROM jsonb_array_elements(a.rules) r WHERE r->>'metric' IN
-    ('rankedAttacks','rankedStars','rankedTriples','homeAttacks','homeStars','homeTriples','legendAttacks','legendStars'))
  ) THEN RETURN NEW;END IF;
  INSERT INTO private.cwl_grind_battle_roster_points(clan_id,source_clash_tag,player_tag,observed_at,is_present,visit_number)
  VALUES(NEW.clan_id,NEW.source_clash_tag,NEW.player_tag,NEW.last_observed_at,NEW.is_present,NEW.observed_visits)
