@@ -9,6 +9,8 @@ on:
       - 'tests/sql/cwl-grind-independent-source-readiness.sql'
       - 'supabase/experimental/grind-delete-undrawn.sql'
       - 'tests/sql/cwl-grind-delete-undrawn.sql'
+      - 'supabase/experimental/grind-winner-review.sql'
+      - 'tests/sql/cwl-grind-winner-review.sql'
       - 'supabase/experimental/grind-raid-evidence.sql'
       - 'supabase/migrations/20261210063412_grind_raid_campaign_evidence.sql'
       - 'tests/sql/cwl-grind-raid-evidence.sql'
@@ -148,6 +150,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-exact-time-campaign.sql -f tests/sql/cwl-grind-exact-time-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-independent-readiness.sql -f tests/sql/cwl-grind-independent-source-readiness.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-delete-undrawn.sql -f tests/sql/cwl-grind-delete-undrawn.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-winner-review.sql -f tests/sql/cwl-grind-winner-review.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
