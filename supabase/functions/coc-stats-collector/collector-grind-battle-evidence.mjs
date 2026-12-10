@@ -1,6 +1,6 @@
 // #351: isolated reference for account-wide rolling battlelog evidence.
 // No API calls, no persistence, no campaign criterion activation.
-import {normalizeBattleLog} from "./collector-grind-battle-normalizer.mjs";
+import {normalizeBattleLog,parseBattleTime} from "./collector-grind-battle-normalizer.mjs";
 const tag=x=>typeof x==="string"&&/^#[0289PYLQGRJCUV]{3,15}$/.test(x);
 const iso=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(Date.parse(x)).toISOString()===x;
 const validWindow=w=>iso(w?.start)&&iso(w?.end)&&w.start<w.end;
@@ -18,7 +18,10 @@ export function battleObservationBatch(playerTag,verifiedProfileTag,payload,obse
  const items=Array.isArray(payload)?payload:Array.isArray(payload?.items)?payload.items:null;
  if(!items||items.length>200)return {observations:[],rejected:0,defenses:0,issues:[items?"battle_batch_too_large":"missing_battle_list"],coverage:"unknown"};
  const distinct=new Map();let rejected=0,defenses=0;
+ let oldestAt=null,newestAt=null,timedCount=0;
  for(const item of items){
+  const at=parseBattleTime(item?.battleTimestamp);
+  if(at&&at<=observedAt){timedCount++;if(oldestAt===null||at<oldestAt)oldestAt=at;if(newestAt===null||at>newestAt)newestAt=at;}
   const n=normalizeBattleLog(playerTag,[item]);rejected+=n.rejected;defenses+=n.defenses;
   for(const r of n.records){
    if(r.timestamp>observedAt){rejected++;continue}
@@ -26,7 +29,7 @@ export function battleObservationBatch(playerTag,verifiedProfileTag,payload,obse
    distinct.set(variantKey(row),row);
   }
  }
- return {observations:[...distinct.values()].sort((a,b)=>variantKey(a).localeCompare(variantKey(b))),rejected,defenses,issues:[],coverage:"unknown"};
+ return {observations:[...distinct.values()].sort((a,b)=>variantKey(a).localeCompare(variantKey(b))),rejected,defenses,issues:[],coverage:"unknown",pollMeta:{rawCount:items.length,timedCount,oldestAt,newestAt,receivedAt:observedAt,paged:!!(payload?.paging?.cursors?.after||payload?.paging?.cursors?.before)}};
 }
 
 // All retained variants from every poll must be supplied, not only the latest.
