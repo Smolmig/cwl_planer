@@ -507,3 +507,24 @@ test("Ended timed event shows owner-only diagnostic summary without changing eli
   btn("Fortschritt neu laden").click();await tick();assert.doesNotMatch(root.textContent,/1 × Spenden: Anfangsnachweis fehlt/);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("Confirmed-only fallback requires explicit approval after diagnostics, leaves drawing separate",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];let confirm=false;
+  let saved={id:"saved",title:"Test",start:"2026-12-08",end:"2026-12-09",startAt:"2026-12-08T10:00:00Z",endAt:"2026-12-09T10:00:00Z",drawReadyAfter:"2026-12-09T10:30:00Z",ended:true,started:true,rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,rows:[{tag:"#2PYL",name:"A",status:"unknown",checks:[]},{tag:"#G9QL",name:"B",status:"qualified",checks:[]}],pool:[{tag:"#G9QL",name:"B",tickets:1}],qualified:1,unknown:1,ready:false,witness:"fixture"};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",clock:()=>new Date("2026-12-10T12:00:00Z"),confirmConfirmedReview:async()=>confirm,api:async req=>{
+   calls.push(req);if(req.action==="list")return [saved];if(req.action==="coverage_review")return {id:saved.id,revision:2,witness:"fixture",diagnosticOnly:true,rows:[{tag:"#2PYL",name:"A",status:"unknown",donations:{reason:"missing_baseline"}}]};
+   if(req.action==="confirmed_review")saved={...saved,revision:3,unknown:0,ready:true,witness:"next"};return saved;
+  }});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  root.querySelector("[data-section=players]").click();assert.equal(btn("Nur belegte Lose übernehmen"),undefined);
+  btn("Offene Nachweise prüfen").click();await tick();assert.ok(btn("Nur belegte Lose übernehmen"));btn("Nur belegte Lose übernehmen").click();await tick();
+  assert.equal(calls.some(r=>r.action==="confirmed_review"),false);
+  confirm=true;btn("Nur belegte Lose übernehmen").click();await tick();
+  assert.equal(calls.at(-1).action,"confirmed_review");assert.equal(calls.at(-1).confirmed,true);assert.equal(calls.at(-1).witness,"fixture");assert.equal(calls.some(r=>r.action==="draw"),false);
+  assert.equal(btn("Gewinner offiziell ziehen").disabled,false);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});

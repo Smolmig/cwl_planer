@@ -75,7 +75,7 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
  if(Array.isArray(current.pool)&&current.pool.length===0)return {kind:"empty",title:"Keine gültigen Lose",detail:"Niemand ist nach dem aktuellen Stand qualifiziert. Es kann kein Gewinner gezogen werden.",allowed:false};
  return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
 }
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let coverageReview=null,publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -101,7 +101,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",confirmed_review:"Bestätigte Ergebnisse übernehmen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -114,8 +114,8 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     legendAvailable=typeof capability?.legendAvailable==='boolean'?capability.legendAvailable:battleAvailable;
     gamesAvailable=capability?.gamesAvailable===true;timedAvailable=capability?.timedAvailable===true;deleteAvailable=capability?.deleteAvailable===true;
    }
-   apply(r);message=args.action==="delete"?"Verlosung gelöscht.":args.action==="save"?"Änderungen gespeichert.":"";
-   if(publicationApi&&["read","create","save","draw","discord"].includes(args.action)&&current?.id){
+   apply(r);message=args.action==="confirmed_review"?"Abschlussprüfung gespeichert. Bitte den aktualisierten Lostopf kontrollieren.":args.action==="delete"?"Verlosung gelöscht.":args.action==="save"?"Änderungen gespeichert.":"";
+   if(publicationApi&&["read","create","save","draw","discord","confirmed_review"].includes(args.action)&&current?.id){
     publication=null;
     try{const state=await publicationApi({action:"status",id:current.id,context:c});if(token===serial&&key(context())===scope)publication=validPublication(state)}catch{}
    }
@@ -192,6 +192,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   try{confirmed=await (close?confirmUnawarded(old,receipt,reason):confirmReplacement(old,receipt,reason))}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
   return request({action:close?"close_unawarded":"replace_winner",id:old.id,revision:old.revision,title:reason},result=>{adopt(result);animateNextDraw=!close});
+ }
+ async function confirmedReview(){
+  if(!current||current.official||current.closedAt||dirty||busy||testMode||!current.witness||!current.pool?.length||!coverageReview||coverageReview.witness!==current.witness||clock().getTime()<Date.parse(current.drawReadyAfter))return;
+  const before=serial,old=current,c=context();let confirmed=false;
+  try{confirmed=await confirmConfirmedReview(old)}catch{return}
+  if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
+  return request({action:"confirmed_review",id:old.id,revision:old.revision,witness:old.witness,confirmed:true},adopt);
  }
  async function closeEmpty(){
   if(!current||current.official||current.closedAt||dirty||busy||testMode||!current.witness||!current.rows?.length)return;
@@ -558,6 +565,9 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      details.append(n("p",p.name+" · "+(parts.join(" · ")||"Andere Ziele / Bonuswertung"),"statusline"));
     }
     diag.append(details);
+    if(current.pool?.length&&current.drawReadyAfter&&clock().getTime()>=Date.parse(current.drawReadyAfter)){
+     diag.append(n("p","Nur wenn du die offenen Nachweise geprüft hast: Unbelegte Teilnahmen werden ausgeschlossen; nachgewiesene Grund- und Bonuslose bleiben erhalten. Keine Ziehung.","statusline"),button("Nur belegte Lose übernehmen",confirmedReview,busy||dirty));
+    }
    }
    root.append(diag);
   }
