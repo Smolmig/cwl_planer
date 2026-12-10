@@ -51,13 +51,13 @@ const todayVienna=()=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe
 const clone=x=>JSON.parse(JSON.stringify(x));
 export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,today=todayVienna,raidAvailable=false,battleAvailable=false,gamesAvailable=false,loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
- let publication=null;
+ let publication=null,section="event",selectedPlayer=null,playerQuery="";
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
- const reset=()=>{if(loadCapabilities){raidAvailable=false;battleAvailable=false;gamesAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
- function adopt(result){chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{})};dirty=false;wars=""}
- function fresh(sandbox=false){chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const start=today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
+ const reset=()=>{section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;gamesAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ function adopt(result){if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{})};dirty=false;wars=""}
+ function fresh(sandbox=false){section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const start=today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
  function applyPreset(id){
   try{
    const opts={...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:includeRaid&&(raidAvailable||testMode)};
@@ -195,7 +195,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    }
    root.append(advanced);
   }else root.append(n("p","Alle "+ids.length+" gewählten Kategorien erfüllen.","statusline"));
-  root.append(n("small","Mehrere Ziele innerhalb einer Kategorie gehören zusammen. Discord und Abstimmungen bleiben Pflicht, wenn ausgewählt.","statusline"));
+  root.append(n("small","Mehrere Ziele innerhalb einer Kategorie gehören zusammen. Bereits gespeicherte manuelle Pflichtregeln bleiben für alte Events gültig.","statusline"));
   const enable=input("checkbox",!!policy.bonus);enable.disabled=disabled;
   enable.onchange=()=>{
    if(!enable.checked&&qualificationMode==="all"){setPolicy(null);return}
@@ -260,7 +260,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),started=!!current&&date>=draft.start,locked=!!current?.official;
-  renderPublication();
+  if(locked)renderPublication();
   if(locked){
    const o=current.official;
    const animate=animateNextDraw;animateNextDraw=false;
@@ -276,12 +276,26 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    if(weighted)audit.append(n("p",drawRows.map(p=>p.name+": "+p.tickets+" Lose").join(" · "),"statusline"));
    root.append(button("Ziehung erneut ansehen",()=>{animateNextDraw=true;render()}),audit);return;
   }
+  // Keep the existing validated controls and callbacks, but render them in independent panels.
+  const navigation=n("nav","","grind-owner-nav"),sections=[["event","Event"],["goals","Ziele"],["qualification","Qualifikation"],["players","Teilnehmer & Ziehung"]];
+  navigation.setAttribute("aria-label","Grind-Verwaltung");root.append(navigation);
+  const panels={};
+  let activeStart=root.children.length;
+  function collect(id){
+   const p=n("section","","grind-owner-panel");p.dataset.grindPanel=id;
+   while(root.children.length>activeStart)p.append(root.children[activeStart]);
+   root.append(p);panels[id]=p;activeStart=root.children.length;
+  }
+  function show(id){section=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;for(const b of navigation.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));}
+  for(const [id,title] of sections){const b=button(title,()=>show(id));b.dataset.section=id;navigation.append(b)}
+  renderPublication();
   const settings=n("div","","goldpass-controls");
   const title=input("text",draft.title),start=input("date",draft.start),end=input("date",draft.end);
   title.maxLength=80;title.disabled=busy;title.onchange=()=>{draft.title=title.value;dirty=true;render()};
   for(const [key,e] of [["start",start],["end",end]]){e.disabled=busy||started;e.onchange=()=>{draft[key]=e.value;dirty=true;render()}}
   settings.append(field("Name",title),field("Start",start),field("Ende (einschließlich)",end));root.append(settings);
   try{const p=activityPeriod(draft.start,draft.end);root.append(n("p",p.days+" Kalendertage · Zeitzone Europe/Vienna","statusline"))}catch{root.append(n("p","Ungültiger Zeitraum.","statusline"))}
+  collect("event");
   if(!started){
    root.append(n("h3","Zielvorlagen"),n("p","Wähle die Grind-Stufe und deine Ziele. Vorschläge passen sich dem Zeitraum an; eigene Werte bleiben erhalten, bis du eine Vorlage erneut anwendest. Die Spenden-Richtwerte orientieren sich an regelmäßig aktiven Spielern, nicht an inaktiven Accounts.","statusline"));
    const assumed=input("number",wars);assumed.min="0";assumed.step="1";assumed.placeholder="Automatische Schätzung";assumed.disabled=busy;
@@ -331,7 +345,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    root.append(presets,estimate);refreshEstimate();
   }else root.append(n("p","Ziele und Zeitraum sind ab Start fixiert. Teilnahmeentscheidungen bleiben bearbeitbar.","statusline"));
   root.append(n("h3","Ziele"));
-  const selectableMetrics=[...metrics.filter(([key])=>!isCwl(key)||draft.rules.some(r=>r.metric===key)),...raidMetrics.filter(([key])=>draft.rules.some(r=>r.metric===key)||!legacyRaid(key)&&(raidAvailable||testMode)),
+  const selectableMetrics=[...metrics.filter(([key])=>(!isCwl(key)&&key!=="voted"&&key!=="discord")||draft.rules.some(r=>r.metric===key)),...raidMetrics.filter(([key])=>draft.rules.some(r=>r.metric===key)||!legacyRaid(key)&&(raidAvailable||testMode)),
    ...battleMetrics.filter(([key])=>battleAvailable||testMode||draft.rules.some(r=>r.metric===key)),
    ...gamesMetrics.filter(([key])=>gamesAvailable||testMode||draft.rules.some(r=>r.metric===key))];
   if(containsCwl(draft.rules))root.append(n("p","Bisherige CWL-Ziele bleiben unverändert gültig. CWL hat künftig ihre eigene Verlosung. Bei einer Änderung der Ziele müssen die CWL-Ziele entfernt werden.","statusline"));
@@ -352,12 +366,15 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   }
   if(raidAvailable||testMode)root.append(n("p","Ein Raid-Wochenende zählt, wenn alle persönlich verfügbaren Angriffe genutzt wurden (5/5 oder 6/6). Stadtgold spielt keine Rolle.","statusline"));
   if(battleAvailable||gamesAvailable||testMode)root.append(n("p","Ranked, Multiplayer und Clanspiele: frei editierbare Startwerte zur Orientierung, noch keine kalibrierten Zielvorlagen. Beim Wechsel der Grind-Stufe bleiben diese Ziele unverändert. Multiplayer zählt nur Siege; fehlende Beobachtungen werden nicht als null ausgegeben.","statusline"));
+  collect("goals");
   renderPolicy(started);
   const group=input("checkbox",draft.rules.some(r=>r.metric==="onePerPerson"));group.disabled=busy||started;
   group.onchange=()=>{draft.rules=draft.rules.filter(r=>r.metric!=="onePerPerson");if(group.checked)draft.rules.push(personRule);dirty=true;render()};
   const extra=n("details");extra.append(n("summary","Weitere Teilnahmeoptionen"),field(policyOf(draft.rules)?"Mehrfachaccounts als eine Person werten":"Nur ein Los pro Person",group),n("p","Verknüpfe Mehrfachaccounts unter Mehr → Clanverwaltung → Mitgliedsmerkmale. Jeder Account muss die Ziele selbst erreichen. Pro Person zählt nur ein qualifizierter Account: der Hauptaccount, falls qualifiziert, sonst der erste qualifizierte Spielertag. Veranstalter werden als Person ausgeschlossen. Nicht zugeordnete Accounts gelten als eigenständige Personen.","statusline"));root.append(extra);
   const unavailable=[...(!raidAvailable?["Raid"]:[]),...(!battleAvailable?["Ranked","Multiplayer"]:[]),...(!gamesAvailable?["Clanspiele"]:[])];
   if(!testMode&&unavailable.length)root.append(n("p",unavailable.join(", ")+" folgen nach tatsächlicher API-/Tracking-Prüfung. Spenden und normale Clankriege nutzen die vorhandenen Beobachtungen.","statusline"));
+  root.append(n("p","Gewinnberechtigung: Discord-Mitgliedschaft des gezogenen Spielers vor der Übergabe prüfen. Keine Abstimmung nötig. Für neue Events keine manuelle Discord-Markierung je Teilnehmer.","statusline"));
+  collect("qualification");
   if(testMode){
    const rules=goalsOnly(draft.rules);
    const sample=[["#P02","Beispiel A",5200,42,18,10,18,7,4,true,true],["#P08","Beispiel B",4100,30,14,8,12,5,3,true,true],["#P09","Beispiel C",2500,24,12,6,9,4,2,true,false],["#P0Y","Beispiel D",800,9,5,2,6,3,1,false,true],["#P0P","Beispiel E",null,20,10,5,12,5,3,undefined,true]];
@@ -382,12 +399,12 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      try{const pick=sampleRaffle({rows:pool,total:ticketTotal(pool)}),winner=pool.find(p=>p.tag===pick.winnerTag);result.replaceChildren(renderDrawReveal({winnerName:winner.name,winnerTag:winner.tag,rows:pool,ticket:pick.ticket,weighted:weightedPool(pool),test:true,animate:true,subtitle:"Beispieldaten · nicht gespeichert"}))}catch{result.textContent="Testziehung nicht verfügbar."}
     },!pool.length),result);
    }catch{root.append(n("p","Bitte einen gültigen Zeitraum und mindestens ein gültiges Ziel wählen.","statusline"))}
-   return;
+   collect("players");show(section);return;
   }
-  const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);root.append(saveBtn);
-  if(!current)return;
+  const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);const savebar=n("div","","grind-owner-save");savebar.append(saveBtn);root.append(savebar);activeStart=root.children.length;
+  if(!current){navigation.lastElementChild.disabled=true;show(section==="players"?"event":section);return;}
   root.append(n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
-   n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Spenden starten bei null; nur eindeutig im Zeitraum belegte Zuwächse werden angerechnet. Frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord und Abstimmungen werden manuell gesetzt.","statusline"),
+   n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Spenden starten bei null; nur eindeutig im Zeitraum belegte Zuwächse werden angerechnet. Frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord-Mitgliedschaft erst beim Gewinn prüfen; keine Abstimmung für neue Events.","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
   if(Number.isSafeInteger(current.totalTickets))root.append(n("p",current.totalTickets+" bestätigte Lose"+(current.pendingBonus?" · "+current.pendingBonus+" Bonuswertungen noch offen":""),"statusline"));
   if(current.raidCoverage){
@@ -403,7 +420,21 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    },busy||dirty);
    root.append(test,n("p","Testziehung aus dem aktuellen qualifizierten Los-Pool. Kein offizieller Gewinner.","statusline"),testResult);
   }
-  for(const p of current.rows||[]){
+  const rows=current.rows||[],picker=n("div","","grind-owner-player-picker"),search=input("search",playerQuery),playerList=n("div","","grind-owner-player-list");
+  search.placeholder="Spieler suchen …";search.setAttribute("aria-label","Teilnehmer suchen");
+  if(rows.length===1&&!selectedPlayer)selectedPlayer=rows[0].tag;
+  if(selectedPlayer&&!rows.some(p=>p.tag===selectedPlayer))selectedPlayer=null;
+  function fillPlayers(){
+   playerList.replaceChildren();
+   const q=search.value.trim().toLocaleLowerCase("de-AT");
+   const matched=rows.filter(p=>p.name.toLocaleLowerCase("de-AT").includes(q)||p.tag.toLowerCase().includes(q));
+   for(const p of matched){const b=button(p.name+" · "+({qualified:"Qualifiziert",unknown:"Offen",unmet:"Nicht erfüllt",excluded:"Ausgeschlossen"}[p.status]||p.status),()=>{selectedPlayer=p.tag;section="players";render()});b.setAttribute("aria-pressed",String(selectedPlayer===p.tag));playerList.append(b)}
+   if(!matched.length)playerList.append(n("p","Keine Teilnehmer gefunden.","statusline"));
+  }
+  search.oninput=()=>{playerQuery=search.value;fillPlayers()};fillPlayers();
+  picker.append(search,playerList);root.append(picker);
+  if(!selectedPlayer&&rows.length)root.append(n("p","Wähle einen Teilnehmer für Details oder Ausnahmen.","statusline"));
+  for(const p of rows.filter(p=>p.tag===selectedPlayer)){
    const card=n("article","","goldpass-player"),head=n("div","","goldpass-player-head");
    head.append(n("strong",p.name),n("span",({qualified:"Qualifiziert",unknown:"Offen / nicht belegt",unmet:"Nicht erfüllt",excluded:"Ausgeschlossen"})[p.status]||p.status));
    card.append(head,n("small",p.tag,"statusline"));
@@ -432,7 +463,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    voted.disabled=busy;voted.onchange=()=>decision(p.tag,{voted:voted.value===""?undefined:voted.value==="yes"});
    const excluded=input("checkbox",d.excluded===true),organizer=input("checkbox",d.organizer===true);
    excluded.disabled=organizer.disabled=busy;excluded.onchange=()=>decision(p.tag,{excluded:excluded.checked});organizer.onchange=()=>decision(p.tag,{organizer:organizer.checked});
-   const opts=n("div","","goldpass-options");opts.append(field("Discord (dauerhaft)",discord),field("Abgestimmt (diese Verlosung)",voted),field("Ausschließen",excluded),field("Veranstalter",organizer));const edit=n("details");edit.append(n("summary","Teilnahme bearbeiten"),opts);card.append(edit);
+   const opts=n("div","","goldpass-options");if(draft.rules.some(r=>r.metric==="discord"))opts.append(field("Discord (dauerhaft)",discord));if(draft.rules.some(r=>r.metric==="voted"))opts.append(field("Abgestimmt (diese Verlosung)",voted));opts.append(field("Ausschließen",excluded),field("Veranstalter",organizer));const edit=n("details");edit.append(n("summary","Teilnahme bearbeiten"),opts);card.append(edit);
    if(date>draft.end&&(p.status==="unknown"||d.resolution)){
     const resolution=select([["","Noch offen"],["qualify","Nach Prüfung zulassen"],["exclude","Nach Prüfung ausschließen"]],d.resolution||"");
     const note=input("text",d.note||"");note.maxLength=240;resolution.disabled=note.disabled=busy;
@@ -450,6 +481,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   }
   root.append(n("p",dirty?"Erst Teilnahmeentscheidungen speichern.":date<=draft.end?"Ziehung erst nach Ende des letzten Tages.":current.ready?"Alle offenen Fälle geklärt. Ziehung bereit.":"Offene Fälle klären; mindestens ein qualifizierter Teilnehmer erforderlich.","statusline"),
    button("Gewinner offiziell ziehen",draw,busy||dirty||!current.ready));
+  collect("players");show(section);
  }
  return {open(){const c=context();if(!c){reset();scope=null;return false}if(scope!==key(c)){reset();scope=key(c)}render();if(!dirty)listLoad();return true},
  accessChanged(c){if(key(c)!==scope){reset();scope=null;return false}return true}};

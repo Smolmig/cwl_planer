@@ -2754,6 +2754,21 @@ html:is([data-theme="light"],[data-theme="cyberlight"]) :is(#view-goldpass,#view
  #view-activity-goldpass .goldpass-controls:has(.goldpass-preset) .statusline{margin:4px 0}
 }
 
+/* Grind owner editor: separate workflow panels; no page-long participant detail list. */
+#view-activity-goldpass .grind-owner-nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0;padding:8px 0;border-bottom:1px solid var(--line)}
+#view-activity-goldpass .grind-owner-nav .btn{flex:1 1 130px;min-height:44px}
+#view-activity-goldpass .grind-owner-nav .btn[aria-pressed=true],#view-activity-goldpass .grind-owner-player-list .btn[aria-pressed=true]{border-color:var(--primary);color:var(--primary)}
+#view-activity-goldpass .grind-owner-panel[hidden]{display:none!important}
+#view-activity-goldpass .grind-owner-panel{display:grid;gap:8px;align-content:start;min-width:0}
+#view-activity-goldpass .grind-owner-panel h3{margin:12px 0 2px}
+#view-activity-goldpass .grind-owner-save{display:flex;justify-content:flex-end;margin:12px 0;gap:8px}
+#view-activity-goldpass .grind-owner-player-picker{display:grid;gap:8px;min-width:0}
+#view-activity-goldpass .grind-owner-player-list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:6px;max-height:216px;overflow:auto;padding:3px}
+#view-activity-goldpass .grind-owner-player-list .btn{text-align:left;overflow-wrap:anywhere;white-space:normal;min-height:44px}
+#view-activity-goldpass .grind-owner-panel .goldpass-controls,#view-activity-goldpass .grind-owner-panel .goldpass-goal{max-width:100%}
+@media(min-width:1100px){#view-activity-goldpass .grind-owner-panel[data-grind-panel=event] .goldpass-controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-width:540px){#view-activity-goldpass .grind-owner-nav .btn{flex-basis:42%}#view-activity-goldpass .grind-owner-save .btn{width:100%}}
+
 /* Optional install guidance inside More, never a recurring overlay. */
 .install-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .install-suggestion[hidden]{display:none!important}

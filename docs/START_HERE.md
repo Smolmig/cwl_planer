@@ -1,3 +1,5 @@
+> Latest: real pilot created, v1.54.0 live, first battle observations recorded. Current owner usability and exact event time follow-up in PR for feature/grind-owner-compact-and-time; see final section of GRIND_PILOT_RELEASE.md. Do not restart or reapply backend.
+
 # START HERE — current project handoff
 Updated 10 December 2026, 15:00 CET. This is a pointer to live repo and documented decisions, not a substitute for checking GitHub/Supabase state.
 
