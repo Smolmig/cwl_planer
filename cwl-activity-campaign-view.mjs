@@ -49,14 +49,15 @@ const button=(text,action,disabled=false)=>{const e=n("button",text,"btn");e.typ
 const select=(options,value)=>{const e=n("select");for(const [v,t] of options){const o=n("option",t);o.value=v;e.append(o)}e.value=value;return e};
 const todayVienna=()=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Vienna",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-")};
 const clone=x=>JSON.parse(JSON.stringify(x));
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,today=todayVienna,raidAvailable=false,battleAvailable=false,gamesAvailable=false,loadCapabilities=null}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,today=todayVienna,raidAvailable=false,battleAvailable=false,gamesAvailable=false,loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
+ let publication=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
- const reset=()=>{if(loadCapabilities){raidAvailable=false;battleAvailable=false;gamesAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ const reset=()=>{if(loadCapabilities){raidAvailable=false;battleAvailable=false;gamesAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
  function adopt(result){chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{})};dirty=false;wars=""}
- function fresh(sandbox=false){chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const start=today();current=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
+ function fresh(sandbox=false){chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const start=today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
  function applyPreset(id){
   try{
    const opts={...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:includeRaid&&(raidAvailable||testMode)};
@@ -82,9 +83,54 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     battleAvailable=capability?.battleAvailable===true;
     gamesAvailable=capability?.gamesAvailable===true;
    }
-   apply(r);message=""}
+   apply(r);message="";
+   if(publicationApi&&["read","create","save","draw","discord"].includes(args.action)&&current?.id){
+    publication=null;
+    try{const state=await publicationApi({action:"status",id:current.id,context:c});if(token===serial&&key(context())===scope)publication=validPublication(state)}catch{}
+   }
+  }
   catch(e){if(token===serial&&key(context())===scope)message=/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
   finally{if(token===serial&&key(context())===scope){busy=false;render()}}
+ }
+ function validPublication(state){
+  if(typeof state?.published!=="boolean")return null;
+  if(state.published&&!/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(state.publicId))return null;
+  return state;
+ }
+ async function publicationAction(action){
+  const c=context(),id=current?.id,oldSerial=serial;
+  if(!publicationApi||!c||key(c)!==scope||!id||busy||dirty||testMode)return;
+  if(action==="publish"||action==="withdraw"){
+   let confirmed=false;try{confirmed=await confirmPublication(action,current)}catch{}
+   if(!confirmed||oldSerial!==serial||current?.id!==id||key(context())!==scope||busy||dirty)return;
+  }
+  const token=++serial;busy=true;message="Eventlink abgleichen …";render();
+  try{
+   const state=validPublication(await publicationApi({action,id,context:c}));
+   if(token!==serial||key(context())!==scope||current?.id!==id)return;
+   if(!state)throw Error("invalid publication status");
+   publication=state;message=action==="withdraw"?"Eventlink deaktiviert.":"";
+  }catch{if(token===serial&&key(context())===scope){publication=null;message="Eventlink nicht bestätigt. Bitte Status erneut abrufen."}}
+  finally{if(token===serial&&key(context())===scope){busy=false;render()}}
+ }
+ function renderPublication(){
+  if(!publicationApi||!current||testMode)return;
+  const panel=n("section","","goldpass-player"),head=n("div","","goldpass-player-head");
+  head.append(n("strong","Öffentlicher Eventlink"),n("span",publication===null?"Status unbekannt":publication.published?"Freigegeben":"Nicht veröffentlicht"));
+  panel.append(head);
+  const disabled=busy||dirty;
+  if(!publication)panel.append(button("Linkstatus abrufen",()=>publicationAction("status"),disabled));
+  else if(!publication.published)panel.append(n("p","Alle Personen mit dem Link können den Fortschritt aller Teilnehmer und das spätere Ergebnis ohne Anmeldung sehen.","statusline"),button("Event veröffentlichen",()=>publicationAction("publish"),disabled||containsCwl(current.rules)||containsLegacyRaid(current.rules)));
+  else {
+   const url=new URL("./grind.html",publicBase());url.hash="event="+publication.publicId;
+   const link=url.href,readOnly=input("text",link);readOnly.readOnly=true;
+   const open=n("a","Eventseite öffnen","btn");open.href=link;open.target="_blank";open.rel="noopener noreferrer";
+   const copy=button("Link kopieren",async()=>{try{await copyPublicLink(link);if(readOnly.isConnected)copy.textContent="Kopiert"}catch{readOnly.select();copy.textContent="Link manuell kopieren"}},disabled);
+   const actions=n("div","","actions");actions.append(copy,open,button("Fortschritt aktualisieren",()=>publicationAction("refresh"),disabled),button("Link deaktivieren",()=>publicationAction("withdraw"),disabled));
+   panel.append(field("Teilbarer Link",readOnly),actions,n("p","Stand: "+(publication.refreshedAt?new Date(publication.refreshedAt).toLocaleString("de-AT",{timeZone:"Europe/Vienna"}):"unbekannt"),"statusline"));
+  }
+  if(dirty)panel.append(n("small","Änderungen zuerst speichern oder verwerfen.","statusline"));
+  root.append(panel);
  }
  function listLoad(){return request({action:"list"},r=>{if(!Array.isArray(r))throw Error("bad list");list=r})}
  function read(id){if(!dirty)return request({action:"read",id},adopt)}
@@ -205,7 +251,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(!testMode)toolbar.append(button("Neue Verlosung",()=>{if(!dirty)fresh();else{message="Bitte Entwurf zuerst speichern oder verwerfen.";render()}},busy),
    button("Testen",()=>{if(!dirty)fresh(true)},busy||dirty),
    button("Kampagnen aktualisieren",()=>{if(!dirty)listLoad()},busy||dirty));
-  if(dirty)toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;message="";listLoad()},busy));
+  if(dirty)toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy));
   root.append(toolbar);
   if(testMode)root.append(n("h3","Testmodus · nur Beispieldaten"),n("p","Zeitraum und Ziele ausprobieren. Keine Kampagne, kein Tracking und kein offizieller Gewinner werden gespeichert.","statusline"));
   if(list.length&&!testMode){
@@ -214,6 +260,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),started=!!current&&date>=draft.start,locked=!!current?.official;
+  renderPublication();
   if(locked){
    const o=current.official;
    const animate=animateNextDraw;animateNextDraw=false;

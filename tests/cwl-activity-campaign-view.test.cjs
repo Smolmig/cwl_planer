@@ -279,3 +279,29 @@ test("New sources require server capabilities outside sandbox; manual goals surv
   assert.ok(calls.every(c=>c.action==="list"));
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("Owner publication controls confirm sharing, keep stable link and clear it on context change",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>",{url:"https://example.invalid/cwl_planer/cloud-app.html"}),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],ctx={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const id="f4260000-0000-4000-8000-000000000003",publicId="f4260000-0000-4000-8000-000000000007";
+  const saved={id,title:"Test",start:"2026-12-11",end:"2026-12-24",rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  let published=false,confirmed=false,copied="";
+  const view=createActivityCampaignView({root,getContext:()=>ctx,today:()=>"2026-12-11",api:async req=>req.action==="list"?[saved]:saved,
+   publicationApi:async req=>{calls.push(req.action);if(req.action==="publish")published=true;if(req.action==="withdraw")published=false;return {published,publicId:published?publicId:null,refreshedAt:"2026-12-11T00:00:00Z"}},
+   confirmPublication:async()=>confirmed,copyPublicLink:async link=>{copied=link}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  view.open();await tick();const picker=root.querySelector("select");picker.value=id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.deepEqual(calls,["status"]);btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status"]);
+  confirmed=true;btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status","publish"]);
+  const link="https://example.invalid/cwl_planer/grind.html#event="+publicId;
+  assert.equal(root.querySelector("a[target='_blank']").href,link);
+  btn("Link kopieren").click();await tick();assert.equal(copied,link);
+  btn("Fortschritt aktualisieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']").href,link);
+  btn("Link deaktivieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']"),null);
+  assert.deepEqual(calls,["status","publish","refresh","withdraw"]);
+  assert.equal(view.accessChanged({...ctx,session:2}),false);assert.equal(root.textContent,"");
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});

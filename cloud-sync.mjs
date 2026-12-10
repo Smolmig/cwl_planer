@@ -922,6 +922,16 @@ const cloud={
   if(err)throw Error(err.message||"activity_unavailable");
   return data;
  },
+ async activityPublicationRequest(request){
+  const expected=clanId,epoch=accountEpoch,actor=user?.id,tag=this.getActiveClanTag();
+  const valid=()=>this.active&&role==="owner"&&!!actor&&!!expected&&clanId===expected&&accountEpoch===epoch&&user?.id===actor&&this.getActiveClanTag()===tag&&request?.context?.clanId===expected&&request?.context?.clanTag===tag&&request?.context?.session===epoch;
+  if(!valid()||!navigator.onLine)throw Error("activity_context_unavailable");
+  if(!["status","publish","refresh","withdraw"].includes(request.action)||! /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(request.id))throw Error("invalid_publication_request");
+  const {data,error:err}=await sb.rpc("cwl_grind_publication_manage",{p_clan:expected,p_campaign:request.id,p_action:request.action});
+  if(!valid())throw Error("activity_context_changed");
+  if(err)throw Error(err.message||"publication_unavailable");
+  return data;
+ },
  getGoldpassSession:()=>accountEpoch,
  // Goldpass is deliberately separate from profile saves, suggestions and
  // the planner solver. Context is checked before and after each request.
