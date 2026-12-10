@@ -46,7 +46,7 @@ test("Christmas Grind calendar counts only whole Raid and Ranked windows; partia
  assert.equal(c.raid.full,2);assert.equal(c.ranked.full,1);
  assert.deepEqual(c.raid.windows.filter(x=>x.full).map(x=>[x.start,x.end]),[["2026-12-11","2026-12-14"],["2026-12-18","2026-12-21"]]);
  assert.deepEqual(c.ranked.windows.filter(x=>x.full).map(x=>[x.start,x.end]),[["2026-12-14","2026-12-21"]]);
- assert.equal(c.ranked.partial,2);assert.equal(c.legendI.full,null);assert.equal(c.clanGames.full,null);
+ assert.equal(c.ranked.partial,2);assert.equal(c.legendI.full,null);assert.equal(c.clanGames.full,0);assert.equal(c.clanGames.partial,1);
  assert.equal(c.confidence,"estimated");
  assert.equal(activityCalendar("2026-12-12","2026-12-13").raid.full,0);
  assert.equal(activityCalendar("2026-12-18","2026-12-20").raid.full,0);
@@ -85,4 +85,37 @@ test("active-cohort calibrated donations and weekend targets scale by period",as
  assert.deepEqual(ps.map(p=>p.suggestions.donations),[2800,3600,5200]);
  assert.deepEqual(ps.map(p=>p.suggestions.raidCompletedWeekends),[2,3,4]);
  assert.deepEqual(ps.map(p=>p.suggestions.cwAttacks),[6,8,9]);
+});
+
+test("All three stages scale daily multiplayer and weekly ranked; Clan Games count whole rounds, not days",async()=>{
+ const {presetTargets,activityCalendar}=await load();
+ const ids=["balanced","active","challenge"];
+ const opts={startTime:"08:00",endTime:"20:00",raidWeekends:true,selectedMetrics:["donations","homeAttacks","homeStars","homeTriples","rankedAttacks","rankedStars","rankedTriples","clanGamesPoints"]};
+ const ps=ids.map(id=>presetTargets(id,"2026-12-11","2026-12-28",opts));
+ assert.deepEqual(ps.map(p=>p.suggestions.clanGamesPoints),[2000,3000,4000]);
+ assert.deepEqual(ps.map(p=>p.bonusSuggestions.clanGamesPoints),[6000,8000,10000]);
+ assert.equal(ps[0].assumptions.duration,17.5);
+ assert.equal(ps[0].calendar.clanGames.confirmed,true);
+ assert.equal(ps[0].calendar.clanGames.full,1);
+ for(const key of ["homeAttacks","homeStars","homeTriples","rankedAttacks","rankedStars","rankedTriples"]){
+  assert.ok(ps[0].suggestions[key]<ps[1].suggestions[key]);
+  assert.ok(ps[1].suggestions[key]<ps[2].suggestions[key]);
+  assert.equal(ps[1].rules.filter(x=>x.metric===key).length,1);
+ }
+ const short=presetTargets("active","2026-12-11","2026-12-14",opts);
+ assert.ok(short.suggestions.homeAttacks<ps[1].suggestions.homeAttacks);
+ assert.ok(short.suggestions.rankedAttacks<ps[1].suggestions.rankedAttacks);
+ assert.equal(short.suggestions.clanGamesPoints,undefined);
+ assert.equal(presetTargets("active","2026-12-22","2027-01-28").suggestions.clanGamesPoints,6000);
+ assert.equal(activityCalendar("2027-01-22","2027-01-28").clanGames.confirmed,false);
+ assert.equal(presetTargets("active","2026-12-11","2026-12-11",{startTime:"08:00",endTime:"20:00"}).assumptions.duration,0.5);
+ assert.throws(()=>presetTargets("active","2026-12-11","2026-12-11",{startTime:"20:00",endTime:"08:00"}));
+});
+test("December multiplier only affects overlapping home days, not unrelated weeks",async()=>{
+ const {presetTargets}=await load();
+ const event=presetTargets("active","2026-12-11","2026-12-17");
+ const other=presetTargets("active","2027-01-11","2027-01-17");
+ assert.equal(event.suggestions.homeAttacks,88);
+ assert.equal(other.suggestions.homeAttacks,70);
+ assert.equal(event.suggestions.rankedAttacks,other.suggestions.rankedAttacks);
 });
