@@ -46,3 +46,11 @@ test("same-time conflicts in a campaign are visible, and do not manufacture a ze
  const result=p({clanTag:clan,playerTag:player,window:{start:ts(1),end:ts(3)},observations,membershipIntervals:[membership(1,3)]});
  assert.equal(result.conflicts,1);assert.deepEqual(result.evidence,{});
 });
+
+test("Raw response bounds include defenses and out-of-event history; malformed timestamps do not become proof",async()=>{
+ const {battleObservationBatch:b}=await load();
+ const result=b(player,player,{items:[item(1,3,"ranked",{attack:false}),item(5),item(13),item(3,3,"ranked",{battleTimestamp:"bad"})],paging:{cursors:{after:"more"}}},ts(12));
+ assert.deepEqual(result.pollMeta,{rawCount:4,timedCount:2,oldestAt:ts(1),newestAt:ts(5),receivedAt:ts(12),paged:true});
+ assert.equal(result.observations.length,1);assert.equal(result.coverage,"unknown");
+ assert.deepEqual(b(player,player,[],ts(12)).pollMeta,{rawCount:0,timedCount:0,oldestAt:null,newestAt:null,receivedAt:ts(12),paged:false});
+});

@@ -14,18 +14,18 @@ const categoryNames={donations:"Spenden",wars:"Clankriege",raids:"Raid",ranked:"
 const count=(n,fallback=0)=>Number.isSafeInteger(n)&&n>=0?n:fallback;
 const fmt=v=>v==null?"–":typeof v==="boolean"?v?"Ja":"Nein":v.toLocaleString("de-AT");
 const statusText={qualified:"Qualifiziert",unknown:"Noch offen",unmet:"Nicht erfüllt",excluded:"Nicht teilnahmeberechtigt"};
-function goal(c){
+function goal(c,goalMode=false){
  const [category,label,short,ic]=metrics[c.metric]||[null,c.metric,c.metric,"info"];
  const value=c.value??null,target=c.minimum;
- return {metric:c.metric,category,label,short,ic,value,target,met:c.status==="met",status:c.status,
+ return {metric:c.metric,category:goalMode&&category?c.metric:category,label,short,ic,value,target,met:c.status==="met",status:c.status,
   coverage:c.coverage??"unknown",
   valueText:fmt(value),targetText:target===true?"Erforderlich":fmt(target),
   ratio:target===true?c.status==="met"?1:0:typeof value==="number"&&target>0?Math.max(0,Math.min(1,value/target)):c.status==="met"?1:0
  };
 }
 export function grindObsidianModel(snapshot){
- const policy=snapshot.qualificationPolicy??null;
- const rules=(snapshot.rules||[]).map(r=>goal({...r,value:null,status:"unknown"}));
+ const policy=snapshot.qualificationPolicy??null,goalMode=policy?.unit==='goal',unitName=goalMode?'Ziele':'Kategorien';
+ const rules=(snapshot.rules||[]).map(r=>goal({...r,value:null,status:"unknown"},goalMode));
  const categories=[...new Set(rules.map(r=>r.category).filter(Boolean))];
  const required=policy?categories.filter(k=>policy.requiredCategories?.includes(k)):categories;
  const optional=categories.filter(k=>!required.includes(k));
@@ -34,17 +34,17 @@ export function grindObsidianModel(snapshot){
  const bonus=policy?.bonus??null;
  const maximumTickets=bonus?count(bonus.baseTickets,1)+count(bonus.cap):1;
  const ruleSummary=policy
- ? (required.length?required.length+" Pflichtkategorien"+(minimumOptional?" + "+minimumOptional+" von "+optional.length+" Wahlkategorien":""):minimumOptional+" von "+categories.length+" Kategorien")
- : "Alle "+categories.length+" Aktivitätskategorien";
+ ? (required.length?required.length+(goalMode?" Pflichtziele":" Pflichtkategorien")+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
+ : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
-  const goals=rules.map(r=>goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"}));
-  const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
+  const goals=rules.map(r=>goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode));
+  const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:goalMode?checks[0]?.label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
   const met=groups.filter(g=>g.status==="met").length;
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
-  return {id:p.id,name:p.name,goals,groups,manual,met,categoryCount:categories.length,threshold,
+  return {id:p.id,name:p.name,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,
    qualified,status:p.status,statusText:statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
@@ -52,8 +52,8 @@ export function grindObsidianModel(snapshot){
    remainingOptional:Math.max(0,minimumOptional-groups.filter(g=>!g.required&&g.status==="met").length)};
  });
  return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,startAt:snapshot.startAt??null,endAt:snapshot.endAt??null,refreshedAt:snapshot.refreshedAt,
-  players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,
+  players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,goalMode,unitName,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
   participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
-  totalTickets:snapshot.totalTickets,official:snapshot.official??null};
+  totalTickets:snapshot.totalTickets,closedAt:snapshot.closedAt??null,official:snapshot.official??null,replacementDraws:snapshot.replacementDraws??[],prizeStatus:snapshot.prizeStatus??null};
 }

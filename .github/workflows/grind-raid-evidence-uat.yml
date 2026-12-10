@@ -9,6 +9,10 @@ on:
       - 'tests/sql/cwl-grind-independent-source-readiness.sql'
       - 'supabase/experimental/grind-delete-undrawn.sql'
       - 'tests/sql/cwl-grind-delete-undrawn.sql'
+      - 'supabase/experimental/grind-winner-review.sql'
+      - 'tests/sql/cwl-grind-winner-review.sql'
+      - 'supabase/experimental/grind-replacement-draw.sql'
+      - 'tests/sql/cwl-grind-replacement-draw.sql'
       - 'supabase/experimental/grind-raid-evidence.sql'
       - 'supabase/migrations/20261210063412_grind_raid_campaign_evidence.sql'
       - 'tests/sql/cwl-grind-raid-evidence.sql'
@@ -24,6 +28,9 @@ on:
       - 'tests/sql/cwl-grind-public-progress.sql'
       - 'tests/sql/cwl-grind-new-source-campaign.sql'
       - 'supabase/experimental/grind-battle-*.sql'
+      - 'tests/sql/cwl-grind-fast-roster.sql'
+      - 'supabase/functions/coc-stats-collector/collector-grind-fast-roster.mjs'
+      - 'tests/cwl-grind-fast-roster.test.cjs'
       - 'supabase/experimental/grind-games-counter.sql'
       - 'tests/sql/cwl-grind-raid-eventwide.sql'
       - 'tests/sql/cwl-grind-raid-goal-policy.sql'
@@ -38,6 +45,22 @@ on:
       - 'supabase/migrations/20261210082254_grind_flexible_qualification.sql'
       - 'supabase/experimental/grind-flexible-pool.sql'
       - 'supabase/experimental/grind-flexible-qualification.sql'
+      - 'supabase/experimental/grind-goal-qualification.sql'
+      - 'tests/sql/cwl-grind-goal-policy-integration.sql'
+      - 'supabase/experimental/grind-empty-pool-closure.sql'
+      - 'tests/sql/cwl-grind-empty-pool-closure.sql'
+      - 'supabase/experimental/grind-coverage-observations.sql'
+      - 'tests/sql/cwl-grind-coverage-observations.sql'
+      - 'supabase/experimental/grind-raw-response-coverage.sql'
+      - 'tests/sql/cwl-grind-raw-response-coverage.sql'
+      - 'supabase/experimental/grind-donation-coverage-bounds.sql'
+      - 'tests/sql/cwl-grind-donation-coverage-bounds.sql'
+      - 'supabase/experimental/grind-battle-coverage-review.sql'
+      - 'tests/sql/cwl-grind-battle-coverage-review.sql'
+      - 'supabase/experimental/grind-owner-coverage-review.sql'
+      - 'tests/sql/cwl-grind-owner-coverage-review.sql'
+      - 'supabase/experimental/grind-confirmed-only-review.sql'
+      - 'tests/sql/cwl-grind-confirmed-only-review.sql'
       - 'cwl-grind-qualification.mjs'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
@@ -130,6 +153,7 @@ jobs:
           cp "$target" "$LOCAL_WORK/generated/"
           basename "$target"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-goal-qualification.sql
           node scripts/generate-grind-qualification-parity.mjs > "$LOCAL_WORK/grind-parity.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/grind-parity.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql
@@ -148,6 +172,20 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-exact-time-campaign.sql -f tests/sql/cwl-grind-exact-time-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-independent-readiness.sql -f tests/sql/cwl-grind-independent-source-readiness.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-delete-undrawn.sql -f tests/sql/cwl-grind-delete-undrawn.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-fast-roster.sql -f tests/sql/cwl-grind-fast-roster.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-winner-review.sql -f tests/sql/cwl-grind-winner-review.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-replacement-draw.sql -f tests/sql/cwl-grind-replacement-draw.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-winner-review.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-goal-policy-integration.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-empty-pool-closure.sql -f tests/sql/cwl-grind-empty-pool-closure.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-coverage-observations.sql -f tests/sql/cwl-grind-coverage-observations.sql
+          # Install the same leased bridge RPCs used by the production collector.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-bridge.sql -f supabase/experimental/grind-games-bridge.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-raw-response-coverage.sql -f tests/sql/cwl-grind-raw-response-coverage.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-donation-coverage-bounds.sql -f tests/sql/cwl-grind-donation-coverage-bounds.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-coverage-review.sql -f tests/sql/cwl-grind-battle-coverage-review.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-owner-coverage-review.sql -f tests/sql/cwl-grind-owner-coverage-review.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-confirmed-only-review.sql -f tests/sql/cwl-grind-confirmed-only-review.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
@@ -228,6 +266,138 @@ jobs:
           psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" > "$work/after"
           cmp "$work/before" "$work/after"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-restored-draw.sql
+      - name: Encrypted replacement history and published-link recovery
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/replacement-backup"
+          mkdir -p "$work"
+          python3 - "$work" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          fixture=Path("tests/sql/cwl-grind-replacement-draw.sql").read_text().rstrip()
+          assert fixture.endswith("ROLLBACK;")
+          (root/"seed.sql").write_text(fixture[:-len("ROLLBACK;")]+"COMMIT;\n")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql"
+          supabase db dump --db-url "$DB_URL" --data-only --use-copy -f "$work/public.sql"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/private.sql"
+          for part in public private; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/$part.gpg" "$work/$part.sql"
+            gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/$part.gpg" > "$work/$part.recovered"
+            cmp "$work/$part.sql" "$work/$part.recovered"
+          done
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          campaign="f4300000-0000-4000-8000-000000000003"
+          for part,table,col in [("public","public.cwl_activity_campaigns","id"),("private","private.cwl_grind_publications","campaign_id")]:
+              section=copy_sections(root/(part+".recovered"))[table]
+              i=section["columns"].index(col)
+              rows=[r for r in section["rows"] if r.split("\t")[i]==campaign]
+              assert len(rows)==1
+              if part=="public":
+                  assert "replacement_draws" in section["columns"] and "winner_review" in section["columns"]
+              (root/(part+".restore")).write_text(section["sql"].splitlines()[0]+"\n"+rows[0]+"\n\\.\n")
+          PY
+          campaign=f4300000-0000-4000-8000-000000000003
+          public_id=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT public_id FROM private.cwl_grind_publications WHERE campaign_id='$campaign'")
+          test -n "$public_id"
+          receipt="SELECT to_jsonb(c) FROM public.cwl_activity_campaigns c WHERE id='$campaign'"
+          replay="SELECT public.cwl_grind_public_read('$public_id')"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-before"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/replay-before"
+          grep '"prizeStatus": "unawarded"' "$work/replay-before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -c "DELETE FROM public.cwl_activity_campaigns WHERE id='$campaign'" -f "$work/public.restore" -f "$work/private.restore" -c COMMIT
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-after"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/replay-after"
+          cmp "$work/receipt-before" "$work/receipt-after"
+          cmp "$work/replay-before" "$work/replay-after"
+      - name: Encrypted confirmed-review audit and decisions recovery
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/confirmed-backup"
+          mkdir -p "$work"
+          python3 - "$work" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          fixture=Path("tests/sql/cwl-grind-confirmed-only-review.sql").read_text().rstrip()
+          assert fixture.endswith("ROLLBACK;")
+          (root/"seed.sql").write_text(fixture[:-len("ROLLBACK;")]+"COMMIT;\n")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql"
+          supabase db dump --db-url "$DB_URL" --data-only --use-copy -f "$work/public.sql"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/private.sql"
+          for part in public private; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/$part.gpg" "$work/$part.sql"
+            gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/$part.gpg" > "$work/$part.recovered"
+            cmp "$work/$part.sql" "$work/$part.recovered"
+          done
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          campaign="f4460000-0000-4000-8000-000000000003"
+          for part,table,col in [("public","public.cwl_activity_campaigns","id"),("private","private.cwl_grind_confirmed_reviews","campaign_id")]:
+              section=copy_sections(root/(part+".recovered"))[table]
+              i=section["columns"].index(col)
+              rows=[r for r in section["rows"] if r.split("\t")[i]==campaign]
+              assert len(rows)==1
+              (root/(part+".restore")).write_text(section["sql"].splitlines()[0]+"\n"+rows[0]+"\n\\.\n")
+          PY
+          campaign=f4460000-0000-4000-8000-000000000003
+          receipt="SELECT to_jsonb(c) FROM public.cwl_activity_campaigns c WHERE id='$campaign'"
+          audit="SELECT to_jsonb(a) FROM private.cwl_grind_confirmed_reviews a WHERE campaign_id='$campaign'"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-before"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$audit" > "$work/audit-before"
+          test -s "$work/audit-before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -c "DELETE FROM public.cwl_activity_campaigns WHERE id='$campaign'" -f "$work/public.restore" -f "$work/private.restore" -c COMMIT
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-after"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$audit" > "$work/audit-after"
+          cmp "$work/receipt-before" "$work/receipt-after"
+          cmp "$work/audit-before" "$work/audit-after"
+      - name: Concurrent owner replacements cannot award two prizes
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          work="$LOCAL_WORK/replacement-backup"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,rules,decisions,official,winner_review)
+          SELECT 'f4300000-0000-4000-8000-000000000004',clan_id,clan_tag,'Concurrent fixture',start_date,end_date,rules,decisions,official,'{"status":"not_confirmed"}'::jsonb
+          FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000003';
+          SQL
+          rev=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT revision FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000004'")
+          cat > "$work/concurrent.sql" <<SQL
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"f4300000-0000-4000-8000-000000000001"}',true);
+          SELECT public.cwl_activity_manage('f4300000-0000-4000-8000-000000000002','replace_winner','f4300000-0000-4000-8000-000000000004',$rev,p_title=>'unclaimed')->'winnerReview';
+          SELECT pg_sleep(1);
+          COMMIT;
+          SQL
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/concurrent.sql" > "$work/a.log" 2>&1 & first=$!
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/concurrent.sql" > "$work/b.log" 2>&1 & second=$!
+          set +e
+          wait "$first"; a=$?
+          wait "$second"; b=$?
+          set -e
+          if [[ "$a" == 0 && "$b" != 0 ]]; then grep activity_revision_conflict "$work/b.log"
+          elif [[ "$b" == 0 && "$a" != 0 ]]; then grep activity_revision_conflict "$work/a.log"
+          else cat "$work/a.log" "$work/b.log"; exit 1; fi
+          test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT jsonb_array_length(replacement_draws)||':'||(revision-$rev)||':'||(winner_review->>'status') FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000004'")" = '1:1:pending'
       - uses: actions/upload-artifact@v4
         if: success()
         with:
@@ -246,4 +416,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "22"
-      - run: node --test tests/cwl-grind-raid-capture.test.cjs tests/cwl-grind-activity-sources.test.cjs tests/collector-activity-probe.test.cjs tests/cwl-grind-raid-runner.test.cjs
+      - run: node --test tests/cwl-grind-raid-capture.test.cjs tests/cwl-grind-activity-sources.test.cjs tests/collector-activity-probe.test.cjs tests/cwl-grind-raid-runner.test.cjs tests/cwl-grind-fast-roster.test.cjs

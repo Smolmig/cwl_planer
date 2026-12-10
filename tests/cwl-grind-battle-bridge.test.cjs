@@ -14,7 +14,7 @@ test("scheduled bridge requires opt-in, authentic lease and empty poll, and retu
  const rest=async(_s,name,{rows})=>{calls.push([name,rows]);switch(name){
  case "rpc/cwl_grind_battle_claim":return {claimed:true,token,cursor:null,expires:"2026-12-10T12:03:00Z"};
  case "rpc/cwl_grind_battle_scopes":assert.equal(rows.p_token,token);return [{clan_id:id,source_clash_tag:clan,player_tag:tag,start:"2026-12-09T00:00:00.000Z",end:"2026-12-11T00:00:00.000Z",modes:["RANKED"]}];
- case "rpc/cwl_grind_battle_record":assert.equal(rows.p_token,token);assert.equal(rows.p_poll_quality,"clean");assert.deepEqual(rows.p_rows,[]);return {inserted:0,duplicates:0,filtered:0};
+ case "rpc/cwl_grind_activity_record_with_coverage":assert.equal(rows.p_poll_meta.rawCount,0);assert.equal(rows.p_poll_meta.readStarted,"2026-12-10T12:00:00.000Z");assert.equal(rows.p_token,token);assert.equal(rows.p_poll_quality,"clean");assert.deepEqual(rows.p_rows,[]);return {inserted:0,duplicates:0,filtered:0};
  case "rpc/cwl_grind_battle_finish":assert.equal(rows.p_token,token);assert.equal(rows.p_cursor,tag);return true;
  default:throw Error("unexpected rpc");
  }};
@@ -43,7 +43,7 @@ test("Games Champion reuses the verified profile and a single scoped write even 
   if(name==="rpc/cwl_grind_battle_claim")return {claimed:true,token,cursor:null,expires:"2026-12-10T12:03:00Z"};
   if(name==="rpc/cwl_grind_battle_scopes")return [{clan_id:id,source_clash_tag:clan,player_tag:tag,start:"2026-12-09T00:00:00.000Z",end:"2026-12-11T00:00:00.000Z",modes:["RANKED"]}];
   if(name==="rpc/cwl_grind_battle_finish")return true;
-  assert.equal(name,"rpc/cwl_grind_activity_record");writes++;assert.equal(rows.p_token,token);assert.equal(rows.p_games_value,51000);assert.equal(rows.p_games_at,"2026-12-10T12:00:00.000Z");
+  assert.equal(name,status===200?"rpc/cwl_grind_activity_record_with_coverage":"rpc/cwl_grind_activity_record");writes++;assert.equal(rows.p_token,token);assert.equal(rows.p_games_value,51000);assert.equal(rows.p_games_at,"2026-12-10T12:00:00.000Z");
   assert.deepEqual(rows.p_rows,status===200?[]:null);
   assert.equal(rows.p_poll_quality,status===200?"clean":null);
   return {...(status===200?{inserted:0,duplicates:0,filtered:0}:{}),games:{status:"increase",delta:1000}};

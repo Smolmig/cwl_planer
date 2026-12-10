@@ -11,6 +11,7 @@ export function validatePublicSnapshot(x){
  if(x.startAt!=null||x.endAt!=null){if(typeof x.startAt!=="string"||typeof x.endAt!=="string"||!Number.isFinite(Date.parse(x.startAt))||!Number.isFinite(Date.parse(x.endAt))||Date.parse(x.startAt)>=Date.parse(x.endAt))throw Error("invalid_event_time")}
  if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
  if(x.participants.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_tickets");
+ if(x.prizeStatus!=null&&(!x.official||!['pending','confirmed','unawarded'].includes(x.prizeStatus)))throw Error('invalid_prize_status');
  if(x.official){
   const o=x.official;
   if(!Array.isArray(o.pool)||!safeCount(o.ticket)||o.ticket>=x.totalTickets||!playerId(o.winnerId)||!x.participants.some(p=>p.id===o.winnerId)||o.pool.some(p=>!playerId(p.id)||!safeCount(p.tickets)||p.tickets===0)||o.pool.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_official");
@@ -19,6 +20,19 @@ export function validatePublicSnapshot(x){
   let offset=o.ticket;const winner=o.pool.find(p=>{if(offset<p.tickets)return true;offset-=p.tickets;return false});
   if(winner?.id!==o.winnerId)throw Error("invalid_winner");
  }
+ if(x.replacementDraws!=null){
+  if(!x.official||!x.prizeStatus||!Array.isArray(x.replacementDraws)||x.replacementDraws.length>=x.official.pool.length)throw Error("invalid_replacement_history");
+  let previous=x.official;
+  for(const round of x.replacementDraws){
+   const expected=previous.pool.filter(e=>e.id!==previous.winnerId);
+   if(!round||!Array.isArray(round.pool)||!expected.length||round.pool.length!==expected.length||round.pool.some((e,i)=>!e||e.id!==expected[i].id||e.tickets!==expected[i].tickets)||!safeCount(round.ticket)||!Number.isFinite(Date.parse(round.drawnAt)))throw Error("invalid_replacement_pool");
+   let offset=round.ticket;const winner=round.pool.find(e=>{if(offset<e.tickets)return true;offset-=e.tickets;return false});
+   if(!winner||winner.id!==round.winnerId)throw Error("invalid_replacement_winner");
+   previous=round;
+  }
+ }
+ if(x.prizeStatus==="unawarded"&&(x.replacementDraws?.at(-1)||x.official).pool.length!==1)throw Error("invalid_unawarded_pool");
+ if(x.closedAt!=null&&(!Number.isFinite(Date.parse(x.closedAt))||x.official||x.totalTickets!==0||x.participants.some(p=>p.status==="unknown"||p.status==="qualified")))throw Error("invalid_empty_closure");
  return x;
 }
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
@@ -39,9 +53,10 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
   const info=n("p",pending?"Eventstand wird geladen …":!id?"Öffne den vollständigen Eventlink aus deinem Clan.":unavailable?"Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.":failed?"Aktualisierung fehlgeschlagen. "+(snapshot?"Der angezeigte Stand ist möglicherweise veraltet.":"Bitte erneut versuchen."):"Automatisch aktualisiert · keine Anmeldung erforderlich.","status muted");info.setAttribute("role","status");root.append(info);
   if(!snapshot){if(id&&!pending&&!unavailable)root.append(button("Erneut versuchen",refresh));return}
   if(failed||Date.now()-Date.parse(snapshot.refreshedAt)>15*60000&&!snapshot.official)root.append(n("p","Fortschrittsstand möglicherweise veraltet. Einzelne Quellen können später aktualisiert werden.","notice"));
+  if(snapshot.closedAt)root.append(n("h2","Ohne Gewinner abgeschlossen"),n("p","Keine gültigen Lose vorhanden. Es wurde kein Gewinner gezogen."));
   if(snapshot.official){
-   const winner=snapshot.participants.find(p=>p.id===snapshot.official.winnerId),result=n("section","","winner");
-   result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",winner.name),n("p","Gewinner · Los "+(snapshot.official.ticket+1)+" von "+snapshot.totalTickets),n("small","Gespeichert am "+timestamp(snapshot.official.drawnAt)));root.append(result);
+   const o=snapshot.replacementDraws?.at(-1)||snapshot.official,winner=snapshot.participants.find(p=>p.id===o.winnerId),result=n("section","","winner");
+   result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",snapshot.prizeStatus==="unawarded"?"Ohne Gewinnvergabe abgeschlossen":winner.name),n("p",(snapshot.prizeStatus==="unawarded"?"Letzte Ziehung: "+winner.name:snapshot.prizeStatus==="pending"?"Gezogener Spieler":"Gewinner")+" · Los "+(o.ticket+1)+" von "+o.pool.reduce((n,p)=>n+p.tickets,0)),n("small","Gespeichert am "+timestamp(o.drawnAt)));root.append(result);
   }
   const summary=n("section","","summary");for(const [title,value] of [["Teilnehmer",snapshot.participants.length],["Qualifiziert",snapshot.participants.filter(p=>p.status==="qualified").length],["Gültige Lose",snapshot.totalTickets]]){const s=n("div","","stat");s.append(n("small",title),n("strong",fmt(value)));summary.append(s)}root.append(summary);
   const layout=n("div","","layout"),mine=n("section","","mine"),all=n("section");
@@ -59,7 +74,7 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
  function card(p,full){
   const card=n("article","","card"),head=n("div","","card-head"),who=n("div");who.append(n("h3",p.name),n("small",statusLabels[p.status],p.status==="qualified"?"qualified":"muted"));
   head.append(who,n("span",fmt(p.tickets)+" Lose","ticket"));card.append(head);
-  const q=p.qualification;if(q&&safeCount(q.optionalMet)&&safeCount(q.minimumOptionalCategories))card.append(n("small",q.optionalMet+"/"+q.minimumOptionalCategories+" Wahlkategorien · "+fmt(q.baseTickets)+" Basis + "+fmt(q.bonusTickets)+" Bonus"+(q.bonusPending?" · Bonus offen":"")));
+  const q=p.qualification;if(q&&safeCount(q.optionalMet)&&safeCount(q.minimumOptionalCategories))card.append(n("small",q.optionalMet+"/"+q.minimumOptionalCategories+(snapshot.qualificationPolicy?.unit==="goal"?" Wahlziele · ":" Wahlkategorien · ")+fmt(q.baseTickets)+" Basis + "+fmt(q.bonusTickets)+" Bonus"+(q.bonusPending?" · Bonus offen":"")));
   for(const c of p.checks){const goal=n("div","","goal"+(c.status==="met"?" met":"")),gh=n("div","","goal-head");gh.append(n("span",labels[c.metric]),n("strong",c.minimum===true?(c.status==="met"?"Erfüllt":c.status==="unmet"?"Nein":"Offen"):fmt(c.value)+" / "+fmt(c.minimum)));goal.append(gh);
    if(typeof c.minimum==="number"){const track=n("div","","track"),fill=n("span");fill.style.width=(c.minimum===0?c.status==="met"?100:0:Math.min(100,(typeof c.value==="number"?c.value:0)/c.minimum*100))+"%";track.setAttribute("aria-hidden","true");track.append(fill);goal.append(track)}
    if(full&&c.status==="unknown")goal.append(n("small",c.value===null?"Noch keine belegten Daten":"Ziel noch nicht belegt"));card.append(goal);

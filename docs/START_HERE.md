@@ -1,3 +1,23 @@
+> Latest 10.12.2026 22:09 CET: #444 7/7 CI, migration 20261210210919 installed, merged 32017c9e. No actual review or draw. Next consolidate launch UI and retention. #436 automated negative scoring remains open. See GRIND_PILOT_RELEASE.md.
+
+> Latest 10.12.2026 21:43 CET: #443 5/5 CI, migration 20261210204348 installed, merged 5300b54f. Actual pilot: 50 missing donation baselines; 47 observed log chains/3 no polls; 50 still unknown, no tickets. Do not reapply. Owner UI delivery unverified. #436 policy/evaluation remains open. See GRIND_PILOT_RELEASE.md.
+
+> Latest 10.12.2026 21:17 CET: #441 live 47 donation samples/28 polls; #442 7/7 CI, migration 20261210201650 installed, collector v28 deployed, merged 026afafd. First raw metadata write pending. Do not reapply SQL. #436 coverage evaluation remains open; see GRIND_PILOT_RELEASE.md.
+
+> Latest 10.12.2026 21:11 CET: #441 coverage observations productive (migration 20261210201108), merged 45de6c77. First real battle polls captured; #442 raw metadata pending CI. No automatic negative scoring yet. See final section of GRIND_PILOT_RELEASE.md.
+
+> Latest 10.12.2026 20:56 CET: v1.58.0 #440 merged main 4d169f44 (8/8 CI). Production migration 20261210195603 installed and verified, do not reapply. Existing 3 campaigns and links unchanged. Pages publication not yet verified. #436 evidence completeness remains open. See final section of GRIND_PILOT_RELEASE.md.
+
+> Latest 10.12.2026 20:48 CET: #440 is combined v1.58.0 candidate, including #439 and zero-ticket closure. SQL UAT passed on previous head (684 parity cases). Latest candidate tests pending. Fast roster is productive and confirmed at 20:41/20:44; do not reapply migration. #436 evidence completeness still open, pilot unchanged. See final section of GRIND_PILOT_RELEASE.md.
+
+> Latest 10.12.2026 20:34 CET: #427 merged main dcca90ae, production SQL installed and collector v27 deployed; fast flag still false pending normal writer verification. Combined candidate #439 includes #426/#434/#438 and per-goal policies; CI pending. Do not reapply installed migration. See last section of GRIND_PILOT_RELEASE.md.
+
+> Latest: #426 v1.58.0 prepared, functional acc987f0 all nine CI green; final versioned CI pending. #427 fast roster 014ab185 all seven workflows green, separate rollout. #428 three-day post-handover cleanup accepted, #429 loyalty redesign deferred. No new production migration or deletion yet. See latest GRIND_PILOT_RELEASE.md.
+
+> Latest: winner review candidate fixed after static SQL review; use feature/grind-winner-review-fixed only. Earlier branches incomplete or malformed. PR/CI blocked by connector errors; no production installation. v1.57.0 live.
+
+> Latest: v1.57.0 Pages success, deletion migration already installed. Winner review branch feature/grind-winner-review-uat adds separate post-draw confirmation status and public generic handover status. Not installed. Read latest GRIND_PILOT_RELEASE.md. No replacement policy yet. Earlier winner review branches incomplete; use current PR.
+
 > Latest: #425 v1.57.0 all eight versioned workflows green; production deletion migration 20261210165642 installed and verified, existing event/link unchanged. Do NOT reapply. Website release pending merge/Pages. Next Discord winner workflow. See last section of GRIND_PILOT_RELEASE.md.
 
 > Latest: #425 v1.57.0 deletion candidate. Isolated deletion SQL + backup/replay tests green, versioned CI pending. No new production migration yet. v1.56.0 deployed. See last section of GRIND_PILOT_RELEASE.md.

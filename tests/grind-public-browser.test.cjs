@@ -90,12 +90,12 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
   assert.equal(await page.locator(".team input[type=search]").inputValue(),"beta");
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
-  await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);
+  await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);assert.match(await page.locator(".rule-grid").innerText(),/Discord-Mitgliedschaft wird nur beim gezogenen Spieler geprüft/);
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
-  await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  data.prizeStatus="pending";await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();assert.match(await page.locator(".official-result").innerText(),/Gewinnübergabe noch offen/);
   await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);
   const before=requests.length;
   await page.getByRole("button",{name:"Ziehung ansehen"}).click();
@@ -105,7 +105,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await page.getByRole("button",{name:"Ergebnis anzeigen",exact:true}).click();
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
-  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnlos 8 von 100/);
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnlos 8 von 100/);assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnübergabe noch offen/);
   assert.doesNotMatch(await page.locator("[data-raffle-winner]").innerText(),new RegExp(ref(1)));
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   await page.emulateMedia({reducedMotion:"reduce"});
@@ -114,6 +114,23 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   assert.equal(requests.length,before);
+  data.replacementDraws=[{winnerId:ref(0),ticket:0,drawnAt:new Date().toISOString(),pool:data.official.pool.filter(p=>p.id!==ref(1))}];
+  await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  assert.match(await page.locator(".official-result h2").innerText(),/Alpha/);
+  assert.match(await page.locator(".official-result").innerText(),/Gewinnlos 1 von 95/);
+  await page.getByText("Bisherige Ziehungen",{exact:true}).click();
+  assert.match(await page.locator(".official-result details").innerText(),/Beta <script> · Gewinn verfallen/);
+  await page.getByRole("button",{name:"Wiedergabe 1",exact:true}).click();
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);assert.doesNotMatch(await page.locator("[data-raffle-winner]").innerText(),/Herzlichen Glückwunsch|Gewinnübergabe noch offen/);
+  await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
+  let last=data.replacementDraws.at(-1);
+  while(last.pool.length>1){const pool=last.pool.filter(e=>e.id!==last.winnerId);last={winnerId:pool[0].id,ticket:0,drawnAt:new Date().toISOString(),pool};data.replacementDraws.push(last)}
+  data.prizeStatus="unawarded";await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  assert.match(await page.locator(".official-result h2").innerText(),/Ohne Gewinnvergabe abgeschlossen/);
+  await page.getByRole("button",{name:"Ziehung ansehen",exact:true}).click();
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);
+  await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
+  data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
   await page.setViewportSize({width:1366,height:768});
   data=fixture();await page.reload();await page.locator(".hero").waitFor();
   networkError=true;await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);

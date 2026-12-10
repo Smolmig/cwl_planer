@@ -169,17 +169,21 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   for(const name of ["CWL-Sterne","CWL-Angriffe","CWL-Dreier"])assert.equal(control(name),undefined);
   set("Ende (einschließlich)","2026-12-24");btn("Aktiver Clan").click();
   assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"1800");
-  set("Teilnahmeregel","flex");set("Benötigte Wahlkategorien","1");
+  set("Teilnahmeregel","flex");set("Benötigte Wahlziele","1");
   control("Bonuslose aktivieren").click();
   assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
   assert.match(root.textContent,/Grundlose \+ .* Bonuslose/);
   set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","1800");
   assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
   set("Bonusziel Spenden","4000");assert.ok(btn("Testziehung starten"));
-  set("Benötigte Wahlkategorien","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
-  set("Benötigte Wahlkategorien","1");assert.ok(btn("Testziehung starten"));
+  set("Benötigte Wahlziele","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
+  set("Benötigte Wahlziele","1");assert.ok(btn("Testziehung starten"));
   set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);assert.ok(btn("Testziehung starten"));
   control("Bonuslose aktivieren").click();assert.equal(control("Bonuslose aktivieren").checked,false);assert.ok(btn("Testziehung starten"));
+  for(const name of [...root.querySelectorAll(".goldpass-goal input[type=checkbox]:checked")].map(e=>e.closest("label").querySelector("span").textContent))control(name).click();
+  assert.equal(btn("Testziehung starten"),undefined);
+  control("Spenden").click();assert.match(control("Teilnahmeregel").selectedOptions[0].textContent,/Ziele/);
+  set("Teilnahmeregel","flex");assert.ok(control("Benötigte Wahlziele"));assert.ok(btn("Testziehung starten"));
   assert.deepEqual(calls,["list"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
@@ -242,16 +246,16 @@ test("All-category mode can enable performance bonuses; flexible mode shows simp
   const set=(t,value)=>{const e=control(t);assert.ok(e,t);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
   v.open();await tick();btn("Testen").click();
   assert.equal(control("Teilnahmeregel").value,"all");
-  assert.equal(control("Benötigte Wahlkategorien"),undefined);
+  assert.equal(control("Benötigte Wahlziele"),undefined);
   control("Bonuslose aktivieren").click();
   assert.equal(control("Bonuslose aktivieren").checked,true);
   assert.equal(control("Leistungsbonus Spenden").closest("details").open,false);
   set("Leistungsbonus Spenden","donations");
   assert.ok(Number(control("Bonusziel Spenden").value)>Number(root.querySelector('[aria-label="Mindestziel Spenden"]').value));
   set("Teilnahmeregel","flex");
-  assert.equal(control("Benötigte Wahlkategorien").value,"1");
+  assert.equal(control("Benötigte Wahlziele").value,"1");
   assert.equal(control("Spenden").type,"checkbox");
-  assert.ok([...root.querySelectorAll("details")].some(d=>d.querySelector("summary")?.textContent==="Einzelne Pflichtkategorien (optional)"&&!d.open));
+  assert.ok([...root.querySelectorAll("details")].some(d=>d.querySelector("summary")?.textContent==="Einzelne Pflichtziele (optional)"&&!d.open));
   set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
@@ -331,7 +335,10 @@ test("Timed owner UI sends explicit local minutes, never manual Discord or vote 
  const v=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,today:()=>"2026-12-10",clock:()=>new Date("2026-12-10T14:00:00Z"),api:async req=>{calls.push(req);if(req.action==="list")return [];return {id:req.id,title:req.title,start:req.start,end:req.end,startAt:"2026-12-11T07:00:00Z",endAt:"2026-12-24T19:00:00Z",started:false,ended:false,revision:1,rules:req.rules,decisions:{},rows:[],pool:[],qualified:0,unknown:0,ready:false}}});
  const b=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select"),set=(label,value)=>{const e=control(label);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
  v.open();await tick();b("Neue Verlosung").click();assert.ok(control("Startzeit"));assert.equal(control("Endzeit").value,"20:00");
- set("Start","2026-12-11");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:00");
+ const originalStart=control("Start"),originalTime=control("Startzeit"),originalEndTime=control("Endzeit");
+ set("Start","2026-12-11");set("Startzeit","07:30");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:15");set("Endzeit","20:00");
+ assert.equal(control("Start"),originalStart);assert.equal(control("Startzeit"),originalTime);assert.equal(control("Endzeit"),originalEndTime);
+ assert.equal(originalTime.isConnected,true);assert.equal(calls.filter(r=>r.action==="create").length,0);
  assert.equal(control("Discord vertreten"),undefined);assert.equal(control("Abgestimmt / reagiert"),undefined);
  b("Verlosung anlegen").click();await tick();const req=calls.find(r=>r.action==="create");assert.equal(req.startLocal,"2026-12-11T08:00");assert.equal(req.endLocal,"2026-12-24T20:00");assert.equal(control("Startzeit").value,"08:00");assert.equal(control("Endzeit").value,"20:00");assert.equal(control("Startzeit").disabled,false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
@@ -368,5 +375,156 @@ test("Grind deletion requires confirmation, preserves list on failure, and clear
   btn("Verlosung löschen").click();await tick();assert.equal(calls.filter(r=>r.action==="delete").length,0);
   confirmed=true;btn("Verlosung löschen").click();await tick();assert.match(root.textContent,/Stand verändert/);assert.equal(picker().value,saved.id);
   fail=false;btn("Verlosung löschen").click();await tick();assert.equal(calls.at(-1).revision,3);assert.equal(calls.at(-1).id,saved.id);assert.match(root.textContent,/Verlosung gelöscht/);assert.equal(btn("Verlosung löschen"),undefined);assert.deepEqual([...picker().options].map(o=>o.value),["","other"]);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+
+test("Winner review is shown only after a draw and keeps its original receipt",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[],tag="#2PYL";
+  const receipt={winner:{name:"Spieler A",tag},pool:[{name:"Spieler A",tag}],ticket:0,rows:[],witness:"fixture"};
+  let saved={id:"saved",title:"Existing",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,official:receipt,winnerReview:{status:"pending"}},confirmed=false;
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmWinnerReview:async()=>confirmed,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="review_winner")saved={...saved,revision:saved.revision+1,winnerReview:{status:req.discord?"confirmed":"not_confirmed"}};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),picker=()=>root.querySelector(".grind-saved-picker");
+  v.open();await tick();assert.equal(btn("Discord bestätigen"),undefined);
+  picker().value=saved.id;picker().dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.match(root.querySelector(".grind-winner-review").textContent,/Discord-Mitgliedschaft prüfen/);
+  btn("Discord bestätigen").click();await tick();assert.equal(calls.filter(r=>r.action==="review_winner").length,0);
+  confirmed=true;btn("Noch nicht bestätigt").click();await tick();assert.equal(calls.at(-1).discord,false);assert.equal(calls.at(-1).revision,2);assert.equal(btn("Noch nicht bestätigt"),undefined);assert.ok(btn("Discord bestätigen"));
+  btn("Discord bestätigen").click();await tick();assert.equal(calls.at(-1).revision,3);assert.equal(calls.at(-1).discord,true);assert.match(root.querySelector(".grind-winner-review").textContent,/Discord bestätigt/);assert.equal(btn("Discord bestätigen"),undefined);assert.deepEqual(saved.official,receipt);
+  assert.equal(calls.filter(r=>r.action==="draw").length,0);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
+
+
+test("Planned timed event keeps native picker mounted, marks dirty, and refreshes on tab change; started event shows locked period",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  let now=new Date("2026-12-10T14:00:00Z");
+  let saved={id:"saved",title:"Existing",start:"2026-12-11",end:"2026-12-24",startAt:"2026-12-11T07:00:00Z",endAt:"2026-12-24T19:00:00Z",started:false,ended:false,rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,today:()=>"2026-12-10",clock:()=>now,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="save")saved={...saved,revision:2,endAt:"2026-12-24T20:00:00Z"};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();const p=root.querySelector(".grind-saved-picker");p.value=saved.id;p.dispatchEvent(new dom.window.Event("change"));await tick();
+  const time=control("Endzeit");time.value="20:30";time.dispatchEvent(new dom.window.Event("input"));time.value="21:00";time.dispatchEvent(new dom.window.Event("change"));
+  assert.equal(control("Endzeit"),time);assert.equal(time.isConnected,true);assert.equal(root.querySelector(".grind-saved-picker"),null);assert.equal(btn("Änderungen speichern").disabled,false);assert.ok(btn("Entwurf verwerfen"));
+  btn("Ziele").click();btn("Event").click();assert.equal(control("Endzeit").value,"21:00");btn("Änderungen speichern").click();await tick();assert.equal(calls.find(r=>r.action==="save").endLocal,"2026-12-24T21:00");assert.match(root.textContent,/Änderungen gespeichert/);
+  now=new Date("2026-12-11T08:00:00Z");v.open();await tick();assert.equal(control("Startzeit").disabled,true);assert.equal(control("Endzeit").disabled,true);assert.match(root.textContent,/Zeitraum und Ziele sind seit Eventbeginn gesperrt/);assert.equal(btn("Änderungen speichern").disabled,true);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("Owner replacement requires explicit confirmation, then shows current winner and prior receipt",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  const a={name:"Spieler A",tag:"#2PYL"},b={name:"Spieler B",tag:"#Q9QL"},receipt={winner:a,pool:[a,b],ticket:0,rows:[],witness:"fixture"};
+  let saved={id:"saved",title:"Existing",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,official:receipt,replacementDraws:[],winnerReview:{status:"not_confirmed"}},confirmed=false;
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmReplacement:async(campaign,draw,reason)=>{assert.equal(draw.winner.tag,a.tag);assert.equal(reason,"declined");return confirmed},api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="replace_winner")saved={...saved,revision:3,replacementDraws:[{winner:b,pool:[b],ticket:0,witness:"new"}],winnerReview:{status:"pending"}};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  root.querySelector('[aria-label="Grund für Nachziehung"]').value="declined";btn("Ersatz ziehen").click();await tick();assert.equal(calls.filter(r=>r.action==="replace_winner").length,0);
+  root.querySelector('[aria-label="Grund für Nachziehung"]').value="declined";confirmed=true;btn("Ersatz ziehen").click();await tick();assert.equal(calls.at(-1).title,"declined");assert.equal(calls.at(-1).revision,2);assert.match(root.querySelector(".grind-winner-review").textContent,/Spieler B/);assert.match(root.textContent,/Spieler A · Gewinn verfallen/);assert.equal(btn("Ersatz ziehen"),undefined);assert.deepEqual(saved.official,receipt);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
+
+test("Exhausted pool may be closed only after explicit owner confirmation",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  const a={name:"Spieler A",tag:"#2PYL"},receipt={winner:a,pool:[a],ticket:0,rows:[],witness:"fixture"};
+  let saved={id:"saved",title:"Existing",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,official:receipt,replacementDraws:[],winnerReview:{status:"not_confirmed"}},confirmed=false;
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmUnawarded:async()=>confirmed,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="close_unawarded")saved={...saved,revision:3,winnerReview:{status:"unawarded"}};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.equal(btn("Ersatz ziehen"),undefined);btn("Ohne Gewinnvergabe abschließen").click();await tick();assert.equal(calls.filter(r=>r.action==="close_unawarded").length,0);
+  confirmed=true;btn("Ohne Gewinnvergabe abschließen").click();await tick();assert.equal(calls.at(-1).revision,2);assert.match(root.querySelector(".grind-winner-review").textContent,/ohne Gewinnvergabe abgeschlossen/);assert.equal(btn("Discord bestätigen"),undefined);assert.equal(btn("Ohne Gewinnvergabe abschließen"),undefined);assert.deepEqual(saved.official,receipt);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
+
+test("Draw status distinguishes event end, grace, evidence review, empty pool and server-ready",async()=>{
+ const {grindDrawStatus}=await import("../cwl-activity-campaign-view.mjs");
+ const c={endAt:"2026-12-10T19:00:00Z",drawReadyAfter:"2026-12-10T19:30:00Z",ready:false,unknown:50,pool:[]};
+ const at=(s,extra={})=>({ended:true,now:Date.parse("2026-12-10T"+s+"Z"),...extra});
+ assert.equal(grindDrawStatus(c,at("18:59:00",{ended:false})).kind,"active");
+ const grace=grindDrawStatus(c,at("19:29:00"));assert.equal(grace.kind,"grace");assert.match(grace.detail,/20:30 Uhr/);assert.equal(grace.allowed,false);
+ assert.equal(grindDrawStatus(c,at("19:30:00")).kind,"review");
+ assert.equal(grindDrawStatus({...c,unknown:0,pendingBonus:1},at("19:30:00")).kind,"review");
+ assert.equal(grindDrawStatus({...c,unknown:0},at("19:30:00")).kind,"empty");
+ assert.equal(grindDrawStatus({...c,unknown:0,pool:[{tag:"#2PYL"}]},at("19:30:00")).kind,"waiting");
+ assert.equal(grindDrawStatus({...c,ready:true},at("19:29:00")).allowed,false);
+ assert.equal(grindDrawStatus({...c,ready:true},at("19:30:00")).allowed,true);
+ assert.equal(grindDrawStatus({...c,ready:true},at("19:30:00",{dirty:true})).allowed,false);
+});
+test("Owner automatically reads at grace boundary without drawing or overwriting unsaved decisions",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>",{pretendToBeVisual:true}),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  let now=new Date("2026-12-10T19:29:59.900Z"),active=true;
+  const saved={id:"saved",title:"Test",start:"2026-12-10",end:"2026-12-10",startAt:"2026-12-10T17:33:00Z",endAt:"2026-12-10T19:00:00Z",drawReadyAfter:"2026-12-10T19:30:00Z",started:true,ended:true,rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:50,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",clock:()=>now,autoRefresh:true,isActive:()=>active,api:async req=>{calls.push(req);return req.action==="list"?[saved]:saved}});
+  v.open();await tick();const p=root.querySelector(".grind-saved-picker");p.value=saved.id;p.dispatchEvent(new dom.window.Event("change"));await tick();
+  const status=()=>root.querySelector(".grind-draw-status");
+  assert.equal(status().dataset.drawState,"grace");assert.match(status().textContent,/Frühestmögliche Ziehung:.*20:30 Uhr/);
+  now=new Date("2026-12-10T19:30:00.500Z");await new Promise(r=>setTimeout(r,850));await tick();
+  assert.equal(calls.filter(r=>r.action==="read").length,2);assert.equal(calls.filter(r=>r.action==="draw").length,0);assert.equal(status().dataset.drawState,"review");
+  active=false;v.accessChanged(null);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("Owner closes resolved empty campaign only after confirmation and preserves final read",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];let confirmed=false;
+  let saved={id:"saved",title:"Test",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,rows:[{tag:"#2PYL",name:"A",status:"excluded",checks:[]}],pool:[],qualified:0,unknown:0,ready:false,witness:"fixture"};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmEmpty:async()=>confirmed,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="close_empty")saved={...saved,revision:3,closedAt:"2026-12-10T19:30:00Z"};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  root.querySelector("[data-section=players]").click();
+  assert.ok(btn("Ohne Gewinner abschließen"));btn("Ohne Gewinner abschließen").click();await tick();assert.equal(calls.filter(r=>r.action==="close_empty").length,0);
+  confirmed=true;btn("Ohne Gewinner abschließen").click();await tick();assert.equal(calls.at(-1).revision,2);assert.equal(calls.at(-1).witness,"fixture");assert.match(root.textContent,/Ohne Gewinner abgeschlossen/);assert.equal(btn("Gewinner offiziell ziehen"),undefined);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("Ended timed event shows owner-only diagnostic summary without changing eligibility",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  const saved={id:"saved",title:"Test",start:"2026-12-08",end:"2026-12-09",startAt:"2026-12-08T10:00:00Z",endAt:"2026-12-09T10:00:00Z",ended:true,started:true,rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,rows:[{tag:"#2PYL",name:"A",status:"unknown",checks:[]}],pool:[],qualified:0,unknown:1,ready:false,witness:"fixture"};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="coverage_review")return {id:saved.id,revision:2,witness:"fixture",diagnosticOnly:true,rows:[{tag:"#2PYL",name:"A",status:"unknown",donations:{reason:"missing_baseline"}}]};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  root.querySelector("[data-section=players]").click();btn("Offene Nachweise prüfen").click();await tick();
+  assert.match(root.textContent,/1 × Spenden: Anfangsnachweis fehlt/);assert.match(root.textContent,/1 Accounts geprüft/);
+  assert.equal(btn("Gewinner offiziell ziehen").disabled,true);assert.equal(calls.at(-1).action,"coverage_review");assert.equal(calls.at(-1).witness,"fixture");
+  assert.equal(calls.some(r=>r.action==="save"||r.action==="draw"),false);
+  btn("Fortschritt neu laden").click();await tick();assert.doesNotMatch(root.textContent,/1 × Spenden: Anfangsnachweis fehlt/);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("Confirmed-only fallback requires explicit approval after diagnostics, leaves drawing separate",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];let confirm=false;
+  let saved={id:"saved",title:"Test",start:"2026-12-08",end:"2026-12-09",startAt:"2026-12-08T10:00:00Z",endAt:"2026-12-09T10:00:00Z",drawReadyAfter:"2026-12-09T10:30:00Z",ended:true,started:true,rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,rows:[{tag:"#2PYL",name:"A",status:"unknown",checks:[]},{tag:"#G9QL",name:"B",status:"qualified",checks:[]}],pool:[{tag:"#G9QL",name:"B",tickets:1}],qualified:1,unknown:1,ready:false,witness:"fixture"};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",clock:()=>new Date("2026-12-10T12:00:00Z"),confirmConfirmedReview:async()=>confirm,api:async req=>{
+   calls.push(req);if(req.action==="list")return [saved];if(req.action==="coverage_review")return {id:saved.id,revision:2,witness:"fixture",diagnosticOnly:true,rows:[{tag:"#2PYL",name:"A",status:"unknown",donations:{reason:"missing_baseline"}}]};
+   if(req.action==="confirmed_review")saved={...saved,revision:3,unknown:0,ready:true,witness:"next"};return saved;
+  }});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  root.querySelector("[data-section=players]").click();assert.equal(btn("Nur belegte Lose übernehmen"),undefined);
+  btn("Offene Nachweise prüfen").click();await tick();assert.ok(btn("Nur belegte Lose übernehmen"));btn("Nur belegte Lose übernehmen").click();await tick();
+  assert.equal(calls.some(r=>r.action==="confirmed_review"),false);
+  confirm=true;btn("Nur belegte Lose übernehmen").click();await tick();
+  assert.equal(calls.at(-1).action,"confirmed_review");assert.equal(calls.at(-1).confirmed,true);assert.equal(calls.at(-1).witness,"fixture");assert.equal(calls.some(r=>r.action==="draw"),false);
+  assert.equal(btn("Gewinner offiziell ziehen").disabled,false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
