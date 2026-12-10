@@ -20,6 +20,17 @@ export function validatePublicSnapshot(x){
   let offset=o.ticket;const winner=o.pool.find(p=>{if(offset<p.tickets)return true;offset-=p.tickets;return false});
   if(winner?.id!==o.winnerId)throw Error("invalid_winner");
  }
+ if(x.replacementDraws!=null){
+  if(!x.official||!x.prizeStatus||!Array.isArray(x.replacementDraws)||x.replacementDraws.length>=x.official.pool.length)throw Error("invalid_replacement_history");
+  let previous=x.official;
+  for(const round of x.replacementDraws){
+   const expected=previous.pool.filter(e=>e.id!==previous.winnerId);
+   if(!round||!Array.isArray(round.pool)||!expected.length||round.pool.length!==expected.length||round.pool.some((e,i)=>!e||e.id!==expected[i].id||e.tickets!==expected[i].tickets)||!safeCount(round.ticket)||!Number.isFinite(Date.parse(round.drawnAt)))throw Error("invalid_replacement_pool");
+   let offset=round.ticket;const winner=round.pool.find(e=>{if(offset<e.tickets)return true;offset-=e.tickets;return false});
+   if(!winner||winner.id!==round.winnerId)throw Error("invalid_replacement_winner");
+   previous=round;
+  }
+ }
  return x;
 }
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
@@ -41,8 +52,8 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
   if(!snapshot){if(id&&!pending&&!unavailable)root.append(button("Erneut versuchen",refresh));return}
   if(failed||Date.now()-Date.parse(snapshot.refreshedAt)>15*60000&&!snapshot.official)root.append(n("p","Fortschrittsstand möglicherweise veraltet. Einzelne Quellen können später aktualisiert werden.","notice"));
   if(snapshot.official){
-   const winner=snapshot.participants.find(p=>p.id===snapshot.official.winnerId),result=n("section","","winner");
-   result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",winner.name),n("p",(snapshot.prizeStatus==="pending"?"Gezogener Spieler":"Gewinner")+" · Los "+(snapshot.official.ticket+1)+" von "+snapshot.totalTickets),n("small","Gespeichert am "+timestamp(snapshot.official.drawnAt)));root.append(result);
+   const o=snapshot.replacementDraws?.at(-1)||snapshot.official,winner=snapshot.participants.find(p=>p.id===o.winnerId),result=n("section","","winner");
+   result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",winner.name),n("p",(snapshot.prizeStatus==="pending"?"Gezogener Spieler":"Gewinner")+" · Los "+(o.ticket+1)+" von "+o.pool.reduce((n,p)=>n+p.tickets,0)),n("small","Gespeichert am "+timestamp(o.drawnAt)));root.append(result);
   }
   const summary=n("section","","summary");for(const [title,value] of [["Teilnehmer",snapshot.participants.length],["Qualifiziert",snapshot.participants.filter(p=>p.status==="qualified").length],["Gültige Lose",snapshot.totalTickets]]){const s=n("div","","stat");s.append(n("small",title),n("strong",fmt(value)));summary.append(s)}root.append(summary);
   const layout=n("div","","layout"),mine=n("section","","mine"),all=n("section");
