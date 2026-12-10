@@ -6,6 +6,10 @@ INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,e
  FROM (VALUES('f4290000-0000-4000-8000-000000000004'),('f4290000-0000-4000-8000-000000000005')) v(id);
 UPDATE private.cwl_grind_battle_control SET enabled=true WHERE singleton;
 SET LOCAL ROLE service_role;
+DO $test$ BEGIN IF EXISTS(SELECT 1 FROM public.cwl_grind_fast_roster_scopes()) THEN RAISE EXCEPTION 'fast roster enabled by default';END IF; IF public.cwl_observe_clan_roster_evidence_at('f4290000-0000-4000-8000-000000000002','#2PYL','[{"tag":"#G9QL","role":"member","donations":99}]',clock_timestamp(),true)<>0 THEN RAISE EXCEPTION 'disabled fast writer accepted';END IF; END $test$;
+RESET ROLE;
+UPDATE private.cwl_grind_battle_control SET fast_roster_enabled=true WHERE singleton;
+SET LOCAL ROLE service_role;
 DO $test$
 DECLARE c uuid:='f4290000-0000-4000-8000-000000000002'; inactive uuid:='f4290000-0000-4000-8000-000000000003'; old timestamptz:=clock_timestamp(); m jsonb:='[{"tag":"#G9QL","role":"member","donations":10}]'; n integer;
 BEGIN
@@ -22,6 +26,7 @@ BEGIN
 END $test$;
 RESET ROLE;
 DO $test$ BEGIN
+ IF has_column_privilege('service_role','private.cwl_grind_battle_control','fast_roster_enabled','UPDATE') THEN RAISE EXCEPTION 'collector can enable itself';END IF;
  IF has_function_privilege('anon','public.cwl_grind_fast_roster_scopes()','execute') OR has_function_privilege('authenticated','public.cwl_observe_clan_roster_evidence_at(uuid,text,jsonb,timestamptz,boolean)','execute') THEN RAISE EXCEPTION 'public grant';END IF;
 END $test$;
 ROLLBACK;
