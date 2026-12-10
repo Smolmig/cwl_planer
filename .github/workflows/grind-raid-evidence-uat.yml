@@ -10,6 +10,10 @@ on:
       - 'supabase/experimental/grind-raid-campaign.sql'
       - 'supabase/experimental/grind-raid-goal-policy.sql'
       - 'supabase/experimental/grind-raid-eventwide.sql'
+      - 'supabase/experimental/grind-new-source-campaign.sql'
+      - 'tests/sql/cwl-grind-new-source-campaign.sql'
+      - 'supabase/experimental/grind-battle-*.sql'
+      - 'supabase/experimental/grind-games-counter.sql'
       - 'tests/sql/cwl-grind-raid-eventwide.sql'
       - 'tests/sql/cwl-grind-raid-goal-policy.sql'
       - 'tests/sql/cwl-grind-raid-campaign.sql'
@@ -125,6 +129,8 @@ jobs:
           # Old saved raid rules and their official receipts remain valid.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-raid-eventwide.sql -f tests/sql/cwl-grind-raid-eventwide.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-evidence.sql -f supabase/experimental/grind-battle-scope.sql -f supabase/experimental/grind-battle-control.sql -f supabase/experimental/grind-battle-membership.sql -f supabase/experimental/grind-battle-progress.sql -f supabase/experimental/grind-games-counter.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-new-source-campaign.sql -f tests/sql/cwl-grind-new-source-campaign.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
         run: |
           set -euo pipefail
