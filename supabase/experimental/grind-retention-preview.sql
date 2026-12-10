@@ -5,7 +5,7 @@
 CREATE FUNCTION private.cwl_grind_retention_preview(p_at timestamptz DEFAULT statement_timestamp())
 RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $preview$
  WITH valid AS (
-  SELECT p_at at_time,p_at-interval '3 days' cutoff
+  SELECT p_at at_time,p_at-interval '72 hours' cutoff
   WHERE p_at IS NOT NULL AND isfinite(p_at) AND p_at<=statement_timestamp()
  ), windows AS MATERIALIZED (
   SELECT a.clan_id,a.clan_tag,
@@ -15,6 +15,8 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $previe
         WHEN a.official IS NOT NULL AND a.winner_review->>'status'='unawarded' THEN (a.winner_review->>'reviewedAt')::timestamptz
         WHEN a.official IS NOT NULL AND a.winner_review->>'status'='confirmed'
          AND a.winner_review->>'handedBy' IS NOT NULL
+         AND a.winner_review->>'reviewedAt' IS NOT NULL
+         AND coalesce(a.replacement_draws->-1,a.official)->>'drawnAt' IS NOT NULL
          AND a.winner_review->>'handedWinner'=coalesce(a.replacement_draws->-1,a.official)#>>'{winner,tag}'
          AND (a.winner_review->>'handedAt')::timestamptz>=greatest((a.winner_review->>'reviewedAt')::timestamptz,(coalesce(a.replacement_draws->-1,a.official)->>'drawnAt')::timestamptz)
          THEN (a.winner_review->>'handedAt')::timestamptz
@@ -24,8 +26,9 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $previe
   SELECT 'donationSamples' kind,d.clan_id,d.source_clash_tag tag,d.read_started observed_at,d.recorded_at stored_at,interval '30 minutes' extension
   FROM private.cwl_grind_donation_samples d
   UNION ALL
-  SELECT 'battlePolls',b.clan_id,b.source_clash_tag,b.observed_at,b.observed_at,interval '3 hours'
+  SELECT 'battlePolls',b.clan_id,b.source_clash_tag,b.observed_at,greatest(b.observed_at,r.received_at),interval '3 hours'
   FROM private.cwl_grind_battle_poll_observations b
+  LEFT JOIN private.cwl_grind_battle_response_coverage r USING(clan_id,source_clash_tag,player_tag,observed_at)
   UNION ALL
   SELECT 'rawResponseMetadata',r.clan_id,r.source_clash_tag,r.observed_at,greatest(r.observed_at,r.received_at),interval '3 hours'
   FROM private.cwl_grind_battle_response_coverage r
