@@ -210,7 +210,12 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  function reconcilePolicy(){
   const p=policyOf(draft.rules);if(!p)return;
   const ids=categoryIds(draft.rules),required=p.requiredCategories.filter(k=>ids.includes(k));
-  if(!ids.length){draft.rules=draft.rules.filter(r=>r.metric!=="qualificationPolicy");return}
+  if(!ids.length){
+   // A temporarily empty editor is invalid, but must retain the saved goal unit.
+   if(p.unit==="goal")draft.rules=draft.rules.map(r=>r.metric==="qualificationPolicy"?{...r,minimum:{...p,requiredCategories:[],minimumOptionalCategories:0,...(p.bonus?{bonus:{...p.bonus,performance:[]}}:{})}}:r);
+   else draft.rules=draft.rules.filter(r=>r.metric!=="qualificationPolicy");
+   return;
+  }
   const min=qualificationMode==="all"?ids.length:Math.max(required.length?0:1,Math.min(p.minimumOptionalCategories,ids.length-required.length));
   const next={...p,requiredCategories:qualificationMode==="all"?[]:required,minimumOptionalCategories:min};
   if(p.bonus)next.bonus={...p.bonus,performance:p.bonus.performance.filter(x=>{

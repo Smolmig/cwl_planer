@@ -1,3 +1,5 @@
+> Latest 10.12.2026 20:48 CET: #440 is combined v1.58.0 candidate, including #439 and zero-ticket closure. SQL UAT passed on previous head (684 parity cases). Latest candidate tests pending. Fast roster is productive and confirmed at 20:41/20:44; do not reapply migration. #436 evidence completeness still open, pilot unchanged. See final section of GRIND_PILOT_RELEASE.md.
+
 > Latest 10.12.2026 20:34 CET: #427 merged main dcca90ae, production SQL installed and collector v27 deployed; fast flag still false pending normal writer verification. Combined candidate #439 includes #426/#434/#438 and per-goal policies; CI pending. Do not reapply installed migration. See last section of GRIND_PILOT_RELEASE.md.
 
 > Latest: #426 v1.58.0 prepared, functional acc987f0 all nine CI green; final versioned CI pending. #427 fast roster 014ab185 all seven workflows green, separate rollout. #428 three-day post-handover cleanup accepted, #429 loyalty redesign deferred. No new production migration or deletion yet. See latest GRIND_PILOT_RELEASE.md.

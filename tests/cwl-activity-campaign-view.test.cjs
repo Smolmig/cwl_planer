@@ -180,6 +180,10 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   set("Benötigte Wahlziele","1");assert.ok(btn("Testziehung starten"));
   set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);assert.ok(btn("Testziehung starten"));
   control("Bonuslose aktivieren").click();assert.equal(control("Bonuslose aktivieren").checked,false);assert.ok(btn("Testziehung starten"));
+  for(const name of [...root.querySelectorAll(".goldpass-goal input[type=checkbox]:checked")].map(e=>e.closest("label").querySelector("span").textContent))control(name).click();
+  assert.equal(btn("Testziehung starten"),undefined);
+  control("Spenden").click();assert.match(control("Teilnahmeregel").selectedOptions[0].textContent,/Ziele/);
+  set("Teilnahmeregel","flex");assert.ok(control("Benötigte Wahlziele"));assert.ok(btn("Testziehung starten"));
   assert.deepEqual(calls,["list"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
