@@ -12,7 +12,7 @@ test("cloud release version, banner, module cache-busting and metadata remain sy
  const live=read("cwl-live.mjs");
  const json=JSON.parse(read("cloud-version.json"));
  assert.equal(json.version,"v1.54.0");
- assert.match(json.summary,/Update-Verlauf|Mitglieder|Clanverwaltung|Clanwechsel|Statistik|Vergleich|CWL|Form|Einsatz|Freigabe|Vorschlag|Sicherung|Backup|wiederherstellen/);
+ assert.match(json.summary,/Update-Verlauf|Mitglieder|Clanverwaltung|Clanwechsel|Statistik|Vergleich|CWL|Form|Einsatz|Freigabe|Vorschlag|Sicherung|Backup|wiederherstellen|Grind|Goldpass/);
  assert.equal(json.released,"2026-12-10");
  assert.match(read("CHANGELOG.md"),/## \[1\.54\.0\] - 2026-12-10/);
  assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.54\.0"\)/,"updated lazy view must use the release cache key");
