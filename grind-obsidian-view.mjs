@@ -39,7 +39,7 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
   dialogState={kind:'replay'};
   dialog.replaceChildren(add(n('div','','dialog-title'),n('h2','Offizielle Ziehung · Wiedergabe'),closeButton()),
    n('p','Die Ziehung ist bereits abgeschlossen. Die Animation zeigt nur das gespeicherte Ergebnis.','muted'),
-   renderDrawReveal({winnerName:winner.name,winnerTag:winner.id,rows,ticket:o.ticket,animate:true,weighted:rows.some(p=>p.tickets!==1),publicReplay:true,pendingReview:previous||model.prizeStatus==='pending',subtitle:(previous?'Frühere Ziehung · Gewinn verfallen · ':'Gespeichert am ')+date(o.drawnAt)}));
+   renderDrawReveal({winnerName:winner.name,winnerTag:winner.id,rows,ticket:o.ticket,animate:true,weighted:rows.some(p=>p.tickets!==1),publicReplay:true,forfeited:previous,pendingReview:!previous&&model.prizeStatus==='pending',subtitle:(previous?'Frühere Ziehung · Gewinn verfallen · ':'Gespeichert am ')+date(o.drawnAt)}));
   showDialog('Offizielle Ziehung · Wiedergabe');
  }
  function official(){
