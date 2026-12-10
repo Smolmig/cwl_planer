@@ -1,0 +1,11 @@
+# Flexible Grind-Qualifikation (#351)
+
+**10.12. separates Grind-Regelpaket:** nach 14a3e31 auf separatem Draft-Branch. Reiner, noch nicht live genutzter Regelkern und expliziter Sandbox-Preview-Pfad: Pflichtkategorien + Mindestanzahl optionaler Kategorien, Discord/Abstimmung zwingend wenn gewählt, alle Aufgaben eines Bereichs zählen als ein UND-Kategorieerfolg, getrennte optional aktivierbare Zusatzkategorie-/Leistungsbonuslose, max. ein Bonus je Bereich, keine ungeklärten Zusatzlose. Bei möglicher Änderung der Losanzahl durch fehlende Daten blockiert die Vorschau die Finalisierung. Provisorischer technischer Cap <= Grundlose, 1–20 Grundlose, keine voreingestellte Gewichtung; 4+2 nur Testbeispiel. Ohne Policy exakt alter Pfad. Sieben neue Tests; CI ausstehend. Servervalidierung, atomare Speicherung, Personenpool ohne Account-Summen, unveränderlicher Ziehungs-/Replay-Vertrag, UI und Freigabe bleiben offen. Keine Cloud-Version/Produktionsdaten geändert. Eigenständige MINOR-Funktion bei späterer Freigabe. Raid #415 getrennt abschließen.
+
+
+## Regelvertrag
+- Bestehende Kampagnen ohne qualificationPolicy bleiben unverändert.
+- Wahlziele werden je fester Aktivitätskategorie zusammengefasst. Alle ausgewählten Aufgaben innerhalb einer Kategorie müssen erfüllt sein. Pflichtkategorien bleiben zwingend; mindestens N weitere Wahlkategorien. Manuelle Voraussetzungen separat zwingend.
+- Zusatzlose nur für Qualifizierte. Leistungsbonus benötigt eine erhöhte Schwelle eines aktivierten Ziels und erfüllte Kategorie. Je Bereich höchstens ein Zusatzlos; zusätzliche Kategorien oberhalb der Mindestanzahl können unabhängig eingeschaltet werden. Keine Übertragung von Rohwerten zwischen Accounts.
+- Nicht vollständig belegte Mindestwerte bleiben offen. Ein unklarer Bonus zählt nicht, und wenn er noch die Gesamtlose verändern könnte, bleibt die Finalisierung offen. Spätere serverseitige dokumentierte Klärung erforderlich.
+- Kein Live-Pool, keine Freigabe zusätzlicher Trackingquellen. Vor Aktivierung SQL-Parität, unveränderliche Snapshot-Kompatibilität, Personenpool, echte Browser-/Owner-RPC-UAT, Sicherheit/Backup und verständliche Vorschau. Die öffentliche Seite erhält später ausschließlich die freigegebene serverseitige Projektion.
