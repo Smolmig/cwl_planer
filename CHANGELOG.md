@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.56.0] - 2026-12-10
+- Öffentliche Grind-Seite: gespeicherte offizielle Ziehung mit Animation, ohne neue Gewinnerermittlung, inklusive Überspringen und reduzierter Bewegung.
+- Rückweg zum CWL-Planer nur beim Aufruf aus der Verwaltung; kopierte und geteilte Clanlinks bleiben ohne Planer-Navigation.
+- Gespeicherte Verlosungsauswahl während ungespeicherter Bearbeitung ausgeblendet, nach Speichern oder Verwerfen wieder verfügbar.
+
 ## [1.55.1] - 2026-12-10
 - Grind-Verwaltung: native Datum-/Uhrzeitfelder ohne Überlappungen, klarer Beginn/Ende, kompakte Aktionen, bessere Reiterwechsel, erklärende Details optional.
 - Getrennte Freigaben für Multiplayer, Ranked und Legende; neue Ziele nur nach tatsächlicher Quellprüfung. Alte Events bleiben unverändert.

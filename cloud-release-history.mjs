@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.56.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Öffentliche Ziehung und bessere Navigation",
+    "description": "Grind: öffentliche Wiederholung der offiziellen Ziehung, Rückweg zum Planer nur beim Verwaltungsaufruf und übersichtlichere Entwurfsbearbeitung."
+  },
+  {
     "version": "v1.55.1",
     "releaseType": "patch",
     "date": "2026-12-10",
