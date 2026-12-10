@@ -331,7 +331,10 @@ test("Timed owner UI sends explicit local minutes, never manual Discord or vote 
  const v=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,today:()=>"2026-12-10",clock:()=>new Date("2026-12-10T14:00:00Z"),api:async req=>{calls.push(req);if(req.action==="list")return [];return {id:req.id,title:req.title,start:req.start,end:req.end,startAt:"2026-12-11T07:00:00Z",endAt:"2026-12-24T19:00:00Z",started:false,ended:false,revision:1,rules:req.rules,decisions:{},rows:[],pool:[],qualified:0,unknown:0,ready:false}}});
  const b=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select"),set=(label,value)=>{const e=control(label);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
  v.open();await tick();b("Neue Verlosung").click();assert.ok(control("Startzeit"));assert.equal(control("Endzeit").value,"20:00");
- set("Start","2026-12-11");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:00");
+ const originalStart=control("Start"),originalTime=control("Startzeit"),originalEndTime=control("Endzeit");
+ set("Start","2026-12-11");set("Startzeit","07:30");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:15");set("Endzeit","20:00");
+ assert.equal(control("Start"),originalStart);assert.equal(control("Startzeit"),originalTime);assert.equal(control("Endzeit"),originalEndTime);
+ assert.equal(originalTime.isConnected,true);assert.equal(calls.filter(r=>r.action==="create").length,0);
  assert.equal(control("Discord vertreten"),undefined);assert.equal(control("Abgestimmt / reagiert"),undefined);
  b("Verlosung anlegen").click();await tick();const req=calls.find(r=>r.action==="create");assert.equal(req.startLocal,"2026-12-11T08:00");assert.equal(req.endLocal,"2026-12-24T20:00");assert.equal(control("Startzeit").value,"08:00");assert.equal(control("Endzeit").value,"20:00");assert.equal(control("Startzeit").disabled,false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
@@ -389,4 +392,21 @@ test("Winner review is shown only after a draw and keeps its original receipt",a
   btn("Discord bestätigen").click();await tick();assert.equal(calls.at(-1).revision,3);assert.equal(calls.at(-1).discord,true);assert.match(root.querySelector(".grind-winner-review").textContent,/Discord bestätigt/);assert.equal(btn("Discord bestätigen"),undefined);assert.deepEqual(saved.official,receipt);
   assert.equal(calls.filter(r=>r.action==="draw").length,0);
  }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
+
+
+test("Planned timed event keeps native picker mounted, marks dirty, and refreshes on tab change; started event shows locked period",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  let now=new Date("2026-12-10T14:00:00Z");
+  let saved={id:"saved",title:"Existing",start:"2026-12-11",end:"2026-12-24",startAt:"2026-12-11T07:00:00Z",endAt:"2026-12-24T19:00:00Z",started:false,ended:false,rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,today:()=>"2026-12-10",clock:()=>now,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="save")saved={...saved,revision:2,endAt:"2026-12-24T20:00:00Z"};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();const p=root.querySelector(".grind-saved-picker");p.value=saved.id;p.dispatchEvent(new dom.window.Event("change"));await tick();
+  const time=control("Endzeit");time.value="20:30";time.dispatchEvent(new dom.window.Event("input"));time.value="21:00";time.dispatchEvent(new dom.window.Event("change"));
+  assert.equal(control("Endzeit"),time);assert.equal(time.isConnected,true);assert.equal(root.querySelector(".grind-saved-picker"),null);assert.equal(btn("Änderungen speichern").disabled,false);assert.ok(btn("Entwurf verwerfen"));
+  btn("Ziele").click();btn("Event").click();assert.equal(control("Endzeit").value,"21:00");btn("Änderungen speichern").click();await tick();assert.equal(calls.find(r=>r.action==="save").endLocal,"2026-12-24T21:00");assert.match(root.textContent,/Änderungen gespeichert/);
+  now=new Date("2026-12-11T08:00:00Z");v.open();await tick();assert.equal(control("Startzeit").disabled,true);assert.equal(control("Endzeit").disabled,true);assert.match(root.textContent,/Zeitraum und Ziele sind seit Eventbeginn gesperrt/);assert.equal(btn("Änderungen speichern").disabled,true);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });

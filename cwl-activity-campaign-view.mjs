@@ -102,7 +102,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     legendAvailable=typeof capability?.legendAvailable==='boolean'?capability.legendAvailable:battleAvailable;
     gamesAvailable=capability?.gamesAvailable===true;timedAvailable=capability?.timedAvailable===true;deleteAvailable=capability?.deleteAvailable===true;
    }
-   apply(r);message=args.action==="delete"?"Verlosung gelöscht.":"";
+   apply(r);message=args.action==="delete"?"Verlosung gelöscht.":args.action==="save"?"Änderungen gespeichert.":"";
    if(publicationApi&&["read","create","save","draw","discord"].includes(args.action)&&current?.id){
     publication=null;
     try{const state=await publicationApi({action:"status",id:current.id,context:c});if(token===serial&&key(context())===scope)publication=validPublication(state)}catch{}
@@ -284,12 +284,15 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  function decision(tag,patch){draft.decisions[tag]={...(draft.decisions[tag]||{}),...patch};for(const k of Object.keys(draft.decisions[tag]))if(draft.decisions[tag][k]===undefined)delete draft.decisions[tag][k];dirty=true;render()}
  function render(){
   root.replaceChildren();
-  const toolbar=n("div","","actions grind-owner-toolbar");toolbar.dataset.dirty=String(dirty);
-  if(!testMode)toolbar.append(button("Neue Verlosung",()=>{if(!dirty)fresh();else{message="Bitte Entwurf zuerst speichern oder verwerfen.";render()}},busy),
-   button("Testen",()=>{if(!dirty)fresh(true)},busy||dirty),
-   button("Kampagnen aktualisieren",()=>{if(!dirty)listLoad()},busy||dirty));
-  if(dirty){for(const b of toolbar.children)b.hidden=true;toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy))}
-  root.append(toolbar);
+  const toolbar=n("div","","actions grind-owner-toolbar");
+  function fillToolbar(){
+   toolbar.replaceChildren();toolbar.dataset.dirty=String(dirty);
+   if(!testMode)toolbar.append(button("Neue Verlosung",()=>{if(!dirty)fresh();else{message="Bitte Entwurf zuerst speichern oder verwerfen.";render()}},busy),
+    button("Testen",()=>{if(!dirty)fresh(true)},busy||dirty),
+    button("Kampagnen aktualisieren",()=>{if(!dirty)listLoad()},busy||dirty));
+   if(dirty){for(const b of toolbar.children)b.hidden=true;toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy))}
+  }
+  fillToolbar();root.append(toolbar);
   if(testMode)root.append(n("h3","Testmodus · nur Beispieldaten"),n("p","Zeitraum und Ziele ausprobieren. Keine Kampagne, kein Tracking und kein offizieller Gewinner werden gespeichert.","statusline"));
   if(list.length&&!testMode&&!dirty){
   const picker=select([["","Gespeicherte Verlosung wählen"],...list.map(x=>[x.id,x.title+" · "+x.start+" – "+x.end])],current?.id||"");
@@ -329,24 +332,45 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    while(root.children.length>activeStart)p.append(root.children[activeStart]);
    root.append(p);panels[id]=p;activeStart=root.children.length;
   }
-  function show(id,fromTap=false){section=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;for(const b of navigation.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));if(fromTap&&navigation.isConnected&&typeof navigation.getBoundingClientRect==="function"){const win=navigation.ownerDocument.defaultView;if(win?.matchMedia?.("(max-width: 700px)").matches){win.requestAnimationFrame(()=>{if(!navigation.isConnected)return;const header=navigation.ownerDocument.querySelector(".topbar"),top=header?.getBoundingClientRect().bottom??0,r=navigation.getBoundingClientRect();if(r.top<top+8||r.bottom>win.innerHeight-110)win.scrollBy({top:r.top-top-8,behavior:"instant"})})}}}
+  let periodEdited=false;
+  function show(id,fromTap=false){if(fromTap&&periodEdited){section=id;render();return}section=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;for(const b of navigation.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));if(fromTap&&navigation.isConnected&&typeof navigation.getBoundingClientRect==="function"){const win=navigation.ownerDocument.defaultView;if(win?.matchMedia?.("(max-width: 700px)").matches){win.requestAnimationFrame(()=>{if(!navigation.isConnected)return;const header=navigation.ownerDocument.querySelector(".topbar"),top=header?.getBoundingClientRect().bottom??0,r=navigation.getBoundingClientRect();if(r.top<top+8||r.bottom>win.innerHeight-110)win.scrollBy({top:r.top-top-8,behavior:"instant"})})}}}
   for(const [id,title] of sections){const b=button(title,()=>show(id,true));b.dataset.section=id;navigation.append(b)}
   const settings=n("div","","goldpass-controls grind-owner-period");settings.dataset.timed=String(timed);
+  // Native iOS/WebKit time pickers close when their input node is replaced.
+  // Keep the entire period editor mounted during changes; refresh other
+  // panels only when navigating or saving, never during the native picker.
+  function periodChange(key,e){
+   if(busy||started||e.disabled||!e.isConnected||draft[key]===e.value)return;
+   draft[key]=e.value;periodEdited=true;
+   if(!dirty){
+    dirty=true;fillToolbar();
+    root.querySelector(".grind-saved-picker")?.closest("label")?.remove();
+    for(const b of root.querySelectorAll(".grind-owner-publication button,.grind-delete-campaign"))b.disabled=true;
+   }
+   const saveControl=root.querySelector(".grind-owner-save button");if(saveControl)saveControl.disabled=false;
+   updatePeriodSummary();
+  }
   const title=input("text",draft.title),start=input("date",draft.start),end=input("date",draft.end);
   title.maxLength=80;title.disabled=busy;title.onchange=()=>{draft.title=title.value;dirty=true;render()};
-  for(const [key,e] of [["start",start],["end",end]]){e.disabled=busy||started;e.onchange=()=>{draft[key]=e.value;dirty=true;render()}}
+  for(const [key,e] of [["start",start],["end",end]]){e.disabled=busy||started;e.oninput=e.onchange=()=>periodChange(key,e)}
   const nameField=field("Name der Veranstaltung",title);nameField.classList.add("grind-period-name");settings.append(nameField);
   if(timed)settings.append(n("h4","Eventbeginn","grind-period-heading"));
   settings.append(field("Start",start));
-  if(timed){const st=input("time",draft.startTime);st.step="60";st.disabled=busy||started;st.onchange=()=>{draft.startTime=st.value;dirty=true;render()};settings.append(field("Startzeit",st))}
+  if(timed){const st=input("time",draft.startTime);st.step="60";st.disabled=busy||started;st.oninput=st.onchange=()=>periodChange("startTime",st);settings.append(field("Startzeit",st))}
   if(timed)settings.append(n("h4","Eventende","grind-period-heading"));
   settings.append(field(timed?"Ende":"Ende (einschließlich)",end));
-  if(timed){const et=input("time",draft.endTime);et.step="60";et.disabled=busy||started;et.onchange=()=>{draft.endTime=et.value;dirty=true;render()};settings.append(field("Endzeit",et))}
+  if(timed){const et=input("time",draft.endTime);et.step="60";et.disabled=busy||started;et.oninput=et.onchange=()=>periodChange("endTime",et);settings.append(field("Endzeit",et))}
   root.append(settings);
-  if(timed){
-   try{draftTiming(draft);root.append(n("p",(current?.official?"Abgeschlossen":ended?"Beendet":started?"Aktiv":current?"Geplant":"Entwurf")+" · Österreichische Lokalzeit (Europe/Vienna). Die Endzeit ist die letzte Grenze, nicht das Ende des Kalendertags.","statusline"))}catch{root.append(n("p","Beginn und Ende müssen gültig sein; das Ende muss nach dem Start liegen.","goldpass-estimate-warning"))}
-  }else root.append(n("small",current?"Bestehendes Event: Beginn 00:00 Uhr, letzter Tag vollständig.":"Kalendertage ohne Uhrzeit. Exakte Zeiten sind derzeit nicht verfügbar.","statusline"));
-  try{const p=activityPeriod(draft.start,draft.end);root.append(n("p",p.days+" Kalendertage · Zeitzone Europe/Vienna","statusline"))}catch{root.append(n("p","Ungültiger Zeitraum.","statusline"))}
+  const timeSummary=n(timed?"p":"small","","statusline"),daySummary=n("p","","statusline");
+  function updatePeriodSummary(){
+   timeSummary.className="statusline";
+   if(timed){
+    try{draftTiming(draft);timeSummary.textContent=(current?.official?"Abgeschlossen":ended?"Beendet":started?"Aktiv":current?"Geplant":"Entwurf")+" · Österreichische Lokalzeit (Europe/Vienna). Die Endzeit ist die letzte Grenze, nicht das Ende des Kalendertags."}catch{timeSummary.textContent="Beginn und Ende müssen gültig sein; das Ende muss nach dem Start liegen.";timeSummary.className="goldpass-estimate-warning"}
+   }else timeSummary.textContent=current?"Bestehendes Event: Beginn 00:00 Uhr, letzter Tag vollständig.":"Kalendertage ohne Uhrzeit. Exakte Zeiten sind derzeit nicht verfügbar.";
+   try{const p=activityPeriod(draft.start,draft.end);daySummary.textContent=p.days+" Kalendertage · Zeitzone Europe/Vienna"}catch{daySummary.textContent="Ungültiger Zeitraum."}
+  }
+  updatePeriodSummary();root.append(timeSummary,daySummary);
+  if(started)root.append(n("p","Zeitraum und Ziele sind seit Eventbeginn gesperrt. Name und Teilnahmeentscheidungen können weiterhin geändert werden.","statusline"));
   renderPublication();
   if(deleteAvailable&&current&&!locked&&!testMode){const remove=button(started&&!ended?"Verlosung abbrechen und löschen":"Verlosung löschen",removeCampaign,busy||dirty);remove.classList.add("grind-delete-campaign");root.append(remove)}
   collect("event");
