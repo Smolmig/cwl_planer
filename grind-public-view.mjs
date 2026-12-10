@@ -11,7 +11,7 @@ export function validatePublicSnapshot(x){
  if(x.startAt!=null||x.endAt!=null){if(typeof x.startAt!=="string"||typeof x.endAt!=="string"||!Number.isFinite(Date.parse(x.startAt))||!Number.isFinite(Date.parse(x.endAt))||Date.parse(x.startAt)>=Date.parse(x.endAt))throw Error("invalid_event_time")}
  if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
  if(x.participants.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_tickets");
- if(x.prizeStatus!=null&&(!x.official||!['pending','confirmed'].includes(x.prizeStatus)))throw Error('invalid_prize_status');
+ if(x.prizeStatus!=null&&(!x.official||!['pending','confirmed','unawarded'].includes(x.prizeStatus)))throw Error('invalid_prize_status');
  if(x.official){
   const o=x.official;
   if(!Array.isArray(o.pool)||!safeCount(o.ticket)||o.ticket>=x.totalTickets||!playerId(o.winnerId)||!x.participants.some(p=>p.id===o.winnerId)||o.pool.some(p=>!playerId(p.id)||!safeCount(p.tickets)||p.tickets===0)||o.pool.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_official");
@@ -20,6 +20,18 @@ export function validatePublicSnapshot(x){
   let offset=o.ticket;const winner=o.pool.find(p=>{if(offset<p.tickets)return true;offset-=p.tickets;return false});
   if(winner?.id!==o.winnerId)throw Error("invalid_winner");
  }
+ if(x.replacementDraws!=null){
+  if(!x.official||!x.prizeStatus||!Array.isArray(x.replacementDraws)||x.replacementDraws.length>=x.official.pool.length)throw Error("invalid_replacement_history");
+  let previous=x.official;
+  for(const round of x.replacementDraws){
+   const expected=previous.pool.filter(e=>e.id!==previous.winnerId);
+   if(!round||!Array.isArray(round.pool)||!expected.length||round.pool.length!==expected.length||round.pool.some((e,i)=>!e||e.id!==expected[i].id||e.tickets!==expected[i].tickets)||!safeCount(round.ticket)||!Number.isFinite(Date.parse(round.drawnAt)))throw Error("invalid_replacement_pool");
+   let offset=round.ticket;const winner=round.pool.find(e=>{if(offset<e.tickets)return true;offset-=e.tickets;return false});
+   if(!winner||winner.id!==round.winnerId)throw Error("invalid_replacement_winner");
+   previous=round;
+  }
+ }
+ if(x.prizeStatus==="unawarded"&&(x.replacementDraws?.at(-1)||x.official).pool.length!==1)throw Error("invalid_unawarded_pool");
  return x;
 }
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
@@ -41,8 +53,8 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
   if(!snapshot){if(id&&!pending&&!unavailable)root.append(button("Erneut versuchen",refresh));return}
   if(failed||Date.now()-Date.parse(snapshot.refreshedAt)>15*60000&&!snapshot.official)root.append(n("p","Fortschrittsstand möglicherweise veraltet. Einzelne Quellen können später aktualisiert werden.","notice"));
   if(snapshot.official){
-   const winner=snapshot.participants.find(p=>p.id===snapshot.official.winnerId),result=n("section","","winner");
-   result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",winner.name),n("p",(snapshot.prizeStatus==="pending"?"Gezogener Spieler":"Gewinner")+" · Los "+(snapshot.official.ticket+1)+" von "+snapshot.totalTickets),n("small","Gespeichert am "+timestamp(snapshot.official.drawnAt)));root.append(result);
+   const o=snapshot.replacementDraws?.at(-1)||snapshot.official,winner=snapshot.participants.find(p=>p.id===o.winnerId),result=n("section","","winner");
+   result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",snapshot.prizeStatus==="unawarded"?"Ohne Gewinnvergabe abgeschlossen":winner.name),n("p",(snapshot.prizeStatus==="unawarded"?"Letzte Ziehung: "+winner.name:snapshot.prizeStatus==="pending"?"Gezogener Spieler":"Gewinner")+" · Los "+(o.ticket+1)+" von "+o.pool.reduce((n,p)=>n+p.tickets,0)),n("small","Gespeichert am "+timestamp(o.drawnAt)));root.append(result);
   }
   const summary=n("section","","summary");for(const [title,value] of [["Teilnehmer",snapshot.participants.length],["Qualifiziert",snapshot.participants.filter(p=>p.status==="qualified").length],["Gültige Lose",snapshot.totalTickets]]){const s=n("div","","stat");s.append(n("small",title),n("strong",fmt(value)));summary.append(s)}root.append(summary);
   const layout=n("div","","layout"),mine=n("section","","mine"),all=n("section");
