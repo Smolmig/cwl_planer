@@ -10,7 +10,11 @@ const raidMetrics=[["raidAttacks","Raid-Angriffe",5],["raidCompletedWeekends","V
 const names=Object.fromEntries([...metrics,...raidMetrics].map(([key,label])=>[key,label]));
 const isRaid=k=>raidMetrics.some(([key])=>key===k);
 const personRule={metric:"onePerPerson",minimum:true};
-const wheelRows=pool=>pool.map(p=>({...p,tickets:1}));
+// Official weighted rows contain one entry per participant; old receipts have
+// no ticket field and retain their original one-ticket semantics.
+const wheelRows=pool=>pool.map(p=>({...p,tickets:Object.hasOwn(p,"tickets")?p.tickets:1}));
+const ticketTotal=rows=>rows.reduce((n,r)=>n+r.tickets,0);
+const weightedPool=rows=>rows.some(r=>r.tickets!==1);
 const n=(tag,text="",cls="")=>{const e=document.createElement(tag);e.textContent=text;if(cls)e.className=cls;return e};
 const field=(label,input)=>{const e=n("label","","goldpass-field");e.append(n("span",label),input);return e};
 const input=(type,value)=>{const e=n("input");e.type=type;if(type==="checkbox")e.checked=!!value;else e.value=String(value??"");return e};
@@ -79,15 +83,17 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(locked){
    const o=current.official;
    const animate=animateNextDraw;animateNextDraw=false;
+   const drawRows=wheelRows(o.pool),drawTotal=ticketTotal(drawRows),weighted=weightedPool(drawRows);
    const audit=n("details");
-   root.append(renderDrawReveal({winnerName:o.winner.name,winnerTag:o.winner.tag,animate,weighted:false,
-    rows:wheelRows(o.pool),ticket:o.ticket,subtitle:o.pool.length+" gültige Lose · einmalige Ziehung",onReveal:()=>{audit.hidden=false}}));
+   root.append(renderDrawReveal({winnerName:o.winner.name,winnerTag:o.winner.tag,animate,weighted,
+    rows:drawRows,ticket:o.ticket,subtitle:drawTotal+" gültige Lose · einmalige Ziehung",onReveal:()=>{audit.hidden=false}}));
    audit.hidden=animate&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
    audit.append(n("summary","Gespeicherter Teilnehmer- und Zielstand"),
-    n("p",(Number.isInteger(o.ticket)?"Losindex "+(o.ticket+1)+" von "+o.pool.length+" · ":"")+"Prüfsumme: "+o.witness,"statusline"));
-   if(o.rules?.some(r=>r.metric==="onePerPerson"))audit.append(n("p","Ein Los je zugeordneter Person. Gewinn-Account: qualifizierter Hauptaccount, sonst erster qualifizierter Spielertag. Keine Zusammenrechnung von Leistungen.","statusline"));
+    n("p",(Number.isInteger(o.ticket)?"Losindex "+(o.ticket+1)+" von "+drawTotal+" · ":"")+"Prüfsumme: "+o.witness,"statusline"));
+   if(o.rules?.some(r=>r.metric==="onePerPerson"))audit.append(n("p",(weighted?"Lose ausschließlich vom ausgewählten qualifizierten Account. ":"Ein Los je zugeordneter Person. ")+"Gewinn-Account: qualifizierter Hauptaccount, sonst erster qualifizierter Spielertag. Keine Zusammenrechnung von Leistungen.","statusline"));
    for(const p of o.rows)audit.append(n("p",p.name+" · "+p.status+" · "+p.checks.map(x=>names[x.metric]+": "+(x.value??x.status)).join(" / "),"statusline"));
-   root.append(audit);return;
+   if(weighted)audit.append(n("p",drawRows.map(p=>p.name+": "+p.tickets+" Lose").join(" · "),"statusline"));
+   root.append(button("Ziehung erneut ansehen",()=>{animateNextDraw=true;render()}),audit);return;
   }
   const settings=n("div","","goldpass-controls");
   const title=input("text",draft.title),start=input("date",draft.start),end=input("date",draft.end);
@@ -170,7 +176,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     },marks:{discord:values[7],voted:values[8]}}));
     const preview=campaignPreview({...draft,rules},rows,draft.end);
     root.append(n("h3","Beispiel-Fortschritt"),n("p",preview.qualified+" qualifiziert · "+preview.unknown+" offen · fiktive, feste Werte, getrennte Personen","statusline"));
-    const pool=preview.rows.filter(x=>x.status==="qualified").map(x=>({tag:x.tag,name:x.name,tickets:1}));
+    const pool=preview.rows.filter(x=>x.status==="qualified").map(x=>({tag:x.tag,name:x.name,tickets:p.tickets??1}));
     for(const p of preview.rows){
      const row=n("div","","goldpass-player"),head=n("div","","goldpass-player-head");
      head.append(n("strong",p.name),n("span",({qualified:"Qualifiziert",unknown:"Offen",unmet:"Nicht erfüllt",excluded:"Ausgeschlossen"})[p.status]));row.append(head);
@@ -178,7 +184,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     }
     const result=n("div");
     root.append(button("Testziehung starten",()=>{if(!testMode||key(context())!==scope||!pool.length)return;
-     try{const pick=sampleRaffle({rows:pool,total:pool.length}),winner=pool.find(p=>p.tag===pick.winnerTag);result.replaceChildren(renderDrawReveal({winnerName:winner.name,winnerTag:winner.tag,rows:pool,ticket:pick.ticket,test:true,animate:true,subtitle:"Beispieldaten · nicht gespeichert"}))}catch{result.textContent="Testziehung nicht verfügbar."}
+     try{const pick=sampleRaffle({rows:pool,total:ticketTotal(pool)}),winner=pool.find(p=>p.tag===pick.winnerTag);result.replaceChildren(renderDrawReveal({winnerName:winner.name,winnerTag:winner.tag,rows:pool,ticket:pick.ticket,weighted:weightedPool(pool),test:true,animate:true,subtitle:"Beispieldaten · nicht gespeichert"}))}catch{result.textContent="Testziehung nicht verfügbar."}
     },!pool.length),result);
    }catch{root.append(n("p","Bitte einen gültigen Zeitraum und mindestens ein gültiges Ziel wählen.","statusline"))}
    return;
@@ -188,6 +194,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   root.append(n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
    n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Spenden starten bei null; nur eindeutig im Zeitraum belegte Zuwächse werden angerechnet. Frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord und Abstimmungen werden manuell gesetzt.","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
+  if(Number.isSafeInteger(current.totalTickets))root.append(n("p",current.totalTickets+" bestätigte Lose"+(current.pendingBonus?" · "+current.pendingBonus+" Bonuswertungen noch offen":""),"statusline"));
   if(current.raidCoverage){
    const c=current.raidCoverage;
    root.append(n("p",c.verifiedWeekends+" belegte Raid-Wochenenden"+(c.conflictingStarts?" · widersprüchliche Daten: "+c.conflictingStarts:"")+(c.boundaryStarts?" · angebrochene Zeiträume: "+c.boundaryStarts:"")+". Fehlende Wochenenden bleiben offen.","statusline"));
@@ -195,8 +202,8 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(Array.isArray(current.pool)&&current.pool.length){
    const testResult=n("div"),test=button("Testziehung starten",()=>{
     if(dirty||busy||key(context())!==scope)return;
-    try{const rows=wheelRows(current.pool),pick=sampleRaffle({rows,total:rows.length}),winner=rows.find(p=>p.tag===pick.winnerTag);
-     testResult.replaceChildren(renderDrawReveal({winnerName:winner.name,winnerTag:winner.tag,rows,ticket:pick.ticket,test:true,animate:true,subtitle:"Unverbindlich · nicht gespeichert"}));
+    try{const rows=wheelRows(current.pool),pick=sampleRaffle({rows,total:ticketTotal(rows)}),winner=rows.find(p=>p.tag===pick.winnerTag);
+     testResult.replaceChildren(renderDrawReveal({winnerName:winner.name,winnerTag:winner.tag,rows,ticket:pick.ticket,weighted:weightedPool(rows),test:true,animate:true,subtitle:"Unverbindlich · nicht gespeichert"}));
     }catch{testResult.replaceChildren(n("p","Testziehung nicht verfügbar.","statusline"))}
    },busy||dirty);
    root.append(test,n("p","Testziehung aus dem aktuellen qualifizierten Los-Pool. Kein offizieller Gewinner.","statusline"),testResult);
@@ -209,7 +216,11 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     const groupName=(current.rows||[]).find(x=>x.tag===p.groupKey)?.name||p.groupKey;
     const representative=(current.pool||[]).find(x=>x.groupKey===p.groupKey);
     const description=p.groupKey!==p.tag?"Zweitaccount von "+groupName:"Eigenständiger oder Hauptaccount";
-    card.append(n("p",description+(p.status==="qualified"&&representative?(representative.tag===p.tag?" · 1 Los für diese Person":" · Los bereits über "+representative.name):""),"statusline"));
+    card.append(n("p",description+(p.status==="qualified"&&representative?(representative.tag===p.tag?" · "+(representative.tickets??1)+" "+((representative.tickets??1)===1?"Los":"Lose")+" für diese Person":" · Los bereits über "+representative.name):""),"statusline"));
+   }
+   if(p.qualification){
+    const q=p.qualification;
+    card.append(n("p",q.optionalMet+"/"+q.minimumOptionalCategories+" Wahlkategorien · "+q.baseTickets+" Grundlose + "+q.bonusTickets+" Bonuslose"+(q.bonusPending?" · Bonus noch offen":""),"statusline"));
    }
    for(const check of p.checks||[]){
     const numeric=typeof check.minimum==="number";

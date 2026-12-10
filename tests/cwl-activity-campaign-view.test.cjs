@@ -129,3 +129,23 @@ test("Raid criteria are gated in real campaigns, sandbox can opt into whole-week
   assert.deepEqual(calls,["list","list"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("Weighted stored Grind draw uses total ticket count and replays the same winning index without a new request",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;
+ global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),calls=[],context={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const campaign={id:"saved",title:"Weighted",start:"2026-12-11",end:"2026-12-24",rules:[{metric:"donations",minimum:100}],decisions:{},revision:3,
+   official:{winner:{tag:"#Q9QL",name:"Gewinner B",tickets:6},pool:[{tag:"#8PYL",name:"Spieler A",tickets:4},{tag:"#Q9QL",name:"Gewinner B",tickets:6}],ticket:9,rows:[],witness:"stored"}};
+  const view=createActivityCampaignView({root,getContext:()=>context,api:async req=>{calls.push(req.action);return req.action==="list"?[campaign]:campaign}});
+  view.open();await tick();
+  const picker=root.querySelector("select");picker.value="saved";picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.match(root.textContent,/10 gültige Lose/);assert.match(root.textContent,/Losindex 10 von 10/);
+  assert.match(root.querySelector("[data-raffle-winner]").textContent,/Gewinner B/);
+  assert.match(root.textContent,/Wer mehr Lose hat/);
+  [...root.querySelectorAll("button")].find(x=>x.textContent==="Ziehung erneut ansehen").click();
+  assert.match(root.querySelector("[data-raffle-winner]").textContent,/Gewinner B/);
+  assert.deepEqual(calls,["list","read"]);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});

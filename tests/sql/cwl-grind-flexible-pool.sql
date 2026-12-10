@@ -5,9 +5,9 @@ INSERT INTO public.cwl_clans(id,name,clash_tag,owner_user_id) VALUES('f3550000-0
 INSERT INTO public.cwl_clan_member_tenure(clan_id,source_clash_tag,player_tag,first_observed_at,last_present_at,last_observed_at,state_changed_at,is_present)
 SELECT 'f3550000-0000-4000-8000-000000000012','#2PYL',t,now()-interval '10 days',now(),now(),now()-interval '10 days',true FROM unnest(array['#8PYL','#Q9QL','#G9QL']) t;
 INSERT INTO public.cwl_clan_donation_observations(clan_id,source_clash_tag,player_tag,observed_at,positive_delta,interval_start)
-VALUES('f3550000-0000-4000-8000-000000000012','#2PYL','#8PYL',now()-interval '3 days',1000,now()-interval '4 days'),
-('f3550000-0000-4000-8000-000000000012','#2PYL','#Q9QL',now()-interval '3 days',500,now()-interval '4 days'),
-('f3550000-0000-4000-8000-000000000012','#2PYL','#G9QL',now()-interval '3 days',100,now()-interval '4 days');
+VALUES('f3550000-0000-4000-8000-000000000012','#2PYL','#8PYL',now()-interval '3 days',1000,now()-interval '3 days 30 minutes'),
+('f3550000-0000-4000-8000-000000000012','#2PYL','#Q9QL',now()-interval '3 days',500,now()-interval '3 days 30 minutes'),
+('f3550000-0000-4000-8000-000000000012','#2PYL','#G9QL',now()-interval '3 days',100,now()-interval '3 days 30 minutes');
 INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,rules)
 VALUES('f3550000-0000-4000-8000-000000000014','f3550000-0000-4000-8000-000000000012','#2PYL','Flex fixture',
  (now() at time zone 'Europe/Vienna')::date-7,(now() at time zone 'Europe/Vienna')::date-1,
