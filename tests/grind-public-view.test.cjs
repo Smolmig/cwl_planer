@@ -40,3 +40,15 @@ test("Unawarded public result must have exhausted the pool",async()=>{
  const {validatePublicSnapshot}=await import("../grind-public-view.mjs");const x=fixture();x.official={winnerId:a,ticket:0,pool:[{id:a,tickets:4}]};x.prizeStatus="unawarded";assert.equal(validatePublicSnapshot(x),x);
  x.participants[0].tickets=3;x.participants[1].tickets=1;x.official.pool=[{id:a,tickets:3},{id:b,tickets:1}];assert.throws(()=>validatePublicSnapshot(x),/invalid_unawarded_pool/);
 });
+
+test("Empty closure is distinct from a draw, rejects unresolved or ticketed result",async()=>{
+ const {validatePublicSnapshot,mountGrindPublic}=await import("../grind-public-view.mjs");
+ const x=fixture();x.totalTickets=0;x.participants=x.participants.map(p=>({...p,status:"excluded",tickets:0}));x.closedAt=new Date().toISOString();
+ assert.equal(validatePublicSnapshot(x),x);
+ assert.throws(()=>validatePublicSnapshot({...x,participants:[{...x.participants[0],status:"unknown"},x.participants[1]]}),/invalid_empty_closure/);
+ assert.throws(()=>validatePublicSnapshot({...x,closedAt:"invalid"}),/invalid_empty_closure/);
+ const dom=new JSDOM("<main id='root'></main>",{url:"https://example.invalid/grind.html#event="+id});
+ const root=dom.window.document.getElementById("root"),view=mountGrindPublic({root,read:async()=>x,win:dom.window});
+ await tick();assert.match(root.textContent,/Ohne Gewinner abgeschlossen/);assert.doesNotMatch(root.textContent,/Gewinnlos|Ziehung ansehen/);
+ view.destroy();dom.window.close();
+});
