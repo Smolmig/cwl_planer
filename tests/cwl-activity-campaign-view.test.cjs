@@ -440,3 +440,34 @@ test("Exhausted pool may be closed only after explicit owner confirmation",async
   confirmed=true;btn("Ohne Gewinnvergabe abschließen").click();await tick();assert.equal(calls.at(-1).revision,2);assert.match(root.querySelector(".grind-winner-review").textContent,/ohne Gewinnvergabe abgeschlossen/);assert.equal(btn("Discord bestätigen"),undefined);assert.equal(btn("Ohne Gewinnvergabe abschließen"),undefined);assert.deepEqual(saved.official,receipt);
  }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
 });
+
+test("Draw status distinguishes event end, grace, evidence review, empty pool and server-ready",async()=>{
+ const {grindDrawStatus}=await import("../cwl-activity-campaign-view.mjs");
+ const c={endAt:"2026-12-10T19:00:00Z",drawReadyAfter:"2026-12-10T19:30:00Z",ready:false,unknown:50,pool:[]};
+ const at=(s,extra={})=>({ended:true,now:Date.parse("2026-12-10T"+s+"Z"),...extra});
+ assert.equal(grindDrawStatus(c,at("18:59:00",{ended:false})).kind,"active");
+ const grace=grindDrawStatus(c,at("19:29:00"));assert.equal(grace.kind,"grace");assert.match(grace.detail,/20:30 Uhr/);assert.equal(grace.allowed,false);
+ assert.equal(grindDrawStatus(c,at("19:30:00")).kind,"review");
+ assert.equal(grindDrawStatus({...c,unknown:0,pendingBonus:1},at("19:30:00")).kind,"review");
+ assert.equal(grindDrawStatus({...c,unknown:0},at("19:30:00")).kind,"empty");
+ assert.equal(grindDrawStatus({...c,unknown:0,pool:[{tag:"#2PYL"}]},at("19:30:00")).kind,"waiting");
+ assert.equal(grindDrawStatus({...c,ready:true},at("19:29:00")).allowed,false);
+ assert.equal(grindDrawStatus({...c,ready:true},at("19:30:00")).allowed,true);
+ assert.equal(grindDrawStatus({...c,ready:true},at("19:30:00",{dirty:true})).allowed,false);
+});
+test("Owner automatically reads at grace boundary without drawing or overwriting unsaved decisions",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>",{pretendToBeVisual:true}),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  let now=new Date("2026-12-10T19:29:59.900Z"),active=true;
+  const saved={id:"saved",title:"Test",start:"2026-12-10",end:"2026-12-10",startAt:"2026-12-10T17:33:00Z",endAt:"2026-12-10T19:00:00Z",drawReadyAfter:"2026-12-10T19:30:00Z",started:true,ended:true,rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:50,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",clock:()=>now,autoRefresh:true,isActive:()=>active,api:async req=>{calls.push(req);return req.action==="list"?[saved]:saved}});
+  v.open();await tick();const p=root.querySelector(".grind-saved-picker");p.value=saved.id;p.dispatchEvent(new dom.window.Event("change"));await tick();
+  const status=()=>root.querySelector(".grind-draw-status");
+  assert.equal(status().dataset.drawState,"grace");assert.match(status().textContent,/Frühestmögliche Ziehung:.*20:30 Uhr/);
+  now=new Date("2026-12-10T19:30:00.500Z");await new Promise(r=>setTimeout(r,850));await tick();
+  assert.equal(calls.filter(r=>r.action==="read").length,2);assert.equal(calls.filter(r=>r.action==="draw").length,0);assert.equal(status().dataset.drawState,"review");
+  active=false;v.accessChanged(null);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
