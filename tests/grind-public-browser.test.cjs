@@ -98,7 +98,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.getByText("Bisherige Ziehungen",{exact:true}).click();
   assert.match(await page.locator(".official-result details").innerText(),/Beta <script> · Gewinn verfallen/);
   await page.getByRole("button",{name:"Wiedergabe 1",exact:true}).click();
-  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);assert.doesNotMatch(await page.locator("[data-raffle-winner]").innerText(),/Herzlichen Glückwunsch|Gewinnübergabe noch offen/);
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
   await page.setViewportSize({width:1366,height:768});
