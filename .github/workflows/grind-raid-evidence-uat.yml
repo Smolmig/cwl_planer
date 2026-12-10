@@ -42,6 +42,7 @@ on:
       - 'supabase/migrations/20261210082254_grind_flexible_qualification.sql'
       - 'supabase/experimental/grind-flexible-pool.sql'
       - 'supabase/experimental/grind-flexible-qualification.sql'
+      - 'supabase/experimental/grind-goal-qualification.sql'
       - 'cwl-grind-qualification.mjs'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
@@ -126,6 +127,7 @@ jobs:
           {
             printf '%s\n' 'BEGIN;'
             cat supabase/experimental/grind-flexible-qualification.sql
+            cat supabase/experimental/grind-goal-qualification.sql
             printf '\n'
             cat supabase/experimental/grind-flexible-pool.sql
             printf '\n%s\n' 'COMMIT;'
