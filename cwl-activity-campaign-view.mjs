@@ -190,7 +190,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   settings.append(field("Name",title),field("Start",start),field("Ende (einschließlich)",end));root.append(settings);
   try{const p=activityPeriod(draft.start,draft.end);root.append(n("p",p.days+" Kalendertage · Zeitzone Europe/Vienna","statusline"))}catch{root.append(n("p","Ungültiger Zeitraum.","statusline"))}
   if(!started){
-   root.append(n("h3","Zielvorlagen"),n("p","Wähle die Grind-Stufe und deine Ziele. Vorschläge passen sich dem Zeitraum an; eigene Werte bleiben erhalten, bis du eine Vorlage erneut anwendest.","statusline"));
+   root.append(n("h3","Zielvorlagen"),n("p","Wähle die Grind-Stufe und deine Ziele. Vorschläge passen sich dem Zeitraum an; eigene Werte bleiben erhalten, bis du eine Vorlage erneut anwendest. Die Spenden-Richtwerte orientieren sich an regelmäßig aktiven Spielern, nicht an inaktiven Accounts.","statusline"));
    const assumed=input("number",wars);assumed.min="0";assumed.step="1";assumed.placeholder="Automatische Schätzung";assumed.disabled=busy;
    root.append(field("Erwartete normale CWs (optional)",assumed));
    if(raidAvailable||testMode){

@@ -165,12 +165,12 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   view.open();await tick();btn("Testen").click();assert.equal(control("Teilnahmeregel").value,"all");
   for(const name of ["CWL-Sterne","CWL-Angriffe","CWL-Dreier"])assert.equal(control(name),undefined);
   set("Ende (einschließlich)","2026-12-24");btn("Aktiver Clan").click();
-  assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"1200");
+  assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"1800");
   set("Teilnahmeregel","flex");set("Benötigte Wahlkategorien","1");
   control("Bonuslose aktivieren").click();
   assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
   assert.match(root.textContent,/Grundlose \+ .* Bonuslose/);
-  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","1200");
+  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","1800");
   assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
   set("Bonusziel Spenden","4000");assert.ok(btn("Testziehung starten"));
   set("Benötigte Wahlkategorien","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);

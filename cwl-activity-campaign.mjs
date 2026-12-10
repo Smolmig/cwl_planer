@@ -34,9 +34,9 @@ export function activityCalendar(start,end){
   legendI:{full:null,reason:"separate_format"},clanGames:{full:null,reason:"event_dates_unconfirmed"}};
 }
 export const ACTIVITY_PRESETS=Object.freeze([
- Object.freeze({id:"balanced",name:"Ausgewogener Grind",description:"Regelmäßige Teilnahme ohne täglichen Pflicht-Grind.",donationsPerWeek:350,warParticipation:0.65,starsPerAttack:2,triplesPerAttack:0.4,rankedPct:65,raidPct:75}),
- Object.freeze({id:"active",name:"Aktiver Clan",description:"Für regelmäßige CW-Spieler und aktive Spender.",donationsPerWeek:600,warParticipation:0.8,starsPerAttack:2.4,triplesPerAttack:0.6,rankedPct:80,raidPct:90}),
- Object.freeze({id:"challenge",name:"Grind-Challenge",description:"Ambitioniert, aber unter dem angenommenen Leistungsmaximum.",donationsPerWeek:900,warParticipation:0.9,starsPerAttack:2.6,triplesPerAttack:0.7,rankedPct:90,raidPct:100})
+ Object.freeze({id:"balanced",name:"Ausgewogener Grind",description:"Regelmäßige Teilnahme ohne täglichen Pflicht-Grind.",donationsPerWeek:700,warParticipation:0.65,starsPerAttack:2,triplesPerAttack:0.4,rankedPct:65,raidPct:50}),
+ Object.freeze({id:"active",name:"Aktiver Clan",description:"Für regelmäßige CW-Spieler und aktive Spender.",donationsPerWeek:900,warParticipation:0.8,starsPerAttack:2.4,triplesPerAttack:0.6,rankedPct:80,raidPct:75}),
+ Object.freeze({id:"challenge",name:"Grind-Challenge",description:"Ambitioniert, aber unter dem angenommenen Leistungsmaximum.",donationsPerWeek:1300,warParticipation:0.9,starsPerAttack:2.6,triplesPerAttack:0.7,rankedPct:90,raidPct:100})
 ]);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,raids=false,raidWeekends=false,selectedMetrics=null}={}){
