@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.57.0] - 2026-12-10
+- Grind-Verlosungen ohne offizielle Ziehung können durch den Clanbesitzer nach Bestätigung gelöscht werden, laufende Events mit ausdrücklicher Abbruchbeschriftung.
+- Serverseitige Besitzer- und Revisionsprüfung, öffentliche Links werden ungültig. Offizielle Ziehungsbelege und allgemeine Aktivitätsdaten bleiben erhalten.
+
 ## [1.56.0] - 2026-12-10
 - Öffentliche Grind-Seite: gespeicherte offizielle Ziehung mit Animation, ohne neue Gewinnerermittlung, inklusive Überspringen und reduzierter Bewegung.
 - Rückweg zum CWL-Planer nur beim Aufruf aus der Verwaltung; kopierte und geteilte Clanlinks bleiben ohne Planer-Navigation.

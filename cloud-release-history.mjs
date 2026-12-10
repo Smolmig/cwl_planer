@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.57.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Verlosungen sicher löschen",
+    "description": "Grind: geplante, laufende und beendete ungezogene Verlosungen sicher löschen. Offizielle Ziehungen und allgemeine Aktivitätsdaten bleiben erhalten."
+  },
+  {
     "version": "v1.56.0",
     "releaseType": "minor",
     "date": "2026-12-10",

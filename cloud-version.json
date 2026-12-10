@@ -1,5 +1,5 @@
 {
-  "version": "v1.56.0",
+  "version": "v1.57.0",
   "released": "2026-12-10",
-  "summary": "Grind: öffentliche Wiederholung der offiziellen Ziehung, Rückweg zum Planer nur beim Verwaltungsaufruf und übersichtlichere Entwurfsbearbeitung."
+  "summary": "Grind: geplante, laufende und beendete ungezogene Verlosungen sicher löschen. Offizielle Ziehungen und allgemeine Aktivitätsdaten bleiben erhalten."
 }
