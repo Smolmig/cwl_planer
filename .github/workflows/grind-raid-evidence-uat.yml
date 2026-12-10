@@ -127,7 +127,6 @@ jobs:
           {
             printf '%s\n' 'BEGIN;'
             cat supabase/experimental/grind-flexible-qualification.sql
-            cat supabase/experimental/grind-goal-qualification.sql
             printf '\n'
             cat supabase/experimental/grind-flexible-pool.sql
             printf '\n%s\n' 'COMMIT;'
@@ -136,6 +135,7 @@ jobs:
           cp "$target" "$LOCAL_WORK/generated/"
           basename "$target"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-goal-qualification.sql
           node scripts/generate-grind-qualification-parity.mjs > "$LOCAL_WORK/grind-parity.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/grind-parity.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql
