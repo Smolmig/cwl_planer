@@ -20,8 +20,8 @@ BEGIN
  THEN RAISE EXCEPTION 'handover_not_ready';END IF;
  UPDATE public.cwl_activity_campaigns
  SET winner_review=winner_review||jsonb_build_object('handedAt',handed_at,'handedBy',actor,'handedWinner',receipt#>>'{winner,tag}'),
- revision=revision+1,updated_at=now() WHERE id=c.id;
- RETURN private.cwl_activity_manage_internal(actor,p_clan,'read',c.id) || jsonb_build_object('winnerReview',c.winner_review || jsonb_build_object('handedAt',handed_at,'handedBy',actor,'handedWinner',receipt#>>'{winner,tag}'));
+ revision=revision+1,updated_at=now() WHERE id=c.id RETURNING * INTO c;
+ RETURN private.cwl_activity_manage_internal(actor,p_clan,'read',c.id) || jsonb_build_object('winnerReview',c.winner_review,'replacementDraws',c.replacement_draws);
 END
 $handover$;
 REVOKE ALL ON FUNCTION public.cwl_grind_confirm_handover(uuid,uuid,bigint,boolean) FROM PUBLIC,anon,authenticated,service_role;
