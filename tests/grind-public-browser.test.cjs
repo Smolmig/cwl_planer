@@ -61,9 +61,15 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   const first=await visibleCards.first().getAttribute("aria-label");
   await pager.getByRole("button",{name:"Weiter"}).click();
   assert.match(await pager.innerText(),/Seite 2 von/);assert.notEqual(await visibleCards.first().getAttribute("aria-label"),first);
+  const pageTwoFirst=await visibleCards.first().getAttribute("aria-label");
+  data={...data,title:"United Fighters · Grind Live",refreshedAt:new Date().toISOString()};
   await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();
+  await page.getByRole("heading",{name:"United Fighters · Grind Live"}).waitFor();
   await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
-  assert.match(await pager.innerText(),/Seite 2 von/);
+  assert.match(await pager.innerText(),/Seite 2 von/);assert.equal(await visibleCards.first().getAttribute("aria-label"),pageTwoFirst);
+  assert.ok(await pager.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+2),"Desktop pager should fit first viewport");
+  await pager.getByRole("button",{name:"Zurück"}).click();assert.match(await pager.innerText(),/Seite 1 von/);
+  assert.equal(await pager.getByRole("button",{name:"Zurück"}).isDisabled(),true);
   await page.locator(".team input[type=search]").fill("Spieler 49");
   assert.equal(await visibleCards.count(),1);assert.match(await visibleCards.first().innerText(),/Spieler 49/);assert.equal(await pager.isVisible(),false);
   await page.locator(".team input[type=search]").fill("");assert.match(await pager.innerText(),/Seite 1 von/);
