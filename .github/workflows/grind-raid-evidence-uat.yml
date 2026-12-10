@@ -319,6 +319,55 @@ jobs:
           psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/replay-after"
           cmp "$work/receipt-before" "$work/receipt-after"
           cmp "$work/replay-before" "$work/replay-after"
+      - name: Encrypted confirmed-review audit and decisions recovery
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/confirmed-backup"
+          mkdir -p "$work"
+          python3 - "$work" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          fixture=Path("tests/sql/cwl-grind-confirmed-only-review.sql").read_text().rstrip()
+          assert fixture.endswith("ROLLBACK;")
+          (root/"seed.sql").write_text(fixture[:-len("ROLLBACK;")]+"COMMIT;\n")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql"
+          supabase db dump --db-url "$DB_URL" --data-only --use-copy -f "$work/public.sql"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/private.sql"
+          for part in public private; do
+            gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/$part.gpg" "$work/$part.sql"
+            gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/$part.gpg" > "$work/$part.recovered"
+            cmp "$work/$part.sql" "$work/$part.recovered"
+          done
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          campaign="f4460000-0000-4000-8000-000000000003"
+          for part,table,col in [("public","public.cwl_activity_campaigns","id"),("private","private.cwl_grind_confirmed_reviews","campaign_id")]:
+              section=copy_sections(root/(part+".recovered"))[table]
+              i=section["columns"].index(col)
+              rows=[r for r in section["rows"] if r.split("\t")[i]==campaign]
+              assert len(rows)==1
+              (root/(part+".restore")).write_text(section["sql"].splitlines()[0]+"\n"+rows[0]+"\n\\.\n")
+          PY
+          campaign=f4460000-0000-4000-8000-000000000003
+          receipt="SELECT to_jsonb(c) FROM public.cwl_activity_campaigns c WHERE id='$campaign'"
+          audit="SELECT to_jsonb(a) FROM private.cwl_grind_confirmed_reviews a WHERE campaign_id='$campaign'"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-before"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$audit" > "$work/audit-before"
+          test -s "$work/audit-before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -c "DELETE FROM public.cwl_activity_campaigns WHERE id='$campaign'" -f "$work/public.restore" -f "$work/private.restore" -c COMMIT
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$receipt" > "$work/receipt-after"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$audit" > "$work/audit-after"
+          cmp "$work/receipt-before" "$work/receipt-after"
+          cmp "$work/audit-before" "$work/audit-after"
       - name: Concurrent owner replacements cannot award two prizes
         run: |
           set -euo pipefail

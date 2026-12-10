@@ -27,7 +27,12 @@ BEGIN
  IF p_witness IS NULL OR p_witness IS DISTINCT FROM r->>'witness' THEN RAISE EXCEPTION 'activity_evidence_changed' USING ERRCODE='40001';END IF;
  -- Explicitly prohibit a mass exclusion when no ticket is evidenced.
  IF jsonb_typeof(r->'pool') IS DISTINCT FROM 'array' OR jsonb_array_length(r->'pool')=0
- OR jsonb_array_length(r->'rows')>500 THEN RAISE EXCEPTION 'confirmed_review_not_ready';END IF;
+ OR jsonb_array_length(r->'rows')>500
+ OR NOT EXISTS(SELECT 1 FROM jsonb_array_elements(r->'rows') row
+   WHERE row->>'status'='qualified' AND coalesce(row#>>'{decision,resolution}','')<>'qualify'
+   AND coalesce(row#>>'{qualification,reviewedQualification}','false')<>'true'
+   AND EXISTS(SELECT 1 FROM jsonb_array_elements(r->'pool') entry WHERE entry->>'tag'=row->>'tag'))
+ THEN RAISE EXCEPTION 'confirmed_review_not_ready';END IF;
  next_decisions:=c.decisions;
  FOR p IN SELECT value FROM jsonb_array_elements(r->'rows') WHERE value->>'status'='unknown' OR (value->>'status'='qualified' AND value#>>'{qualification,bonusPending}'='true') LOOP
   tag:=p->>'tag'; previous:=coalesce(next_decisions->tag,'{}'::jsonb);
@@ -45,7 +50,11 @@ BEGIN
  END LOOP;
  IF jsonb_array_length(changes)=0 THEN RAISE EXCEPTION 'confirmed_review_not_ready';END IF;
  out_result:=private.cwl_activity_manage_internal(actor,p_clan,'save',c.id,c.revision,c.title,c.start_date,c.end_date,c.rules,next_decisions);
- IF (out_result->>'revision')::bigint IS DISTINCT FROM c.revision+1 OR out_result->'official'<>'null'::jsonb THEN RAISE EXCEPTION 'confirmed_review_inconsistent';END IF;
+ IF (out_result->>'revision')::bigint IS DISTINCT FROM c.revision+1 OR out_result->'official' IS DISTINCT FROM 'null'::jsonb
+ OR (out_result->>'unknown') IS DISTINCT FROM '0' OR coalesce(out_result->>'pendingBonus','0')<>'0'
+ OR (SELECT coalesce(jsonb_agg(x-'bonusPending' ORDER BY x->>'tag'),'[]') FROM jsonb_array_elements(out_result->'pool') x)
+ IS DISTINCT FROM (SELECT coalesce(jsonb_agg(x-'bonusPending' ORDER BY x->>'tag'),'[]') FROM jsonb_array_elements(r->'pool') x)
+ THEN RAISE EXCEPTION 'confirmed_review_inconsistent';END IF;
  INSERT INTO private.cwl_grind_confirmed_reviews(campaign_id,prior_revision,resulting_revision,reviewed_by,prior_witness,affected)
  VALUES(c.id,c.revision,c.revision+1,actor,p_witness,changes);
  RETURN out_result||jsonb_build_object('confirmedReview',jsonb_build_object('excludedUnproven',excluded_count,'confirmedBonusOnly',bonus_count,'revision',c.revision+1));
