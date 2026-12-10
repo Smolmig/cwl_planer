@@ -2769,6 +2769,44 @@ html:is([data-theme="light"],[data-theme="cyberlight"]) :is(#view-goldpass,#view
 @media(min-width:1100px){#view-activity-goldpass .grind-owner-panel[data-grind-panel=event] .goldpass-controls{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:540px){#view-activity-goldpass .grind-owner-nav .btn{flex-basis:42%}#view-activity-goldpass .grind-owner-save .btn{width:100%}}
 
+/* Owner form mobile geometry: constrain native WebKit date/time internals.
+   The public Obsidian page and all other Cloud views are unchanged. */
+#activityGoldpassContent{box-sizing:border-box;min-width:0;max-width:100%}
+#view-activity-goldpass .grind-owner-panel>*{min-width:0;max-width:100%;box-sizing:border-box}
+#view-activity-goldpass .grind-owner-period{grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:6px 0}
+#view-activity-goldpass .grind-owner-period[data-timed=true]{grid-template-columns:minmax(0,1.35fr) minmax(0,1fr)}
+#view-activity-goldpass .grind-owner-period .grind-period-name{grid-column:1/-1}
+#view-activity-goldpass .grind-owner-period .goldpass-field{max-width:none;min-inline-size:0;width:100%;box-sizing:border-box}
+#view-activity-goldpass .grind-owner-period input:is([type=date],[type=time]){display:block;box-sizing:border-box;width:100%;inline-size:100%;min-width:0;min-inline-size:0;max-width:100%;max-inline-size:100%;-webkit-appearance:none;appearance:none;text-align:left}
+#view-activity-goldpass .grind-owner-period input:is([type=date],[type=time])::-webkit-date-and-time-value{text-align:left;min-width:0;margin:0}
+#view-activity-goldpass .grind-owner-period input:is([type=date],[type=time])::-webkit-datetime-edit{min-width:0;padding:0}
+#view-activity-goldpass .grind-owner-period input::-webkit-calendar-picker-indicator{margin:0;padding:2px}
+#view-activity-goldpass .grind-owner-nav{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}
+#view-activity-goldpass .grind-owner-nav .btn{min-width:0;white-space:normal;overflow-wrap:anywhere;line-height:1.2}
+#view-activity-goldpass .grind-owner-toolbar{margin:0 0 10px;align-items:stretch}
+#view-activity-goldpass .grind-owner-toolbar button[hidden]{display:none!important}
+#view-activity-goldpass .grind-owner-panel .statusline{margin:2px 0;line-height:1.5;overflow-wrap:anywhere}
+#view-activity-goldpass .grind-owner-publication{padding:10px 0 0;margin-top:8px;display:grid;gap:8px}
+#view-activity-goldpass .grind-owner-publication .goldpass-field{max-width:none}
+#view-activity-goldpass .grind-owner-link-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
+#view-activity-goldpass .grind-owner-link-actions .btn{min-width:0;white-space:normal;overflow-wrap:anywhere;display:flex;align-items:center;justify-content:center;text-align:center;line-height:1.25}
+#view-activity-goldpass .grind-owner-tracking-info summary{color:var(--muted);font-size:13px}
+#view-activity-goldpass .grind-owner-player-list{grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));max-height:232px;overscroll-behavior:contain}
+@media(min-width:1100px){#view-activity-goldpass .grind-owner-panel[data-grind-panel=event] .grind-owner-period{max-width:760px;grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){
+ #view-activity-goldpass .grind-owner-nav{grid-template-columns:repeat(2,minmax(0,1fr));margin:8px 0;padding:5px 0;align-items:stretch}
+ #view-activity-goldpass .grind-owner-nav .btn{min-height:44px;padding:8px 6px;font-size:13px}
+ #view-activity-goldpass .grind-owner-toolbar{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px}
+ #view-activity-goldpass .grind-owner-toolbar .btn{white-space:normal;min-width:0;line-height:1.2;font-size:13px}
+ #view-activity-goldpass .grind-owner-toolbar .btn:last-child{grid-column:1/-1}
+ #view-activity-goldpass .grind-owner-toolbar[data-dirty=true]{display:flex;justify-content:flex-end}
+ #view-activity-goldpass .grind-owner-period input:is([type=date],[type=time]){font-size:16px;padding:8px 6px}
+ #view-activity-goldpass .grind-owner-link-actions .btn{font-size:13px;padding:8px 6px}
+ #view-activity-goldpass .grind-owner-panel .goldpass-goal{grid-template-columns:minmax(0,1fr) minmax(74px,32%);gap:8px}
+ #view-activity-goldpass .grind-owner-player-list{grid-template-columns:minmax(0,1fr)}
+}
+@media(max-width:360px){#view-activity-goldpass .grind-owner-period[data-timed=true],#view-activity-goldpass .grind-owner-period{grid-template-columns:minmax(0,1fr)}}
+
 /* Optional install guidance inside More, never a recurring overlay. */
 .install-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .install-suggestion[hidden]{display:none!important}

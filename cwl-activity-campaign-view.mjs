@@ -134,7 +134,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  function renderPublication(){
   if(!publicationApi||!current||testMode)return;
-  const panel=n("section","","goldpass-player"),head=n("div","","goldpass-player-head");
+  const panel=n("section","","goldpass-player grind-owner-publication"),head=n("div","","goldpass-player-head");
   head.append(n("strong","Öffentlicher Eventlink"),n("span",publication===null?"Status unbekannt":publication.published?"Freigegeben":"Nicht veröffentlicht"));
   panel.append(head);
   const disabled=busy||dirty;
@@ -145,7 +145,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    const link=url.href,readOnly=input("text",link);readOnly.readOnly=true;
    const open=n("a","Eventseite öffnen","btn");open.href=link;open.target="_blank";open.rel="noopener noreferrer";
    const copy=button("Link kopieren",async()=>{try{await copyPublicLink(link);if(readOnly.isConnected)copy.textContent="Kopiert"}catch{readOnly.select();copy.textContent="Link manuell kopieren"}},disabled);
-   const actions=n("div","","actions");actions.append(copy,open,button("Fortschritt aktualisieren",()=>publicationAction("refresh"),disabled),button("Link deaktivieren",()=>publicationAction("withdraw"),disabled));
+   const actions=n("div","","actions grind-owner-link-actions");actions.append(copy,open,button("Fortschritt aktualisieren",()=>publicationAction("refresh"),disabled),button("Link deaktivieren",()=>publicationAction("withdraw"),disabled));
    panel.append(field("Teilbarer Link",readOnly),actions,n("p","Stand: "+(publication.refreshedAt?new Date(publication.refreshedAt).toLocaleString("de-AT",{timeZone:"Europe/Vienna"}):"unbekannt"),"statusline"));
   }
   if(dirty)panel.append(n("small","Änderungen zuerst speichern oder verwerfen.","statusline"));
@@ -266,11 +266,11 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  function decision(tag,patch){draft.decisions[tag]={...(draft.decisions[tag]||{}),...patch};for(const k of Object.keys(draft.decisions[tag]))if(draft.decisions[tag][k]===undefined)delete draft.decisions[tag][k];dirty=true;render()}
  function render(){
   root.replaceChildren();
-  const toolbar=n("div","","actions");
+  const toolbar=n("div","","actions grind-owner-toolbar");toolbar.dataset.dirty=String(dirty);
   if(!testMode)toolbar.append(button("Neue Verlosung",()=>{if(!dirty)fresh();else{message="Bitte Entwurf zuerst speichern oder verwerfen.";render()}},busy),
    button("Testen",()=>{if(!dirty)fresh(true)},busy||dirty),
    button("Kampagnen aktualisieren",()=>{if(!dirty)listLoad()},busy||dirty));
-  if(dirty)toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy));
+  if(dirty){for(const b of toolbar.children)b.hidden=true;toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy))}
   root.append(toolbar);
   if(testMode)root.append(n("h3","Testmodus · nur Beispieldaten"),n("p","Zeitraum und Ziele ausprobieren. Keine Kampagne, kein Tracking und kein offizieller Gewinner werden gespeichert.","statusline"));
   if(list.length&&!testMode){
@@ -305,14 +305,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    while(root.children.length>activeStart)p.append(root.children[activeStart]);
    root.append(p);panels[id]=p;activeStart=root.children.length;
   }
-  function show(id){section=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;for(const b of navigation.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));}
-  for(const [id,title] of sections){const b=button(title,()=>show(id));b.dataset.section=id;navigation.append(b)}
-  renderPublication();
-  const settings=n("div","","goldpass-controls");
+  function show(id,fromTap=false){section=id;for(const [k,p] of Object.entries(panels))p.hidden=k!==id;for(const b of navigation.children)b.setAttribute("aria-pressed",String(b.dataset.section===id));if(fromTap&&navigation.isConnected&&typeof navigation.getBoundingClientRect==="function"){const win=navigation.ownerDocument.defaultView;if(win?.matchMedia?.("(max-width: 700px)").matches){win.requestAnimationFrame(()=>{if(!navigation.isConnected)return;const header=navigation.ownerDocument.querySelector(".topbar"),top=header?.getBoundingClientRect().bottom??0,r=navigation.getBoundingClientRect();if(r.top<top+8||r.bottom>win.innerHeight-110)win.scrollBy({top:r.top-top-8,behavior:"instant"})})}}}
+  for(const [id,title] of sections){const b=button(title,()=>show(id,true));b.dataset.section=id;navigation.append(b)}
+  const settings=n("div","","goldpass-controls grind-owner-period");settings.dataset.timed=String(timed);
   const title=input("text",draft.title),start=input("date",draft.start),end=input("date",draft.end);
   title.maxLength=80;title.disabled=busy;title.onchange=()=>{draft.title=title.value;dirty=true;render()};
   for(const [key,e] of [["start",start],["end",end]]){e.disabled=busy||started;e.onchange=()=>{draft[key]=e.value;dirty=true;render()}}
-  settings.append(field("Name",title),field("Start",start));
+  const nameField=field("Name",title);nameField.classList.add("grind-period-name");settings.append(nameField,field("Start",start));
   if(timed){const st=input("time",draft.startTime);st.step="60";st.disabled=busy||started;st.onchange=()=>{draft.startTime=st.value;dirty=true;render()};settings.append(field("Startzeit",st))}
   settings.append(field(timed?"Ende":"Ende (einschließlich)",end));
   if(timed){const et=input("time",draft.endTime);et.step="60";et.disabled=busy||started;et.onchange=()=>{draft.endTime=et.value;dirty=true;render()};settings.append(field("Endzeit",et))}
@@ -321,6 +320,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    try{draftTiming(draft);root.append(n("p",(current?.official?"Abgeschlossen":ended?"Beendet":started?"Aktiv":current?"Geplant":"Entwurf")+" · Österreichische Lokalzeit (Europe/Vienna). Die Endzeit ist die letzte Grenze, nicht das Ende des Kalendertags.","statusline"))}catch{root.append(n("p","Beginn und Ende müssen gültig sein; das Ende muss nach dem Start liegen.","goldpass-estimate-warning"))}
   }else root.append(n("small",current?"Bestehendes Event: Beginn 00:00 Uhr, letzter Tag vollständig.":"Kalendertage ohne Uhrzeit. Exakte Zeiten sind derzeit nicht verfügbar.","statusline"));
   try{const p=activityPeriod(draft.start,draft.end);root.append(n("p",p.days+" Kalendertage · Zeitzone Europe/Vienna","statusline"))}catch{root.append(n("p","Ungültiger Zeitraum.","statusline"))}
+  renderPublication();
   collect("event");
   if(!started){
    root.append(n("h3","Zielvorlagen"),n("p","Wähle die Grind-Stufe und deine Ziele. Vorschläge passen sich dem Zeitraum an; eigene Werte bleiben erhalten, bis du eine Vorlage erneut anwendest. Die Spenden-Richtwerte orientieren sich an regelmäßig aktiven Spielern, nicht an inaktiven Accounts.","statusline"));
@@ -430,8 +430,8 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);const savebar=n("div","","grind-owner-save");savebar.append(saveBtn);root.append(savebar);activeStart=root.children.length;
   if(!current){navigation.lastElementChild.disabled=true;show(section==="players"?"event":section);return;}
   root.append(n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
-   n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Spenden starten bei null; nur eindeutig im Zeitraum belegte Zuwächse werden angerechnet. Frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord-Mitgliedschaft erst beim Gewinn prüfen; keine Abstimmung für neue Events.","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
+  const trackingInfo=n("details","","grind-owner-tracking-info");trackingInfo.append(n("summary","Wie werden Aktivitäten gewertet?"),n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Nur eindeutig im Zeitraum belegte Spenden werden angerechnet; frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord-Mitgliedschaft erst beim Gewinn prüfen; keine Abstimmung für neue Events.","statusline"));root.append(trackingInfo);
   if(Number.isSafeInteger(current.totalTickets))root.append(n("p",current.totalTickets+" bestätigte Lose"+(current.pendingBonus?" · "+current.pendingBonus+" Bonuswertungen noch offen":""),"statusline"));
   if(current.raidCoverage){
    const c=current.raidCoverage;
