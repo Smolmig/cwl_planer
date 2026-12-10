@@ -67,7 +67,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
   assert.equal(await page.locator(".team input[type=search]").inputValue(),"beta");
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
-  await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);
+  await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);assert.match(await page.locator(".rule-grid").innerText(),/Discord-Mitgliedschaft wird nur beim gezogenen Spieler geprüft/);
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
