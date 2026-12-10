@@ -1,0 +1,80 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="color-scheme" content="dark">
+<title>Goldpass Grind · Designvorschau</title>
+<style>
+:root{color-scheme:dark;--bg:#111319;--panel:#1a1d24;--line:#343842;--fg:#f4f3ef;--muted:#a9adb9;--gold:#e4bd70;--green:#99d9ad;font:16px/1.5 system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg)}main{max-width:1520px;margin:auto;padding:clamp(16px,3vw,40px)}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(28px,4vw,48px);letter-spacing:-.04em;line-height:1.12}h2{font-size:20px}h3{font-size:18px;overflow-wrap:anywhere}
+.eyebrow{font-size:12px;letter-spacing:.13em;text-transform:uppercase;color:var(--gold);font-weight:750}.muted{color:var(--muted);font-size:14px}
+.notice{border-bottom:1px solid var(--line);padding-bottom:12px;margin-bottom:24px;color:var(--muted);font-size:13px}
+.hero{display:flex;align-items:end;justify-content:space-between;gap:24px;flex-wrap:wrap;padding-bottom:24px;border-bottom:1px solid var(--line)}.hero .eyebrow{margin-bottom:6px}
+.stats{display:flex;gap:24px;flex-wrap:wrap}.stat strong{font-size:28px;display:block;line-height:1.2;font-variant-numeric:tabular-nums}
+section{margin-top:24px}.toolbar{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:12px 0}
+input,select,button{font:inherit;color:var(--fg);background:var(--panel);border:1px solid var(--line);border-radius:8px;min-height:44px;padding:8px 12px;max-width:100%}input{flex:1;min-width:0}button{cursor:pointer}button:focus-visible,input:focus-visible,select:focus-visible{outline:2px solid var(--gold);outline-offset:3px}
+.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:14px}
+.card{min-width:0;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:16px;display:flex;flex-direction:column;gap:12px}
+.card.selected{border-color:var(--gold)}.top,.goal-line{display:flex;align-items:baseline;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.status{color:var(--muted);font-size:13px}.qualified{color:var(--green)}.ticket{font-size:14px;font-weight:650;color:var(--gold);font-variant-numeric:tabular-nums}
+.goal-line{font-size:13px}.goal-line span:last-child{color:var(--muted);font-variant-numeric:tabular-nums}
+progress{display:block;width:100%;height:7px;appearance:none;border:0;border-radius:20px;overflow:hidden;background:var(--line);margin-top:5px}
+progress::-webkit-progress-bar{background:var(--line)}progress::-webkit-progress-value{background:var(--gold)}progress::-moz-progress-bar{background:var(--gold)}
+.unknown{height:7px;background:repeating-linear-gradient(135deg,var(--line),var(--line) 4px,transparent 4px,transparent 8px);border-radius:20px;margin-top:5px}
+.card button{margin-top:auto;align-self:start;font-size:13px}.winner{border-block:1px solid var(--line);padding:16px 0;margin-top:18px}.winner strong{color:var(--gold);font-size:22px}
+@media(max-width:600px){main{padding:16px}.hero{gap:16px}.stats{gap:20px}.card{padding:14px}.toolbar>*{width:100%;flex:auto}}
+</style>
+</head>
+<body><main>
+<p class="notice">Designvorschau · ausschließlich fiktive Beispieldaten · keine echte Verlosung</p>
+<header class="hero"><div><p class="eyebrow">Goldpass Grind</p><h1 id="title"></h1><p id="period" class="muted"></p></div><div class="stats" id="stats"></div></header>
+<div id="winner"></div>
+<section aria-labelledby="heading"><h2 id="heading">Dein Fortschritt</h2><p class="muted">Wähle deinen Spieler – die Auswahl bleibt auf diesem Gerät gespeichert.</p>
+<div class="toolbar"><input id="search" type="search" aria-label="Spieler suchen" placeholder="Spieler suchen"><select id="player" aria-label="Mein Spieler"><option value="">Meinen Spieler wählen</option></select></div>
+<p class="muted" id="count" aria-live="polite"></p><div id="cards" class="cards"></div>
+</section>
+</main>
+<script type="module">
+import {normalizePublicGrind,progressPresentation,readSelection,writeSelection,filterPlayers} from "./cwl-public-grind.mjs";
+const goals=[{metric:"donations",minimum:2000},{metric:"cwStars",minimum:18},{metric:"raidAttacks",minimum:12}];
+function example(id,name,values,status,tickets,met){
+ return {id,name,status,tickets,bonusPending:false,choices:{met,minimum:2,required:[]},progress:goals.map((g,i)=>({metric:g.metric,value:values[i],coverage:values[i]===null?"unknown":"lower_bound"}))};
+}
+const event=normalizePublicGrind({schema:1,id:"demo-grind-december",title:"Dezember-Challenge",start:"2026-12-11",end:"2026-12-24",phase:"running",goals,
+ players:[example("demo-player-a","Spieler Alpha",[2400,21,6],"qualified",4,2),example("demo-player-b","Spieler Bravo",[1300,12,null],"pending",0,0),example("demo-player-c","Spieler Charlie",[3800,24,12],"qualified",5,3),example("demo-player-d","Spieler Delta",[null,3,6],"pending",0,0)],
+ totalTickets:9,winner:null});
+const byId=id=>document.getElementById(id);
+const el=(tag,text,cls)=>{const n=document.createElement(tag);if(text!=null)n.textContent=text;if(cls)n.className=cls;return n};
+let storage=null;try{storage=localStorage}catch{}
+let selected=readSelection(event,storage);
+const date=d=>new Intl.DateTimeFormat("de-AT",{day:"numeric",month:"long",year:"numeric",timeZone:"UTC"}).format(new Date(d+"T00:00:00Z"));
+byId("title").textContent=event.title;byId("period").textContent=date(event.start)+" – "+date(event.end)+" · "+({scheduled:"Geplant",running:"Läuft",review:"Auswertung",drawn:"Ausgelost"})[event.phase];
+for(const [v,l] of [[event.players.length,"Spieler"],[event.players.filter(p=>p.status==="qualified").length,"Qualifiziert"],[event.totalTickets,"Bestätigte Lose"]]){
+ const item=el("div",null,"stat");item.append(el("strong",v),el("span",l,"muted"));byId("stats").append(item);
+}
+if(event.winner){const w=el("div",null,"winner");w.append(el("p","Offizieller Gewinner","eyebrow"),el("strong",event.winner.name));byId("winner").append(w)}
+for(const p of filterPlayers(event,"",null)){const o=el("option",p.name);o.value=p.id;byId("player").append(o)}
+byId("player").value=selected||"";
+function pick(id){selected=id||null;writeSelection(event,storage,selected);byId("player").value=selected||"";byId("search").value="";render()}
+function render(){
+ const list=filterPlayers(event,byId("search").value,selected),container=byId("cards");container.replaceChildren();byId("count").textContent=list.length+" von "+event.players.length+" Spielern";
+ for(const p of list){
+  const card=el("article",null,"card"+(p.id===selected?" selected":""));const top=el("div",null,"top");
+  const heading=el("div");heading.append(el("h3",p.name),el("p",({qualified:"Qualifiziert",pending:"Noch offen",notQualified:"Nicht qualifiziert"})[p.status],"status "+(p.status==="qualified"?"qualified":"")));
+  top.append(heading,el("span",p.tickets+" "+(p.tickets===1?"Los":"Lose"),"ticket"));card.append(top);
+  if(p.choices)card.append(el("p",p.choices.met+" / "+p.choices.minimum+" Wahlkategorien"+(p.choices.required.length?" · Pflicht: "+p.choices.required.join(", "):""),"muted"));
+  for(const g of p.progress){
+   const goal=el("div"),line=el("div",null,"goal-line"),pres=progressPresentation(g);
+   line.append(el("span",g.label),el("span",pres.text));goal.append(line);
+   if(pres.percent===null){goal.append(el("div",null,"unknown"))}else{const bar=el("progress");bar.max=100;bar.value=pres.percent;bar.setAttribute("aria-label",g.label+": "+pres.text);goal.append(bar)}card.append(goal);
+  }
+  if(p.bonusPending)card.append(el("p","Weitere Lose werden noch geprüft.","muted"));
+  const button=el("button",p.id===selected?"Mein Spieler":"Als meinen Spieler wählen");button.type="button";button.setAttribute("aria-pressed",String(p.id===selected));button.addEventListener("click",()=>pick(p.id));card.append(button);container.append(card);
+ }
+ if(!list.length)container.append(el("p","Keine passenden Spieler gefunden.","muted"));
+}
+byId("search").addEventListener("input",render);byId("player").addEventListener("change",e=>pick(e.target.value));render();
+</script></body></html>

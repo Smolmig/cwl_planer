@@ -1,0 +1,15 @@
+# Public Grind page (#351) — draft
+10.12.2026: responsive fixture-only preview `grind-preview.html`; no deployed campaign or official draw. The view model is a client-side validator, **not an authorization or sanitization boundary**. Do not fetch the owner RPC or send owner data to this client.
+
+## Public read contract (schema 1)
+- Owner explicitly publishes one campaign with a high-entropy revocable share token. Store only its digest server-side; scope every query to that campaign and its tenant. Separate public read-only endpoint, no owner credentials, no direct table grants. Default private; revoke must deny subsequent reads, no public cache or search indexing. Token is a share link, not authentication; anyone holding it can read the deliberately published fields.
+- Generate stable event-scoped opaque player IDs; no internal group/tenant IDs, player tags, raw evidence, Discord/vote flags, exclusion reasons, notes, account links, owner RPC witnesses or full snapshots. Names and public activity totals only. Document owner opt-in and visible fields before publication.
+- Resolve authorized campaign evidence through server-only read path; never impersonate owner via anon RPC, grant owner functions, or use browser-side filtering for privacy. Explicit SQL/edge projection allowlist and negative ACL tests. Use actual authoritative pool counts for each representative, no account sums; nonrepresentative qualified players may have zero individual pool tickets. No client recomputation of eligibility or official winner.
+- Numeric goals limited to released CW, donations, Raid. Unknown value null, lower bound marked; percentages only when fully evidenced. Choice counts/required categories are public rules; no personal manual flags. Additional general rules and performance bonus targets need a reviewed public contract before launch. The view prototype does not implement these yet.
+- Only a persisted official draw can populate the winner. After draw use frozen official evidence/pool and winner; never sample in public browser. Test draws and private snapshots never become public. No mutation through the share endpoint.
+- Browser saves only selected opaque player ID per event, with clearable selection, no login and no cookie required. No extra Clash API polling from the page; reuse existing collector evidence. Need explicit freshness timestamp, bounded refresh, loading/error/revoked states before real public release.
+
+## Remaining release gates
+1. Add server-side projection and owner publish/revoke lifecycle, test cross-tenant access, unknown/revoked tokens, no private fields, zero write rights, full draw replay, live/current vs frozen snapshots, backup/restore and token rotation.
+2. Connect real read endpoint only after tests; review design concepts separately. Mobile 320/390px and desktop/ultrawide; prove selection persistence and keyboard use. Verify actual progress against controlled test campaign before Friday 11.12. launch.
+3. No campaign or draw created, no production changes and no availability claims. Draft only; CI and manual visual checks pending.
