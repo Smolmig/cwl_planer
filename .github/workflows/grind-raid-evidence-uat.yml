@@ -9,6 +9,8 @@ on:
       - 'tests/sql/cwl-grind-raid-scope.sql'
       - 'supabase/experimental/grind-raid-campaign.sql'
       - 'supabase/experimental/grind-raid-goal-policy.sql'
+      - 'supabase/experimental/grind-raid-eventwide.sql'
+      - 'tests/sql/cwl-grind-raid-eventwide.sql'
       - 'tests/sql/cwl-grind-raid-goal-policy.sql'
       - 'tests/sql/cwl-grind-raid-campaign.sql'
       - 'tests/sql/cwl-grind-raid-readiness.sql'
@@ -122,6 +124,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-raid-goal-policy.sql -f tests/sql/cwl-grind-raid-goal-policy.sql
           # Old saved raid rules and their official receipts remain valid.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-raid-eventwide.sql -f tests/sql/cwl-grind-raid-eventwide.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
         run: |
           set -euo pipefail
