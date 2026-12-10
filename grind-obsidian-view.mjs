@@ -1,3 +1,4 @@
+import {renderDrawReveal} from './cwl-raffle-reveal.mjs?grind-public=1';
 import {eventIdFromHash,validatePublicSnapshot} from './grind-public-view.mjs';
 import {grindObsidianModel} from './grind-obsidian-model.mjs';
 import {icon,n,add,button,fmt,identity,overview,goalCard,member,createShell} from './grind-obsidian-components.mjs';
@@ -7,12 +8,17 @@ const sourceNames={donations:'Spenden',wars:'Clankriege',raid:'Raid',battle:'Ran
 export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
  let id=null,snapshot=null,model=null,chosen=null,active='overview',query='',filter=false,pending=false,failed=false,unavailable=false,generation=0,controller=null,timer=null,destroyed=false,dialogState=null;
  const routes=[['overview','Übersicht','overview'],['players','Spieler','users'],['event','Event','trophy']];
- const shell=createShell(root,{routes,onRoute:navigate}),{main,dialog,notice}=shell;
+ // Navigation origin is presentation only, never an authentication signal.
+ // Consume the URL marker so even a manually copied address remains public-only.
+ const openedFromPlanner=new URLSearchParams(win.location.search).get('from')==='planner';
+ const fromPlanner=openedFromPlanner||win.history?.state?.grindPlannerReturn===true;
+ if(openedFromPlanner){try{const clean=new URL(win.location.href);clean.searchParams.delete('from');win.history.replaceState({...win.history.state,grindPlannerReturn:true},'',clean.href)}catch{}}
+ const shell=createShell(root,{routes,onRoute:navigate,returnToPlanner:fromPlanner}),{main,dialog,notice}=shell;
  const storageKey=()=> 'cwl-grind-player:'+id;
  const readChoice=()=>{try{return win.localStorage.getItem(storageKey())}catch{return null}};
  function remember(ref){chosen=ref;try{if(ref)win.localStorage.setItem(storageKey(),ref);else win.localStorage.removeItem(storageKey())}catch{}}
- function closeDialog(){dialogState=null;if(dialog.open)dialog.close();else dialog.removeAttribute('open')}
- dialog.addEventListener('close',()=>{dialogState=null});
+ function closeDialog(){const wasReplay=dialogState?.kind==='replay';dialogState=null;if(dialog.open)dialog.close();else dialog.removeAttribute('open');if(wasReplay)dialog.replaceChildren()}
+ dialog.addEventListener('close',()=>{if(dialogState?.kind==='replay')dialog.replaceChildren();dialogState=null});
  function showDialog(label){dialog.setAttribute('aria-label',label);if(!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','')}}
  const closeButton=()=>button('Schließen',closeDialog,'quiet','close');
  function choose(p){remember(p.id);closeDialog();navigate('overview')}
@@ -23,7 +29,19 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
  function freshness(){dialogState={kind:'freshness'};const p=model?.players.find(p=>p.id===chosen);dialog.replaceChildren(add(n('div','','dialog-title'),n('h2','Datenaktualität'),closeButton()),n('p','Eventstand: '+date(model?.refreshedAt),'muted'),n('p','Ein aktueller Eventstand ist keine Garantie für vollständige Aktivitätsdaten. Clankriege und Raids werden erst nach Abschluss gewertet.','muted'));if(p)dialog.append(sources(p));dialog.append(button('Aktualisieren',()=>{closeDialog();refresh()},'primary','clock'));showDialog('Datenaktualität')}
  function heading(title,sub){const h=n('div','','intro'),left=n('div'),meta=add(n('div','','meta'),n('span',model.clanName||'GOLDPASS GRIND','eyebrow gold'),n('span','·'),n('span',model.startAt?date(model.startAt)+' – '+date(model.endAt)+' · Lokalzeit AT':day(model.start)+' – '+day(model.end)));left.append(meta,n('h1',title),n('p',sub,'muted'));h.append(left,button('Datenstand · '+date(model.refreshedAt),freshness,'quiet source-button','clock'));return h}
  function team(all=false){const section=n('section','','team'),title=n('div','','section-title'),head=add(n('div'),n('h2',all?'Alle Spieler':'Clan-Fortschritt'),n('small',model.participantCount+' Teilnehmer · '+model.qualifiedCount+' qualifiziert · '+model.totalTickets+' Lose'));const search=n('input');search.type='search';search.placeholder='Spieler suchen';search.setAttribute('aria-label','Spieler suchen');search.value=query;const f=button('Qualifizierte',()=>{filter=!filter;f.setAttribute('aria-pressed',String(filter));fill()},'quiet');f.setAttribute('aria-pressed',String(filter));const toolbar=add(n('div','','toolbar'),add(n('label','','search'),icon('search'),search),f);title.append(head,toolbar);const grid=n('div','','team-grid'+(all?' all-grid':''));function fill(){grid.replaceChildren();const rows=model.players.filter(p=>(!filter||p.qualified)&&p.name.toLocaleLowerCase('de-AT').includes(query.toLocaleLowerCase('de-AT')));for(const p of rows)grid.append(member(p,inspect));if(!rows.length)grid.append(n('p','Keine Spieler gefunden.','empty'))}search.oninput=()=>{query=search.value;fill()};fill();section.append(title,grid);return section}
- function official(){if(!model.official)return null;const p=model.players.find(x=>x.id===model.official.winnerId);return add(n('section','','surface official-result'),n('span','OFFIZIELLES ERGEBNIS','eyebrow gold'),n('h2',p?.name||'Gewinner'),n('p','Gewinnlos '+(model.official.ticket+1)+' von '+model.totalTickets),n('small','Gespeichert am '+date(model.official.drawnAt)))}
+ function replay(){
+  const o=model?.official;if(!o)return;
+  const winner=model.players.find(p=>p.id===o.winnerId);if(!winner)return;
+  const names=new Map(model.players.map(p=>[p.id,p.name]));
+  const rows=o.pool.map(p=>({tag:p.id,name:names.get(p.id),tickets:p.tickets}));
+  if(rows.some(p=>!p.name))return;
+  dialogState={kind:'replay'};
+  dialog.replaceChildren(add(n('div','','dialog-title'),n('h2','Offizielle Ziehung · Wiedergabe'),closeButton()),
+   n('p','Die Ziehung ist bereits abgeschlossen. Die Animation zeigt nur das gespeicherte Ergebnis.','muted'),
+   renderDrawReveal({winnerName:winner.name,winnerTag:winner.id,rows,ticket:o.ticket,animate:true,weighted:rows.some(p=>p.tickets!==1),publicReplay:true,subtitle:'Gespeichert am '+date(o.drawnAt)}));
+  showDialog('Offizielle Ziehung · Wiedergabe');
+ }
+ function official(){if(!model.official)return null;const p=model.players.find(x=>x.id===model.official.winnerId);return add(n('section','','surface official-result'),n('span','OFFIZIELLES ERGEBNIS','eyebrow gold'),n('h2',p?.name||'Gewinner'),n('p','Gewinnlos '+(model.official.ticket+1)+' von '+model.totalTickets),n('small','Gespeichert am '+date(model.official.drawnAt)),button('Ziehung ansehen',replay,'primary','trophy'))}
  function overviewPage(page){page.append(heading(model.title,model.ruleSummary+' · bis zu '+model.maximumTickets+' Lose pro Spieler'));const result=official();if(result)page.append(result);const layout=n('div','','main-layout'),left=n('div','','left'),p=model.players.find(p=>p.id===chosen);if(p){const g=n('div','','goals');for(const x of p.goals)g.append(goalCard(x));left.append(overview(p,model,{pick,event:()=>navigate('event')}),add(n('div','','section-title'),add(n('div'),n('h2','Aktivitätsziele'),n('small',p.met+' von '+p.categoryCount+' Kategorien erfüllt · '+p.statusText))),g)}else left.append(add(n('section','','surface empty-personal'),n('h2','Mein Fortschritt'),n('p','Wähle deinen Spieler aus. Die Auswahl bleibt auf diesem Gerät gespeichert.','muted'),button('Spieler auswählen',pick,'primary','users')));layout.append(left,team());page.append(layout)}
  function playersPage(page){page.append(heading('Teilnehmer','Fortschritt und Losstand aller Spieler'),team(true))}
  function eventPage(page){page.append(heading('Event & Regeln','Teilnahmebedingungen und offizielle Verlosung'),add(n('div','','surface event-prize'),n('span','GEWINN','eyebrow gold'),n('h2','Goldpass'),n('p','Eine offizielle Ziehung · jedes gültige Los hat dieselbe Chance.','muted')));const result=official();if(result)page.append(result);const rules=n('div','','rule-grid'),pairs=[['Qualifikation',model.ruleSummary+'. Alle Ziele innerhalb einer Kategorie müssen erfüllt sein.'],['Grundlose',(model.bonus?.baseTickets??1)+' Los(e) nach bestätigter Qualifikation.'],['Bonuslose',model.bonus?'Bis zu '+model.bonus.cap+' zusätzliche Lose nach den festgelegten Eventregeln.':'Keine Bonuslose vorgesehen.'],['Offizielle Ziehung',model.official?'Der gespeicherte Gewinner bleibt unverändert.':'Das Ergebnis erscheint nach der offiziellen Ziehung.']];if(model.manual.length)pairs.push(['Zusätzliche Pflichtbedingungen',model.manual.map(r=>r.label).join(' · ')]);if(model.onePerPerson)pairs.push(['Mehrere Accounts','Je zugeordneter Person zählt ein qualifizierter Account. Leistungen werden nicht zusammengezählt.']);if(model.bonus?.extraCategories)pairs.push(['Zusätzliche Kategorien','Weitere Wahlkategorien können Bonuslose bringen.']);if(model.bonus?.performance?.length)pairs.push(['Leistungsbonus',model.bonus.performance.map(r=>(model.players[0]?.goals.find(g=>g.metric===r.metric)?.label||r.metric)+': '+fmt(r.minimum)).join(' · ')]);for(const [a,b] of pairs)rules.append(add(n('section','','surface rule'),n('h3',a),n('p',b,'muted')));page.append(rules)}

@@ -1,7 +1,7 @@
-import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.55.1";
-import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.55.1";
-import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.55.1";
-import {grindMetricCategory,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.55.1";
+import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.56.0";
+import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.56.0";
+import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.56.0";
+import {grindMetricCategory,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.56.0";
 const metrics=[
  ["donations","Spenden",3500],["cwStars","Normale CW-Sterne",28],["cwAttacks","Normale CW-Angriffe",12],
  ["cwTriples","Normale CW-Dreier",8],["cwlStars","CWL-Sterne",15],["cwlAttacks","CWL-Angriffe",5],
@@ -143,7 +143,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   else {
    const url=new URL("./grind.html",publicBase());url.hash="event="+publication.publicId;
    const link=url.href,readOnly=input("text",link);readOnly.readOnly=true;
-   const open=n("a","Eventseite öffnen","btn");open.href=link;open.target="_blank";open.rel="noopener noreferrer";
+   const open=n("a","Eventseite öffnen","btn");const ownerUrl=new URL(link);ownerUrl.searchParams.set("from","planner");open.href=ownerUrl.href;open.target="_blank";open.rel="noopener noreferrer";
    const copy=button("Link kopieren",async()=>{try{await copyPublicLink(link);if(readOnly.isConnected)copy.textContent="Kopiert"}catch{readOnly.select();copy.textContent="Link manuell kopieren"}},disabled);
    const actions=n("div","","actions grind-owner-link-actions");actions.append(copy,open,button("Fortschritt aktualisieren",()=>publicationAction("refresh"),disabled),button("Link deaktivieren",()=>publicationAction("withdraw"),disabled));
    panel.append(field("Teilbarer Link",readOnly),actions,n("p","Stand: "+(publication.refreshedAt?new Date(publication.refreshedAt).toLocaleString("de-AT",{timeZone:"Europe/Vienna"}):"unbekannt"),"statusline"));
@@ -273,9 +273,9 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(dirty){for(const b of toolbar.children)b.hidden=true;toolbar.append(button(testMode?"Test beenden":"Entwurf verwerfen",()=>{testMode=false;dirty=false;draft=null;current=null;publication=null;message="";listLoad()},busy))}
   root.append(toolbar);
   if(testMode)root.append(n("h3","Testmodus · nur Beispieldaten"),n("p","Zeitraum und Ziele ausprobieren. Keine Kampagne, kein Tracking und kein offizieller Gewinner werden gespeichert.","statusline"));
-  if(list.length&&!testMode){
+  if(list.length&&!testMode&&!dirty){
   const picker=select([["","Gespeicherte Verlosung wählen"],...list.map(x=>[x.id,x.title+" · "+x.start+" – "+x.end])],current?.id||"");
-  picker.disabled=busy||dirty;picker.onchange=()=>{if(picker.value)read(picker.value)};root.append(field("Verlosung",picker));}
+  picker.classList.add("grind-saved-picker");picker.disabled=busy;picker.onchange=()=>{if(picker.value)read(picker.value)};root.append(field("Verlosung",picker));}
   if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),timed=Object.hasOwn(draft,'startTime'),started=!!current&&(current.startAt?current.started===true||clock().getTime()>=Date.parse(current.startAt):date>=draft.start),ended=!!current&&(current.endAt?current.ended===true||clock().getTime()>=Date.parse(current.endAt):date>draft.end),locked=!!current?.official;
@@ -492,7 +492,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    voted.disabled=busy;voted.onchange=()=>decision(p.tag,{voted:voted.value===""?undefined:voted.value==="yes"});
    const excluded=input("checkbox",d.excluded===true),organizer=input("checkbox",d.organizer===true);
    excluded.disabled=organizer.disabled=busy;excluded.onchange=()=>decision(p.tag,{excluded:excluded.checked});organizer.onchange=()=>decision(p.tag,{organizer:organizer.checked});
-   const opts=n("div","","goldpass-options");if(draft.rules.some(r=>r.metric==="discord"))opts.append(field("Discord (dauerhaft)",discord));if(draft.rules.some(r=>r.metric==="voted"))opts.append(field("Abgestimmt (diese Verlosung)",voted));opts.append(field("Ausschließen",excluded),field("Veranstalter",organizer));const edit=n("details");edit.append(n("summary","Teilnahme bearbeiten"),opts);card.append(edit);
+   const opts=n("div","","goldpass-options");if(draft.rules.some(r=>r.metric==="discord"))opts.append(field("Discord (dauerhaft)",discord));if(draft.rules.some(r=>r.metric==="voted"))opts.append(field("Abgestimmt (diese Verlosung)",voted));opts.append(field("Ausschließen",excluded),field("Veranstalter",organizer));opts.classList.add("grind-participation-actions");opts.setAttribute("role","group");opts.setAttribute("aria-label","Teilnahme bearbeiten");card.append(opts);
    if(ended&&(p.status==="unknown"||d.resolution)){
     const resolution=select([["","Noch offen"],["qualify","Nach Prüfung zulassen"],["exclude","Nach Prüfung ausschließen"]],d.resolution||"");
     const note=input("text",d.note||"");note.maxLength=240;resolution.disabled=note.disabled=busy;

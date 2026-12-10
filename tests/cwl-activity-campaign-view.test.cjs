@@ -44,6 +44,9 @@ test("Grind UI creates a dated campaign, updates member marks, confirms one serv
   assert.equal(calls.length,beforeTest);assert.equal(saved.revision,1);
   assert.equal(control("Discord (dauerhaft)"),undefined);assert.equal(control("Abgestimmt (diese Verlosung)"),undefined);
   button("Teilnehmer & Ziehung").click();assert.equal(root.querySelector("[data-grind-panel=players]").hidden,false);assert.equal(root.querySelector("[data-grind-panel=goals]").hidden,true);
+  const actions=root.querySelector("[data-grind-panel=players] .grind-participation-actions");
+  assert.ok(actions);assert.equal(actions.closest("details"),null);assert.equal(actions.querySelectorAll("input[type=checkbox]").length,2);
+  assert.equal(control("Ausschließen").closest(".grind-participation-actions"),actions);
   control("Veranstalter").click();button("Änderungen speichern").click();await tick();
   assert.equal(saved.decisions[tag].organizer,true);
   now="2027-01-01";button("Fortschritt neu laden").click();await tick();
@@ -301,9 +304,10 @@ test("Owner publication controls confirm sharing, keep stable link and clear it 
   assert.deepEqual(calls,["status"]);btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status"]);
   confirmed=true;btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status","publish"]);
   const link="https://example.invalid/cwl_planer/grind.html#event="+publicId;
-  assert.equal(root.querySelector("a[target='_blank']").href,link);
+  const ownerLink=link.replace("#event=","?from=planner#event=");
+  assert.equal(root.querySelector("a[target='_blank']").href,ownerLink);
   btn("Link kopieren").click();await tick();assert.equal(copied,link);
-  btn("Fortschritt aktualisieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']").href,link);
+  btn("Fortschritt aktualisieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']").href,ownerLink);
   btn("Link deaktivieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']"),null);
   assert.deepEqual(calls,["status","publish","refresh","withdraw"]);
   assert.equal(view.accessChanged({...ctx,session:2}),false);assert.equal(root.textContent,"");
@@ -330,5 +334,22 @@ test("Timed owner UI sends explicit local minutes, never manual Discord or vote 
  set("Start","2026-12-11");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:00");
  assert.equal(control("Discord vertreten"),undefined);assert.equal(control("Abgestimmt / reagiert"),undefined);
  b("Verlosung anlegen").click();await tick();const req=calls.find(r=>r.action==="create");assert.equal(req.startLocal,"2026-12-11T08:00");assert.equal(req.endLocal,"2026-12-24T20:00");assert.equal(control("Startzeit").value,"08:00");assert.equal(control("Endzeit").value,"20:00");assert.equal(control("Startzeit").disabled,false);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+
+test("Saved campaign picker disappears while editing and returns after discard without switching or writing",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  const saved={id:"saved",title:"Existing",start:"2026-12-11",end:"2026-12-24",rules:[{metric:"donations",minimum:100}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",api:async req=>{calls.push(req.action);return req.action==="list"?[saved]:saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),picker=()=>root.querySelector(".grind-saved-picker");
+  v.open();await tick();assert.ok(picker());btn("Neue Verlosung").click();assert.equal(picker(),null);
+  btn("Entwurf verwerfen").click();await tick();assert.ok(picker());assert.deepEqual(calls,["list","list"]);
+  picker().value=saved.id;picker().dispatchEvent(new dom.window.Event("change"));await tick();assert.equal(picker().value,saved.id);
+  const title=root.querySelector(".grind-period-name input");title.value="Changed";title.dispatchEvent(new dom.window.Event("change"));assert.equal(picker(),null);
+  btn("Entwurf verwerfen").click();await tick();assert.ok(picker());assert.deepEqual(calls,["list","list","read","list"]);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });

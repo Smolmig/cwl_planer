@@ -1,5 +1,5 @@
 {
-  "version": "v1.55.1",
+  "version": "v1.56.0",
   "released": "2026-12-10",
-  "summary": "Grind: korrigierte Smartphone-Verwaltung mit sauber gruppierten Datums- und Uhrzeitfeldern sowie unabhängigen Freigaben für Multiplayer, Ranked und Legende."
+  "summary": "Grind: öffentliche Wiederholung der offiziellen Ziehung, Rückweg zum Planer nur beim Verwaltungsaufruf und übersichtlichere Entwurfsbearbeitung."
 }

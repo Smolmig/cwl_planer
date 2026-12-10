@@ -23,4 +23,5 @@ test("Public official result validates winning index; no random winner and malfo
  assert.equal(eventIdFromHash("#event="+id),id);assert.equal(eventIdFromHash("#event=invalid"),null);
  const x=fixture();x.official={winnerId:a,ticket:3,pool:[{id:a,name:"Alpha",tickets:4}]};assert.equal(validatePublicSnapshot(x),x);
  assert.throws(()=>validatePublicSnapshot({...x,official:{...x.official,winnerId:b}}));assert.throws(()=>validatePublicSnapshot({...x,totalTickets:5}));
+ assert.throws(()=>validatePublicSnapshot({...x,official:{...x.official,pool:[{id:a,tickets:2},{id:a,tickets:2}]}}),/invalid_official_pool/);
 });

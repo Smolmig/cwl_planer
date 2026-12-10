@@ -9,7 +9,7 @@ self.addEventListener("fetch",e=>{
   // the offline planner's cache: old code broke Safari member synchronization.
   const cloudModule=/\/(?:cloud-app\.html|cloud-sync\.mjs|cloud-member-rule-[a-z-]+\.mjs|cwl-notification-[a-z-]+\.mjs|cloud-backups\.mjs|cloud-portable-backup-(?:core|ui|release-gate)\.mjs|cloud-version\.json|cloud-release-history\.mjs|clan-management-missed-core\.js|clan-management-cw-core\.js|clan-management-cw-view\.js|cwl-live(?:-core)?\.mjs|cwl-current-war\.mjs|cwl-goldpass-(?:core|view)\.mjs|cwl-raffle-reveal\.mjs|cwl-activity-(?:raffle-core|campaign|campaign-view|member-view)\.mjs|cwl-grind-qualification\.mjs|cwl-stats(?:-core)?\.mjs|cwl-member-form-history\.mjs|cwl-planning-core\.js|cwl-strategic-[a-z-]+\.mjs)$/.test(url.pathname);
   const grindPublic=/\/(?:grind\.html|grind-public\.css|grind-public-(?:app|view)\.mjs|grind-obsidian(?:-[a-z-]+)?\.(?:mjs|css))$/.test(url.pathname);
-  if(url.origin===self.location.origin && grindPublic){
+  if(url.origin===self.location.origin && (grindPublic||(/\/cwl-raffle-reveal\.mjs$/.test(url.pathname)&&url.searchParams.get('grind-public')==='1'))){
     e.respondWith(fetch(e.request,{cache:"no-store"}));return;
   }
   if(url.origin===self.location.origin && cloudModule){
