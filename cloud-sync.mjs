@@ -912,6 +912,12 @@ const cloud={
   const expected=clanId,epoch=accountEpoch,actor=user?.id,tag=this.getActiveClanTag();
   const valid=()=>this.active&&role==="owner"&&!!actor&&!!expected&&clanId===expected&&accountEpoch===epoch&&user?.id===actor&&this.getActiveClanTag()===tag&&request?.context?.clanId===expected&&request?.context?.clanTag===tag&&request?.context?.session===epoch;
   if(!valid()||!navigator.onLine)throw Error("activity_context_unavailable");
+  if(request.action==="coverage_review"){
+   const {data,error:err}=await sb.rpc("cwl_grind_coverage_review",{p_clan:expected,p_id:request.id,p_witness:request.witness});
+   if(!valid())throw Error("activity_context_changed");
+   if(err)throw Error(err.message||"activity_unavailable");
+   return data;
+  }
   if(!["list","read","create","save","discord","draw","capabilities","delete","review_winner","replace_winner","close_unawarded","close_empty"].includes(request.action))throw Error("invalid_activity_action");
   const args={p_clan:expected,p_action:request.action};
   for(const [key,name] of Object.entries({id:"p_id",revision:"p_revision",title:"p_title",start:"p_start",end:"p_end",rules:"p_rules",decisions:"p_decisions",witness:"p_witness",player:"p_player",discord:"p_discord"})){
