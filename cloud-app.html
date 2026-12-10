@@ -2790,6 +2790,11 @@ html[data-theme="arena"] #view-activity-goldpass .grind-owner-save .primary{back
 #view-activity-goldpass .grind-owner-toolbar{margin:0 0 10px;align-items:stretch}
 #view-activity-goldpass .grind-owner-toolbar button[hidden]{display:none!important}
 #view-activity-goldpass .grind-owner-panel .statusline{margin:2px 0;line-height:1.5;overflow-wrap:anywhere}
+#view-activity-goldpass .grind-draw-status{display:grid;gap:8px;padding:14px;border:1px solid var(--primary);border-radius:12px;min-width:0}
+#view-activity-goldpass .grind-draw-status h3{margin:0}
+#view-activity-goldpass .grind-draw-status .primary{min-height:44px;width:100%;margin-top:4px}
+#view-activity-goldpass .grind-draw-status[data-draw-state=ready]{border-color:#39ab83}
+
 #view-activity-goldpass .grind-owner-publication{padding:10px 0 0;margin-top:8px;display:grid;gap:8px}
 #view-activity-goldpass .grind-owner-publication .goldpass-field{max-width:none}
 #view-activity-goldpass .grind-owner-link-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin:0}
@@ -8468,6 +8473,7 @@ async function openActivityGoldpass(){
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
+     autoRefresh:true,isActive:()=>document.getElementById("view-activity-goldpass").classList.contains("active"),
     loadCapabilities:context=>window.CWLCloud.activityCampaignRequest({action:"capabilities",context}),
     publicationApi:request=>window.CWLCloud.activityPublicationRequest(request),
     confirmPublication:(action,campaign)=>confirmInline(action==="publish"?"Alle Personen mit dem Link können den Fortschritt sämtlicher Teilnehmer und das spätere Ergebnis sehen.": "Der aktuelle Link wird ungültig. Eine erneute Freigabe erzeugt einen neuen Link.",{title:action==="publish"?campaign.title+" veröffentlichen?":"Eventlink deaktivieren?",confirmText:action==="publish"?"Veröffentlichen":"Deaktivieren",danger:action==="withdraw"}),
