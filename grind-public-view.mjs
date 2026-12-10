@@ -21,13 +21,14 @@ export function validatePublicSnapshot(x){
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
  const doc=root.ownerDocument,n=(tag,text="",cls="")=>{const el=doc.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el};
  const button=(label,fn)=>{const b=n("button",label);b.type="button";b.onclick=fn;return b};
- let id=null,snapshot=null,chosen=null,query="",pending=false,failed=false,unavailable=false,generation=0,controller=null,timer=null,destroyed=false;
+ let id=null,snapshot=null,chosen=null,query="",pending=false,failed=false,unavailable=false,generation=0,controller=null,timer=null,destroyed=false,sourceOpen=false;
  const storageKey=()=> "cwl-grind-player:"+id;
  const loadChoice=()=>{try{return win.localStorage.getItem(storageKey())}catch{return null}};
  const remember=ref=>{chosen=ref;try{if(ref)win.localStorage.setItem(storageKey(),ref);else win.localStorage.removeItem(storageKey())}catch{}};
  const schedule=()=>{win.clearTimeout(timer);if(!destroyed&&id&&!doc.hidden&&!unavailable)timer=win.setTimeout(refresh,refreshMs)};
  function render(){
   const focused=doc.activeElement?.id==="grind-search";
+  const detail=root.querySelector(".mine details");if(detail)sourceOpen=detail.open;
   root.replaceChildren();root.setAttribute("aria-busy",String(pending));
   const mast=n("header","","mast");mast.append(n("span","GOLDPASS / GRIND","brand"),n("h1",snapshot?.title||"Dein Grind. Deine Chance."));
   if(snapshot)mast.append(n("p",snapshot.start+" – "+snapshot.end+" · Eventstand "+timestamp(snapshot.refreshedAt),"muted"));
@@ -60,21 +61,24 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
    if(typeof c.minimum==="number"){const track=n("div","","track"),fill=n("span");fill.style.width=(c.minimum===0?c.status==="met"?100:0:Math.min(100,(typeof c.value==="number"?c.value:0)/c.minimum*100))+"%";track.setAttribute("aria-hidden","true");track.append(fill);goal.append(track)}
    if(full&&c.status==="unknown")goal.append(n("small",c.value===null?"Noch keine belegten Daten":"Ziel noch nicht belegt"));card.append(goal);
   }
-  if(full){const detail=n("details"),list=n("div","","source-list");detail.append(n("summary","Datenaktualität"));for(const [k,label] of Object.entries(sources)){const s=p.sources?.[k],line=n("div");line.append(n("span",label),n("span",timestamp(s?.lastObservedAt)+(s?.quality==="partial"?" · teilweise":s?.kind==="ended_raid_evidence"&&s.lastObservedAt?" · Endstand":"")));list.append(line)}detail.append(list);card.append(detail)}
+  if(full){const detail=n("details"),list=n("div","","source-list");detail.open=sourceOpen;detail.append(n("summary","Datenaktualität"));for(const [k,label] of Object.entries(sources)){const s=p.sources?.[k],line=n("div");line.append(n("span",label),n("span",timestamp(s?.lastObservedAt)+(s?.quality==="partial"?" · teilweise":s?.kind==="ended_raid_evidence"&&s.lastObservedAt?" · Endstand":"")));list.append(line)}detail.append(list);card.append(detail)}
   else {const b=button(p.id===chosen?"Meine Auswahl":"Als meinen Spieler wählen",()=>{remember(p.id);render();if(win.innerWidth<950)root.querySelector(".mine")?.scrollIntoView?.({block:"start",behavior:"auto"})});b.className="pick";b.setAttribute("aria-pressed",String(p.id===chosen));card.append(b)}
   return card;
  }
  async function refresh(){
   if(!id||pending||destroyed)return;
-  const current=generation;pending=true;failed=false;controller=new AbortController();render();
+  const current=generation;pending=true;const wasFailed=failed;failed=false;controller=new AbortController();
+  // Keep the existing DOM during background fetches; avoid focus/scroll jumps.
+  if(!snapshot)render();else root.setAttribute("aria-busy","true");
+  let changed=false;
   try{const x=await read(id,controller.signal);if(current!==generation||destroyed)return;
-   if(x===null){snapshot=null;unavailable=true;return}
-   snapshot=validatePublicSnapshot(x);unavailable=false;
+   if(x===null){snapshot=null;unavailable=true;changed=true;return}
+   const next=validatePublicSnapshot(x);changed=!snapshot||JSON.stringify(next)!==JSON.stringify(snapshot);snapshot=next;unavailable=false;
    if(chosen&&!snapshot.participants.some(p=>p.id===chosen))remember(null);
   }catch{if(current===generation&&!destroyed)failed=true}
-  finally{if(current===generation&&!destroyed){pending=false;render();schedule()}}
+  finally{if(current===generation&&!destroyed){pending=false;if(changed||failed||wasFailed||!snapshot)render();else root.setAttribute("aria-busy","false");schedule()}}
  }
- function route(){generation++;controller?.abort();win.clearTimeout(timer);id=eventIdFromHash(win.location.hash);snapshot=null;pending=false;failed=false;unavailable=false;query="";chosen=id?loadChoice():null;render();if(id)refresh()}
+ function route(){generation++;controller?.abort();win.clearTimeout(timer);id=eventIdFromHash(win.location.hash);snapshot=null;pending=false;failed=false;unavailable=false;query="";chosen=id?loadChoice():null;sourceOpen=false;root.replaceChildren();render();if(id)refresh()}
  function visibility(){if(doc.hidden)win.clearTimeout(timer);else if(id&&!unavailable)refresh()}
  win.addEventListener("hashchange",route);doc.addEventListener("visibilitychange",visibility);route();
  return {refresh,destroy(){destroyed=true;generation++;controller?.abort();win.clearTimeout(timer);win.removeEventListener("hashchange",route);doc.removeEventListener("visibilitychange",visibility)}};

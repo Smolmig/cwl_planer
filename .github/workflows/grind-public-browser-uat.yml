@@ -1,0 +1,36 @@
+name: Public Grind responsive browser UAT
+on:
+  pull_request:
+    paths:
+      - 'grind.html'
+      - 'grind-public*'
+      - 'tests/grind-public*.test.cjs'
+      - '.github/workflows/grind-public-browser-uat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      matrix:
+        browser: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --no-package-lock jsdom@27 playwright@1.56.1
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - run: node --test tests/grind-public-view.test.cjs tests/grind-public-browser.test.cjs
+        env:
+          CWL_TEST_BROWSER: ${{ matrix.browser }}
+          CWL_UX_SCREENSHOTS: ux-screenshots
+      - uses: actions/upload-artifact@v4
+        if: failure() || github.event_name == 'workflow_dispatch'
+        with:
+          name: grind-public-${{ matrix.browser }}
+          path: ux-screenshots/*.png
+          retention-days: 7
+          if-no-files-found: ignore
