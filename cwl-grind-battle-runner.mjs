@@ -1,0 +1,86 @@
+// Isolated bounded Battlelog runner. No live collector or database calls.
+// Scope, cursor and callbacks are server-owned, never from browser input.
+import {battleObservationBatch} from "./cwl-grind-battle-evidence.mjs";
+const tag=x=>typeof x==="string"&&/^#[0289PYLQGRJCUV]{3,15}$/.test(x);
+const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+const iso=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(x)&&Number.isFinite(Date.parse(x))&&new Date(Date.parse(x)).toISOString()===x;
+const modes=new Set(["RANKED","HOME_VILLAGE","LEGEND"]);
+const bounded=(x,limit)=>Number.isInteger(x)&&x>=0&&x<=limit;
+const key=(a,b)=>a+"|"+b;
+function validScope(s){
+ return uuid(s?.clan_id)&&tag(s.source_clash_tag)&&tag(s.player_tag)&&iso(s.start)&&iso(s.end)&&s.start<s.end&&
+ Array.isArray(s.modes)&&s.modes.length>=1&&s.modes.length<=3&&new Set(s.modes).size===s.modes.length&&s.modes.every(m=>modes.has(m));
+}
+function rotated(keys,cursor){
+ if(!cursor)return keys;
+ const pos=keys.findIndex(x=>x>cursor);
+ return pos<0?keys:keys.slice(pos).concat(keys.slice(0,pos));
+}
+// One verified profile and one battlelog GET per player. Multiple authorized
+// tenant scopes can reuse those reads but never each other's observations.
+// Cursor advances on an attempted player, including a failed fetch. Persist
+// cursor atomically at the caller before using it in a later scheduled run.
+export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=null,read,record,deadline,now=Date.now,maxRequests=12,maxWrites=12}){
+ if(enabled!=="true")return {enabled:false};
+ if(!Array.isArray(linkedGroups)||linkedGroups.length>5000||!Array.isArray(scopes)||scopes.length>10000||
+  scopes.some(s=>!validScope(s))||(cursor!==null&&!tag(cursor))||typeof read!=="function"||typeof record!=="function"||
+  !Number.isFinite(deadline)||typeof now!=="function"||!bounded(maxRequests,12)||!bounded(maxWrites,12))
+  throw Error("invalid_battle_capture_context");
+ const linked=new Map();
+ for(const group of linkedGroups){
+  if(!Array.isArray(group)||group.length!==2||!tag(group[0])||!Array.isArray(group[1])||group[1].length>5000||group[1].some(x=>!uuid(x)))throw Error("invalid_battle_linkage");
+  for(const id of group[1]){
+   if(linked.has(id)&&linked.get(id)!==group[0])throw Error("ambiguous_battle_linkage");
+   linked.set(id,group[0]);
+  }
+ }
+ const players=new Map();
+ for(const s of scopes){
+  if(linked.get(s.clan_id)!==s.source_clash_tag)continue;
+  if(!players.has(s.player_tag))players.set(s.player_tag,new Map());
+  const byClan=players.get(s.player_tag),k=key(s.clan_id,s.source_clash_tag);
+  if(!byClan.has(k))byClan.set(k,[]);
+  byClan.get(k).push(s);
+ }
+ const ordered=rotated([...players.keys()].sort(),cursor);
+ const report={enabled:true,requests:0,writes:0,attemptedPlayers:0,successfulScopes:0,readFailures:0,writeFailures:0,
+  identityMismatches:0,emptyScopes:0,skippedScopes:0,rateLimited:false,nextCursor:cursor};
+ for(const player of ordered){
+  if(report.requests+2>maxRequests||report.writes>=maxWrites||deadline-now()<30000)break;
+  const byClan=players.get(player);
+  // Never start a profile read unless both GETs fit the request ceiling.
+  report.attemptedPlayers++;report.nextCursor=player;
+  const path="/players/"+encodeURIComponent(player);
+  let profile;report.requests++;
+  try{profile=await read(path)}catch{report.readFailures++;continue}
+  if(profile?.status===429){report.rateLimited=true;break}
+  if(profile?.status!==200){report.readFailures++;continue}
+  if(profile.body?.tag!==player||!tag(profile.body?.clan?.tag)){report.identityMismatches++;continue}
+  const currentTag=profile.body.clan.tag;
+  const matching=[...byClan.values()].filter(list=>list[0].source_clash_tag===currentTag);
+  if(!matching.length){report.identityMismatches++;continue}
+  if(deadline-now()<18000)break;
+  let battles;report.requests++;
+  try{battles=await read(path+"/battlelog")}catch{report.readFailures++;continue}
+  if(battles?.status===429){report.rateLimited=true;break}
+  if(battles?.status!==200){report.readFailures++;continue}
+  const batch=battleObservationBatch(player,profile.body.tag,battles.body,new Date(now()).toISOString());
+  for(const list of matching){
+   if(report.writes>=maxWrites||deadline-now()<10000){report.skippedScopes++;continue}
+   // Keep all same-instant variants in a matching window if at least one mode
+   // is enabled. Otherwise a conflicting cross-mode variant could disappear.
+   const relevantTimes=new Set(batch.observations.filter(r=>list.some(s=>r.timestamp>=s.start&&r.timestamp<s.end&&s.modes.includes(r.mode))).map(r=>r.timestamp));
+   const rows=batch.observations.filter(r=>relevantTimes.has(r.timestamp));
+   if(!rows.length){report.emptyScopes++;continue}
+   report.writes++;
+   try{
+    const result=await record({p_clan:list[0].clan_id,p_tag:currentTag,p_player:player,p_rows:rows});
+    if(result?.skipped){report.skippedScopes++;continue}
+    if(!Number.isSafeInteger(result?.inserted)||!Number.isSafeInteger(result?.duplicates)||result.inserted<0||result.duplicates<0||
+       result.inserted+result.duplicates>rows.length){report.writeFailures++;continue}
+    report.successfulScopes++;
+   }catch{report.writeFailures++}
+  }
+ }
+ return report;
+}

@@ -3,6 +3,8 @@ on:
   pull_request:
     paths:
       - 'cwl-grind-battle-evidence.mjs'
+      - 'cwl-grind-battle-runner.mjs'
+      - 'tests/cwl-grind-battle-runner.test.cjs'
       - 'cwl-activity-raffle-core.mjs'
       - 'tests/cwl-grind-battle-evidence.test.cjs'
       - 'supabase/experimental/grind-battle-evidence.sql'
@@ -50,4 +52,4 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: node --test tests/cwl-grind-battle-evidence.test.cjs
+      - run: node --test tests/cwl-grind-battle-evidence.test.cjs tests/cwl-grind-battle-runner.test.cjs
