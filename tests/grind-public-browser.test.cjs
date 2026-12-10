@@ -92,6 +92,18 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
+  // Membership is presentation-only; the qualified former member keeps all five tickets.
+  data.participants=data.participants.map((p,i)=>({...p,currentMember:i===1?false:i===49?null:true}));
+  await page.setViewportSize({width:390,height:844});await page.reload();await page.locator(".team-membership").waitFor();
+  assert.equal(await visibleCards.count(),49);assert.match(await page.locator(".team-membership").innerText(),/48 aktuelle.*1 ohne Mitgliedsstatus.*1 ehemalige/);
+  assert.match(await page.locator(".team .section-title").innerText(),/50 Teilnehmer.*100 Lose/);
+  await page.getByRole("button",{name:"Ehemalige anzeigen",exact:true}).click();assert.equal(await visibleCards.count(),50);
+  assert.match(await visibleCards.filter({hasText:"Beta <script>"}).innerText(),/5 Lose|5\s*Lose/);
+  await page.getByRole("button",{name:"Ehemalige ausblenden",exact:true}).click();assert.equal(await visibleCards.count(),49);
+  await page.locator(".team input[type=search]").fill("Beta");assert.equal(await visibleCards.count(),1);assert.match(await visibleCards.first().innerText(),/Ehemalig/);
+  await page.locator(".team input[type=search]").fill("");assert.equal(await visibleCards.count(),49);
+  await page.locator(".mobile-nav").getByRole("button",{name:"Spieler",exact:true}).click();assert.equal(await visibleCards.count(),50);
+  await page.locator(".mobile-nav").getByRole("button",{name:"Übersicht",exact:true}).click();assert.equal(await visibleCards.count(),49);
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
