@@ -64,7 +64,7 @@ function draftTiming(d){
 }
 const localLabel=x=>{const p=viennaParts(x);return p.date.split("-").reverse().join(".")+" · "+p.time+" Uhr"};
 
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let publication=null,section="event",selectedPlayer=null,playerQuery="";
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -89,7 +89,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -108,7 +108,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
     try{const state=await publicationApi({action:"status",id:current.id,context:c});if(token===serial&&key(context())===scope)publication=validPublication(state)}catch{}
    }
   }
-  catch(e){if(token===serial&&key(context())===scope)message=/ambiguous_activity_time/.test(String(e?.message))?"Die Uhrzeit ist wegen der Zeitumstellung nicht eindeutig. Bitte eine andere Uhrzeit wählen.":/invalid_activity_time/.test(String(e?.message))?"Bitte einen gültigen Beginn in der Zukunft und ein späteres Ende wählen.":/activity_started_rules_locked/.test(String(e?.message))?"Das Event hat bereits begonnen. Zeitraum und Ziele sind fixiert. Bitte neu laden.":/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/activity_already_drawn/.test(String(e?.message))?"Offiziell gezogene Verlosungen bleiben erhalten.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
+  catch(e){if(token===serial&&key(context())===scope)message=/ambiguous_activity_time/.test(String(e?.message))?"Die Uhrzeit ist wegen der Zeitumstellung nicht eindeutig. Bitte eine andere Uhrzeit wählen.":/invalid_activity_time/.test(String(e?.message))?"Bitte einen gültigen Beginn in der Zukunft und ein späteres Ende wählen.":/activity_started_rules_locked/.test(String(e?.message))?"Das Event hat bereits begonnen. Zeitraum und Ziele sind fixiert. Bitte neu laden.":/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/winner_replacement_pool_empty/.test(String(e?.message))?"Keine weiteren gültigen Lose vorhanden.":/activity_already_drawn/.test(String(e?.message))?"Offiziell gezogene Verlosungen bleiben erhalten.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
   finally{if(token===serial&&key(context())===scope){busy=false;render()}}
  }
  function validPublication(state){
@@ -173,6 +173,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   try{confirmed=await confirmWinnerReview(old,confirmedDiscord)}catch{return}
   if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
   return request({action:"review_winner",id:old.id,revision:old.revision,discord:confirmedDiscord},adopt);
+ }
+ async function replaceWinner(reason){
+  if(!current?.official||!Array.isArray(current.replacementDraws)||current.winnerReview?.status!=="not_confirmed"||dirty||busy||testMode||!["unclaimed","declined","ineligible"].includes(reason))return;
+  const before=serial,old=current,c=context(),receipt=old.replacementDraws.at(-1)||old.official;let confirmed=false;
+  try{confirmed=await confirmReplacement(old,receipt,reason)}catch{return}
+  if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
+  return request({action:"replace_winner",id:old.id,revision:old.revision,title:reason},result=>{adopt(result);animateNextDraw=true});
  }
  async function draw(){
   if(testMode||!current?.ready||dirty||busy||current.official)return;
@@ -302,25 +309,33 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const date=current?.today||today(),timed=Object.hasOwn(draft,'startTime'),started=!!current&&(current.startAt?current.started===true||clock().getTime()>=Date.parse(current.startAt):date>=draft.start),ended=!!current&&(current.endAt?current.ended===true||clock().getTime()>=Date.parse(current.endAt):date>draft.end),locked=!!current?.official;
   if(locked)renderPublication();
   if(locked){
-   const o=current.official;
+   const initial=current.official,history=Array.isArray(current.replacementDraws)?current.replacementDraws:[],o=history.at(-1)||initial;
    const animate=animateNextDraw;animateNextDraw=false;
    const drawRows=wheelRows(o.pool),drawTotal=ticketTotal(drawRows),weighted=weightedPool(drawRows);
    const audit=n("details"),review=n("section","","goldpass-player grind-winner-review"),reviewState=current.winnerReview?.status;
    root.append(renderDrawReveal({winnerName:o.winner.name,winnerTag:o.winner.tag,animate,weighted,pendingReview:reviewState==="pending"||reviewState==="not_confirmed",
-    rows:drawRows,ticket:o.ticket,subtitle:drawTotal+" gültige Lose · einmalige Ziehung",onReveal:()=>{audit.hidden=false;review.hidden=false}}));
+    rows:drawRows,ticket:o.ticket,subtitle:drawTotal+" gültige Lose · "+(history.length?"Nachziehung "+history.length:"Erste Ziehung"),onReveal:()=>{audit.hidden=false;review.hidden=false}}));
    audit.hidden=animate&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
    review.hidden=audit.hidden;
    if(["pending","confirmed","not_confirmed"].includes(reviewState)){
     review.append(n("h3","Gewinnübergabe"),n("p",o.winner.name+" · "+(reviewState==="confirmed"?"Discord bestätigt":reviewState==="not_confirmed"?"Discord noch nicht bestätigt · Übergabe offen":"Discord-Mitgliedschaft prüfen"),"statusline"));
-    if(reviewState!=="confirmed"){const actions=n("div","","actions grind-winner-review-actions");actions.append(button("Discord bestätigen",()=>reviewWinner(true),busy));if(reviewState==="pending")actions.append(button("Noch nicht bestätigt",()=>reviewWinner(false),busy));review.append(actions,n("small","Nur den gezogenen Spieler prüfen. Keine automatische Ersatzziehung.","statusline"))}
+    if(reviewState!=="confirmed"){const actions=n("div","","actions grind-winner-review-actions");actions.append(button("Discord bestätigen",()=>reviewWinner(true),busy));if(reviewState==="pending")actions.append(button("Noch nicht bestätigt",()=>reviewWinner(false),busy));review.append(actions,n("small",Array.isArray(current.replacementDraws)?"Die Gewinnübergabe bleibt offen, bis du den Spieler bestätigt hast oder bewusst einen Ersatz ziehst.":"Nur den gezogenen Spieler prüfen. Keine automatische Ersatzziehung.","statusline"))}
+    if(reviewState==="not_confirmed"&&Array.isArray(current.replacementDraws)){
+     const remaining=o.pool.filter(p=>p.tag!==o.winner.tag&&!(o.winner.groupKey&&p.groupKey===o.winner.groupKey));
+     if(remaining.length){
+      const reason=n("select");reason.setAttribute("aria-label","Grund für Nachziehung");
+      for(const [value,label] of [["unclaimed","Gewinn nicht eingefordert"],["declined","Spieler verzichtet"],["ineligible","Teilnahmebedingung nicht erfüllt"]]){const opt=n("option",label);opt.value=value;reason.append(opt)}
+      review.append(n("p","Falls die Gewinnübergabe nicht zustande kommt, kannst du aus "+ticketTotal(wheelRows(remaining))+" verbleibenden Losen einen Ersatz ziehen."),reason,button("Ersatz ziehen",()=>replaceWinner(reason.value),busy));
+     }else review.append(n("p","Keine weiteren gültigen Lose vorhanden. Eine Nachziehung ist nicht möglich.","statusline"));
+    }
     root.append(review);
    }
    audit.append(n("summary","Gespeicherter Teilnehmer- und Zielstand"),
     n("p",(Number.isInteger(o.ticket)?"Losindex "+(o.ticket+1)+" von "+drawTotal+" · ":"")+"Prüfsumme: "+o.witness,"statusline"));
-   if(o.rules?.some(r=>r.metric==="onePerPerson"))audit.append(n("p",(weighted?"Lose ausschließlich vom ausgewählten qualifizierten Account. ":"Ein Los je zugeordneter Person. ")+"Gewinn-Account: qualifizierter Hauptaccount, sonst erster qualifizierter Spielertag. Keine Zusammenrechnung von Leistungen.","statusline"));
-   for(const p of o.rows)audit.append(n("p",p.name+" · "+p.status+" · "+p.checks.map(x=>names[x.metric]+": "+(x.value??x.status)).join(" / "),"statusline"));
+   if(initial.rules?.some(r=>r.metric==="onePerPerson"))audit.append(n("p",(weighted?"Lose ausschließlich vom ausgewählten qualifizierten Account. ":"Ein Los je zugeordneter Person. ")+"Gewinn-Account: qualifizierter Hauptaccount, sonst erster qualifizierter Spielertag. Keine Zusammenrechnung von Leistungen.","statusline"));
+   for(const p of initial.rows)audit.append(n("p",p.name+" · "+p.status+" · "+p.checks.map(x=>names[x.metric]+": "+(x.value??x.status)).join(" / "),"statusline"));
    if(weighted)audit.append(n("p",drawRows.map(p=>p.name+": "+p.tickets+" Lose").join(" · "),"statusline"));
-   root.append(button("Ziehung erneut ansehen",()=>{animateNextDraw=true;render()}),audit);return;
+   root.append(button("Ziehung erneut ansehen",()=>{animateNextDraw=true;render()}),audit);if(history.length){const h=n("details");h.append(n("summary","Bisherige Ziehungen"));for(const [i,d] of [initial,...history].entries())h.append(n("p",(i?"Nachziehung "+i:"Erste Ziehung")+" · "+d.winner.name+" · "+(i<history.length?"Gewinn verfallen":"Aktuelle Ziehung"),"statusline"));root.append(h)}return;
   }
   // Keep the existing validated controls and callbacks, but render them in independent panels.
   const navigation=n("nav","","grind-owner-nav"),sections=[["event","Event"],["goals","Ziele"],["qualification","Qualifikation"],["players","Teilnehmer & Ziehung"]];
