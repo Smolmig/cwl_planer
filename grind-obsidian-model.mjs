@@ -44,7 +44,7 @@ export function grindObsidianModel(snapshot){
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
-  return {id:p.id,name:p.name,goals,groups,manual,met,categoryCount:categories.length,threshold,
+  return {id:p.id,name:p.name,currentMember:p.currentMember??null,goals,groups,manual,met,categoryCount:categories.length,threshold,
    qualified,status:p.status,statusText:statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
@@ -54,6 +54,6 @@ export function grindObsidianModel(snapshot){
  return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,startAt:snapshot.startAt??null,endAt:snapshot.endAt??null,refreshedAt:snapshot.refreshedAt,
   players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
-  participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
+  participantCount:players.length,currentMemberCount:players.filter(p=>p.currentMember===true).length,formerMemberCount:players.filter(p=>p.currentMember===false).length,unknownMemberCount:players.filter(p=>p.currentMember===null).length,qualifiedCount:players.filter(p=>p.qualified).length,
   totalTickets:snapshot.totalTickets,official:snapshot.official??null};
 }

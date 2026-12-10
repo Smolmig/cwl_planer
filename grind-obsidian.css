@@ -60,3 +60,8 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
  .main-layout .goals{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(min-width:1650px){.main-layout{grid-template-columns:minmax(480px,.85fr) minmax(0,1.6fr)}}
+
+/* Event participant totals stay independent of the current member filter. */
+.team-membership{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;color:var(--muted);font-size:12px}
+.team-membership[hidden]{display:none}
+.team-membership .quiet{font-size:12px;min-height:34px}
