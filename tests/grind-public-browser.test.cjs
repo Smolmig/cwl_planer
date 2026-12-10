@@ -4,13 +4,13 @@ const {chromium,webkit}=require("playwright"),engine=process.env.CWL_TEST_BROWSE
 const root=path.resolve(__dirname,".."),id="f4260000-0000-4000-8000-000000000007";
 const metrics=[["donations",3600],["cwAttacks",8],["raidCompletedWeekends",3],["rankedAttacks",60],["homeAttacks",100],["clanGamesPoints",4000]];
 const ref=i=>(i+1).toString(16).padStart(24,"0");
-const fixture=()=>({schemaVersion:1,title:"United Fighters · Grind Test",start:"2026-12-10",end:"2027-01-06",refreshedAt:new Date().toISOString(),rules:metrics.map(([metric,minimum])=>({metric,minimum})),totalTickets:100,participants:Array.from({length:50},(_,i)=>({id:ref(i),name:i===0?"Alpha mit einem sehr langen Spielernamen":i===1?"Beta <script>":"Spieler "+i,status:i<20?"qualified":"unknown",tickets:i<20?5:0,checks:metrics.map(([metric,minimum],j)=>({metric,minimum,value:i===49?null:i<20&&j<5?minimum:Math.floor(minimum/2),status:i<20&&j<5?"met":"unknown",coverage:"lower_bound"})),qualification:{optionalMet:i<20?5:0,minimumOptionalCategories:4,baseTickets:i<20?4:0,bonusTickets:i<20?1:0,bonusPending:false},sources:{battle:{lastObservedAt:"2026-12-10T12:00:00Z",quality:"partial"},games:{lastObservedAt:null}}}))});
-test("Standalone Grind browser: 50 players, responsive layout, remembered choice, anonymous RPC and revocation",{timeout:90000},async()=>{
+const fixture=()=>({schemaVersion:1,title:"United Fighters · Grind Test",start:"2026-12-10",end:"2027-01-06",refreshedAt:new Date().toISOString(),rules:metrics.map(([metric,minimum])=>({metric,minimum})),qualificationPolicy:{requiredCategories:[],minimumOptionalCategories:4,bonus:{baseTickets:4,cap:2,extraCategories:true,performance:[]}},totalTickets:100,participants:Array.from({length:50},(_,i)=>({id:ref(i),name:i===0?"Alpha mit einem sehr langen Spielernamen":i===1?"Beta <script>":"Spieler "+i,status:i<20?"qualified":"unknown",tickets:i<20?5:0,checks:metrics.map(([metric,minimum],j)=>({metric,minimum,value:i===49?null:i<20&&j<5?minimum:Math.floor(minimum/2),status:i<20&&j<5?"met":"unknown",coverage:"lower_bound"})),qualification:{optionalMet:i<20?5:0,minimumOptionalCategories:4,baseTickets:i<20?4:0,bonusTickets:i<20?1:0,bonusPending:false},sources:{battle:{lastObservedAt:"2026-12-10T12:00:00Z",quality:"partial"},games:{lastObservedAt:null}}}))});
+test("Obsidian public browser: anonymous data, complete goal cards, fixed navigation, ring clearance and revocation",{timeout:90000},async()=>{
  const b=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
  try{
   const page=await b.newPage({viewport:{width:390,height:844},serviceWorkers:"block"}),errors=[],requests=[];let data=fixture(),networkError=false;
   page.on("pageerror",e=>errors.push(e.message));
-  const assets={"grind.html":"text/html","grind-public.css":"text/css","grind-public-app.mjs":"text/javascript","grind-public-view.mjs":"text/javascript"};
+  const assets={"grind.html":"text/html","grind-obsidian.css":"text/css","grind-public-app.mjs":"text/javascript","grind-public-view.mjs":"text/javascript","grind-obsidian-model.mjs":"text/javascript","grind-obsidian-view.mjs":"text/javascript","grind-obsidian-components.mjs":"text/javascript"};
   await page.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.hostname==="grind.test"){
@@ -25,26 +25,53 @@ test("Standalone Grind browser: 50 players, responsive layout, remembered choice
    return route.abort();
   });
   const url="https://grind.test/grind.html#event="+id;
-  await page.goto(url);await page.locator(".people .card").first().waitFor();
-  assert.equal(await page.locator(".people .card").count(),50);
-  await page.locator(".people button").first().click();await page.locator(".mine .card").waitFor();
-  assert.match(await page.locator(".mine").innerText(),/Alpha/);
+  await page.goto(url);await page.locator(".team-grid .member").first().waitFor();
+  assert.equal(await page.locator(".team-grid .member").count(),50);
+  await page.getByRole("button",{name:"Spieler auswählen",exact:true}).click();
+  await page.locator("dialog[open]").waitFor();
+  await page.locator(".dialog-list button").first().click();await page.locator(".hero").waitFor();
+  assert.match(await page.locator(".hero").innerText(),/Alpha/);
+  assert.equal(await page.locator(".left .goals .goal").count(),6);
+  assert.equal(await page.locator(".team-grid .member .mini").count(),300);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
-  for(const [width,height] of [[320,700],[390,844],[430,932],[1366,768],[1920,1080],[3440,1440]]){
+  for(const [width,height] of [[320,700],[360,800],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[3440,1440]]){
    await page.setViewportSize({width,height});
-   const geo=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth>innerWidth+2,cols:getComputedStyle(document.querySelector(".people")).gridTemplateColumns.split(" ").length}));
-   assert.equal(geo.overflow,false,JSON.stringify({width,geo}));assert.ok(width<=430?geo.cols===1:geo.cols>=2,JSON.stringify({width,geo}));
-   if(dir)await page.screenshot({path:path.join(dir,"grind-public-"+width+".png")});
+   await page.waitForFunction(w=>innerWidth===w&&matchMedia("(max-width:680px)").matches===(w<=680),width);
+   const geo=await page.evaluate(()=>{
+    const r=document.querySelector(".ring").getBoundingClientRect(),cx=r.x+r.width/2,cy=r.y+r.height/2;
+    const far=Math.max(...Array.from(document.querySelectorAll(".ring-center strong,.ring-center small")).flatMap(el=>{const b=el.getBoundingClientRect();return [[b.left,b.top],[b.right,b.top],[b.left,b.bottom],[b.right,b.bottom]].map(([x,y])=>Math.hypot(x-cx,y-cy))}));
+    const nav=document.querySelector(".mobile-nav"),navRect=nav.getBoundingClientRect();
+    return {overflow:document.documentElement.scrollWidth>innerWidth+2,cols:getComputedStyle(document.querySelector(".team-grid")).gridTemplateColumns.split(" ").length,far,inner:r.width*.40,nav:getComputedStyle(nav).display,position:getComputedStyle(nav).position,bottom:navRect.bottom};
+   });
+   assert.equal(geo.overflow,false,JSON.stringify({width,geo}));assert.ok(geo.far<geo.inner+1,JSON.stringify({width,geo}));
+   if(width<=680){assert.equal(geo.position,"fixed");assert.ok(Math.abs(geo.bottom-height)<3);assert.equal(geo.cols,1)}else assert.equal(geo.nav,"none");
+   if(width>=1366)assert.ok(geo.cols>=2,JSON.stringify({width,geo}));
+   if(dir)await page.screenshot({path:path.join(dir,"grind-obsidian-"+width+".png")});
   }
-  await page.locator(".mine details summary").click();
-  await page.locator("#grind-search").fill("beta");assert.equal(await page.locator(".people .card").count(),1);
-  await page.getByRole("button",{name:"Aktualisieren",exact:true}).click();
-  await page.waitForFunction(()=>document.querySelector("main").getAttribute("aria-busy")==="false");
-  assert.equal(await page.locator(".mine details").getAttribute("open"),"");
-  assert.equal(await page.locator("#grind-search").inputValue(),"beta");
-  await page.reload();await page.locator(".mine .card").waitFor();assert.match(await page.locator(".mine").innerText(),/Alpha/);
-  networkError=true;await page.getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".mine").innerText(),/Alpha/);
-  networkError=false;data=null;await page.getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.").waitFor();assert.equal(await page.locator(".card").count(),0);
+  await page.setViewportSize({width:1366,height:768});
+  await page.locator(".team-grid .member").nth(1).hover();
+  assert.ok(await page.locator(".team-grid .member").nth(1).evaluate(e=>e.style.getPropertyValue("--mx")!==""));
+  await page.locator(".team-grid .member").nth(1).click();await page.locator("dialog[open]").waitFor();
+  assert.match(await page.locator("dialog").innerText(),/Beta <script>/);assert.equal(await page.locator("dialog script").count(),0);
+  assert.equal(await page.locator("dialog .inspect-goals .goal").count(),6);
+  await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
+  assert.match(await page.locator(".hero").innerText(),/Alpha/);
+  await page.locator(".team input[type=search]").fill("beta");assert.equal(await page.locator(".team-grid .member").count(),1);
+  await page.locator(".source-button").click();await page.locator("dialog[open]").waitFor();
+  assert.match(await page.locator("dialog").innerText(),/teilweise/);
+  await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
+  assert.equal(await page.locator(".team input[type=search]").inputValue(),"beta");
+  await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
+  await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);
+  await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
+  networkError=true;await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
+  networkError=false;data=null;await page.locator(".live-alert").getByRole("button",{name:"Erneut versuchen"}).click();await page.getByText("Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.").waitFor();assert.equal(await page.locator(".member").count(),0);assert.equal(await page.locator("dialog[open]").count(),0);
   assert.ok(requests.length>=4);assert.deepEqual(errors,[]);
  }finally{await b.close()}
+});
+test("Approved V4.1 stylesheet is used verbatim before documented live extensions",()=>{
+ const reference=fs.readFileSync(path.join(root,"docs/design/grind-obsidian-v4.1-reference.html"),"utf8");
+ const css=reference.match(/<style>([\s\S]*?)<\/style>/)[1];
+ assert.equal(css.length,24057);
+ assert.ok(fs.readFileSync(path.join(root,"grind-obsidian.css"),"utf8").startsWith(css));
 });
