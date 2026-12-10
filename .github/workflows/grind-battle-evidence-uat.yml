@@ -19,6 +19,8 @@ on:
       - 'supabase/experimental/grind-battle-roster-compaction.sql'
       - 'tests/sql/cwl-grind-battle-roster-compaction.sql'
       - 'supabase/experimental/grind-battle-progress.sql'
+      - 'supabase/experimental/grind-games-counter.sql'
+      - 'tests/sql/cwl-grind-games-counter.sql'
       - 'tests/sql/cwl-grind-battle-progress.sql'
       - 'tests/sql/cwl-grind-battle-membership.sql'
       - 'tests/sql/cwl-grind-battle-control.sql'
@@ -87,6 +89,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-progress.sql -f tests/sql/cwl-grind-battle-progress.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-bridge.sql -f tests/sql/cwl-grind-battle-bridge.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-roster-compaction.sql -f tests/sql/cwl-grind-battle-roster-compaction.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-games-counter.sql -f tests/sql/cwl-grind-games-counter.sql
       - name: Encrypted private-schema recovery for battle variants, rotation cursor and membership points
         run: |
           set -euo pipefail
