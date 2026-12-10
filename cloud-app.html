@@ -2819,6 +2819,11 @@ html[data-theme="arena"] #view-activity-goldpass .grind-owner-save .primary{back
 #view-activity-goldpass .grind-delete-campaign{justify-self:end;margin-top:12px;border-color:#c45c5c;color:#d36b6b;background:transparent;white-space:normal;max-width:100%}
 #view-activity-goldpass .grind-delete-campaign:hover:not(:disabled){background:#b3484814}
 @media(max-width:540px){#view-activity-goldpass .grind-delete-campaign{justify-self:stretch}}
+#view-activity-goldpass .grind-winner-review{margin:12px 0;padding:12px;display:grid;gap:8px}
+#view-activity-goldpass .grind-winner-review[hidden]{display:none}
+#view-activity-goldpass .grind-winner-review-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:0}
+#view-activity-goldpass .grind-winner-review-actions .btn{min-width:0;white-space:normal;min-height:44px}
+@media(max-width:360px){#view-activity-goldpass .grind-winner-review-actions{grid-template-columns:minmax(0,1fr)}}
 /* Optional install guidance inside More, never a recurring overlay. */
 .install-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .install-suggestion[hidden]{display:none!important}
@@ -8466,6 +8471,7 @@ async function openActivityGoldpass(){
     loadCapabilities:context=>window.CWLCloud.activityCampaignRequest({action:"capabilities",context}),
     publicationApi:request=>window.CWLCloud.activityPublicationRequest(request),
     confirmPublication:(action,campaign)=>confirmInline(action==="publish"?"Alle Personen mit dem Link können den Fortschritt sämtlicher Teilnehmer und das spätere Ergebnis sehen.": "Der aktuelle Link wird ungültig. Eine erneute Freigabe erzeugt einen neuen Link.",{title:action==="publish"?campaign.title+" veröffentlichen?":"Eventlink deaktivieren?",confirmText:action==="publish"?"Veröffentlichen":"Deaktivieren",danger:action==="withdraw"}),
+    confirmWinnerReview:(campaign,confirmed)=>confirmInline(confirmed?"Du bestätigst die Discord-Mitgliedschaft des gezogenen Spielers.":"Die Gewinnübergabe bleibt offen. Du kannst die Mitgliedschaft später bestätigen. Es wird kein neuer Gewinner gezogen.",{title:campaign.official.winner.name+" · "+(confirmed?"Discord bestätigen?":"Noch nicht bestätigt?"),confirmText:confirmed?"Bestätigen":"Noch nicht bestätigt",danger:!confirmed}),
     confirmDelete:campaign=>confirmInline("Der öffentliche Eventlink wird ungültig. Die Verlosung und ihre Einstellungen werden dauerhaft entfernt. Allgemeine Aktivitätsdaten bleiben erhalten.",{title:campaign.title+" löschen?",confirmText:"Verlosung löschen",danger:true}),
     confirmDraw:campaign=>confirmInline(campaign.title+" · "+campaign.qualified+" qualifizierte Teilnehmer. Der Gewinner wird einmalig und dauerhaft gespeichert.",{title:"Grind-Verlosung abschließen?",confirmText:"Gewinner ziehen",danger:true})});
   }

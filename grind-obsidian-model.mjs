@@ -55,5 +55,5 @@ export function grindObsidianModel(snapshot){
   players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
   participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
-  totalTickets:snapshot.totalTickets,official:snapshot.official??null};
+  totalTickets:snapshot.totalTickets,official:snapshot.official??null,prizeStatus:snapshot.prizeStatus??null};
 }
