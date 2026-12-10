@@ -182,6 +182,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
     },
     activityCampaignRequest:async q=>{
      window.__goldCalls.push("grind:"+q.action);
+     if(q.action==="capabilities")return {timedAvailable:window.__timedGrind===true};
      if(q.action==="list")return [grind];
      if(q.action==="draw"){if(q.witness!==grind.witness)throw Error("witness");grind={...grind,revision:2,official:{winner:pool[0],pool,ticket:0,rows:grind.rows,witness:grind.witness,rules:grind.rules}}}
      return grind;
@@ -257,7 +258,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await grind.locator('select').waitFor();
   // Timed form geometry in the actual Cloud shell, including WebKit native controls.
   // Inject timed capability only for this draft. No server writes.
-  await page.evaluate(()=>{window.CWLCloud.activityCampaignCapabilities=async()=>({timedAvailable:true})});
+  await page.evaluate(()=>{window.__timedGrind=true});
   await grindBtn("Kampagnen aktualisieren").click();
   await grindBtn("Neue Verlosung").click();
   const timedForm=grind.locator(".grind-owner-period");
@@ -277,8 +278,9 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
    for(let i=0;i<geometry.items.length;i++)for(let j=i+1;j<geometry.items.length;j++){const a=geometry.items[i],b=geometry.items[j];assert.ok(Math.min(a.right,b.right)-Math.max(a.left,b.left)<=1||Math.min(a.bottom,b.bottom)-Math.max(a.top,b.top)<=1,"overlap "+width+" "+i+" "+j)}
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+3),"timed form overflow "+width);
   }
+  await page.setViewportSize({width:390,height:844});
+  await page.evaluate(()=>{window.__timedGrind=false});
   await grindBtn("Entwurf verwerfen").click();
-  await page.evaluate(()=>{delete window.CWLCloud.activityCampaignCapabilities});
   await grindBtn("Kampagnen aktualisieren").click();
   await grindBtn("Testen").click();await grind.getByText("Testmodus · nur Beispieldaten",{exact:true}).waitFor();
   await grind.getByLabel("Start",{exact:true}).evaluate(e=>{e.value="2026-12-01";e.dispatchEvent(new Event("change"))});
