@@ -252,3 +252,30 @@ test("All-category mode can enable performance bonuses; flexible mode shows simp
   set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren").checked,true);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("New sources require server capabilities outside sandbox; manual goals survive preset changes",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],ctx={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  let caps={raidAvailable:false,battleAvailable:false,gamesAvailable:false};
+  const v=createActivityCampaignView({root,getContext:()=>ctx,api:async req=>{calls.push(req);return []},loadCapabilities:async()=>caps,today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();btn("Neue Verlosung").click();
+  assert.equal(control("Ranked-Angriffe"),undefined);assert.equal(control("Multiplayer-Siege"),undefined);assert.equal(control("Clanspiele-Punkte"),undefined);
+  btn("Entwurf verwerfen").click();await tick();btn("Testen").click();
+  for(const name of ["Ranked-Angriffe","Multiplayer-Siege","Clanspiele-Punkte"])control(name).click();
+  const goal=t=>root.querySelector('[aria-label="Mindestziel '+t+'"]');
+  goal("Ranked-Angriffe").value="42";goal("Ranked-Angriffe").dispatchEvent(new dom.window.Event("change"));
+  btn("Grind-Challenge").click();
+  assert.equal(goal("Ranked-Angriffe").value,"42");assert.equal(goal("Multiplayer-Siege").value,"100");assert.equal(goal("Clanspiele-Punkte").value,"4000");
+  assert.match(root.textContent,/frei editierbare Startwerte/);assert.match(root.textContent,/Beispiel-Fortschritt/);
+  assert.equal(btn("Verlosung anlegen"),undefined);
+  caps={raidAvailable:false,battleAvailable:true,gamesAvailable:false};
+  btn("Test beenden").click();await tick();btn("Neue Verlosung").click();
+  assert.ok(control("Ranked-Angriffe"));assert.ok(control("Multiplayer-Siege"));assert.equal(control("Clanspiele-Punkte"),undefined);
+  assert.ok(calls.every(c=>c.action==="list"));
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
