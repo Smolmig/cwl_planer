@@ -77,15 +77,15 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
 }
 export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
- let publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
+ let coverageReview=null,publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
  const battleReady=k=>k.startsWith('home')?homeAvailable:k.startsWith('legend')?legendAvailable:rankedAvailable;
  const stopFinalization=()=>{if(finalizationTimer!==null){root.ownerDocument.defaultView?.clearTimeout(finalizationTimer);finalizationTimer=null}};
- const reset=()=>{stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
- function adopt(result){if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;lastReadAt=clock().getTime();draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
- function fresh(sandbox=false){section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const next=timedAvailable?viennaParts(new Date(Math.ceil((clock().getTime()+5*60000)/1800000)*1800000)):null,start=next?.date??today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{},...(next?{startTime:next.time,endTime:"20:00"}:{})};dirty=true;wars="";applyPreset("active");draft.rules.push({metric:"qualificationPolicy",minimum:{unit:"goal",requiredCategories:[],minimumOptionalCategories:1}});reconcilePolicy();render()}
+ const reset=()=>{coverageReview=null;stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ function adopt(result){coverageReview=null;if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;lastReadAt=clock().getTime();draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
+ function fresh(sandbox=false){coverageReview=null;section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const next=timedAvailable?viennaParts(new Date(Math.ceil((clock().getTime()+5*60000)/1800000)*1800000)):null,start=next?.date??today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{},...(next?{startTime:next.time,endTime:"20:00"}:{})};dirty=true;wars="";applyPreset("active");draft.rules.push({metric:"qualificationPolicy",minimum:{unit:"goal",requiredCategories:[],minimumOptionalCategories:1}});reconcilePolicy();render()}
  function applyPreset(id){
   try{
    const opts={...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:includeRaid&&(raidAvailable||testMode)};
@@ -101,7 +101,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -533,6 +533,34 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(drawStatus.kind==="empty"&&current.rows?.length&&current.witness)drawPanel.append(button("Ohne Gewinner abschließen",closeEmpty,busy||dirty));
   root.append(drawPanel,n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
    button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
+  if(ended&&current.startAt&&current.witness&&(current.unknown>0||current.pendingBonus>0)){
+   const diag=n("section","","grind-draw-status");
+   diag.append(n("h3","Offene Nachweise"),n("p","Prüft die vorhandenen Beobachtungen. Keine automatische Änderung der Qualifikation.","statusline"));
+   diag.append(button(coverageReview?"Nachweise erneut prüfen":"Offene Nachweise prüfen",()=>{
+    if(!current||dirty||busy)return;
+    const id=current.id,witness=current.witness,revision=current.revision;
+    request({action:"coverage_review",id,witness},r=>{
+     if(r?.id!==id||r?.witness!==witness||r?.revision!==revision||r?.diagnosticOnly!==true||!Array.isArray(r.rows))throw Error("activity_evidence_changed");
+     coverageReview=r;
+    });
+   },busy||dirty));
+   if(coverageReview?.id===current.id&&coverageReview.witness===current.witness&&coverageReview.revision===current.revision&&!dirty){
+    const labels={invalid_or_unfinished:"Zeitraum nicht auswertbar",missing_baseline:"Anfangsnachweis fehlt",missing_closing_sample:"Abschlussstand fehlt",missing_counter:"Spendenwert fehlt",membership_change:"Clanwechsel oder Austritt",counter_reset:"Zähler-Reset",observation_gap:"Abfragelücke",possible_season_boundary:"Möglicher Saison-Reset",inconsistent_lower_bound:"Widersprüchliche Spendenwerte",bounded_observations:"Spendenbereich ermittelt (vorläufig)",no_polls:"Keine Kampflog-Abfragen",no_usable_polls:"Keine verwertbaren Kampflog-Abfragen",missing_closing_poll:"Abschlussabfrage fehlt",log_window_gap:"Kampflog-Zeitlücke",battle_conflict:"Widersprüchliche Angriffe",membership_unresolved:"Clan-Zugehörigkeit ungeklärt",observed_log_chain:"Kampflog-Kette ohne erkennbare Lücke (vorläufig)"};
+    const counts=new Map();
+    for(const p of coverageReview.rows){for(const [source,d] of [["Spenden",p.donations],["Kampflog",p.battle]])if(d){const label=source+": "+(labels[d.reason]||"Nachweis ungeklärt");counts.set(label,(counts.get(label)||0)+1)}if(!p.donations&&!p.battle)counts.set("Andere Ziele / Bonuswertung",(counts.get("Andere Ziele / Bonuswertung")||0)+1)}
+    diag.append(n("p",coverageReview.rows.length+" Accounts geprüft · keine Teilnahmeentscheidung geändert","statusline"));
+    for(const [label,count] of [...counts].sort((a,b)=>b[1]-a[1]||a[0].localeCompare(b[0],"de-AT")))diag.append(n("p",count+" × "+label,"statusline"));
+    const details=n("details");details.append(n("summary","Betroffene Spieler ("+coverageReview.rows.length+")"));
+    for(const p of coverageReview.rows){
+     const parts=[];
+     if(p.donations){const d=p.donations;parts.push("Spenden: "+(labels[d.reason]||"Offen")+(Number.isSafeInteger(d.candidateUpperBound)?" · "+d.lowerBound+"–"+d.candidateUpperBound+" (vorläufig)":""))}
+     if(p.battle){const d=p.battle;parts.push("Kampflog: "+(labels[d.reason]||"Offen"))}
+     details.append(n("p",p.name+" · "+(parts.join(" · ")||"Andere Ziele / Bonuswertung"),"statusline"));
+    }
+    diag.append(details);
+   }
+   root.append(diag);
+  }
   const trackingInfo=n("details","","grind-owner-tracking-info");trackingInfo.append(n("summary","Wie werden Aktivitäten gewertet?"),n("p","Belegte Untergrenzen, nicht lückenlose Aktivität. Nur eindeutig im Zeitraum belegte Spenden werden angerechnet; frühere Zuwächse bleiben bei einem Zählerreset erhalten. CWs zählen nach gespeichertem Kriegsstart; nur abgeschlossene Kriege. Discord-Mitgliedschaft erst beim Gewinn prüfen; keine Abstimmung für neue Events.","statusline"));root.append(trackingInfo);
   if(Number.isSafeInteger(current.totalTickets))root.append(n("p",current.totalTickets+" bestätigte Lose"+(current.pendingBonus?" · "+current.pendingBonus+" Bonuswertungen noch offen":""),"statusline"));
   if(current.raidCoverage){
