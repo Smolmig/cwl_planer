@@ -314,10 +314,20 @@ async function runGrindBattleFastLane(settings){
  const deadline=Date.now()+PER_RUN_BUDGET_MS;
  try{
   const groups=await loadLinkedClans(settings);
+  let grindRoster:Record<string,unknown>={enabled:false};
+  if(Deno.env.get("CWL_GRIND_FAST_ROSTER_ENABLED")!=="false"){
+   try{
+    const scopes=await rest(settings,"rpc/cwl_grind_fast_roster_scopes",{method:"POST",rows:{},returnData:true});
+    const {collectFastGrindRoster}=await import("./collector-grind-fast-roster.mjs");
+    grindRoster={enabled:true,...await collectFastGrindRoster({scopes,linkedGroups:groups,deadline:Math.min(deadline-60000,Date.now()+35000),
+     read:path=>activityProbeRead(path,settings.gameKey),record:rows=>rest(settings,"rpc/cwl_observe_clan_roster_evidence_at",{method:"POST",rows,returnData:true})})};
+   }catch{grindRoster={enabled:true,status:"unavailable"}}
+  }
+  if(grindRoster.rateLimited===true)return response({ok:true,grindRoster,grindBattle:{enabled:true,status:"roster_rate_limited"}});
   const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
   const grindBattle=await collectScheduledGrindBattles({enabled:"true",rest,settings,linkedGroups:groups,deadline,fastLane:true,
    read:path=>activityProbeRead(path,settings.gameKey)});
-  return response({ok:true,grindBattle});
+  return response({ok:true,grindRoster,grindBattle});
  }catch{return response({ok:false,error:"grind_battle_unavailable"},503)}
 }
 export default {
@@ -374,9 +384,10 @@ export default {
       const checkedAt=new Date().toISOString();
       // A full roster is independent of wars. A missed / partial API response
       // never becomes an absence observation or retroactive membership credit.
-      let observedDetails=null,rosterError="time_budget_exceeded";
+      let observedDetails=null,rosterError="time_budget_exceeded",rosterReadStarted=null;
       if(Date.now()<deadline-15000){
         try{
+          rosterReadStarted=new Date().toISOString();
           observedDetails=rosterEvidence(await game(
             "/clans/"+encodeURIComponent(gameTag)+"/members?limit=50",
             settings.gameKey));
@@ -416,8 +427,8 @@ export default {
           if(scan.notes.length)errors++;
           if(observedDetails){
             try{
-              await rest(settings,"rpc/cwl_observe_clan_roster_evidence",{
-                method:"POST",rows:{p_clan:id,p_clash_tag:gameTag,p_members:observedDetails}
+              await rest(settings,"rpc/cwl_observe_clan_roster_evidence_at",{
+                method:"POST",rows:{p_clan:id,p_clash_tag:gameTag,p_members:observedDetails,p_read_started:rosterReadStarted,p_fast:false}
               });
               tenureObservedProfiles++;
             }catch{tenureWriteErrors++}
