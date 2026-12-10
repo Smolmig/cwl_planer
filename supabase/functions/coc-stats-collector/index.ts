@@ -427,18 +427,19 @@ export default {
       }
     }
     // Optional Grind capture only after ordinary CWL, roster and strategic work.
-    // Default OFF until schema, backup and campaign/owner UAT are released.
-    let grindRaid={enabled:false};
-    if(Deno.env.get("CWL_GRIND_RAID_CAPTURE_ENABLED")==="true"){
+    // DB admin opt-in defaults off. Explicit env false remains an emergency stop.
+    let grindRaid:Record<string,unknown>={enabled:false};
+    if(Deno.env.get("CWL_GRIND_RAID_CAPTURE_ENABLED")!=="false"&&deadline-Date.now()>=35000){
       try{
+        const capability=await rest(settings,"rpc/cwl_grind_raid_collector_status",{method:"POST",rows:{},returnData:true});
         const {runCampaignRaidCapture}=await import("./collector-grind-raid-runner.mjs");
         grindRaid=await runCampaignRaidCapture({
-          enabled:"true",linkedGroups:selected,deadline,
+          enabled:capability?.enabled===true?"true":"false",linkedGroups:selected,deadline,
           loadScopes:()=>rest(settings,"rpc/cwl_grind_raid_capture_scopes",{method:"POST",rows:{},returnData:true}),
           read:path=>activityProbeRead(path,settings.gameKey),
           record:rows=>rest(settings,"rpc/cwl_record_grind_raid_campaign_evidence",{method:"POST",rows,returnData:true})
         });
-      }catch{grindRaid={enabled:true,status:"unavailable"}}
+      }catch{grindRaid={enabled:false,status:"unavailable"}}
     }
     // No tags, player identities, API keys or raw war data in logs/response.
     return response({

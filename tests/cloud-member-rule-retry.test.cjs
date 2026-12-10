@@ -275,7 +275,7 @@ test("Edge accepts a single official unreleased-round sentinel without guessing 
 const fs=require("node:fs"),path=require("node:path"),vm=require("node:vm");
 const cloudSource=fs.readFileSync(path.join(__dirname,"..","cloud-sync.mjs"),"utf8");
 const saveSource=cloudSource.slice(cloudSource.indexOf("function memberRuleMergeScope()"),cloudSource.indexOf("async function applyVerifiedPause("))
- .replaceAll('import("./cloud-member-rule-retry.mjs?v=1.51.1")',"loadRetry()");
+ .replaceAll('import("./cloud-member-rule-retry.mjs?v=1.52.0")',"loadRetry()");
 function saveFixture({identical=false,normal=false}={}){
  const f=fixture(),scope=f.scope,base=copy(f.base),local=copy(f.local);
  const remote=normal?copy(base):copy(f.remote);
