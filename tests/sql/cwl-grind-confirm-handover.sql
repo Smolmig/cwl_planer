@@ -13,6 +13,7 @@ SET LOCAL ROLE authenticated;
 DO $test$
 DECLARE c uuid:='f4451000-0000-4000-8000-000000000002'; a uuid:='f4451000-0000-4000-8000-000000000003'; r jsonb; receipt jsonb; rev bigint;
 BEGIN
+ IF public.cwl_activity_manage(c,'capabilities')->>'handoverAvailable' IS DISTINCT FROM 'true' THEN RAISE EXCEPTION 'missing handover capability'; END IF;
  r:=public.cwl_activity_manage(c,'read',a);
  r:=public.cwl_activity_manage(c,'draw',a,1,p_witness=>r->>'witness');
  receipt:=r->'official';rev:=(r->>'revision')::bigint;
@@ -24,6 +25,8 @@ BEGIN
  PERFORM set_config('request.jwt.claims','{"role":"authenticated","sub":"f4451000-0000-4000-8000-000000000001"}',true);
  r:=public.cwl_grind_confirm_handover(c,a,rev,true);
  IF r->'official' IS DISTINCT FROM receipt OR r#>>'{winnerReview,status}'<>'confirmed' OR r#>>'{winnerReview,handedWinner}'<>receipt#>>'{winner,tag}' OR r#>>'{winnerReview,handedAt}' IS NULL OR (r->>'revision')::bigint<>rev+1 THEN RAISE EXCEPTION 'handover mismatch %',r;END IF;
+ r:=public.cwl_activity_manage(c,'read',a);
+ IF r#>>'{winnerReview,handedWinner}' IS DISTINCT FROM receipt#>>'{winner,tag}' OR r#>>'{winnerReview,handedAt}' IS NULL THEN RAISE EXCEPTION 'handover missing after refresh'; END IF;
  BEGIN PERFORM public.cwl_grind_confirm_handover(c,a,rev,true);RAISE EXCEPTION 'stale revision accepted';EXCEPTION WHEN serialization_failure THEN NULL;END;
  BEGIN PERFORM public.cwl_grind_confirm_handover(c,a,rev+1,true);RAISE EXCEPTION 'repeat handover accepted';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'handover_not_ready' THEN RAISE;END IF;END;
 END $test$;
