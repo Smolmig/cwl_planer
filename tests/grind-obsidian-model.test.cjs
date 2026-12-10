@@ -24,3 +24,18 @@ test("Goal mode counts distinct home goals while legacy groups remain unchanged"
  assert.equal(m.totalTickets,0);assert.equal(m.ruleSummary,"4 von 6 Ziele");
  const legacy=grindObsidianModel({...x,qualificationPolicy:{requiredCategories:[],minimumOptionalCategories:2}});assert.equal(legacy.players[0].met,1);assert.equal(legacy.players[0].categoryCount,3);
 });
+
+
+test("Performance bonus advances only after the authoritative base goal is met; tickets remain authoritative",async()=>{
+ const {grindObsidianModel}=await import("../grind-obsidian-model.mjs");
+ const rules=[{metric:"donations",minimum:2000}];
+ const snapshot={title:"Test",rules,totalTickets:1,qualificationPolicy:{requiredCategories:[],minimumOptionalCategories:1,bonus:{baseTickets:1,cap:1,extraCategories:false,performance:[{metric:"donations",minimum:3000}]}},participants:[
+ ...[[1800,"unmet",0],[2000,"met",0],[2500,"met",1],[3500,"met",0],[3500,"unknown",0],[null,"unknown",0]].map(([value,status,tickets],i)=>({id:String(i),name:String(i),status:status==="met"?"qualified":status,tickets,checks:[{...rules[0],value,status}]}))]};
+ const p=grindObsidianModel(snapshot).players;const g=p.map(x=>x.goals[0]);
+ assert.deepEqual(g.map(x=>x.target),[2000,3000,3000,3000,2000,2000]);
+ assert.deepEqual(g.map(x=>x.bonusStage),[false,true,true,true,false,false]);
+ assert.deepEqual(g.map(x=>x.milestoneReached),[false,false,false,true,false,false]);
+ assert.equal(g[2].met,true);assert.equal(g[2].ratio,2500/3000);assert.equal(g[3].value,3500);assert.equal(g[3].ratio,1);assert.equal(p[3].tickets,0);assert.equal(p[2].tickets,1);
+ assert.equal(p[2].groups[0].status,"met");assert.equal(p[2].met,1);
+ const noBonus=grindObsidianModel({...snapshot,qualificationPolicy:null}).players[3].goals[0];assert.equal(noBonus.target,2000);assert.equal(noBonus.bonusStage,false);
+});

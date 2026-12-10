@@ -4,7 +4,7 @@ const {chromium,webkit}=require("playwright"),engine=process.env.CWL_TEST_BROWSE
 const root=path.resolve(__dirname,".."),id="f4260000-0000-4000-8000-000000000007";
 const metrics=[["donations",3600],["cwAttacks",8],["raidCompletedWeekends",3],["rankedAttacks",60],["homeAttacks",100],["clanGamesPoints",4000]];
 const ref=i=>(i+1).toString(16).padStart(24,"0");
-const fixture=()=>({schemaVersion:1,title:"United Fighters · Grind Test",start:"2026-12-10",end:"2027-01-06",refreshedAt:new Date().toISOString(),rules:metrics.map(([metric,minimum])=>({metric,minimum})),qualificationPolicy:{requiredCategories:[],minimumOptionalCategories:4,bonus:{baseTickets:4,cap:2,extraCategories:true,performance:[]}},totalTickets:100,participants:Array.from({length:50},(_,i)=>({id:ref(i),name:i===0?"Alpha mit einem sehr langen Spielernamen":i===1?"Beta <script>":"Spieler "+i,status:i<20?"qualified":"unknown",tickets:i<20?5:0,checks:metrics.map(([metric,minimum],j)=>({metric,minimum,value:i===49?null:i<20&&j<5?minimum:Math.floor(minimum/2),status:i<20&&j<5?"met":"unknown",coverage:"lower_bound"})),qualification:{optionalMet:i<20?5:0,minimumOptionalCategories:4,baseTickets:i<20?4:0,bonusTickets:i<20?1:0,bonusPending:false},sources:{battle:{lastObservedAt:"2026-12-10T12:00:00Z",quality:"partial"},games:{lastObservedAt:null}}}))});
+const fixture=()=>({schemaVersion:1,title:"United Fighters · Grind Test",start:"2026-12-10",end:"2027-01-06",refreshedAt:new Date().toISOString(),rules:metrics.map(([metric,minimum])=>({metric,minimum})),qualificationPolicy:{requiredCategories:[],minimumOptionalCategories:4,bonus:{baseTickets:4,cap:2,extraCategories:true,performance:[{metric:"donations",minimum:5000}]}},totalTickets:100,participants:Array.from({length:50},(_,i)=>({id:ref(i),name:i===0?"Alpha mit einem sehr langen Spielernamen":i===1?"Beta <script>":"Spieler "+i,status:i<20?"qualified":"unknown",tickets:i<20?5:0,checks:metrics.map(([metric,minimum],j)=>({metric,minimum,value:i===49?null:i<20&&j<5?minimum:Math.floor(minimum/2),status:i<20&&j<5?"met":"unknown",coverage:"lower_bound"})),qualification:{optionalMet:i<20?5:0,minimumOptionalCategories:4,baseTickets:i<20?4:0,bonusTickets:i<20?1:0,bonusPending:false},sources:{battle:{lastObservedAt:"2026-12-10T12:00:00Z",quality:"partial"},games:{lastObservedAt:null}}}))});
 test("Obsidian public browser: anonymous data, complete goal cards, fixed navigation, ring clearance and revocation",{timeout:90000},async()=>{
  const b=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
  try{
@@ -37,6 +37,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator(".dialog-list button").first().click();await page.locator(".hero").waitFor();
   assert.match(await page.locator(".hero").innerText(),/Alpha/);
   assert.equal(await page.locator(".left .goals .goal").count(),6);
+  const bonusGoal=page.locator(".left .goals .goal.bonus-stage");assert.equal(await bonusGoal.count(),1);assert.match(await bonusGoal.locator(".check").getAttribute("aria-label"),/Bonusziel/);assert.match(await bonusGoal.locator(".goal-value").innerText(),/5[.\s]000/);assert.match(await page.locator(".ticket-val").innerText(),/^5\s*Lose$/);
   assert.equal(await page.locator(".team-grid .member .mini").count(),300);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
   for(const [width,height] of [[320,700],[360,800],[390,844],[430,932],[768,1024],[1024,768],[1366,768],[1920,1080],[2560,1440],[3440,1440]]){
@@ -53,7 +54,30 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
    if(width>=1366)assert.ok(geo.cols>=2,JSON.stringify({width,geo}));
    if(dir)await page.screenshot({path:path.join(dir,"grind-obsidian-"+width+".png")});
   }
+  await page.setViewportSize({width:1920,height:1080});
+  await page.waitForFunction(()=>!document.querySelector(".team-pager").hidden);
+  const pager=page.locator(".team-pager"),visibleCards=page.locator(".team-grid .member");
+  const count=await visibleCards.count();assert.ok(count>=2&&count<50);
+  assert.match(await pager.innerText(),/Seite 1 von/);
+  const first=await visibleCards.first().getAttribute("aria-label");
+  await pager.getByRole("button",{name:"Weiter"}).click();
+  assert.match(await pager.innerText(),/Seite 2 von/);assert.notEqual(await visibleCards.first().getAttribute("aria-label"),first);
+  const pageTwoFirst=await visibleCards.first().getAttribute("aria-label");
+  data={...data,title:"United Fighters · Grind Live",refreshedAt:new Date().toISOString()};
+  await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();
+  await page.getByRole("heading",{name:"United Fighters · Grind Live"}).waitFor();
+  await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
+  assert.match(await pager.innerText(),/Seite 2 von/);assert.equal(await visibleCards.first().getAttribute("aria-label"),pageTwoFirst);
+  assert.ok(await pager.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+2),"Desktop pager should fit first viewport");
+  await pager.getByRole("button",{name:"Zurück"}).click();assert.match(await pager.innerText(),/Seite 1 von/);
+  assert.equal(await pager.getByRole("button",{name:"Zurück"}).isDisabled(),true);
+  await page.locator(".team input[type=search]").fill("Spieler 49");
+  assert.equal(await visibleCards.count(),1);assert.match(await visibleCards.first().innerText(),/Spieler 49/);assert.equal(await pager.isVisible(),false);
+  await page.locator(".team input[type=search]").fill("");assert.match(await pager.innerText(),/Seite 1 von/);
+  await page.locator(".head .nav").getByRole("button",{name:"Spieler",exact:true}).click();assert.equal(await visibleCards.count(),50);
+  await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();
   await page.setViewportSize({width:1366,height:768});
+  await page.waitForFunction(()=>!document.querySelector(".team-pager").hidden);
   await page.locator(".team-grid .member").nth(1).hover();
   assert.ok(await page.locator(".team-grid .member").nth(1).evaluate(e=>e.style.getPropertyValue("--mx")!==""));
   await page.locator(".team-grid .member").nth(1).click();await page.locator("dialog[open]").waitFor();
@@ -69,6 +93,17 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);assert.match(await page.locator(".rule-grid").innerText(),/Discord-Mitgliedschaft wird nur beim gezogenen Spieler geprüft/);
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
+  // A prolonged absence only adds a hint. Every event participant and ticket stays.
+  data.participants=data.participants.map((p,i)=>({...p,awayLong:i===1?true:i===49?null:false}));
+  await page.setViewportSize({width:390,height:844});await page.reload();await page.locator(".team-grid .member").first().waitFor();
+  assert.equal(await page.locator(".team-grid .member").count(),50);
+  assert.match(await page.locator(".team-grid .member").nth(1).innerText(),/Seit mindestens 3 Tagen nicht im Clan/);
+  assert.match(await page.locator(".team-grid .member").nth(1).locator(".member-ticket").innerText(),/5/);
+  assert.equal(await page.locator(".team-grid .member-away").count(),1);
+  data.participants[1].awayLong=false;
+  await page.reload();await page.locator(".team-grid .member").first().waitFor();
+  assert.equal(await page.locator(".team-grid .member-away").count(),0);
+  assert.equal(await page.locator(".team-grid .member").count(),50);
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
