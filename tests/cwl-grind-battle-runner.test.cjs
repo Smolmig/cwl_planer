@@ -62,3 +62,33 @@ test("a correction-only response is forwarded for server reconciliation, and fil
  let x=await run({...context,...m,scopes:[scope(a,tag,p)],record:async v=>{assert.equal(v.p_rows[0].mode,"HOME_VILLAGE");return {inserted:0,duplicates:0,filtered:1}}});
  assert.equal(x.successfulScopes,0);assert.equal(x.emptyScopes,1);
 });
+
+test("lease orchestration is disabled or budget-limited before claiming",async()=>{
+ const {runCampaignBattleCapture:run}=await load();
+ assert.deepEqual(await run({enabled:"false"}),{enabled:false});
+ const never=async()=>{throw Error("unexpected I/O")};
+ const x=await run({...context,deadline:now()+20000,claim:never,finish:never,loadScopes:never});
+ assert.equal(x.status,"budget");
+});
+test("rotation persists next attempted player but never exposes cursor or lease in diagnostics",async()=>{
+ const {runCampaignBattleCapture:run}=await load(),m=mocks();
+ const token="f4170000-0000-4000-8000-000000000099",finished=[];
+ const x=await run({...context,...m,claim:async()=>({claimed:true,token,cursor:p,expires:ts(13)}),
+ loadScopes:async()=>[scope(a,tag,p),scope(a,tag,q)],maxRequests:2,
+ finish:async(...args)=>{finished.push(args);return true}});
+ assert.equal(x.cursorSaved,true);assert.equal(x.status,"checked");assert.equal(x.attemptedPlayers,1);
+ assert.deepEqual(finished,[[token,q]]);
+ assert.equal(x.nextCursor,undefined);assert.equal(x.token,undefined);
+});
+test("lost lease or failed scope never reports durable cursor and no attempt leaves position unchanged",async()=>{
+ const {runCampaignBattleCapture:run}=await load(),m=mocks(),token="f4170000-0000-4000-8000-000000000099";
+ const claimed={...context,...m,claim:async()=>({claimed:true,token,cursor:p,expires:ts(13)})};
+ let x=await run({...claimed,loadScopes:async()=>[scope(a,tag,q)],finish:async()=>false});
+ assert.equal(x.cursorSaved,false);
+ x=await run({...claimed,loadScopes:async()=>{throw Error("unavailable")},finish:async(t,cursor)=>{assert.equal(t,token);assert.equal(cursor,null);return true}});
+ assert.equal(x.status,"scope_unavailable");assert.equal(x.cursorSaved,true);
+ x=await run({...claimed,loadScopes:async()=>[],finish:async(t,cursor)=>{assert.equal(cursor,null);return true}});
+ assert.equal(x.attemptedPlayers,0);
+ x=await run({...claimed,claim:async()=>({claimed:false}),finish:async()=>{throw Error("unexpected")},loadScopes:async()=>{throw Error("unexpected")}});
+ assert.equal(x.status,"not_claimed");
+});

@@ -85,3 +85,36 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
  }
  return report;
 }
+
+// Lease-backed orchestration, still isolated. Only aggregate diagnostics are
+// returned; token, cursor and player tags must not enter collector logs.
+// The future live caller must provide time-bounded I/O and independently
+// authorized scope/record callbacks.
+export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finish,loadScopes,read,record,deadline,now=Date.now,maxRequests=12,maxWrites=12}){
+ if(enabled!=="true")return {enabled:false};
+ if(typeof claim!=="function"||typeof finish!=="function"||typeof loadScopes!=="function"||
+  !Number.isFinite(deadline)||typeof now!=="function")throw Error("invalid_rotation_context");
+ if(deadline-now()<35000)return {enabled:true,status:"budget"};
+ let lease;
+ try{lease=await claim()}catch{return {enabled:true,status:"claim_unavailable"}}
+ if(lease?.claimed===false)return {enabled:true,status:"not_claimed"};
+ if(lease?.claimed!==true||!uuid(lease.token)||!(lease.cursor===null||tag(lease.cursor))||
+  typeof lease.expires!=="string"||!Number.isFinite(Date.parse(lease.expires)))return {enabled:true,status:"claim_unavailable"};
+ let report={enabled:true,status:"scope_unavailable"},next=null;
+ try{
+  const until=Math.min(deadline,Date.parse(lease.expires)-5000);
+  if(until-now()<35000)report={enabled:true,status:"budget"};
+  else{
+   const scopes=await loadScopes();
+   const result=await collectBattleEvidence({enabled,linkedGroups,scopes,cursor:lease.cursor,read,record,deadline:until,now,maxRequests,maxWrites});
+   const {nextCursor,...safe}=result;
+   next=result.attemptedPlayers>0?nextCursor:null;
+   report={...safe,status:"checked"};
+  }
+ }catch{report={enabled:true,status:"scope_unavailable"}}
+ let saved=false;
+ try{saved=await finish(lease.token,next)===true}catch{}
+ // A stale/expired lease may have permitted idempotent evidence writes, but
+ // its cursor was not committed. The next run safely repeats observations.
+ return {...report,cursorSaved:saved};
+}
