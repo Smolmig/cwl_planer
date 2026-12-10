@@ -63,6 +63,8 @@ on:
       - 'tests/sql/cwl-grind-confirmed-only-review.sql'
       - 'supabase/experimental/grind-public-membership.sql'
       - 'tests/sql/cwl-grind-public-membership.sql'
+      - 'supabase/experimental/grind-retention-executor.sql'
+      - 'tests/sql/cwl-grind-retention-executor.sql'
       - 'supabase/experimental/grind-retention-preview.sql'
       - 'tests/sql/cwl-grind-retention-preview.sql'
       - 'supabase/experimental/grind-confirm-handover.sql'
@@ -195,6 +197,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-public-membership.sql -f tests/sql/cwl-grind-public-membership.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-retention-preview.sql -f tests/sql/cwl-grind-retention-preview.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-confirm-handover.sql -f tests/sql/cwl-grind-confirm-handover.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-retention-executor.sql -f tests/sql/cwl-grind-retention-executor.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
