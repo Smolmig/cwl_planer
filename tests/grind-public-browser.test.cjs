@@ -53,7 +53,24 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
    if(width>=1366)assert.ok(geo.cols>=2,JSON.stringify({width,geo}));
    if(dir)await page.screenshot({path:path.join(dir,"grind-obsidian-"+width+".png")});
   }
+  await page.setViewportSize({width:1920,height:1080});
+  await page.waitForFunction(()=>!document.querySelector(".team-pager").hidden);
+  const pager=page.locator(".team-pager"),visibleCards=page.locator(".team-grid .member");
+  const count=await visibleCards.count();assert.ok(count>=2&&count<50);
+  assert.match(await pager.innerText(),/Seite 1 von/);
+  const first=await visibleCards.first().getAttribute("aria-label");
+  await pager.getByRole("button",{name:"Weiter"}).click();
+  assert.match(await pager.innerText(),/Seite 2 von/);assert.notEqual(await visibleCards.first().getAttribute("aria-label"),first);
+  await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();
+  await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
+  assert.match(await pager.innerText(),/Seite 2 von/);
+  await page.locator(".team input[type=search]").fill("Spieler 49");
+  assert.equal(await visibleCards.count(),1);assert.match(await visibleCards.first().innerText(),/Spieler 49/);assert.equal(await pager.isVisible(),false);
+  await page.locator(".team input[type=search]").fill("");assert.match(await pager.innerText(),/Seite 1 von/);
+  await page.locator(".head .nav").getByRole("button",{name:"Spieler",exact:true}).click();assert.equal(await visibleCards.count(),50);
+  await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();
   await page.setViewportSize({width:1366,height:768});
+  await page.waitForFunction(()=>!document.querySelector(".team-pager").hidden);
   await page.locator(".team-grid .member").nth(1).hover();
   assert.ok(await page.locator(".team-grid .member").nth(1).evaluate(e=>e.style.getPropertyValue("--mx")!==""));
   await page.locator(".team-grid .member").nth(1).click();await page.locator("dialog[open]").waitFor();
