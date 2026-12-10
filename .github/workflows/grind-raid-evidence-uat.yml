@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/experimental/grind-raid-evidence.sql'
+      - 'supabase/migrations/20261210063412_grind_raid_campaign_evidence.sql'
       - 'tests/sql/cwl-grind-raid-evidence.sql'
       - 'supabase/experimental/grind-raid-scope.sql'
       - 'tests/sql/cwl-grind-raid-scope.sql'
@@ -72,6 +73,7 @@ jobs:
             printf '\n%s\n' 'COMMIT;'
           } > "$target"
           mkdir -p "$LOCAL_WORK/generated"
+          cmp "$target" supabase/migrations/20261210063412_grind_raid_campaign_evidence.sql
           cp "$target" "$LOCAL_WORK/generated/"
           basename "$target"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
