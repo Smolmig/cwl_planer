@@ -10,6 +10,8 @@ on:
       - 'supabase/experimental/grind-battle-evidence.sql'
       - 'supabase/experimental/grind-battle-scope.sql'
       - 'supabase/experimental/grind-battle-control.sql'
+      - 'supabase/experimental/grind-battle-membership.sql'
+      - 'tests/sql/cwl-grind-battle-membership.sql'
       - 'tests/sql/cwl-grind-battle-control.sql'
       - 'scripts/verify_portable_witness_archive.py'
       - 'tests/sql/cwl-grind-battle-scope.sql'
@@ -72,6 +74,7 @@ jobs:
           sed '/^create table public.cwl_activity_member_marks(/,$d' scripts/cwl-activity-campaign-release.sql > "$LOCAL_WORK/campaign-table.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/campaign-table.sql" -f supabase/experimental/grind-battle-scope.sql -f tests/sql/cwl-grind-battle-scope.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-control.sql -f tests/sql/cwl-grind-battle-control.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-membership.sql -f tests/sql/cwl-grind-battle-membership.sql
       - name: Encrypted private-schema recovery for battle variants and rotation cursor
         run: |
           set -euo pipefail
