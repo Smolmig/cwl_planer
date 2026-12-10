@@ -37,7 +37,7 @@ export function raffleReel(rows,ticket,winnerTag){
  const stop=36,tiles=Array.from({length:stop+4},(_,i)=>lookup(((ticket+(i-stop)*step)%total+total)%total));
  return {tiles,stop,total};
 }
-export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=false,subtitle="",delay=8200,onReveal=()=>{},rows=[],ticket=null,test=false,publicReplay=false}){
+export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=false,subtitle="",delay=8200,onReveal=()=>{},rows=[],ticket=null,test=false,publicReplay=false,pendingReview=false}){
  const wrap=el("section","","draw-reveal");
  const style=el("style",`
  .draw-reveal{position:relative;overflow:hidden;text-align:center;border:1px solid #806431;border-radius:20px;margin:12px 0 18px;isolation:isolate;color:#f8ecd0;background:radial-gradient(ellipse at 50% 0%,#3d2c17 0%,#1b1815 38%,#101013 82%);padding:clamp(16px,4vw,36px) 0}
@@ -110,7 +110,7 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  for(const d of ["M19 11h26v12c0 12-6 18-13 18S19 35 19 23V11Z","M19 16H8v5c0 7 5 11 13 11M45 16h11v5c0 7-5 11-13 11M32 41v10m-13 5h26m-21-5h16v5","m32 17 2.4 4.9 5.4.8-3.9 3.8.9 5.4-4.8-2.6-4.8 2.6.9-5.4-3.9-3.8 5.4-.8Z"]){const p=document.createElementNS(ns,"path");p.setAttribute("d",d);symbol.append(p)}
  trophy.append(symbol);
  result.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"OFFIZIELLES ERGEBNIS","draw-label"),
-  trophy,el("p","Herzlichen Glückwunsch!","draw-subtitle"),el("h3",String(winnerName||winnerTag||"")),
+  trophy,el("p",pendingReview?"Gewinnübergabe noch offen":"Herzlichen Glückwunsch!","draw-subtitle"),el("h3",String(winnerName||winnerTag||"")),
   el("p",publicReplay?"":String(winnerTag||""),"draw-tag"));
  if(subtitle)result.append(el("p",subtitle,"draw-subtitle"));
  if(reel)result.append(el("p","Gewinnlos "+(ticket+1)+" von "+reel.total,"draw-subtitle"));

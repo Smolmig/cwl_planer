@@ -64,7 +64,7 @@ function draftTiming(d){
 }
 const localLabel=x=>{const p=viennaParts(x);return p.date.split("-").reverse().join(".")+" · "+p.time+" Uhr"};
 
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let publication=null,section="event",selectedPlayer=null,playerQuery="";
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -89,7 +89,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -165,6 +165,14 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    if(r?.deleted!==true||r.id!==old.id)throw Error("invalid_delete_result");
    list=list.filter(x=>x.id!==old.id);current=null;draft=null;publication=null;section="event";selectedPlayer=null;playerQuery="";dirty=false;
   });
+ }
+ async function reviewWinner(confirmedDiscord){
+  const status=current?.winnerReview?.status;
+  if(!current?.official||!(status==="pending"||status==="not_confirmed"&&confirmedDiscord)||dirty||busy||testMode)return;
+  const before=serial,old=current,c=context();let confirmed=false;
+  try{confirmed=await confirmWinnerReview(old,confirmedDiscord)}catch{return}
+  if(!confirmed||before!==serial||current!==old||key(c)!==key(context())||dirty||busy)return;
+  return request({action:"review_winner",id:old.id,revision:old.revision,discord:confirmedDiscord},adopt);
  }
  async function draw(){
   if(testMode||!current?.ready||dirty||busy||current.official)return;
@@ -294,10 +302,16 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    const o=current.official;
    const animate=animateNextDraw;animateNextDraw=false;
    const drawRows=wheelRows(o.pool),drawTotal=ticketTotal(drawRows),weighted=weightedPool(drawRows);
-   const audit=n("details");
-   root.append(renderDrawReveal({winnerName:o.winner.name,winnerTag:o.winner.tag,animate,weighted,
-    rows:drawRows,ticket:o.ticket,subtitle:drawTotal+" gültige Lose · einmalige Ziehung",onReveal:()=>{audit.hidden=false}}));
+   const audit=n("details"),review=n("section","","goldpass-player grind-winner-review"),reviewState=current.winnerReview?.status;
+   root.append(renderDrawReveal({winnerName:o.winner.name,winnerTag:o.winner.tag,animate,weighted,pendingReview:reviewState==="pending"||reviewState==="not_confirmed",
+    rows:drawRows,ticket:o.ticket,subtitle:drawTotal+" gültige Lose · einmalige Ziehung",onReveal:()=>{audit.hidden=false;review.hidden=false}}));
    audit.hidden=animate&&!globalThis.matchMedia?.("(prefers-reduced-motion: reduce)")?.matches;
+   review.hidden=audit.hidden;
+   if(["pending","confirmed","not_confirmed"].includes(reviewState)){
+    review.append(n("h3","Gewinnübergabe"),n("p",o.winner.name+" · "+(reviewState==="confirmed"?"Discord bestätigt":reviewState==="not_confirmed"?"Discord noch nicht bestätigt · Übergabe offen":"Discord-Mitgliedschaft prüfen"),"statusline"));
+    if(reviewState!=="confirmed"){const actions=n("div","","actions grind-winner-review-actions");actions.append(button("Discord bestätigen",()=>reviewWinner(true),busy));if(reviewState==="pending")actions.append(button("Noch nicht bestätigt",()=>reviewWinner(false),busy));review.append(actions,n("small","Nur den gezogenen Spieler prüfen. Keine automatische Ersatzziehung.","statusline"))}
+    root.append(review);
+   }
    audit.append(n("summary","Gespeicherter Teilnehmer- und Zielstand"),
     n("p",(Number.isInteger(o.ticket)?"Losindex "+(o.ticket+1)+" von "+drawTotal+" · ":"")+"Prüfsumme: "+o.witness,"statusline"));
    if(o.rules?.some(r=>r.metric==="onePerPerson"))audit.append(n("p",(weighted?"Lose ausschließlich vom ausgewählten qualifizierten Account. ":"Ein Los je zugeordneter Person. ")+"Gewinn-Account: qualifizierter Hauptaccount, sonst erster qualifizierter Spielertag. Keine Zusammenrechnung von Leistungen.","statusline"));
