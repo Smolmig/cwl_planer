@@ -471,3 +471,18 @@ test("Owner automatically reads at grace boundary without drawing or overwriting
   active=false;v.accessChanged(null);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("Owner closes resolved empty campaign only after confirmation and preserves final read",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];let confirmed=false;
+  let saved={id:"saved",title:"Test",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,rows:[{tag:"#2PYL",name:"A",status:"excluded",checks:[]}],pool:[],qualified:0,unknown:0,ready:false,witness:"fixture"};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmEmpty:async()=>confirmed,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="close_empty")saved={...saved,revision:3,closedAt:"2026-12-10T19:30:00Z"};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  root.querySelector("[data-section=players]").click();
+  assert.ok(btn("Ohne Gewinner abschließen"));btn("Ohne Gewinner abschließen").click();await tick();assert.equal(calls.filter(r=>r.action==="close_empty").length,0);
+  confirmed=true;btn("Ohne Gewinner abschließen").click();await tick();assert.equal(calls.at(-1).revision,2);assert.equal(calls.at(-1).witness,"fixture");assert.match(root.textContent,/Ohne Gewinner abgeschlossen/);assert.equal(btn("Gewinner offiziell ziehen"),undefined);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
