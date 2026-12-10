@@ -917,7 +917,12 @@ const cloud={
   for(const [key,name] of Object.entries({id:"p_id",revision:"p_revision",title:"p_title",start:"p_start",end:"p_end",rules:"p_rules",decisions:"p_decisions",witness:"p_witness",player:"p_player",discord:"p_discord"})){
    if(Object.hasOwn(request,key)&&request[key]!==undefined)args[name]=request[key];
   }
-  const {data,error:err}=await sb.rpc("cwl_activity_manage",args);
+  const timed=Object.hasOwn(request,"startLocal")||Object.hasOwn(request,"endLocal");
+  if(timed){
+   if(!["create","save"].includes(request.action)||typeof request.startLocal!=="string"||typeof request.endLocal!=="string")throw Error("invalid_activity_time");
+   args.p_start_local=request.startLocal;args.p_end_local=request.endLocal;args.p_revision??=null;
+  }
+  const {data,error:err}=await sb.rpc(timed?"cwl_activity_manage_timed":"cwl_activity_manage",args);
   if(!valid())throw Error("activity_context_changed");
   if(err)throw Error(err.message||"activity_unavailable");
   return data;

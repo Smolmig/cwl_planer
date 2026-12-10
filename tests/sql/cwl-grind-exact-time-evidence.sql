@@ -8,6 +8,8 @@ BEGIN
 END $test$;
 INSERT INTO auth.users(id,email) VALUES('f4210000-0000-4000-8000-000000000001','timed-fixture@example.invalid');
 INSERT INTO public.cwl_clans(id,name,clash_tag,owner_user_id) VALUES('f4210000-0000-4000-8000-000000000002','Timed fixture','#2PYL','f4210000-0000-4000-8000-000000000001');
+INSERT INTO public.cwl_clan_member_tenure(clan_id,source_clash_tag,player_tag,first_observed_at,last_present_at,last_observed_at,state_changed_at,is_present)
+ VALUES('f4210000-0000-4000-8000-000000000002','#2PYL','#G9QL','2026-12-10 00:00Z','2026-12-25 00:00Z','2026-12-25 00:00Z','2026-12-10 00:00Z',true);
 INSERT INTO public.cwl_clan_donation_observations(clan_id,source_clash_tag,player_tag,observed_at,positive_delta,interval_start)
  SELECT 'f4210000-0000-4000-8000-000000000002','#2PYL','#G9QL',v.at::timestamptz,v.delta,v.lo::timestamptz FROM (VALUES
  ('2026-12-11 06:30Z',1000,'2026-12-11 06:00Z'),

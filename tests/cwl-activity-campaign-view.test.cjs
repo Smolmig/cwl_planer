@@ -315,3 +315,16 @@ test("Grind editor separates panels and keeps only one participant detail card; 
  const search=root.querySelector("[aria-label='Teilnehmer suchen']");search.value="Player 49";search.dispatchEvent(new dom.window.Event("input"));assert.equal(root.querySelectorAll(".grind-owner-player-list button").length,1);root.querySelector(".grind-owner-player-list button").click();assert.equal(panel("players").querySelectorAll(".goldpass-player").length,1);assert.match(panel("players").textContent,/Discord \(dauerhaft\)/);assert.match(panel("players").textContent,/Abgestimmt \(diese Verlosung\)/);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+
+test("Timed owner UI sends explicit local minutes, never manual Discord or vote rules, and preserves server lock",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+ const v=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,today:()=>"2026-12-10",clock:()=>new Date("2026-12-10T14:00:00Z"),api:async req=>{calls.push(req);if(req.action==="list")return [];return {id:req.id,title:req.title,start:req.start,end:req.end,startAt:"2026-12-11T07:00:00Z",endAt:"2026-12-24T19:00:00Z",started:false,ended:false,revision:1,rules:req.rules,decisions:{},rows:[],pool:[],qualified:0,unknown:0,ready:false}}});
+ const b=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select"),set=(label,value)=>{const e=control(label);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
+ v.open();await tick();b("Neue Verlosung").click();assert.ok(control("Startzeit"));assert.equal(control("Endzeit").value,"20:00");
+ set("Start","2026-12-11");set("Startzeit","08:00");set("Ende","2026-12-24");set("Endzeit","20:00");
+ assert.equal(control("Discord vertreten"),undefined);assert.equal(control("Abgestimmt / reagiert"),undefined);
+ b("Verlosung anlegen").click();await tick();const req=calls.find(r=>r.action==="create");assert.equal(req.startLocal,"2026-12-11T08:00");assert.equal(req.endLocal,"2026-12-24T20:00");assert.equal(control("Startzeit").value,"08:00");assert.equal(control("Endzeit").value,"20:00");assert.equal(control("Startzeit").disabled,false);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});

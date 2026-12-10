@@ -270,6 +270,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   await grindBtn("Testziehung starten").click();await grind.locator("[data-raffle-winner]").getByText("TESTZIEHUNG – UNVERBINDLICH",{exact:true}).waitFor({state:"visible"});assert.equal(await grind.locator("[data-raffle-animation]").isVisible(),false);
   assert.deepEqual(await count(),[]);
   assert.equal(await grindBtn("Verlosung anlegen").count(),0);
+  await grind.locator("[data-section=goals]").click();
   await check(grind,"grind-test");
   // Unsaved CWL settings and sandbox remain independent across both real tabs.
   await grindBtn("CWL-Verlosung").click();
