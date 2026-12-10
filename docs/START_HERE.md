@@ -1,3 +1,5 @@
+> Latest 10.12.2026 22:21 CET: #433 4/4 CI, merged fbdb982c, migration 20261210212059 installed. #432 included, #435 replaced by 72h absence hint, no hiding. 3 real projections/150 rows intact. Do not reapply. Next launch delivery check, #428 retention preview and #436 evaluation. See GRIND_PILOT_RELEASE.md.
+
 > Latest 10.12.2026 22:09 CET: #444 7/7 CI, migration 20261210210919 installed, merged 32017c9e. No actual review or draw. Next consolidate launch UI and retention. #436 automated negative scoring remains open. See GRIND_PILOT_RELEASE.md.
 
 > Latest 10.12.2026 21:43 CET: #443 5/5 CI, migration 20261210204348 installed, merged 5300b54f. Actual pilot: 50 missing donation baselines; 47 observed log chains/3 no polls; 50 still unknown, no tickets. Do not reapply. Owner UI delivery unverified. #436 policy/evaluation remains open. See GRIND_PILOT_RELEASE.md.
