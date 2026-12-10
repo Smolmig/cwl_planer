@@ -1,4 +1,5 @@
 import {evaluateActivityEligibility,evaluateActivityRequirement} from "./cwl-activity-raffle-core.mjs?v=1.37.0";
+import {evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.53.0";
 const DAY=86400000;
 function dateMs(value){
  if(typeof value!=="string"||!/^20\d{2}-\d{2}-\d{2}$/.test(value))throw Error("invalid_date");
@@ -80,15 +81,15 @@ export function campaignPreview(campaign,players,today){
  const phase=campaignPhase(campaign,today);
  if(!Array.isArray(players)||new Set(players.map(x=>x.tag)).size!==players.length)throw Error("invalid_players");
  const rows=players.map(p=>{
-  const result=evaluateActivityEligibility(campaign.rules,p.evidence,p.marks||{});
+  const result=campaign.qualificationPolicy==null?evaluateActivityEligibility(campaign.rules,p.evidence,p.marks||{}):evaluateGrindQualification(campaign.rules,p.evidence,p.marks||{},campaign.qualificationPolicy);
   return {...p,...result,results:result.results.map(r=>{
    const rule=campaign.rules.find(x=>x.metric===r.metric);
    return {...r,minimum:rule.minimum,pace:activityGoalPace(rule,campaign,today)};
   })};
  });
- return {phase,rows,qualified:rows.filter(r=>r.status==="qualified").length,unknown:rows.filter(r=>r.status==="unknown").length,
+ return {phase,rows,...(campaign.qualificationPolicy==null?{}:{totalTickets:rows.reduce((n,r)=>n+r.tickets,0),pendingBonus:rows.filter(r=>r.bonusPending).length}),qualified:rows.filter(r=>r.status==="qualified").length,unknown:rows.filter(r=>r.status==="unknown").length,
   excluded:rows.filter(r=>r.status==="excluded").length,unmet:rows.filter(r=>r.status==="unmet").length,
   // Never draw while the inclusive final calendar day is still running, nor
   // automatically exclude a player whose progress is unconfirmed.
-  ready:phase==="review"&&rows.some(r=>r.status==="qualified")&&!rows.some(r=>r.status==="unknown")};
+  ready:phase==="review"&&rows.some(r=>r.status==="qualified")&&!rows.some(r=>r.status==="unknown"||r.bonusPending===true)};
 }

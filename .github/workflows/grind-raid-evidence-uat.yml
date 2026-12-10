@@ -13,6 +13,13 @@ on:
       - 'tests/sql/cwl-grind-raid-backup-seed.sql'
       - 'cwl-activity-campaign-view.mjs'
       - 'cwl-activity-campaign.mjs'
+      - 'scripts/generate-grind-qualification-parity.mjs'
+      - 'tests/sql/cwl-grind-flexible-pool.sql'
+      - 'tests/sql/cwl-grind-flexible-restored-draw.sql'
+      - 'supabase/migrations/20261210082254_grind_flexible_qualification.sql'
+      - 'supabase/experimental/grind-flexible-pool.sql'
+      - 'supabase/experimental/grind-flexible-qualification.sql'
+      - 'cwl-grind-qualification.mjs'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
       - 'tests/cwl-grind-raid-capture.test.cjs'
@@ -82,6 +89,34 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-readiness.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-donation-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
+      - name: Isolated flexible rule engine parity (no live draw)
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          # Generate the coordinated candidate using the installed CLI, not an
+          # invented filename. The exact combined SQL is applied to staging.
+          (cd "$LOCAL_WORK" && supabase migration new grind_flexible_qualification)
+          target=$(find "$LOCAL_WORK/supabase/migrations" -name '*_grind_flexible_qualification.sql')
+          test -n "$target"
+          test "$(printf '%s\n' "$target" | wc -l)" = 1
+          {
+            printf '%s\n' 'BEGIN;'
+            cat supabase/experimental/grind-flexible-qualification.sql
+            printf '\n'
+            cat supabase/experimental/grind-flexible-pool.sql
+            printf '\n%s\n' 'COMMIT;'
+          } > "$target"
+          cmp "$target" supabase/migrations/20261210082254_grind_flexible_qualification.sql
+          cp "$target" "$LOCAL_WORK/generated/"
+          basename "$target"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
+          node scripts/generate-grind-qualification-parity.mjs > "$LOCAL_WORK/grind-parity.sql"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/grind-parity.sql"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql
+          # Old and Raid-only campaigns must keep their original receipts after the patch.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-campaign.sql -f tests/sql/cwl-grind-donation-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
       - name: Encrypted private-schema COPY recovery including conflicting variants
         run: |
           set -euo pipefail
@@ -118,6 +153,48 @@ jobs:
           psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$window_sql" > "$work/window-after"
           cmp "$work/before" "$work/after"
           cmp "$work/window-before" "$work/window-after"
+      - name: Encrypted public campaign COPY recovery and immutable weighted replay
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/flex-backup"
+          mkdir -p "$work"
+          # Run the same accepted owner/draw fixture, retaining only synthetic
+          # rows in this disposable database for a real dump/restore replay.
+          python3 - "$work" <<'PY'
+          from pathlib import Path
+          import sys
+          root=Path(sys.argv[1])
+          fixture=Path("tests/sql/cwl-grind-flexible-pool.sql").read_text().rstrip()
+          assert fixture.endswith("ROLLBACK;")
+          (root/"seed.sql").write_text(fixture[:-len("ROLLBACK;")]+"COMMIT;\n")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql"
+          # Same default data-only COPY flags as encrypted production backup.
+          supabase db dump --db-url "$DB_URL" --data-only --use-copy -f "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          python3 - "$work" <<'PY'
+          from pathlib import Path
+          import sys
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          section=copy_sections(root/"recovered.sql")["public.cwl_activity_campaigns"]
+          i=section["columns"].index("clan_id")
+          rows=[r for r in section["rows"] if r.split("\t")[i]=="f3550000-0000-4000-8000-000000000012"]
+          assert len(rows)==3
+          (root/"campaigns.sql").write_text(section["sql"].splitlines()[0]+"\n"+"\n".join(rows)+"\n\\.\n")
+          PY
+          copy_sql="COPY (SELECT * FROM public.cwl_activity_campaigns WHERE clan_id='f3550000-0000-4000-8000-000000000012' ORDER BY id) TO STDOUT"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" > "$work/before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -c "DELETE FROM public.cwl_activity_campaigns WHERE clan_id='f3550000-0000-4000-8000-000000000012';" -f "$work/campaigns.sql" -c COMMIT
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" > "$work/after"
+          cmp "$work/before" "$work/after"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-restored-draw.sql
       - uses: actions/upload-artifact@v4
         if: success()
         with:

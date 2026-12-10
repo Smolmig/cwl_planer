@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.53.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Flexible Ziele und Bonuslose",
+    "description": "Pflicht- und Wahlkategorien kombinieren, zusätzliche Kategorien oder höhere Ziele optional mit begrenzten Bonuslosen belohnen. CWL bleibt getrennt, frühere Ziehungen bleiben erhalten."
+  },
+  {
     "version": "v1.52.0",
     "releaseType": "minor",
     "date": "2026-12-10",
