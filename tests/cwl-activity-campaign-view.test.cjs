@@ -425,3 +425,18 @@ test("Owner replacement requires explicit confirmation, then shows current winne
   root.querySelector('[aria-label="Grund für Nachziehung"]').value="declined";confirmed=true;btn("Ersatz ziehen").click();await tick();assert.equal(calls.at(-1).title,"declined");assert.equal(calls.at(-1).revision,2);assert.match(root.querySelector(".grind-winner-review").textContent,/Spieler B/);assert.match(root.textContent,/Spieler A · Gewinn verfallen/);assert.equal(btn("Ersatz ziehen"),undefined);assert.deepEqual(saved.official,receipt);
  }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
 });
+
+test("Exhausted pool may be closed only after explicit owner confirmation",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  const a={name:"Spieler A",tag:"#2PYL"},receipt={winner:a,pool:[a],ticket:0,rows:[],witness:"fixture"};
+  let saved={id:"saved",title:"Existing",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,official:receipt,replacementDraws:[],winnerReview:{status:"not_confirmed"}},confirmed=false;
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",confirmUnawarded:async()=>confirmed,api:async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="close_unawarded")saved={...saved,revision:3,winnerReview:{status:"unawarded"}};return saved}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.equal(btn("Ersatz ziehen"),undefined);btn("Ohne Gewinnvergabe abschließen").click();await tick();assert.equal(calls.filter(r=>r.action==="close_unawarded").length,0);
+  confirmed=true;btn("Ohne Gewinnvergabe abschließen").click();await tick();assert.equal(calls.at(-1).revision,2);assert.match(root.querySelector(".grind-winner-review").textContent,/ohne Gewinnvergabe abgeschlossen/);assert.equal(btn("Discord bestätigen"),undefined);assert.equal(btn("Ohne Gewinnvergabe abschließen"),undefined);assert.deepEqual(saved.official,receipt);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
