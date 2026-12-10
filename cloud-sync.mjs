@@ -912,6 +912,12 @@ const cloud={
   const expected=clanId,epoch=accountEpoch,actor=user?.id,tag=this.getActiveClanTag();
   const valid=()=>this.active&&role==="owner"&&!!actor&&!!expected&&clanId===expected&&accountEpoch===epoch&&user?.id===actor&&this.getActiveClanTag()===tag&&request?.context?.clanId===expected&&request?.context?.clanTag===tag&&request?.context?.session===epoch;
   if(!valid()||!navigator.onLine)throw Error("activity_context_unavailable");
+  if(request.action==="confirmed_review"){
+   const {data,error:err}=await sb.rpc("cwl_grind_confirmed_review",{p_clan:expected,p_id:request.id,p_revision:request.revision,p_witness:request.witness,p_confirm:request.confirmed===true});
+   if(!valid())throw Error("activity_context_changed");
+   if(err)throw Error(err.message||"activity_unavailable");
+   return data;
+  }
   if(request.action==="coverage_review"){
    const {data,error:err}=await sb.rpc("cwl_grind_coverage_review",{p_clan:expected,p_id:request.id,p_witness:request.witness});
    if(!valid())throw Error("activity_context_changed");
