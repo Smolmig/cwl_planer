@@ -12,6 +12,8 @@ on:
       - 'supabase/experimental/grind-raid-eventwide.sql'
       - 'supabase/experimental/grind-new-source-campaign.sql'
       - 'supabase/experimental/grind-public-progress.sql'
+      - 'supabase/experimental/grind-public-refresh.sql'
+      - 'tests/sql/cwl-grind-public-refresh.sql'
       - 'tests/sql/cwl-grind-public-progress.sql'
       - 'tests/sql/cwl-grind-new-source-campaign.sql'
       - 'supabase/experimental/grind-battle-*.sql'
@@ -134,6 +136,9 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-evidence.sql -f supabase/experimental/grind-battle-scope.sql -f supabase/experimental/grind-battle-control.sql -f supabase/experimental/grind-battle-membership.sql -f supabase/experimental/grind-battle-progress.sql -f supabase/experimental/grind-games-counter.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-new-source-campaign.sql -f tests/sql/cwl-grind-new-source-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-public-progress.sql -f tests/sql/cwl-grind-public-progress.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-public-refresh.sql -f tests/sql/cwl-grind-public-refresh.sql
+          # Recheck original owner draw/ACL contract after extracting the evaluator.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
         run: |
           set -euo pipefail

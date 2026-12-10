@@ -42,7 +42,7 @@ SET LOCAL ROLE anon;
 DO $test$ BEGIN
  IF public.cwl_grind_public_read(current_setting('test.grind_public_id')::uuid)#>>'{official,ticket}'<>'0' THEN RAISE EXCEPTION 'anonymous result unavailable';END IF;
  IF public.cwl_grind_public_read(gen_random_uuid()) IS NOT NULL THEN RAISE EXCEPTION 'unknown event returned';END IF;
- IF has_table_privilege('anon','private.cwl_grind_publications','SELECT') OR has_function_privilege('anon','public.cwl_grind_publication_manage(uuid,uuid,text)','execute') THEN RAISE EXCEPTION 'anonymous private access';END IF;
+ IF has_schema_privilege('anon','private','USAGE') OR has_function_privilege('anon','public.cwl_grind_publication_manage(uuid,uuid,text)','execute') THEN RAISE EXCEPTION 'anonymous private access';END IF;
 END $test$;
 RESET ROLE;
 ROLLBACK;
