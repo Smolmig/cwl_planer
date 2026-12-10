@@ -682,3 +682,7 @@ Alte Drafts [#45](https://github.com/Smolmig/cwl_planer/pull/45), [#109](https:/
 3. **P0 #104 weiter BLOCKIERT:** Kein Supabase-Staging; Draft-Backfill/RPC/Source-Reader nicht produktiv aufrufen. Vor Freigabe Staging, Original-API-Nachweis, Lock/RLS/Rollback/Backup und separate fachliche Freigabe verlangen. Unbekannte CWL-Misses bleiben unbekannt.
 4. Nächsten Scheduled-Backup-Status kontrollieren; vorheriger 504-CLI-Installationsfehler 08.11. durch Retry erfolgreich, isolierter Restore-Test grün; keine dauerhafte Zuverlässigkeit behaupten.
 5. Keine Änderung an produktiver DB, gespielten Aufstellungen, CWL-Solver, Rollen/Auth/RLS, Edge-Collector oder separater Offline-PWA. Diese Übergabe nach jeder Arbeitsrunde mit tatsächlichen Nachweisen aktualisieren.
+
+
+## 10.12.2026 – Grind pilot and future CWL UX
+Current priority #417: first real tracking test today, intended official event 11 Dec (not created yet). Approved Obsidian V4.1 exact stylesheet, real public route, fixed ring, both browsers passed. Production backend and collector v26 installed, fast capture and snapshot jobs active, Ranked/Multiplayer and Games goals remain gated. See [GRIND_PILOT_RELEASE.md](GRIND_PILOT_RELEASE.md) for precise release gates, versions, pilot checklist, next steps. Future CWL redesign / intelligent planner priorities captured separately in [CLOUD_UX_ARCHITECTURE_ROADMAP.md](CLOUD_UX_ARCHITECTURE_ROADMAP.md); do not start redesign now. GitHub docs are source of truth.
