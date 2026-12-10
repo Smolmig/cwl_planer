@@ -1,3 +1,5 @@
+> Latest: v1.55.1 deployed (a7461021, Pages 48584916522), independent source migration 20261210154759 already installed; Multiplayer goals enabled, other new modes disabled. Current work public replay branch. See latest section GRIND_PILOT_RELEASE.md.
+
 > Latest 10.12.2026: #422 mobile timed form non-overlap UAT passed Chromium/WebKit at eight widths; final refinement adds grouped date/time, primary save and actual screenshot artifacts. Production still v1.55.0. Latest CI, versioned release, SQL deployment and mode enable pending; see GRIND_PILOT_RELEASE.md.
 
 > Latest 10.12.2026 16:28 CET: v1.55.0 deployed (Pages 48580495731); active work independent goal readiness branch feature/grind-independent-source-readiness. No repeat time migration. See last section of GRIND_PILOT_RELEASE.md.

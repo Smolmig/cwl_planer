@@ -10,7 +10,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
  try{
   const page=await b.newPage({viewport:{width:390,height:844},serviceWorkers:"block"}),errors=[],requests=[];let data=fixture(),networkError=false;
   page.on("pageerror",e=>errors.push(e.message));
-  const assets={"grind.html":"text/html","grind-obsidian.css":"text/css","grind-public-app.mjs":"text/javascript","grind-public-view.mjs":"text/javascript","grind-obsidian-model.mjs":"text/javascript","grind-obsidian-view.mjs":"text/javascript","grind-obsidian-components.mjs":"text/javascript"};
+  const assets={"grind.html":"text/html","grind-obsidian.css":"text/css","grind-public-app.mjs":"text/javascript","grind-public-view.mjs":"text/javascript","grind-obsidian-model.mjs":"text/javascript","grind-obsidian-view.mjs":"text/javascript","grind-obsidian-components.mjs":"text/javascript","cwl-raffle-reveal.mjs":"text/javascript"};
   await page.route("**/*",async route=>{
    const req=route.request(),u=new URL(req.url());
    if(u.hostname==="grind.test"){
@@ -64,6 +64,30 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
+  // A real public receipt fixture: existing ticket order, stored winner only.
+  assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
+  data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
+  await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);
+  const before=requests.length;
+  await page.getByRole("button",{name:"Ziehung ansehen"}).click();
+  await page.locator("dialog[open] .draw-stage").waitFor();
+  assert.match(await page.locator(".draw-tile.is-selected").innerText(),/LOS 008[\s\S]*Beta <script>/);
+  assert.equal(await page.locator(".draw-reveal script").count(),0);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await page.getByRole("button",{name:"Ergebnis anzeigen",exact:true}).click();
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnlos 8 von 100/);
+  assert.doesNotMatch(await page.locator("[data-raffle-winner]").innerText(),new RegExp(ref(1)));
+  await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
+  await page.emulateMedia({reducedMotion:"reduce"});
+  await page.getByRole("button",{name:"Ziehung ansehen"}).click();
+  assert.equal(await page.locator("[data-raffle-winner]").isVisible(),true);
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
+  await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
+  assert.equal(requests.length,before);
+  await page.setViewportSize({width:1366,height:768});
+  data=fixture();await page.reload();await page.locator(".hero").waitFor();
   networkError=true;await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   networkError=false;data=null;await page.locator(".live-alert").getByRole("button",{name:"Erneut versuchen"}).click();await page.getByText("Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.").waitFor();assert.equal(await page.locator(".member").count(),0);assert.equal(await page.locator("dialog[open]").count(),0);
   assert.ok(requests.length>=4);assert.deepEqual(errors,[]);

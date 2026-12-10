@@ -37,7 +37,7 @@ export function raffleReel(rows,ticket,winnerTag){
  const stop=36,tiles=Array.from({length:stop+4},(_,i)=>lookup(((ticket+(i-stop)*step)%total+total)%total));
  return {tiles,stop,total};
 }
-export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=false,subtitle="",delay=8200,onReveal=()=>{},rows=[],ticket=null,test=false}){
+export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=false,subtitle="",delay=8200,onReveal=()=>{},rows=[],ticket=null,test=false,publicReplay=false}){
  const wrap=el("section","","draw-reveal");
  const style=el("style",`
  .draw-reveal{position:relative;overflow:hidden;text-align:center;border:1px solid #806431;border-radius:20px;margin:12px 0 18px;isolation:isolate;color:#f8ecd0;background:radial-gradient(ellipse at 50% 0%,#3d2c17 0%,#1b1815 38%,#101013 82%);padding:clamp(16px,4vw,36px) 0}
@@ -88,7 +88,7 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  const duration=Math.max(0,Math.min(12000,Number.isFinite(delay)?delay:8200));
  wrap.style.setProperty("--duration",duration+"ms");
  const phase=el("p","Die Lose laufen …","draw-subtitle");
- pending.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"GOLDPASS · OFFIZIELLE ZIEHUNG","draw-label"),
+ pending.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":publicReplay?"GOLDPASS · WIEDERGABE":"GOLDPASS · OFFIZIELLE ZIEHUNG","draw-label"),
   el("h3","Wer gewinnt?","draw-title"),phase);
  const reel=raffleReel(rows,ticket,winnerTag);
  let stage=null;
@@ -111,7 +111,7 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  trophy.append(symbol);
  result.append(el("p",test?"TESTZIEHUNG – UNVERBINDLICH":"OFFIZIELLES ERGEBNIS","draw-label"),
   trophy,el("p","Herzlichen Glückwunsch!","draw-subtitle"),el("h3",String(winnerName||winnerTag||"")),
-  el("p",String(winnerTag||""),"draw-tag"));
+  el("p",publicReplay?"":String(winnerTag||""),"draw-tag"));
  if(subtitle)result.append(el("p",subtitle,"draw-subtitle"));
  if(reel)result.append(el("p","Gewinnlos "+(ticket+1)+" von "+reel.total,"draw-subtitle"));
  const sparks=el("div","","draw-confetti");sparks.hidden=true;sparks.setAttribute("aria-hidden","true");
@@ -126,7 +126,7 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  if(motion){
   result.hidden=true;
   const frame=globalThis.requestAnimationFrame;
-  if(typeof frame==="function")frame(()=>{if(wrap.isConnected&&!shown&&typeof wrap.scrollIntoView==="function")wrap.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})});
+  if(!publicReplay&&typeof frame==="function")frame(()=>{if(wrap.isConnected&&!shown&&typeof wrap.scrollIntoView==="function")wrap.scrollIntoView({block:"center",inline:"nearest",behavior:"instant"})});
   if(reel){
    if(duration>=3000)later(Math.round(duration*.72),()=>{phase.textContent="Die Entscheidung fällt …"});
    later(duration,()=>{stage.classList.add("settled");phase.textContent="Das Gewinnlos steht fest!"});

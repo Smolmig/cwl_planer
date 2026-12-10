@@ -14,6 +14,8 @@ export function validatePublicSnapshot(x){
  if(x.official){
   const o=x.official;
   if(!Array.isArray(o.pool)||!safeCount(o.ticket)||o.ticket>=x.totalTickets||!playerId(o.winnerId)||!x.participants.some(p=>p.id===o.winnerId)||o.pool.some(p=>!playerId(p.id)||!safeCount(p.tickets)||p.tickets===0)||o.pool.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_official");
+  const poolIds=new Set(o.pool.map(p=>p.id));
+  if(poolIds.size!==o.pool.length||o.pool.some(p=>!x.participants.some(q=>q.id===p.id&&q.tickets===p.tickets)))throw Error('invalid_official_pool');
   let offset=o.ticket;const winner=o.pool.find(p=>{if(offset<p.tickets)return true;offset-=p.tickets;return false});
   if(winner?.id!==o.winnerId)throw Error("invalid_winner");
  }

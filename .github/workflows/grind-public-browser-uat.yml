@@ -5,6 +5,7 @@ on:
       - 'grind.html'
       - 'grind-public*'
       - 'grind-obsidian*'
+      - 'cwl-raffle-reveal.mjs'
       - 'docs/design/grind-obsidian-v4.1-reference.html'
       - 'tests/grind-obsidian-model.test.cjs'
       - 'tests/grind-public*.test.cjs'
