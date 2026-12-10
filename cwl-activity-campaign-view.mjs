@@ -508,7 +508,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   }
   const saveBtn=button(current?"Änderungen speichern":"Verlosung anlegen",save,busy||!dirty);const savebar=n("div","","grind-owner-save");saveBtn.classList.add("primary");savebar.append(saveBtn);root.append(savebar);activeStart=root.children.length;
   if(!current){navigation.lastElementChild.disabled=true;show(section==="players"?"event":section);return;}
-  const drawStatus=grindDrawStatus(current,{ended,dirty,now:clock().getTime()}),drawPanel=n("section","","goldpass-player grind-draw-status");
+  const drawStatus=grindDrawStatus(current,{ended,dirty,now:clock().getTime()}),drawPanel=n("section","","grind-draw-status");
   drawPanel.dataset.drawState=drawStatus.kind;
   drawPanel.append(n("h3",drawStatus.title),n("p",drawStatus.detail,"statusline"));
   if(current.endAt)drawPanel.append(n("p","Eventende: "+localLabel(current.endAt),"statusline"));
