@@ -15,30 +15,7 @@ DECLARE actor uuid:=auth.uid(); own text; c public.cwl_activity_campaigns%rowtyp
 BEGIN
  IF p_action IN ('draw','review_winner') THEN
   SELECT clash_tag INTO own FROM public.cwl_clans WHERE id=p_clan AND owner_user_id=actor FOR SHARE;
-  IF actor IS NULL OR NOT FOUND OR coalesce(own,'') !~ '^#[0289PYLQGRJCUV]{3,15}
-  -- Same lock order as draw and publication refresh. Never accept an actor from the client.
-  SELECT clash_tag INTO own FROM public.cwl_clans WHERE id=p_clan AND owner_user_id=actor FOR SHARE;
-  IF actor IS NULL OR NOT FOUND OR coalesce(own,'') !~ '^#[0289PYLQGRJCUV]{3,15}$' THEN RAISE EXCEPTION 'activity_owner_only' USING ERRCODE='42501'; END IF;
-  SELECT * INTO c FROM public.cwl_activity_campaigns WHERE id=p_id AND clan_id=p_clan AND clan_tag=own FOR UPDATE;
-  IF NOT FOUND THEN RAISE EXCEPTION 'activity_not_found' USING ERRCODE='42501';END IF;
-  IF c.official IS NOT NULL THEN RAISE EXCEPTION 'activity_already_drawn';END IF;
-  IF p_revision IS DISTINCT FROM c.revision THEN RAISE EXCEPTION 'activity_revision_conflict' USING ERRCODE='40001';END IF;
-  -- FK ON DELETE CASCADE removes only the event's public projection/token.
-  DELETE FROM public.cwl_activity_campaigns WHERE id=c.id AND clan_id=p_clan AND clan_tag=own;
-  RETURN jsonb_build_object('deleted',true,'id',c.id);
- END IF;
- result:=private.cwl_activity_manage_internal(actor,p_clan,p_action,p_id,p_revision,p_title,p_start,p_end,p_rules,p_decisions,p_witness,p_player,p_discord);
- IF p_action='capabilities' THEN result:=result||jsonb_build_object('deleteAvailable',true,'winnerReviewAvailable',true);END IF;
- IF p_action='read' THEN
-  SELECT * INTO c FROM public.cwl_activity_campaigns WHERE id=p_id AND clan_id=p_clan;
-  IF c.winner_review IS NOT NULL THEN result:=result||jsonb_build_object('winnerReview',c.winner_review);END IF;
- END IF;
- RETURN result;
-END
-$function$;
-REVOKE ALL ON FUNCTION private.cwl_activity_manage(uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean) FROM PUBLIC,anon,service_role;
-GRANT EXECUTE ON FUNCTION private.cwl_activity_manage(uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean) TO authenticated;
- THEN RAISE EXCEPTION 'activity_owner_only' USING ERRCODE='42501';END IF;
+  IF actor IS NULL OR NOT FOUND OR coalesce(own,'') !~ '^#[0289PYLQGRJCUV]{3,15}$' THEN RAISE EXCEPTION 'activity_owner_only' USING ERRCODE='42501';END IF;
   SELECT * INTO c FROM public.cwl_activity_campaigns WHERE id=p_id AND clan_id=p_clan AND clan_tag=own FOR UPDATE;
   IF NOT FOUND THEN RAISE EXCEPTION 'activity_not_found' USING ERRCODE='42501';END IF;
   IF p_action='review_winner' THEN
@@ -69,7 +46,11 @@ GRANT EXECUTE ON FUNCTION private.cwl_activity_manage(uuid,text,uuid,bigint,text
   RETURN jsonb_build_object('deleted',true,'id',c.id);
  END IF;
  result:=private.cwl_activity_manage_internal(actor,p_clan,p_action,p_id,p_revision,p_title,p_start,p_end,p_rules,p_decisions,p_witness,p_player,p_discord);
- IF p_action='capabilities' THEN result:=result||jsonb_build_object('deleteAvailable',true);END IF;
+ IF p_action='capabilities' THEN result:=result||jsonb_build_object('deleteAvailable',true,'winnerReviewAvailable',true);END IF;
+ IF p_action='read' THEN
+  SELECT * INTO c FROM public.cwl_activity_campaigns WHERE id=p_id AND clan_id=p_clan;
+  IF c.winner_review IS NOT NULL THEN result:=result||jsonb_build_object('winnerReview',c.winner_review);END IF;
+ END IF;
  RETURN result;
 END
 $function$;

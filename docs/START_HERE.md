@@ -1,3 +1,5 @@
+> Latest: winner review candidate fixed after static SQL review; use feature/grind-winner-review-fixed only. Earlier branches incomplete or malformed. PR/CI blocked by connector errors; no production installation. v1.57.0 live.
+
 > Latest: v1.57.0 Pages success, deletion migration already installed. Winner review branch feature/grind-winner-review-uat adds separate post-draw confirmation status and public generic handover status. Not installed. Read latest GRIND_PILOT_RELEASE.md. No replacement policy yet. Earlier winner review branches incomplete; use current PR.
 
 > Latest: #425 v1.57.0 all eight versioned workflows green; production deletion migration 20261210165642 installed and verified, existing event/link unchanged. Do NOT reapply. Website release pending merge/Pages. Next Discord winner workflow. See last section of GRIND_PILOT_RELEASE.md.
