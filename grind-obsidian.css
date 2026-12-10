@@ -43,3 +43,7 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
 
 /* Explicit same-window return for owner-opened links, no effect on shared public links. */
 .nav .planner-return,.mobile-nav .planner-return{box-sizing:border-box;text-decoration:none;color:#c6c6ca;display:flex;align-items:center;justify-content:center;gap:6px;border:1px solid transparent;border-radius:8px;min-width:0;white-space:nowrap;font-size:12px;padding:8px;min-height:38px}.planner-return:focus-visible{outline:2px solid var(--gold);outline-offset:2px}.planner-return:hover{color:var(--gold)}.mobile-nav .planner-return{flex:1;display:grid;justify-items:center;gap:2px;font-size:10px;min-height:46px;padding:5px}.nav .planner-return .icon{width:16px;height:16px}
+
+/* Bonus is an activity milestone; awarded tickets remain server-authoritative. */
+.progress.bonus-stage:not(.met)>i{background:var(--gold)}
+.goal.bonus-stage .check.open{color:var(--gold)}
