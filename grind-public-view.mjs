@@ -32,6 +32,7 @@ export function validatePublicSnapshot(x){
   }
  }
  if(x.prizeStatus==="unawarded"&&(x.replacementDraws?.at(-1)||x.official).pool.length!==1)throw Error("invalid_unawarded_pool");
+ if(x.closedAt!=null&&(!Number.isFinite(Date.parse(x.closedAt))||x.official||x.totalTickets!==0||x.participants.some(p=>p.status==="unknown"||p.status==="qualified")))throw Error("invalid_empty_closure");
  return x;
 }
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
@@ -52,6 +53,7 @@ export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
   const info=n("p",pending?"Eventstand wird geladen …":!id?"Öffne den vollständigen Eventlink aus deinem Clan.":unavailable?"Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.":failed?"Aktualisierung fehlgeschlagen. "+(snapshot?"Der angezeigte Stand ist möglicherweise veraltet.":"Bitte erneut versuchen."):"Automatisch aktualisiert · keine Anmeldung erforderlich.","status muted");info.setAttribute("role","status");root.append(info);
   if(!snapshot){if(id&&!pending&&!unavailable)root.append(button("Erneut versuchen",refresh));return}
   if(failed||Date.now()-Date.parse(snapshot.refreshedAt)>15*60000&&!snapshot.official)root.append(n("p","Fortschrittsstand möglicherweise veraltet. Einzelne Quellen können später aktualisiert werden.","notice"));
+  if(snapshot.closedAt)root.append(n("h2","Ohne Gewinner abgeschlossen"),n("p","Keine gültigen Lose vorhanden. Es wurde kein Gewinner gezogen."));
   if(snapshot.official){
    const o=snapshot.replacementDraws?.at(-1)||snapshot.official,winner=snapshot.participants.find(p=>p.id===o.winnerId),result=n("section","","winner");
    result.append(n("small","OFFIZIELLES ERGEBNIS"),n("strong",snapshot.prizeStatus==="unawarded"?"Ohne Gewinnvergabe abgeschlossen":winner.name),n("p",(snapshot.prizeStatus==="unawarded"?"Letzte Ziehung: "+winner.name:snapshot.prizeStatus==="pending"?"Gezogener Spieler":"Gewinner")+" · Los "+(o.ticket+1)+" von "+o.pool.reduce((n,p)=>n+p.tickets,0)),n("small","Gespeichert am "+timestamp(o.drawnAt)));root.append(result);
