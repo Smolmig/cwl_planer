@@ -34,12 +34,12 @@ export function activityCalendar(start,end){
   legendI:{full:null,reason:"separate_format"},clanGames:{full:null,reason:"event_dates_unconfirmed"}};
 }
 export const ACTIVITY_PRESETS=Object.freeze([
- Object.freeze({id:"balanced",name:"Ausgewogener Grind",description:"Regelmäßige Teilnahme ohne täglichen Pflicht-Grind.",donationsPerWeek:700,warParticipation:0.65,starsPerAttack:2,rankedPct:65,raidPct:75}),
- Object.freeze({id:"active",name:"Aktiver Clan",description:"Für regelmäßige CW-Spieler und aktive Spender.",donationsPerWeek:1000,warParticipation:0.8,starsPerAttack:2.4,rankedPct:80,raidPct:90}),
- Object.freeze({id:"challenge",name:"Grind-Challenge",description:"Ambitioniert, aber unter dem angenommenen Leistungsmaximum.",donationsPerWeek:1500,warParticipation:0.9,starsPerAttack:2.6,rankedPct:90,raidPct:100})
+ Object.freeze({id:"balanced",name:"Ausgewogener Grind",description:"Regelmäßige Teilnahme ohne täglichen Pflicht-Grind.",donationsPerWeek:350,warParticipation:0.65,starsPerAttack:2,triplesPerAttack:0.4,rankedPct:65,raidPct:75}),
+ Object.freeze({id:"active",name:"Aktiver Clan",description:"Für regelmäßige CW-Spieler und aktive Spender.",donationsPerWeek:600,warParticipation:0.8,starsPerAttack:2.4,triplesPerAttack:0.6,rankedPct:80,raidPct:90}),
+ Object.freeze({id:"challenge",name:"Grind-Challenge",description:"Ambitioniert, aber unter dem angenommenen Leistungsmaximum.",donationsPerWeek:900,warParticipation:0.9,starsPerAttack:2.6,triplesPerAttack:0.7,rankedPct:90,raidPct:100})
 ]);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
-export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,raids=false,raidWeekends=false}={}){
+export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,raids=false,raidWeekends=false,selectedMetrics=null}={}){
  const period=activityPeriod(start,end),p=ACTIVITY_PRESETS.find(x=>x.id===id);
  if(!p)throw Error("invalid_preset");
  // Explicit scenario, not a calendar prediction. Default: two normal wars
@@ -54,12 +54,20 @@ export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,ra
  const cwStars=Math.floor(plannedAttacks*p.starsPerAttack);
  const donations=Math.max(1,Math.round(p.donationsPerWeek*period.weeks/25)*25);
  const calendar=activityCalendar(start,end);
- const rules=[{metric:"donations",minimum:donations}];
- if(cwStars>0)rules.push({metric:"cwStars",minimum:cwStars});
+ // Recommendations for every currently released numeric goal; alternate
+ // CW metrics are options, not three compulsory goals in the same category.
+ const suggestions={donations,...(attacks>0?{
+  cwAttacks:Math.max(1,plannedAttacks),
+  cwStars:Math.max(1,cwStars),
+  cwTriples:Math.max(1,Math.floor(plannedAttacks*p.triplesPerAttack))
+ }:{}),...(calendar.raid.full>0?{raidCompletedWeekends:Math.ceil(calendar.raid.full*p.raidPct/100)}:{})};
+ const defaults=["donations","cwStars",...(raidWeekends?["raidCompletedWeekends"]:[])];
+ if(selectedMetrics!==null&&(!Array.isArray(selectedMetrics)||selectedMetrics.some(x=>typeof x!=="string")))throw Error("invalid_preset_metrics");
+ const rules=[...new Set(selectedMetrics??defaults)].filter(k=>Object.hasOwn(suggestions,k)&&
+  (k!=="raidCompletedWeekends"||raidWeekends)).map(metric=>({metric,minimum:suggestions[metric]}));
  if(ranked)rules.push({metric:"rankedParticipationPct",minimum:p.rankedPct});
  if(raids)rules.push({metric:"raidParticipationPct",minimum:p.raidPct});
- if(raidWeekends&&calendar.raid.full>0)rules.push({metric:"raidCompletedWeekends",minimum:Math.max(1,Math.floor(calendar.raid.full*p.raidPct/100))});
- return {preset:p.id,period,rules,calendar,assumptions:{normalWars:wars,estimated:normalWars===undefined,cwlOverlap,
+ return {preset:p.id,period,rules,suggestions,calendar,assumptions:{normalWars:wars,estimated:normalWars===undefined,cwlOverlap,
   maximumAttacks:attacks,maximumStars:attacks*3,plannedAttacks,starsPerAttack:p.starsPerAttack,
   donationsPerWeek:p.donationsPerWeek,rankedPct:p.rankedPct,raidPct:p.raidPct}};
 }

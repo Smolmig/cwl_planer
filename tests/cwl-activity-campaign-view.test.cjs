@@ -165,12 +165,12 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   view.open();await tick();btn("Testen").click();assert.equal(control("Teilnahmeregel").value,"all");
   for(const name of ["CWL-Sterne","CWL-Angriffe","CWL-Dreier"])assert.equal(control(name),undefined);
   set("Ende (einschließlich)","2026-12-24");btn("Aktiver Clan").click();
-  assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"2000");
+  assert.equal(root.querySelector('[aria-label="Mindestziel Spenden"]').value,"1200");
   set("Teilnahmeregel","flex");set("Benötigte Wahlkategorien","1");
   control("Bonuslose aktivieren").click();
   assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
   assert.match(root.textContent,/Grundlose \+ .* Bonuslose/);
-  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","2000");
+  set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","1200");
   assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
   set("Bonusziel Spenden","4000");assert.ok(btn("Testziehung starten"));
   set("Benötigte Wahlkategorien","9");assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);
@@ -204,5 +204,25 @@ test("Legacy Grind CWL goals remain visible and unchanged until explicitly remov
   assert.ok(control("Normale CW-Sterne"));btn("Änderungen speichern").click();await tick();
   assert.deepEqual(saved.rules,[{metric:"donations",minimum:100}]);
   assert.equal(control("CWL-Sterne"),undefined);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("template keeps chosen CW metric and suggests period-specific new goals, no capital gold or raw raid goals",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  const v=createActivityCampaignView({root,getContext:()=>c,api:async()=>[],today:()=>"2026-12-11"});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();btn("Testen").click();
+  const end=control("Ende (einschließlich)");end.value="2026-12-24";end.dispatchEvent(new dom.window.Event("change"));
+  btn("Aktiver Clan").click();control("Normale CW-Sterne").click();control("Normale CW-Angriffe").click();
+  assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Angriffe"]').value,"6");
+  btn("Grind-Challenge").click();
+  assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Sterne"]'),null);
+  assert.equal(root.querySelector('[aria-label="Mindestziel Normale CW-Angriffe"]').value,"7");
+  assert.equal(control("Hauptstadtgold"),undefined);assert.equal(control("Raid-Angriffe"),undefined);
+  assert.ok(control("Vollständige Raid-Wochenenden"));
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });

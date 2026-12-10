@@ -21,7 +21,7 @@ test("Preset goals scale to period and planned CWs; ranked and raid opt in",asyn
  const c=presetTargets("challenge","2026-12-01","2026-12-31");
  assert.equal(b.assumptions.normalWars,6);assert.equal(b.assumptions.maximumStars,36);
  assert.deepEqual([b,a,c].map(x=>x.rules.find(r=>r.metric==="cwStars").minimum),[14,21,26]);
- assert.deepEqual([b,a,c].map(x=>x.rules[0].minimum),[3100,4425,6650]);
+ assert.deepEqual([b,a,c].map(x=>x.rules[0].minimum),[1550,2650,3975]);
  assert.ok([b,a,c].every(x=>x.rules.find(r=>r.metric==="cwStars").minimum<x.assumptions.maximumStars));
  const custom=presetTargets("active","2026-12-01","2026-12-31",{normalWars:12,ranked:true,raids:true});
  assert.equal(custom.assumptions.maximumStars,72);
@@ -63,8 +63,18 @@ test("Christmas Grind calendar counts only whole Raid and Ranked windows; partia
 test("Raid presets opt in to complete weekends, never estimated participation percentages",async()=>{
  const {presetTargets}=await load();
  const p=presetTargets("active","2026-12-11","2026-12-24",{raidWeekends:true});
- assert.deepEqual(p.rules.filter(r=>r.metric.startsWith("raid")),[{metric:"raidCompletedWeekends",minimum:1}]);
+ assert.deepEqual(p.rules.filter(r=>r.metric.startsWith("raid")),[{metric:"raidCompletedWeekends",minimum:2}]);
  assert.equal(presetTargets("challenge","2026-12-11","2026-12-24",{raidWeekends:true}).rules.find(r=>r.metric==="raidCompletedWeekends").minimum,2);
  assert.equal(presetTargets("active","2026-12-12","2026-12-13",{raidWeekends:true}).rules.some(r=>r.metric.startsWith("raid")),false);
  assert.equal(presetTargets("active","2026-12-11","2026-12-24").rules.some(r=>r.metric.startsWith("raid")),false);
+});
+
+test("recommendations cover alternate CW goals and whole raids without requiring all goals",async()=>{
+ const {presetTargets}=await load();
+ const p=presetTargets("active","2026-12-11","2026-12-24",{normalWars:4,raidWeekends:true,selectedMetrics:["cwAttacks","raidCompletedWeekends"]});
+ assert.deepEqual(p.rules,[{metric:"cwAttacks",minimum:6},{metric:"raidCompletedWeekends",minimum:2}]);
+ assert.equal(p.suggestions.cwTriples,3);assert.equal(p.suggestions.cwStars,14);assert.equal(p.suggestions.donations,1200);
+ assert.equal(p.suggestions.capitalGold,undefined);assert.equal(p.suggestions.raidAttacks,undefined);
+ const zero=presetTargets("active","2026-12-12","2026-12-13",{normalWars:0,raidWeekends:true});
+ assert.equal(zero.suggestions.cwAttacks,undefined);assert.equal(zero.suggestions.raidCompletedWeekends,undefined);
 });
