@@ -50,7 +50,12 @@ BEGIN
  a:=$old$  for rule in select value from jsonb_array_elements(p_rules) loop
    k:=rule->>'metric';
    if k in ('discord','voted','onePerPerson') then$old$;
- b:=$new$  select value->'minimum' into flexible from jsonb_array_elements(p_rules) where value->>'metric'='qualificationPolicy';
+ b:=$new$  -- New or edited Grind conditions may not include CWL metrics. Old
+  -- campaigns may still be read, drawn, or have decisions saved unchanged.
+  if (p_action='create' or p_rules is distinct from c.rules) and exists(
+   select 1 from jsonb_array_elements(p_rules) r where left(r->>'metric',3)='cwl'
+  ) then raise exception 'cwl_separate_raffle';end if;
+  select value->'minimum' into flexible from jsonb_array_elements(p_rules) where value->>'metric'='qualificationPolicy';
   if exists(select 1 from jsonb_array_elements(p_rules) where value->>'metric'='qualificationPolicy') then
    if jsonb_typeof(flexible) is distinct from 'object' then raise exception 'invalid_grind_policy';end if;
    select coalesce(jsonb_agg(value order by ord),'[]'::jsonb) into goals from jsonb_array_elements(p_rules) with ordinality t(value,ord)

@@ -20,6 +20,10 @@ BEGIN
  THEN RAISE EXCEPTION 'weighted ticket boundaries';END IF;
  BEGIN PERFORM private.cwl_grind_ticket_owner(p,10);RAISE EXCEPTION 'unexpected ticket';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'invalid_grind_ticket' THEN RAISE;END IF;END;
 END $test$;
+INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,rules)
+VALUES('f3550000-0000-4000-8000-000000000017','f3550000-0000-4000-8000-000000000012','#2PYL','Legacy CWL fixture',
+ (now() at time zone 'Europe/Vienna')::date-7,(now() at time zone 'Europe/Vienna')::date-1,
+ '[{"metric":"cwlStars","minimum":3}]');
 SET LOCAL ROLE authenticated;
 DO $test$
 DECLARE c uuid:='f3550000-0000-4000-8000-000000000012';id uuid:='f3550000-0000-4000-8000-000000000014';t date:=(now() at time zone 'Europe/Vienna')::date;r jsonb;s jsonb;o jsonb;blocked boolean;
@@ -38,6 +42,24 @@ BEGIN
  IF o#>>'{official,winner,tag}'<>'#Q9QL' OR (o#>>'{official,ticket}')::int NOT BETWEEN 0 AND 3 OR o#>>'{official,pool,0,tickets}'<>'4' THEN RAISE EXCEPTION 'weighted official wrong %',o;END IF;
  r:=public.cwl_activity_manage(c,'draw',id,2,p_witness=>s->>'witness');
  IF r->'official' IS DISTINCT FROM o->'official' THEN RAISE EXCEPTION 'retry changed result';END IF;
+ -- Previously saved campaigns still accept an unchanged rules array and
+ -- preserve their old evaluation; no retroactive cancellation or rewrite.
+ r:=public.cwl_activity_manage(c,'read','f3550000-0000-4000-8000-000000000017');
+ IF r#>>'{rules,0,metric}'<>'cwlStars' THEN RAISE EXCEPTION 'legacy CWL lost';END IF;
+ s:=public.cwl_activity_manage(c,'save','f3550000-0000-4000-8000-000000000017',1,'Legacy CWL fixture',t-7,t-1,r->'rules','{}');
+ IF s->'rules' IS DISTINCT FROM r->'rules' THEN RAISE EXCEPTION 'legacy CWL rewritten';END IF;
+ -- CWL is a separate raffle. Reject new CWL criteria in either mode.
+ FOR s IN SELECT value FROM jsonb_array_elements('[{"metric":"cwlStars","minimum":3},{"metric":"cwlAttacks","minimum":2},{"metric":"cwlTriples","minimum":1}]') LOOP
+  BEGIN PERFORM public.cwl_activity_manage(c,'create','f3550000-0000-4000-8000-000000000016',NULL,'Forbidden CWL',t+1,t+14,jsonb_build_array(s),'{}');
+   RAISE EXCEPTION 'unexpected create';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'cwl_separate_raffle' THEN RAISE;END IF;END;
+  BEGIN PERFORM public.cwl_activity_manage(c,'create','f3550000-0000-4000-8000-000000000016',NULL,'Forbidden flexible CWL',t+1,t+14,
+   jsonb_build_array(s,'{"metric":"qualificationPolicy","minimum":{"requiredCategories":[],"minimumOptionalCategories":1}}'::jsonb),'{}');
+   RAISE EXCEPTION 'unexpected create';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'cwl_separate_raffle' THEN RAISE;END IF;END;
+ END LOOP;
+ r:=public.cwl_activity_manage(c,'create','f3550000-0000-4000-8000-000000000016',NULL,'Normal CW allowed',t+1,t+14,'[{"metric":"cwStars","minimum":6}]','{}');
+ IF r#>>'{rules,0,metric}'<>'cwStars' THEN RAISE EXCEPTION 'normal CW unavailable';END IF;
+ BEGIN PERFORM public.cwl_activity_manage(c,'save','f3550000-0000-4000-8000-000000000016',1,'Normal CW allowed',t+1,t+14,'[{"metric":"cwStars","minimum":6},{"metric":"cwlStars","minimum":3}]','{}');
+ RAISE EXCEPTION 'unexpected save';EXCEPTION WHEN raise_exception THEN IF SQLERRM<>'cwl_separate_raffle' THEN RAISE;END IF;END;
  -- Unknown sources cannot be activated by policy metadata.
  BEGIN PERFORM public.cwl_activity_manage(c,'create','f3550000-0000-4000-8000-000000000015',NULL,'Forbidden source',t+1,t+14,
  '[{"metric":"homeAttacks","minimum":50},{"metric":"qualificationPolicy","minimum":{"requiredCategories":[],"minimumOptionalCategories":1}}]','{}');

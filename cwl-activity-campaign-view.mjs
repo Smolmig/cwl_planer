@@ -11,11 +11,16 @@ const raidMetrics=[["raidAttacks","Raid-Angriffe",5],["raidCompletedWeekends","V
 const names=Object.fromEntries([...metrics,...raidMetrics].map(([key,label])=>[key,label]));
 const isRaid=k=>raidMetrics.some(([key])=>key===k);
 const personRule={metric:"onePerPerson",minimum:true};
-const categoryLabels={donations:"Spenden",wars:"Clankriege / CWL",raids:"Raid",ranked:"Ranked",home:"Multiplayer",games:"Clanspiele"};
+const categoryLabels={donations:"Spenden",wars:"Normale Clankriege",raids:"Raid",ranked:"Ranked",home:"Multiplayer",games:"Clanspiele"};
+// CWL metrics remain readable for existing receipts only, never offered as
+// new Grind goals. Keep their labels to avoid changing older draws.
+const isCwl=k=>typeof k==="string"&&k.startsWith("cwl");
+const containsCwl=rules=>rules.some(r=>isCwl(r.metric));
 const goalsOnly=rules=>rules.filter(r=>!["onePerPerson","qualificationPolicy"].includes(r.metric));
 const policyOf=rules=>rules.find(r=>r.metric==="qualificationPolicy")?.minimum??null;
 const categoryIds=rules=>[...new Set(goalsOnly(rules).map(r=>grindMetricCategory(r.metric)).filter(Boolean))].sort();
-function validateDraftRules(rules){
+function validateDraftRules(rules,previousRules=null){
+ if(containsCwl(rules)&&JSON.stringify(rules)!==JSON.stringify(previousRules))throw Error("cwl_separate_raffle");
  const goals=goalsOnly(rules),policy=policyOf(rules);
  if(!goals.length||goals.some(r=>r.minimum!==true&&(!Number.isSafeInteger(r.minimum)||r.minimum<0)))throw Error("invalid_goals");
  if(policy)evaluateGrindQualification(goals,{}, {},policy);
@@ -64,7 +69,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  function listLoad(){return request({action:"list"},r=>{if(!Array.isArray(r))throw Error("bad list");list=r})}
  function read(id){if(!dirty)return request({action:"read",id},adopt)}
- function save(){if(!draft||busy||testMode)return;try{activityPeriod(draft.start,draft.end);if(!current&&!raidAvailable&&draft.rules.some(r=>isRaid(r.metric)))throw Error("raid_unavailable");validateDraftRules(draft.rules)}catch{message="Bitte Zeitraum, Ziele, Wahlkategorien und Bonusgrenzen prüfen.";render();return}
+ function save(){if(!draft||busy||testMode)return;try{activityPeriod(draft.start,draft.end);if(!current&&!raidAvailable&&draft.rules.some(r=>isRaid(r.metric)))throw Error("raid_unavailable");validateDraftRules(draft.rules,current?.rules)}catch(e){message=e?.message==="cwl_separate_raffle"?"CWL-Ziele gehören zur eigenen CWL-Verlosung. Entferne die bisherigen CWL-Ziele, bevor du die Regeln änderst.":"Bitte Zeitraum, Ziele, Wahlkategorien und Bonusgrenzen prüfen.";render();return}
   return request({action:current?"save":"create",...clone(draft),revision:current?.revision},r=>{adopt(r);list=[{id:r.id,title:r.title,start:r.start,end:r.end},...list.filter(x=>x.id!==r.id)]})
  }
  async function draw(){
@@ -123,7 +128,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      threshold.onchange=()=>setPerformance({...previous,minimum:Number(threshold.value)});root.append(field("Bonusziel "+(names[previous.metric]||previous.metric),threshold))}
    }
   }
-  try{validateDraftRules(draft.rules)}catch{root.append(n("p","Regeln noch nicht gültig. Prüfe die benötigten Kategorien, fehlende Ziele und Bonusgrenzen. Änderungen werden nicht automatisch angepasst.","goldpass-estimate-warning"))}
+  try{validateDraftRules(draft.rules,current?.rules)}catch{root.append(n("p","Regeln noch nicht gültig. Prüfe die benötigten Kategorien, fehlende Ziele und Bonusgrenzen. Änderungen werden nicht automatisch angepasst.","goldpass-estimate-warning"))}
  }
  function decision(tag,patch){draft.decisions[tag]={...(draft.decisions[tag]||{}),...patch};for(const k of Object.keys(draft.decisions[tag]))if(draft.decisions[tag][k]===undefined)delete draft.decisions[tag][k];dirty=true;render()}
  function render(){
@@ -209,14 +214,15 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    root.append(presets,estimate);refreshEstimate();
   }else root.append(n("p","Ziele und Zeitraum sind ab Start fixiert. Teilnahmeentscheidungen bleiben bearbeitbar.","statusline"));
   root.append(n("h3","Ziele"));
-  const selectableMetrics=[...metrics,...raidMetrics.filter(([key])=>raidAvailable||testMode||draft.rules.some(r=>r.metric===key))];
+  const selectableMetrics=[...metrics.filter(([key])=>!isCwl(key)||draft.rules.some(r=>r.metric===key)),...raidMetrics.filter(([key])=>raidAvailable||testMode||draft.rules.some(r=>r.metric===key))];
+  if(containsCwl(draft.rules))root.append(n("p","Bisherige CWL-Ziele bleiben unverändert gültig. CWL hat künftig ihre eigene Verlosung. Bei einer Änderung der Ziele müssen die CWL-Ziele entfernt werden.","statusline"));
   for(const [metric,label,def] of selectableMetrics){
    const rule=draft.rules.find(r=>r.metric===metric),line=n("div","","goldpass-goal");
    const enabled=input("checkbox",!!rule);enabled.disabled=busy||started||isRaid(metric)&&!raidAvailable&&!testMode&&!rule;
    enabled.onchange=()=>{draft.rules=draft.rules.filter(r=>r.metric!==metric);if(enabled.checked)draft.rules.push({metric,minimum:def});dirty=true;render()};
    const toggle=n("label");toggle.append(enabled,n("span",label));line.append(toggle);
    if(rule&&def!==true){
-    const val=input("number",rule.minimum);val.min="0";val.step="1";val.disabled=busy||started;
+    const val=input("number",rule.minimum);val.min="0";val.step="1";val.disabled=busy||started||isCwl(metric);
     val.onchange=()=>{rule.minimum=val.value===""?NaN:Number(val.value);dirty=true;render()};
     val.setAttribute("aria-label","Mindestziel "+label);line.append(val);
    }
@@ -226,14 +232,14 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const group=input("checkbox",draft.rules.some(r=>r.metric==="onePerPerson"));group.disabled=busy||started;
   group.onchange=()=>{draft.rules=draft.rules.filter(r=>r.metric!=="onePerPerson");if(group.checked)draft.rules.push(personRule);dirty=true;render()};
   const extra=n("details");extra.append(n("summary","Weitere Teilnahmeoptionen"),field(policyOf(draft.rules)?"Mehrfachaccounts als eine Person werten":"Nur ein Los pro Person",group),n("p","Verknüpfe Mehrfachaccounts unter Mehr → Clanverwaltung → Mitgliedsmerkmale. Jeder Account muss die Ziele selbst erreichen. Pro Person zählt nur ein qualifizierter Account: der Hauptaccount, falls qualifiziert, sonst der erste qualifizierte Spielertag. Veranstalter werden als Person ausgeschlossen. Nicht zugeordnete Accounts gelten als eigenständige Personen.","statusline"));root.append(extra);
-  root.append(n("p",raidAvailable?"Raid-Ziele zählen vollständig belegte, abgeschlossene Wochenenden. Ranked, Multiplayer und Clanspiele sind noch nicht freigegeben.":"Ranked, Raid und Clanspiele folgen nach tatsächlicher API-/Tracking-Prüfung. Spenden und CW/CWL nutzen die vorhandenen Beobachtungen.","statusline"));
+  root.append(n("p",raidAvailable?"Raid-Ziele zählen vollständig belegte, abgeschlossene Wochenenden. Ranked, Multiplayer und Clanspiele sind noch nicht freigegeben.":"Ranked, Raid und Clanspiele folgen nach tatsächlicher API-/Tracking-Prüfung. Spenden und normale Clankriege nutzen die vorhandenen Beobachtungen.","statusline"));
   if(testMode){
    const rules=goalsOnly(draft.rules);
    const sample=[["#P02","Beispiel A",5200,42,18,10,18,7,4,true,true],["#P08","Beispiel B",4100,30,14,8,12,5,3,true,true],["#P09","Beispiel C",2500,24,12,6,9,4,2,true,false],["#P0Y","Beispiel D",800,9,5,2,6,3,1,false,true],["#P0P","Beispiel E",null,20,10,5,12,5,3,undefined,true]];
    try{
     if(!rules.length)throw Error("no_rules");
     const rows=sample.map(([tag,name,...values],i)=>({tag,name,evidence:{
-     ...Object.fromEntries(metrics.slice(0,7).flatMap(([k],j)=>values[j]===null?[]:[[k,{value:values[j],coverage:"complete"}]])),
+     ...Object.fromEntries(metrics.slice(0,4).flatMap(([k],j)=>values[j]===null?[]:[[k,{value:values[j],coverage:"complete"}]])),
      ...Object.fromEntries(raidMetrics.map(([k],j)=>[k,{value:[[18,3,42000],[12,2,26000],[11,1,19000],[5,0,8000],[0,0,0]][i][j],coverage:"complete"}]))
     },marks:{discord:values[7],voted:values[8]}}));
     const preview=campaignPreview({...draft,rules,qualificationPolicy:policyOf(draft.rules)},rows,draft.end);

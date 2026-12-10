@@ -29,6 +29,8 @@ test("Grind UI creates a dated campaign, updates member marks, confirms one serv
   const view=createActivityCampaignView({root,getContext:()=>context,api,confirmDraw:async()=>confirm,today:()=>now});
   assert.equal(view.open(),true);await tick();
   button("Neue Verlosung").click();
+  for(const name of ["CWL-Sterne","CWL-Angriffe","CWL-Dreier"])assert.equal(control(name),undefined);
+  assert.ok(control("Normale CW-Sterne"));
   assert.ok(control("Start"));button("Ausgewogener Grind").click();assert.match(root.textContent,/maximal .* Sterne/);
   change(control("Start"),"2026-12-01");change(control("Ende (einschließlich)"),"2026-12-31");
   button("Aktiver Clan").click();
@@ -161,6 +163,7 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
   const set=(t,value)=>{const e=control(t);assert.ok(e,t);e.value=value;e.dispatchEvent(new dom.window.Event("change"))};
   view.open();await tick();btn("Testen").click();assert.equal(control("Teilnahmeregel").value,"all");
+  for(const name of ["CWL-Sterne","CWL-Angriffe","CWL-Dreier"])assert.equal(control(name),undefined);
   set("Teilnahmeregel","flex");set("Benötigte Wahlkategorien","1");
   control("Bonuslose aktivieren").click();
   assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
@@ -171,5 +174,32 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   set("Benötigte Wahlkategorien","1");assert.ok(btn("Testziehung starten"));
   set("Teilnahmeregel","all");assert.equal(control("Bonuslose aktivieren"),undefined);assert.ok(btn("Testziehung starten"));
   assert.deepEqual(calls,["list"]);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});
+
+test("Legacy Grind CWL goals remain visible and unchanged until explicitly removed, then cannot be selected again",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),calls=[],context={owner:true,clanId:"A",clanTag:"#8PYL",session:1};
+  let saved={id:"legacy",title:"Legacy",start:"2026-12-12",end:"2026-12-24",rules:[{metric:"donations",minimum:100},{metric:"cwlStars",minimum:10}],decisions:{},revision:1,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const v=createActivityCampaignView({root,getContext:()=>context,today:()=>"2026-12-10",api:async req=>{
+   calls.push(req);
+   if(req.action==="list")return [saved];
+   if(req.action==="save")saved={...saved,title:req.title,rules:req.rules,revision:saved.revision+1};
+   return saved;
+  }});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  const control=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t)?.querySelector("input,select");
+  v.open();await tick();const picker=control("Verlosung");picker.value="legacy";picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  assert.equal(control("CWL-Sterne").checked,true);assert.equal(root.querySelector('[aria-label="Mindestziel CWL-Sterne"]').disabled,true);
+  assert.equal(control("CWL-Angriffe"),undefined);
+  const title=control("Name");title.value="Legacy umbenannt";title.dispatchEvent(new dom.window.Event("change"));
+  btn("Änderungen speichern").click();await tick();assert.equal(saved.rules[1].metric,"cwlStars");
+  control("CWL-Sterne").click();assert.equal(control("CWL-Sterne"),undefined);
+  assert.ok(control("Normale CW-Sterne"));btn("Änderungen speichern").click();await tick();
+  assert.deepEqual(saved.rules,[{metric:"donations",minimum:100}]);
+  assert.equal(control("CWL-Sterne"),undefined);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
