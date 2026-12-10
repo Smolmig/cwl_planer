@@ -1,3 +1,5 @@
+> Latest: #425 v1.57.0 deletion candidate. Isolated deletion SQL + backup/replay tests green, versioned CI pending. No new production migration yet. v1.56.0 deployed. See last section of GRIND_PILOT_RELEASE.md.
+
 > Latest: #423 v1.56.0 merged e2971f6e, Pages pending at checkpoint; #424 follow-up branch feature/grind-delete-undrawn implements deletion candidate, not installed. Ranked/home goals active; no need to wait for Legend-1. Read latest GRIND_PILOT_RELEASE.md. Never reapply previous migrations.
 
 > Latest: #423 v1.56.0 candidate, functional commit 9d83fc2c passed all five CI workflows. Public official replay, planner-origin-only return and hidden dirty picker complete; versioned CI and Pages release next. No DB migration required. See GRIND_PILOT_RELEASE.md last section.
