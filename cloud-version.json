@@ -1,5 +1,5 @@
 {
-  "version": "v1.51.1",
-  "released": "2026-12-09",
-  "summary": "Grind: Spendenfortschritt sicher auf den Kampagnenzeitraum begrenzen und unklare Intervalle anzeigen. Backup und Wiederherstellung erhalten belegte Zuwächse."
+  "version": "v1.52.0",
+  "released": "2026-12-10",
+  "summary": "Grind: Raid-Ziele, passende Zeiträume und sichere Erfassung. CWL- und Spendenregeln bleiben unverändert."
 }

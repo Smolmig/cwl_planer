@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.52.0",
+    "releaseType": "minor",
+    "date": "2026-12-10",
+    "title": "Grind: Raid-Wochenenden und passende Zeiträume",
+    "description": "Raid-Angriffe, vollständige Wochenenden und Hauptstadtgold als optionale Grind-Ziele. Zielvorlagen berücksichtigen vollständige Spieltermine. Die Raid-Erfassung wird erst nach bestätigtem Dienststatus angeboten."
+  },
+  {
     "version": "v1.51.1",
     "releaseType": "patch",
     "date": "2026-12-09",
