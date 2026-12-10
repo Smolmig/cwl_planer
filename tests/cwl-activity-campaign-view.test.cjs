@@ -301,9 +301,10 @@ test("Owner publication controls confirm sharing, keep stable link and clear it 
   assert.deepEqual(calls,["status"]);btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status"]);
   confirmed=true;btn("Event veröffentlichen").click();await tick();assert.deepEqual(calls,["status","publish"]);
   const link="https://example.invalid/cwl_planer/grind.html#event="+publicId;
-  assert.equal(root.querySelector("a[target='_blank']").href,link);
+  const ownerLink=link.replace("#event=","?from=planner#event=");
+  assert.equal(root.querySelector("a[target='_blank']").href,ownerLink);
   btn("Link kopieren").click();await tick();assert.equal(copied,link);
-  btn("Fortschritt aktualisieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']").href,link);
+  btn("Fortschritt aktualisieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']").href,ownerLink);
   btn("Link deaktivieren").click();await tick();assert.equal(root.querySelector("a[target='_blank']"),null);
   assert.deepEqual(calls,["status","publish","refresh","withdraw"]);
   assert.equal(view.accessChanged({...ctx,session:2}),false);assert.equal(root.textContent,"");

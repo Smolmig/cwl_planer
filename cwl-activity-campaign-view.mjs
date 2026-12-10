@@ -143,7 +143,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   else {
    const url=new URL("./grind.html",publicBase());url.hash="event="+publication.publicId;
    const link=url.href,readOnly=input("text",link);readOnly.readOnly=true;
-   const open=n("a","Eventseite öffnen","btn");open.href=link;open.target="_blank";open.rel="noopener noreferrer";
+   const open=n("a","Eventseite öffnen","btn");const ownerUrl=new URL(link);ownerUrl.searchParams.set("from","planner");open.href=ownerUrl.href;open.target="_blank";open.rel="noopener noreferrer";
    const copy=button("Link kopieren",async()=>{try{await copyPublicLink(link);if(readOnly.isConnected)copy.textContent="Kopiert"}catch{readOnly.select();copy.textContent="Link manuell kopieren"}},disabled);
    const actions=n("div","","actions grind-owner-link-actions");actions.append(copy,open,button("Fortschritt aktualisieren",()=>publicationAction("refresh"),disabled),button("Link deaktivieren",()=>publicationAction("withdraw"),disabled));
    panel.append(field("Teilbarer Link",readOnly),actions,n("p","Stand: "+(publication.refreshedAt?new Date(publication.refreshedAt).toLocaleString("de-AT",{timeZone:"Europe/Vienna"}):"unbekannt"),"statusline"));

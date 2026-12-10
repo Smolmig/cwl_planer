@@ -25,7 +25,11 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
    return route.abort();
   });
   const url="https://grind.test/grind.html#event="+id;
-  await page.goto(url);await page.locator(".team-grid .member").first().waitFor();
+  await page.goto(url.replace("#event=","?from=planner#event="));await page.locator(".team-grid .member").first().waitFor();
+  const back=page.locator(".mobile-nav .planner-return");assert.equal(await back.isVisible(),true);assert.equal(await back.getAttribute("href"),"./cloud-app.html");
+  await page.setViewportSize({width:320,height:700});await page.waitForFunction(()=>innerWidth===320);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  await page.setViewportSize({width:390,height:844});
+  await page.goto(url);await page.locator(".team-grid .member").first().waitFor();assert.equal(await page.locator(".planner-return").count(),0);
   assert.equal(await page.locator(".team-grid .member").count(),50);
   await page.getByRole("button",{name:"Spieler auswählen",exact:true}).click();
   await page.locator("dialog[open]").waitFor();
