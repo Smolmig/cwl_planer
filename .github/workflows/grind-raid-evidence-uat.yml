@@ -14,6 +14,8 @@ on:
       - 'cwl-activity-campaign.mjs'
       - 'cwl-grind-qualification.mjs'
       - 'supabase/experimental/grind-flexible-qualification.sql'
+      - 'supabase/experimental/grind-flexible-pool.sql'
+      - 'tests/sql/cwl-grind-flexible-pool.sql'
       - 'scripts/generate-grind-qualification-parity.mjs'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
@@ -91,6 +93,10 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-flexible-qualification.sql
           node scripts/generate-grind-qualification-parity.mjs > "$LOCAL_WORK/grind-parity.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/grind-parity.sql"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-flexible-pool.sql -f tests/sql/cwl-grind-flexible-pool.sql
+          # Old and Raid-only campaigns must keep their original receipts after the patch.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-campaign.sql -f tests/sql/cwl-grind-donation-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
       - name: Encrypted private-schema COPY recovery including conflicting variants
         run: |
           set -euo pipefail
