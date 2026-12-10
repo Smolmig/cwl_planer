@@ -111,3 +111,26 @@ $function$;
 REVOKE ALL ON FUNCTION private.cwl_activity_manage(uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean) FROM PUBLIC,anon,service_role;
 GRANT EXECUTE ON FUNCTION private.cwl_activity_manage(uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean) TO authenticated;
 
+
+-- Public history exposes only event-local identifiers, ticket counts and dates.
+CREATE OR REPLACE FUNCTION public.cwl_grind_public_read(p_public uuid)
+RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $public$
+ SELECT p.payload||CASE WHEN a.winner_review IS NOT NULL AND p.payload->'official' IS NOT NULL AND p.payload->'official'<>'null'::jsonb
+ THEN jsonb_build_object('prizeStatus',CASE WHEN a.winner_review->>'status'='confirmed' THEN 'confirmed' ELSE 'pending' END)
+ ||CASE WHEN jsonb_array_length(a.replacement_draws)>0 THEN jsonb_build_object('replacementDraws',(
+   SELECT jsonb_agg(jsonb_build_object('winnerId',private.cwl_grind_public_player_ref(p_public,d#>>'{winner,tag}'),
+    'ticket',d->'ticket','drawnAt',d->'drawnAt','pool',(
+     SELECT jsonb_agg(jsonb_build_object('id',private.cwl_grind_public_player_ref(p_public,e->>'tag'),
+      'tickets',coalesce((e->>'tickets')::int,1)) ORDER BY pos)
+     FROM jsonb_array_elements(d->'pool') WITH ORDINALITY AS q(e,pos)
+    )) ORDER BY ord)
+   FROM jsonb_array_elements(a.replacement_draws) WITH ORDINALITY AS rounds(d,ord)
+ )) ELSE '{}'::jsonb END
+ ELSE '{}'::jsonb END
+ FROM private.cwl_grind_publications p
+ JOIN public.cwl_activity_campaigns a ON a.id=p.campaign_id
+ JOIN public.cwl_clans c ON c.id=a.clan_id AND c.clash_tag=a.clan_tag
+ WHERE p.public_id=p_public AND p.published
+$public$;
+REVOKE ALL ON FUNCTION public.cwl_grind_public_read(uuid) FROM PUBLIC,anon,authenticated,service_role;
+GRANT EXECUTE ON FUNCTION public.cwl_grind_public_read(uuid) TO anon,authenticated;
