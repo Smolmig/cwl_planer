@@ -14,10 +14,14 @@ const categoryNames={donations:"Spenden",wars:"Clankriege",raids:"Raid",ranked:"
 const count=(n,fallback=0)=>Number.isSafeInteger(n)&&n>=0?n:fallback;
 const fmt=v=>v==null?"–":typeof v==="boolean"?v?"Ja":"Nein":v.toLocaleString("de-AT");
 const statusText={qualified:"Qualifiziert",unknown:"Noch offen",unmet:"Nicht erfüllt",excluded:"Nicht teilnahmeberechtigt"};
-function goal(c,goalMode=false){
+function goal(c,goalMode=false,bonusRule=null){
  const [category,label,short,ic]=metrics[c.metric]||[null,c.metric,c.metric,"info"];
- const value=c.value??null,target=c.minimum;
- return {metric:c.metric,category:goalMode&&category?c.metric:category,label,short,ic,value,target,met:c.status==="met",status:c.status,
+ const value=c.value??null,baseTarget=c.minimum;
+ // A display milestone, not a local qualification or ticket calculation.
+ const bonusStage=c.status==="met"&&typeof value==="number"&&typeof baseTarget==="number"&&Number.isSafeInteger(bonusRule?.minimum)&&bonusRule.minimum>baseTarget;
+ const target=bonusStage?bonusRule.minimum:baseTarget;
+ const milestoneReached=bonusStage?value>=target:c.status==="met";
+ return {metric:c.metric,category:goalMode&&category?c.metric:category,label,short,ic,value,target,baseTarget,bonusStage,milestoneReached,met:c.status==="met",status:c.status,
   coverage:c.coverage??"unknown",
   valueText:fmt(value),targetText:target===true?"Erforderlich":fmt(target),
   ratio:target===true?c.status==="met"?1:0:typeof value==="number"&&target>0?Math.max(0,Math.min(1,value/target)):c.status==="met"?1:0
@@ -38,7 +42,7 @@ export function grindObsidianModel(snapshot){
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
-  const goals=rules.map(r=>goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode));
+  const goals=rules.map(r=>goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode,bonus?.performance?.find(b=>b.metric===r.metric)));
   const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:goalMode?checks[0]?.label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
   const met=groups.filter(g=>g.status==="met").length;
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";

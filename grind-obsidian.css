@@ -60,3 +60,8 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
  .main-layout .goals{grid-template-columns:repeat(2,minmax(0,1fr))}
 }
 @media(min-width:1650px){.main-layout{grid-template-columns:minmax(480px,.85fr) minmax(0,1.6fr)}}
+
+
+/* Bonus is an activity milestone; awarded tickets remain server-authoritative. */
+.progress.bonus-stage:not(.met)>i{background:var(--gold)}
+.goal.bonus-stage .check.open{color:var(--gold)}
