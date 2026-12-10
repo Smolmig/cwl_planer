@@ -98,11 +98,13 @@ jobs:
           PY
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql" -f "$work/roster-seed.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE private.cwl_grind_battle_control SET enabled=false,cursor_tag='#G9QL';"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "INSERT INTO private.cwl_grind_battle_poll_status(clan_id,source_clash_tag,player_tag,last_poll_at,last_clean_at,last_quality) VALUES ('f4170000-0000-4000-8000-000000000022','#2PYL','#G9QL','2026-03-10T12:30:00Z','2026-03-10T12:00:00Z','partial');"
           supabase db dump --db-url "$DB_URL" --schema private -f "$work/schema.sql"
           supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/data.sql"
           grep -E '^CREATE TABLE .*cwl_grind_battle_observations' "$work/schema.sql" >/dev/null
           grep -E '^CREATE TABLE .*cwl_grind_battle_control' "$work/schema.sql" >/dev/null
           grep -E '^CREATE TABLE .*cwl_grind_battle_roster_points' "$work/schema.sql" >/dev/null
+          grep -E '^CREATE TABLE .*cwl_grind_battle_poll_status' "$work/schema.sql" >/dev/null
           gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
           gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
           cmp "$work/data.sql" "$work/recovered.sql"
@@ -119,16 +121,19 @@ jobs:
           assert len(variants["rows"])==7
           assert len(control["rows"])==1
           assert len(points["rows"])==8
-          (root/"restore.sql").write_text(variants["sql"]+control["sql"]+points["sql"])
+          status=sections["private.cwl_grind_battle_poll_status"]
+          assert len(status["rows"])==1
+          (root/"restore.sql").write_text(variants["sql"]+control["sql"]+points["sql"]+status["sql"])
           PY
           copy_sql="COPY (SELECT * FROM private.cwl_grind_battle_observations ORDER BY clan_id,source_clash_tag,player_tag,battle_at,mode,stars,destruction,opponent_tag) TO STDOUT"
           control_sql="COPY (SELECT * FROM private.cwl_grind_battle_control) TO STDOUT"
           points_sql="COPY (SELECT * FROM private.cwl_grind_battle_roster_points ORDER BY clan_id,source_clash_tag,player_tag,observed_at,is_present,visit_number) TO STDOUT"
+          status_sql="COPY (SELECT * FROM private.cwl_grind_battle_poll_status ORDER BY clan_id,source_clash_tag,player_tag) TO STDOUT"
           membership_sql="SELECT * FROM private.cwl_grind_battle_membership_review('f4170000-0000-4000-8000-000000000022','#2PYL','#G9QL','2000-01-01','2100-01-01')"
           replay_sql="SELECT * FROM private.cwl_grind_battle_reconciled('f4170000-0000-4000-8000-000000000002','#2PYL','#G9QL','2026-03-01','2026-03-02')"
-          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$points_sql" -c "$replay_sql" -c "$membership_sql" > "$work/before"
-          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "TRUNCATE private.cwl_grind_battle_observations,private.cwl_grind_battle_control,private.cwl_grind_battle_roster_points" -f "$work/restore.sql"
-          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$points_sql" -c "$replay_sql" -c "$membership_sql" > "$work/after"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$points_sql" -c "$status_sql" -c "$replay_sql" -c "$membership_sql" > "$work/before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "TRUNCATE private.cwl_grind_battle_observations,private.cwl_grind_battle_control,private.cwl_grind_battle_roster_points,private.cwl_grind_battle_poll_status" -f "$work/restore.sql"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$points_sql" -c "$status_sql" -c "$replay_sql" -c "$membership_sql" > "$work/after"
           cmp "$work/before" "$work/after"
       - name: Stop disposable database
         if: always()
