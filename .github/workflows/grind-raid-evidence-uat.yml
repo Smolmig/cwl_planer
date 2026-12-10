@@ -288,6 +288,36 @@ jobs:
           psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$replay" > "$work/replay-after"
           cmp "$work/receipt-before" "$work/receipt-after"
           cmp "$work/replay-before" "$work/replay-after"
+      - name: Concurrent owner replacements cannot award two prizes
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          work="$LOCAL_WORK/replacement-backup"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,rules,decisions,official,winner_review)
+          SELECT 'f4300000-0000-4000-8000-000000000004',clan_id,clan_tag,'Concurrent fixture',start_date,end_date,rules,decisions,official,'{"status":"not_confirmed"}'::jsonb
+          FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000003';
+          SQL
+          rev=$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT revision FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000004'")
+          cat > "$work/concurrent.sql" <<SQL
+          BEGIN;
+          SET LOCAL ROLE authenticated;
+          SELECT set_config('request.jwt.claims','{"role":"authenticated","sub":"f4300000-0000-4000-8000-000000000001"}',true);
+          SELECT public.cwl_activity_manage('f4300000-0000-4000-8000-000000000002','replace_winner','f4300000-0000-4000-8000-000000000004',$rev,p_title=>'unclaimed')->'winnerReview';
+          SELECT pg_sleep(1);
+          COMMIT;
+          SQL
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/concurrent.sql" > "$work/a.log" 2>&1 & first=$!
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/concurrent.sql" > "$work/b.log" 2>&1 & second=$!
+          set +e
+          wait "$first"; a=$?
+          wait "$second"; b=$?
+          set -e
+          if [[ "$a" == 0 && "$b" != 0 ]]; then grep activity_revision_conflict "$work/b.log"
+          elif [[ "$b" == 0 && "$a" != 0 ]]; then grep activity_revision_conflict "$work/a.log"
+          else cat "$work/a.log" "$work/b.log"; exit 1; fi
+          test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT jsonb_array_length(replacement_draws)||':'||(revision-$rev)||':'||(winner_review->>'status') FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000004'")" = '1:1:pending'
       - uses: actions/upload-artifact@v4
         if: success()
         with:
