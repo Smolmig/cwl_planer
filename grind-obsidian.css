@@ -65,3 +65,6 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
 /* Bonus is an activity milestone; awarded tickets remain server-authoritative. */
 .progress.bonus-stage:not(.met)>i{background:var(--gold)}
 .goal.bonus-stage .check.open{color:var(--gold)}
+
+/* Membership hint is presentation-only; never hide an event participant. */
+.member-away{display:block;color:var(--muted);font-size:11px;line-height:1.35;white-space:normal;overflow-wrap:anywhere;margin-top:3px}

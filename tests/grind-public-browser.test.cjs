@@ -93,6 +93,17 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);assert.match(await page.locator(".rule-grid").innerText(),/Discord-Mitgliedschaft wird nur beim gezogenen Spieler geprüft/);
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
+  // A prolonged absence only adds a hint. Every event participant and ticket stays.
+  data.participants=data.participants.map((p,i)=>({...p,awayLong:i===1?true:i===49?null:false}));
+  await page.setViewportSize({width:390,height:844});await page.reload();await page.locator(".team-grid .member").first().waitFor();
+  assert.equal(await page.locator(".team-grid .member").count(),50);
+  assert.match(await page.locator(".team-grid .member").nth(1).innerText(),/Seit mindestens 3 Tagen nicht im Clan/);
+  assert.match(await page.locator(".team-grid .member").nth(1).locator(".member-ticket").innerText(),/5/);
+  assert.equal(await page.locator(".team-grid .member-away").count(),1);
+  data.participants[1].awayLong=false;
+  await page.reload();await page.locator(".team-grid .member").first().waitFor();
+  assert.equal(await page.locator(".team-grid .member-away").count(),0);
+  assert.equal(await page.locator(".team-grid .member").count(),50);
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};

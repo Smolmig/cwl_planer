@@ -48,7 +48,7 @@ export function grindObsidianModel(snapshot){
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
-  return {id:p.id,name:p.name,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,
+  return {id:p.id,name:p.name,awayLong:p.awayLong===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,
    qualified,status:p.status,statusText:statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
