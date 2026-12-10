@@ -1,0 +1,40 @@
+name: Private resource history SQL UAT
+on:
+  pull_request:
+    paths:
+      - 'supabase/experimental/cwl-resource-storage-daily.sql'
+      - 'tests/sql/cwl-resource-storage-daily.sql'
+      - '.github/workflows/resource-storage-health-uat.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  sql:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+        ports:
+          - 5432/tcp
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validate private sampling, exact thresholds and bounded history
+        env:
+          PGHOST: 127.0.0.1
+          PGPORT: ${{ job.services.postgres.ports[5432] }}
+          PGUSER: postgres
+          PGPASSWORD: local_fixture_only
+          PGDATABASE: postgres
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role; CREATE SCHEMA private; CREATE SCHEMA cron; CREATE TABLE cron.job_run_details(runid bigint);'
+          sed '/^-- SCHEDULE/,$d' supabase/experimental/cwl-resource-storage-daily.sql > /tmp/sample.sql
+          psql -X -v ON_ERROR_STOP=1 -f /tmp/sample.sql -f tests/sql/cwl-resource-storage-daily.sql
