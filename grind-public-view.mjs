@@ -9,7 +9,7 @@ const playerId=x=>typeof x==="string"&&/^[0-9a-f]{24}$/.test(x),safeCount=x=>Num
 export function validatePublicSnapshot(x){
  if(x?.schemaVersion!==1||typeof x.title!=="string"||!Array.isArray(x.participants)||x.participants.length>1000||!safeCount(x.totalTickets)||!Array.isArray(x.rules)||!Number.isFinite(Date.parse(x.refreshedAt)))throw Error("invalid_snapshot");
  if(x.startAt!=null||x.endAt!=null){if(typeof x.startAt!=="string"||typeof x.endAt!=="string"||!Number.isFinite(Date.parse(x.startAt))||!Number.isFinite(Date.parse(x.endAt))||Date.parse(x.startAt)>=Date.parse(x.endAt))throw Error("invalid_event_time")}
- if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
+ if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||(p.currentMember!=null&&typeof p.currentMember!=="boolean")||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
  if(x.participants.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_tickets");
  if(x.official){
   const o=x.official;
