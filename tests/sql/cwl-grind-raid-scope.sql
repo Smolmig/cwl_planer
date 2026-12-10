@@ -13,11 +13,13 @@ UNION ALL SELECT 'f3510000-0000-4000-8000-000000000012','#2PYL','old',d-20,d-8,'
 UNION ALL SELECT 'f3510000-0000-4000-8000-000000000013','#8PYL','donations only',d-1,d+1,'[{"metric":"donations","minimum":500}]',NULL FROM t
 UNION ALL SELECT 'f3510000-0000-4000-8000-000000000013','#8PYL','already drawn',d-10,d-1,'[{"metric":"raidAttacks","minimum":6}]','{}'::jsonb FROM t
 UNION ALL SELECT 'f3510000-0000-4000-8000-000000000013','#2PYL','old linked tag',d-1,d+1,'[{"metric":"raidAttacks","minimum":6}]',NULL FROM t;
+UPDATE private.cwl_grind_raid_control SET enabled=true,last_seen=NULL;
 SET LOCAL ROLE service_role;
 DO $test$
 DECLARE c uuid:='f3510000-0000-4000-8000-000000000012';other uuid:='f3510000-0000-4000-8000-000000000013';
  d date:=(statement_timestamp() AT TIME ZONE 'Europe/Vienna')::date;s jsonb;old_s jsonb;r jsonb;
 BEGIN
+ IF public.cwl_grind_raid_collector_status()->>'enabled'<>'true' THEN RAISE EXCEPTION 'collector not enabled';END IF;
  IF (SELECT count(*) FROM public.cwl_grind_raid_capture_scopes())<>2
  OR EXISTS(SELECT 1 FROM public.cwl_grind_raid_capture_scopes() WHERE source_clash_tag<>'#2PYL'
    OR clan_id<>'f3510000-0000-4000-8000-000000000012')

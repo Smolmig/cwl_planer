@@ -32,6 +32,20 @@ DO $patch$
 DECLARE f regprocedure:='private.cwl_activity_manage(uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean)'::regprocedure;
  d text:=pg_get_functiondef(f);a text;b text;
 BEGIN
+ a:=$old$ if p_action='list' then$old$;
+ b:=$new$ if p_action='capabilities' then
+ return jsonb_build_object('raidAvailable',private.cwl_grind_raid_ready());
+ end if;
+ if p_action='list' then$new$;
+ IF (length(d)-length(replace(d,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'activity capabilities anchor changed';END IF;
+ d:=replace(d,a,b);
+ a:=$old$  for k,v in select key,value from jsonb_each(p_decisions) loop$old$;
+ b:=$new$  if (p_action='create' or p_rules is distinct from c.rules) and exists(select 1 from jsonb_array_elements(p_rules) r
+   where r->>'metric' in ('raidAttacks','raidCompletedWeekends','capitalGold')) and not private.cwl_grind_raid_ready()
+  then raise exception 'raid_capture_not_ready';end if;
+  for k,v in select key,value from jsonb_each(p_decisions) loop$new$;
+ IF (length(d)-length(replace(d,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'activity raid availability anchor changed';END IF;
+ d:=replace(d,a,b);
  a:='unknown_count int:=0; witness text;';
  b:='raid_context jsonb; unknown_count int:=0; witness text;';
  IF (length(d)-length(replace(d,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'activity declaration changed';END IF;

@@ -9,6 +9,7 @@ on:
       - 'tests/sql/cwl-grind-raid-scope.sql'
       - 'supabase/experimental/grind-raid-campaign.sql'
       - 'tests/sql/cwl-grind-raid-campaign.sql'
+      - 'tests/sql/cwl-grind-raid-readiness.sql'
       - 'tests/sql/cwl-grind-raid-backup-seed.sql'
       - 'cwl-activity-campaign-view.mjs'
       - 'cwl-activity-campaign.mjs'
@@ -78,6 +79,7 @@ jobs:
           basename "$target"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-evidence.sql -f tests/sql/cwl-grind-raid-scope.sql -f tests/sql/cwl-grind-raid-campaign.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-raid-readiness.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-donation-campaign.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c BEGIN -f tests/sql/cwl-activity-person-pool-rollback-fixture.sql -c ROLLBACK
       - name: Encrypted private-schema COPY recovery including conflicting variants

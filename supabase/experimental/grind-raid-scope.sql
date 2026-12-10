@@ -1,3 +1,33 @@
+-- Operational switch: only a database administrator can enable capture.
+-- A trusted collector can attest its own recent execution, not enable itself.
+CREATE TABLE private.cwl_grind_raid_control (
+ singleton boolean PRIMARY KEY DEFAULT true CHECK(singleton),
+ enabled boolean NOT NULL DEFAULT false,
+ last_seen timestamptz
+);
+INSERT INTO private.cwl_grind_raid_control(singleton) VALUES(true);
+ALTER TABLE private.cwl_grind_raid_control ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON private.cwl_grind_raid_control FROM PUBLIC,anon,authenticated,service_role;
+GRANT SELECT,UPDATE(last_seen) ON private.cwl_grind_raid_control TO service_role;
+CREATE FUNCTION public.cwl_grind_raid_collector_status()
+RETURNS jsonb LANGUAGE plpgsql SECURITY INVOKER SET search_path='' AS $control$
+DECLARE active boolean;
+BEGIN
+ IF current_user<>'service_role' THEN RAISE EXCEPTION 'collector only' USING ERRCODE='42501';END IF;
+ UPDATE private.cwl_grind_raid_control SET last_seen=clock_timestamp()
+ WHERE singleton AND enabled RETURNING enabled INTO active;
+ RETURN jsonb_build_object('enabled',coalesce(active,false));
+END
+$control$;
+REVOKE ALL ON FUNCTION public.cwl_grind_raid_collector_status() FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.cwl_grind_raid_collector_status() TO service_role;
+CREATE FUNCTION private.cwl_grind_raid_ready()
+RETURNS boolean LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $control$
+ SELECT coalesce((SELECT enabled AND last_seen >= statement_timestamp()-interval '2 hours'
+ AND last_seen <= statement_timestamp() FROM private.cwl_grind_raid_control WHERE singleton),false)
+$control$;
+REVOKE ALL ON FUNCTION private.cwl_grind_raid_ready() FROM PUBLIC,anon,authenticated;
+
 -- EXPERIMENTAL: server-authorized raid capture scopes. Not wired to collector.
 -- The rule must be explicitly present in an open campaign. The seven-day
 -- post-end retry period is a proposed operational budget, not a contest rule.
@@ -7,7 +37,7 @@ LANGUAGE sql STABLE SECURITY INVOKER SET search_path='' AS $scope$
  SELECT DISTINCT a.clan_id,a.clan_tag,a.start_date,a.end_date
  FROM public.cwl_activity_campaigns a
  JOIN public.cwl_clans c ON c.id=a.clan_id AND c.clash_tag=a.clan_tag
- WHERE current_user='service_role' AND a.official IS NULL
+ WHERE current_user='service_role' AND EXISTS(SELECT 1 FROM private.cwl_grind_raid_control WHERE singleton AND enabled) AND a.official IS NULL
   AND a.start_date<=(statement_timestamp() AT TIME ZONE 'Europe/Vienna')::date
   AND a.end_date>=(statement_timestamp() AT TIME ZONE 'Europe/Vienna')::date-7
   AND EXISTS(SELECT 1 FROM jsonb_array_elements(a.rules) r
@@ -26,6 +56,8 @@ DECLARE a record; windows tstzrange[]:=ARRAY[]::tstzrange[]; s jsonb;
  accepted jsonb:='[]'::jsonb; lo timestamptz; hi timestamptz;
 BEGIN
  IF current_user<>'service_role' THEN RAISE EXCEPTION 'collector only' USING ERRCODE='42501';END IF;
+ PERFORM 1 FROM private.cwl_grind_raid_control WHERE singleton AND enabled;
+ IF NOT FOUND THEN RETURN jsonb_build_object('inserted',0,'duplicates',0,'skipped','no_open_raid_scope');END IF;
  IF jsonb_typeof(p_seasons) IS DISTINCT FROM 'array' OR octet_length(p_seasons::text)>524288
  THEN RAISE EXCEPTION 'invalid raid batch' USING ERRCODE='22023';END IF;
  IF jsonb_array_length(p_seasons)>10 THEN RAISE EXCEPTION 'raid batch too large' USING ERRCODE='22023';END IF;

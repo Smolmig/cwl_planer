@@ -18,12 +18,12 @@ const button=(text,action,disabled=false)=>{const e=n("button",text,"btn");e.typ
 const select=(options,value)=>{const e=n("select");for(const [v,t] of options){const o=n("option",t);o.value=v;e.append(o)}e.value=value;return e};
 const todayVienna=()=>{const p=new Intl.DateTimeFormat("en-CA",{timeZone:"Europe/Vienna",year:"numeric",month:"2-digit",day:"2-digit"}).formatToParts(new Date());return ["year","month","day"].map(k=>p.find(x=>x.type===k).value).join("-")};
 const clone=x=>JSON.parse(JSON.stringify(x));
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,today=todayVienna,raidAvailable=false}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,today=todayVienna,raidAvailable=false,loadCapabilities=null}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const key=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  let includeRaid=false;
- const reset=()=>{includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ const reset=()=>{if(loadCapabilities)raidAvailable=false;includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
  function adopt(result){includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{})};dirty=false;wars=""}
  function fresh(sandbox=false){includeRaid=false;testMode=sandbox;const start=today();current=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{}};dirty=true;wars="";applyPreset("active");render()}
  function applyPreset(id){
@@ -39,8 +39,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"){r=await api({action:"read",id:args.refreshId,context:c});if(token!==serial||key(context())!==scope)return}
+   if(args.action==="list"&&loadCapabilities){
+    let capability=null;try{capability=await loadCapabilities(c)}catch{}
+    if(token!==serial||key(context())!==scope)return;
+    raidAvailable=capability?.raidAvailable===true;
+   }
    apply(r);message=""}
-  catch(e){if(token===serial&&key(context())===scope)message=/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
+  catch(e){if(token===serial&&key(context())===scope)message=/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
   finally{if(token===serial&&key(context())===scope){busy=false;render()}}
  }
  function listLoad(){return request({action:"list"},r=>{if(!Array.isArray(r))throw Error("bad list");list=r})}

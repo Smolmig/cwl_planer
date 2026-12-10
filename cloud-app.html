@@ -8396,6 +8396,7 @@ async function openActivityGoldpass(){
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
+    loadCapabilities:context=>window.CWLCloud.activityCampaignRequest({action:"capabilities",context}),
     confirmDraw:campaign=>confirmInline(campaign.title+" · "+campaign.qualified+" qualifizierte Teilnehmer. Der Gewinner wird einmalig und dauerhaft gespeichert.",{title:"Grind-Verlosung abschließen?",confirmText:"Gewinner ziehen",danger:true})});
   }
   activityGoldpassView.open();
