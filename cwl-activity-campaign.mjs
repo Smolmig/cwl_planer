@@ -61,7 +61,7 @@ export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,ra
  const donations=Math.max(1,Math.round(p.donationsPerWeek*period.weeks/25)*25);
  const calendar=activityCalendar(start,end);
  // Civil-time planning only; saved UTC bounds and evidence remain authoritative.
- const minute=t=>{if(typeof t!=="string"||!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(t))throw Error("invalid_preset_time");const [h,m]=t.split(":").map(Number);return h*60+m;};
+ const minute=t=>{if(typeof t!=="string"||!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t))throw Error("invalid_preset_time");const [h,m]=t.split(":").map(Number);return h*60+m;};
  const lo=dateMs(start)+(startTime===null?0:minute(startTime)*60000),hi=dateMs(end)+(endTime===null?DAY:minute(endTime)*60000);
  if(hi<=lo)throw Error("invalid_period");
  const duration=(hi-lo)/DAY, overlap=(a,b)=>Math.max(0,Math.min(hi,b)-Math.max(lo,a))/DAY;
