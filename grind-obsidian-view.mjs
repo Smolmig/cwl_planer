@@ -7,7 +7,7 @@ const day=x=>/^\d{4}-\d{2}-\d{2}$/.test(x||'')?x.split('-').reverse().join('.'):
 const sourceNames={donations:'Spenden',wars:'Clankriege',raid:'Raid',battle:'Ranked / Multiplayer',games:'Clanspiele'};
 export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
  let id=null,snapshot=null,model=null,chosen=null,active='overview',query='',filter=false,pending=false,failed=false,unavailable=false,generation=0,controller=null,timer=null,destroyed=false,dialogState=null;
- let teamOffset=0,layoutTeam=null,resizeFrame=null;
+ let teamOffset=0,layoutTeam=null,resizeFrame=null,includeFormer=false;
  const routes=[['overview','Übersicht','overview'],['players','Spieler','users'],['event','Event','trophy']];
  // Navigation origin is presentation only, never an authentication signal.
  // Consume the URL marker so even a manually copied address remains public-only.
@@ -23,8 +23,8 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
  function showDialog(label){dialog.setAttribute('aria-label',label);if(!dialog.open){if(typeof dialog.showModal==='function')dialog.showModal();else dialog.setAttribute('open','')}}
  const closeButton=()=>button('Schließen',closeDialog,'quiet','close');
  function choose(p){remember(p.id);closeDialog();navigate('overview')}
- function navigate(route){if(!routes.some(r=>r[0]===route))return;active=route;query='';filter=false;teamOffset=0;closeDialog();render();win.scrollTo?.({top:0,behavior:'auto'})}
- function pick(){if(!model)return;dialogState={kind:'pick'};dialog.replaceChildren();const head=add(n('div','','dialog-title'),n('h2','Spieler auswählen'),closeButton()),input=n('input'),list=n('div','','dialog-list');input.type='search';input.placeholder='Spieler suchen …';input.setAttribute('aria-label','Spieler suchen');function update(){list.replaceChildren();for(const p of model.players.filter(p=>p.name.toLocaleLowerCase('de-AT').includes(input.value.toLocaleLowerCase('de-AT')))){const b=button(p.name,()=>choose(p),p.id===chosen?'selected':'');b.append(n('small',p.tickets+' Lose'));list.append(b)}if(!list.children.length)list.append(n('p','Keine Spieler gefunden.','empty'))}input.oninput=update;update();dialog.append(head,input,list);showDialog('Spieler auswählen');input.focus()}
+ function navigate(route){if(!routes.some(r=>r[0]===route))return;active=route;query='';filter=false;teamOffset=0;includeFormer=false;closeDialog();render();win.scrollTo?.({top:0,behavior:'auto'})}
+ function pick(){if(!model)return;dialogState={kind:'pick'};dialog.replaceChildren();const head=add(n('div','','dialog-title'),n('h2','Spieler auswählen'),closeButton()),input=n('input'),list=n('div','','dialog-list');input.type='search';input.placeholder='Spieler suchen …';input.setAttribute('aria-label','Spieler suchen');function update(){list.replaceChildren();for(const p of model.players.filter(p=>p.name.toLocaleLowerCase('de-AT').includes(input.value.toLocaleLowerCase('de-AT')))){const b=button(p.name,()=>choose(p),p.id===chosen?'selected':'');b.append(n('small',p.tickets+' Lose'+(p.currentMember===false?' · Ehemaliges Mitglied':'')));list.append(b)}if(!list.children.length)list.append(n('p','Keine Spieler gefunden.','empty'))}input.oninput=update;update();dialog.append(head,input,list);showDialog('Spieler auswählen');input.focus()}
  function sources(p){const list=n('div','','source-list');for(const [key,label] of Object.entries(sourceNames)){const s=p?.sources?.[key],value=date(s?.lastObservedAt)+(s?.quality==='partial'?' · teilweise':s?.kind==='ended_raid_evidence'&&s.lastObservedAt?' · Endstand':'');list.append(add(n('div','','source-line'),n('span',label),n('span',value)))}return list}
  function inspect(p){dialogState={kind:'player',id:p.id};dialog.replaceChildren();const goals=n('div','','inspect-goals');for(const g of p.goals)goals.append(goalCard(g));const info=add(n('div','','inspect-info'),n('strong',p.met+' / '+p.categoryCount+' Kategorien'),n('strong',p.tickets+' Lose','gold')),details=n('details');details.append(n('summary','Datenaktualität'),sources(p));dialog.append(add(n('div','','dialog-title'),identity(p),closeButton()),info,goals,details,button(p.id===chosen?'Auswahl beibehalten':'Als meinen Spieler wählen',()=>choose(p),'primary','check'));showDialog(p.name+' · Fortschritt')}
  function freshness(){dialogState={kind:'freshness'};const p=model?.players.find(p=>p.id===chosen);dialog.replaceChildren(add(n('div','','dialog-title'),n('h2','Datenaktualität'),closeButton()),n('p','Eventstand: '+date(model?.refreshedAt),'muted'),n('p','Ein aktueller Eventstand ist keine Garantie für vollständige Aktivitätsdaten. Clankriege und Raids werden erst nach Abschluss gewertet.','muted'));if(p)dialog.append(sources(p));dialog.append(button('Aktualisieren',()=>{closeDialog();refresh()},'primary','clock'));showDialog('Datenaktualität')}
@@ -34,12 +34,13 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
   const search=n('input');search.type='search';search.placeholder='Spieler suchen';search.setAttribute('aria-label','Spieler suchen');search.value=query;
   const f=button('Qualifizierte',()=>{filter=!filter;teamOffset=0;f.setAttribute('aria-pressed',String(filter));fill()},'quiet');f.setAttribute('aria-pressed',String(filter));
   title.append(head,add(n('div','','toolbar'),add(n('label','','search'),icon('search'),search),f));
+  const membership=n('div','','team-membership');
   const grid=n('div','','team-grid'+(all?' all-grid':'') ),pager=n('nav','','team-pager'),info=n('span','','team-page-info');
   pager.setAttribute('aria-label','Spielerseiten');info.setAttribute('aria-live','polite');
   let size=1,rows=[],cards=[];
   const prev=button('Zurück',()=>step(-1),'quiet'),next=button('Weiter',()=>step(1),'quiet');
   prev.prepend(icon('chevron'));next.append(icon('chevron'));prev.classList.add('previous-page');next.classList.add('next-page');
-  pager.append(prev,info,next);pager.hidden=true;section.append(title,grid,pager);
+  pager.append(prev,info,next);pager.hidden=true;section.append(title,membership,grid,pager);
   function step(direction){if(!rows.length)return;teamOffset=Math.max(0,Math.min(teamOffset+direction*size,Math.floor((rows.length-1)/size)*size));paint(direction)}
   function paint(direction=0){
    teamOffset=Math.floor(Math.min(teamOffset,Math.max(0,rows.length-1))/size)*size;
@@ -51,7 +52,16 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
    if(direction&&!win.matchMedia('(prefers-reduced-motion: reduce)').matches&&grid.animate)grid.animate([{opacity:.55,transform:'translateX('+(direction*12)+'px)'},{opacity:1,transform:'translateX(0)'}],{duration:180,easing:'ease-out'});
   }
   function fill(){
-   rows=model.players.filter(p=>(!filter||p.qualified)&&p.name.toLocaleLowerCase('de-AT').includes(query.toLocaleLowerCase('de-AT')));
+   const former=model.formerMemberCount,showFormer=all||!!model.official||includeFormer||!!query.trim();
+   rows=model.players.filter(p=>(showFormer||p.currentMember!==false)&&(!filter||p.qualified)&&p.name.toLocaleLowerCase('de-AT').includes(query.toLocaleLowerCase('de-AT')));
+   membership.replaceChildren();membership.hidden=former===0;
+   if(former){
+    membership.append(n('small',model.currentMemberCount+' aktuelle'+(model.unknownMemberCount?' · '+model.unknownMemberCount+' ohne Mitgliedsstatus':'')+' · '+former+' ehemalige Eventteilnehmer'));
+    if(!all&&!model.official){
+     const toggle=button(includeFormer?'Ehemalige ausblenden':'Ehemalige anzeigen',()=>{includeFormer=!includeFormer;teamOffset=0;fill()},'quiet');
+     toggle.setAttribute('aria-pressed',String(includeFormer));membership.append(toggle);
+    }
+   }
    cards=rows.map(p=>member(p,inspect));grid.replaceChildren(...cards);
    if(all||!win.matchMedia('(min-width: 1280px)').matches||!rows.length){pager.hidden=true;if(!rows.length)grid.append(n('p','Keine Spieler gefunden.','empty'));return}
    // Measure actual cards in the current grid, not a hard-coded count.
@@ -88,7 +98,7 @@ export function mountObsidianPublic({root,read,win=window,refreshMs=60000}){
  function render(){layoutTeam=null;document.documentElement.classList.add('interactive');shell.nav(active);shell.eventName.textContent=model?.clanName||model?.title||'';shell.badge.textContent=model?.official?'ABGESCHLOSSEN':model?.startAt?Date.now()<Date.parse(model.startAt)?'GEPLANT':Date.now()>=Date.parse(model.endAt)?'BEENDET':'AKTIV':'EVENT';updateNotice();if(!model){const text=pending?'Event wird geladen …':!id?'Öffne den vollständigen Eventlink aus deinem Clan.':unavailable?'Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.':'Event konnte nicht geladen werden.';const p=add(n('section','','surface empty-personal'),n('h1','Goldpass Grind'),n('p',text,'muted'));if(id&&!pending&&!unavailable)p.append(button('Erneut versuchen',refresh,'primary'));main.replaceChildren(p);return}const focused=document.activeElement?.type==='search'&&main.contains(document.activeElement);const page=n('div','','page');pages[active](page);page.append(add(n('footer','','footer'),n('span','Goldpass Grind · Eventstand '+date(model.refreshedAt)),n('span','Ohne Anmeldung · beobachtete Aktivität')));main.replaceChildren(page);layoutTeam?.();if(focused)main.querySelector('input[type=search]')?.focus({preventScroll:true})}
  function schedule(){win.clearTimeout(timer);if(!destroyed&&id&&!document.hidden&&!unavailable)timer=win.setTimeout(refresh,refreshMs)}
  async function refresh(){if(!id||pending||destroyed)return;const current=generation;pending=true;failed=false;controller=new AbortController();if(!snapshot)render();else updateNotice();try{const x=await read(id,controller.signal);if(current!==generation||destroyed)return;if(x===null){snapshot=null;model=null;unavailable=true;closeDialog();render();return}const next=validatePublicSnapshot(x),changed=!snapshot||JSON.stringify(next)!==JSON.stringify(snapshot);snapshot=next;model=grindObsidianModel(snapshot);unavailable=false;if(chosen&&!model.players.some(p=>p.id===chosen))remember(null);if(changed){render();if(dialogState?.kind==='player'){const p=model.players.find(p=>p.id===dialogState.id);if(p)inspect(p);else closeDialog()}else if(dialogState?.kind==='freshness')freshness()}}catch{if(current===generation&&!destroyed)failed=true}finally{if(current===generation&&!destroyed){pending=false;if(!snapshot)render();else updateNotice();schedule()}}}
- function route(){generation++;controller?.abort();win.clearTimeout(timer);id=eventIdFromHash(win.location.hash);snapshot=null;model=null;pending=false;failed=false;unavailable=false;active='overview';query='';filter=false;teamOffset=0;chosen=id?readChoice():null;closeDialog();render();if(id)refresh()}
+ function route(){generation++;controller?.abort();win.clearTimeout(timer);id=eventIdFromHash(win.location.hash);snapshot=null;model=null;pending=false;failed=false;unavailable=false;active='overview';query='';filter=false;teamOffset=0;includeFormer=false;chosen=id?readChoice():null;closeDialog();render();if(id)refresh()}
  function visibility(){if(document.hidden)win.clearTimeout(timer);else if(id&&!unavailable)refresh()}
  function resize(){if(resizeFrame!==null)win.cancelAnimationFrame(resizeFrame);resizeFrame=win.requestAnimationFrame(()=>{resizeFrame=null;layoutTeam?.()})}
  win.addEventListener('resize',resize);win.addEventListener('hashchange',route);document.addEventListener('visibilitychange',visibility);route();
