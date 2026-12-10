@@ -100,6 +100,13 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.getByRole("button",{name:"Wiedergabe 1",exact:true}).click();
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);assert.doesNotMatch(await page.locator("[data-raffle-winner]").innerText(),/Herzlichen Glückwunsch|Gewinnübergabe noch offen/);
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
+  let last=data.replacementDraws.at(-1);
+  while(last.pool.length>1){const pool=last.pool.filter(e=>e.id!==last.winnerId);last={winnerId:pool[0].id,ticket:0,drawnAt:new Date().toISOString(),pool};data.replacementDraws.push(last)}
+  data.prizeStatus="unawarded";await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  assert.match(await page.locator(".official-result h2").innerText(),/Ohne Gewinnvergabe abgeschlossen/);
+  await page.getByRole("button",{name:"Ziehung ansehen",exact:true}).click();
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);
+  await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
   await page.setViewportSize({width:1366,height:768});
   data=fixture();await page.reload();await page.locator(".hero").waitFor();
