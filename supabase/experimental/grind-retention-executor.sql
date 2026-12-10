@@ -45,12 +45,12 @@ BEGIN
     OR (a.official IS NOT NULL AND a.winner_review->>'status'='unawarded' AND (a.winner_review->>'reviewedAt') IS NULL)
  ) THEN RAISE EXCEPTION 'retention_invalid_event_state'; END IF;
 
- CREATE TEMP TABLE IF NOT EXISTS pg_temp.grind_retention_candidates(
+ CREATE TEMP TABLE IF NOT EXISTS grind_retention_candidates(
   kind text NOT NULL, clan_id uuid NOT NULL, tag text NOT NULL,
   observed_at timestamptz NOT NULL, stored_at timestamptz NOT NULL,
   PRIMARY KEY(kind,clan_id,tag,observed_at)
  ) ON COMMIT DROP;
- TRUNCATE pg_temp.grind_retention_candidates;
+ TRUNCATE grind_retention_candidates;
  -- Include only rows fully outside all unresolved / recently finalized event windows.
  -- Child metadata is removed ONLY together with its parent battle observation.
  WITH windows AS MATERIALIZED (
@@ -83,25 +83,25 @@ BEGIN
       AND s.observed_at>=w.lo AND s.observed_at<w.hi+s.extension
       AND (w.safe_final_at IS NULL OR w.safe_final_at>cutoff OR w.safe_final_at<w.hi))
  )
- INSERT INTO pg_temp.grind_retention_candidates(kind,clan_id,tag,observed_at,stored_at)
+ INSERT INTO grind_retention_candidates(kind,clan_id,tag,observed_at,stored_at)
  SELECT kind,clan_id,tag,observed_at,stored_at FROM eligible
  ORDER BY stored_at,kind,clan_id,tag,observed_at LIMIT p_limit
  ON CONFLICT DO NOTHING;
 
  SELECT count(*) FILTER(WHERE kind='donation'),count(*) FILTER(WHERE kind='battle')
- INTO donation_count,battle_count FROM pg_temp.grind_retention_candidates;
+ INTO donation_count,battle_count FROM grind_retention_candidates;
  SELECT count(*) INTO response_count
  FROM private.cwl_grind_battle_response_coverage r
- JOIN pg_temp.grind_retention_candidates c
+ JOIN grind_retention_candidates c
  ON c.kind='battle' AND c.clan_id=r.clan_id AND c.tag=r.source_clash_tag AND c.observed_at=r.observed_at;
 
  IF NOT p_dry_run THEN
   -- Delete child first to avoid foreign-key restrictions.
-  DELETE FROM private.cwl_grind_battle_response_coverage r USING pg_temp.grind_retention_candidates c
+  DELETE FROM private.cwl_grind_battle_response_coverage r USING grind_retention_candidates c
    WHERE c.kind='battle' AND r.clan_id=c.clan_id AND r.source_clash_tag=c.tag AND r.observed_at=c.observed_at;
-  DELETE FROM private.cwl_grind_battle_poll_observations b USING pg_temp.grind_retention_candidates c
+  DELETE FROM private.cwl_grind_battle_poll_observations b USING grind_retention_candidates c
    WHERE c.kind='battle' AND b.clan_id=c.clan_id AND b.source_clash_tag=c.tag AND b.observed_at=c.observed_at;
-  DELETE FROM private.cwl_grind_donation_samples d USING pg_temp.grind_retention_candidates c
+  DELETE FROM private.cwl_grind_donation_samples d USING grind_retention_candidates c
    WHERE c.kind='donation' AND d.clan_id=c.clan_id AND d.source_clash_tag=c.tag AND d.read_started=c.observed_at;
  END IF;
  INSERT INTO private.cwl_grind_retention_runs(cutoff_at,dry_run,donation_deleted,battle_deleted,response_deleted,status)
