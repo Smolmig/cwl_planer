@@ -1,3 +1,5 @@
+> Latest 10.12.2026 20:56 CET: v1.58.0 #440 merged main 4d169f44 (8/8 CI). Production migration 20261210195603 installed and verified, do not reapply. Existing 3 campaigns and links unchanged. Pages publication not yet verified. #436 evidence completeness remains open. See final section of GRIND_PILOT_RELEASE.md.
+
 > Latest 10.12.2026 20:48 CET: #440 is combined v1.58.0 candidate, including #439 and zero-ticket closure. SQL UAT passed on previous head (684 parity cases). Latest candidate tests pending. Fast roster is productive and confirmed at 20:41/20:44; do not reapply migration. #436 evidence completeness still open, pilot unchanged. See final section of GRIND_PILOT_RELEASE.md.
 
 > Latest 10.12.2026 20:34 CET: #427 merged main dcca90ae, production SQL installed and collector v27 deployed; fast flag still false pending normal writer verification. Combined candidate #439 includes #426/#434/#438 and per-goal policies; CI pending. Do not reapply installed migration. See last section of GRIND_PILOT_RELEASE.md.
