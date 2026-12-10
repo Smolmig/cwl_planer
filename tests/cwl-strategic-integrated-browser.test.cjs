@@ -148,7 +148,7 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
 
 
 test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolated test draws and confirmation",{timeout:120000},async()=>{
- const files=new Set(["cloud-app.html","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cwl-planning-core.js","cwl-goldpass-view.mjs","cwl-goldpass-core.mjs","cwl-raffle-reveal.mjs","cwl-live-core.mjs","cwl-activity-campaign-view.mjs","cwl-activity-campaign.mjs","cwl-activity-raffle-core.mjs"]);
+ const files=new Set(["cloud-app.html","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cwl-planning-core.js","cwl-goldpass-view.mjs","cwl-goldpass-core.mjs","cwl-raffle-reveal.mjs","cwl-live-core.mjs","cwl-activity-campaign-view.mjs","cwl-activity-campaign.mjs","cwl-activity-raffle-core.mjs","cwl-grind-qualification.mjs"]);
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
   if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
@@ -160,7 +160,7 @@ test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolat
   browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
   const page=await browser.newPage({viewport:{width:390,height:844},reducedMotion:"reduce"});page.setDefaultTimeout(12000);
   const errors=[],remote=[];page.on("pageerror",e=>errors.push(e.message));
-  page.on("response",r=>{if(r.status()>=400&&/goldpass|activity|raffle|cwl-live-core/.test(r.url()))errors.push(r.status()+" "+r.url())});
+  page.on("response",r=>{if(r.status()>=400&&/goldpass|activity|raffle|grind-qualification|cwl-live-core/.test(r.url()))errors.push(r.status()+" "+r.url())});
   await page.route("**/*",r=>{if(!r.request().url().startsWith("http://127.0.0.1:")){remote.push(r.request().url());return r.abort()}return r.continue()});
   await page.goto("http://127.0.0.1:"+server.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
   await page.evaluate(async()=>{
