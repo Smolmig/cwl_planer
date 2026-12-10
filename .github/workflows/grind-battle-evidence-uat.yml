@@ -9,6 +9,9 @@ on:
       - 'tests/cwl-grind-battle-evidence.test.cjs'
       - 'supabase/experimental/grind-battle-evidence.sql'
       - 'supabase/experimental/grind-battle-scope.sql'
+      - 'supabase/experimental/grind-battle-control.sql'
+      - 'tests/sql/cwl-grind-battle-control.sql'
+      - 'scripts/verify_portable_witness_archive.py'
       - 'tests/sql/cwl-grind-battle-scope.sql'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/migrations/20261110114500_cwl_clan_member_tenure.sql'
@@ -33,7 +36,26 @@ jobs:
           mkdir -p "$LOCAL_WORK"
           cd "$LOCAL_WORK"
           supabase init --yes
-          supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          # Isolate all configured listener ports; runner host may already use
+          # the CLI defaults. Retry only disposable container startup.
+          python3 - <<'PY'
+          import re, socket
+          from pathlib import Path
+          config=Path("supabase/config.toml")
+          used=[]
+          def fresh(match):
+              sock=socket.socket()
+              sock.bind(("127.0.0.1",0))
+              used.append(sock)
+              return match.group(1)+str(sock.getsockname()[1])+match.group(2)
+          raw=config.read_text()
+          config.write_text(re.sub(r"(?m)^(\s*(?:port|shadow_port|inspector_port)\s*=\s*)\d+(\s*(?:#.*)?$)",fresh,raw))
+          for sock in used: sock.close()
+          PY
+          if ! supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor; then
+            supabase stop --no-backup || true
+            supabase start -x realtime,storage-api,imgproxy,postgres-meta,studio,edge-runtime,logflare,vector,supavisor
+          fi
           umask 077
           supabase status -o env > local.env
       - name: Private Battlelog evidence and ACL
@@ -49,10 +71,56 @@ jobs:
           # Exact campaign-table DDL only; unrelated historical functions are not needed in this isolated fixture.
           sed '/^create table public.cwl_activity_member_marks(/,$d' scripts/cwl-activity-campaign-release.sql > "$LOCAL_WORK/campaign-table.sql"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$LOCAL_WORK/campaign-table.sql" -f supabase/experimental/grind-battle-scope.sql -f tests/sql/cwl-grind-battle-scope.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-battle-control.sql -f tests/sql/cwl-grind-battle-control.sql
+      - name: Encrypted private-schema recovery for battle variants and rotation cursor
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          umask 077
+          work="$LOCAL_WORK/backup"
+          mkdir -p "$work"
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          fixture=Path("tests/sql/cwl-grind-battle-evidence.sql").read_text().rstrip()
+          assert fixture.endswith("ROLLBACK;")
+          (Path(sys.argv[1])/"seed.sql").write_text(fixture[:-len("ROLLBACK;")]+"COMMIT;\n")
+          PY
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$work/seed.sql"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "UPDATE private.cwl_grind_battle_control SET cursor_tag='#G9QL';"
+          supabase db dump --db-url "$DB_URL" --schema private -f "$work/schema.sql"
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$work/data.sql"
+          grep -E '^CREATE TABLE .*cwl_grind_battle_observations' "$work/schema.sql" >/dev/null
+          grep -E '^CREATE TABLE .*cwl_grind_battle_control' "$work/schema.sql" >/dev/null
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --symmetric --cipher-algo AES256 --output "$work/data.gpg" "$work/data.sql"
+          gpg --batch --yes --pinentry-mode loopback --passphrase 'synthetic-only-not-production' --decrypt "$work/data.gpg" > "$work/recovered.sql"
+          cmp "$work/data.sql" "$work/recovered.sql"
+          python3 - "$work" <<'PY'
+          import sys
+          from pathlib import Path
+          sys.path.insert(0,"scripts")
+          from verify_portable_witness_archive import copy_sections
+          root=Path(sys.argv[1])
+          sections=copy_sections(root/"recovered.sql")
+          variants=sections["private.cwl_grind_battle_observations"]
+          control=sections["private.cwl_grind_battle_control"]
+          assert len(variants["rows"])==5
+          assert len(control["rows"])==1
+          (root/"restore.sql").write_text(variants["sql"]+control["sql"])
+          PY
+          copy_sql="COPY (SELECT * FROM private.cwl_grind_battle_observations ORDER BY clan_id,source_clash_tag,player_tag,battle_at,mode,stars,destruction,opponent_tag) TO STDOUT"
+          control_sql="COPY (SELECT * FROM private.cwl_grind_battle_control) TO STDOUT"
+          replay_sql="SELECT * FROM private.cwl_grind_battle_reconciled('f4170000-0000-4000-8000-000000000002','#2PYL','#G9QL','2026-03-01','2026-03-02')"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$replay_sql" > "$work/before"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "TRUNCATE private.cwl_grind_battle_observations,private.cwl_grind_battle_control" -f "$work/restore.sql"
+          psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "$copy_sql" -c "$control_sql" -c "$replay_sql" > "$work/after"
+          cmp "$work/before" "$work/after"
       - name: Stop disposable database
         if: always()
         run: |
-          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup); fi
+          if [[ -d "$LOCAL_WORK/supabase" ]]; then (cd "$LOCAL_WORK" && supabase stop --no-backup) || true; fi
+          rm -rf "$LOCAL_WORK"
   adapter:
     runs-on: ubuntu-24.04
     steps:
