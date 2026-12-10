@@ -44,6 +44,9 @@ test("Grind UI creates a dated campaign, updates member marks, confirms one serv
   assert.equal(calls.length,beforeTest);assert.equal(saved.revision,1);
   assert.equal(control("Discord (dauerhaft)"),undefined);assert.equal(control("Abgestimmt (diese Verlosung)"),undefined);
   button("Teilnehmer & Ziehung").click();assert.equal(root.querySelector("[data-grind-panel=players]").hidden,false);assert.equal(root.querySelector("[data-grind-panel=goals]").hidden,true);
+  const actions=root.querySelector("[data-grind-panel=players] .grind-participation-actions");
+  assert.ok(actions);assert.equal(actions.closest("details"),null);assert.equal(actions.querySelectorAll("input[type=checkbox]").length,2);
+  assert.equal(control("Ausschließen").closest(".grind-participation-actions"),actions);
   control("Veranstalter").click();button("Änderungen speichern").click();await tick();
   assert.equal(saved.decisions[tag].organizer,true);
   now="2027-01-01";button("Fortschritt neu laden").click();await tick();

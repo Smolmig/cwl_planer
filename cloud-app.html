@@ -2811,6 +2811,11 @@ html[data-theme="arena"] #view-activity-goldpass .grind-owner-save .primary{back
 }
 @media(max-width:360px){#view-activity-goldpass .grind-owner-period[data-timed=true],#view-activity-goldpass .grind-owner-period{grid-template-columns:minmax(0,1fr)}}
 
+#view-activity-goldpass .grind-participation-actions{margin-top:8px;padding-top:8px;border-top:1px solid var(--line);display:flex;flex-wrap:wrap;gap:6px 16px}
+#view-activity-goldpass .grind-participation-actions .goldpass-field{min-height:44px;margin:0;max-width:100%}
+#view-activity-goldpass .grind-participation-actions input[type=checkbox]{width:22px;height:22px;flex:none}
+#view-activity-goldpass .grind-participation-actions .goldpass-field:has(select){flex-direction:column;align-items:stretch;min-width:120px}
+@media(max-width:360px){#view-activity-goldpass .grind-participation-actions .goldpass-field{flex-basis:100%}}
 /* Optional install guidance inside More, never a recurring overlay. */
 .install-suggestion{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin-top:17px;padding:13px 0;border-top:1px solid var(--line);font-size:13px;color:var(--muted)}
 .install-suggestion[hidden]{display:none!important}

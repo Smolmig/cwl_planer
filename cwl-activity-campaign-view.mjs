@@ -492,7 +492,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    voted.disabled=busy;voted.onchange=()=>decision(p.tag,{voted:voted.value===""?undefined:voted.value==="yes"});
    const excluded=input("checkbox",d.excluded===true),organizer=input("checkbox",d.organizer===true);
    excluded.disabled=organizer.disabled=busy;excluded.onchange=()=>decision(p.tag,{excluded:excluded.checked});organizer.onchange=()=>decision(p.tag,{organizer:organizer.checked});
-   const opts=n("div","","goldpass-options");if(draft.rules.some(r=>r.metric==="discord"))opts.append(field("Discord (dauerhaft)",discord));if(draft.rules.some(r=>r.metric==="voted"))opts.append(field("Abgestimmt (diese Verlosung)",voted));opts.append(field("Ausschließen",excluded),field("Veranstalter",organizer));const edit=n("details");edit.append(n("summary","Teilnahme bearbeiten"),opts);card.append(edit);
+   const opts=n("div","","goldpass-options");if(draft.rules.some(r=>r.metric==="discord"))opts.append(field("Discord (dauerhaft)",discord));if(draft.rules.some(r=>r.metric==="voted"))opts.append(field("Abgestimmt (diese Verlosung)",voted));opts.append(field("Ausschließen",excluded),field("Veranstalter",organizer));opts.classList.add("grind-participation-actions");opts.setAttribute("role","group");opts.setAttribute("aria-label","Teilnahme bearbeiten");card.append(opts);
    if(ended&&(p.status==="unknown"||d.resolution)){
     const resolution=select([["","Noch offen"],["qualify","Nach Prüfung zulassen"],["exclude","Nach Prüfung ausschließen"]],d.resolution||"");
     const note=input("text",d.note||"");note.maxLength=240;resolution.disabled=note.disabled=busy;
