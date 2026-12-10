@@ -64,6 +64,7 @@ on:
       - 'supabase/experimental/grind-public-membership.sql'
       - 'tests/sql/cwl-grind-public-membership.sql'
       - 'supabase/experimental/grind-retention-executor.sql'
+      - 'supabase/experimental/grind-retention-scheduler.sql'
       - 'tests/sql/cwl-grind-retention-executor.sql'
       - 'tests/sql/cwl-grind-retention-recovery-seed.sql'
       - 'supabase/experimental/grind-retention-preview.sql'
@@ -469,6 +470,31 @@ jobs:
           elif [[ "$b" == 0 && "$a" != 0 ]]; then grep activity_revision_conflict "$work/a.log"
           else cat "$work/a.log" "$work/b.log"; exit 1; fi
           test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT jsonb_array_length(replacement_draws)||':'||(revision-$rev)||':'||(winner_review->>'status') FROM public.cwl_activity_campaigns WHERE id='f4300000-0000-4000-8000-000000000004'")" = '1:1:pending'
+      - name: Generate retention migration candidate and validate inactive schedule
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          (cd "$LOCAL_WORK" && supabase migration new grind_retention_handover)
+          target=$(find "$LOCAL_WORK/supabase/migrations" -name '*_grind_retention_handover.sql')
+          test -n "$target"
+          test "$(printf '%s\n' "$target" | wc -l)" = 1
+          {
+            printf '%s\n' 'BEGIN;'
+            cat supabase/experimental/grind-confirm-handover.sql
+            printf '\n'
+            cat supabase/experimental/grind-retention-preview.sql
+            printf '\n'
+            cat supabase/experimental/grind-retention-executor.sql
+            printf '\n%s\n' 'COMMIT;'
+          } > "$target"
+          cp "$target" "$LOCAL_WORK/generated/"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS pg_cron"
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-retention-scheduler.sql
+          test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT active FROM cron.job WHERE jobname='cwl-grind-retention'")" = f
+          test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT enabled FROM private.cwl_grind_retention_config WHERE singleton")" = f
+          test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT private.cwl_grind_retention_tick()->>'status'")" = disabled
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "SELECT cron.unschedule('cwl-grind-retention')"
       - uses: actions/upload-artifact@v4
         if: success()
         with:
