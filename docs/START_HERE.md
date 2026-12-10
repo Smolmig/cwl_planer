@@ -1,3 +1,5 @@
+> Latest: v1.57.0 Pages success, deletion migration already installed. Winner review continuation branch feature/grind-winner-review-ui adds separate post-draw confirmation status and public generic handover status. Not installed. Read latest GRIND_PILOT_RELEASE.md. No replacement policy yet.
+
 > Latest: #425 v1.57.0 all eight versioned workflows green; production deletion migration 20261210165642 installed and verified, existing event/link unchanged. Do NOT reapply. Website release pending merge/Pages. Next Discord winner workflow. See last section of GRIND_PILOT_RELEASE.md.
 
 > Latest: #425 v1.57.0 deletion candidate. Isolated deletion SQL + backup/replay tests green, versioned CI pending. No new production migration yet. v1.56.0 deployed. See last section of GRIND_PILOT_RELEASE.md.

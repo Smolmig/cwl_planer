@@ -72,7 +72,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
-  await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  data.prizeStatus="pending";await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();assert.match(await page.locator(".official-result").innerText(),/Gewinnübergabe noch offen/);
   await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);
   const before=requests.length;
   await page.getByRole("button",{name:"Ziehung ansehen"}).click();
@@ -82,7 +82,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await page.getByRole("button",{name:"Ergebnis anzeigen",exact:true}).click();
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
-  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnlos 8 von 100/);
+  assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnlos 8 von 100/);assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinnübergabe noch offen/);
   assert.doesNotMatch(await page.locator("[data-raffle-winner]").innerText(),new RegExp(ref(1)));
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   await page.emulateMedia({reducedMotion:"reduce"});
@@ -91,6 +91,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Beta <script>/);
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   assert.equal(requests.length,before);
+  data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
   await page.setViewportSize({width:1366,height:768});
   data=fixture();await page.reload();await page.locator(".hero").waitFor();
   networkError=true;await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
