@@ -33,3 +33,23 @@ test("dedicated lane is separate from CWL and requires both environment switches
  assert.ok(edge.indexOf("if(body?.grindBattlePending===true)")>edge.indexOf("if(!await verifyIndependentCron"));
  assert.match(edge,/CWL_GRIND_BATTLE_FAST_LANE_ENABLED"\)!=="true"/);
 });
+
+test("Games Champion reuses the verified profile and a single scoped write even when battlelog fails",async()=>{
+ const {collectScheduledGrindBattles:run}=await import("../"+prefix+"collector-grind-battle-bridge.mjs");
+ const tag="#G9QL",clan="#2PYL",id="f4170000-0000-4000-8000-000000000042",token="f4170000-0000-4000-8000-000000000099";
+ const now=()=>Date.parse("2026-12-10T12:00:00Z");
+ let status=503,reads=0,writes=0,correctClan=true;
+ const rest=async(_s,name,{rows})=>{
+  if(name==="rpc/cwl_grind_battle_claim")return {claimed:true,token,cursor:null,expires:"2026-12-10T12:03:00Z"};
+  if(name==="rpc/cwl_grind_battle_scopes")return [{clan_id:id,source_clash_tag:clan,player_tag:tag,start:"2026-12-09T00:00:00.000Z",end:"2026-12-11T00:00:00.000Z",modes:["RANKED"]}];
+  if(name==="rpc/cwl_grind_battle_finish")return true;
+  assert.equal(name,"rpc/cwl_grind_activity_record");writes++;assert.equal(rows.p_token,token);assert.equal(rows.p_games_value,51000);assert.equal(rows.p_games_at,"2026-12-10T12:00:00.000Z");
+  assert.deepEqual(rows.p_rows,status===200?[]:null);
+  assert.equal(rows.p_poll_quality,status===200?"clean":null);
+  return {...(status===200?{inserted:0,duplicates:0,filtered:0}:{}),games:{status:"increase",delta:1000}};
+ };
+ const ctx={enabled:"true",rest,settings:{},linkedGroups:[[clan,[id]]],now,deadline:now()+105000,read:async path=>{reads++;return path.endsWith("/battlelog")?{status,body:{items:[]}}:{status:200,body:{tag,clan:{tag:correctClan?clan:"#8PYL"},achievements:[{name:"Games Champion",village:"home",value:51000}]}}}};
+ let x=await run(ctx);assert.equal(x.gamesPolls,1);assert.equal(x.readFailures,1);assert.equal(x.emptyScopes,0);assert.equal(reads,2);assert.equal(writes,1);
+ status=200;x=await run(ctx);assert.equal(x.gamesPolls,1);assert.equal(x.emptyScopes,1);assert.equal(reads,4);assert.equal(writes,2);
+ correctClan=false;x=await run(ctx);assert.equal(x.gamesPolls,0);assert.equal(writes,2);
+});
