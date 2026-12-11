@@ -36,8 +36,8 @@ test("restore uses current pinned v3 CLI, checks Auth in same transaction and ha
  assert.match(workflow,/if: always\(\)/);
  assert.doesNotMatch(workflow,/SUPABASE_DB_URL|service_role|supabase db push/);
 });
-test("replay targets the same successful encrypted 26 November backup without production access",()=>{
- assert.match(drill,/backup_run_id:.*'45805944787'/);
+test("replay targets the same successful encrypted Ranked backup without production access",()=>{
+ assert.match(drill,/backup_run_id:.*'48877596179'/);
  assert.match(drill,/uses: \.\/\.github\/workflows\/test-encrypted-restore\.yml/);
  assert.match(drill,/CWL_BACKUP_PASSPHRASE: \$\{\{ secrets\.CWL_BACKUP_PASSPHRASE \}\}/);
  assert.doesNotMatch(drill,/secrets:\s*inherit|SUPABASE_DB_URL|service_role|actions\/upload-artifact/);

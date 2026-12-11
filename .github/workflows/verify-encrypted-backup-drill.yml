@@ -25,7 +25,7 @@ on:
         description: 'Existing successful encrypted backup run ID (30-day artifact retention)'
         type: string
         required: true
-        default: '45805944787'
+        default: '48877596179'
 
 permissions:
   contents: read
@@ -36,9 +36,9 @@ jobs:
     if: ${{ github.repository == 'Smolmig/cwl_planer' && github.ref == 'refs/heads/main' }}
     uses: ./.github/workflows/test-encrypted-restore.yml
     with:
-      # 26 November successful encrypted backup; same ciphertext as failed restore.
+      # 11 December backup containing Ranked. Replay the same recorded ciphertext.
       # Restore runs only against local temporary DB.
       # Workflow_dispatch allows choosing any newer successful run ID later.
-      backup_run_id: ${{ github.event_name == 'push' && '45805944787' || inputs.backup_run_id }}
+      backup_run_id: ${{ github.event_name == 'push' && '48877596179' || inputs.backup_run_id }}
     secrets:
       CWL_BACKUP_PASSPHRASE: ${{ secrets.CWL_BACKUP_PASSPHRASE }}

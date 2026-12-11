@@ -240,6 +240,7 @@ jobs:
           set -euo pipefail
           if ! PGPASSWORD=postgres psql -X -h 127.0.0.1 -p "$CWL_RESTORE_DB_PORT" -U postgres -d postgres \
             -v ON_ERROR_STOP=1 -v VERBOSITY=verbose --single-transaction \
+            -f scripts/restore_local_app_roles.sql \
             -f "$WORK/unpacked/cwl-backup/schema.sql" \
             -f "$WORK/unpacked/cwl-backup/private-schema-local.sql" \
             -f scripts/restore_local_auth_compat.sql \
