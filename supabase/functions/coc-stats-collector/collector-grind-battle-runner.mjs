@@ -7,6 +7,7 @@ const iso=x=>typeof x==="string"&&/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$
 const modes=new Set(["RANKED","HOME_VILLAGE","LEGEND"]);
 const bounded=(x,limit)=>Number.isInteger(x)&&x>=0&&x<=limit;
 const key=(a,b)=>a+"|"+b;
+const diagnosticFields=["windowRawEntries","windowAttackEntries","windowDefenseEntries","windowOtherEntries","windowRejectedAttacks","windowNormalizedVariants"];
 function validScope(s){
  return uuid(s?.clan_id)&&tag(s.source_clash_tag)&&tag(s.player_tag)&&iso(s.start)&&iso(s.end)&&s.start<s.end&&
  Array.isArray(s.modes)&&s.modes.length>=1&&s.modes.length<=3&&new Set(s.modes).size===s.modes.length&&s.modes.every(m=>modes.has(m));
@@ -44,7 +45,7 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
  }
  const ordered=rotated([...players.keys()].sort(),cursor);
  const report={enabled:true,requests:0,writes:0,attemptedPlayers:0,successfulScopes:0,readFailures:0,writeFailures:0,
-  identityMismatches:0,emptyScopes:0,skippedScopes:0,gamesPolls:0,gamesFailures:0,rateLimited:false,nextCursor:cursor};
+  identityMismatches:0,emptyScopes:0,skippedScopes:0,gamesPolls:0,gamesFailures:0,...Object.fromEntries(diagnosticFields.map(k=>[k,0])),rateLimited:false,nextCursor:cursor};
  for(const player of ordered){
   if(report.requests+2>maxRequests||report.writes>=maxWrites||deadline-now()<30000)break;
   const byClan=players.get(player);
@@ -67,8 +68,8 @@ export async function collectBattleEvidence({enabled,linkedGroups,scopes,cursor=
    if(battles?.status===429){report.rateLimited=true;stop=true}
    else if(battles?.status!==200)report.readFailures++;
    else{
-    const candidate=battleObservationBatch(player,profile.body.tag,battles.body,new Date(now()).toISOString());
-    if(candidate.issues.length)report.readFailures++;else batch={...candidate,pollMeta:{...candidate.pollMeta,readStarted}};
+    const candidate=battleObservationBatch(player,profile.body.tag,battles.body,new Date(now()).toISOString(),matching.flat());
+    if(candidate.issues.length)report.readFailures++;else{for(const field of diagnosticFields)report[field]+=candidate.windowCounts[field];batch={...candidate,pollMeta:{...candidate.pollMeta,readStarted}};}
    }
   }else stop=true;
   if(!batch&&!sample){if(stop)break;continue}
@@ -154,7 +155,7 @@ export async function runCampaignBattleCapture({enabled,linkedGroups,claim,finis
    players.get(s.player_tag).push(s);
   }
   const ordered=rotated([...players.keys()].sort(),cursor);
-  const fields=["requests","writes","attemptedPlayers","successfulScopes","readFailures","writeFailures","identityMismatches","emptyScopes","skippedScopes","gamesPolls","gamesFailures"];
+  const fields=["requests","writes","attemptedPlayers","successfulScopes","readFailures","writeFailures","identityMismatches","emptyScopes","skippedScopes","gamesPolls","gamesFailures",...diagnosticFields];
   const report={enabled:true,...Object.fromEntries(fields.map(k=>[k,0])),rateLimited:false,nextCursor:cursor,eligiblePlayers:ordered.length,oversizedPlayers:0};
   let offset=0,halt=false;
   const guardedRead=async path=>{
