@@ -1,0 +1,9 @@
+# Automatic GitHub notification (opt-in)
+This is a fixed, generic notification, not a transfer of individual reports. The private inbox is the only source of player details. One open bot-authored notification issue is reused; if closed while reports remain, the next run opens a new one.
+## Activation gates
+1. SQL CI and notification tests green. Review exact SQL and deploy it using migration history; no production installation in this PR.
+2. Create a dedicated login that inherits only the NOLOGIN role cwl_grind_report_notifier. Set its password securely outside chat, using a secure administrator connection and psql's interactive password command or equivalent. Verify its effective privileges, including inherited PUBLIC access; it must not read report rows, other private tables, or modify application data. Do not reuse the backup/admin connection string. Use TLS and store the dedicated connection string only in repository secret GRIND_REPORT_NOTIFY_DB_URL.
+3. Ensure repository Actions policy permits issues: write for GITHUB_TOKEN. No GitHub PAT is needed.
+4. Set repository variable GRIND_REPORT_NOTIFY_ENABLED=true only after the owner accepts the generic public notification and the credential checks pass. Without this variable the job is skipped; no production issue created by CI.
+5. Manually dispatch on main to verify, then the schedule runs about every 30 minutes (GitHub may delay it). Check job logs. Close the generic issue after resolving the inbox.
+The only database output is true/false; the public title/body are constants. No names, descriptions, counts, event identifiers, URLs or receipts are sent. GitHub does reveal that an open report exists. This workflow does not modify event data or report status. To disable, remove the variable; rotate/revoke the dedicated login if necessary. No credential is included in source.

@@ -1,0 +1,16 @@
+name: Grind notification privacy tests
+on:
+  pull_request:
+    paths:
+      - 'scripts/grind-report-notify.mjs'
+      - 'tests/grind-report-notify.test.mjs'
+      - '.github/workflows/grind-report-notify-test.yml'
+      - '.github/workflows/grind-report-notify.yml'
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: node --test tests/grind-report-notify.test.mjs

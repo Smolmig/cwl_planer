@@ -1,0 +1,23 @@
+name: Grind private inbox notification
+on:
+  schedule:
+    - cron: '17,47 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+  issues: write
+concurrency:
+  group: grind-private-inbox-notification
+  cancel-in-progress: false
+jobs:
+  notify:
+    if: github.ref == 'refs/heads/main' && vars.GRIND_REPORT_NOTIFY_ENABLED == 'true'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 3
+    steps:
+      - uses: actions/checkout@v4
+      - name: Notify with fixed public text only
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GRIND_REPORT_NOTIFY_DB_URL: ${{ secrets.GRIND_REPORT_NOTIFY_DB_URL }}
+        run: node scripts/grind-report-notify.mjs
