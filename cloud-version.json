@@ -1,5 +1,5 @@
 {
-  "version": "v1.64.0",
+  "version": "v1.65.0",
   "released": "2026-12-11",
-  "summary": "Grind: tatsächliche Goldpass-Übergabe separat bestätigen, wenn die Serverfunktion freigegeben ist. Abgesicherte Bereinigung temporärer Aktivitätsdaten vorbereitet; automatische Löschung bleibt deaktiviert."
+  "summary": "Clanverwaltung: Alle Zweitaccounts direkt am Hauptaccount ansehen, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und Ziehungsbelege bleiben unverändert."
 }

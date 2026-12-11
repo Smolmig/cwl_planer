@@ -107,6 +107,6 @@ test("week and war copy is clear without changing the actual timeline and filter
  assert.match(stats,/selectWarDateScope\(wars,\{type:trendType,days:trendDays\}\)/);
  assert.match(stats,/computeStatsTimeline\(ownWars,attacks/);
  assert.match(read("cloud-release-history.mjs"),/"version": "v1\.45\.1"/);
- assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.64.0");
+ assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.65.0");
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
 });

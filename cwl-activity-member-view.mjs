@@ -63,6 +63,28 @@ export function createActivityMemberView({root,getContext,api}){
     edit.addEventListener("toggle",()=>{if(!edit.isConnected)return;if(edit.open)expanded.add(r.tag);else expanded.delete(r.tag);summary.textContent=edit.open?"Zuordnung schließen":"Account-Zuordnung ändern"});
     edit.append(summary,label("Hauptaccount",main),save);
     if(primaryTags.has(r.tag))edit.append(el("p","Zuerst die zugeordneten Zweitaccounts lösen, bevor dieser Account neu zugeordnet wird.","statusline"));
+    if(!r.primaryTag){
+     const children=rows.filter(x=>x.primaryTag===r.tag);
+     // Existing single-link CAS RPC supports arbitrarily many independent children.
+     // Never move another group's account or a primary with children implicitly.
+     const candidates=rows.filter(x=>x.present&&x.tag!==r.tag&&!x.primaryTag&&!primaryTags.has(x.tag));
+     const group=el("section","","activity-member-linked");group.append(el("strong","Zugeordnete Accounts ("+children.length+")"));
+     for(const child of children){
+      const item=el("div","","activity-member-linked-row"),info=el("div");
+      info.append(el("strong",String(child.name||child.tag)),el("small",child.tag+(child.present?"":" · zuletzt nicht im Clan"),"statusline"));
+      const unlink=button("Lösen",()=>run({action:"link",player:child.tag,primary:null,expectedPrimary:r.tag}),busy);
+      unlink.setAttribute("aria-label","Zuordnung von "+String(child.name||child.tag)+" lösen");
+      item.append(info,unlink);group.append(item);
+     }
+     if(candidates.length){
+      const add=select([["","Account auswählen"],...candidates.map(x=>[x.tag,String(x.name||x.tag)+" · "+x.tag])],"");
+      add.disabled=busy;
+      const addButton=button("Account hinzufügen",()=>{const child=candidates.find(x=>x.tag===add.value);if(child)run({action:"link",player:child.tag,primary:r.tag,expectedPrimary:null})},true);
+      add.onchange=()=>{addButton.disabled=busy||!add.value};
+      group.append(label("Weiterer Account",add),addButton);
+     }else group.append(el("p","Keine weiteren eigenständigen aktuellen Accounts verfügbar.","statusline"));
+     edit.append(group);
+    }
     row.append(edit);list.append(row);
    }
   };

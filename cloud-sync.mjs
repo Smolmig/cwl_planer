@@ -1,13 +1,13 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.58.0";
-import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.64.0";
-import { createCloudBackups } from "./cloud-backups.mjs?v=1.64.0";
-import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.64.0";
-import { createCwlLive } from "./cwl-live.mjs?v=1.64.0";
-import { createCloudStats } from "./cwl-stats.mjs?v=1.64.0";
-import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.64.0";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.64.0";
-import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.64.0";
-import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.64.0";
+import {createCwlNotificationView} from "./cwl-notification-view.mjs?v=1.65.0";
+import { createCloudBackups } from "./cloud-backups.mjs?v=1.65.0";
+import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.65.0";
+import { createCwlLive } from "./cwl-live.mjs?v=1.65.0";
+import { createCloudStats } from "./cwl-stats.mjs?v=1.65.0";
+import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.65.0";
+import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.65.0";
+import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.65.0";
+import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.65.0";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
@@ -668,7 +668,7 @@ function strategicContext(display=false){
 function runStrategicPreviewInWorker(payload){
  return new Promise((resolve,reject)=>{
   let worker;
-  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.64.0",{type:"module"})}
+  try{worker=new Worker("./cwl-strategic-preview-worker.mjs?v=1.65.0",{type:"module"})}
   catch{reject(Error("strategic_preview_worker_unavailable"));return}
   let done=false,timer=null;
   const finish=(error,result)=>{
@@ -733,7 +733,7 @@ function syncStrategicPilot(){
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
  if(!c||strategicPilotLoading)return;
- strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.64.0").then(({createStrategicPilotView})=>{
+ strategicPilotLoading=import("./cwl-strategic-pilot-view.mjs?v=1.65.0").then(({createStrategicPilotView})=>{
   const current=strategicContext(),anchor=current&&strategicAnchor(current);
   if(anchor){strategicPilot=createStrategicPilotView({anchor,getContext:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,showMember:showStrategicMember});strategicPilot.sync()}
  }).catch(()=>{}).finally(()=>{strategicPilotLoading=null});
@@ -2080,7 +2080,7 @@ async function tryMemberRuleMerge({scope,expectedRevision,snapshot,rawBase,baseS
   return {ok:false,reason:"retry_unavailable"};
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  let module;
- try{module=await import("./cloud-member-rule-retry.mjs?v=1.64.0")}catch{return {ok:false,reason:"retry_unavailable"}}
+ try{module=await import("./cloud-member-rule-retry.mjs?v=1.65.0")}catch{return {ok:false,reason:"retry_unavailable"}}
  if(!isCurrent())return {ok:false,reason:"local_context_changed"};
  return module.retryMemberRuleConflict({scope,baseRevision:expectedRevision,rawBase,
   base:JSON.parse(baseSerial),local:JSON.parse(snapshot),isCurrent,readLatest:readMemberRuleMergeLatest,
@@ -2130,7 +2130,7 @@ async function writeCloud({knownRemoteRevision=null}={}){
       JSON.stringify(storage.getProfile())===latestDraft&&!blocked&&!hydrating&&!editingDialog()&&navigator.onLine&&
       JSON.stringify(memberRuleMergeScope())===JSON.stringify(scope);
      try{
-      const module=await import("./cloud-member-rule-retry.mjs?v=1.64.0");
+      const module=await import("./cloud-member-rule-retry.mjs?v=1.65.0");
       result=await module.continueConfirmedMemberRuleCommit({scope,confirmed:confirmedFirst,
        previousDraft:profile,nextDraft:JSON.parse(latestDraft),normalize:p=>storage.normalize(p),
        isCurrent:canHydrate,commitChecked:checkedMemberRuleCommit});

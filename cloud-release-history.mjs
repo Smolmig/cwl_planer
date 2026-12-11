@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.65.0",
+  "releaseType": "minor",
+  "date": "2026-12-11",
+  "title": "Mehrfachaccounts komfortabel verwalten",
+  "description": "Clanverwaltung: Alle Zweitaccounts direkt am Hauptaccount ansehen, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und Ziehungsbelege bleiben unverändert."
+},
+  {
   "version": "v1.64.0",
   "releaseType": "minor",
   "date": "2026-12-11",
