@@ -183,7 +183,7 @@ export function createRankedView({root,sb,context}) {
           '</small><b>'+score+'</b></span>').join("");
         return '<li><button type="button" data-ranked-action="player" data-index="'+i+'"><span class="ranked-clan-position" aria-label="Clanrang '+(i+1)+'">'+(i+1)+
           '</span><span class="ranked-player-name"><b>'+markup(playerName(row))+'</b><small>'+markup(
-            [league(s),s.townHallLevel ? "RH "+s.townHallLevel : "",sourceNote(row)].filter(Boolean).join(" · "))+
+            [league(s),s.townHallLevel ? "RH "+s.townHallLevel : "",sourceNote(row),season ? "" : seasonDate(s.seasonId)].filter(Boolean).join(" · "))+
           '</small></span>'+metrics+'</button></li>';
       }).join("")+'</ol>';
     }
@@ -255,7 +255,10 @@ export function createRankedView({root,sb,context}) {
     selected={...row,summary:{...row.summary,seasonId,groupTag}};
     playerData=null;playerError=false;view=nextView;
     renderDetail();
-    if (focus) root.querySelector('[data-ranked-action="back"]').focus();
+    if (focus) {
+      root.scrollIntoView({block:"start"});
+      root.querySelector('[data-ranked-action="back"]').focus({preventScroll:true});
+    }
     try {
       const {data,error}=await sb.rpc("cwl_ranked_player",{p_clan:scope,p_player:tag,p_season:seasonId,p_group:groupTag});
       if (stamp!==selectionEpoch || context().clanId!==scope) return;

@@ -93,6 +93,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       const out=process.env.CWL_RANKED_SCREENSHOTS;
       if (out && (width===390||width===3440)) {
         fs.mkdirSync(out,{recursive:true});
+        if(width===390) await page.locator("#statsRanked").evaluate(section=>section.scrollIntoView({block:"start"}));
         await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-rangliste.png")});
       }
       await page.getByRole("button",{name:/Beispiel mit längerem Spielernamen/}).click();
@@ -101,7 +102,11 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       const columns=page.locator(".ranked-fight-side");
       await columns.first().getByText("Testgegner A",{exact:true}).waitFor();
       const switchSide=page.locator('[data-ranked-action="side"][data-value="defense"]');
-      if(await switchSide.isVisible()) await switchSide.click();
+      if(await switchSide.isVisible()) {
+        await switchSide.click();
+        assert.ok(await page.locator(".ranked-log-controls button").evaluateAll(nodes=>
+          nodes.every(node=>node.scrollWidth<=node.clientWidth)));
+      }
       else assert.ok(await columns.nth(1).isVisible());
       await page.getByText("Automatische Gutschrift bei 2 offenen Defense-Slots").waitFor();
       assert.equal(await page.locator('[data-tone="received"]').count(),3);
