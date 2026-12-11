@@ -5240,12 +5240,12 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.60.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.61.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.60.0</strong><span>Grind: klare Regeln und Gewinngewichtung</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.61.0</strong><span>Grind: private Problemmeldungen</span></div>
       <ul>
-       <li><b>Eventseite:</b> Pflicht- und Wahlziele, nächster Seitenabruf, Veranstalter und kopierbare Problemmeldung.</li>
-       <li><b>Gewinngewichtung:</b> Gleichberechtigt oder bis zu +25 %, +50 %, +100 % Losgewicht; individuelle Werte möglich.</li>
+       <li><b>Eventseite:</b> Probleme ohne Anmeldung privat melden und Empfang bestätigen lassen.</li>
+       <li><b>Eventverwaltung:</b> Meldungen laden und als erledigt markieren oder wieder öffnen.</li>
        <li><b>Bestehende Events:</b> Gespeicherte Regeln bleiben unverändert.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
@@ -5556,7 +5556,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>In <b>Spielerstatistik</b> wählst du CW/CWL sowie Gesamt/30/90/180/365 Tage direkt; unter „Erweiterte Auswahl“ alternativ die letzten X CWs oder CWL-Durchgänge. Zeitraum und Anzahl begrenzen nicht heimlich gleichzeitig. <b>Spielerform</b> ist davon unabhängig: „Gesamtform“ (CW + CWL) und „CWL-Form“ (nur CWL), jeweils 30/90/180 Tage. Im Formtab zählen vergleichbare Angriffe derselben Rathausstufe; andere RH findest du in Angriffsdetails. Sortierung nach Formwert ist nicht dasselbe wie Sortierung nach 3★-Quote. Bei gleichem Formwert werden Ø Sterne und danach Ø Zerstörung als zusätzliche Entscheidung verwendet, sofern die Zerstörungsprozente bei beiden Spielern vollständig belegt sind. Fehlen Prozentwerte, gelten sie als unbekannt und nicht als 0 %. Ein Listenplatz ist keine garantierte Spielstärke.</div></div>
     <div class="help-item"><b>Nachweise &amp; andere Clans</b><div>Unbekannte Angriffe werden nicht als verpasst angenommen. Importierte und über Clash erfasste Angriffe bleiben mit ihrer Herkunft und Datenabdeckung nachvollziehbar. Bei berechtigtem Zugriff kannst du in „Angriffsdetails“ auch dokumentierte Angriffe eines Spielers aus anderen eigenen Clans gezielt anzeigen; sie werden nicht ungeprüft addiert. Das <b>aktuelle öffentliche Clash-Profil</b> kann mit Prüfzeitpunkt gesondert abgerufen werden und verändert historische Angriffe nicht.</div></div>
     <div class="help-item"><b>Mehr: Goldpass-Verlosung</b><div>Der Clanbesitzer kann je CWL-Saison eine optionale Verlosung vorbereiten. Die empfohlene Vorlage zählt 1 Los je Angriff und 3 Zusatzlose je Dreier. Mindestanzahl an Dreiern und Ausschluss bei bestätigten Fehlangriffen lassen sich einstellen; eine ausdrücklich erlaubte Ausnahme betrifft nur den Fehlangriff. Andere Vorlagen bleiben verfügbar. Startlose gelten einmal je Teilnehmer. Mindestleistung und eigene Regeln bleiben einstellbar. Eine unverbindliche Testziehung mit Losbahn ist jederzeit möglich, sobald gültige Lose vorhanden sind. Während der CWL ist die Vorschau vorläufig. Der Server bestätigt die vollständigen Aufstellungen und Angriffszahlen, bevor die offizielle Ziehung möglich ist. Speichere die Regeln und prüfe den Veranstalter. Erst die ausdrückliche Bestätigung zieht einen Gewinner entsprechend den Losen. Das Ergebnis ist einmalig und bleibt mit seinen Regeln und Teilnehmerdaten erhalten. Kein automatischer Kauf oder Versand.</div></div>
-    <div class="help-item"><b>Goldpass: Flexible Grind-Ziele</b><div>Standardmäßig müssen alle gewählten Ziele erfüllt sein. Neue Grind-Events werten einzelne Pflicht- und Wahlziele; alte Kategorien bleiben unverändert. Die drei Stufen schlagen zeitabhängige Ziele vor, die du vor dem Start anpassen kannst. Multiplayer, Ranked und Clanspiele sind separat wählbar. Clanspiele nutzen beobachtete Games-Champion-Zuwächse; echte Punkte sind erst während der Spiele überprüfbar. Wähle sie daher als optionales Ziel. Bonuslose sind optional und begrenzt. Die Gewinngewichtung bezeichnet das relative Losgewicht, nicht die absolute Gewinnwahrscheinlichkeit. Die öffentliche Eventseite bietet eine kopierbare Meldung für Discord. Offene Nachweise werden vor der Ziehung geprüft. CWL hat eine eigene Verlosung.</div></div>
+    <div class="help-item"><b>Goldpass: Flexible Grind-Ziele</b><div>Standardmäßig müssen alle gewählten Ziele erfüllt sein. Neue Grind-Events werten einzelne Pflicht- und Wahlziele; alte Kategorien bleiben unverändert. Die drei Stufen schlagen zeitabhängige Ziele vor, die du vor dem Start anpassen kannst. Multiplayer, Ranked und Clanspiele sind separat wählbar. Clanspiele nutzen beobachtete Games-Champion-Zuwächse; echte Punkte sind erst während der Spiele überprüfbar. Wähle sie daher als optionales Ziel. Bonuslose sind optional und begrenzt. Die Gewinngewichtung bezeichnet das relative Losgewicht, nicht die absolute Gewinnwahrscheinlichkeit. Die öffentliche Eventseite bietet private Problemmeldungen an die Clanverwaltung. Discord bleibt als Alternative verfügbar. Offene Nachweise werden vor der Ziehung geprüft. CWL hat eine eigene Verlosung.</div></div>
     <div class="help-item"><b>Goldpass: Grind-Raids</b><div>Neue Raid-Ziele stehen bereit, sobald der Hintergrunddienst aktiv ist. Nur belegte abgeschlossene Wochenenden innerhalb des Kampagnenzeitraums zählen; das persönliche Angriffslimit enthält den Bonusangriff. Fehlende oder widersprüchliche Daten bleiben offen. Die Zeitraumvorschau ist eine Schätzung, noch keine Ranked-Wertung. Raid-Rohdaten sind im verschlüsselten Serverbackup, nicht im manuellen Clanexport enthalten.</div></div>
     <div class="help-item"><b>Goldpass: Grind-Spenden</b><div>Der Spendenfortschritt beginnt bei null. Nur Zuwächse zwischen bestätigten Beobachtungen, die vollständig im Kampagnenzeitraum liegen, zählen. Bereits belegte Zuwächse bleiben bei einem Zählerreset oder einer Rückkehr in den Clan erhalten. Alte Spendenstände werden nicht übernommen. Spieler können während der Kampagne beitreten. Nicht eindeutig zuordenbare Intervalle und unbemerkte Resets können Lücken verursachen; offene Teilnahmefälle werden vor der Ziehung geprüft.</div></div>\n    <div class="help-item"><b>Mehr: Clan &amp; Konto, Archiv und Sicherungen</b><div>Unter <b>Clan &amp; Konto</b> wechselst du zwischen deinen verbundenen Clans und siehst deine <b>App-Rolle</b>. Beobachter können lesen, aber nicht den CWL-Plan oder die Clanregeln bearbeiten. Vizes können je nach Planfreigabe mitplanen; der Besitzer verwaltet die wichtigsten Rechte. Diese App-Rollen sind keine Clash-Ränge. Im <b>CWL-Archiv</b> erscheint jede offiziell zugeordnete Saison nur einmal. Öffne den Monat und wechsle zwischen <b>Kriegstage, Tabelle, Spieler und Einsätze</b>. Die <b>Gruppenergebnisse aus Clash</b> und deine <b>archivierten CWL-Pläne</b> bleiben technisch unabhängig, werden aber innerhalb desselben Saisonrückblicks angezeigt. Manuelle und importierte Pläne ohne sichere Clan-Zuordnung behalten einen eigenen Eintrag – allein derselbe Monatsname reicht nicht für eine Zusammenführung. Bei fehlenden Clash-Ergebnissen bleiben gesicherte <b>Planaufstellungen</b> sichtbar, ohne als tatsächliche Einsätze zu gelten. Unter <b>Einsätze</b> gibt es eine Übersicht mit geplanter Aufstellung, bestätigter Clash-Aufstellung, Angriffs-/Sternbelegen und einer ausklappbaren Tagesmatrix. Über <b>Mit Clash abgleichen</b> kannst du bekannte Endstände erneut prüfen; unbekannte Ergebnisse werden nicht geschätzt. Nur mit Bearbeitungsrecht lassen sich einzelne gespeicherte Pläne im Reiter Einsätze löschen. <b>Automatische Plan-Sicherungspunkte</b> unter Backup &amp; Import → Erweiterte Wiederherstellung enthalten frühere CWL-Planstände, nicht die Statistik oder Benutzerkonten; nur der Besitzer kann sie wiederherstellen. Unter <b>Backup &amp; Import</b> kannst du zusätzlich eine JSON-Datei exportieren. Vor dem Löschen eines Archivplans solltest du eine eigene Sicherung anlegen.</div></div>
     <div class="help-item"><b>Statistik: Vergleiche &amp; Verlauf</b><div>Unter <b>Vergleiche</b> wählst du Kriegsart und Zeitraum unabhängig von der Spielerstatistik. Bei der Rathaus-Auswertung zählt der Vergleich von Angreifer- und Gegner-Rathaus; unbekannte Rathausstufen bleiben separat. Für einen direkten Spielervergleich brauchen beide Spieler erfasste Angriffe. <b>Verlauf &amp; Kriege</b> zeigt die 3★-Quote oder Ø Sterne <b>pro Angriff</b> nach Tag, Kalenderwoche oder Monat. <b>KW 12/26</b> heißt Kalenderwoche 12 im Jahr 2026. Jeder Wert beruht auf den tatsächlich erfassten Angriffen; fehlende Zeiträume sind keine 0-%-Ergebnisse. Öffne die Tabelle für die genaue Angriffsanzahl pro Zeitraum und darunter einen Krieg für die erfassten Einzelangriffe. Die dortige Sternsumme ist nicht das offizielle Kriegsergebnis. Wähle bei leeren Ergebnissen einen größeren Zeitraum oder eine andere Kriegsart.</div></div>
@@ -5945,15 +5945,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.60.0"></script>
-<script src="./clan-management-missed-core.js?v=1.60.0"></script>
-<script src="./clan-management-cw-core.js?v=1.60.0"></script>
-<script src="./clan-management-cw-view.js?v=1.60.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.60.0"></script>
-<script src="./cwl-planning-core.js?v=1.60.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.60.0"></script>
+<script src="./clan-management-core.js?v=1.61.0"></script>
+<script src="./clan-management-missed-core.js?v=1.61.0"></script>
+<script src="./clan-management-cw-core.js?v=1.61.0"></script>
+<script src="./clan-management-cw-view.js?v=1.61.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.61.0"></script>
+<script src="./cwl-planning-core.js?v=1.61.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.61.0"></script>
 <script>
-const APP_VERSION="v1.60.0";
+const APP_VERSION="v1.61.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8274,7 +8274,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.60.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.61.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8415,7 +8415,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.60.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.61.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8449,7 +8449,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.60.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.61.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8473,13 +8473,14 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.60.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.61.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
      autoRefresh:true,isActive:()=>document.getElementById("view-activity-goldpass").classList.contains("active"),
     loadCapabilities:context=>window.CWLCloud.activityCampaignRequest({action:"capabilities",context}),
     publicationApi:request=>window.CWLCloud.activityPublicationRequest(request),
+    reportApi:request=>window.CWLCloud.activityReportRequest(request),
     confirmPublication:(action,campaign)=>confirmInline(action==="publish"?"Alle Personen mit dem Link können den Fortschritt sämtlicher Teilnehmer und das spätere Ergebnis sehen.": "Der aktuelle Link wird ungültig. Eine erneute Freigabe erzeugt einen neuen Link.",{title:action==="publish"?campaign.title+" veröffentlichen?":"Eventlink deaktivieren?",confirmText:action==="publish"?"Veröffentlichen":"Deaktivieren",danger:action==="withdraw"}),
     confirmWinnerReview:(campaign,confirmed)=>confirmInline(confirmed?"Du bestätigst die Discord-Mitgliedschaft des gezogenen Spielers.":"Die Gewinnübergabe bleibt offen. Du kannst die Mitgliedschaft später bestätigen. Es wird kein neuer Gewinner gezogen.",{title:(campaign.replacementDraws?.at(-1)||campaign.official).winner.name+" · "+(confirmed?"Discord bestätigen?":"Noch nicht bestätigt?"),confirmText:confirmed?"Bestätigen":"Noch nicht bestätigt",danger:!confirmed}),
     confirmConfirmedReview:campaign=>confirmInline("Es werden "+(campaign.unknown||0)+" offene Teilnahmen nicht zugelassen und nur bereits belegte Bonuslose übernommen. Fehlende Daten sind kein Nachweis fehlender Aktivität. Bitte nur nach Prüfung bestätigen. Eine Ziehung erfolgt separat.",{title:"Nur belegte Lose übernehmen?",confirmText:"Bestätigte Ergebnisse übernehmen",danger:true}),
@@ -8790,6 +8791,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.60.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.61.0"></script>
 </body>
 </html>
