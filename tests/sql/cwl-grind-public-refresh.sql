@@ -13,7 +13,7 @@ SET LOCAL ROLE authenticated;
 SELECT set_config('test.refresh_public',public.cwl_grind_publication_manage('f4260000-0000-4000-8000-000000000002','f4260000-0000-4000-8000-000000000003','publish')->>'publicId',true);
 RESET ROLE;
 SELECT set_config('request.jwt.claims','{}',true);
-UPDATE private.cwl_grind_publications SET refreshed_at=now()-interval '6 minutes' WHERE campaign_id='f4260000-0000-4000-8000-000000000003';
+UPDATE private.cwl_grind_publications SET refreshed_at=clock_timestamp()-interval '4 minutes 45 seconds' WHERE campaign_id='f4260000-0000-4000-8000-000000000003';
 INSERT INTO public.cwl_clan_donation_observations(clan_id,source_clash_tag,player_tag,observed_at,positive_delta,interval_start)
  VALUES('f4260000-0000-4000-8000-000000000002','#2PYL','#G9QL',now()-interval '2 days 1 hour',500,now()-interval '2 days 90 minutes');
 DO $test$
@@ -23,6 +23,8 @@ BEGIN
  r:=private.cwl_grind_refresh_publications();
  IF r->>'refreshed'<>'1' OR r->>'failed'<>'0' OR public.cwl_grind_public_read(id)#>>'{participants,0,checks,0,value}'<>'1500' THEN RAISE EXCEPTION 'automatic refresh mismatch %',r;END IF;
  IF private.cwl_grind_refresh_publications()->>'refreshed'<>'0' THEN RAISE EXCEPTION 'unbounded refresh';END IF;
+ UPDATE private.cwl_grind_publications SET refreshed_at=clock_timestamp()-interval '4 minutes' WHERE public_id=id;
+ IF private.cwl_grind_refresh_publications()->>'refreshed'<>'0' THEN RAISE EXCEPTION 'refresh before tolerance window';END IF;
  IF EXISTS(SELECT 1 FROM unnest(ARRAY['anon','authenticated','service_role']) x(role) WHERE
  has_function_privilege(x.role,'private.cwl_grind_refresh_publications(integer)','execute')
  OR has_function_privilege(x.role,'private.cwl_activity_manage_internal(uuid,uuid,text,uuid,bigint,text,date,date,jsonb,jsonb,text,text,boolean)','execute')) THEN RAISE EXCEPTION 'internal evaluator exposed';END IF;
