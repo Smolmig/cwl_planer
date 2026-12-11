@@ -107,3 +107,11 @@
   #statsRanked .ranked-log-switch {display:flex}
   .ranked-fight-side[data-mobile-shown="false"] {display:none}
 }
+@media(min-width:1000px) {
+  main.content:has(>#view-stats.active #statsRanked:not([hidden])) {
+    width:100%;
+    max-width:2840px;
+    padding-inline:clamp(20px,1.3vw,40px);
+  }
+  .ranked-filter-fields {max-width:84rem}
+}

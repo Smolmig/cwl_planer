@@ -64,9 +64,16 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
             if (name==="cwl_ranked_overview") return {data:{rows:roster,seasons:[row.summary.seasonId,history.summary.seasonId],
               sync:{last_success_at:new Date().toISOString(),errors:0}}};
             const historic=args.p_group==="";
+            const attack = [15,28,26,26,28,40,32,40,30,40,15,40,40,31,40,28,21,24,29,40,21,32,40,23];
+            const defense = [13,9,18,11,11,12,14,0,13,20,12,9,0,12,21,13,17,13,15,0,16,14];
+            const log=(scores,key)=>scores.map((trophies,i)=>({
+              kind:"battle",opponent:"Testgegner "+key+(i ? " "+i : ""),
+              stars:trophies===(key==="A"?40:0)?3:2,destruction:trophies===(key==="A"?40:0)?100:80,
+              trophies,at:"2026-11-30T12:15:00Z"
+            }));
             return {data:{history:[row,history],detail:historic ? {...history,attack_rows:null,defense_rows:null} : {...row,
-              attack_rows:[{kind:"battle",opponent:"Testgegner A",stars:3,destruction:100,trophies:40,at:"2026-11-30T12:15:00Z"}],
-              defense_rows:[{kind:"battle",opponent:"Testgegner B",stars:3,destruction:100,trophies:0}]}}};
+              attack_rows:log(attack,"A"),defense_rows:log(defense,"B")}}};
+
           }};
         window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:clan,role:"viewer",memberTags:[]}),
           notify:()=>{},confirmAction:async()=>false});
@@ -82,6 +89,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.locator('[data-stats-section="ranked"]').click();
       assert.equal(await page.evaluate(()=>window.rankedCalls.length),1);
       assert.equal(await page.locator(".ranked-leaderboard li").count(),5);
+      if (width>=3000) assert.ok((await page.locator("#statsRanked").boundingBox()).width>width*.74);
       const out=process.env.CWL_RANKED_SCREENSHOTS;
       if (out && (width===390||width===3440)) {
         fs.mkdirSync(out,{recursive:true});
@@ -91,13 +99,13 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.locator(".ranked-headline-metrics").getByText(/^1[.\s]?014$/).waitFor();
       await page.locator('[data-ranked-action="detail"][data-value="log"]').click();
       const columns=page.locator(".ranked-fight-side");
-      await columns.first().getByText("Testgegner A").waitFor();
+      await columns.first().getByText("Testgegner A",{exact:true}).waitFor();
       const switchSide=page.locator('[data-ranked-action="side"][data-value="defense"]');
       if(await switchSide.isVisible()) await switchSide.click();
       else assert.ok(await columns.nth(1).isVisible());
       await page.getByText("Automatische Gutschrift bei 2 offenen Defense-Slots").waitFor();
-      assert.equal(await page.locator('[data-tone="received"]').count(),1);
-      assert.equal(await page.locator('[data-tone="triple"]').count(),1);
+      assert.equal(await page.locator('[data-tone="received"]').count(),3);
+      assert.equal(await page.locator('[data-tone="triple"]').count(),8);
       await page.locator('[data-ranked-action="layout"][data-value="list"]').click();
       assert.equal(await page.locator('.ranked-fights[data-layout="list"]').count(),2);
       if (out && (width===390||width===3440)) await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-kampflog.png")});
