@@ -8,7 +8,7 @@ export const releaseHistory = [
   "releaseType": "minor",
   "date": "2026-12-11",
   "title": "Mehrfachaccounts komfortabel verwalten",
-  "description": "Mitgliedsmerkmale: Alle Zweitaccounts direkt am Hauptaccount ansehen, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und Ziehungsbelege bleiben unverändert."
+  "description": "Clanverwaltung: Alle Zweitaccounts direkt am Hauptaccount ansehen, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und Ziehungsbelege bleiben unverändert."
 },
   {
   "version": "v1.64.0",
