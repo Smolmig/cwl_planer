@@ -3,7 +3,7 @@ import {DEFAULT_RAFFLE_RULES,RAFFLE_PRESETS,starThresholds,raffleTicketBreakdown
 const pct=new Intl.NumberFormat("de-AT",{style:"percent",maximumFractionDigits:2});
 const month=new Intl.DateTimeFormat("de-AT",{month:"long",year:"numeric",timeZone:"UTC"});
 const el=(tag,text="",className="")=>{const n=document.createElement(tag);if(text)n.textContent=text;if(className)n.className=className;return n};
-const field=(label,control)=>{const n=el("label","","goldpass-field");n.append(el("span",label),control);return n};
+const field=(label,control)=>{const n=el("label","","goldpass-field");control.setAttribute("aria-label",label);n.append(el("span",label),control);return n};
 const option=(value,label)=>{const n=el("option",label);n.value=value;return n};
 function numberInput(value,max){const n=el("input");n.type="number";n.min="0";n.max=String(max);n.step="1";n.value=String(value);return n}
 const validSeason=s=>/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(s||""));

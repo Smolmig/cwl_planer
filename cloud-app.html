@@ -2728,7 +2728,11 @@ html:is([data-theme="light"],[data-theme="cyberlight"]) #clanManagementRulesForm
 #view-goldpass .goldpass-options input[type=checkbox],#view-goldpass .goldpass-actions input[type=checkbox]{width:22px;height:22px;flex:none}
 #view-goldpass details>summary{min-height:44px;align-content:center}
 #view-goldpass .goldpass-options .goldpass-field{flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:6px}
-#view-goldpass .goldpass-actions{border-top:1px solid var(--line);padding:16px 0 0;margin-top:12px}
+#view-goldpass .goldpass-actions{border-top:1px solid var(--line);padding:16px 0 20px;margin-top:12px;display:grid;gap:12px}
+#view-goldpass .goldpass-actions>.statusline{margin:0}
+#view-goldpass .goldpass-participant-panel{border-top:1px solid var(--line);padding-top:16px;margin-top:4px}
+#view-goldpass .goldpass-participant-panel>h3{margin:0 0 8px}
+#view-goldpass .goldpass-participant-panel>.statusline{margin:0 0 12px}
 #view-goldpass .goldpass-actions>.goldpass-field{flex-direction:row-reverse;align-items:center;justify-content:flex-end;gap:10px;font-size:13px}
 #view-goldpass .goldpass-actions .actions{gap:8px;flex-wrap:wrap}
 #view-goldpass .goldpass-result{border:1px solid var(--primary);border-radius:12px;padding:14px;margin:12px 0 18px;overflow-wrap:anywhere}

@@ -182,7 +182,7 @@ test("CWL common weights and template are visible; advanced settings and conditi
  const dom=new JSDOM("<main></main>"),before=global.document;global.document=dom.window.document;
  try{
   const root=document.querySelector("main"),view=createGoldpassPreview({root,getProfile:()=>({cwlLive:snapshot("2026-11")}),getContext:()=>({owner:true,clanId:"A",clanTag:own})});view.open();
-  const field=t=>[...root.querySelectorAll("label")].find(x=>x.textContent===t);
+  const field=t=>[...root.querySelectorAll("label")].find(x=>x.querySelector("span")?.textContent===t);
   assert.equal(root.querySelectorAll(".goldpass-setup-panel").length,2);
   assert.equal(field("Vorlage").closest("details"),null);assert.equal(field("Lose je Angriff").closest("details"),null);assert.equal(field("Bonus je 3★-Angriff").closest("details"),null);
   assert.equal(field("Bonus je 1★-Angriff").closest("details").open,false);
