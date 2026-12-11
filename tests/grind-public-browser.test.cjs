@@ -93,6 +93,11 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.equal(await page.locator(".team input[type=search]").inputValue(),"beta");
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);assert.match(await page.locator(".rule-grid").innerText(),/Discord-Mitgliedschaft wird nur beim gezogenen Spieler geprüft/);
+  assert.match(await page.locator(".rule-grid").innerText(),/Weitere Wahlkategorien können Bonuslose bringen/);
+  const oldPolicy=data.qualificationPolicy;data={...data,qualificationPolicy:{...oldPolicy,minimumOptionalCategories:6}};await page.reload();await page.locator(".hero").waitFor();
+  await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();
+  assert.doesNotMatch(await page.locator(".rule-grid").innerText(),/Weitere Wahlkategorien können Bonuslose bringen/);
+  data={...data,qualificationPolicy:oldPolicy};await page.reload();await page.locator(".hero").waitFor();await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();
   await page.locator(".head .nav").getByRole("button",{name:"Übersicht",exact:true}).click();await page.locator(".hero").waitFor();
   // A prolonged absence only adds a hint. Every event participant and ticket stays.
   data.participants=data.participants.map((p,i)=>({...p,awayLong:i===1?true:i===49?null:false}));
