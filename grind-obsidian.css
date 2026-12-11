@@ -71,3 +71,6 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
 
 /* Launch feedback: clear qualification gates, reachable report path and dialog spacing. */
 .goal-kind{font-size:10px;line-height:1.2;color:var(--muted)}.goal-kind.required{color:var(--gold);font-weight:650}.qualification-detail{line-height:1.35}.inspect-freshness{margin:8px 0 16px}.inspect-freshness summary{padding:10px 0;cursor:pointer}.dialog>.quiet+.primary{margin-top:10px}.inspect-info{gap:10px;flex-wrap:wrap}.event-goals{display:grid;gap:8px}.event-goals ul{margin:0 0 8px;padding-left:20px;line-height:1.65}.report-field{display:grid;gap:6px;margin:12px 0}.report-field select,.report-field textarea{width:100%;min-width:0;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:8px;padding:10px;font:inherit}.report-field textarea{resize:vertical}.footer .quiet{min-height:36px}.dialog .player-name{overflow-wrap:anywhere}
+
+/* Report actions need their own spacing, including narrow touch layouts. */
+.report-actions{display:grid;gap:12px;align-items:start;margin-top:12px}.report-actions .primary{width:100%;margin:0}.report-actions .quiet{justify-self:start;margin:0;max-width:100%}.report-actions+ [role=status]:empty{display:none}
