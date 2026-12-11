@@ -2734,6 +2734,22 @@ html:is([data-theme="light"],[data-theme="cyberlight"]) #clanManagementRulesForm
 #view-goldpass .goldpass-result{border:1px solid var(--primary);border-radius:12px;padding:14px;margin:12px 0 18px;overflow-wrap:anywhere}
 #view-goldpass .goldpass-result h3{margin:5px 0;color:var(--primary);font-size:22px}
 #view-goldpass .goldpass-witness{overflow-wrap:anywhere}
+#view-goldpass .goldpass-list-toolbar{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,180px);gap:8px;margin:10px 0}
+#view-goldpass .goldpass-list-toolbar>*{width:100%;min-width:0}
+#view-goldpass .goldpass-compact-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+#view-goldpass .goldpass-compact-player{border:1px solid var(--line);border-radius:12px;padding:12px;min-width:0;align-self:start;background:var(--card)}
+#view-goldpass .goldpass-compact-player[hidden],#view-goldpass .goldpass-rows[hidden]{display:none}
+#view-goldpass .goldpass-compact-player .statusline{margin:5px 0;overflow-wrap:anywhere}
+#view-goldpass .goldpass-compact-player .goldpass-player-head{align-items:flex-start}
+#view-goldpass .goldpass-compact-player .goldpass-player-head>strong:first-child{min-width:0;overflow-wrap:anywhere}
+#view-goldpass .goldpass-direct-options{border-top:1px solid var(--line);margin-top:8px;gap:4px 12px}
+#view-goldpass .goldpass-direct-options .goldpass-field{min-height:44px}
+#view-goldpass .goldpass-list-pager{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:12px 0;flex-wrap:wrap}
+#view-goldpass .goldpass-list-pager .btn{min-height:44px}
+#view-goldpass .goldpass-list-pager .statusline{flex:1;text-align:center}
+#view-goldpass .goldpass-test-panel{margin:12px 0}
+#view-goldpass .goldpass-controls .goldpass-field:has(input[type=checkbox]){flex-direction:row-reverse;align-items:center;justify-content:flex-end;min-height:44px;gap:8px}
+@media(max-width:360px){#view-goldpass .goldpass-list-toolbar{grid-template-columns:1fr}}
 /* Shared Goldpass form controls follow the selected theme, not browser defaults. */
 :is(#view-goldpass,#view-activity-goldpass) :is(select,input:not([type=checkbox])){box-sizing:border-box;max-width:100%;min-width:0;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:9px;background:var(--card);color:var(--text);font-size:14px}
 :is(#view-goldpass,#view-activity-goldpass) :is(select,input:not([type=checkbox]),button,summary):focus-visible{outline:2px solid var(--primary);outline-offset:2px}

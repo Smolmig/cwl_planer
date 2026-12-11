@@ -159,3 +159,20 @@ test("New draft recommended threshold and missed rule can be saved before comple
   assert.equal(calls.filter(q=>q.action==="draw").length,0);
  }finally{if(before===undefined)delete global.document;else global.document=before;dom.window.close()}
 });
+
+test("Compact owner participant pages are local-only and keep all tickets and hidden decisions",async()=>{
+ const {createGoldpassPreview}=await import("../cwl-goldpass-view.mjs");
+ const {RAFFLE_PRESETS,rafflePreview}=await import("../cwl-goldpass-core.mjs");
+ const dom=new JSDOM("<main></main>"),before=global.document;global.document=dom.window.document;
+ try{
+  const e={season:"2026-11",complete:true,ended:5,warCount:5,players:Array.from({length:21},(_,i)=>({tag:"#2P"+("0289PYLQGRJCUV"[i%14])+("0289PYLQGRJCUV"[Math.floor(i/14)]),name:"Spieler "+String(i).padStart(2,"0"),appearances:5,attacks:5,stars:15,one:0,two:0,three:5,missed:0}))};
+  let saved={revision:1,rules:{...RAFFLE_PRESETS.fair},eligibility:{},organizerConfirmed:true};const calls=[];
+  const root=document.querySelector("main"),view=createGoldpassPreview({root,getProfile:()=>({cwlLive:snapshot("2026-11")}),getContext:()=>({owner:true,clanId:"A",clanTag:own}),api:async q=>{calls.push(q);if(q.action==="save")saved={revision:2,rules:q.rules,eligibility:q.eligibility,organizerConfirmed:q.organizerConfirmed};return {...saved,evidence:e,preview:rafflePreview(e,saved.rules,saved.eligibility),witness:"w"}}});
+  view.open();await new Promise(r=>setImmediate(r));const btn=t=>[...root.querySelectorAll("button")].find(b=>b.textContent===t),visible=()=>[...root.querySelectorAll(".goldpass-compact-player:not([hidden])")];
+  assert.equal(visible().length,8);assert.match(root.textContent,/420 Lose insgesamt/);
+  btn("Weiter").click();assert.match(root.querySelector(".goldpass-list-pager").textContent,/Seite 2 von 3/);
+  const search=root.querySelector('input[type=search]');search.value="Spieler 20";search.dispatchEvent(new dom.window.Event("input"));assert.equal(visible().length,1);assert.match(visible()[0].textContent,/Spieler 20/);
+  const exclusion=[...visible()[0].querySelectorAll("label")].find(x=>x.textContent==="Ausschließen").querySelector("input");exclusion.checked=true;exclusion.dispatchEvent(new dom.window.Event("change"));assert.match(root.textContent,/400 Lose insgesamt/);
+  search.value="";search.dispatchEvent(new dom.window.Event("input"));assert.equal(visible().length,8);assert.equal(calls.length,1);btn("Regeln speichern").click();await new Promise(r=>setImmediate(r));assert.equal(saved.eligibility[e.players[20].tag].excluded,true);assert.equal(calls.filter(q=>q.action==="draw").length,0);
+ }finally{if(before===undefined)delete global.document;else global.document=before;dom.window.close()}
+});

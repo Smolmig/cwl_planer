@@ -39,13 +39,25 @@ export function raffleSeasons(profile,tag){
  }
  return [...map.values()].sort((a,b)=>b.season.localeCompare(a.season));
 }
+// Compact, local-only participant navigation. Never filter the actual raffle pool.
+function playerPager(state){
+ const tools=el('div','','goldpass-list-toolbar'),search=el('input'),filter=el('select'),rows=el('div','','goldpass-rows goldpass-compact-grid'),nav=el('nav','','goldpass-list-pager'),info=el('span','','statusline');
+ search.type='search';search.placeholder='Spieler suchen …';search.setAttribute('aria-label','Spieler suchen');search.value=state.query;
+ for(const [v,label] of [['all','Alle Spieler'],['eligible','Mit Losen'],['excluded','Ohne Lose']])filter.append(option(v,label));filter.value=state.filter;filter.setAttribute('aria-label','Teilnehmer filtern');
+ const prev=el('button','Zurück','btn small'),next=el('button','Weiter','btn small');prev.type=next.type='button';nav.setAttribute('aria-label','Teilnehmerseiten');info.setAttribute('aria-live','polite');
+ nav.append(prev,info,next);tools.append(search,filter);let entries=[];const pageSize=8;
+ function paint(){const term=state.query.trim().toLocaleLowerCase('de-AT'),matched=entries.filter(({r})=>(state.filter==='all'||(state.filter==='eligible'?r.tickets>0:r.tickets===0))&&(r.name.toLocaleLowerCase('de-AT').includes(term)||String(r.tag).toLocaleLowerCase('de-AT').includes(term)));const pages=Math.max(1,Math.ceil(matched.length/pageSize));state.page=Math.max(0,Math.min(state.page,pages-1));const visible=new Set(matched.slice(state.page*pageSize,(state.page+1)*pageSize).map(x=>x.wrap));for(const {wrap} of entries)wrap.hidden=!visible.has(wrap);info.textContent=matched.length?'Seite '+(state.page+1)+' von '+pages+' · '+matched.length+' Spieler':'Keine passenden Spieler';prev.disabled=state.page===0;next.disabled=state.page+1>=pages;}
+ search.oninput=()=>{state.query=search.value;state.page=0;paint()};filter.onchange=()=>{state.filter=filter.value;state.page=0;paint()};prev.onclick=()=>{state.page--;paint()};next.onclick=()=>{state.page++;paint()};
+ return {tools,rows,nav,set(nextEntries){entries=nextEntries;paint()}};
+}
 export function createGoldpassPreview({root,getProfile,getContext,api=null,listSeasons=null,confirmDraw=async()=>false}){
  let scope=null,season="",rules={...RAFFLE_PRESETS.fair},eligibility=Object.create(null),seasons=[];
+ const listState={query:'',filter:'all',page:0};
  let server=null,serverSeasons=[],organizerConfirmed=false,dirty=false,busy=false,serial=0,message="",animateNextDraw=false,customOpen=false;
  const allowed=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const scopeOf=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  const matches=(token,target,context)=>token===serial&&season===target&&scope===scopeOf(context)&&scope===scopeOf(allowed());
- const resetDraft=()=>{animateNextDraw=false;customOpen=false;rules={...RAFFLE_PRESETS.fair};eligibility=Object.create(null);server=null;organizerConfirmed=false;dirty=false;message=""};
+ const resetDraft=()=>{Object.assign(listState,{query:'',filter:'all',page:0});animateNextDraw=false;customOpen=false;rules={...RAFFLE_PRESETS.fair};eligibility=Object.create(null);server=null;organizerConfirmed=false;dirty=false;message=""};
  const reset=()=>{serial++;busy=false;season="";serverSeasons=[];seasons=[];resetDraft();root.replaceChildren()};
  function rebuildSeasons(){
   const c=allowed();if(!c)return;
@@ -123,11 +135,13 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
     el("p","Mindestleistung: "+({none:"keine",triples:"Dreier",stars:"Gesamtsterne",attacks:"Angriffe"}[o.rules.minimumType])+
     (o.rules.minimumType==="none"?"":" · "+o.rules.minimum)+(o.rules.requireDiscord?" · Discord bestätigt erforderlich":"")+(o.rules.excludeMissed?" · Fehlangriff: Ausschluss, außer ausdrücklich erlaubt":""),"statusline"),
     el("h3","Teilnehmer zum Ziehungszeitpunkt"),el("p",o.preview.total+" Lose · "+o.preview.rows.filter(r=>r.tickets>0).length+" zugelassen","statusline"));
+  const pager=playerPager(listState),entries=[];details.append(pager.tools,pager.rows,pager.nav);
   for(const r of o.preview.rows){
-   const wrap=el("article","","goldpass-player"),head=el("div","","goldpass-player-head");
+   const wrap=el("article","","goldpass-player goldpass-compact-player"),head=el("div","","goldpass-player-head");
    head.append(el("strong",r.name+(r.tag===o.winnerTag?" · Gewinner": "")),el("strong",pct.format(Number(r.probability)),"goldpass-chance"));
-   wrap.append(head,el("small",r.tag,"statusline"),el("p",metricsText(r),"statusline"),el("p",breakdownText(r,o.rules,o.evidence.warCount),"statusline"),el("p",reasons[r.reason]||r.reason||"Teilnahmeberechtigt"+(r.decision?.missedException&&r.missed?" · Fehlangriff-Ausnahme":"") ,"statusline"));details.append(wrap);
-  }
+   const detail=el('details');detail.append(el('summary','Losdetails'),el('small',r.tag,'statusline'),el('p',breakdownText(r,o.rules,o.evidence.warCount),'statusline'));
+   wrap.append(head,el('p',metricsText(r),'statusline'),el('p',reasons[r.reason]||r.reason||'Teilnahmeberechtigt'+(r.decision?.missedException&&r.missed?' · Fehlangriff-Ausnahme':''),'statusline'),detail);pager.rows.append(wrap);entries.push({r,wrap});
+  }pager.set(entries);
   const audit=el("details"),summary=el("summary","Ziehungsnachweis");
   audit.append(summary,el("p","Regelversion "+o.version+" · Losindex "+(Number(o.ticket)+1)+" von "+o.preview.total+" · "+o.evidence.ended+" bestätigte Runden","statusline"),
    el("p","Prüfsumme: "+o.witness,"goldpass-witness statusline"));details.append(audit);
@@ -203,12 +217,14 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   excludeMissed.onchange=()=>{rules.excludeMissed=excludeMissed.checked;dirty=true;update()};
   participation.append(field("Bei vergessenem Angriff ausschließen",excludeMissed),field("Discord-Bestätigung erforderlich",discord));
   root.append(el("h3","Teilnahmebedingungen"),participation,el("p","Nur bestätigte Fehlangriffe zählen. Eine Ausnahme kann pro Spieler ausdrücklich erlaubt werden; die Mindestleistung und Discord-Regel gelten weiterhin.","statusline"),advanced);
-  const formula=el("p","","statusline"),summary=el("p","","statusline"),rows=el("div","","goldpass-rows");
+  const formula=el("p","","statusline"),summary=el("p","","statusline"),pager=playerPager(listState),rows=pager.rows;
   summary.setAttribute("role","status");
   const testButton=el("button","Testziehung starten","btn"),testResult=el("div");
   testButton.type="button";testButton.disabled=true;
   const testHint=el("p","Unverbindliche Vorschau, auch mit ungespeicherten Regeln. Es wird nichts gespeichert.","statusline");
-  root.append(formula,el("h3","Teilnehmer & Gewinnchancen"),summary,testButton,testHint,testResult,rows);
+  const participantPanel=el('section','','goldpass-participant-panel');participantPanel.append(el('h3','Teilnehmer & Gewinnchancen'),summary,pager.tools,rows,pager.nav);
+  const testPanel=el('div','','goldpass-test-panel');testPanel.append(testButton,testHint,testResult);
+  root.append(formula,testPanel,participantPanel);
   let currentPreview=null;
   testButton.onclick=()=>{
    if(!currentPreview?.total||busy||scope!==scopeOf(allowed()))return;
@@ -227,7 +243,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
    const actions=el("div","","actions");saveButton=el("button","Regeln speichern","btn");drawButton=el("button","Offiziell ziehen","btn primary");
    for(const b of [saveButton,drawButton])b.type="button";
    saveButton.onclick=()=>run("save");drawButton.onclick=()=>run("draw");
-   actions.append(saveButton,drawButton);controls.append(actions);root.append(controls);
+   actions.append(saveButton,drawButton);controls.append(actions);root.insertBefore(controls,participantPanel);
   }
   function updateButtons(p){
    if(!api)return;
@@ -249,26 +265,28 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
    for(const r of p.rows){
     let node=rowNodes.get(r.tag);
     if(!node){
-     const wrap=el("article","","goldpass-player"),head=el("div","","goldpass-player-head"),title=el("strong",r.name),chance=el("strong","","goldpass-chance"),metrics=el("p","","statusline"),reason=el("p","","statusline"),breakdown=el("p","","statusline");
-     head.append(title,chance);wrap.append(head,el("small",r.tag,"statusline"),metrics,breakdown,reason);
-     const options=el("div","","goldpass-options"),checks={};
+     const wrap=el("article","","goldpass-player goldpass-compact-player"),head=el("div","","goldpass-player-head"),title=el("strong",r.name),chance=el("strong","","goldpass-chance"),metrics=el("p","","statusline"),reason=el("p","","statusline"),breakdown=el("p","","statusline");
+     head.append(title,chance);wrap.append(head,metrics,reason);
+     const primary=el('div','','goldpass-options goldpass-direct-options'),options=el("div","","goldpass-options"),checks={};
      for(const [key,label] of [["organizer","Veranstalter"],["excluded","Ausschließen"],["discord","Discord bestätigt"],["override","Mindestleistung ausnahmsweise erfüllt"],["missedException","Trotz vergessenem Angriff zulassen"]]){
       const input=el("input");input.type="checkbox";input.checked=r.decision?.[key]===true;
       input.onchange=()=>{eligibility[r.tag]={...(eligibility[r.tag]||{}),[key]:input.checked};dirty=true;if(key==="organizer"){organizerConfirmed=false;if(organizer)organizer.checked=false}update()};
-      checks[key]=input;options.append(field(label,input));
+      checks[key]=input;(['organizer','excluded'].includes(key)?primary:options).append(field(label,input));
      }
-     const edit=el("details");edit.append(el("summary","Teilnahme bearbeiten"),options);wrap.append(edit);rows.append(wrap);node={chance,metrics,reason,breakdown,checks};rowNodes.set(r.tag,node);
+     const edit=el("details");edit.append(el("summary","Losdetails & Ausnahmen"),el('small',r.tag,'statusline'),breakdown,options);wrap.append(primary,edit);rows.append(wrap);node={wrap,chance,metrics,reason,breakdown,checks};rowNodes.set(r.tag,node);
     }
     node.chance.textContent=pct.format(Number(r.probability));node.metrics.textContent=metricsText(r);
     node.breakdown.textContent=breakdownText(r,rules,e.warCount);
     node.reason.textContent=reasons[r.reason]||r.reason||("Teilnahmeberechtigt (Vorschau)"+(r.decision?.missedException&&r.missed?" · Fehlangriff-Ausnahme":""));
     for(const input of Object.values(node.checks))input.disabled=busy;
     node.checks.discord.disabled=busy||!rules.requireDiscord;
-    node.checks.override.disabled=busy||rules.minimumType==="none";
+    node.checks.discord.closest('label').hidden=!rules.requireDiscord;
+    node.checks.override.disabled=busy||rules.minimumType==="none";node.checks.override.closest('label').hidden=rules.minimumType==='none';
     node.checks.missedException.disabled=busy||rules.excludeMissed!==true||!(r.missed>0);
     node.checks.missedException.closest("label").hidden=!(r.missed>0);
    }
-   updateButtons(p);
+   const activeTags=new Set(p.rows.map(r=>r.tag));for(const [tag,node] of rowNodes)if(!activeTags.has(tag)){node.wrap.remove();rowNodes.delete(tag)}
+   pager.set(p.rows.map(r=>({r,wrap:rowNodes.get(r.tag).wrap})));updateButtons(p);
   }
   minType.onchange=()=>{rules={...rules,minimumType:minType.value,minimum:0};dirty=true;render()};
   min.oninput=()=>{rules.minimum=min.value===""?NaN:Number(min.value);dirty=true;update()};
