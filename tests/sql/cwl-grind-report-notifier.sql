@@ -1,4 +1,7 @@
 BEGIN;
+-- Supabase's non-superuser role creator has ADMIN but not SET by default.
+-- Grant the fixture runner SET only inside this rolled-back test transaction.
+GRANT cwl_grind_report_notifier TO CURRENT_USER WITH SET TRUE;
 DO $test$
 BEGIN
  IF has_function_privilege('anon','cwl_report_notify.has_open_reports()','execute')
