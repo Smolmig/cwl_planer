@@ -74,7 +74,7 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
  if(Array.isArray(current.pool)&&current.pool.length===0)return {kind:"empty",title:"Keine gültigen Lose",detail:"Niemand ist nach dem aktuellen Stand qualifiziert. Es kann kein Gewinner gezogen werden.",allowed:false};
  return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
 }
-export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
+export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,reportApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
  let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let coverageReview=null,publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -145,6 +145,13 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    publication=state;message=action==="withdraw"?"Eventlink deaktiviert.":"";
   }catch{if(token===serial&&key(context())===scope){publication=null;message="Eventlink nicht bestätigt. Bitte Status erneut abrufen."}}
   finally{if(token===serial&&key(context())===scope){busy=false;render()}}
+ }
+ function renderReportInbox(){
+  if(!reportApi||!current||testMode)return;
+  const id=current.id,c=context(),panel=n("section","","goldpass-player"),body=n("div"),status=n("p","","statusline");let pending=false;
+  const reload=button("Meldungen laden",()=>load("list"),false);
+  async function load(action,report=null){if(pending||!c||key(context())!==scope||current?.id!==id||!panel.isConnected)return;pending=true;reload.disabled=true;status.textContent="Meldungen werden geladen …";try{const rows=await reportApi({action,id,report,context:c});if(!panel.isConnected||key(context())!==key(c)||current?.id!==id)return;if(!Array.isArray(rows)||rows.length>500)throw Error("invalid reports");body.replaceChildren();status.textContent=rows.filter(x=>!x.resolvedAt).length+" offene Meldungen · "+rows.length+" insgesamt";for(const x of rows){const item=n("section","","goldpass-player");item.append(n("strong",(x.playerName||"Kein Spieler")+" · "+({general:"Allgemein",donations:"Spenden",wars:"Clankriege",raid:"Raid",ranked:"Ranked / Legende",multiplayer:"Multiplayer",games:"Clanspiele",tickets:"Lose / Qualifikation",display:"Darstellung"}[x.area]||"Unbekannt")),n("small",localLabel(x.createdAt)+" · Datenstand "+localLabel(x.dataAsOf),"statusline"),n("p",x.description),button(x.resolvedAt?"Wieder öffnen":"Als erledigt markieren",()=>load(x.resolvedAt?"reopen":"resolve",x.id)));body.append(item)}}catch{if(panel.isConnected)status.textContent="Meldungen konnten nicht bestätigt werden."}finally{pending=false;reload.disabled=false}}
+  panel.append(n("h3","Problemmeldungen"),n("small","Privat · Spielerwahl nicht verifiziert. Meldungen ändern keine Eventwerte.","statusline"),reload,status,body);root.append(panel);
  }
  function renderPublication(){
   if(!publicationApi||!current||testMode)return;
@@ -346,7 +353,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
   if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),timed=Object.hasOwn(draft,'startTime'),started=!!current&&(current.startAt?current.started===true||clock().getTime()>=Date.parse(current.startAt):date>=draft.start),ended=!!current&&(current.endAt?current.ended===true||clock().getTime()>=Date.parse(current.endAt):date>draft.end),locked=!!current?.official;
-  if(locked||current?.closedAt)renderPublication();
+  if(locked||current?.closedAt){renderPublication();renderReportInbox();}
   if(current?.closedAt){const panel=n("section","","grind-draw-status");panel.append(n("h3","Ohne Gewinner abgeschlossen"),n("p","Keine gültigen Lose vorhanden. Es wurde kein Gewinner gezogen.","statusline"),n("p","Abgeschlossen: "+localLabel(current.closedAt),"statusline"));root.append(panel);return;}
   if(locked){
    const initial=current.official,history=Array.isArray(current.replacementDraws)?current.replacementDraws:[],o=history.at(-1)||initial;
@@ -428,6 +435,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   updatePeriodSummary();root.append(timeSummary,daySummary);
   if(started)root.append(n("p","Zeitraum und Ziele sind seit Eventbeginn gesperrt. Name und Teilnahmeentscheidungen können weiterhin geändert werden.","statusline"));
   renderPublication();
+  renderReportInbox();
   if(deleteAvailable&&current&&!locked&&!testMode){const remove=button(started&&!ended?"Verlosung abbrechen und löschen":"Verlosung löschen",removeCampaign,busy||dirty);remove.classList.add("grind-delete-campaign");root.append(remove)}
   collect("event");
   if(!started){
