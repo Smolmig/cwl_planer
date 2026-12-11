@@ -6,6 +6,7 @@ on:
       - '.github/workflows/encrypted-backup.yml'
       - '.github/workflows/test-encrypted-restore.yml'
       - 'scripts/verify_portable_witness_archive.py'
+      - 'scripts/restore_local_app_roles.sql'
       - 'tests/test_portable_witness_disaster_audit.py'
   push:
     branches: [main]
@@ -14,6 +15,7 @@ on:
       - '.github/workflows/encrypted-backup.yml'
       - '.github/workflows/test-encrypted-restore.yml'
       - 'scripts/verify_portable_witness_archive.py'
+      - 'scripts/restore_local_app_roles.sql'
       - 'tests/test_portable_witness_disaster_audit.py'
 permissions:
   contents: read
@@ -80,6 +82,20 @@ jobs:
       PGPASSWORD: synthetic-only
     steps:
       - uses: actions/checkout@v4
+      - name: Restore notifier ACLs through a disabled local role
+        run: |
+          set -euo pipefail
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE SCHEMA cwl_report_notify'
+          if psql -X -v ON_ERROR_STOP=1 -v VERBOSITY=verbose \
+            -c 'GRANT USAGE ON SCHEMA cwl_report_notify TO cwl_grind_report_notifier' >"$RUNNER_TEMP/acl-error" 2>&1; then
+            exit 1
+          fi
+          grep -q '42704' "$RUNNER_TEMP/acl-error"
+          psql -X -v ON_ERROR_STOP=1 --single-transaction \
+            -f scripts/restore_local_app_roles.sql -f scripts/restore_local_app_roles.sql \
+            -c 'GRANT USAGE ON SCHEMA cwl_report_notify TO cwl_grind_report_notifier'
+          psql -X -qAt -v ON_ERROR_STOP=1 \
+            -c "SELECT NOT rolcanlogin AND NOT rolbypassrls AND has_schema_privilege(oid,'cwl_report_notify','USAGE') FROM pg_roles WHERE rolname='cwl_grind_report_notifier'" | grep -qx t
       - name: Seed one authentic-shaped private origin witness in disposable PG17
         run: |
           set -euo pipefail

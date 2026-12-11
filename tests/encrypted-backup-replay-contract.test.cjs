@@ -19,7 +19,7 @@ test("one-off encrypted backup replay is main-only, reuses isolated restore and 
  assert.match(replay,/github\.repository == 'Smolmig\/cwl_planer'/);
  assert.match(replay,/github\.ref == 'refs\/heads\/main'/);
  assert.match(replay,/uses: \.\/\.github\/workflows\/test-encrypted-restore\.yml/);
- assert.match(replay,/backup_run_id:.*'45805944787'/);
+ assert.match(replay,/backup_run_id:.*'48877596179'/);
  assert.match(replay,/CWL_BACKUP_PASSPHRASE: \$\{\{ secrets\.CWL_BACKUP_PASSPHRASE \}\}/);
  assert.doesNotMatch(replay,/secrets:\s*inherit/);
  assert.doesNotMatch(replay,/SUPABASE_DB_URL|service_role|SUPABASE_SERVICE_ROLE_KEY|supabase db dump|supabase db push|DELETE FROM/i);
@@ -42,6 +42,8 @@ test("original automatic restore remains active and callable replay verifies exa
  assert.match(restore,/supabase db start/);
  assert.match(restore,/\-f scripts\/restore_local_auth_compat\.sql/);
  const schemaPos=restore.indexOf('-f "$WORK/unpacked/cwl-backup/schema.sql"');
+ const rolesPos=restore.indexOf('-f scripts/restore_local_app_roles.sql');
+ assert.ok(rolesPos>=0&&rolesPos<schemaPos,"local ACL recipient must exist before the schema replay");
  const compatPos=restore.indexOf('-f scripts/restore_local_auth_compat.sql');
  const authPos=restore.indexOf('-f "$WORK/unpacked/cwl-backup/auth-data.sql"');
  assert.ok(schemaPos>=0&&schemaPos<compatPos&&compatPos<authPos,
