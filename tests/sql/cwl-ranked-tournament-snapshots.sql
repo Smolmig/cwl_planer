@@ -17,14 +17,18 @@ BEGIN
  IF private.cwl_record_ranked_tournament_snapshot(c,2,s)<>'stored' OR private.cwl_record_ranked_tournament_snapshot(c,2,s)<>'unchanged' THEN RAISE EXCEPTION 'idempotence failed';END IF;
  IF (SELECT count(*) FROM private.cwl_ranked_tournament_snapshots)<>1 OR NOT EXISTS(SELECT 1 FROM private.cwl_ranked_tournament_snapshots WHERE attack=a AND defense=d AND visit_number=2) THEN RAISE EXCEPTION 'unexpected stored aggregate';END IF;
  newer:=s||jsonb_build_object('observedAt',to_char((clock_timestamp()-interval '1 minute') AT TIME ZONE 'UTC','YYYY-MM-DD"T"HH24:MI:SS.MS"Z"'),'attack','{"status":"partial","entries":4,"validEntries":2,"starsSum":4,"triples":1,"destructionSum":145}'::jsonb);
- IF private.cwl_record_ranked_tournament_snapshot(c,2,newer)<>'stored' OR private.cwl_record_ranked_tournament_snapshot(c,2,s)<>'unchanged' OR (SELECT attack->>'validEntries' FROM private.cwl_ranked_tournament_snapshots)<>'2' THEN RAISE EXCEPTION 'replacement or stale protection failed';END IF;
+ -- Read back in a separate SQL statement so it sees the completed write.
+ IF private.cwl_record_ranked_tournament_snapshot(c,2,newer)<>'stored' THEN RAISE EXCEPTION 'replacement not stored';END IF;
+ IF private.cwl_record_ranked_tournament_snapshot(c,2,s)<>'unchanged' THEN RAISE EXCEPTION 'stale snapshot replaced latest';END IF;
+ IF (SELECT attack->>'validEntries' FROM private.cwl_ranked_tournament_snapshots) IS DISTINCT FROM '2' THEN RAISE EXCEPTION 'replacement not visible';END IF;
  IF private.cwl_record_ranked_tournament_snapshot(other,2,s)<>'scope_unavailable'
  OR private.cwl_record_ranked_tournament_snapshot(c,1,s)<>'scope_unavailable'
  OR private.cwl_record_ranked_tournament_snapshot(c,1,s||'{"playerTag":"#J9QL"}')<>'scope_unavailable'
  OR private.cwl_record_ranked_tournament_snapshot(c,1,s||'{"playerTag":"#P9QL"}')<>'scope_unavailable'
  OR private.cwl_record_ranked_tournament_snapshot(c,2,s||'{"observedAt":"2020-01-01T00:00:00.000Z"}')<>'stale_observation'
  THEN RAISE EXCEPTION 'scope guard failed';END IF;
- IF private.cwl_record_ranked_tournament_snapshot(c,2,s||'{"groupTag":"#P9QL"}')<>'stored' OR (SELECT count(*) FROM private.cwl_ranked_tournament_snapshots)<>2 THEN RAISE EXCEPTION 'group isolation failed';END IF;
+ IF private.cwl_record_ranked_tournament_snapshot(c,2,s||'{"groupTag":"#P9QL"}')<>'stored' THEN RAISE EXCEPTION 'second group not stored';END IF;
+ IF (SELECT count(*) FROM private.cwl_ranked_tournament_snapshots)<>2 THEN RAISE EXCEPTION 'group isolation failed';END IF;
  FOREACH invalid IN ARRAY ARRAY[a||'{"triples":4}',a||'{"starsSum":2}',a||'{"destructionSum":301}',a||'{"validEntries":null}',a||'{"entries":201}',d||'{"starsSum":0}'] LOOP
   BEGIN
    PERFORM private.cwl_record_ranked_tournament_snapshot(c,2,s||jsonb_build_object('attack',invalid));
