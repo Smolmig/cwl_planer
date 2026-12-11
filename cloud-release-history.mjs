@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.63.0",
+  "releaseType": "minor",
+  "date": "2026-12-11",
+  "title": "CWL-Goldpass: kompakte Regeln",
+  "description": "CWL-Goldpass: kompakte Losregeln und Teilnahmebedingungen, direkt erreichbare Vorlagen und häufige Loswerte, klar getrennte Ziehungsaktionen und Teilnehmerübersicht. Bestehende Regeln und Ziehungen unverändert."
+},
+  {
   "version": "v1.62.0",
   "releaseType": "minor",
   "date": "2026-12-11",
