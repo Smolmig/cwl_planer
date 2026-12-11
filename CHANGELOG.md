@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.64.0] - 2026-12-11
+- Grind: tatsächliche Gewinnübergabe getrennt von Discord bestätigen, sobald die serverseitige Funktion freigegeben ist; ursprüngliche Ziehungsbelege bleiben unverändert.
+- Geschützte Bereinigung temporärer Spendenmessungen, Kampfbeobachtungen und Antwort-Metadaten vorbereitet; 72 Stunden Schutzfrist und Schutz überlappender Events. Keine Aktivierung der Löschung durch das App-Update.
+
 ## [1.63.0] - 2026-12-11
 - CWL-Goldpass: Losvorlagen und häufige Loswerte direkt sichtbar, weitere Werte bei Bedarf aufklappbar.
 - Teilnahmebedingungen in eigener kompakter Karte; Desktop nebeneinander, mobil untereinander.

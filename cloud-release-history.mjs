@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.64.0",
+  "releaseType": "minor",
+  "date": "2026-12-11",
+  "title": "Grind: Gewinnübergabe und Datenerhalt",
+  "description": "Grind: tatsächliche Goldpass-Übergabe separat bestätigen, wenn die Serverfunktion freigegeben ist. Abgesicherte Bereinigung temporärer Aktivitätsdaten vorbereitet; automatische Löschung bleibt deaktiviert."
+},
+  {
   "version": "v1.63.0",
   "releaseType": "minor",
   "date": "2026-12-11",
