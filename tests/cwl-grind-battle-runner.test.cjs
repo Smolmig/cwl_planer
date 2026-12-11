@@ -120,3 +120,15 @@ test("fast lane halts after a rate-limited wave, respects full tenant reservatio
  assert.equal(x.rateLimited,true);assert.ok(calls<=2);assert.ok(x.attemptedPlayers<=2);
  x=await run({...context,...m,scopes,deadline:now()+29000});assert.equal(x.requests,0);
 });
+
+test("Window diagnostics distinguish defenses, valid attacks, rejected attacks and older rows without changing writes",async()=>{
+ const {collectBattleEvidence:run,collectBattleEvidenceFast:fast}=await load();
+ const records=[item(0),item(2),{...item(3),attack:false},{...item(4),battleType:"unrecognized"},{...item(5),attack:null},item(11)];
+ const scopes=[scope(a,tag,p,1,6),scope(b,tag,p,2,6)];
+ for(const capture of [run,fast]){
+  const m=mocks({items:records}),result=await capture({...context,...m,scopes});
+  assert.equal(result.windowRawEntries,4);assert.equal(result.windowAttackEntries,2);assert.equal(result.windowDefenseEntries,1);assert.equal(result.windowOtherEntries,1);assert.equal(result.windowRejectedAttacks,1);assert.equal(result.windowNormalizedVariants,1);
+  assert.equal(m.writes.length,2);assert.ok(m.writes.every(x=>x.p_rows.length===1&&x.p_rows[0].timestamp===ts(2)&&x.p_poll_quality==="partial"));
+  assert.ok(m.writes.every(x=>!Object.hasOwn(x.p_poll_meta,"windowCounts")));
+ }
+});

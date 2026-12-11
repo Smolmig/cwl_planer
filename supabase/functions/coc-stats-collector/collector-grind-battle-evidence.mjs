@@ -13,23 +13,29 @@ const validRow=r=>tag(r?.playerTag)&&iso(r.timestamp)&&modes.has(r.mode)&&Number
 // A trusted caller must verify profile identity and the requested route.
 // Keep each independently valid variant even if the same response conflicts:
 // the persistence layer must never forget conflicting evidence across polls.
-export function battleObservationBatch(playerTag,verifiedProfileTag,payload,observedAt){
+export function battleObservationBatch(playerTag,verifiedProfileTag,payload,observedAt,windows=[]){
  if(!tag(playerTag)||playerTag!==verifiedProfileTag||!iso(observedAt))throw Error("unverified_battle_context");
  const items=Array.isArray(payload)?payload:Array.isArray(payload?.items)?payload.items:null;
  if(!items||items.length>200)return {observations:[],rejected:0,defenses:0,issues:[items?"battle_batch_too_large":"missing_battle_list"],coverage:"unknown"};
  const distinct=new Map();let rejected=0,defenses=0;
+ // Diagnostic counts only, once per raw entry across the union of authorized windows.
+ // Do not change normalization, storage, qualification or coverage decisions.
+ const windowCounts={windowRawEntries:0,windowAttackEntries:0,windowDefenseEntries:0,windowOtherEntries:0,windowRejectedAttacks:0,windowNormalizedVariants:0};
+ const within=at=>!!at&&at<=observedAt&&windows.some(w=>at>=w.start&&at<w.end);
  let oldestAt=null,newestAt=null,timedCount=0;
  for(const item of items){
   const at=parseBattleTime(item?.battleTimestamp);
   if(at&&at<=observedAt){timedCount++;if(oldestAt===null||at<oldestAt)oldestAt=at;if(newestAt===null||at>newestAt)newestAt=at;}
   const n=normalizeBattleLog(playerTag,[item]);rejected+=n.rejected;defenses+=n.defenses;
+  if(within(at)){windowCounts.windowRawEntries++;if(item?.attack===true){windowCounts.windowAttackEntries++;if(n.rejected>0)windowCounts.windowRejectedAttacks++;}else if(item?.attack===false)windowCounts.windowDefenseEntries++;else windowCounts.windowOtherEntries++;}
   for(const r of n.records){
    if(r.timestamp>observedAt){rejected++;continue}
    const row={playerTag:r.playerTag,timestamp:r.timestamp,mode:r.mode,stars:r.stars,destruction:r.destruction,opponentTag:r.opponentTag};
    distinct.set(variantKey(row),row);
   }
  }
- return {observations:[...distinct.values()].sort((a,b)=>variantKey(a).localeCompare(variantKey(b))),rejected,defenses,issues:[],coverage:"unknown",pollMeta:{rawCount:items.length,timedCount,oldestAt,newestAt,receivedAt:observedAt,paged:!!(payload?.paging?.cursors?.after||payload?.paging?.cursors?.before)}};
+ windowCounts.windowNormalizedVariants=[...distinct.values()].filter(r=>within(r.timestamp)).length;
+ return {observations:[...distinct.values()].sort((a,b)=>variantKey(a).localeCompare(variantKey(b))),rejected,defenses,issues:[],coverage:"unknown",windowCounts,pollMeta:{rawCount:items.length,timedCount,oldestAt,newestAt,receivedAt:observedAt,paged:!!(payload?.paging?.cursors?.after||payload?.paging?.cursors?.before)}};
 }
 
 // All retained variants from every poll must be supplied, not only the latest.
