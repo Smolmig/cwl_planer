@@ -51,7 +51,7 @@ jobs:
           # Auth is excluded from the standard CLI dump; preserve it separately.
           supabase db dump --db-url "${SUPABASE_DB_URL}" --schema auth --data-only --use-copy -f "${RUNNER_TEMP}/cwl-backup/auth-data.sql"
           # Capture independently the private owner-origin receipts and
-          # recovery checkpoints, regardless of CLI default schema selection.
+          # recovery checkpoints and Ranked snapshots, regardless of CLI default schema selection.
           # Both files are packed ONLY inside the GPG-encrypted artifact.
           supabase db dump --db-url "${SUPABASE_DB_URL}" --schema private -f "${RUNNER_TEMP}/cwl-backup/private-schema.sql"
           supabase db dump --db-url "${SUPABASE_DB_URL}" --schema private --data-only --use-copy -f "${RUNNER_TEMP}/cwl-backup/private-data.sql"

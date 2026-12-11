@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.66.0] - 2026-12-11
+- Clan-Statistik um Ranked mit Turnierfiltern, Spielerwertung und Ligaverlauf erweitert.
+- Einzelkämpfe als Liste oder Kacheln ansehen. Automatische Defense-Gutschriften zählen zur Turniersumme und bleiben aus den Kampfquoten heraus.
+
 ## [1.65.0] - 2026-12-11
 - Mitgliedsmerkmale: mehrere Zweitaccounts direkt am Hauptaccount verwalten, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und offizielle Ziehungsbelege bleiben unverändert.
 

@@ -1,5 +1,5 @@
 {
-  "version": "v1.65.0",
+  "version": "v1.66.0",
   "released": "2026-12-11",
-  "summary": "Clanverwaltung: Alle Zweitaccounts direkt am Hauptaccount ansehen, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und Ziehungsbelege bleiben unverändert."
+  "summary": "Statistik: Ranked-Turniere vergleichen, Angriffe und Verteidigungen nachsehen und den Ligaverlauf im Clan verfolgen."
 }

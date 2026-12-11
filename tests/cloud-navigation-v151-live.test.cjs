@@ -15,10 +15,10 @@ const end=html.indexOf('document.getElementById("settingsCloudManage").onclick='
 assert.ok(start>=0&&end>start,"Navigation module must be extractable");
 const navScript=html.slice(start,html.indexOf(";",end)+1);
 
-test("Cloud v1.65.0 preserves existing navigation, backend and More routing",()=>{
-  assert.equal(version.version,"v1.65.0");
-  assert.match(html,/const APP_VERSION="v1\.65\.0"/);
-  assert.match(html,/cloud-sync\.mjs\?v=1\.65\.0/);
+test("Cloud v1.66.0 preserves existing navigation, backend and More routing",()=>{
+  assert.equal(version.version,"v1.66.0");
+  assert.match(html,/const APP_VERSION="v1\.66\.0"/);
+  assert.match(html,/cloud-sync\.mjs\?v=1\.66\.0/);
   assert.match(html,/id="quickClanChoices"/);
   assert.match(html,/id="quickClanConfirm"/);
   assert.match(html,/id="quickClanCancel"/);
