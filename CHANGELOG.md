@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.62.0] - 2026-12-11
+- CWL-Goldpass: kompakte Teilnehmerkarten, Suche, Filter und acht Spieler je Seite in der Vorbereitung und im offiziellen Ergebnis.
+- Veranstalter und Ausschluss direkt bearbeiten, Losdetails und Ausnahmen bei Bedarf öffnen; Speicher- und Ziehungsaktionen vor der Teilnehmerliste.
+- Suche und Filter ändern keine Lose. Bestehende Regeln, gespeicherte Ergebnisse und Grind-Events unverändert.
+
 ## [1.61.0] - 2026-12-11
 - Spieler können ohne Anmeldung eine private Problemmeldung mit Empfangsreferenz an die Clanverwaltung senden. Discord-Kopierfunktion bleibt verfügbar.
 - Eventverwaltung: privater Posteingang mit Zuordnung zu Event und Datenstand, Erledigen und Wiederöffnen. Keine automatische Veröffentlichung auf GitHub.
