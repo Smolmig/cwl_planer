@@ -6,6 +6,9 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.65.0] - 2026-12-11
+- Mitgliedsmerkmale: mehrere Zweitaccounts direkt am Hauptaccount verwalten, weitere eigenständige Accounts hinzufügen und einzelne Zuordnungen lösen. Bestehende Eventregeln und offizielle Ziehungsbelege bleiben unverändert.
+
 ## [1.64.0] - 2026-12-11
 - Grind: tatsächliche Gewinnübergabe getrennt von Discord bestätigen, sobald die serverseitige Funktion freigegeben ist; ursprüngliche Ziehungsbelege bleiben unverändert.
 - Geschützte Bereinigung temporärer Spendenmessungen, Kampfbeobachtungen und Antwort-Metadaten vorbereitet; 72 Stunden Schutzfrist und Schutz überlappender Events. Keine Aktivierung der Löschung durch das App-Update.
