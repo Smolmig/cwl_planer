@@ -38,25 +38,25 @@ export function grindObsidianModel(snapshot){
  const bonus=policy?.bonus??null;
  const maximumTickets=bonus?count(bonus.baseTickets,1)+count(bonus.cap):1;
  const ruleSummary=policy
- ? (required.length?required.length+(goalMode?" Pflichtziele":" Pflichtkategorien")+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
+ ? (required.length?required.length+(goalMode?(required.length===1?" Pflichtziel":" Pflichtziele"):(required.length===1?" Pflichtkategorie":" Pflichtkategorien"))+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
-  const goals=rules.map(r=>goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode,bonus?.performance?.find(b=>b.metric===r.metric)));
+  const goals=rules.map(r=>({...goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode,bonus?.performance?.find(b=>b.metric===r.metric)),required:r.category===null||required.includes(r.category)}));
   const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:goalMode?checks[0]?.label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
   const met=groups.filter(g=>g.status==="met").length;
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
-  return {id:p.id,name:p.name,awayLong:p.awayLong===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,
-   qualified,status:p.status,statusText:statusText[p.status]??"Unbekannt",tickets:p.tickets,
+  return {id:p.id,name:p.name,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
+   qualified,status:p.status,statusText:p.organizer===true?"Veranstalter · nicht gewinnberechtigt":statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
    mandatoryOpen:groups.some(g=>g.required&&g.status!=="met")||manual.some(g=>!g.met),
    remainingOptional:Math.max(0,minimumOptional-groups.filter(g=>!g.required&&g.status==="met").length)};
  });
  return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,startAt:snapshot.startAt??null,endAt:snapshot.endAt??null,refreshedAt:snapshot.refreshedAt,
-  players,categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,goalMode,unitName,
+  players,rules:rules.map(r=>({...r,required:r.category===null||required.includes(r.category)})),categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,goalMode,unitName,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
   participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
   totalTickets:snapshot.totalTickets,closedAt:snapshot.closedAt??null,official:snapshot.official??null,replacementDraws:snapshot.replacementDraws??[],prizeStatus:snapshot.prizeStatus??null};

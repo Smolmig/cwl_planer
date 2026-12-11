@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.60.0] - 2026-12-11
+- Öffentliche Grind-Seite: Pflicht- und Wahlziele mit Zielwerten, Veranstalter-Hinweis, nächster Seitenabruf, kompatible Eventlinks und verbesserte Dialogabstände.
+- Problemmeldung ohne Anmeldung als kopierbarer Discord-Text. Keine automatische Übermittlung an GitHub.
+- Gewinngewichtung mit relativen Losgewichten und individuellen Werten; kompaktere Bonusziele und Mehrfachaccount-Einstellungen. Bestehende Eventregeln und Lostöpfe unverändert.
+
 ## [1.59.0] - 2026-12-10
 - Zeitabhängige Grind-Stufen für Multiplayer, Ranked und weitere Ziele, einschließlich ausgewählter Leistungsboni. Aktive Events bleiben unverändert.
 - Clanspiele als optionales Ziel: Grund-/Bonuswerte je vollständiger Runde. Reale Punktzuwächse sind erst während der Spiele überprüfbar.

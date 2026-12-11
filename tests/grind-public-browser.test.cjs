@@ -30,13 +30,13 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.reload();await back.waitFor({state:"visible"});assert.equal(page.url(),url);
   await page.setViewportSize({width:320,height:700});await page.waitForFunction(()=>innerWidth===320);assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await page.setViewportSize({width:390,height:844});
-  await page.goto("about:blank");await page.goto(url);await page.locator(".team-grid .member").first().waitFor();assert.equal(await page.locator(".planner-return").count(),0);
+  await page.goto("about:blank");await page.goto(url.replace("#event=","?event="));await page.locator(".team-grid .member").first().waitFor();assert.equal(await page.locator(".planner-return").count(),0);
   assert.equal(await page.locator(".team-grid .member").count(),50);
   await page.getByRole("button",{name:"Spieler auswählen",exact:true}).click();
   await page.locator("dialog[open]").waitFor();
   await page.locator(".dialog-list button").first().click();await page.locator(".hero").waitFor();
   assert.match(await page.locator(".hero").innerText(),/Alpha/);
-  assert.equal(await page.locator(".left .goals .goal").count(),6);
+  assert.equal(await page.locator(".left .goals .goal").count(),6);assert.equal(await page.locator(".left .goal-kind").count(),6);
   const bonusGoal=page.locator(".left .goals .goal.bonus-stage");assert.equal(await bonusGoal.count(),1);assert.match(await bonusGoal.locator(".check").getAttribute("aria-label"),/Bonusziel/);assert.match(await bonusGoal.locator(".goal-value").innerText(),/5[.\s]000/);assert.match(await page.locator(".ticket-val").innerText(),/^5\s*Lose$/);
   assert.equal(await page.locator(".team-grid .member .mini").count(),300);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
@@ -64,7 +64,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await pager.innerText(),/Seite 2 von/);assert.notEqual(await visibleCards.first().getAttribute("aria-label"),first);
   const pageTwoFirst=await visibleCards.first().getAttribute("aria-label");
   data={...data,title:"United Fighters · Grind Live",refreshedAt:new Date().toISOString()};
-  await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();
+  await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Datenstand neu laden",exact:true}).click();
   await page.getByRole("heading",{name:"United Fighters · Grind Live"}).waitFor();
   await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
   assert.match(await pager.innerText(),/Seite 2 von/);assert.equal(await visibleCards.first().getAttribute("aria-label"),pageTwoFirst);
@@ -87,8 +87,8 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".team input[type=search]").fill("beta");assert.equal(await page.locator(".team-grid .member").count(),1);
   await page.locator(".source-button").click();await page.locator("dialog[open]").waitFor();
-  assert.match(await page.locator("dialog").innerText(),/teilweise/);
-  await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
+  assert.match(await page.locator("dialog").innerText(),/teilweise/);assert.match(await page.locator("dialog").innerText(),/Nächster Seitenabruf/);await page.locator("dialog").getByRole("button",{name:"Problem melden",exact:true}).click();assert.equal(await page.locator("dialog").getByLabel("Spieler",{exact:true}).inputValue(),ref(0));assert.match(await page.locator("dialog").innerText(),/nichts automatisch übermittelt/);await page.getByRole("button",{name:"Meldung kopieren",exact:true}).click();assert.match(await page.locator("dialog [role=status]").innerText(),/beschreibe das Problem/);await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();await page.locator(".source-button").click();
+  await page.locator("dialog").getByRole("button",{name:"Datenstand neu laden",exact:true}).click();await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
   assert.equal(await page.locator(".team input[type=search]").inputValue(),"beta");
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".head .nav").getByRole("button",{name:"Event",exact:true}).click();assert.match(await page.locator(".rule-grid").innerText(),/Vier|4 von 6/);assert.match(await page.locator(".rule-grid").innerText(),/Discord-Mitgliedschaft wird nur beim gezogenen Spieler geprüft/);
@@ -145,7 +145,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
   await page.setViewportSize({width:1366,height:768});
   data=fixture();await page.reload();await page.locator(".hero").waitFor();
-  networkError=true;await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Aktualisieren",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
+  networkError=true;await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Datenstand neu laden",exact:true}).click();await page.getByText("Fortschrittsstand möglicherweise veraltet.",{exact:false}).waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);
   networkError=false;data=null;await page.locator(".live-alert").getByRole("button",{name:"Erneut versuchen"}).click();await page.getByText("Dieser Eventlink ist nicht verfügbar oder wurde deaktiviert.").waitFor();assert.equal(await page.locator(".member").count(),0);assert.equal(await page.locator("dialog[open]").count(),0);
   assert.ok(requests.length>=4);assert.deepEqual(errors,[]);
  }finally{await b.close()}
