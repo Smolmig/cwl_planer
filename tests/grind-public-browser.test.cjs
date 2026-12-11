@@ -87,7 +87,7 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator(".hero").innerText(),/Alpha/);
   await page.locator(".team input[type=search]").fill("beta");assert.equal(await page.locator(".team-grid .member").count(),1);
   await page.locator(".source-button").click();await page.locator("dialog[open]").waitFor();
-  assert.match(await page.locator("dialog").innerText(),/teilweise/);assert.match(await page.locator("dialog").innerText(),/Nächster Seitenabruf/);
+  assert.match(await page.locator("dialog").innerText(),/teilweise/);assert.match(await page.locator("dialog").innerText(),/Nächster Seitenabruf/);await page.locator("dialog").getByRole("button",{name:"Problem melden",exact:true}).click();assert.equal(await page.locator("dialog").getByLabel("Spieler",{exact:true}).inputValue(),ref(0));assert.match(await page.locator("dialog").innerText(),/nichts automatisch übermittelt/);await page.getByRole("button",{name:"Meldung kopieren",exact:true}).click();assert.match(await page.locator("dialog [role=status]").innerText(),/beschreibe das Problem/);await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();await page.locator(".source-button").click();
   await page.locator("dialog").getByRole("button",{name:"Datenstand neu laden",exact:true}).click();await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
   assert.equal(await page.locator(".team input[type=search]").inputValue(),"beta");
   await page.reload();await page.locator(".hero").waitFor();assert.match(await page.locator(".hero").innerText(),/Alpha/);

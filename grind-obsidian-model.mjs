@@ -38,7 +38,7 @@ export function grindObsidianModel(snapshot){
  const bonus=policy?.bonus??null;
  const maximumTickets=bonus?count(bonus.baseTickets,1)+count(bonus.cap):1;
  const ruleSummary=policy
- ? (required.length?required.length+(goalMode?" Pflichtziele":" Pflichtkategorien")+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
+ ? (required.length?required.length+(goalMode?(required.length===1?" Pflichtziel":" Pflichtziele"):(required.length===1?" Pflichtkategorie":" Pflichtkategorien"))+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
