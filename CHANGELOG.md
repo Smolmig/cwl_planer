@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.63.0] - 2026-12-11
+- CWL-Goldpass: Losvorlagen und häufige Loswerte direkt sichtbar, weitere Werte bei Bedarf aufklappbar.
+- Teilnahmebedingungen in eigener kompakter Karte; Desktop nebeneinander, mobil untereinander.
+- Größerer Abstand zwischen Speicher-/Ziehungsaktionen und Teilnehmerübersicht; Statusabstände vereinheitlicht. Regeln und Ziehungen unverändert.
+
 ## [1.62.0] - 2026-12-11
 - CWL-Goldpass: kompakte Teilnehmerkarten, Suche, Filter und acht Spieler je Seite in der Vorbereitung und im offiziellen Ergebnis.
 - Veranstalter und Ausschluss direkt bearbeiten, Losdetails und Ausnahmen bei Bedarf öffnen; Speicher- und Ziehungsaktionen vor der Teilnehmerliste.
