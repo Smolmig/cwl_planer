@@ -51,6 +51,10 @@ BEGIN
   IF prior.player_ref IS DISTINCT FROM p_player OR prior.area<>p_area OR prior.description<>body THEN RETURN jsonb_build_object('status','invalid'); END IF;
   RETURN jsonb_build_object('status','accepted','receipt',prior.id);
  END IF;
+ SELECT r.id INTO receipt FROM private.cwl_grind_problem_reports r WHERE r.campaign_id=pub.campaign_id
+ AND r.player_ref IS NOT DISTINCT FROM p_player AND r.area=p_area AND r.description=body
+ AND r.created_at>at_time-interval '15 minutes' ORDER BY r.created_at DESC LIMIT 1;
+ IF FOUND THEN RETURN jsonb_build_object('status','accepted','receipt',receipt); END IF;
  -- Global bounded anonymous intake per published event. No claim that a
  -- selected player is authenticated. Never use reports as activity evidence.
  IF (SELECT count(*) FROM private.cwl_grind_problem_reports r WHERE r.created_at>at_time-interval '1 day')>=250
@@ -59,10 +63,6 @@ BEGIN
  OR (SELECT count(*) FROM private.cwl_grind_problem_reports r WHERE r.campaign_id=pub.campaign_id AND r.created_at>at_time-interval '1 day')>=100 THEN
   RETURN jsonb_build_object('status','limited');
  END IF;
- SELECT r.id INTO receipt FROM private.cwl_grind_problem_reports r WHERE r.campaign_id=pub.campaign_id
- AND r.player_ref IS NOT DISTINCT FROM p_player AND r.area=p_area AND r.description=body
- AND r.created_at>at_time-interval '15 minutes' ORDER BY r.created_at DESC LIMIT 1;
- IF FOUND THEN RETURN jsonb_build_object('status','accepted','receipt',receipt); END IF;
  INSERT INTO private.cwl_grind_problem_reports(campaign_id,request_id,player_ref,player_name,area,description,public_refreshed_at)
  VALUES(pub.campaign_id,p_request,p_player,chosen->>'name',p_area,body,pub.refreshed_at)
  RETURNING id INTO receipt;

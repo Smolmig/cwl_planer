@@ -534,3 +534,19 @@ test("Confirmed-only fallback requires explicit approval after diagnostics, leav
   assert.equal(btn("Gewinner offiziell ziehen").disabled,false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+test("Private report inbox is scoped to selected campaign and does not change event rules",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document;global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[],reportCalls=[];
+  const saved={id:"saved",title:"Test",start:"2026-12-11",end:"2026-12-28",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const item={id:"report",playerName:"Spieler A",area:"donations",description:"Fehlende Spenden <script>test</script>",createdAt:"2026-12-11T10:00:00Z",dataAsOf:"2026-12-11T09:55:00Z",resolvedAt:null};
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-11",api:async req=>{calls.push(req);return req.action==="list"?[saved]:saved;},reportApi:async req=>{reportCalls.push(req);if(req.action==="resolve")item.resolvedAt="2026-12-11T11:00:00Z";if(req.action==="reopen")item.resolvedAt=null;return [{...item}]}});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t);
+  v.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  btn("Meldungen laden").click();await tick();assert.match(root.textContent,/1 offene Meldungen/);assert.ok(root.textContent.includes(item.description));assert.equal(root.querySelector("script"),null);
+  btn("Als erledigt markieren").click();await tick();assert.match(root.textContent,/0 offene Meldungen/);btn("Wieder öffnen").click();await tick();assert.match(root.textContent,/1 offene Meldungen/);
+  assert.deepEqual(reportCalls.map(r=>r.action),["list","resolve","reopen"]);assert.ok(reportCalls.every(r=>r.id===saved.id&&r.context.clanId===c.clanId&&r.context.session===c.session));assert.equal(calls.some(r=>r.action==="save"||r.action==="draw"),false);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
+});

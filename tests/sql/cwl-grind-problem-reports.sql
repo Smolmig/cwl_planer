@@ -47,6 +47,7 @@ DECLARE p uuid:='f4500000-0000-4000-8000-000000000004'; i int;
 BEGIN
  FOR i IN 1..19 LOOP IF public.cwl_grind_report_submit(p,gen_random_uuid(),NULL,'general','Unique report '||i)->>'status'<>'accepted' THEN RAISE EXCEPTION 'unexpected throttle';END IF; END LOOP;
  IF public.cwl_grind_report_submit(p,gen_random_uuid(),NULL,'general','One more report')->>'status'<>'limited' THEN RAISE EXCEPTION 'missing throttle';END IF;
+ IF public.cwl_grind_report_submit(p,gen_random_uuid(),NULL,'general','Unique report 1')->>'status'<>'accepted' THEN RAISE EXCEPTION 'duplicate retry blocked by throttle';END IF;
 END $test$;
 RESET ROLE;
 UPDATE private.cwl_grind_publications SET published=false WHERE campaign_id='f4500000-0000-4000-8000-000000000003';
