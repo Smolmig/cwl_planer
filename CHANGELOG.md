@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.61.0] - 2026-12-11
+- Spieler können ohne Anmeldung eine private Problemmeldung mit Empfangsreferenz an die Clanverwaltung senden. Discord-Kopierfunktion bleibt verfügbar.
+- Eventverwaltung: privater Posteingang mit Zuordnung zu Event und Datenstand, Erledigen und Wiederöffnen. Keine automatische Veröffentlichung auf GitHub.
+- Beschränkte Eingaben, Deduplizierung und Mengenlimits; bestehende Eventregeln und Ziehungen unverändert.
+
 ## [1.60.0] - 2026-12-11
 - Öffentliche Grind-Seite: Pflicht- und Wahlziele mit Zielwerten, Veranstalter-Hinweis, nächster Seitenabruf, kompatible Eventlinks und verbesserte Dialogabstände.
 - Problemmeldung ohne Anmeldung als kopierbarer Discord-Text. Keine automatische Übermittlung an GitHub.
