@@ -1,5 +1,5 @@
 {
-  "version": "v1.63.0",
+  "version": "v1.64.0",
   "released": "2026-12-11",
-  "summary": "CWL-Goldpass: kompakte Losregeln und Teilnahmebedingungen, direkt erreichbare Vorlagen und häufige Loswerte, klar getrennte Ziehungsaktionen und Teilnehmerübersicht. Bestehende Regeln und Ziehungen unverändert."
+  "summary": "Grind: tatsächliche Goldpass-Übergabe separat bestätigen, wenn die Serverfunktion freigegeben ist. Abgesicherte Bereinigung temporärer Aktivitätsdaten vorbereitet; automatische Löschung bleibt deaktiviert."
 }

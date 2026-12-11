@@ -550,3 +550,27 @@ test("Private report inbox is scoped to selected campaign and does not change ev
   assert.deepEqual(reportCalls.map(r=>r.action),["list","resolve","reopen"]);assert.ok(reportCalls.every(r=>r.id===saved.id&&r.context.clanId===c.clanId&&r.context.session===c.session));assert.equal(calls.some(r=>r.action==="save"||r.action==="draw"),false);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
+
+
+test("Prize handover is capability-gated, explicitly confirmed, revision-bound and separate from Discord and draw",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs");
+ const dom=new JSDOM("<main id='root'></main>"),old=global.document,oldMedia=global.matchMedia;global.document=dom.window.document;global.matchMedia=()=>({matches:true});
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[],tag="#2PYL";
+  const receipt={winner:{name:"Spieler A",tag},pool:[{name:"Spieler A",tag}],ticket:0,rows:[],witness:"fixture"};
+  let saved={id:"saved",title:"Existing",start:"2026-12-01",end:"2026-12-09",rules:[{metric:"donations",minimum:100}],decisions:{},revision:2,official:receipt,winnerReview:{status:"pending"}},consent=false,capable=false;
+  const v=createActivityCampaignView({root,getContext:()=>c,today:()=>"2026-12-10",loadCapabilities:async()=>({handoverAvailable:capable}),confirmWinnerReview:async()=>true,confirmHandover:async()=>consent,api:async req=>{
+    calls.push(req);
+    if(req.action==="list")return [saved];
+    if(req.action==="review_winner")saved={...saved,revision:3,winnerReview:{status:"confirmed"}};
+    if(req.action==="confirm_handover"){assert.equal(req.revision,3);assert.equal(req.confirmed,true);saved={...saved,revision:4,winnerReview:{status:"confirmed",handedAt:"2026-12-10T12:00:00Z"}}}
+    return saved;
+  }});
+  const btn=t=>[...root.querySelectorAll("button")].find(x=>x.textContent===t),pick=async()=>{const p=root.querySelector(".grind-saved-picker");p.value=saved.id;p.dispatchEvent(new dom.window.Event("change"));await tick()};
+  v.open();await tick();await pick();assert.equal(btn("Goldpass übergeben"),undefined);
+  btn("Discord bestätigen").click();await tick();assert.equal(btn("Goldpass übergeben"),undefined);assert.equal(saved.winnerReview.handedAt,undefined);
+  capable=true;v.accessChanged(null);v.open();await tick();await pick();assert.ok(btn("Goldpass übergeben"));
+  btn("Goldpass übergeben").click();await tick();assert.equal(calls.filter(r=>r.action==="confirm_handover").length,0);
+  consent=true;btn("Goldpass übergeben").click();await tick();assert.equal(calls.filter(r=>r.action==="confirm_handover").length,1);assert.equal(btn("Goldpass übergeben"),undefined);assert.match(root.textContent,/Goldpass übergeben ·/);assert.deepEqual(saved.official,receipt);assert.equal(calls.filter(r=>r.action==="draw"||r.action==="replace_winner").length,0);
+ }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
