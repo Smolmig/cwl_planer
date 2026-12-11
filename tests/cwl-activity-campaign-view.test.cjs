@@ -172,6 +172,7 @@ test("Flexible Grind sandbox supports category choices, required goals and bonus
   set("Teilnahmeregel","flex");set("Benötigte Wahlziele","1");
   control("Bonuslose aktivieren").click();
   assert.equal(control("Grundlose").value,"4");assert.equal(control("Maximale Bonuslose").value,"2");
+  assert.equal(control("Gewinngewichtung").value,"balanced");set("Gewinngewichtung","light");assert.equal(control("Maximale Bonuslose").value,"1");set("Gewinngewichtung","strong");assert.equal(control("Maximale Bonuslose").value,"4");set("Gewinngewichtung","balanced");assert.equal(control("Maximale Bonuslose").value,"2");assert.match(root.textContent,/Losgewicht/);
   assert.match(root.textContent,/Grundlose \+ .* Bonuslose/);
   set("Leistungsbonus Spenden","donations");set("Bonusziel Spenden","1800");
   assert.match(root.textContent,/Regeln noch nicht gültig/);assert.equal(btn("Testziehung starten"),undefined);

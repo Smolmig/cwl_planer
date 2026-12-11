@@ -1,7 +1,7 @@
-import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.59.0";
-import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.59.0";
-import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.59.0";
-import {grindQualificationUnit,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.59.0";
+import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.60.0";
+import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.60.0";
+import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.60.0";
+import {grindQualificationUnit,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.60.0";
 const metrics=[
  ["donations","Spenden",3500],["cwStars","Normale CW-Sterne",28],["cwAttacks","Normale CW-Angriffe",12],
  ["cwTriples","Normale CW-Dreier",8],["cwlStars","CWL-Sterne",15],["cwlAttacks","CWL-Angriffe",5],
@@ -279,15 +279,20 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    if(!enable.checked&&qualificationMode==="all"&&!policy.unit){setPolicy(null);return}
    patch({bonus:enable.checked?{baseTickets:4,cap:2,extraCategories:true,performance:[]}:null});
   };
-  root.append(field("Bonuslose aktivieren",enable));
+  const bonusToggle=field("Bonuslose aktivieren",enable);bonusToggle.classList.add("grind-inline-checkbox");root.append(bonusToggle);
+  const weightPresets={light:[4,1],balanced:[4,2],strong:[4,4]};
+  const selectedWeight=!policy.bonus?"equal":Object.keys(weightPresets).find(k=>weightPresets[k][0]===policy.bonus.baseTickets&&weightPresets[k][1]===policy.bonus.cap)||"custom";
+  const weight=select([["equal","Gleichberechtigt · keine Bonuslose"],["light","Leicht leistungsorientiert · +25 %"],["balanced","Leistungsorientiert · +50 %"],["strong","Stark leistungsorientiert · +100 %"],["custom","Individuell"]],selectedWeight);weight.disabled=disabled;
+  weight.onchange=()=>{if(weight.value==="equal"){enable.checked=false;enable.onchange();return}if(weight.value==="custom"){if(!policy.bonus){enable.checked=true;enable.onchange()}else root.querySelector(".grind-custom-weights")?.setAttribute("open","");return}const [baseTickets,cap]=weightPresets[weight.value];patch({bonus:{...(policy.bonus||{extraCategories:true,performance:[]}),baseTickets,cap}})};
+  root.append(field("Gewinngewichtung",weight));
   if(policy.bonus){
    const b=policy.bonus,update=x=>patch({bonus:{...b,...x}}),base=input("number",b.baseTickets),cap=input("number",b.cap),extra=input("checkbox",b.extraCategories);
    base.min="1";base.max="20";base.step="1";cap.min="1";cap.max=String(b.baseTickets);cap.step="1";
    for(const e of [base,cap,extra])e.disabled=disabled;
    base.onchange=()=>update({baseTickets:Number(base.value)});cap.onchange=()=>update({cap:Number(cap.value)});extra.onchange=()=>update({extraCategories:extra.checked});
-   root.append(n("p",b.baseTickets+" Grundlose + bis zu "+b.cap+" Bonuslose pro qualifiziertem Spieler.","statusline"));
-   const row=n("div","","goldpass-controls");row.append(field("Grundlose",base),field("Maximale Bonuslose",cap));root.append(row);
-   if(qualificationMode==="flex")root.append(field(word("Bonus für zusätzliche Wahlziele","Bonus für zusätzliche Wahlkategorien"),extra));
+   root.append(n("p",b.baseTickets+" Grundlose + bis zu "+b.cap+" Bonuslose. Maximal "+(b.baseTickets+b.cap)+" Lose entsprechen +"+(100*b.cap/b.baseTickets).toLocaleString("de-AT",{maximumFractionDigits:2})+" % Losgewicht gegenüber der Grundqualifikation.","statusline"),n("small","Die tatsächliche Gewinnchance hängt von allen Losen ab. Die Grundlose sind unabhängig von der Anzahl erfüllter Pflichtziele.","statusline"));
+   const row=n("div","","goldpass-controls");row.append(field("Grundlose",base),field("Maximale Bonuslose",cap));const custom=n("details","","grind-custom-weights");custom.open=selectedWeight==="custom";custom.append(n("summary","Individuelle Losanzahl"),row);root.append(custom);
+   if(qualificationMode==="flex"){const extraField=field(word("Bonus für zusätzliche Wahlziele","Bonus für zusätzliche Wahlkategorien"),extra);extraField.classList.add("grind-inline-checkbox");root.append(extraField);if(optionalCount<=policy.minimumOptionalCategories&&b.extraCategories)root.append(n("small","Alle Wahlziele werden für die Qualifikation benötigt. Zusätzliche Wahlziele können hier keine Bonuslose bringen.","statusline"));}
    else root.append(n("small","Bei allen Pflichtzielen sind Bonuslose durch höhere Leistungsziele möglich.","statusline"));
    const detail=n("details");detail.open=advancedBonus;detail.ontoggle=()=>{advancedBonus=detail.open};
    detail.append(n("summary","Höhere Leistungsziele (optional)"),n("p",word("Pro Ziel höchstens ein Bonuslos; nur qualifizierte Teilnehmer erhalten Lose.","Pro Kategorie höchstens ein Bonuslos; nur qualifizierte Teilnehmer erhalten Lose."),"statusline"));
@@ -309,12 +314,12 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      const r=choices.find(x=>x.metric===ctl.value);
      setPerformance(r?{metric:r.metric,minimum:Math.min(ceilings[r.metric]??Number.MAX_SAFE_INTEGER,Math.max(r.minimum+1,bonusSuggestions[r.metric]??(r.minimum+Math.max(1,Math.ceil(r.minimum*0.25)))))}:null);
     };
-    detail.append(field("Leistungsbonus "+label(id),ctl));
+    const bonusRow=n("div","","grind-bonus-row");bonusRow.append(field("Leistungsbonus "+label(id),ctl));detail.append(bonusRow);
     if(previous){
      const threshold=input("number",previous.minimum);threshold.min=String((choices.find(x=>x.metric===previous.metric)?.minimum??0)+1);threshold.step="1";threshold.disabled=disabled;
      if(Object.hasOwn(ceilings,previous.metric))threshold.max=String(ceilings[previous.metric]);
      threshold.onchange=()=>setPerformance({...previous,minimum:Number(threshold.value)});
-     detail.append(field("Bonusziel "+(names[previous.metric]||previous.metric),threshold));
+     bonusRow.append(field("Bonusziel "+(names[previous.metric]||previous.metric),threshold));
      if(Object.hasOwn(ceilings,previous.metric)&&previous.minimum>ceilings[previous.metric])detail.append(n("p","Bonusziel überschreitet die geschätzten Möglichkeiten im Zeitraum.","goldpass-estimate-warning"));
     }
    }
@@ -502,10 +507,10 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   renderPolicy(started);
   const group=input("checkbox",draft.rules.some(r=>r.metric==="onePerPerson"));group.disabled=busy||started;
   group.onchange=()=>{draft.rules=draft.rules.filter(r=>r.metric!=="onePerPerson");if(group.checked)draft.rules.push(personRule);dirty=true;render()};
-  const extra=n("details");extra.append(n("summary","Weitere Teilnahmeoptionen"),field(policyOf(draft.rules)?"Mehrfachaccounts als eine Person werten":"Nur ein Los pro Person",group),n("p","Verknüpfe Mehrfachaccounts unter Mehr → Clanverwaltung → Mitgliedsmerkmale. Jeder Account muss die Ziele selbst erreichen. Pro Person zählt nur ein qualifizierter Account: der Hauptaccount, falls qualifiziert, sonst der erste qualifizierte Spielertag. Veranstalter werden als Person ausgeschlossen. Nicht zugeordnete Accounts gelten als eigenständige Personen.","statusline"));root.append(extra);
-  const unavailable=[...(!raidAvailable?["Raid"]:[]),...(!rankedAvailable?["Ranked"]:[]),...(!legendAvailable?["Legende"]:[]),...(!homeAvailable?["Multiplayer"]:[]),...(!gamesAvailable?["Clanspiele"]:[])];
+  const groupField=field(policyOf(draft.rules)?"Mehrfachaccounts als eine Person werten":"Nur ein Los pro Person",group);groupField.classList.add("grind-inline-checkbox");root.append(groupField,n("small","Verknüpfte Accounts: Nur ein qualifizierter Account zählt. Leistungen werden nicht addiert. Verknüpfung in der Clanverwaltung.","statusline"));
+  const unavailable=[...(!raidAvailable?["Raid"]:[]),...(!rankedAvailable?["Ranked"]:[]),...(!legendAvailable&&draft.rules.some(r=>r.metric.startsWith("legend"))?["Legende"]:[]),...(!homeAvailable?["Multiplayer"]:[]),...(!gamesAvailable?["Clanspiele"]:[])];
   if(!testMode&&unavailable.length)root.append(n("p",unavailable.join(", ")+" folgen nach tatsächlicher API-/Tracking-Prüfung. Spenden und normale Clankriege nutzen die vorhandenen Beobachtungen.","statusline"));
-  root.append(n("p","Gewinnberechtigung: Discord-Mitgliedschaft des gezogenen Spielers vor der Übergabe prüfen. Keine Abstimmung nötig. Für neue Events keine manuelle Discord-Markierung je Teilnehmer.","statusline"));
+  root.append(n("p","Gewinnübergabe: Nur der gezogene Spieler muss auf Discord sein. Keine Abstimmung nötig.","statusline"));
   collect("qualification");
   if(testMode){
    const rules=goalsOnly(draft.rules);

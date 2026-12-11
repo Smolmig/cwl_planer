@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+      "version": "v1.60.0",
+      "releaseType": "minor",
+      "date": "2026-12-11",
+      "title": "Grind: klare Regeln und Gewinngewichtung",
+      "description": "Grind: klare Pflicht- und Wahlziele, Veranstalter-Hinweis, Datenaktualität und kopierbare Problemmeldung. Kompakte Einstellungen mit Gewinngewichtung; gespeicherte Events unverändert."
+  },
+  {
       "version": "v1.59.0",
       "releaseType": "minor",
       "date": "2026-12-10",
