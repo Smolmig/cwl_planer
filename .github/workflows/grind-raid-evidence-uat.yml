@@ -69,6 +69,8 @@ on:
       - 'supabase/experimental/grind-problem-reports.sql'
       - 'supabase/experimental/grind-report-retention.sql'
       - 'tests/sql/cwl-grind-report-retention.sql'
+      - 'supabase/experimental/grind-report-notifier.sql'
+      - 'tests/sql/cwl-grind-report-notifier.sql'
       - 'cwl-grind-qualification.mjs'
       - 'scripts/cwl-activity-campaign-release.sql'
       - 'supabase/functions/coc-stats-collector/collector-grind-activity-sources.mjs'
@@ -198,6 +200,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-public-organizer.sql -f tests/sql/cwl-grind-public-organizer.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-problem-reports.sql -f tests/sql/cwl-grind-problem-reports.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-report-retention.sql -f tests/sql/cwl-grind-report-retention.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-report-notifier.sql -f tests/sql/cwl-grind-report-notifier.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
