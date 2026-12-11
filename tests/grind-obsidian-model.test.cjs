@@ -41,3 +41,15 @@ test("Performance bonus advances only after the authoritative base goal is met; 
 });
 
 test('Required goal remains distinct from optional threshold; organizer marker does not award tickets',async()=>{const {grindObsidianModel}=await import('../grind-obsidian-model.mjs');const rules=[{metric:'homeAttacks',minimum:205},{metric:'donations',minimum:2225},{metric:'cwStars',minimum:19}];const checks=rules.map((r,i)=>({...r,value:i? r.minimum:0,status:i?'met':'unknown'}));const m=grindObsidianModel({rules,qualificationPolicy:{unit:'goal',requiredCategories:['homeAttacks'],minimumOptionalCategories:1},participants:[{id:'p',name:'P',status:'excluded',organizer:true,tickets:0,checks}],totalTickets:0});const p=m.players[0];assert.equal(p.requiredMet,0);assert.equal(p.optionalMet,2);assert.equal(p.mandatoryOpen,true);assert.equal(p.organizer,true);assert.equal(p.tickets,0);assert.equal(p.goals[0].required,true);assert.equal(p.goals[1].required,false);assert.equal(m.rules[0].required,true);});
+
+test("Christmas qualification needs the mandatory home goal even with four optional successes; extra-choice bonus requires spare choices",async()=>{
+ const {grindObsidianModel}=await import("../grind-obsidian-model.mjs");
+ const {qualificationText}=await import("../grind-obsidian-components.mjs");
+ const rules=[["homeAttacks",205],["donations",2225],["cwStars",19],["raidCompletedWeekends",3],["rankedAttacks",25],["clanGamesPoints",4000]].map(([metric,minimum])=>({metric,minimum}));
+ const checks=rules.map((r,i)=>({...r,value:i>=1&&i<=4?r.minimum:0,status:i>=1&&i<=4?"met":"unknown"}));
+ const policy={unit:"goal",requiredCategories:["homeAttacks"],minimumOptionalCategories:3,bonus:{baseTickets:4,cap:2,extraCategories:true,performance:[]}};
+ const input={title:"Fixture",rules,qualificationPolicy:policy,participants:[{id:"p",name:"P",status:"unknown",tickets:0,checks}],totalTickets:0};
+ const m=grindObsidianModel(input);const p=m.players[0];assert.equal(m.extraChoiceBonus,true);assert.equal(p.mandatoryOpen,true);assert.equal(p.qualified,false);assert.equal(p.tickets,0);assert.equal(qualificationText(p),"0/1 Pflicht · 3/3 benötigte Wahlziele · 1 zusätzlich");
+ assert.equal(grindObsidianModel({...input,qualificationPolicy:{...policy,minimumOptionalCategories:5}}).extraChoiceBonus,false);
+ const only=grindObsidianModel({...input,qualificationPolicy:{...policy,requiredCategories:rules.map(r=>r.metric),minimumOptionalCategories:0}}).players[0];assert.doesNotMatch(qualificationText(only),/0\/0/);
+});

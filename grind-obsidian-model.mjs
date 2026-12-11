@@ -36,6 +36,7 @@ export function grindObsidianModel(snapshot){
  const minimumOptional=policy?count(policy.minimumOptionalCategories):0;
  const threshold=required.length+minimumOptional;
  const bonus=policy?.bonus??null;
+ const extraChoiceBonus=!!bonus?.extraCategories&&optional.length>minimumOptional;
  const maximumTickets=bonus?count(bonus.baseTickets,1)+count(bonus.cap):1;
  const ruleSummary=policy
  ? (required.length?required.length+(goalMode?(required.length===1?" Pflichtziel":" Pflichtziele"):(required.length===1?" Pflichtkategorie":" Pflichtkategorien"))+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
@@ -56,7 +57,7 @@ export function grindObsidianModel(snapshot){
    remainingOptional:Math.max(0,minimumOptional-groups.filter(g=>!g.required&&g.status==="met").length)};
  });
  return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,startAt:snapshot.startAt??null,endAt:snapshot.endAt??null,refreshedAt:snapshot.refreshedAt,
-  players,rules:rules.map(r=>({...r,required:r.category===null||required.includes(r.category)})),categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,goalMode,unitName,
+  players,extraChoiceBonus,rules:rules.map(r=>({...r,required:r.category===null||required.includes(r.category)})),categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,goalMode,unitName,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
   participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
   totalTickets:snapshot.totalTickets,closedAt:snapshot.closedAt??null,official:snapshot.official??null,replacementDraws:snapshot.replacementDraws??[],prizeStatus:snapshot.prizeStatus??null};
