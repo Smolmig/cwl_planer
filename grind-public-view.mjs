@@ -4,12 +4,13 @@ const statusLabels={qualified:"Qualifiziert",unknown:"Ziele noch offen",unmet:"N
 const fmt=x=>typeof x==="number"?x.toLocaleString("de-AT"):typeof x==="boolean"?x?"Ja":"Nein":"–";
 const timestamp=x=>typeof x==="string"&&Number.isFinite(Date.parse(x))?new Date(x).toLocaleString("de-AT",{timeZone:"Europe/Vienna",day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"Noch kein belegter Stand";
 const uuid=x=>typeof x==="string"&&/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(x);
+export function eventIdFromLocation(location){return eventIdFromHash(location?.hash)||eventIdFromHash(location?.search?.replace(/^\?/,""));}
 export function eventIdFromHash(hash){const id=new URLSearchParams(String(hash||"").replace(/^#/,"")).get("event");return uuid(id)?id:null}
 const playerId=x=>typeof x==="string"&&/^[0-9a-f]{24}$/.test(x),safeCount=x=>Number.isSafeInteger(x)&&x>=0;
 export function validatePublicSnapshot(x){
  if(x?.schemaVersion!==1||typeof x.title!=="string"||!Array.isArray(x.participants)||x.participants.length>1000||!safeCount(x.totalTickets)||!Array.isArray(x.rules)||!Number.isFinite(Date.parse(x.refreshedAt)))throw Error("invalid_snapshot");
  if(x.startAt!=null||x.endAt!=null){if(typeof x.startAt!=="string"||typeof x.endAt!=="string"||!Number.isFinite(Date.parse(x.startAt))||!Number.isFinite(Date.parse(x.endAt))||Date.parse(x.startAt)>=Date.parse(x.endAt))throw Error("invalid_event_time")}
- if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||(p.awayLong!=null&&typeof p.awayLong!=="boolean")||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
+ if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||(p.awayLong!=null&&typeof p.awayLong!=="boolean")||(p.organizer!=null&&typeof p.organizer!=="boolean")||(p.organizer===true&&(p.status!=="excluded"||p.tickets!==0))||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
  if(x.participants.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_tickets");
  if(x.prizeStatus!=null&&(!x.official||!['pending','confirmed','unawarded'].includes(x.prizeStatus)))throw Error('invalid_prize_status');
  if(x.official){
