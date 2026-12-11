@@ -113,7 +113,7 @@ test("Stats hub navigation and measured RH table work in the browser at phone an
        tabs:tabs.length,finalWidth:document.documentElement.scrollWidth,viewport:innerWidth};
     });
     assert.deepEqual(result.initial,["overview"]);
-    assert.equal(result.tabs,5);
+    assert.equal(result.tabs,6);
     assert.equal(result.players.active,"true");
     assert.deepEqual(result.players.visible,["players"]);
     assert.equal(result.numbered,"1.");

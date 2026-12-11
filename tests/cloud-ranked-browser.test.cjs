@@ -1,0 +1,115 @@
+"use strict";
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const http=require("node:http");
+const {chromium,webkit}=require("playwright");
+
+const root=path.resolve(__dirname,"..");
+const types={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
+const syntheticSide={count:22,limit:24,complete:true,hasLog:true,trophies:263,totalTrophies:285,
+  averageTrophies:263/22,averageDestruction:84,destructionSamples:22,averageStars:2.1,starSamples:22,
+  tripleRate:3/22,triples:3,tripleSamples:22,trophySamples:22,creditTrophies:22,unloggedCredit:22,unloggedCreditSlots:2};
+const summary={seasonId:"1796014800",groupTag:"#Q9QL",source:"leaguegroup",phase:"finished",name:"Beispiel mit längerem Spielernamen",
+  tierName:"Legend League III",tierId:105000034,mode:"legend_modified",placement:29,totalTrophies:1014,townHallLevel:18,
+  attack:{...syntheticSide,count:24,trophies:729,averageTrophies:729/24,tripleRate:8/24,triples:8,tripleSamples:24},
+  defense:syntheticSide};
+const row={player_tag:"#8PYL",summary,active:false};
+const history={...row,summary:{...summary,seasonId:"1795410000",groupTag:"",source:"history",name:summary.name,
+  attack:{count:24,limit:24},defense:{count:23,limit:24},totalTrophies:1167}};
+const roster=[row,...["Beispiel Zwei","Beispiel Drei","Beispiel Vier","Beispiel Fünf"].map((name,i)=>({
+  ...row,player_tag:"#22"+i,summary:{...summary,name,totalTrophies:998-i*17,townHallLevel:19}
+}))];
+
+const engine=process.env.CWL_RANKED_BROWSER==="webkit" ? webkit : chromium;
+test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps clan reads scoped",{
+  timeout:90000
+},async()=>{
+  const server=http.createServer((req,res)=>{
+    const file=new URL(req.url,"http://127.0.0.1").pathname.slice(1);
+    const type=types[path.extname(file)];
+    if (file==="cloud-sync.mjs") {res.writeHead(200,{"Content-Type":"text/javascript"}).end("export {};");return;}
+    if (!type || !/^[a-z0-9-]+\.[a-z]+$/.test(file) || !fs.existsSync(path.join(root,file))) {
+      res.writeHead(404).end();return;
+    }
+    res.writeHead(200,{"Content-Type":type}).end(fs.readFileSync(path.join(root,file)));
+  });
+  await new Promise(resolve=>server.listen(0,"127.0.0.1",resolve));
+  let browser;
+  try {
+    browser=await engine.launch();
+    const cases=[[320,850,"dark"],[390,844,"arena"],[430,932,"light"],[768,930,"dark"],[1366,1000,"dark"],[3440,1250,"arena"]];
+    for (const [width,height,theme] of cases) {
+      const page=await browser.newPage({viewport:{width,height}});
+      const errors=[];page.on("pageerror",error=>errors.push(error.message));
+      await page.goto("http://127.0.0.1:"+server.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+      await page.evaluate(async ({roster,row,history,theme})=>{
+        document.documentElement.dataset.theme=theme;
+        document.body.classList.add("cloud-mode");
+        document.querySelectorAll(".view.active").forEach(el=>el.classList.remove("active"));
+        document.querySelector("#view-stats").classList.add("active");
+        document.querySelector("#statsNav").hidden=false;
+        document.querySelector('[data-view="plan"].active')?.classList.remove("active");
+        document.querySelector("#statsNav").classList.add("active");
+        const {createCloudStats}=await import("./cwl-stats.mjs");
+        window.rankedCalls=[];
+        let clan="ranked-UAT";
+        window.switchTestClan=()=>{clan="ranked-foreign";window.testStats.reset();};
+        const sb={from(){return {select(){return this},eq(){return this},order(){return this},
+          limit(){return Promise.resolve({data:[],error:null})},range(){return Promise.resolve({data:[],error:null})}};},
+          async rpc(name,args){
+            window.rankedCalls.push([name,args]);
+            if (args.p_clan==="ranked-foreign") return {data:{rows:[],seasons:[],sync:{}}};
+            if (name==="cwl_ranked_overview") return {data:{rows:roster,seasons:[row.summary.seasonId,history.summary.seasonId],
+              sync:{last_success_at:new Date().toISOString(),errors:0}}};
+            const historic=args.p_group==="";
+            return {data:{history:[row,history],detail:historic ? {...history,attack_rows:null,defense_rows:null} : {...row,
+              attack_rows:[{kind:"battle",opponent:"Testgegner A",stars:3,destruction:100,trophies:40,at:"2026-11-30T12:15:00Z"}],
+              defense_rows:[{kind:"battle",opponent:"Testgegner B",stars:3,destruction:100,trophies:0}]}}};
+          }};
+        window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:clan,role:"viewer",memberTags:[]}),
+          notify:()=>{},confirmAction:async()=>false});
+        await window.testStats.load();
+      },{roster,row,history,theme});
+      assert.equal(await page.evaluate(()=>window.rankedCalls.length),0);
+      await page.locator('[data-stats-section="ranked"]').click();
+      await page.getByText("5 Spieler in der Auswahl").waitFor();
+      await page.locator('[data-ranked-filter="search"]').fill("Drei");
+      assert.equal(await page.locator(".ranked-leaderboard li").count(),1);
+      await page.locator('[data-ranked-filter="search"]').fill("");
+      await page.locator('[data-stats-section="overview"]').click();
+      await page.locator('[data-stats-section="ranked"]').click();
+      assert.equal(await page.evaluate(()=>window.rankedCalls.length),1);
+      assert.equal(await page.locator(".ranked-leaderboard li").count(),5);
+      const out=process.env.CWL_RANKED_SCREENSHOTS;
+      if (out && (width===390||width===3440)) {
+        fs.mkdirSync(out,{recursive:true});
+        await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-rangliste.png")});
+      }
+      await page.getByRole("button",{name:/Beispiel mit längerem Spielernamen/}).click();
+      await page.locator(".ranked-headline-metrics").getByText(/^1[.\s]?014$/).waitFor();
+      await page.locator('[data-ranked-action="detail"][data-value="log"]').click();
+      const columns=page.locator(".ranked-fight-side");
+      await columns.first().getByText("Testgegner A").waitFor();
+      const switchSide=page.locator('[data-ranked-action="side"][data-value="defense"]');
+      if(await switchSide.isVisible()) await switchSide.click();
+      else assert.ok(await columns.nth(1).isVisible());
+      await page.getByText("Automatische Gutschrift bei 2 offenen Defense-Slots").waitFor();
+      assert.equal(await page.locator('[data-tone="received"]').count(),1);
+      assert.equal(await page.locator('[data-tone="triple"]').count(),1);
+      await page.locator('[data-ranked-action="layout"][data-value="list"]').click();
+      assert.equal(await page.locator('.ranked-fights[data-layout="list"]').count(),2);
+      if (out && (width===390||width===3440)) await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-kampflog.png")});
+      await page.locator('[data-ranked-action="detail"][data-value="history"]').click();
+      await page.getByRole("button",{name:/Historischer Import/}).click();
+      await page.getByText("Kampflog nicht verfügbar",{exact:false}).waitFor();
+      assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false,width+"px overflow");
+      await page.evaluate(()=>window.switchTestClan());
+      await page.getByText(/noch keine Ranked-Turniere erfasst/).waitFor();
+      assert.equal(await page.locator(".ranked-leaderboard li").count(),0);
+      assert.deepEqual(errors,[]);
+      await page.close();
+    }
+  } finally {await browser?.close();await new Promise(resolve=>server.close(resolve));}
+});

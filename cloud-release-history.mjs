@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+  "version": "v1.66.0",
+  "releaseType": "minor",
+  "date": "2026-12-11",
+  "title": "Ranked-Statistik für deinen Clan",
+  "description": "Statistik: Ranked-Turniere vergleichen, Angriffe und Verteidigungen nachsehen und den Ligaverlauf im Clan verfolgen."
+},
+  {
   "version": "v1.65.0",
   "releaseType": "minor",
   "date": "2026-12-11",

@@ -1,5 +1,5 @@
-import {validateHistoryFile,computeWarStats,selectStatWars,computeRecentAttackStats,computeThMatchupComparison,groupCwlRuns,computeStatsTimeline,computeTrendPlotGeometry,formatTrendPeriod,computePlayerDuel,describeWarSelection,selectWarDateScope,computePlayerFormWindows,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,sortPlayerFormRows,cleanTag} from "./cwl-stats-core.mjs?v=1.65.0";
-import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.65.0";
+import {validateHistoryFile,computeWarStats,selectStatWars,computeRecentAttackStats,computeThMatchupComparison,groupCwlRuns,computeStatsTimeline,computeTrendPlotGeometry,formatTrendPeriod,computePlayerDuel,describeWarSelection,selectWarDateScope,computePlayerFormWindows,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,sortPlayerFormRows,cleanTag} from "./cwl-stats-core.mjs?v=1.66.0";
+import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.66.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
 import {readClashPerkXlsx,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.19.1";
 import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.22.2";
@@ -234,8 +234,21 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
     }
     lastFormRowsVersion=version;lastFormRowsClan=ctx.clanId;
   }
+  let rankedView,rankedImport;
+  function showRanked(){
+    const root=$("statsRanked");
+    if(!root || !context().active || !context().clanId)return;
+    if(rankedView){rankedView.show();return}
+    rankedImport??=import("./cwl-ranked-view.mjs?v=1.66.0").then(({createRankedView})=>{
+      rankedView=createRankedView({root,sb,context});
+      if(section==="ranked")rankedView.show();
+    }).catch(()=>{
+      rankedImport=null;
+      root.querySelector(".ranked-list-status").textContent="Ranked konnte nicht geöffnet werden.";
+    });
+  }
   function setStatsSection(next){
-    if(!["overview","players","form","compare","history"].includes(next))return;
+    if(!["overview","players","form","compare","history","ranked"].includes(next))return;
     section=next;
     for(const button of document.querySelectorAll("#statsSectionTabs [data-stats-section]")){
       const active=button.dataset.statsSection===section;
@@ -244,6 +257,12 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
     }
     for(const panel of document.querySelectorAll("#view-stats [data-stats-panel]"))
       panel.hidden=panel.dataset.statsPanel!==section;
+    if($("statsCollectorHealth"))$("statsCollectorHealth").hidden=section==="ranked";
+    const description=$("statsHeaderDescription");
+    if(description)description.textContent=section==="ranked" ?
+      "Turniere, Angriffe und Verteidigungen deines Clans." :
+      "Angriffe, Sterne und Zuverlässigkeit – aus den Kriegen, die tatsächlich erfasst wurden.";
+    if(section==="ranked")showRanked();
   }
   function comparisonWars(){
     return selectWarDateScope(wars,{type:compareType,days:compareDays});
@@ -961,6 +980,7 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
     }
   }
   function reset(){
+    rankedView?.reset();
     memberFormHistory=null;strategicSnapshot=null;
     scope=null;wars=[];attacks=[];missedEvents=[];collectorHealth=null;
       sourceReconciliation={deduplicatedWars:0,deduplicatedAttacks:0,conflicts:[]};cachedPlayerStats.clear();cachedRecentStats.clear();
@@ -1410,7 +1430,7 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
       const button=event.target.closest("button[data-stats-section]");
       if(!button)return;
       setStatsSection(button.dataset.statsSection);
-      render();
+      if(section!=="ranked")render();
     });
     document.getElementById("view-stats")?.querySelector(".stats-form-kind")
       ?.addEventListener("click",ev=>{
@@ -1583,7 +1603,11 @@ export function createCloudStats({sb,context,notify,confirmAction}) {
       const playerTag=cleanTag(details.dataset.playerTag);
       if(details.open)openStatsPlayers.add(playerTag);else openStatsPlayers.delete(playerTag);
     },true);
-    e("statsRefresh")?.addEventListener("click",()=>load());
+    e("statsRefresh")?.addEventListener("click",()=>{
+      if(section!=="ranked"){void load();return}
+      if(rankedView)void rankedView.refresh();
+      else showRanked();
+    });
     e("statsImportButton")?.addEventListener("click",()=>e("statsImportFile").click());
     e("statsImportFile")?.addEventListener("change",async ev=>{
       try{await importSelectedFiles(ev.target.files)}catch(e){

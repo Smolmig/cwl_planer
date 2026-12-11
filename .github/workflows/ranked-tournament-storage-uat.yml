@@ -3,7 +3,14 @@ on:
   pull_request:
     paths:
       - 'supabase/experimental/ranked-tournament-snapshots.sql'
-      - 'tests/sql/cwl-ranked-tournament-snapshots.sql'
+      - 'supabase/migrations/*ranked*.sql'
+      - 'supabase/functions/coc-ranked-collector/**'
+      - 'supabase/functions/coc-stats-collector/collector-ranked-snapshot.mjs'
+      - 'tests/sql/cwl-ranked*.sql'
+      - 'tests/*ranked*.test.cjs'
+      - 'cwl-ranked*'
+      - 'cloud-app.html'
+      - 'cwl-stats.mjs'
       - '.github/workflows/ranked-tournament-storage-uat.yml'
 permissions:
   contents: read
@@ -35,7 +42,36 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261029225544_cwl_cloud_pilot_schema.sql -f supabase/migrations/20261029231032_cwl_clan_creation_owner_read_policy.sql -f supabase/migrations/20261110114500_cwl_clan_member_tenure.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c 'GRANT USAGE ON SCHEMA private TO service_role;'
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/ranked-tournament-snapshots.sql -f tests/sql/cwl-ranked-tournament-snapshots.sql
+      - name: Scoped collection, read authorization and snapshot replacement
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261211204621_ranked_tournament_statistics.sql -f tests/sql/cwl-ranked-statistics.sql
+          supabase db dump --db-url "$DB_URL" --schema private --data-only --use-copy -f "$LOCAL_WORK/ranked-private-data.sql"
+          grep -Eq '^COPY "?(private)"?\."?cwl_ranked_tournament_facts"?' "$LOCAL_WORK/ranked-private-data.sql"
       - name: Stop local database
         if: always()
         run: |
           if [ -f "$LOCAL_WORK/supabase/config.toml" ]; then cd "$LOCAL_WORK"; supabase stop --no-backup; fi
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps webkit
+      - name: Ranked browser behavior with seeded fixtures
+        env:
+          CWL_RANKED_BROWSER: webkit
+          CWL_RANKED_SCREENSHOTS: ranked-screenshots
+        run: node --test tests/cloud-ranked-browser.test.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ranked-browser-screenshots
+          path: ranked-screenshots/*.png
+          retention-days: 7

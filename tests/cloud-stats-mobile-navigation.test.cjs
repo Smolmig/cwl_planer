@@ -23,7 +23,7 @@ const serve=()=>http.createServer((req,res)=>{
   res.writeHead(404);res.end("");
 });
 
-test("All five statistics sections fit a balanced mobile 3+2 navigation and a desktop single row",{
+test("All six statistics sections fit a balanced mobile 3+3 navigation and a desktop single row",{
   timeout:120000
 },async()=>{
   const server=serve();await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
@@ -84,7 +84,7 @@ test("All five statistics sections fit a balanced mobile 3+2 navigation and a de
           await stats.load();
           const last=buttons.at(-1);
           const reload={active:last.getAttribute("aria-pressed")==="true",
-            panel:document.querySelector('[data-stats-panel="history"]').hidden===false};
+            panel:document.querySelector('[data-stats-panel="ranked"]').hidden===false};
           // Readability and touch sizes of the form and comparison filters.
           buttons.find(el=>el.dataset.statsSection==="form").click();
           const formWindows=[...document.querySelectorAll(".stats-form-window button")];
@@ -159,14 +159,14 @@ test("All five statistics sections fit a balanced mobile 3+2 navigation and a de
             horizontalOverflow:document.documentElement.scrollWidth-innerWidth};
         },theme);
         const msg=JSON.stringify({width,theme,result});
-        assert.equal(result.rects.length,5,msg);
+        assert.equal(result.rects.length,6,msg);
         assert.ok(result.rects.every(r=>r.height>=44&&r.width>0&&!r.overflows),msg);
         if(width<=720){
           const rs=result.rects;
           assert.ok(rs.slice(0,3).every(r=>Math.abs(r.y-rs[0].y)<2),msg);
-          assert.ok(Math.abs(rs[3].y-rs[4].y)<2&&rs[3].y>rs[0].y+rs[0].height-2,msg);
+          assert.ok(rs.slice(3).every(r=>Math.abs(r.y-rs[3].y)<2)&&rs[3].y>rs[0].y+rs[0].height-2,msg);
           assert.ok(Math.abs(rs[3].x-rs[0].x)<2,msg);
-          assert.ok(Math.abs((rs[4].x+rs[4].width)-(rs[2].x+rs[2].width))<2,msg);
+          assert.ok(Math.abs((rs[5].x+rs[5].width)-(rs[2].x+rs[2].width))<2,msg);
           assert.ok(Math.abs(rs[3].width-rs[4].width)<2,msg);
         }else{
           assert.ok(result.rects.every(r=>Math.abs(r.y-result.rects[0].y)<2),msg);
