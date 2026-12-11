@@ -176,3 +176,21 @@ test("Compact owner participant pages are local-only and keep all tickets and hi
   search.value="";search.dispatchEvent(new dom.window.Event("input"));assert.equal(visible().length,8);assert.equal(calls.length,1);btn("Regeln speichern").click();await new Promise(r=>setImmediate(r));assert.equal(saved.eligibility[e.players[20].tag].excluded,true);assert.equal(calls.filter(q=>q.action==="draw").length,0);
  }finally{if(before===undefined)delete global.document;else global.document=before;dom.window.close()}
 });
+
+test("CWL common weights and template are visible; advanced settings and conditions preserve values",async()=>{
+ const {createGoldpassPreview}=await import("../cwl-goldpass-view.mjs");
+ const dom=new JSDOM("<main></main>"),before=global.document;global.document=dom.window.document;
+ try{
+  const root=document.querySelector("main"),view=createGoldpassPreview({root,getProfile:()=>({cwlLive:snapshot("2026-11")}),getContext:()=>({owner:true,clanId:"A",clanTag:own})});view.open();
+  const field=t=>[...root.querySelectorAll("label")].find(x=>x.textContent===t);
+  assert.equal(root.querySelectorAll(".goldpass-setup-panel").length,2);
+  assert.equal(field("Vorlage").closest("details"),null);assert.equal(field("Lose je Angriff").closest("details"),null);assert.equal(field("Bonus je 3★-Angriff").closest("details"),null);
+  assert.equal(field("Bonus je 1★-Angriff").closest("details").open,false);
+  assert.equal(field("Discord-Bestätigung erforderlich").closest(".goldpass-condition-checks")!==null,true);
+  const min=field("Mindestanzahl").querySelector("input");min.value="1";min.dispatchEvent(new dom.window.Event("input"));
+  const weight=field("Bonus je 3★-Angriff").querySelector("input");weight.value="4";weight.dispatchEvent(new dom.window.Event("input"));
+  assert.match(root.textContent,/5 Lose insgesamt/);
+  assert.match(root.textContent,/Neu laden \(Entwurf verwerfen\)/);
+  assert.equal(root.querySelector(".goldpass-advanced").open,false);
+ }finally{if(before===undefined)delete global.document;else global.document=before;dom.window.close()}
+});

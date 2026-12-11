@@ -180,15 +180,16 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
     (verified?.complete?"Serverseitig vollständig bestätigt.":e.complete?"Gespeicherte Rundendaten strukturell vollständig, Serverbestätigung noch offen.":"Vorläufig: Fehlende oder laufende Runden können die Chancen verändern.")+
     (api?(verified?.complete?"":" Keine offizielle Ziehung möglich."):" Keine offizielle Ziehung möglich.");
   root.append(status);
-  const settings=el("div","","goldpass-controls"),advanced=el("details"),advancedSettings=el("div","","goldpass-controls");
+  const setup=el("div","","goldpass-setup-grid"),weightsPanel=el("section","","goldpass-setup-panel"),conditionsPanel=el("section","","goldpass-setup-panel");
+  const settings=el("div","","goldpass-controls goldpass-weight-grid"),commonWeights=el("div","","goldpass-controls goldpass-weight-grid"),advanced=el("details","","goldpass-advanced");
   const preset=el("select");
   for(const [key,label] of [["fair","Fair · empfohlen"],["balanced","Ausgewogen (bisher)"],["performance","Leistung stärker gewichten (bisher)"],["participation","Teilnahme stärker gewichten (bisher)"],["october","Oktober-Regel (historisch)"],["custom","Eigene / bisherige Regeln"]])preset.append(option(key,label));
   preset.value=rafflePresetKey(rules);preset.disabled=busy;
   const presetHint=el("p","","statusline");
   const recommended=el("button","Empfohlene Regel verwenden","btn small");recommended.type="button";recommended.disabled=busy;
   recommended.onclick=()=>{rules={...RAFFLE_PRESETS.fair,minimumType:rules.minimumType,minimum:rules.minimum,requireDiscord:rules.requireDiscord,excludeMissed:rules.excludeMissed??true};dirty=true;customOpen=false;render()};
-  root.append(el("h3","Los-System"),presetHint,recommended,
-   el("p","Regeln jetzt vorbereiten und speichern. Die endgültige Auslosung ist erst nach bestätigtem CWL-Abschluss möglich.","statusline"));
+  weightsPanel.append(el("h3","Los-System"),field("Vorlage",preset),presetHint,recommended,commonWeights,advanced);
+  setup.append(weightsPanel,conditionsPanel);root.append(setup);
   preset.onchange=()=>{
    if(preset.value==="custom"){customOpen=true;advanced.open=true;return}
    const p=RAFFLE_PRESETS[preset.value];if(!p)return;
@@ -201,22 +202,22 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   minType.value=rules.minimumType;minType.disabled=busy;
   const min=numberInput(rules.minimum,rules.minimumType==="stars"?21:7);min.disabled=busy||rules.minimumType==="none";
   const minimumField=field("Mindestanzahl",min);minimumField.hidden=rules.minimumType==="none";
-  const participation=el("div","","goldpass-controls");
+  const participation=el("div","","goldpass-controls goldpass-condition-grid"),conditionChecks=el("div","","goldpass-options goldpass-condition-checks");
   participation.append(field("Mindestleistung",minType),minimumField);
   const weightInputs={};
   const thresholds=starThresholds(e.warCount);
   for(const [key,label] of [["perAttack","Lose je Angriff"],["three","Bonus je 3★-Angriff"],["highBonus","Bonus ab "+thresholds.high+"★"],["perfectBonus","Bonus ab "+thresholds.perfect+"★"],["base","Startlose je Teilnehmer (einmalig)"],["one","Bonus je 1★-Angriff"],["two","Bonus je 2★-Angriff"],["perStar","Bonus je Gesamtstern"]]){
-   const input=numberInput(rules[key]||0,100);input.disabled=busy;weightInputs[key]=input;settings.append(field(label,input));
+   const input=numberInput(rules[key]||0,100);input.disabled=busy;weightInputs[key]=input;(["perAttack","three"].includes(key)?commonWeights:settings).append(field(label,input));
   }
   const discord=el("input");discord.type="checkbox";discord.checked=rules.requireDiscord;discord.disabled=busy;
   // Discord is a common participation condition, not an advanced weight.
-  advanced.append(el("summary","Weitere Losregeln & Vorlagen"),field("Vorlage",preset),settings,advancedSettings);
+  advanced.append(el("summary","Weitere Losregeln"),settings);
   advanced.open=customOpen;
   advanced.ontoggle=()=>{if(root.contains(advanced))customOpen=advanced.open};
   const excludeMissed=el("input");excludeMissed.type="checkbox";excludeMissed.checked=rules.excludeMissed===true;excludeMissed.disabled=busy;
   excludeMissed.onchange=()=>{rules.excludeMissed=excludeMissed.checked;dirty=true;update()};
-  participation.append(field("Bei vergessenem Angriff ausschließen",excludeMissed),field("Discord-Bestätigung erforderlich",discord));
-  root.append(el("h3","Teilnahmebedingungen"),participation,el("p","Nur bestätigte Fehlangriffe zählen. Eine Ausnahme kann pro Spieler ausdrücklich erlaubt werden; die Mindestleistung und Discord-Regel gelten weiterhin.","statusline"),advanced);
+  conditionChecks.append(field("Bei vergessenem Angriff ausschließen",excludeMissed),field("Discord-Bestätigung erforderlich",discord));
+  conditionsPanel.append(el("h3","Teilnahmebedingungen"),participation,conditionChecks,el("p","Nur bestätigte Fehlangriffe zählen. Ausnahmen sind pro Spieler einstellbar.","statusline"));
   const formula=el("p","","statusline"),summary=el("p","","statusline"),pager=playerPager(listState),rows=pager.rows;
   summary.setAttribute("role","status");
   const testButton=el("button","Testziehung starten","btn"),testResult=el("div");
@@ -224,7 +225,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   const testHint=el("p","Unverbindliche Vorschau, auch mit ungespeicherten Regeln. Es wird nichts gespeichert.","statusline");
   const participantPanel=el('section','','goldpass-participant-panel');participantPanel.append(el('h3','Teilnehmer & Gewinnchancen'),summary,pager.tools,rows,pager.nav);
   const testPanel=el('div','','goldpass-test-panel');testPanel.append(testButton,testHint,testResult);
-  root.append(formula,testPanel,participantPanel);
+  weightsPanel.append(formula);root.append(testPanel,participantPanel);
   let currentPreview=null;
   testButton.onclick=()=>{
    if(!currentPreview?.total||busy||scope!==scopeOf(allowed()))return;
@@ -256,6 +257,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
     !server.preview.total?"Regeln gespeichert · keine gültigen Lose.":"Regeln gespeichert · offizielle Ziehung kann bewusst gestartet werden.";
   }
   function update(){
+   refreshButton.textContent=dirty?"Neu laden (Entwurf verwerfen)":"Gespeicherte Daten aktualisieren";
    let p;currentPreview=null;testButton.disabled=true;testResult.replaceChildren();
    try{p=rafflePreview(e,rules,eligibility)}catch{summary.textContent="Bitte gültige ganze Zahlen eingeben.";rows.hidden=true;updateButtons(null);return}
    if(server?.revision>0&&server?.evidence?.complete&&!dirty)p=server.preview;
