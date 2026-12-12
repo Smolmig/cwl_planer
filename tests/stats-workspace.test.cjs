@@ -1,0 +1,112 @@
+const { test } = require("node:test"),
+  assert = require("node:assert/strict");
+const load = () => import("../cwl-stats-workspace.mjs");
+const DAY = 86400000,
+  now = Date.parse("2026-12-12T12:00Z");
+function fixture() {
+  const wars = [],
+    attacks = [],
+    memberTags = ["#PYL2"],
+    memberProfiles = [{ playerTag: "#PYL2", name: "Heute", townHall: 21 }];
+  for (let i = 0; i < 65; i++) {
+    const w = {
+      war_key: "w" + i,
+      war_type: "cwl",
+      source: "api",
+      finalized: i !== 0,
+      roster_tags: memberTags,
+      team_size: 1,
+      missed_log_complete: true,
+      started_at: new Date(now - i * DAY).toISOString(),
+      league_run_id: "run" + Math.floor(i / 7),
+    };
+    wars.push(w);
+    attacks.push({
+      war_key: w.war_key,
+      attacker_tag: "#PYL2",
+      attacker_name: "Damals",
+      attacker_th: i > 10 ? 18 : 19,
+      defender_th: i === 1 ? 20 : i === 2 ? 18 : i > 10 ? 18 : 19,
+      stars: i <= 30 ? 3 : 2,
+      destruction: i === 3 ? null : 100,
+    });
+  }
+  return { wars, attacks, memberTags, memberProfiles, now };
+}
+test("Same-month run identity, rolling inclusivity, last X, scope cache and RH comparisons", async () => {
+  const { createEvidence } = await load(),
+    data = createEvidence(fixture());
+  assert.equal(data.performance().attacks, 30);
+  assert.equal(data.performance({ period: "last", limit: 7 }).attacks, 7);
+  assert.equal(data.performance({ period: "all" }).attacks, 64);
+  assert.equal(data.performance({ period: "league:run0" }).attacks, 6);
+  assert.equal(data.performance({ period: "league:run1" }).attacks, 7);
+  assert.equal(data.performance({ type: "normal" }).attacks, 0);
+  assert.equal(data.performance({ match: "plus" }).attacks, 29);
+  assert.equal(data.performance({ match: "up" }).attacks, 1);
+  assert.equal(data.performance({ match: "down" }).attacks, 1);
+  const r = data.performance({ match: "same" }).rows[0];
+  assert.equal(r.attacks, 28);
+  assert.equal(r.desSamples, 27);
+  assert.equal(r.destruction, 100);
+  assert.equal(r.missed, 0);
+  assert.equal(r.name, "Heute");
+  assert.equal(r.th, 21);
+  assert.equal(data.performance(), data.performance({ period: "30" }));
+  assert.notEqual(createEvidence(fixture()).performance(), data.performance());
+});
+test("Historical equal RH survives upgrade, Wilson and reliability are identical to the existing model", async () => {
+  const { createEvidence } = await load(),
+    { computePlayerFormWindows } = await import("../cwl-stats-core.mjs");
+  const model = fixture(),
+    data = createEvidence(model),
+    p = data.ranking(30, "all")[0];
+  const expected = computePlayerFormWindows(model.wars, model.attacks, { ...model, asOf: now }).players[0]
+    .windows[30];
+  assert.deepEqual(p.windows[30], expected);
+  assert.equal(p.attacks, 28);
+  assert.equal(p.rhBasis.length, 2);
+  assert.equal(p.th, 21);
+  assert.ok(p.delta > 0 && p.formIndex < 100);
+  model.wars = model.wars.slice(0, 5);
+  const small = createEvidence(model).ranking(30, "all")[0];
+  assert.equal(small.qualified, false);
+  assert.equal(small.delta, null);
+  model.wars.forEach((w) => {
+    w.roster_tags = [];
+    w.missed_log_complete = false;
+  });
+  const partial = createEvidence(model).ranking(30, "all")[0];
+  assert.equal(partial.reliability, null);
+  assert.equal(partial.formIndex, null);
+});
+test("Former players keep known historical names; null sorting, stable highlights and page limits", async () => {
+  const { createEvidence, paginate, sortRows, highlights } = await load();
+  const model = fixture();
+  model.memberTags = ["#PYY2"];
+  const p = createEvidence(model).performance().rows[0];
+  assert.ok(p.former);
+  assert.equal(p.name, "Damals");
+  assert.equal(highlights([p], 1).length, 0);
+  const rows = Array.from({ length: 25 }, (_, i) => ({
+    ...p,
+    tag: "p" + i,
+    former: false,
+    threes: i,
+    hitRate: i,
+    attacks: 30,
+  }));
+  assert.deepEqual(highlights(rows, 88), highlights(rows, 88));
+  assert.ok(highlights(rows, 88).length <= 3);
+  assert.equal(paginate(rows, 9).rows.length, 1);
+  assert.equal(paginate(rows, -1).page, 1);
+  for (const key of ["hitRate", "threes", "averageStars", "missedKnown", "destruction", "th", "delta"]) {
+    for (const asc of [true, false]) {
+      const list = sortRows([{ [key]: null }, { [key]: 2 }, { [key]: 4 }], key, asc);
+      assert.deepEqual(
+        list.map((r) => r[key]),
+        asc ? [2, 4, null] : [4, 2, null],
+      );
+    }
+  }
+});

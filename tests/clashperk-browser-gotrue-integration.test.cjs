@@ -183,7 +183,7 @@ async function preparePage(page,email,role,base){
     };
    },
    async rpc(name,args){
-    window.testRpcCalls++;
+    if(name!=="cwl_ranked_overview")window.testRpcCalls++;
     const response=await fetch(api+"/rest/v1/rpc/"+name,{
      method:"POST",headers:headers(),body:JSON.stringify(args)
     });

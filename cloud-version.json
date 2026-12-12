@@ -1,5 +1,5 @@
 {
-  "version": "v1.69.0",
+  "version": "v1.70.0",
   "released": "2026-12-12",
-  "summary": "Laufende CWs und volle Raid-Wochenenden zählen direkt im Grind-Balken. Lose folgen nach Bestätigung."
+  "summary": "Sieh die letzten 30 Tage im Überblick, filtere CW und CWL und öffne Spielerprofile mit Form und Ranked. Beim Grind siehst du vorab, welche Raid-Wochenenden zählen."
 }

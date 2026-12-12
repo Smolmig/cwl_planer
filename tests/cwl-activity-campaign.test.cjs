@@ -124,3 +124,18 @@ test("Clan Games and completed raid weekends have no linear pre-event pace",asyn
  const {activityGoalPace}=await load();
  for(const metric of ["clanGamesPoints","raidCompletedWeekends"]){const p=activityGoalPace({metric,minimum:4000},{start:"2026-12-11",end:"2026-12-28"},"2026-12-15");assert.equal(p.expected,null);assert.equal(p.perWeek,null);}
 });
+test("Vienna raid limits, strict boundaries, DST, late confirmation and all presets",async()=>{
+ const {raidForecast:f,presetTargets:p}=await load();
+ for(const [d,end,t] of [["2026-03-29","2026-03-30","09"],["2026-10-25","2026-10-26","08"]]){
+  assert.equal(f(d,end,{endTime:t+":00"}).full,0);
+  assert.equal(f(d,end,{endTime:t+":01"}).late,true);
+  assert.equal(f(end,end,{startTime:t+":00"}).full,0);
+  assert.equal(f(d,end,{byEnd:false}).full,0);
+ }
+ for(const id of ["balanced","active","challenge"]){
+  const r=p(id,"2026-12-12","2026-12-28",{raidWeekends:true});
+  assert.equal(r.calendar.raid.full,3);
+  assert.ok(r.suggestions.raidCompletedWeekends<=3);
+  assert.ok((r.bonusSuggestions.raidCompletedWeekends??0)<=3);
+ }
+});

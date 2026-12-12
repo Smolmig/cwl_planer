@@ -127,7 +127,7 @@ function historyRows(rows,selected) {
   }).join("");
 }
 
-export function createRankedView({root,sb,context}) {
+export function createRankedView({root,sb,context,readRanked,onProfile}) {
   const filters = root.querySelector(".ranked-filters");
   const results = root.querySelector(".ranked-results");
   const resultsStatus = root.querySelector(".ranked-list-status");
@@ -234,7 +234,7 @@ export function createRankedView({root,sb,context}) {
     const scope=clan, stamp=epoch, key=season;
     if (!selected) visibleRows=renderList();
     if (overviewRequests.has(key) || !force && overview.has(key)) return;
-    const pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null}));
+    const pending=!key&&readRanked?readRanked():Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null}));
     overviewRequests.set(key,pending);
     try {
       const {data,error}=await pending;
@@ -288,7 +288,7 @@ export function createRankedView({root,sb,context}) {
     if (!button) return;
     const {rankedAction:action,value:next}=button.dataset;
     if (action==="mode") {mode=next;sort="trophies";visibleRows=renderList();}
-    if (action==="player") {void loadPlayer(visibleRows[Number(button.dataset.index)],"overview",true);return;}
+    if (action==="player") {if(onProfile)return onProfile(visibleRows[Number(button.dataset.index)]);void loadPlayer(visibleRows[Number(button.dataset.index)],"overview",true);return;}
     if (action==="back") {selectionEpoch++;selected=null;playerData=null;visibleRows=renderList();controls.search.focus();return;}
     if (action==="history") {void loadPlayer(selected,"overview",true,button.dataset.season,button.dataset.group);return;}
     if (action==="detail") {view=next;renderDetail();}
@@ -297,6 +297,7 @@ export function createRankedView({root,sb,context}) {
     if (next) root.querySelector('[data-ranked-action="'+action+'"][data-value="'+next+'"]')?.focus({preventScroll:true});
   });
   return {
+    openPlayer:row=>loadPlayer(row,"overview",true),
     show:()=>{if (!opened || context().clanId!==clan) void load();},
     refresh:()=>selected ? loadPlayer(selected,view) : load(true),
     reset

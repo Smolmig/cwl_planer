@@ -3,6 +3,7 @@
 // Bei jedem neuen Cloud-App-Release eine verständliche neue Version vorn ergänzen.
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
+  {"version": "v1.70.0", "releaseType": "minor", "date": "2026-12-12", "title": "Clan-Statistik und Spielerprofile", "description": "Sieh die letzten 30 Tage im Überblick, filtere CW und CWL und öffne Spielerprofile mit Form und Ranked. Beim Grind siehst du vorab, welche Raid-Wochenenden zählen."},
   {"version": "v1.69.0", "releaseType": "minor", "date": "2026-12-12", "title": "Live-Fortschritt im Goldpass Grind", "description": "Laufende CWs und volle Raid-Wochenenden zählen direkt im Grind-Balken. Lose folgen nach Bestätigung."},
   {"version": "v1.68.1", "releaseType": "patch", "date": "2026-12-12", "title": "Raid-Wertung im Weihnachts-Grind", "description": "Beim Weihnachts-Grind zählen auch Angriffe vor Eventstart am ersten Raid-Wochenende. Maßgeblich ist der bestätigte persönliche Endstand."},
   {"version": "v1.68.0", "releaseType": "minor", "date": "2026-12-12", "title": "Live-Fortschritt und Kriegsstatistik", "description": "Goldpass Grind zeigt laufende Raids und CW-Angriffe separat. Beim ClashPerk-Import kannst du Konflikte ausschließen."},

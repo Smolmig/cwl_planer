@@ -138,6 +138,7 @@ test("form UI distinguishes unobserved members from real losses; reload keeps re
       confirmAction:async()=>true});
      await stats.load();
      document.querySelector('[data-stats-section="form"]').click();
+      document.querySelector('[data-stats-panel="form"] .sxLegacy').open=true;
      const host=document.getElementById("statsFormRows");
      const get=tag=>[...host.querySelectorAll(".stats-form-row")]
        .find(x=>x.dataset.formTag===tag);

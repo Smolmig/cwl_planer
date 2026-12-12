@@ -30,3 +30,25 @@ begin
  end loop;
 end $$;
 rollback;
+
+BEGIN;
+\ir ../../supabase/migrations/20261212220000_raid_feasibility.sql
+create temporary table raid_test as select * from public.cwl_activity_campaigns with no data;
+create trigger check_raid_target before insert or update on raid_test for each row execute function private.check_raid_target();
+do $$
+declare r raid_test;
+begin
+ r.start_date:='2026-03-29';r.end_date:='2026-03-30';r.start_at:='2026-03-29 12:00Z';r.end_at:='2026-03-30 07:00Z';
+ r.rules:='[{"metric":"raidCompletedWeekends","minimum":1}]';r.raid_by_end:=true;
+ begin insert into raid_test select r.*; raise exception 'accepted exact reset';
+ exception when raise_exception then if sqlerrm<>'raid_target_unreachable' then raise; end if;end;
+ r.end_at:=r.end_at+interval '1 minute';
+ begin insert into raid_test select r.*; raise exception 'accepted late';
+ exception when raise_exception then if sqlerrm<>'raid_confirmation_required' then raise; end if;end;
+ perform set_config('cwl.confirm_late_raid','true',true);
+ insert into raid_test select r.*;
+ begin update raid_test set rules=rules||'[{"metric":"qualificationPolicy","minimum":{"bonus":{"performance":[{"metric":"raidCompletedWeekends","minimum":2}]}}}]'::jsonb;
+ raise exception 'accepted bonus';
+ exception when raise_exception then if sqlerrm<>'raid_target_unreachable' then raise;end if;end;
+end $$;
+rollback;

@@ -87,6 +87,7 @@ test("All six statistics sections fit a balanced mobile 3+3 navigation and a des
             panel:document.querySelector('[data-stats-panel="ranked"]').hidden===false};
           // Readability and touch sizes of the form and comparison filters.
           buttons.find(el=>el.dataset.statsSection==="form").click();
+      document.querySelector('[data-stats-panel="form"] .sxLegacy').open=true;
           const formWindows=[...document.querySelectorAll(".stats-form-window button")];
           const formButtons=formWindows.map(el=>{
             const rect=el.getBoundingClientRect();
@@ -117,6 +118,7 @@ test("All six statistics sections fit a balanced mobile 3+3 navigation and a des
             text:document.getElementById("statsFormIntro").textContent
           }));
           buttons.find(el=>el.dataset.statsSection==="players").click();
+      document.querySelector('[data-stats-panel="players"] .sxLegacy').open=true;
           const quick=document.getElementById("statsScopeShortcuts");
           const day90=quick.querySelector('[data-scope-days="90"]');
           const cwType=quick.querySelector('[data-scope-type="normal"]');

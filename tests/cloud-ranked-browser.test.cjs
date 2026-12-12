@@ -79,7 +79,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
           notify:()=>{},confirmAction:async()=>false});
         await window.testStats.load();
       },{roster,row,history,theme});
-      assert.equal(await page.evaluate(()=>window.rankedCalls.length),0);
+      assert.deepEqual(await page.evaluate(()=>window.rankedCalls.map(c=>c[0])),["cwl_ranked_overview"]);
       await page.locator('[data-stats-section="ranked"]').click();
       await page.getByText("5 Spieler in der Auswahl").waitFor();
       await page.locator('[data-ranked-filter="search"]').fill("Drei");
@@ -97,6 +97,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
         await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-rangliste.png")});
       }
       await page.getByRole("button",{name:/Beispiel mit längerem Spielernamen/}).click();
+      await page.locator("#sx-profile [data-action=ranked]").click();
       await page.locator(".ranked-headline-metrics").getByText(/^1[.\s]?014$/).waitFor();
       await page.locator('[data-ranked-action="detail"][data-value="log"]').click();
       const tiles=page.getByRole("button",{name:"Kacheln",exact:true});

@@ -9,7 +9,7 @@ const root=path.resolve(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const css=read("cloud-app.html").match(/<style>([\s\S]*?)<\/style>/)?.[1];
 assert.ok(css,"Cloud CSS must exist");
-const modules=["cwl-stats.mjs","cwl-stats-core.mjs","cwl-live-core.mjs","cwl-comparable-form.mjs",
+const modules=["cwl-stats-workspace.mjs","cwl-stats.mjs","cwl-stats-core.mjs","cwl-live-core.mjs","cwl-comparable-form.mjs",
  "cwl-clashperk-xlsx.mjs","cwl-clashperk-import-db.mjs",
   "cwl-stats-source-reconciliation.mjs","cwl-player-linked-history.mjs","cwl-member-form-history.mjs",
  "cwl-strategic-history-adapter.mjs"];
