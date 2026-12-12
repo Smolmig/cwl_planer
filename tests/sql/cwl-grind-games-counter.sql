@@ -17,6 +17,7 @@ BEGIN
  r:=private.cwl_record_grind_games_counter(c,'#2PYL',p,t+interval '10 minutes',51000);
  IF r->>'delta'<>'1000' THEN RAISE EXCEPTION 'positive increase missing';END IF;
  r:=private.cwl_record_grind_games_counter(c,'#2PYL',p,t+interval '10 minutes',51000);
+ IF private.cwl_record_grind_games_counter(c,'#2PYL',p,t+interval '10 minutes',52000)->>'status' IS DISTINCT FROM 'conflict' THEN RAISE EXCEPTION 'conflicting counter';END IF;
  IF r->>'status'<>'duplicate_or_old' THEN RAISE EXCEPTION 'duplicate';END IF;
  r:=private.cwl_record_grind_games_counter(c,'#2PYL',p,t+interval '20 minutes',100);
  IF r->>'status'<>'reset' THEN RAISE EXCEPTION 'reset';END IF;

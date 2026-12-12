@@ -55,12 +55,39 @@ test("Christmas qualification needs the mandatory home goal even with four optio
  const only=grindObsidianModel({...input,qualificationPolicy:{...policy,requiredCategories:rules.map(r=>r.metric),minimumOptionalCategories:0}}).players[0];assert.doesNotMatch(qualificationText(only),/0\/0/);
 });
 
-test("Live previews never satisfy a goal or manufacture tickets",async()=>{
+test("Live goals update progress without manufacturing tickets",async()=>{
  const {grindObsidianModel}=await import("../grind-obsidian-model.mjs");
  const rules=[{metric:"cwStars",minimum:3},{metric:"raidCompletedWeekends",minimum:1}];
  const snapshot={rules,totalTickets:0,participants:[{id:"a",name:"Test",status:"unknown",tickets:0,checks:rules.map(r=>({...r,status:"unknown",value:0}))}],
  live:{players:{a:{cwStars:3,raidCompletedWeekends:{attacks:6,limit:6,inside:false}}}}};
  const [p]=grindObsidianModel(snapshot).players;
- assert.match(p.goals[0].live,/\+3/);assert.match(p.goals[1].live,/6 \/ 6.*außerhalb/);
- assert.equal(p.met,0);assert.equal(p.tickets,0);assert.equal(p.qualified,false);
+ assert.match(p.goals[0].live,/Live/);assert.equal(p.goals[0].ratio,1);assert.match(p.goals[1].live,/6 \/ 6.*außerhalb/);
+ assert.equal(p.met,1);assert.equal(p.tickets,0);assert.equal(p.qualified,false);
+});
+
+test("Live raid limit corrections, CW totals, bonus and confirmed handoff use a single projection",async()=>{
+ const {grindObsidianModel}=await import("../grind-obsidian-model.mjs");
+ const rules=[["raidCompletedWeekends",3],["cwStars",19],["cwTriples",3],["cwAttacks",5],["clanGamesPoints",4000]].map(([metric,minimum])=>({metric,minimum}));
+ const policy={unit:"goal",requiredCategories:["cwStars"],minimumOptionalCategories:2,bonus:{cap:2,baseTickets:4,performance:[{metric:"cwStars",minimum:24},{metric:"clanGamesPoints",minimum:10000}]}};
+ const values=[null,16,2,4,4000];
+ const view=(attacks,limit,points=values,closed=false)=>{
+  const checks=rules.map((r,i)=>({...r,value:points[i],status:points[i]>=r.minimum?"met":"unknown"}));
+  const live=attacks===null?null:{players:{a:{raidCompletedWeekends:{attacks,limit,inside:true},cwStars:3,cwTriples:1,cwAttacks:1,clanGamesPoints:99999}}};
+  return grindObsidianModel({rules,qualificationPolicy:policy,closedAt:closed?"closed":null,live,totalTickets:0,participants:[{id:"a",checks,tickets:0,status:"unknown"}]}).players[0];
+ };
+ const p=view(5,5);
+ assert.deepEqual(p.goals.map(g=>g.value),[1,19,3,5,4000]);
+ assert.deepEqual(p.goals.map(g=>g.confirmed),values);
+ assert.deepEqual(p.goals.map(g=>g.ratio),[1/3,19/24,1,1,.4]);
+ assert.equal(p.requiredMet,1);assert.equal(p.optionalMet,3);
+ assert.equal(p.qualified,false);assert.equal(p.tickets,0);assert.equal(p.liveMet,true);
+ assert.equal(view(5,6).goals[0].ratio,0);
+ assert.equal(view(6,6).goals[0].value,1);
+ assert.equal(view(6,5).goals[0].value,null);
+ assert.equal(view(6,6,[2,21,2,4,10000]).goals.every(g=>g.milestoneReached),true);
+ assert.deepEqual(view(6,6,values,true).goals.map(g=>g.value),values);
+ const final=view(null,null,[1,19,3,5,4000]);
+ assert.deepEqual(final.goals.map(g=>g.value),p.goals.map(g=>g.value));
+ assert.equal(final.liveMet,false);
+ assert.equal(view(6,6,[null,16,2,4,null]).goals[4].value,null);
 });

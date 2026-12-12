@@ -1,5 +1,5 @@
 {
-  "version": "v1.68.1",
+  "version": "v1.69.0",
   "released": "2026-12-12",
-  "summary": "Beim Weihnachts-Grind zählen auch Angriffe vor Eventstart am ersten Raid-Wochenende. Maßgeblich ist der bestätigte persönliche Endstand."
+  "summary": "Laufende CWs und volle Raid-Wochenenden zählen direkt im Grind-Balken. Lose folgen nach Bestätigung."
 }

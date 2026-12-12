@@ -9,6 +9,9 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
  const b=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
  try{
   const page=await b.newPage({viewport:{width:390,height:844},serviceWorkers:"block"}),errors=[],requests=[];let data=fixture(),networkError=false;
+  data.live={players:{[ref(0)]:{cwAttacks:1,raidCompletedWeekends:{inside:true,attacks:5,limit:5}}}};
+  data.participants[0].checks[1].value=7;data.participants[0].checks[1].status="unknown";
+  data.participants[0].checks[2].value=null;data.participants[0].checks[2].status="unknown";
   page.on("pageerror",e=>errors.push(e.message));
   const assets={"grind.html":"text/html","grind-obsidian.css":"text/css","grind-public-app.mjs":"text/javascript","grind-public-view.mjs":"text/javascript","grind-obsidian-model.mjs":"text/javascript","grind-obsidian-view.mjs":"text/javascript","grind-obsidian-components.mjs":"text/javascript","cwl-raffle-reveal.mjs":"text/javascript"};
   await page.route("**/*",async route=>{
@@ -38,6 +41,12 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator(".dialog-list button").first().click();await page.locator(".hero").waitFor();
   assert.match(await page.locator(".hero").innerText(),/Alpha/);
   assert.equal(await page.locator(".left .goals .goal").count(),6);assert.equal(await page.locator(".left .goal-kind").count(),6);
+  const raid=page.locator(".left .goal").filter({hasText:"Raid-Wochenenden"});
+  assert.match(await raid.locator(".goal-value").innerText(),/1\s*\/ 3/);
+  assert.match(await raid.locator(".live-progress").innerText(),/5 \/ 5/);
+  const cw=page.locator(".left .goal").filter({hasText:"CW-Angriffe"});
+  assert.match(await cw.locator(".check").getAttribute("aria-label"),/Live.*Erfüllt/);
+  assert.equal(await cw.locator(".progress i").evaluate(i=>i.style.width),"100%");
   const bonusGoal=page.locator(".left .goals .goal.bonus-stage");assert.equal(await bonusGoal.count(),1);assert.match(await bonusGoal.locator(".check").getAttribute("aria-label"),/Bonusziel/);assert.match(await bonusGoal.locator(".goal-value").innerText(),/5[.\s]000/);assert.match(await page.locator(".ticket-val").innerText(),/^5\s*Lose$/);
   assert.equal(await page.locator(".team-grid .member .mini").count(),300);
   const dir=process.env.CWL_UX_SCREENSHOTS;if(dir)fs.mkdirSync(dir,{recursive:true});
@@ -64,10 +73,13 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await pager.getByRole("button",{name:"Weiter"}).click();
   assert.match(await pager.innerText(),/Seite 2 von/);assert.notEqual(await visibleCards.first().getAttribute("aria-label"),first);
   const pageTwoFirst=await visibleCards.first().getAttribute("aria-label");
+  data.live.players[ref(0)].raidCompletedWeekends.limit=6;
   data={...data,title:"United Fighters · Grind Live",refreshedAt:new Date().toISOString()};
   await page.locator(".source-button").click();await page.locator("dialog").getByRole("button",{name:"Datenstand neu laden",exact:true}).click();
   await page.getByRole("heading",{name:"United Fighters · Grind Live"}).waitFor();
   await page.waitForFunction(()=>document.getElementById("grind-root").getAttribute("aria-busy")==="false");
+  assert.match(await raid.locator(".goal-value").innerText(),/0\s*\/ 3/);
+  assert.match(await raid.locator(".live-progress").innerText(),/5 \/ 6/);
   assert.match(await pager.innerText(),/Seite 2 von/);assert.equal(await visibleCards.first().getAttribute("aria-label"),pageTwoFirst);
   assert.ok(await pager.evaluate(el=>el.getBoundingClientRect().bottom<=innerHeight+2),"Desktop pager should fit first viewport");
   await pager.getByRole("button",{name:"Zurück"}).click();assert.match(await pager.innerText(),/Seite 1 von/);

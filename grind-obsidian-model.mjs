@@ -27,14 +27,22 @@ function goal(c,goalMode=false,bonusRule=null){
   ratio:target===true?c.status==="met"?1:0:typeof value==="number"&&target>0?Math.max(0,Math.min(1,value/target)):c.status==="met"?1:0
  };
 }
-function liveLabel(metric,value){
- if(metric==="raidCompletedWeekends"&&Number.isSafeInteger(value?.attacks)&&Number.isSafeInteger(value.limit)&&
-    value.attacks>=0&&value.attacks<=value.limit&&value.limit>0){
-  return "Raid · "+value.attacks+" / "+value.limit+" Angriffe"+(value.inside===true?" · vorläufig":" · außerhalb der Wertung (Raid liegt nur teilweise im Event)");
- }
- if(["cwStars","cwTriples","cwAttacks"].includes(metric)&&Number.isSafeInteger(value)&&value>=0)
-  return "Laufender CW · +"+value+" "+metrics[metric][1]+" vorläufig";
- return "";
+// One presentation path for cards, bars, ring and summaries. Always rebuild
+// from the published checks. Never carry a live increment across refreshes.
+function visibleGoal(check,live,goalMode,bonusRule){
+ const raid=check.metric==="raidCompletedWeekends";
+ const cw=["cwStars","cwTriples","cwAttacks"].includes(check.metric);
+ const validRaid=raid&&[5,6].includes(live?.limit)&&Number.isSafeInteger(live.attacks)&&live.attacks>=0&&live.attacks<=live.limit;
+ const delta=validRaid?Number(live.inside===true&&live.attacks===live.limit):cw?count(live):0;
+ const confirmed=check.value??null;
+ const sum=count(confirmed)+delta;
+ const provisional=delta>0&&Number.isSafeInteger(sum)&&Number.isSafeInteger(check.minimum);
+ const visible=provisional?{...check,value:sum,status:sum>=check.minimum?"met":check.status}:(validRaid&&live.inside===true&&confirmed===null?{...check,value:0}:check);
+ const label=validRaid?liveLabel(live):provisional?(confirmed===null?"Live · vorläufig":"Live · "+fmt(confirmed)+" bestätigt"):"";
+ return {...goal(visible,goalMode,bonusRule),confirmed,confirmedStatus:check.status,provisional,live:label};
+}
+function liveLabel(value){
+ return "Raid · "+value.attacks+" / "+value.limit+" Angriffe"+(value.inside===true?" · vorläufig":" · außerhalb der Wertung (Raid liegt nur teilweise im Event)");
 }
 export function grindObsidianModel(snapshot){
  const policy=snapshot.qualificationPolicy??null,goalMode=policy?.unit==='goal',unitName=goalMode?'Ziele':'Kategorien';
@@ -50,16 +58,18 @@ export function grindObsidianModel(snapshot){
  const ruleSummary=policy
  ? (required.length?required.length+(goalMode?(required.length===1?" Pflichtziel":" Pflichtziele"):(required.length===1?" Pflichtkategorie":" Pflichtkategorien"))+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
+ const previews=snapshot.official||snapshot.closedAt?null:snapshot.live?.players;
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
-  const goals=rules.map(r=>({live:liveLabel(r.metric,snapshot.live?.players?.[p.id]?.[r.metric]),...goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode,bonus?.performance?.find(b=>b.metric===r.metric)),required:r.category===null||required.includes(r.category)}));
+  const goals=rules.map(r=>({...visibleGoal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},previews?.[p.id]?.[r.metric],goalMode,bonus?.performance?.find(b=>b.metric===r.metric)),required:r.category===null||required.includes(r.category)}));
   const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:goalMode?checks[0]?.label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
   const met=groups.filter(g=>g.status==="met").length;
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
-  return {id:p.id,name:p.name,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
-   qualified,status:p.status,statusText:p.organizer===true?"Veranstalter · nicht gewinnberechtigt":statusText[p.status]??"Unbekannt",tickets:p.tickets,
+  const liveMet=goals.some(g=>g.met&&g.provisional&&g.confirmedStatus!=="met");
+  return {liveMet,id:p.id,name:p.name,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
+   qualified,status:p.status,statusText:p.organizer===true?"Veranstalter · nicht gewinnberechtigt":liveMet&&!qualified&&p.status!=="excluded"?"Bestätigung offen":statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
    mandatoryOpen:groups.some(g=>g.required&&g.status!=="met")||manual.some(g=>!g.met),
