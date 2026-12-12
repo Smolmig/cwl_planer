@@ -30,6 +30,11 @@ BEGIN
  IF EXISTS(SELECT 1 FROM private.cwl_grind_donation_window_timed(c,'#2PYL',hi,lo)) THEN RAISE EXCEPTION 'reverse range';END IF;
  IF private.cwl_grind_battle_progress_timed(c,'#2PYL','#G9QL',lo,hi)->'evidence'<>'{}'::jsonb THEN RAISE EXCEPTION 'fabricated battle';END IF;
  IF private.cwl_grind_games_progress_timed(c,'#2PYL','#G9QL',lo,hi)->'evidence'<>'{}'::jsonb THEN RAISE EXCEPTION 'fabricated games';END IF;
+ INSERT INTO private.cwl_grind_games_deltas VALUES
+  (c,'#2PYL','#G9QL',lo-interval '5 minutes',lo,700,1),
+  (c,'#2PYL','#G9QL',lo,lo+interval '10 minutes',4000,1),
+  (c,'#2PYL','#G9QL',hi-interval '10 minutes',hi,800,1);
+ IF private.cwl_grind_games_progress_timed(c,'#2PYL','#G9QL',lo,hi)#>>'{evidence,clanGamesPoints,value}' IS DISTINCT FROM '4000' THEN RAISE EXCEPTION 'games boundaries';END IF;
  PERFORM private.cwl_activity_raid_context_timed(c,'#2PYL',lo,hi,p);
  PERFORM private.cwl_activity_new_sources_context_timed(c,'#2PYL',lo,hi,p,true,true);
 END $test$;

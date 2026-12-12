@@ -6,6 +6,9 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.69.0] - 2026-12-12
+- Laufende CWs und volle Raid-Wochenenden zählen direkt im Grind-Balken. Lose folgen nach Bestätigung. Änderungen des persönlichen Raid-Limits werden beim nächsten Abruf berücksichtigt.
+
 ## [1.68.1] - 2026-12-12
 - Beim Weihnachts-Grind zählen auch Angriffe vor Eventstart am ersten Raid-Wochenende. Maßgeblich ist der bestätigte persönliche Endstand. Das Wahlziel bleibt bei drei Wochenenden.
 

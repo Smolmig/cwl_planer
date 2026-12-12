@@ -32,6 +32,12 @@ begin
  or live#>>array['live','players',ref,'raidCompletedWeekends','attacks'] is distinct from '6' then raise exception 'early completion %',live; end if;
  update public.cwl_activity_campaigns set raid_by_end=false where id=k;
  update public.cwl_stat_wars set finalized=true where clan_id=c;
+ -- The confirmed snapshot can arrive while the prior cache is still fresh.
+ live:=public.cwl_grind_public_read(pub);
+ if live#>array['live','players',ref,'cwStars'] is not null or live::text like '%normal:test%'
+ or live#>>array['live','players',ref,'raidCompletedWeekends','attacks'] is distinct from '6' then raise exception 'stale CW %',live; end if;
+ update private.cwl_grind_publications set live_progress=jsonb_set(live_progress,array['players',ref,'raidEnd'],to_jsonb(now())) where campaign_id=k;
+ if public.cwl_grind_public_read(pub)#>array['live','players',ref,'raidCompletedWeekends'] is not null then raise exception 'stale raid'; end if;
  perform public.cwl_cache_live_progress(c,'#2PYL',jsonb_set(r,'{start}',to_jsonb(now()-interval '1 day')),now()+interval '1 second');
  live:=public.cwl_grind_public_read(pub);
  if live-'live'<>base or live#>array['live','players',ref,'cwStars'] is not null or
