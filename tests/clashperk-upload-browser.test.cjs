@@ -122,6 +122,7 @@ async function setup(page,base,role="owner",showDialog=false){
      range(first,last){return Promise.resolve({data:data.slice(first,last+1),error:null})}};
    },
    async rpc(name,args){
+    if(name==="cwl_ranked_overview")return {data:{rows:[]}};
     window.testCalls.push({name,args});
     if(window.testRpcError)return {data:null,error:{
       code:"PGRST202",message:"RPC not installed"

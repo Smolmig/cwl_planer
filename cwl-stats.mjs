@@ -1,9 +1,10 @@
-import {validateHistoryFile,computeWarStats,selectStatWars,computeRecentAttackStats,computeThMatchupComparison,groupCwlRuns,computeStatsTimeline,computeTrendPlotGeometry,formatTrendPeriod,computePlayerDuel,describeWarSelection,selectWarDateScope,computePlayerFormWindows,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,sortPlayerFormRows,cleanTag} from "./cwl-stats-core.mjs?v=1.69.0";
-import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.69.0";
+import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.70.0";
+import {validateHistoryFile,computeWarStats,selectStatWars,computeRecentAttackStats,computeThMatchupComparison,groupCwlRuns,computeStatsTimeline,computeTrendPlotGeometry,formatTrendPeriod,computePlayerDuel,describeWarSelection,selectWarDateScope,computePlayerFormWindows,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,sortPlayerFormRows,cleanTag} from "./cwl-stats-core.mjs?v=1.70.0";
+import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.70.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
-import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.69.0";
-import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.69.0";
-import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.69.0";
+import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.70.0";
+import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.70.0";
+import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.70.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
 import {computeComparableForm} from "./cwl-comparable-form.mjs?v=1.16.3";
 const $=id=>document.getElementById(id);
@@ -116,10 +117,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const host=$("statsFormRows"),desc=$("statsFormIntro");
     const ctx=context();
     if(!host||!ctx.active||scope!==ctx.clanId)return;
-    const data=computePlayerFormWindows(wars,attacks,{
+    const key=JSON.stringify([version,formKind,ctx.memberTags,ctx.memberProfiles,Math.floor(Date.now()/60000)]);
+    const data=formMemo?.key===key?formMemo.value:computePlayerFormWindows(wars,attacks,{
       windows:[30,90,180],memberTags:ctx.memberTags||[],memberProfiles:ctx.memberProfiles||[],
       missedEvents,warType:formKind
     });
+    formMemo={key,value:data};
     for(const button of document.querySelectorAll("#view-stats [data-form-kind]")){
       const active=button.dataset.formKind===formKind;
       button.classList.toggle("active",active);
@@ -235,13 +238,25 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     }
     lastFormRowsVersion=version;lastFormRowsClan=ctx.clanId;
   }
-  let rankedView,rankedImport;
+  let rankedView,rankedImport,overviewMemo,formMemo,rankSnapshot;
+  function readRanked(){
+    const clan=context().clanId;
+    if(rankSnapshot?.clan===clan&&Date.now()-rankSnapshot.at<300000)return rankSnapshot.pending;
+    const pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:clan,p_season:null}));
+    rankSnapshot={clan,at:Date.now(),pending};
+    return pending;
+  }
+  const workspace=$("sx-profile")&&mountStatistics({root:$("view-stats"),sb,readRanked,context,
+    navigate:next=>{setStatsSection(next);if(next!=="ranked")render()},
+    openRanked:row=>rankedImport?.then(()=>{if(section==="ranked")rankedView?.openPlayer(row)})});
+  function clearWorkspace(){workspace?.reset();overviewMemo=formMemo=rankSnapshot=null}
+
   function showRanked(){
     const root=$("statsRanked");
     if(!root || !context().active || !context().clanId)return;
     if(rankedView){rankedView.show();return}
-    rankedImport??=import("./cwl-ranked-view.mjs?v=1.69.0").then(({createRankedView})=>{
-      rankedView=createRankedView({root,sb,context});
+    rankedImport??=import("./cwl-ranked-view.mjs?v=1.70.0").then(({createRankedView})=>{
+      rankedView=createRankedView({root,sb,context,readRanked,onProfile:workspace?.openRankedProfile});
       if(section==="ranked")rankedView.show();
     }).catch(()=>{
       rankedImport=null;
@@ -620,6 +635,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const entry=$("statsImportEntry");if(entry)entry.hidden=!canImport;
     const copy=$("statsNoCloud");if(copy)copy.hidden=enabled;
     if(!enabled){
+      clearWorkspace();
       $("statsSummary").innerHTML="";
       if($("statsMissedCoverage"))$("statsMissedCoverage").textContent="";
        if($("statsSeasonDetails"))$("statsSeasonDetails").textContent="";
@@ -641,6 +657,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       lastRowsVersion=-1;lastRowsClan=null;
       return;
     }
+    if(scope===ctx.clanId)workspace?.render(section,{wars,attacks,missedEvents});
     const metricSignature=[ctx.clanId,version,type,last,cwlSeasons,playerDays,sameHigher,showFormer,(ctx.memberTags||[]).join(",")].join("|");
     const metricsChanged=metricSignature!==lastMetricSignature||!cachedSummary;
     if(metricsChanged){
@@ -649,10 +666,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     }
     // The overview and member badges are never restricted by the free
     // player-statistics query. No hidden filter can change their results.
-    const overviewSummary=computeWarStats(wars,attacks,{
+    const overviewKey=JSON.stringify([ctx.clanId,version,ctx.memberTags]);
+    const overviewSummary=overviewMemo?.wars===wars&&overviewMemo.key===overviewKey?overviewMemo.value:computeWarStats(wars,attacks,{
       type:"all",last:"all",cwlSeasons:"all",sameHigher:false,showFormer:true,
       memberTags:ctx.memberTags||[],missedEvents
     });
+    overviewMemo={wars,key:overviewKey,value:overviewSummary};
     cachedPlayerStats=new Map(overviewSummary.rows.map(p=>[cleanTag(p.tag),p]));
     const summary=section==="overview"?overviewSummary:cachedSummary;
     const provenanceNote=$("statsReconciliationNote");
@@ -981,7 +1000,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     }
   }
   function reset(){
-    rankedView?.reset();
+    clearWorkspace();rankedView?.reset();
     memberFormHistory=null;strategicSnapshot=null;
     scope=null;wars=[];attacks=[];missedEvents=[];collectorHealth=null;
       sourceReconciliation={deduplicatedWars:0,deduplicatedAttacks:0,conflicts:[]};cachedPlayerStats.clear();cachedRecentStats.clear();
@@ -1027,7 +1046,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       // An initial load has nothing to clear. Rendering an EMPTY initial
       // table too early would prime the row caches and suppress the first
       // real table render (seen in unrelated stats browser regressions).
-      const hadOtherClan=scope!==null;
+      const hadOtherClan=scope!==null;clearWorkspace();rankedView?.reset();
       memberFormHistory=null;
       scope=null;wars=[];attacks=[];missedEvents=[];collectorHealth=null;
       cachedMemberFormsV2.clear();lastMemberFormVersion=-1;
@@ -1593,7 +1612,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     },true);
     e("statsRefresh")?.addEventListener("click",()=>{
       if(section!=="ranked"){void load();return}
-      if(rankedView)void rankedView.refresh();
+      rankSnapshot=null;workspace?.refreshRanked();if(rankedView)void rankedView.refresh();
       else showRanked();
     });
     e("statsImportButton")?.addEventListener("click",()=>e("statsImportFile").click());

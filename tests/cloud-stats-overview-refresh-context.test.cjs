@@ -75,6 +75,7 @@ test("Overview always describes all recorded wars; player-specific filters canno
        await stats.load();
        const basisOpenAfterReload=basis.open;
       document.querySelector('[data-stats-section="players"]').click();
+      document.querySelector('[data-stats-panel="players"] .sxLegacy').open=true;
       const select=document.getElementById("statsType");
       select.value="normal";select.dispatchEvent(new Event("change",{bubbles:true}));
       const restricted=document.getElementById("statsPlayerScope").textContent;
@@ -157,6 +158,7 @@ test("Reload preserves focused open player details and visible row on mobile and
       }),notify:()=>{},confirmAction:async()=>true});
       await stats.load();
       document.querySelector('[data-stats-section="players"]').click();
+      document.querySelector('[data-stats-panel="players"] .sxLegacy').open=true;
       const list=document.getElementById("statsRows");
       const details=[...list.querySelectorAll(".stats-player-details")];
       const chosen=details.find(x=>x.dataset.playerTag===players[20].tag);

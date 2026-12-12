@@ -62,6 +62,7 @@ test("current API profile is on-demand, labelled as current and does not change 
    }),notify:()=>{},confirmAction:async()=>true});
    await stats.load();
    document.querySelector('[data-stats-section="form"]').click();
+   document.querySelector("#sx-form + details").open=true;
    const row=[...document.querySelectorAll(".stats-form-row")]
      .find(x=>x.dataset.formTag==="#2PYL");
    return {before:row?.querySelector(".stats-form-rate")?.textContent,

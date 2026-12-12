@@ -174,3 +174,7 @@ test("Approved V4.1 stylesheet is used verbatim before documented live extension
  assert.equal(css.length,24057);
  assert.ok(fs.readFileSync(path.join(root,"grind-obsidian.css"),"utf8").startsWith(css));
 });
+
+// Exercise the planner's raid editor and shared statistics shell in both
+// browser engines in the existing responsive UAT job.
+if(process.env.CWL_TEST_BROWSER)require("./stats-workspace-browser.test.cjs");

@@ -742,14 +742,14 @@ export function computePlayerDuel(wars,attacks,firstTag,secondTag,{
 }
 
 export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,days="all",asOf=Date.now(),
-  sameHigher=false,showFormer=true,
+  attackFilter=null,sameHigher=false,showFormer=true,
   memberTags=[],minAttacks=0,missedEvents=[]}={}){
   const selected=selectStatWars(wars,{type,last,cwlSeasons,days,asOf});
   const lookup=new Map(selected.map(w=>[w.war_key,w]));
   const lastTenWars=selected.slice(0,10);
   const lastTenKeys=new Set(lastTenWars.map(w=>w.war_key));
   const chosen=attacks.filter(a=>lookup.has(a.war_key));
-  const filtered=chosen.filter(a=>!sameHigher||
+  const filtered=chosen.filter(a=>attackFilter?attackFilter(a):!sameHigher||
     Number.isInteger(a.attacker_th)&&Number.isInteger(a.defender_th)&&a.defender_th>=a.attacker_th);
   const knownMissed=missedEvents.filter(m=>lookup.has(m.war_key));
   const byWar=(items)=>{
