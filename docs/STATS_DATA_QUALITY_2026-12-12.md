@@ -65,3 +65,31 @@ Der neue Import nutzt den vorhandenen atomaren RPC-Vertrag. Eine zusätzliche Fu
 Rückfall bei Problemen: den vorherigen Cloud-Stand per Revert veröffentlichen und bei Collector-Problemen das vor dem Rollout gesicherte Edge-Bundle erneut bereitstellen. Die alte Importfunktion bleibt erreichbar. Die neue Funktion ändert durch ihre Installation keine gespeicherten Zeilen. Die Original-Exporte sind Prüfmaterial und bleiben bis zu einer ausdrücklichen Freigabe der Vorschau außerhalb des Produktionsimports.
 
 Für Teil 2 sollten sichtbare Abdeckungsangaben zwischen gespeicherten Kriegen, ausgeführten Angriffen und belegter Teilnahme unterscheiden. Der Spielerdetailbereich kann die jeweiligen Einzelangriffe, den Typfilter und den Zeitraum gemeinsam anzeigen. Private Rohdaten oder vollständige Datenbankinhalte werden dabei nicht veröffentlicht.
+
+## Abgleich in der laufenden Produktion
+
+Eine eigene Gegenrechnung aus den gespeicherten Einzelangriffen stimmt mit der App-Berechnung für United Fighters in allen vier Zeitfenstern überein. Acht eindeutig übereinstimmende API-/Importquellen wurden kanonisiert. Die Rechnung verwendet die zum Prüfzeitpunkt gespeicherten Daten.
+
+| Zeitraum | Kriegsart | Abgeschlossene Kriege | Dokumentierte Angriffe | 3★-Quote | Ø Sterne | Vollständige eigene Bilanzen |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 30 Tage | CW | 7 | 206 | 67 % | 2,54 | 5 |
+| 30 Tage | CWL | 7 | 104 | 77 % | 2,71 | 7 |
+| 90 Tage | CW | 28 | 863 | 69 % | 2,56 | 23 |
+| 90 Tage | CWL | 21 | 314 | 74 % | 2,69 | 21 |
+| 180 Tage | CW | 51 | 1.391 | 66 % | 2,55 | 44 |
+| 180 Tage | CWL | 49 | 732 | 70 % | 2,65 | 49 |
+| 365 Tage | CW | 106 | 2.837 | 61 % | 2,51 | 99 |
+| 365 Tage | CWL | 91 | 1.351 | 61 % | 2,56 | 91 |
+
+Die 29 Angriffszeilen des offenen Novemberfalls stimmen zwischen Excel und Datenbank exakt in Angreifer, Gegner, Sternen und Zerstörung überein. Für die verbleibende Möglichkeit fehlt weiterhin der Nachweis, ob sie verpasst wurde. Innerhalb des 30-Tage-Fensters liegt die mittlere Zerstörung auf gespeicherten ausgeführten Angriffen bei 91,32 % im CW und 97,62 % in der CWL.
+
+Produktionsmigration `20261212024510`, Code-Referenz `20261212022721`, und Collector v30 sind installiert. Ein echter bisher bestätigter Krieg nahm beim Replay den unveränderten `already_final`-Pfad. Ein signierter Hintergrund-Testlauf antwortete um 03:46 MEZ mit HTTP 200, 3/3 geprüften Profilen und ohne Fehler. Ohne Signatur antwortete dieselbe Funktion mit HTTP 401. Während des Testlaufs war kein neuer Endstand verfügbar. Das Speichern und blockierte Überschreiben eines neuen Abschlusses wurde vollständig in isoliertem PostgreSQL 17 geprüft.
+
+## Freigabe und Nachweise
+
+[Cloud v1.67.0](https://github.com/Smolmig/cwl_planer/releases/tag/v1.67.0) wurde am 12.12.2026 um 03:56 Uhr MEZ veröffentlicht. [PR #471](https://github.com/Smolmig/cwl_planer/pull/471) ist nach 17/17 grünen Workflows gemergt. Die [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/48921901072) bestätigt 1.385 Tests. Die ausgelieferte [Cloud-App](https://smolmig.github.io/cwl_planer/cloud-app.html) und die betroffenen Module stimmen bytegenau mit dem geprüften Stand überein.
+
+- [Echte lokale Supabase-Anmeldung, Chromium und WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/48921494214) mit erstem Import, Wiederholung ohne weiteren Schreibaufruf und Beobachterrolle.
+- [Atomare SQL-Verarbeitung und Mandantengrenzen](https://github.com/Smolmig/cwl_planer/actions/runs/48921494251), [HTTP/RLS](https://github.com/Smolmig/cwl_planer/actions/runs/48921494146) und [Statistik-Backup/Restore im isolierten PostgreSQL](https://github.com/Smolmig/cwl_planer/actions/runs/48921494199) geprüft.
+- Vor Produktivänderungen [verschlüsseltes Produktionsbackup](https://github.com/Smolmig/cwl_planer/actions/runs/48877596179) mit [geprüftem Restore](https://github.com/Smolmig/cwl_planer/actions/runs/48879546101).
+- Das aktuelle öffentliche Grind-Dashboard war lesbar. Das Berechtigungsprofil der Problemmeldung und der unabhängige Ranked-Collector wurden im Live-Katalog geprüft. Ein neuer realer CW-/CWL-Abschluss konnte außerhalb der aktiven Saison im Live-Testfenster nicht beobachtet werden. Die Browserprüfung auf Smartphonebreite lief mit WebKit.
