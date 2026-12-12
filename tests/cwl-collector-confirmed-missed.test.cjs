@@ -86,56 +86,51 @@ test("missing, contradictory or partial official attack totals NEVER prove misse
  assert.equal(tooEarly,null,"Do not finalize before API result is settled");
 });
 
-function archiveHarness({alreadyFinal=false,failMissed=false}={}){
+function archiveHarness({result="saved",fail=false}={}){
  const src=fs.readFileSync(path.join(dir,"index.ts"),"utf8");
  const a=src.indexOf("async function archiveForAppClan(");
  const b=src.indexOf("async function markFailure(",a);
- assert.ok(a>=0&&b>a,"production archive function remains isolated and testable");
  const writes=[];
  const f=vm.runInNewContext(src.slice(a,b)+";archiveForAppClan",{
-  Date,Map,encodeURIComponent,
-  rest:async()=>[{finalized:alreadyFinal}],
-  upsert:async(_cfg,table,rows,conflict)=>{
-   writes.push({table,rows:JSON.parse(JSON.stringify(rows)),conflict});
-   if(failMissed&&table==="cwl_stat_missed")throw Error("simulated-storage-error");
+  Date,Map,
+  rest:async(_cfg,table,request)=>{
+   writes.push({table,rows:JSON.parse(JSON.stringify(request.rows))});
+   if(fail)throw Error("simulated-storage-error");
+   return result;
   },
   saveCollectorHealth:async(_cfg,_id,record)=>{
-   writes.push({table:"collector-health",rows:[JSON.parse(JSON.stringify(record))]});
+   writes.push({table:"collector-health",rows:JSON.parse(JSON.stringify(record))});
   }
  });
  return {archive:f,writes};
 }
 
-test("verified misses are inserted BEFORE finalizing; retries use unique keys",async()=>{
+test("API collector submits the official ending and missed evidence in one transaction",async()=>{
  const snapshot=await capture(war(15,[0,1,2]));
  const before=JSON.stringify(snapshot);
  const h=archiveHarness();
  await h.archive({},"synthetic-tenant",[snapshot],"2026-11-07T19:00:00Z");
- assert.deepEqual(h.writes.map(w=>w.table),[
-  "cwl_stat_wars","cwl_stat_attacks","cwl_stat_missed","cwl_stat_wars",
-  "collector-health"
- ]);
- assert.equal(h.writes[0].rows[0].finalized,false);
- assert.equal(h.writes[2].rows.length,12);
- assert.equal(h.writes[2].conflict,"clan_id,war_key,player_tag");
- assert.ok(h.writes[2].rows.every(m=>m.clan_id==="synthetic-tenant"));
- assert.equal(h.writes[3].rows[0].finalized,true);
- assert.equal(h.writes[3].rows[0].missed_log_complete,true);
+ assert.deepEqual(h.writes.map(w=>w.table),["rpc/cwl_record_api_stat_war","collector-health"]);
+ assert.equal(h.writes[0].rows.p_war.missed_log_complete,true);
+ assert.equal(h.writes[0].rows.p_missed.length,12);
+ assert.equal(h.writes[0].rows.p_clan,"synthetic-tenant");
  assert.equal(JSON.stringify(snapshot),before);
- const prior=archiveHarness({alreadyFinal:true});
- await prior.archive({},"synthetic-tenant",[snapshot],"2026-11-07T19:00:00Z");
- assert.ok(!prior.writes.some(w=>w.table==="cwl_stat_missed"),
-  "Do not silently rewrite already-finalized historical Missed imports");
+ const prior=archiveHarness({result:"already_final"});
+ const replay=await prior.archive({},"synthetic-tenant",[snapshot],"2026-11-07T19:00:00Z");
+ assert.equal(replay.finalCount,1);
+ assert.equal(replay.attacksCount,0);
 });
 
-test("failed Missed storage cannot mark a war finalized or complete",async()=>{
+test("a failed or contradictory transaction cannot advertise a successful capture",async()=>{
  const snapshot=await capture(war(15,[0,1,2]));
- const h=archiveHarness({failMissed:true});
- await assert.rejects(h.archive({},"synthetic-tenant",[snapshot],
+ const fail=archiveHarness({fail:true});
+ await assert.rejects(fail.archive({},"synthetic-tenant",[snapshot],
    "2026-11-07T19:00:00Z"),/simulated-storage-error/);
- assert.deepEqual(h.writes.map(w=>w.table),
-  ["cwl_stat_wars","cwl_stat_attacks","cwl_stat_missed"]);
- assert.equal(h.writes[0].rows[0].finalized,false);
+ assert.equal(fail.writes.length,1);
+ const conflict=archiveHarness({result:"conflicting_attacks"});
+ await conflict.archive({},"synthetic-tenant",[snapshot],"2026-11-07T19:00:00Z");
+ assert.match(conflict.writes[1].rows.last_error,/conflicting_attacks/);
+ assert.equal(conflict.writes[1].rows.last_success_at,undefined);
 });
 
 test("unverified totals may finalize observed attacks, but never claim Missed completeness",async()=>{
@@ -143,7 +138,6 @@ test("unverified totals may finalize observed attacks, but never claim Missed co
  const snapshot=await capture(raw);
  const h=archiveHarness();
  await h.archive({},"synthetic-tenant",[snapshot],"2026-11-07T19:00:00Z");
- assert.deepEqual(h.writes.map(w=>w.table),
-  ["cwl_stat_wars","cwl_stat_attacks","cwl_stat_wars","collector-health"]);
- assert.equal(h.writes[2].rows[0].missed_log_complete,false);
+ assert.equal(h.writes[0].rows.p_war.missed_log_complete,false);
+ assert.deepEqual(h.writes[0].rows.p_missed,[]);
 });

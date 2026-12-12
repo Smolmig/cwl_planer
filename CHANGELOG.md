@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.67.0] - 2026-12-12
+- ClashPerk: Dateiinhalte, Zeiträume und Überschneidungen in der Vorschau. Neue Teilkriege sind optional. Eindeutige Rathauslevel können bestehende Importdaten ergänzen.
+- CW/CWL-Statistik: Belegte verpasste Angriffe pro Spieler; die Angriffsquoten berücksichtigen dokumentierte Einzelangriffe.
+- Der Hintergrunddienst prüft verfügbare, bisher unvollständig erfasste Endstände erneut. Der Kacheln-Umschalter im Ranked-Kampflog passt sich an seine Beschriftung an.
+
 ## [1.66.0] - 2026-12-11
 - Clan-Statistik um Ranked mit Turnierfiltern, Spielerwertung und Ligaverlauf erweitert.
 - Einzelkämpfe als Liste oder Kacheln ansehen. Automatische Defense-Gutschriften zählen zur Turniersumme und bleiben aus den Kampfquoten heraus.

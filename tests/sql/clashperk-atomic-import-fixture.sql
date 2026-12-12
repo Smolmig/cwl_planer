@@ -1,6 +1,7 @@
 -- Synthetic Postgres17-only test tenant. NO real Supercell tags/users/data.
 create role anon nologin;
 create role authenticated nologin;
+create role service_role nologin bypassrls;
 create schema if not exists auth;
 create schema if not exists private;
 create or replace function auth.uid() returns uuid
@@ -58,3 +59,8 @@ grant select on public.cwl_clans to authenticated;
 -- Test the real historical-statistics table migrations with existing RLS.
 \i supabase/migrations/20261031125500_cwl_private_attack_history_stats.sql
 \i supabase/migrations/20261031133000_cwl_statistics_missed_attack_log.sql
+
+-- Added to production by the normal-CW oversight migration.
+alter table public.cwl_stat_wars add column source_clash_tag text;
+grant select,update on public.cwl_clans to service_role;
+grant select,insert,update on public.cwl_stat_wars,public.cwl_stat_attacks,public.cwl_stat_missed to service_role;

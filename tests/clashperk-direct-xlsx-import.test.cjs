@@ -164,7 +164,7 @@ test("repeated Excel imports use exactly ONE RPC with tenant/role guard, never c
  });
  assert.equal(result.extended,1);
  assert.equal(calls.length,1);
- assert.equal(calls[0].name,"cwl_import_clashperk_canonical_atomic");
+ assert.equal(calls[0].name,"cwl_import_clashperk_enriched_atomic");
  assert.equal(calls[0].args.p_clan,"synthetic-clan-id");
  assert.equal(calls[0].args.p_payload.clanTag,tag);
  assert.equal(calls[0].args.p_payload.wars.length,1);
@@ -286,9 +286,9 @@ test("UI accepts several .xlsx files, retains JSON fallback and previews before 
  assert.match(html,/id="statsImportFile"[^>]*accept="[^"]*\.xlsx[^"]*\.json[^"]*" multiple/);
  assert.match(html,/\/export attack-log/);
  assert.match(html,/\/export missed/);
- assert.match(stats,/await readClashPerkXlsx\(files\[i\]\)/);
- assert.match(stats,/const plan=planClashPerkMerge\(parsed,old,\{/);
- assert.match(stats,/if\(!await confirmAction\(summary/);
+ assert.match(stats,/await inspectClashPerkFiles\(files,/);
+ assert.match(stats,/plan=planClashPerkMerge\(parsed,old,mergeOptions\)/);
+ assert.match(stats,/await confirmAction\(summary/);
  assert.match(stats,/commitClashPerkMerge\(sb,plan/);
  assert.match(stats,/return importFile\(chosen\[0\]\)/);
  assert.doesNotMatch(stats,/\.limit\(200\)/);

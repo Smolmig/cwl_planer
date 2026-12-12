@@ -93,10 +93,8 @@ test("missing or contradictory data never marks normal-CW misses as complete",as
 });
 test("regular collector persists missed rows before finalized and ignores previously finalized legacy imports",async()=>{
  const src=fs.readFileSync(path.join(root,"supabase/functions/coc-stats-collector/index.ts"),"utf8");
- assert.match(src,/snapshot\.missed\.slice\(i,i\+80\)/);
- assert.ok(src.indexOf('"cwl_stat_missed"')<src.indexOf('missed_log_complete:completeMissed'));
- assert.match(src,/alreadyFinal/);
- assert.match(src,/if\(completeMissed&&snapshot\.missed\.length\)/);
+ assert.match(src,/rpc\/cwl_record_api_stat_war/);
+ assert.match(src,/p_attacks:snapshot.attacks,p_missed:snapshot.missed/);
  const sql=fs.readFileSync(path.join(root,
   "supabase/migrations/20261118074000_cwl_normal_cw_review_audit.sql"),"utf8");
  assert.match(sql,/ADD COLUMN IF NOT EXISTS source_clash_tag/);

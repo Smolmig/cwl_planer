@@ -94,7 +94,7 @@ try{
  window.CWLStartup={begin,finish,fail,stage};
 })();
 </script>
-<link rel="stylesheet" href="./cwl-ranked.css?v=1.66.0">
+<link rel="stylesheet" href="./cwl-ranked.css?v=1.67.0">
 <style>
 :root{--bg:#f4f7fb;--card:#fff;--text:#132238;--muted:#66758a;--line:#dce3ec;--primary:#2563eb;--green:#15803d;--greenbg:#dcfce7;--red:#b91c1c;--redbg:#fee2e2;--amber:#a16207;--amberbg:#fef3c7;--bluebg:#dbeafe;--shadow:0 8px 24px rgba(15,23,42,.08)}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);padding-bottom:92px}button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:920px;margin:0 auto}
@@ -675,7 +675,7 @@ html[data-theme="cyber"] .toast{border-radius:3px 12px 3px 12px;border-color:rgb
 .inline-action-panel{top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;max-height:calc(100dvh - 34px - env(safe-area-inset-top) - env(safe-area-inset-bottom));overflow-y:auto;overscroll-behavior:contain;width:min(480px,calc(100vw - 32px));transform:translate(-50%,-48%) scale(.985)!important;border-radius:16px}
 .inline-action-panel.open{transform:translate(-50%,-50%) scale(1)!important}
 .inline-action-title{font-size:16px;line-height:1.3}
-.inline-action-message{font-size:13px;line-height:1.55;margin-top:7px}
+.inline-action-message{font-size:13px;line-height:1.55;margin-top:7px;overflow-wrap:anywhere}
 .inline-action-head{min-width:0}
 .inline-action-head>div{min-width:0}
 .inline-action-buttons{gap:8px}
@@ -5275,13 +5275,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.66.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.67.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.66.0</strong><span>Ranked-Statistik für deinen Clan</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.67.0</strong><span>Kriegsstatistik und ClashPerk-Import</span></div>
       <ul>
-       <li>Turniere nach Liga und Rathaus filtern und Spieler im Clan vergleichen.</li>
-       <li>Angriffe, Defense und automatische Gutschriften im Kampflog prüfen.</li>
-       <li>Abgeschlossene Turniere aus dem Ligaverlauf öffnen.</li>
+       <li>ClashPerk-Exporte vorab prüfen und doppelte Dateien erkennen.</li>
+       <li>Neue Kriege mit offenen Angaben bei Bedarf übernehmen.</li>
+       <li>Verpasste Angriffe je Spieler nachvollziehen.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5596,7 +5596,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
   </div>
   <p><b>Mitglieder nach einer CWL:</b> Spieler, die für die alte CWL in den Zweitclan gewechselt sind und inzwischen zurückgekehrt sind, lösen keine neuen Aufstellungsentscheidungen für die bereits beendete CWL aus. Der Mitgliederabgleich zeigt echte Clanwechsel weiterhin an; bei ungewöhnlich vielen Änderungen ist vor der Übernahme eine manuelle Prüfung nötig.</p>
   <p><b>Clan-Statistik → Ranked:</b> Vergleiche die zuletzt erfassten Turniere oder wähle eine Saison. Die Zahl vor dem Namen ist der Clanrang in deiner Auswahl. Im Spielerdetail findest du den belegten Turnierplatz, den Kampflog und den Ligaverlauf. Der Planer synchronisiert Ranked im Hintergrund. Bei historischen Importen kann das Kampflog fehlen.</p>
-  <p><b>Alte Kriege aus ClashPerk ergänzen:</b> Öffne Discord und erstelle für den gewünschten Clan vier Exporte: zweimal <strong>/export attack-log</strong> (jeweils für <strong>Regular</strong> und <strong>CWL</strong>) und zweimal <strong>/export missed</strong> (wenn angeboten ebenfalls getrennt nach <strong>Regular</strong> und <strong>CWL</strong>), jeweils mit <strong>limit 100</strong>. Ein gemeinsamer Missed-Export kann weniger historische Kriege abdecken. Wähle unter <strong>clans</strong> jedes Mal denselben Clan wie in der App. Unter <strong>Statistik → Überblick</strong> lassen sich die originalen Excel-Dateien gemeinsam oder nacheinander hochladen. Die App prüft Quelle und einzelne Angriffe gegen vorhandene API-Kriege, zeigt die geplanten Ergänzungen und fragt vor dem Speichern. Identische API-/ClashPerk-Kriege zählen in der Statistik nur einmal; unklare Überschneidungen werden blockiert. Fehlende Nachweise bleiben unbekannt.</p>
+  <p><b>Alte Kriege aus ClashPerk ergänzen:</b> Öffne Discord und erstelle für den gewünschten Clan vier Exporte: zweimal <strong>/export attack-log</strong> (jeweils für <strong>Regular</strong> und <strong>CWL</strong>) und zweimal <strong>/export missed</strong> (wenn angeboten ebenfalls getrennt nach <strong>Regular</strong> und <strong>CWL</strong>), jeweils mit <strong>limit 100</strong>. Ein gemeinsamer Missed-Export kann weniger historische Kriege abdecken. Wähle unter <strong>clans</strong> jedes Mal denselben Clan wie in der App. Unter <strong>Statistik → Überblick</strong> lassen sich die originalen Excel-Dateien gemeinsam oder nacheinander hochladen. Die Vorschau zeigt je Datei den erkannten Inhalt und Zeitraum, Duplikate, Ergänzungen und Konflikte. Du kannst neue Kriege mit offenen Angaben bewusst einbeziehen. Identische API-/ClashPerk-Kriege zählen in der Statistik nur einmal; unklare Überschneidungen werden blockiert. Fehlende Nachweise bleiben unbekannt.</p>
   <h4 class="help-section-heading">So gehst du vor</h4>
   <div class="help-steps">
     <div><b>1</b><span><strong>Mitglieder prüfen</strong> – Im gemeinsamen Clan kannst du Spieler aus Clash übernehmen, im Gastmodus fügst du sie selbst hinzu. Prüfe unter „Mitglieder“, wer für die CWL auf „Dabei“ steht.</span></div>
@@ -6006,15 +6006,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.66.0"></script>
-<script src="./clan-management-missed-core.js?v=1.66.0"></script>
-<script src="./clan-management-cw-core.js?v=1.66.0"></script>
-<script src="./clan-management-cw-view.js?v=1.66.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.66.0"></script>
-<script src="./cwl-planning-core.js?v=1.66.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.66.0"></script>
+<script src="./clan-management-core.js?v=1.67.0"></script>
+<script src="./clan-management-missed-core.js?v=1.67.0"></script>
+<script src="./clan-management-cw-core.js?v=1.67.0"></script>
+<script src="./clan-management-cw-view.js?v=1.67.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.67.0"></script>
+<script src="./cwl-planning-core.js?v=1.67.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.67.0"></script>
 <script>
-const APP_VERSION="v1.66.0";
+const APP_VERSION="v1.67.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8335,7 +8335,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.66.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.67.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8476,7 +8476,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.66.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.67.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8510,7 +8510,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.66.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.67.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8534,7 +8534,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.66.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.67.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8853,6 +8853,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.66.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.67.0"></script>
 </body>
 </html>

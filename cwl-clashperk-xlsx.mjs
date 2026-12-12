@@ -7,7 +7,7 @@ const ownWarType=value=>{
  const x=String(value||"").trim().toLowerCase();
  return x==="cwl"?"cwl":x==="regular"||x==="normal"?"normal":null;
 };
-const integer=(value,min,max)=>Number.isInteger(Number(value))&&Number(value)>=min&&Number(value)<=max;
+const integer=(value,min,max)=>value!=null&&value!==""&&Number.isInteger(Number(value))&&Number(value)>=min&&Number(value)<=max;
 const dateFromSerial=value=>{
  const n=Number(value);
  if(!Number.isFinite(n)||n<35000||n>100000)throw Error("Ungültiges ClashPerk-Kriegsdatum.");
@@ -165,11 +165,67 @@ const MISSED_HEADERS=["Name","Tag","Clan","Enemy Clan","War ID","Ended","War Typ
 const sameHeaders=(raw,expected)=>expected.every((n,i)=>raw[i]===n);
 const keyFor=id=>"cp:"+id;
 const string=value=>String(value||"").trim().slice(0,80);
+const normalizedName=value=>string(value).toLowerCase();
+const DAY_MS=86400000;
+const isMissedSheet=head=>sameHeaders(head,MISSED_HEADERS);
 
-export function parseClashPerkSheets(sheets,expectedClanTag){
+function missedRecord(r){
+ const id=r[4],type=ownWarType(r[6]),playerTag=tag(r[1]);
+ const count=r[8],size=r[7];
+ if(!integer(id,1,999999999999999)||!type||!validTag(playerTag)||
+    !integer(size,1,50)||!integer(count,1,type==="cwl"?1:2)||
+    !string(r[2])||!string(r[3]))
+  throw Error("Ungültiger ClashPerk-Missed-Eintrag.");
+ return {war_key:keyFor(Number(id)),war_type:type,team_size:Number(size),
+  player_tag:playerTag,player_name:string(r[0]),missed_count:Number(count),
+  clan_name:normalizedName(r[2]),opponent_name:normalizedName(r[3]),ended_at:dateFromSerial(r[5])};
+}
+
+function matchingMissedWar(m,war){
+ const delta=Date.parse(m.ended_at)-Date.parse(war.started_at);
+ return war.war_type===m.war_type&&Number(war.team_size)===m.team_size&&
+  m.opponent_name===normalizedName(war.opponent_name)&&delta>0&&delta<=5*DAY_MS;
+}
+
+export async function inspectClashPerkFiles(files,{onFile=()=>{}}={}){
+ const sheets=[],reports=[],seen=new Map();
+ for(const [index,file] of Array.from(files).entries()){
+  onFile(index);
+  const workbook=await readClashPerkXlsx(file);
+  const relevant=workbook.filter(({rows:[head]})=>sameHeaders(head,ATTACK_HEADERS)||isMissedSheet(head));
+  const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
+   new TextEncoder().encode(JSON.stringify(workbook.map(sheet=>sheet.rows))))),
+   byte=>byte.toString(16).padStart(2,"0")).join("");
+  const duplicateOf=seen.get(fingerprint);
+  if(duplicateOf===undefined){
+   seen.set(fingerprint,index);
+   sheets.push(...workbook);
+  }
+  const kinds=new Set(),clans=new Set(),warKeys=new Set(),dates=[];
+  let hasAttacks=false,hasMissed=false;
+  for(const {rows:[head,...rows]} of relevant){
+   const attack=sameHeaders(head,ATTACK_HEADERS);
+   hasAttacks||=attack;
+   hasMissed||=!attack;
+   for(const row of rows){
+    const type=ownWarType(row[attack?24:6]);
+    if(type)kinds.add(type);
+    clans.add(string(row[attack?17:2]));
+    if(integer(row[4],1,999999999999999))warKeys.add(keyFor(Number(row[4])));
+    dates.push(dateFromSerial(row[attack?22:5]));
+   }
+  }
+  dates.sort();
+  reports.push({name:file.name,duplicateOf,kinds:[...kinds],clans:[...clans].filter(Boolean),
+   hasAttacks,hasMissed,wars:warKeys.size,from:dates[0],to:dates.at(-1)});
+ }
+ return {sheets,reports};
+}
+
+export function parseClashPerkSheets(sheets,expectedClanTag,{now=Date.now()}={}){
  if(!validTag(tag(expectedClanTag)))throw Error("Kein gültiger Clash-Clan ausgewählt.");
  const wars=new Map(),events=new Map(),missedInput=[],clanNames=new Set(),warnings=[];
- const recentWarIds=new Set();
+ const recentWarIds=new Set(),clanByWar=new Map(),endByWar=new Map();
  let rawEvents=0,aggregateSheets=0;
  for(const sheet of sheets){
   const rows=sheet?.rows||[],head=rows[0]||[];
@@ -184,21 +240,14 @@ export function parseClashPerkSheets(sheets,expectedClanTag){
     const attacker=tag(r[6]),defender=tag(r[7]);
     const team=Number(r[23]),home=Number(r[15]),stars=Number(r[8]),dest=Number(r[10]);
     if(clanTag!==tag(expectedClanTag)||!validTag(opponentTag)||!validTag(attacker)||
-       !validTag(defender)||!type||!integer(warId,1,999999999999999)||
-       !integer(globalOrder,1,200)||!integer(team,1,50)||
-       !integer(home,0,1)||!integer(stars,0,3)||
-       !Number.isFinite(dest)||dest<0||dest>100||
+       !validTag(defender)||!type||!integer(r[4],1,999999999999999)||
+       !integer(r[5],1,200)||!integer(r[23],1,50)||
+       !integer(r[15],0,1)||!integer(r[8],0,3)||
+       r[10]==null||r[10]===""||!Number.isFinite(dest)||dest<0||dest>100||
        (r[3]!=null&&!integer(r[3],3,30))||
        (r[14]!=null&&!integer(r[14],3,30)))
       throw Error("ClashPerk-Angriffszeile ist beschädigt oder gehört zum falschen Clan.");
     const date=dateFromSerial(r[22]),id=keyFor(warId);
-    // ClashPerk can include a CURRENT war among its latest 100.
-    // Attack Log has no verified end time: omit this one, not the 99
-    // valid older wars. Never turn a partial live war into final stats.
-    if(Date.parse(date)>Date.now()-72*3600000){
-     recentWarIds.add(id);
-     continue;
-    }
     const known=wars.get(id);
     const war={war_key:id,war_type:type,started_at:date,team_size:team,
       opponent_tag:opponentTag,opponent_name:string(r[20]),
@@ -208,30 +257,34 @@ export function parseClashPerkSheets(sheets,expectedClanTag){
         known.opponent_tag!==opponentTag)
       throw Error("Widersprüchliche ClashPerk-Kriegs-ID.");
     }else wars.set(id,war);
-    clanNames.add(string(r[17]).toLowerCase());
-    const eventKey=id+"/"+attacker+"/"+globalOrder;
+    const clanName=normalizedName(r[17]);
+    clanNames.add(clanName);
+    if(!clanByWar.get(id))clanByWar.set(id,clanName);
+    const eventKey=id+"/"+globalOrder;
     const event={war_key:id,attacker_tag:attacker,attacker_name:string(r[1]),
       attacker_th:r[3]??null,defender_tag:defender,defender_name:string(r[12]),
       defender_th:r[14]??null,stars,destruction:Math.round(dest),
-      home:home===1,globalOrder};
+      home:home===1,globalOrder,reportedDestruction:dest,
+      clanLeague:r[18]??null,opponentLeague:r[21]??null};
     const old=events.get(eventKey);
     if(old){
-     if(old.stars!==event.stars||old.destruction!==event.destruction||
+     if(old.attacker_tag!==event.attacker_tag||old.stars!==event.stars||
+        old.reportedDestruction!==event.reportedDestruction||
         old.defender_tag!==event.defender_tag||old.home!==event.home)
       throw Error("ClashPerk enthält widersprüchliche doppelte Angriffe.");
+     for(const field of ["attacker_th","defender_th","clanLeague","opponentLeague"]){
+      if(old[field]!=null&&event[field]!=null&&old[field]!==event[field])
+       throw Error("ClashPerk enthält widersprüchliche doppelte Angriffe.");
+      old[field]??=event[field];
+     }
+     old.attacker_name||=event.attacker_name;
+     old.defender_name||=event.defender_name;
     }else events.set(eventKey,event);
     rawEvents++;
    }
-  }else if(sameHeaders(head,MISSED_HEADERS)&&sheet.name==="Missed Attacks"){
+  }else if(isMissedSheet(head)){
    for(const r of rows.slice(1)){
-    const id=Number(r[4]),type=ownWarType(r[6]),playerTag=tag(r[1]);
-    const count=Number(r[8]),size=Number(r[7]);
-    if(!integer(id,1,999999999999999)||!type||!validTag(playerTag)||
-       !integer(count,1,type==="cwl"?1:2)||!integer(size,1,50))
-      throw Error("Ungültiger ClashPerk-Missed-Eintrag.");
-    missedInput.push({war_key:keyFor(id),war_type:type,team_size:size,
-      player_tag:playerTag,player_name:string(r[0]),missed_count:count,
-      clan_name:string(r[2]).toLowerCase()});
+    missedInput.push(missedRecord(r));
    }
   }else if(head.includes("Wars Participated")&&head.includes("Total Stars")){
    aggregateSheets++;
@@ -239,6 +292,24 @@ export function parseClashPerkSheets(sheets,expectedClanTag){
    // ClashPerk pivot summaries of the primary Missed Attacks sheet.
   }else{
    throw Error("Unbekanntes ClashPerk-Tabellenformat: "+String(sheet.name).slice(0,70));
+  }
+ }
+ for(const m of missedInput){
+  const war=wars.get(m.war_key);
+  if(!war)continue;
+  const priorEnd=endByWar.get(m.war_key);
+  if(!matchingMissedWar(m,war)||!clanNames.has(m.clan_name)||
+     (clanByWar.get(m.war_key)&&clanByWar.get(m.war_key)!==m.clan_name)||
+     (priorEnd&&priorEnd!==m.ended_at))
+   throw Error("Missed-Export gehört zu einem anderen Clan oder Krieg (Gegner, Größe oder Datum).");
+  endByWar.set(m.war_key,m.ended_at);
+ }
+ for(const [id,war] of wars){
+  const ended=endByWar.get(id);
+  // Match the server's import window even when a recent export has misses.
+  if((ended&&Date.parse(ended)>now)||Date.parse(war.started_at)>now-3*DAY_MS){
+   recentWarIds.add(id);
+   wars.delete(id);
   }
  }
  if(!wars.size){
@@ -249,7 +320,8 @@ export function parseClashPerkSheets(sheets,expectedClanTag){
  if(wars.size>4000||events.size>140000||missedInput.length>20000)
   throw Error("Zu viele Kriegsdaten in einem Import.");
  const own=new Map(),attacks=[];
- for(const e of events.values()){
+ const usableEvents=[...events.values()].filter(e=>wars.has(e.war_key));
+ for(const e of usableEvents){
   if(!e.home)continue; // Enemy attacks are not own clan player performances!
   const key=e.war_key+"/"+e.attacker_tag;
   if(!own.has(key))own.set(key,[]);
@@ -269,10 +341,7 @@ export function parseClashPerkSheets(sheets,expectedClanTag){
  const missedMap=new Map();let unmatchedMissed=0;
  for(const m of missedInput){
   const war=wars.get(m.war_key);
-  if(!war){unmatchedMissed++;continue}
-  if(war.war_type!==m.war_type||war.team_size!==m.team_size||
-     (clanNames.size&&m.clan_name&&!clanNames.has(m.clan_name)))
-   throw Error("Missed-Export gehört zu einem anderen Clan oder Krieg.");
+  if(!war){if(!recentWarIds.has(m.war_key))unmatchedMissed++;continue}
   const key=m.war_key+"/"+m.player_tag;
   const prior=missedMap.get(key);
   if(prior&&prior.missed_count!==m.missed_count)
@@ -312,7 +381,7 @@ export function parseClashPerkSheets(sheets,expectedClanTag){
  }));
  const arr=[...wars.values()].sort((a,b)=>a.started_at.localeCompare(b.started_at));
  return {wars:arr,attacks,missed,sourceAttacks:rawEvents,duplicates:rawEvents-events.size,
-  enemyAttacks:[...events.values()].filter(e=>!e.home).length,
+  enemyAttacks:usableEvents.filter(e=>!e.home).length,
   completeWars,missingWars,unmatchedMissed,ignoredRecentWars:recentWarIds.size,warnings};
 }
 
@@ -331,24 +400,15 @@ export function parseClashPerkMissedOnly(sheets,expectedClanTag,existingWars=[])
  let skipped=0,missedSheets=0;
  for(const sheet of sheets){
   const head=sheet?.rows?.[0]||[];
-  if(sameHeaders(head,MISSED_HEADERS)&&sheet.name==="Missed Attacks"){
+  if(isMissedSheet(head)){
    missedSheets++;
    for(const r of sheet.rows.slice(1)){
     if(!r.length)continue;
-    const id=Number(r[4]),type=ownWarType(r[6]),size=Number(r[7]);
-    const count=Number(r[8]),playerTag=tag(r[1]),warKey=keyFor(id);
-    if(!integer(id,1,999999999999999)||!type||!validTag(playerTag)||
-       !integer(size,1,50)||!integer(count,1,type==="cwl"?1:2)||
-       !string(r[2])||!string(r[3]))
-      throw Error("Ungültiger ClashPerk-Missed-Eintrag.");
-    const ended=dateFromSerial(r[5]),war=old.get(warKey);
+    const m=missedRecord(r);
+    const {war_key:warKey,player_tag:playerTag,missed_count:count,ended_at:ended}=m;
+    const war=old.get(warKey);
     if(!war){skipped++;continue}
-    const sameOpponent=string(war.opponent_name).toLocaleLowerCase()===
-      string(r[3]).toLocaleLowerCase();
-    const timeSinceStart=Date.parse(ended)-Date.parse(war.started_at);
-    if(war.war_type!==type||Number(war.team_size)!==size||
-       !sameOpponent||!Number.isFinite(timeSinceStart)||
-       timeSinceStart<0||timeSinceStart>5*86400000)
+    if(!matchingMissedWar(m,war))
       throw Error("Missed-Datei und gespeicherter Krieg widersprechen sich (Kriegs-ID, Gegner, Größe oder Datum). Nichts wurde gespeichert.");
     const priorEnd=endedMap.get(warKey);
     if(priorEnd&&priorEnd!==ended)

@@ -79,7 +79,9 @@ export function normalizeLegacyImportedWarStatuses(wars=[],attacks=[],missedEven
  });
  return {wars:items,reclassified,incomplete};
 }
-export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[]){
+export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[],{
+ preferApiOnMissedConflict=false
+}={}){
  const legacy=normalizeLegacyImportedWarStatuses(wars,attacks,missedEvents);
  const normalizedWars=legacy.wars;
  const byWar=new Map();
@@ -110,28 +112,30 @@ export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[])
   }
   // An incomplete source's proven misses must be a subset of the complete
   // source's claims. Two complete sources must agree exactly.
-  const compatible=imported.missed_log_complete===true?
-   isSubset(officialMiss,ownMiss)&&
-   (official.missed_log_complete!==true||
-    isSubset(ownMiss,officialMiss)):
-   official.missed_log_complete===true?
-    isSubset(ownMiss,officialMiss):true;
+  const compatible=preferApiOnMissedConflict?
+   [...ownMiss].every(([player,n])=>!officialMiss.has(player)||officialMiss.get(player)===n)&&
+    (imported.missed_log_complete!==true||isSubset(officialMiss,ownMiss))&&
+    (official.missed_log_complete!==true||isSubset(ownMiss,officialMiss)):
+   imported.missed_log_complete===true?
+    isSubset(officialMiss,ownMiss)&&(official.missed_log_complete!==true||isSubset(ownMiss,officialMiss)):
+    official.missed_log_complete===true?isSubset(ownMiss,officialMiss):true;
   if(!compatible){
    conflicts.push({importKey:imported.war_key,reason:"missed_source_conflict"});
-   continue;
+   if(!preferApiOnMissedConflict)continue;
   }
   if(!pairCandidates.has(official.war_key))pairCandidates.set(official.war_key,[]);
-  pairCandidates.get(official.war_key).push(imported);
+  pairCandidates.get(official.war_key).push({imported,compatible});
  }
  // Two imports claiming one API war cannot both become the canonical source.
  const aliases=new Map(),byOfficial=new Map();
  for(const [apiKey,items] of pairCandidates){
   if(items.length!==1){
-   for(const w of items)conflicts.push({importKey:w.war_key,reason:"ambiguous_multiple_imports"});
+   for(const {imported} of items)conflicts.push({importKey:imported.war_key,reason:"ambiguous_multiple_imports"});
    continue;
   }
-  aliases.set(items[0].war_key,apiKey);
-  byOfficial.set(apiKey,items[0]);
+  const {imported,compatible}=items[0];
+  aliases.set(imported.war_key,apiKey);
+  if(compatible)byOfficial.set(apiKey,imported);
  }
  const canonicalWars=normalizedWars.filter(w=>!aliases.has(w.war_key)).map(w=>{
   const imported=byOfficial.get(w.war_key);
@@ -181,16 +185,16 @@ export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[])
 
 // Import preflight can call this with parsed import wars + existing official
 // wars/attacks, but should never treat a CLOSE match as sufficient by itself.
-export function classifyClashPerkApiCandidates(parsed,existingWars,existingAttacks){
+export function classifyClashPerkApiCandidates(parsed,existingWars,existingAttacks,existingMisses=null){
  const official=existingWars.filter(w=>w.source==="api"&&w.finalized===true);
  const apiRows=existingAttacks.filter(a=>official.some(w=>w.war_key===a.war_key));
  const candidateWars=parsed.wars.filter(w=>
   official.some(o=>isPotentialClashPerkApiOverlap(o,w)));
  if(!candidateWars.length)return {verified:new Map(),conflicts:[]};
  const result=reconcileClashPerkApiHistory(
-  [...official,...candidateWars],[...apiRows,...parsed.attacks],[]);
- // At preview time missed entries are not yet persisted; only attack identity
- // is verified. The subsequent SQL RPC still enforces tenant/row permissions.
+  [...official,...candidateWars],[...apiRows,...parsed.attacks],
+  existingMisses?[...existingMisses.filter(m=>official.some(w=>w.war_key===m.war_key)),...parsed.missed]:[],
+  {preferApiOnMissedConflict:existingMisses!==null});
  return {verified:new Map([...result.aliases]),
   conflicts:result.conflicts};
 }

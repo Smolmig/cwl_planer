@@ -634,3 +634,94 @@ $missed_case$;
 reset role;
 
 select 'legacy global-to-per-player attack order and missed-only follow-ups: verified' as result;
+
+-- Enrichment uses the existing transaction and tenant authorization.
+do $$
+begin
+  if has_function_privilege('anon','public.cwl_import_clashperk_enriched_atomic(uuid,jsonb)','EXECUTE')
+     or (select prosecdef from pg_proc where oid='public.cwl_import_clashperk_enriched_atomic(uuid,jsonb)'::regprocedure)
+  then raise exception 'Unrestricted enriched import'; end if;
+end
+$$;
+set role authenticated;
+set request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+do $$
+declare
+  clan uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  original jsonb := public.clashperk_test_payload('244');
+  partial jsonb := jsonb_set(jsonb_set(original,'{attacks,0,attacker_th}','null'),'{attacks,0,defender_th}','17');
+  result jsonb;
+begin
+  perform public.cwl_import_clashperk_enriched_atomic(clan,partial);
+  result := public.cwl_import_clashperk_enriched_atomic(clan,original);
+  if (result->>'enrichedAttacks')::integer <> 1 or not exists (
+    select 1 from public.cwl_stat_attacks where clan_id=clan and war_key='cp:244'
+    and attack_order=1 and attacker_th=18 and defender_th=17
+  ) then raise exception 'Metadata enrichment failed or replaced a known value'; end if;
+  result := public.cwl_import_clashperk_enriched_atomic(clan,original);
+  if (result->>'enrichedAttacks')::integer <> 0 then raise exception 'Reimport enriched rows again'; end if;
+  perform set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+  begin
+    perform public.cwl_import_clashperk_enriched_atomic(clan,original);
+    raise exception 'Viewer wrote metadata';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+  begin
+    perform public.cwl_import_clashperk_enriched_atomic(clan,original);
+    raise exception 'Cross-clan metadata write';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+reset role;
+
+-- Two scheduler lanes may try older and newer snapshots in either order.
+do $$
+begin
+  if has_function_privilege('authenticated','public.cwl_record_api_stat_war(uuid,jsonb,jsonb,jsonb)','EXECUTE')
+   or has_function_privilege('anon','public.cwl_record_api_stat_war(uuid,jsonb,jsonb,jsonb)','EXECUTE') then
+    raise exception 'Service writer was granted to a browser role';
+  end if;
+end
+$$;
+set role service_role;
+do $$
+declare
+  clan uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  other uuid := 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
+  input jsonb := public.clashperk_test_payload('242');
+  war jsonb;
+  attacks jsonb := input->'attacks';
+  missed jsonb := input->'missed';
+begin
+  war := (input->'wars'->0) || jsonb_build_object('war_key','normal:fixture:atomic',
+    'source','api','source_clash_tag','#99JP2RL2','finalized',false,'missed_log_complete',false,
+    'roster_tags',jsonb_build_array('#8PYL','#QPYL'));
+  if public.cwl_record_api_stat_war(other,war,attacks,'[]') <> 'out_of_scope' then
+    raise exception 'Wrong linked clan accepted';
+  end if;
+  if public.cwl_record_api_stat_war(clan,war,attacks,'[]') <> 'saved' then
+    raise exception 'Provisional snapshot missing';
+  end if;
+  war := war || '{"finalized":true,"missed_log_complete":true}'::jsonb;
+  if public.cwl_record_api_stat_war(clan,war,attacks-1,missed) <> 'conflicting_attacks' then
+    raise exception 'A missing observed attack permitted a false finalization';
+  end if;
+  if exists(select from public.cwl_stat_wars where clan_id=clan and war_key='normal:fixture:atomic' and finalized) then
+    raise exception 'A conflicting ending left a finalized record';
+  end if;
+  if public.cwl_record_api_stat_war(clan,war,attacks,missed) <> 'saved' then
+    raise exception 'Consistent official ending could not promote';
+  end if;
+  if public.cwl_record_api_stat_war(clan,war || '{"finalized":false,"missed_log_complete":false}',attacks-1,'[]') <> 'already_final' then
+    raise exception 'A stale snapshot touched a confirmed result';
+  end if;
+  if not exists(select from public.cwl_stat_wars where clan_id=clan and war_key='normal:fixture:atomic' and finalized and missed_log_complete)
+   or (select count(*) from public.cwl_stat_attacks where clan_id=clan and war_key='normal:fixture:atomic')<>2
+   or (select sum(missed_count) from public.cwl_stat_missed where clan_id=clan and war_key='normal:fixture:atomic')<>2 then
+    raise exception 'Final proof did not survive replay';
+  end if;
+end
+$$;
+reset role;

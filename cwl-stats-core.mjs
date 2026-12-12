@@ -761,11 +761,15 @@ export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,da
   const filtered=chosen.filter(a=>!sameHigher||
     Number.isInteger(a.attacker_th)&&Number.isInteger(a.defender_th)&&a.defender_th>=a.attacker_th);
   const knownMissed=missedEvents.filter(m=>lookup.has(m.war_key));
-  const missesByWar=new Map();
-  for(const m of knownMissed){
-    const key=m.war_key+"/"+cleanTag(m.player_tag);
-    missesByWar.set(key,(missesByWar.get(key)||0)+m.missed_count);
-  }
+  const byWar=(items)=>{
+    const groups=new Map();
+    for(const item of items){
+      if(!groups.has(item.war_key))groups.set(item.war_key,[]);
+      groups.get(item.war_key).push(item);
+    }
+    return groups;
+  };
+  const attacksByWar=byWar(chosen),filteredByWar=byWar(filtered),missesByWar=byWar(knownMissed);
   const currentTags=new Set(memberTags.map(cleanTag).filter(Boolean));
   const players=new Map();
   function player(tag,name="",th=null){
@@ -777,7 +781,7 @@ export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,da
     if(p.th===null&&Number.isInteger(th))p.th=th;
     return p;
   }
-  for(const w of selected)for(const a of filtered.filter(x=>x.war_key===w.war_key)){
+  for(const w of selected)for(const a of filteredByWar.get(w.war_key)||[]){
     const p=player(a.attacker_tag,a.attacker_name,a.attacker_th);
     p.attacks++;p.starsTotal+=a.stars;if(a.stars===3)p.threes++;p.participated.add(w.war_key);
     if(lastTenKeys.has(w.war_key)){
@@ -791,15 +795,7 @@ export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,da
     const p=player(m.player_tag,m.player_name);
     p.participated.add(m.war_key);
   }
-  const hasFullRoster=w=>w.finalized&&Array.isArray(w.roster_tags)&&
-    w.roster_tags.length===w.team_size&&
-    new Set(w.roster_tags.map(cleanTag)).size===w.team_size;
-  // CWL needs an explicitly verified final missed-attack log. A final
-  // API snapshot with a complete roster but missing official clan.attacks
-  // proof is NOT sufficient to infer misses from absent stored attack rows.
-  // Normal CW keeps the established full-roster legacy fallback.
-  const covered=w=>w.missed_log_complete===true||
-    (w.war_type==="normal"&&hasFullRoster(w));
+  const qualityByWar=new Map();
   // Coverage describes the selected wars, not just players who made an
   // attack. An unlogged CWL war could contain an unseen missed attack.
   const missedCoverage={
@@ -818,47 +814,58 @@ export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,da
   for(const w of selected){
     const coverage=missedCoverage[w.war_type];
     coverage.wars++;
-    if(covered(w))coverage.coveredWars++;
-    if(w.missed_log_complete===true){
-      for(const m of knownMissed.filter(m=>m.war_key===w.war_key)){
-        const p=player(m.player_tag,m.player_name);
-        creditMiss(w,p,m.missed_count);
-      }
-    }else if(w.war_type==="normal"&&hasFullRoster(w)){
-      // Only old normal CWs use the full-roster fallback. Never silently
-      // guess CWL misses, even with 15/15 roster slots visible.
-      const max=2;
-      for(const rawTag of w.roster_tags){
-        const tag=cleanTag(rawTag);if(!validTag(tag))continue;
-        const p=player(tag);
-        p.participated.add(w.war_key);
-        const used=chosen.filter(a=>a.war_key===w.war_key&&cleanTag(a.attacker_tag)===tag).length;
-        const misses=Math.max(0,max-used);
-        creditMiss(w,p,misses);
-      }
-    }else{
-      // A partially available Missed Log still proves individual missed
-      // attacks. It does NOT prove there were zero other missed attacks.
-      for(const m of knownMissed.filter(m=>m.war_key===w.war_key)){
-        const p=player(m.player_tag,m.player_name);
-        creditMiss(w,p,m.missed_count);
-      }
-
+    const cap=w.war_type==="cwl"?1:2;
+    const roster=new Set((Array.isArray(w.roster_tags)?w.roster_tags:[]).map(cleanTag).filter(validTag));
+    const slots=new Map();
+    const contradictory=new Set();
+    for(const a of attacksByWar.get(w.war_key)||[]){
+      const tag=cleanTag(a.attacker_tag);
+      slots.set(tag,(slots.get(tag)||0)+1);
     }
+    for(const m of missesByWar.get(w.war_key)||[]){
+      const p=player(m.player_tag,m.player_name);
+      const occupied=(slots.get(p.tag)||0)+m.missed_count;
+      if(occupied>cap){
+        contradictory.add(p.tag);
+        continue;
+      }
+      slots.set(p.tag,occupied);
+      creditMiss(w,p,m.missed_count);
+    }
+    const rosterKnown=roster.size===w.team_size&&[...slots.keys()].every(tag=>roster.has(tag));
+    const balanced=slots.size===w.team_size&&[...slots.values()].every(count=>count===cap);
+    const complete=!contradictory.size&&(w.source==="api"?
+      w.missed_log_complete===true&&(balanced||roster.size===0):
+      balanced||w.missed_log_complete===true);
+    // A verified lineup does not say whether an absent attack was played.
+    // A player's own balanced slots still prove their count independently.
+    qualityByWar.set(w.war_key,{complete,slots,cap,contradictory,roster:rosterKnown?roster:null});
+    if(complete)coverage.coveredWars++;
   }
   for(const category of Object.values(missedCoverage)){
     category.complete=category.wars>0&&category.coveredWars===category.wars;
   }
+  const covered=w=>qualityByWar.get(w.war_key).complete;
   const complete=selected.length>0&&selected.every(covered);
   const lastTenCoveredWars=lastTenWars.filter(covered).length;
-  const lastTenComplete=lastTenWars.length>0&&lastTenCoveredWars===lastTenWars.length;
-  const rows=[...players.values()].map(p=>({
+  const playerCovered=(w,tag)=>{
+    const quality=qualityByWar.get(w.war_key);
+    return !quality.contradictory.has(tag)&&(quality.complete||quality.slots.get(tag)===quality.cap||
+      (quality.roster!==null&&!quality.roster.has(tag)));
+  };
+  const rows=[...players.values()].map(p=>{
+   const playerComplete=selected.every(w=>playerCovered(w,p.tag));
+   const lastTenComplete=lastTenWars.every(w=>playerCovered(w,p.tag));
+   return {
     tag:p.tag,name:p.name||p.tag,th:p.th,attacks:p.attacks,
     hitRate:p.attacks?Math.round(p.threes/p.attacks*100):null,threes:p.threes,
     averageStars:p.attacks?Math.round(p.starsTotal/p.attacks*100)/100:null,
-    missed:complete?p.missedKnown:null,missedKnown:p.missedKnown,
+    missed:playerComplete?p.missedKnown:null,missedKnown:p.missedKnown,
     missedKnownByType:{...p.missedKnownByType},
-    missedComplete:complete,
+    missedComplete:playerComplete,
+    missedCompleteByType:Object.fromEntries(["normal","cwl"].map(type=>[
+      type,selected.some(w=>w.war_type===type)&&selected.every(w=>w.war_type!==type||playerCovered(w,p.tag))
+    ])),
     lastTen:{
       wars:lastTenWars.length,
       coveredWars:lastTenCoveredWars,
@@ -872,7 +879,8 @@ export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,da
       missedComplete:lastTenComplete
     },
     former:currentTags.size>0&&!currentTags.has(p.tag)
-  })).filter(p=>p.attacks>=minAttacks&&(showFormer||!p.former))
+   };
+  }).filter(p=>p.attacks>=minAttacks&&(showFormer||!p.former))
     .sort((a,b)=>(b.hitRate??-1)-(a.hitRate??-1)||b.attacks-a.attacks||
       a.name.localeCompare(b.name,"de"));
   const best=rows.find(r=>r.attacks>=5&&r.hitRate!==null)||null;
