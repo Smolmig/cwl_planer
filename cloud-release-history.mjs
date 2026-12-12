@@ -3,6 +3,7 @@
 // Bei jedem neuen Cloud-App-Release eine verständliche neue Version vorn ergänzen.
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
+  {"version": "v1.68.0", "releaseType": "minor", "date": "2026-12-12", "title": "Live-Fortschritt und Kriegsstatistik", "description": "Goldpass Grind zeigt laufende Raids und CW-Angriffe separat. Beim ClashPerk-Import kannst du Konflikte ausschließen."},
   {
     "version": "v1.67.0",
     "releaseType": "minor",

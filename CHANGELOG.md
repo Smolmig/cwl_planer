@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.68.0] - 2026-12-12
+- Goldpass Grind zeigt vorläufige CW- und Raid-Fortschritte separat. Lose folgen weiterhin ausschließlich der bestätigten Wertung.
+- Eindeutige vollständige Exporte ergänzen vorläufige Kriege. Konflikte lassen sich ausschließen. Eine Aufstellung allein belegt keine verpassten Angriffe.
+- Der Collector prüft zeitnah den CW-Abschluss und sichert beide Aufstellungen, Ergebnisse und Verteidigungen für spätere Kriegsberichte.
+
 ## [1.67.0] - 2026-12-12
 - ClashPerk: Dateiinhalte, Zeiträume und Überschneidungen in der Vorschau. Neue Teilkriege sind optional. Eindeutige Rathauslevel können bestehende Importdaten ergänzen.
 - CW/CWL-Statistik: Belegte verpasste Angriffe pro Spieler; die Angriffsquoten berücksichtigen dokumentierte Einzelangriffe.

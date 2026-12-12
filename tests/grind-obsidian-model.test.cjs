@@ -53,3 +53,13 @@ test("Christmas qualification needs the mandatory home goal even with four optio
  assert.equal(grindObsidianModel({...input,qualificationPolicy:{...policy,minimumOptionalCategories:5}}).extraChoiceBonus,false);
  const only=grindObsidianModel({...input,qualificationPolicy:{...policy,requiredCategories:rules.map(r=>r.metric),minimumOptionalCategories:0}}).players[0];assert.doesNotMatch(qualificationText(only),/0\/0/);
 });
+
+test("Live previews never satisfy a goal or manufacture tickets",async()=>{
+ const {grindObsidianModel}=await import("../grind-obsidian-model.mjs");
+ const rules=[{metric:"cwStars",minimum:3},{metric:"raidCompletedWeekends",minimum:1}];
+ const snapshot={rules,totalTickets:0,participants:[{id:"a",name:"Test",status:"unknown",tickets:0,checks:rules.map(r=>({...r,status:"unknown",value:0}))}],
+ live:{players:{a:{cwStars:3,raidCompletedWeekends:{attacks:6,limit:6,inside:false}}}}};
+ const [p]=grindObsidianModel(snapshot).players;
+ assert.match(p.goals[0].live,/\+3/);assert.match(p.goals[1].live,/6 \/ 6.*außerhalb/);
+ assert.equal(p.met,0);assert.equal(p.tickets,0);assert.equal(p.qualified,false);
+});
