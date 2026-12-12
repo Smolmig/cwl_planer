@@ -13,14 +13,14 @@ test("cloud release version, banner, module cache-busting and metadata remain sy
  const json=JSON.parse(read("cloud-version.json"));
  assert.equal(json.version,"v1.67.0");
  assert.match(json.summary,/Update-Verlauf|Mitglieder|Clanverwaltung|Clanwechsel|Statistik|Vergleich|CWL|Form|Einsatz|Freigabe|Vorschlag|Sicherung|Backup|wiederherstellen|Grind|Goldpass/);
- assert.equal(json.released,"2026-12-11");
- assert.match(read("CHANGELOG.md"),/## \[1\.66\.0\] - 2026-12-11/);
- assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.66\.0"\)/,"updated lazy view must use the release cache key");
- assert.match(html,/const APP_VERSION="v1\.66\.0"/);
- assert.match(html,/Neu in v1\.66\.0/);
- assert.match(html,/cloud-sync\.mjs\?v=1\.66\.0/);
- assert.match(html,/cwl-planning-core\.js\?v=1\.66\.0/);
- assert.match(html,/cwl-deployment-filters\.js\?v=1\.66\.0/);
+ assert.equal(json.released,"2026-12-12");
+ assert.match(read("CHANGELOG.md"),/## \[1\.67\.0\] - 2026-12-12/);
+ assert.match(sync,/import\("\.\/cwl-strategic-pilot-view\.mjs\?v=1\.67\.0"\)/,"updated lazy view must use the release cache key");
+ assert.match(html,/const APP_VERSION="v1\.67\.0"/);
+ assert.match(html,/Neu in v1\.67\.0/);
+ assert.match(html,/cloud-sync\.mjs\?v=1\.67\.0/);
+ assert.match(html,/cwl-planning-core\.js\?v=1\.67\.0/);
+ assert.match(html,/cwl-deployment-filters\.js\?v=1\.67\.0/);
  for(const mod of ["cloud-backups","cwl-live","cwl-stats","cwl-current-war"])
   assert.ok(sync.includes('"./'+mod+'.mjs?v=1.67.0"'),mod+" must be cache-busted");
  assert.match(live,/cwl-live-core\.mjs\?v=1\.31\.2/);

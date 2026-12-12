@@ -834,8 +834,9 @@ export function computeWarStats(wars,attacks,{type="all",last=50,cwlSeasons=3,da
     }
     const rosterKnown=roster.size===w.team_size&&[...slots.keys()].every(tag=>roster.has(tag));
     const balanced=slots.size===w.team_size&&[...slots.values()].every(count=>count===cap);
-    const complete=!contradictory.size&&(balanced||(w.missed_log_complete===true&&
-      (w.source!=="api"||roster.size===0)));
+    const complete=!contradictory.size&&(w.source==="api"?
+      w.missed_log_complete===true&&(balanced||roster.size===0):
+      balanced||w.missed_log_complete===true);
     // A verified lineup does not say whether an absent attack was played.
     // A player's own balanced slots still prove their count independently.
     qualityByWar.set(w.war_key,{complete,slots,cap,contradictory,roster:rosterKnown?roster:null});

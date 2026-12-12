@@ -114,16 +114,3 @@ export function hasCapturedCwlRound(warTags,completedKeys){
   return Array.isArray(warTags)&&warTags.some(value=>
     completedKeys.has("cwl:"+tag(value)));
 }
-
-// Before promoting a staged or partially finalized record, account for
-// every attack previously seen. An official ending with fewer or different
-// rows is retained for a later retry; it cannot assign a miss to that slot.
-export function includesStoredWarAttacks(snapshot,stored){
-  const identity=row=>tag(row.attacker_tag)+"/"+row.attack_order;
-  const current=new Map(snapshot.map(row=>[identity(row),row]));
-  return stored.every(row=>{
-    const observed=current.get(identity(row));
-    return observed&&tag(observed.defender_tag)===tag(row.defender_tag)&&
-      observed.stars===row.stars&&observed.destruction===row.destruction;
-  });
-}

@@ -28,7 +28,7 @@ test("merged UI retains Cloud account/help navigation together with fast members
 
 test("v1.67.0 preserves Cloud data format and independent offline PWA",()=>{
  assert.match(html,/const DATA_VERSION=9/);
- assert.match(html,/const APP_VERSION="v1\.66\.0"/);
+ assert.match(html,/const APP_VERSION="v1\.67\.0"/);
  assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.67.0");
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
  assert.match(read("service-worker.js"),/cwl-planer-v1-1-0/);

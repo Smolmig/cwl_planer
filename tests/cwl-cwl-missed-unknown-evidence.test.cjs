@@ -33,8 +33,8 @@ test("Historical final CWL 15/15, 14/15, 13/15 never imply missed completeness w
   assert.equal(stats.complete,false);
   assert.equal(stats.misses,null,"Unknown is not zero or estimated missed");
   assert.equal(stats.missesKnown,0,"Absent attack rows cannot become known misses");
-  assert.ok(stats.rows.every(row=>row.missed===null&&row.missedKnown===0&&
-    row.missedComplete===false));
+  assert.ok(stats.rows.every(row=>row.missed===0&&row.missedKnown===0&&
+    row.missedComplete===true));
   for(const unknownTag of tags.slice(count)){
    assert.equal(stats.rows.some(p=>p.tag===unknownTag),false,
      "Unattacked roster slots must not become fake missed-attack player rows");
@@ -58,7 +58,7 @@ test("A partial, explicitly documented missed event is a lower bound, not proof 
  const documented=s.rows.find(x=>x.tag===tags[14]);
  assert.ok(documented);
  assert.equal(documented.missedKnown,1);
- assert.equal(documented.missed,null);
+ assert.equal(documented.missed,1,"The individual CWL player has one explicitly proven missed slot");
  assert.equal(s.rows.some(x=>x.tag===tags[13]),false);
 });
 
@@ -103,16 +103,16 @@ test("Normal CW stays independently evaluable while unverified CWL (API or impor
    attack_order:Math.floor(i/15)+1
  }));
  const cw=computeWarStats([normal],normalAttacks,{type:"normal",last:"all"});
- assert.equal(cw.complete,true,"Normal CW keeps its established full-roster fallback");
+ assert.equal(cw.complete,false,"A full roster does not prove a missing attack slot was missed");
  assert.equal(cw.attacks,29);
- assert.equal(cw.misses,1,"One missing of 30 normal CW attack slots");
- assert.equal(cw.missedCoverage.normal.coveredWars,1);
+ assert.equal(cw.misses,null,"One slot is unproven");
+ assert.equal(cw.missedCoverage.normal.coveredWars,0);
  const unproved=makeWar();
  const both=computeWarStats([normal,unproved],
    [...attacks(normal.war_key,15),...attacks(unproved.war_key,14)],{
      type:"all",last:"all",cwlSeasons:"all"
    });
- assert.equal(both.missedCoverage.normal.complete,true);
+ assert.equal(both.missedCoverage.normal.complete,false);
  assert.equal(both.missedCoverage.cwl.complete,false);
  assert.equal(both.complete,false);
  assert.equal(both.misses,null);

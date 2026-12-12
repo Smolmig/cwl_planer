@@ -295,7 +295,7 @@ test("Missed coverage stays exact for CW while CWL remains a lower bound",async(
  const wars=[
   {...war("cw:complete","normal","2026-10-29T00:00:00Z"),missed_log_complete:true},
   {...war("cwl:partial","cwl","2026-10-28T00:00:00Z"),missed_log_complete:false},
-  {...war("cwl:api","cwl","2026-10-27T00:00:00Z",[a,b],true),team_size:2}
+  {...war("cwl:api","cwl","2026-10-27T00:00:00Z",[a,b],true),team_size:2,missed_log_complete:true}
  ];
  const attacks=[
   attack("cw:complete",a,3,18,18),
