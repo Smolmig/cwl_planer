@@ -94,7 +94,7 @@ try{
  window.CWLStartup={begin,finish,fail,stage};
 })();
 </script>
-<link rel="stylesheet" href="./cwl-ranked.css?v=1.70.0">
+<link rel="stylesheet" href="./cwl-ranked.css?v=1.71.0">
 <style>
 :root{--bg:#f4f7fb;--card:#fff;--text:#132238;--muted:#66758a;--line:#dce3ec;--primary:#2563eb;--green:#15803d;--greenbg:#dcfce7;--red:#b91c1c;--redbg:#fee2e2;--amber:#a16207;--amberbg:#fef3c7;--bluebg:#dbeafe;--shadow:0 8px 24px rgba(15,23,42,.08)}
 *{box-sizing:border-box}body{margin:0;font-family:Inter,ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;background:var(--bg);color:var(--text);padding-bottom:92px}button,input,select,textarea{font:inherit}button{cursor:pointer}.app{max-width:920px;margin:0 auto}
@@ -1121,32 +1121,7 @@ html[data-theme="arena"] .cwl-live-team-details{border-color:#615841;background:
 html[data-theme="arena"] .cwl-live-team-details>summary{background:rgba(227,177,90,.10)}
 html[data-theme="arena"] .cwl-live-team-enemy>summary{background:rgba(227,177,90,.055)}
 /* Statistics keep the compact table readable on 320px iPhones. */
-.stats-header,.stats-table-card{overflow:hidden}
-.stats-filters{display:grid;grid-template-columns:1fr 1fr;gap:9px;margin:12px 0}
-.stats-filters .field{min-width:0}
-.stats-filters label{display:block;font-size:11px;color:var(--muted);margin:0 0 5px}
-.stats-filters select,.stats-filters input{width:100%;min-width:0}
-.stats-kpis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}
-.stats-kpi{padding:13px;border:1px solid var(--line);border-radius:12px;min-width:0}
-.stats-kpi span{font-size:11px;color:var(--muted);display:block}
-.stats-kpi strong{display:block;font-size:24px;letter-spacing:-.03em;font-variant-numeric:tabular-nums;line-height:1.4}
-.stats-toggles{display:grid;gap:8px;margin:12px 0;font-size:13px;color:var(--muted)}
-.stats-toggles label{display:flex;gap:9px;align-items:center;cursor:pointer}
-.stats-toggles input{accent-color:var(--primary);width:18px;height:18px;flex:none}
-.stats-player-table{border:1px solid var(--line);border-radius:12px;overflow:hidden}
-.stats-player-head,.stats-player-row{display:grid;grid-template-columns:minmax(105px,1fr) 70px 59px 55px;align-items:center;gap:5px;padding:10px 9px}
-.stats-player-head{font-size:10px;color:var(--muted);background:var(--bg);font-weight:750}
-.stats-player-row{min-height:61px;border-top:1px solid var(--line)}
-.stats-player-head>*:not(:first-child),.stats-player-row>*:not(:first-child){text-align:right}
-.stats-player{display:flex;align-items:center;gap:8px;min-width:0}
-.stats-th{display:flex;align-items:center;justify-content:center;width:33px;height:33px;border:1px solid var(--line);border-radius:8px;background:var(--bg);font-size:10px;font-weight:800;flex:none;color:var(--text)}
-.stats-name{min-width:0;overflow-wrap:anywhere}
-.stats-name b{display:block;font-size:12px}
-.stats-name small{color:var(--muted);font-size:10px}
-.stats-rate{font-variant-numeric:tabular-nums}
-.stats-rate.great{color:#10b981}.stats-rate.low,.stats-number.warn{color:#ef4444}
-.stats-number{font-variant-numeric:tabular-nums}
-.stats-empty{padding:22px 12px;color:var(--muted)}
+.stats-header{overflow:hidden}
 .stats-note{font-size:11px;line-height:1.5;color:var(--muted);margin:12px 0}
 #view-stats .stats-import-entry{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px;
  margin:15px 0 5px;padding:13px 14px;border:1px solid var(--line);background:var(--bg);border-radius:12px}
@@ -1160,7 +1135,6 @@ html[data-theme="arena"] .cwl-live-team-enemy>summary{background:rgba(227,177,90
 #view-stats .stats-import-entry button{min-height:44px}
 @media(max-width:470px){#view-stats .stats-import-entry button{width:100%}}
 .stats-import-actions{margin:10px 0}
-@media(max-width:380px){.stats-player-head,.stats-player-row{grid-template-columns:minmax(87px,1fr) 56px 50px 48px;gap:3px;padding:10px 6px}.stats-name b{font-size:11px}.stats-th{width:27px;height:28px;font-size:9px}.stats-player{gap:5px}.stats-player-head{font-size:9px}}
 #statsNav[hidden]{display:none!important}
 
 /* Exactly three evenly spaced tabs in local mode; four in Cloud mode.
@@ -1172,14 +1146,7 @@ body.cloud-mode .navinner{grid-template-columns:repeat(4,minmax(0,1fr))}
  body.cloud-mode .navinner{gap:2px}
  body.cloud-mode .navinner .navbtn{padding-inline:0!important;font-size:9px;letter-spacing:-.02em}
 }
-
-.stats-season-details{font-size:12px;line-height:1.5;color:var(--muted);margin-top:5px;overflow-wrap:anywhere}
 /* Secondary source notes are on demand, not an extra visible card. */
-#view-stats .stats-overview-source{margin-top:6px}
-#view-stats .stats-overview-source[hidden]{display:none!important}
-#view-stats .stats-overview-source>summary{min-height:44px;box-sizing:border-box;padding:12px 0;color:var(--muted);font-size:12px;font-weight:700;cursor:pointer}
-#view-stats .stats-overview-source>summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-#view-stats .stats-overview-source .stats-season-details{margin:0 0 8px;padding-left:14px}
 
 /* Plan now shows the post-CWL recap and normal CW between leagues.
    Offline PWA remains manual. No nested card wall on mobile. */
@@ -1324,24 +1291,7 @@ body.cloud-mode .navinner{grid-template-columns:repeat(4,minmax(0,1fr))}
   .cloud-mode .top-actions .settings-gear{min-width:32px;width:32px;height:34px}
 }
 
-@media(max-width:390px){.stats-player-head,.stats-player-row{grid-template-columns:minmax(70px,1fr) 64px 48px 52px;gap:4px;padding:9px 6px}.stats-player-head{font-size:9px}.stats-player{gap:5px}.stats-th{width:29px;height:29px}}
-
 /* Independent, progressive statistics filters without a permanent third control. */
-.stats-period{position:relative;min-width:0}
-.stats-period summary{display:flex;align-items:center;justify-content:space-between;gap:7px;min-height:43px;padding:9px 11px;border:1px solid var(--line);border-radius:11px;background:var(--card);color:var(--text);font-weight:700;font-size:12px;cursor:pointer;list-style:none;user-select:none}
-.stats-period summary::-webkit-details-marker{display:none}
-.stats-period summary::after{content:"⌄";font-size:16px;color:var(--muted);flex:none;transition:transform .15s ease}
-.stats-period[open] summary::after{transform:rotate(180deg)}
-.stats-period[open] summary{border-color:var(--primary);border-bottom-left-radius:0;border-bottom-right-radius:0}
-.stats-period-options{display:grid;gap:10px;padding:11px;border:1px solid var(--primary);border-top:0;border-bottom-left-radius:11px;border-bottom-right-radius:11px;background:var(--card)}
-.stats-period-options [hidden]{display:none!important}
-.stats-period-options label{margin-bottom:5px}
-.stats-asset-credit{font-size:10px;line-height:1.45;color:var(--muted);margin:9px 0 0}
-.stats-asset-credit a{color:inherit;text-decoration:underline}
-.stats-th{flex-direction:column;gap:0;width:38px;min-height:38px;height:auto;padding:2px 1px}
-.stats-th img{display:block;max-width:100%;max-height:27px;object-fit:contain;flex:none}
-.stats-th small{display:block;font-size:8px;line-height:11px;font-weight:800;white-space:nowrap}
-@media(max-width:390px){.stats-th{width:33px;min-height:36px;height:auto}.stats-th img{max-height:23px}}
 /* Fixed account access button: never cut off a clan name. */
 #cloudOpen{display:inline-flex;align-items:center;justify-content:center;gap:5px;white-space:nowrap;min-width:0}
 #cloudOpen .cloud-toggle-icon{font-size:17px;line-height:1}
@@ -1362,19 +1312,6 @@ body.cloud-mode .navinner{grid-template-columns:repeat(4,minmax(0,1fr))}
 #view-settings .settings-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:12px;max-width:760px;margin:0 auto;background:var(--card);border:1px solid var(--line);border-radius:15px;padding:12px 16px}
 html[data-theme="dark"] .topbar{background:#0b1220!important;backdrop-filter:none}
 html[data-theme="light"] .topbar{background:#f4f7fb!important;backdrop-filter:none}
-
-.stats-attack-chips{display:flex;gap:3px;flex-wrap:wrap;justify-content:flex-end;font-size:11px;color:var(--primary)}
-.stats-attack-chips span{display:inline-flex;align-items:center;gap:1px}
-.stats-attack-chips sup{font-size:8px;color:var(--muted)}
-.war-history-item{border:1px solid var(--line);border-radius:10px;margin-top:7px;overflow:hidden}
-.war-history-item>summary{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px;cursor:pointer;font-size:12px}
-.war-history-item>summary>span:first-child{display:flex;flex-direction:column;gap:3px;min-width:0}
-.war-history-item summary small{color:var(--muted);font-size:11px}
-.war-history-detail{padding:3px 10px 10px;border-top:1px solid var(--line)}
-.war-history-attack{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:12px}
-.war-history-attack>span:last-child{text-align:right}
-.war-history-attack small{color:var(--muted)}
-.war-history-stars{color:var(--primary)}
 
 .cloud-mode .member-strength,.cloud-mode .member-strength-picker{display:none!important}
 #view-members .member-top .name-wrap .member-name{width:auto!important;flex:0 1 auto!important;max-width:calc(100% - 44px)!important;padding-right:2px!important}
@@ -1585,7 +1522,6 @@ html[data-theme="arena"] .list-management,
 html[data-theme="arena"] .profile-active,
 html[data-theme="arena"] .member,
 html[data-theme="arena"] .plan-review-suggestion,
-html[data-theme="arena"] .war-history-item,
 html[data-theme="arena"] .cloud-change-notice{
   background:linear-gradient(150deg,#1b2227,#151a20 75%);
   color:var(--text);border-color:#434b50;
@@ -1601,10 +1537,6 @@ html[data-theme="arena"] .member-details,
 html[data-theme="arena"] .member-filters,
 html[data-theme="arena"] .summary-compact-row,
 html[data-theme="arena"] .summary-row,
-html[data-theme="arena"] .stats-kpi,
-html[data-theme="arena"] .stats-player,
-html[data-theme="arena"] .stats-player-row,
-html[data-theme="arena"] .stats-period summary,
 html[data-theme="arena"] .goal-row,
 html[data-theme="arena"] .goal-pill,
 html[data-theme="arena"] .member-hint,
@@ -1633,17 +1565,7 @@ html[data-theme="arena"] .player-meta,
 html[data-theme="arena"] .summary-compact-meta,
 html[data-theme="arena"] .settings-note,
 html[data-theme="arena"] small{color:#b4bdc2}
-html[data-theme="arena"] :is(input,select,textarea),
-html[data-theme="arena"] .name-input,
-html[data-theme="arena"] .field input,
-html[data-theme="arena"] .field select,
-html[data-theme="arena"] .sort-select,
-html[data-theme="arena"] .bulk-control,
-html[data-theme="arena"] .modal-search,
-html[data-theme="arena"] .profilebar select,
-html[data-theme="arena"] .rulebtn,
-html[data-theme="arena"] .stats-period summary,
-html[data-theme="arena"] .member-target-days{
+html[data-theme="arena"] :is(input,select,textarea),html[data-theme="arena"] .name-input,html[data-theme="arena"] .field input,html[data-theme="arena"] .field select,html[data-theme="arena"] .sort-select,html[data-theme="arena"] .bulk-control,html[data-theme="arena"] .modal-search,html[data-theme="arena"] .profilebar select,html[data-theme="arena"] .rulebtn,html[data-theme="arena"] .member-target-days{
   background:#111920;color:var(--text);border-color:#51606a;
 }
 html[data-theme="arena"] :is(input,textarea)::placeholder{color:#9ca9b0;opacity:1}
@@ -2067,24 +1989,12 @@ body.cloud-mode .top-actions #cloudOpen{display:none}
 .member-th-icon{display:block;flex:none;width:22px;height:22px;object-fit:contain;aspect-ratio:1}
 #view-plan .member-th-icon{width:21px;height:21px}
 #view-members .member-th-icon{width:22px;height:22px}
-.stats-th{box-sizing:border-box;flex:none;width:42px;min-height:47px;height:auto;padding:3px 2px;
-  display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px}
-.stats-th img.stats-th-icon{display:block;width:28px;height:28px;max-width:100%;object-fit:contain;flex:none}
-.stats-th small{display:block;line-height:12px;white-space:nowrap;font-size:9px;font-weight:750}
 @media(max-width:390px){
  #view-plan .member-th-icon,#view-members .member-th-icon{width:19px;height:19px}
- .stats-th{width:34px;min-height:40px;padding:2px 0}
- .stats-th img.stats-th-icon{width:23px;height:23px}
- .stats-th small{font-size:8px;line-height:10px}
 }
 
 /* Arena: let the main member/statistics card define the surface.
    Avoid stacked filled panels that look like a rectangular cut-out. */
-html[data-theme="arena"] .stats-player-table{background:#1a2126;border-color:#4b5356}
-html[data-theme="arena"] .stats-player-head{background:#20272b;color:#c5c9c8;border-bottom:1px solid #4b5356}
-html[data-theme="arena"] .stats-player-row{background:transparent!important;box-shadow:none!important;border-color:#434b50}
-html[data-theme="arena"] .stats-player{background:transparent!important;border:0!important;box-shadow:none!important}
-html[data-theme="arena"] .stats-th{background:transparent;border-color:transparent;box-shadow:none}
 html[data-theme="arena"] #view-members .member-snapshot,
 html[data-theme="arena"] #view-members .member-details,
 html[data-theme="arena"] #view-members .member-tools{background:transparent!important;box-shadow:none!important}
@@ -2220,9 +2130,6 @@ body:has(#inviteWelcome.open) .inline-action-panel{z-index:625}
 .member-note-btn{gap:2px;white-space:nowrap}
 .member-note-btn.has-note .member-note-caption{color:var(--primary)}
 /* Keep per-player average stars visible without creating a fifth mobile column. */
-.stats-hit-cell{min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:3px}
-.stats-hit-cell .stats-rate-avg{font-size:10px;line-height:1.2;color:var(--muted);font-weight:650;white-space:nowrap;font-variant-numeric:tabular-nums}
-@media(max-width:380px){.stats-hit-cell .stats-rate-avg{font-size:9px}}
 
 /* v1.9: CWL season and archive are real "Mehr" subpages, read-only by design. */
 .season-page,.archive-page{max-width:1080px;margin-inline:auto}
@@ -2892,7 +2799,6 @@ html[data-theme="arena"] #view-activity-goldpass .grind-owner-save .primary{back
    Paint only rows near the viewport; reserve initial height to prevent scroll jumps. */
 @supports (content-visibility:auto){
  #view-members #memberList>.member{content-visibility:auto;contain-intrinsic-size:auto 112px}
- #view-stats #statsRows>.stats-player-row{content-visibility:auto;contain-intrinsic-size:auto 64px}
 }
 html[data-theme="arena"] #view-members #memberList>.member{
  background:var(--card);box-shadow:none;
@@ -3149,53 +3055,12 @@ html[data-theme] #view-more-settings .latest-changelog{
 /* v1.15.3: Missed attacks require CW/CWL coverage context, not a fake 0.
    Compact source lines stay in the existing stats column; never new nested cards. */
 .stats-missed-coverage{font-size:12px;line-height:1.5;color:var(--muted);margin:9px 0 12px}
-.stats-missed-cell{min-width:0;display:flex;flex-direction:column;align-items:flex-end;gap:2px}
-.stats-missed-cell strong{font-size:11px;line-height:1.3;font-weight:750}
-.stats-missed-cell small{display:block;max-width:100%;font-size:10px;line-height:1.25;color:var(--muted);overflow-wrap:break-word}
-.stats-missed-cell.warn small{color:var(--muted)}
 
 /* v1.15.3: Comparable form is a disclosure within the existing stats
    section, not a second nested card. Real attack samples, no fake ranking. */
-.stats-form-panel{margin:20px 0 4px;padding-top:12px;border-top:1px solid var(--line)}
-.stats-form-panel>summary{display:flex;align-items:center;justify-content:space-between;
- gap:8px;cursor:pointer;min-height:44px;font-size:14px;line-height:1.35;font-weight:780;color:var(--text)}
-.stats-form-panel>summary::marker{font-size:12px}
-.stats-form-panel>summary span{font-size:11px;font-weight:700;color:var(--muted)}
-.stats-form-panel>summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-.stats-form-rows{min-width:0}
-.stats-form-row{display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.6fr);
- gap:14px;border-top:1px solid var(--line);padding:13px 0;align-items:start;
- font-size:12px;line-height:1.5}
-.stats-form-person{min-width:0;overflow-wrap:anywhere}
-.stats-form-person b{display:block;font-size:13px;color:var(--text)}
-.stats-form-person small,.stats-form-results small{display:block;font-size:11px;
- color:var(--muted);line-height:1.5;margin-top:3px}
-.stats-form-results{display:grid;gap:8px;min-width:0}
-.stats-form-results strong{font-size:13px;font-weight:790;color:var(--text)}
-.stats-form-results span{font-size:12px;color:var(--text)}
-@media(max-width:699px){
- .stats-form-row{grid-template-columns:1fr;gap:7px}
- .stats-form-results{gap:7px}
- .stats-form-panel>summary{font-size:13px}
-}
 
 /* v1.15.3: raw win rates and conservative comparable form must remain distinct.
    Player-level ten-war evidence is an inline disclosure, not an extra card. */
-.stats-form-score{display:block;font-size:10px;line-height:1.4;overflow-wrap:anywhere;
- color:var(--muted);font-variant-numeric:tabular-nums;margin-top:3px}
-.stats-player-details{grid-column:1/-1;min-width:0;margin:1px 0 0;
- border-top:1px solid var(--line);padding-top:4px;text-align:left!important}
-.stats-player-details>summary{cursor:pointer;min-height:40px;display:flex;
- align-items:center;color:var(--muted);font-size:11px;font-weight:700;line-height:1.4;
- list-style-position:inside}
-.stats-player-details>summary:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-.stats-player-details>div{font-size:12px;color:var(--text);line-height:1.5;overflow-wrap:anywhere}
-.stats-player-details>small{display:block;font-size:11px;color:var(--muted);
- line-height:1.5;overflow-wrap:anywhere}
-@media(max-width:380px){
- .stats-form-score{font-size:9.5px}
- .stats-player-details>summary{min-height:42px}
-}
 /* CWL missed attacks: in-view guidance only, not an automatic penalty.
    Reuse the overview flow with a separator rather than another nested card. */
 .cwl-attack-attention{
@@ -3289,116 +3154,30 @@ html[data-theme] #view-more-settings .latest-changelog{
   #view-summary .summary-compact-meta{font-size:11px}
 }
 /* Form and comparison: simple order, readable samples and only three main bars. */
-#view-stats .stats-form-person{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 9px}
-#view-stats .stats-form-person>small{flex:1 1 100%}
-#view-stats .stats-form-rank{font-size:13px;font-weight:800;color:var(--primary);font-variant-numeric:tabular-nums}
-#view-stats .stats-form-small-sample{font-weight:700;color:var(--amber)}
-#view-stats .stats-highlight-intro{font-size:13px;line-height:1.5;margin:8px 0 16px}
-#view-stats .stats-highlight-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(6px,2vw,18px);min-width:0;align-items:end}
-#view-stats .stats-highlight-col{min-width:0;display:flex;flex-direction:column;gap:6px;align-items:center;text-align:center}
-#view-stats .stats-highlight-col>strong{font-size:19px;font-weight:800;line-height:1.25;font-variant-numeric:tabular-nums}
-#view-stats .stats-highlight-plot{height:128px;width:100%;border-bottom:1px solid var(--line);display:flex;align-items:end;justify-content:center}
-#view-stats .stats-highlight-fill{width:clamp(28px,48%,80px);min-height:2px;background:var(--primary);border-radius:7px 7px 0 0}
-#view-stats .stats-highlight-col>span{font-size:12px;font-weight:750;line-height:1.45;overflow-wrap:anywhere;min-height:38px}
-#view-stats .stats-highlight-col>small{font-size:11px;line-height:1.45;color:var(--muted)}
-#view-stats .stats-matchup-breakdown{margin-top:18px;border-top:1px solid var(--line)}
-#view-stats .stats-matchup-breakdown>summary{font-weight:750;font-size:12px;min-height:44px;align-content:center;cursor:pointer}
-@media(max-width:420px){#view-stats .stats-highlight-col>strong{font-size:16px}
- #view-stats .stats-highlight-col>span{font-size:11px}
- #view-stats .stats-highlight-plot{height:110px}}
 /* Statistics UX: make observed results primary, evidence secondary, methodology optional. */
-#view-stats .stats-reading-copy{
-  font-size:13px;line-height:1.6;color:var(--text);margin:4px 0 9px;
-}
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide){
+#view-stats .stats-coverage-guide{
   margin:10px 0 14px;padding:0;border:0;border-top:1px solid var(--line);
   border-radius:0;background:transparent;box-shadow:none;
   font-size:12px;line-height:1.6;color:var(--muted);
 }
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary{
+#view-stats .stats-coverage-guide>summary{
   display:flex;align-items:center;gap:9px;cursor:pointer;min-height:44px;
   padding:8px 2px;font-size:13px;line-height:1.35;font-weight:750;color:var(--text);
   list-style:none;
 }
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary::-webkit-details-marker{display:none}
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary::before{
+#view-stats .stats-coverage-guide>summary::-webkit-details-marker{display:none}
+#view-stats .stats-coverage-guide>summary::before{
   content:"›";display:inline-block;width:14px;flex:none;color:var(--primary);
   font-size:21px;font-weight:400;line-height:1;transition:transform .15s ease;
 }
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)[open]>summary::before{transform:rotate(90deg)}
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>p{margin:5px 0 10px;overflow-wrap:anywhere}
+#view-stats .stats-coverage-guide[open]>summary::before{transform:rotate(90deg)}
+#view-stats .stats-coverage-guide>p{margin:5px 0 10px;overflow-wrap:anywhere}
 #view-stats .stats-coverage-guide a{color:var(--primary);text-underline-offset:2px}
-#view-stats .stats-form-panel{margin-top:19px;padding-top:9px}
-#view-stats .stats-form-panel>summary{font-size:14px;letter-spacing:-.01em}
-#view-stats .stats-form-row{
-  display:grid;grid-template-columns:minmax(0,.85fr) minmax(0,1.6fr);
-  align-items:start;gap:10px 22px;padding:15px 0;border-top:1px solid var(--line);
-  background:transparent;box-shadow:none;
-}
-#view-stats .stats-form-person b{font-size:14px;line-height:1.4}
-#view-stats .stats-form-quality{display:inline-block;font-size:11px;font-weight:750;
-  line-height:1.4;color:var(--text);margin-top:4px}
-#view-stats .stats-form-person small{line-height:1.45;margin-top:5px}
-#view-stats .stats-form-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px 15px}
-#view-stats .stats-form-cell{min-width:0}
-#view-stats .stats-form-cell>span{display:block;font-size:11px;font-weight:750;color:var(--muted);line-height:1.4}
-#view-stats .stats-form-cell>strong{display:block;font-size:18px;font-weight:800;line-height:1.4;
-  font-variant-numeric:tabular-nums;margin-top:2px;letter-spacing:-.025em;color:var(--text)}
-#view-stats .stats-form-cell>small{font-size:11px;line-height:1.5;margin-top:3px}
-#view-stats .stats-form-breakdown{grid-column:1/-1;font-size:11px;color:var(--muted);line-height:1.5}
-#view-stats .stats-form-score{font-size:11px;line-height:1.5;margin-top:4px}
-#view-stats .stats-rate{color:var(--text)}
-#view-stats .stats-rate.great{color:var(--text)}
-@media(max-width:699px){
-  #view-stats .stats-form-row{grid-template-columns:minmax(0,1fr);gap:10px}
-  #view-stats .stats-form-results{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-  #view-stats .stats-form-cell>strong{font-size:16px}
-}
-@media(max-width:359px){
-  #view-stats .stats-form-results{gap:8px}
-  #view-stats .stats-form-cell>strong{font-size:15px}
-}
 @media(prefers-reduced-motion:reduce){
-  #view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary::before{transition:none}
+  #view-stats .stats-coverage-guide>summary::before{transition:none}
 }
 
 /* Mobile stats: player identity and labelled numbers instead of unreadable 4 columns. */
-#view-stats .stats-mobile-label{display:none}
-#view-stats .stats-form-score{
-  grid-column:1/-1;display:block;min-width:0;margin:0;padding:3px 0 0;
-  text-align:left!important;font-size:11px;line-height:1.5;color:var(--muted);
-  overflow-wrap:anywhere;
-}
-@media(max-width:699px){
-  #view-stats .stats-player-table{border:0;border-radius:0;overflow:visible;background:transparent}
-  #view-stats .stats-player-head{display:none}
-  #view-stats .stats-player-row{
-    box-sizing:border-box;display:grid;
-    grid-template-columns:minmax(0,1fr) minmax(0,82px) minmax(0,88px);
-    gap:6px 10px;min-width:0;min-height:0;padding:13px 0;
-    border:0;border-top:1px solid var(--line);
-    border-radius:0;background:transparent;box-shadow:none;
-  }
-  #view-stats .stats-player-row:first-child{border-top:0}
-  #view-stats .stats-player{grid-column:1/-1;min-width:0}
-  #view-stats .stats-name b{font-size:14px;line-height:1.35;overflow-wrap:anywhere}
-  #view-stats .stats-hit-cell{grid-column:1;min-width:0;text-align:left!important}
-  #view-stats .stats-number:not(.stats-missed-cell){grid-column:2;min-width:0;text-align:right}
-  #view-stats .stats-missed-cell{grid-column:3;min-width:0;text-align:right}
-  #view-stats .stats-mobile-label{
-    display:block;font-size:10px;line-height:1.5;font-weight:650;color:var(--muted);
-    margin-bottom:4px;
-  }
-  #view-stats .stats-hit-cell>.stats-rate{display:block;font-size:16px;line-height:1.35}
-  #view-stats .stats-rate-avg{display:block;font-size:11px;margin-top:1px;white-space:nowrap}
-  #view-stats .stats-number{font-variant-numeric:tabular-nums;font-size:14px;font-weight:750}
-  #view-stats .stats-missed-cell strong{font-size:13px}
-  #view-stats .stats-form-score{grid-column:1/-1;white-space:normal;margin-top:1px;padding-top:6px}
-  #view-stats .stats-player-details{grid-column:1/-1}
-}
-@media(max-width:359px){
-  #view-stats .stats-player-row{grid-template-columns:minmax(0,1fr) minmax(0,72px) minmax(0,80px);gap:5px 7px}
-}
 
 /* Statistics hub first slice: simple sections, no empty dashboards and no cards-in-cards. */
 #view-stats [data-stats-panel][hidden]{display:none!important}
@@ -3406,129 +3185,15 @@ html[data-theme] #view-more-settings .latest-changelog{
 #view-stats .stats-section-tab{min-width:0;min-height:44px;padding:8px 6px;cursor:pointer;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--muted);font:inherit;font-size:12px;font-weight:750;line-height:1.3}
 #view-stats .stats-section-tab.active{border-color:var(--primary);color:var(--text);background:color-mix(in srgb,var(--primary) 13%,transparent)}
 #view-stats .stats-section-tab:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-#view-stats .stats-overview-card .stats-kpi{border-color:var(--line);background:transparent}
-#view-stats .stats-row-number{min-width:23px;flex:0 0 auto;text-align:right;color:var(--muted);font-size:11px;font-variant-numeric:tabular-nums}
-#view-stats .stats-matchup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-#view-stats .stats-matchup-group{min-width:0}
-#view-stats .stats-matchup-group>h4{font-size:14px;margin:4px 0 6px}
-#view-stats .stats-matchup-row{display:grid;grid-template-columns:minmax(0,1.2fr) minmax(0,.8fr);gap:5px 10px;align-items:center;border-top:1px solid var(--line);padding:10px 0;font-size:12px}
-#view-stats .stats-matchup-row>span{color:var(--muted)}
-#view-stats .stats-matchup-row>strong{text-align:right;font-variant-numeric:tabular-nums}
-#view-stats .stats-matchup-row>small{grid-column:1/-1;color:var(--muted);font-size:11px}
 #view-summary .summary-stat{padding:4px 6px;font-size:10px}
 #view-summary .summary-compact-numbers{gap:5px;flex-wrap:wrap}
 #view-summary .summary-compact-meta{white-space:normal;line-height:1.4}
 @media(max-width:699px){
  #view-stats .stats-section-tabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
- #view-stats .stats-matchup-grid{grid-template-columns:minmax(0,1fr);gap:12px}
- #view-stats .stats-row-number{min-width:26px}
  #view-summary .summary-stat{font-size:10px}
 }
 @media(prefers-reduced-motion:reduce){#view-stats .stats-section-tab{transition:none}}
 
-
-/* Statistics contextual charts, player comparisons and CWL run labels. */
-#view-stats .stats-duel{padding-top:16px;margin-top:20px;border-top:1px solid var(--line)}
-#view-stats .stats-duel-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-#view-stats .stats-duel-controls .field{min-width:0}
-#view-stats .stats-duel-controls label:not(.stats-duel-checkbox),
-#view-stats .stats-trend-controls label{display:block;font-size:11px;color:var(--muted);margin-bottom:6px}
-#view-stats .stats-duel-controls select,#view-stats .stats-trend-controls select{
- width:100%;min-height:44px;min-width:0;border:1px solid var(--line);background:var(--card);
- border-radius:10px;color:var(--text);padding:9px 10px;font:inherit;font-size:13px}
-#view-stats .stats-duel-checkbox{grid-column:1/-1;display:flex;gap:9px;align-items:center;
- cursor:pointer;line-height:1.5;font-size:12px;color:var(--text);min-height:44px}
-#view-stats .stats-duel-checkbox input{flex:none;width:18px;height:18px;accent-color:var(--primary)}
-#view-stats .stats-duel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:16px}
-#view-stats .stats-duel-person{min-width:0;padding:8px 0}
-#view-stats .stats-duel-person+ .stats-duel-person{border-left:1px solid var(--line);padding-left:16px}
-#view-stats .stats-duel-person h4{font-size:14px;overflow-wrap:anywhere;margin:0 0 8px}
-#view-stats .stats-duel-person strong{font-size:22px;font-weight:800;font-variant-numeric:tabular-nums}
-#view-stats .stats-duel-person p{margin:4px 0;font-size:12px;line-height:1.5;color:var(--muted)}
-#view-stats .stats-duel-person small{font-size:11px;color:var(--muted)}
-/* Comparison hierarchy: two compact players, one aligned CW/CWL detail
-   list and a single optional disclosure. Avoid stacking duplicate charts. */
-#view-stats .stats-duel-grid{gap:16px;align-items:start}
-#view-stats .stats-duel-grid .stats-duel-person{padding:6px 0 0}
-#view-stats .stats-duel-person h4{margin:0 0 7px;font-size:14px}
-#view-stats .stats-duel-person .stats-form-figure strong{font-size:21px}
-#view-stats .stats-duel-person .stats-duel-sample{font-size:12px;margin:3px 0 1px;color:var(--text)}
-#view-stats .stats-duel-person .stats-duel-quality{display:block;font-size:11px;color:var(--muted);line-height:1.35}
-#view-stats .stats-duel-splits{margin:15px 0 0;border-top:1px solid var(--line)}
-#view-stats .stats-duel-player-key{display:block;margin:0 0 3px;font-size:11px;font-weight:700;line-height:1.35;color:var(--muted)}
-#view-stats .stats-duel-split-head{
- display:grid;grid-template-columns:minmax(78px,.84fr) repeat(2,minmax(0,1fr));
- gap:9px;align-items:end;padding:9px 0 7px;border-bottom:1px solid var(--line)
-}
-#view-stats .stats-duel-split-head>span{
- min-width:0;font-size:12px;line-height:1.35;font-weight:700;
- color:var(--muted);overflow-wrap:anywhere
-}
-#view-stats .stats-duel-split-row{
- display:grid;grid-template-columns:minmax(78px,.84fr) repeat(2,minmax(0,1fr));
- gap:9px;align-items:start;padding:10px 0;border-bottom:1px solid var(--line)
-}
-#view-stats .stats-duel-split-label{font-size:12px;font-weight:650;color:var(--text)}
-#view-stats .stats-duel-split-value{font-size:12px;line-height:1.5;color:var(--text);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#view-stats .stats-duel-caveat{margin:10px 0 8px;line-height:1.5}
-#view-stats .stats-duel-details{margin-top:3px;border-top:1px solid var(--line)}
-#view-stats .stats-duel-details summary{
- display:flex;align-items:center;min-height:44px;cursor:pointer;
- font-size:12px;font-weight:650;color:var(--text)
-}
-#view-stats .stats-duel-extra-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;padding:6px 0 9px}
-#view-stats .stats-duel-extra{min-width:0}
-#view-stats .stats-duel-extra h4{font-size:12px;margin:4px 0 5px;overflow-wrap:anywhere}
-#view-stats .stats-duel-extra p{font-size:11px;color:var(--muted);line-height:1.5;margin:0 0 6px}
-@media(max-width:550px){
- #view-stats .stats-duel-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- #view-stats .stats-duel-grid .stats-duel-person+.stats-duel-person{
-  border:0;border-left:1px solid var(--line);padding:6px 0 0 12px
- }
- #view-stats .stats-duel-split-head,
- #view-stats .stats-duel-split-row{grid-template-columns:minmax(66px,.8fr) repeat(2,minmax(0,1fr));gap:6px}
- #view-stats .stats-duel-extra-grid{grid-template-columns:minmax(0,1fr);gap:12px}
-}
-
-
-#view-stats .stats-trend-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
-#view-stats .stats-trend-chart{max-width:100%;overflow:hidden}
-#view-stats .stats-trend-chart svg{display:block;width:100%;max-width:900px;height:auto;min-height:190px}
-#view-stats .stats-trend-chart .gridline{stroke:var(--line);stroke-width:1}
-#view-stats .stats-trend-chart .axislabel{fill:var(--muted);font-size:11px}
-#view-stats .stats-trend-chart .series-cw{stroke:var(--green);fill:var(--green)}
-#view-stats .stats-trend-chart .series-cwl{stroke:var(--primary);fill:var(--primary)}
-#view-stats .stats-trend-chart .statline{fill:none;stroke-width:3;stroke-linejoin:round;stroke-linecap:round}
-#view-stats .stats-trend-chart .statpoint{stroke:var(--card);stroke-width:2}
-#view-stats .stats-trend-chart .stats-gap-mark{fill:none;stroke:var(--muted);stroke-width:1.6;stroke-linecap:round;opacity:.72}
-#view-stats .stats-trend-table{margin:4px 0 15px}
-#view-stats .stats-trend-table details{border-top:1px solid var(--line);font-size:12px}
-#view-stats .stats-trend-table summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--text);font-weight:700}
-/* Keep a real three-column, readable history table without page-wide scrolling. */
-#view-stats .stats-war-history-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-inline:contain}
-#view-stats .stats-war-history-scroll:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
-#view-stats .stats-trend-table table{width:100%;min-width:420px;border-collapse:collapse;font-variant-numeric:tabular-nums}
-#view-stats .stats-trend-table :is(td,th){padding:9px 8px;text-align:left;border-top:1px solid var(--line);white-space:nowrap}
-#view-stats .stats-trend-table th{font-size:12px;color:var(--muted)}
-#view-stats .stats-war-list-title{margin-top:21px;border-top:1px solid var(--line);padding-top:16px}
-#view-stats #statsSeasonDetails{line-height:1.7}
-#view-stats .war-history-item>summary>span:first-child,
-#view-stats .war-history-attack>span{min-width:0;overflow-wrap:anywhere}
-@media(max-width:550px){
- /* The war identity, attack count and opponent need full-width reading lines. */
- #view-stats .war-history-item>summary{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;min-height:44px;align-items:start}
- #view-stats .war-history-item>summary>span:first-child{overflow-wrap:anywhere}
- #view-stats .war-history-item>summary>span:last-child{font-size:12px;line-height:1.45;color:var(--muted)}
- #view-stats .war-history-attack{display:grid;grid-template-columns:minmax(0,1fr);gap:4px}
- #view-stats .war-history-attack>span{min-width:0;overflow-wrap:anywhere}
- #view-stats .war-history-attack>span:last-child{text-align:left}
-}
-@media(max-width:550px){
- #view-stats .stats-duel-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
- #view-stats .stats-duel-person+.stats-duel-person{border-left:0;border-top:1px solid var(--line);padding:12px 0 0}
- #view-stats .stats-trend-chart svg{min-height:165px}
- #view-stats .stats-duel-controls{gap:8px}
-}
 
 /* Transparent collector freshness without another decorative card. */
 #view-stats #statsCollectorHealth{margin:9px 0 0;line-height:1.5;font-size:12px}
@@ -3540,75 +3205,10 @@ html[data-theme] #view-more-settings .latest-changelog{
 /* Statistics 3.0: self-contained scopes, readable desktop and theme-aware visual comparisons. */
 #view-stats .stats-section-tabs{grid-template-columns:repeat(6,minmax(0,1fr))}
 #view-stats .stats-section-tab{font-size:13px;padding:11px 6px;min-height:48px}
-#view-stats .stats-form-window{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:17px 0 12px}
-#view-stats .stats-form-window button{font:inherit;color:var(--muted);background:transparent;border:1px solid var(--line);border-radius:10px;min-height:58px;padding:10px 5px;font-size:13px;font-weight:750;cursor:pointer}
-#view-stats .stats-form-window button small{display:block;font-size:11px;font-weight:550;margin-top:3px}
-#view-stats .stats-form-window button[aria-pressed="true"]{border-color:var(--primary);color:var(--text);background:color-mix(in srgb,var(--primary) 12%,transparent)}
-#view-stats .stats-form-controls,#view-stats .stats-context-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:12px 0}
-#view-stats :is(.stats-form-controls,.stats-context-controls) .field{min-width:0}
-#view-stats :is(.stats-form-controls,.stats-context-controls) label{display:block;color:var(--muted);font-size:12px;margin:0 0 6px}
-#view-stats :is(.stats-form-controls,.stats-context-controls) select,
-#view-stats .stats-form-controls input{width:100%;min-width:0;min-height:44px;font:inherit;font-size:13px;padding:8px 9px;background:var(--card);color:var(--text);border:1px solid var(--line);border-radius:9px}
-#view-stats .stats-query-explainer{color:var(--text);font-size:12px;line-height:1.5;margin:10px 0}
-#view-stats .stats-form-rows{margin:14px 0 18px}
-#view-stats .stats-form-row{grid-template-columns:minmax(165px,1fr) minmax(240px,2fr);gap:20px;padding:15px 0}
-#view-stats .stats-form-row .stats-form-results{display:block}
-#view-stats .stats-form-person b{font-size:15px}
-#view-stats .stats-form-person small{font-size:12px}
-#view-stats .stats-form-figure{display:flex;align-items:baseline;justify-content:space-between;gap:10px;font-size:13px}
-#view-stats .stats-form-figure strong{font-size:19px}
-#view-stats .stats-form-figure span{color:var(--muted)}
-#view-stats .stats-form-breakdown{margin:5px 0 0}
-#view-stats .stats-bar-track{height:10px;border-radius:999px;background:var(--line);overflow:hidden;margin:8px 0}
-#view-stats .stats-bar-fill{height:100%;background:var(--primary);border-radius:999px;max-width:100%}
-#view-stats .stats-compare-bars{display:grid;gap:13px}
-#view-stats .stats-compare-line{min-width:0}
-#view-stats .stats-compare-line-head{display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:12px}
-#view-stats .stats-compare-line-head strong{font-variant-numeric:tabular-nums}
-#view-stats .stats-matchup-row{grid-template-columns:minmax(0,1fr);gap:0}
-#view-stats .stats-matchup-row>span{font-size:13px}
-#view-stats .stats-matchup-row>strong{text-align:left}
-#view-stats .stats-matchup-group h4{font-size:15px}
-#view-stats .stats-duel-person{padding:12px 0}
-#view-stats .stats-duel-person p{font-size:13px}
-#view-stats .stats-stacked-stars{display:flex;height:13px;border-radius:6px;overflow:hidden;background:var(--line);margin:10px 0 5px}
-#view-stats .stats-stacked-stars span{min-width:0}
-#view-stats .stats-stacked-stars .stars-0{background:var(--muted)}
-#view-stats .stats-stacked-stars .stars-1{background:var(--red)}
-#view-stats .stats-stacked-stars .stars-2{background:var(--amber)}
-#view-stats .stats-stacked-stars .stars-3{background:var(--green)}
-#view-stats .stats-chart-legend{display:inline-flex;gap:12px;margin-right:7px;flex-wrap:wrap}
-#view-stats .stats-chart-legend>span{display:inline-flex;gap:5px;align-items:center;white-space:nowrap}
-#view-stats .stats-chart-legend i{display:inline-block;width:11px;height:11px}
-#view-stats .stats-chart-legend .legend-normal{border-radius:50%;background:var(--green)}
-#view-stats .stats-chart-legend .legend-cwl{background:var(--primary);transform:rotate(45deg);width:9px;height:9px;margin:1px}
-#view-stats .stats-trend-controls{grid-template-columns:repeat(4,minmax(0,1fr))}
-#view-stats .stats-trend-chart .statpoint{stroke-width:2}
-@media(min-width:900px){
- #view-stats .stats-player-head,#view-stats .stats-player-row{
-   grid-template-columns:minmax(230px,2.4fr) minmax(140px,1.1fr) minmax(100px,.85fr) minmax(110px,1fr);
-   gap:18px;padding:15px 20px
- }
- #view-stats .stats-player-head{font-size:13px}
- #view-stats .stats-player-row{min-height:76px}
- #view-stats .stats-name b{font-size:16px}
- #view-stats .stats-name small{font-size:12px}
- #view-stats .stats-rate{font-size:18px}
- #view-stats .stats-hit-cell .stats-rate-avg{font-size:12px}
- #view-stats .stats-row-number{font-size:13px}
- #view-stats .stats-number{font-size:15px}
-}
 @media(max-width:720px){
  #view-stats .stats-section-tabs{grid-template-columns:repeat(6,minmax(0,1fr));gap:6px}
  #view-stats .stats-section-tab{grid-column:span 2;min-height:44px;font-size:12px;overflow-wrap:anywhere}
- #view-stats .stats-trend-controls{grid-template-columns:repeat(2,minmax(0,1fr))}
- #view-stats .stats-form-row{grid-template-columns:1fr;gap:8px}
  /* Full-size labels may wrap, but must stay legible on narrow phones. */
- #view-stats .stats-form-window button{min-height:64px;font-size:13px;line-height:1.35;overflow-wrap:anywhere}
- #view-stats .stats-form-window button small{font-size:12px}
-}
-@media(max-width:375px){
- #view-stats .stats-form-controls,#view-stats .stats-context-controls{grid-template-columns:minmax(0,1fr)}
 }
 
 /* Non-displacing Clash swap: red actual roster card and a portal overlay
@@ -3761,15 +3361,6 @@ html[data-theme] #view-more-settings .latest-changelog{
 #membersReviewManageHost #planReviewDisclosure>.plan-review-summary{display:none!important}
 #membersReviewManageHost #planReviewDisclosure .plan-review-body{padding:6px 0 2px}
 #membersReviewManageHost .plan-review-explanation .badge{display:none}
-#view-stats .stats-star-legend{display:flex;flex-wrap:wrap;gap:6px 15px;margin:8px 0 12px;font-size:11px;line-height:1.4}
-#view-stats .stats-star-key{display:inline-flex;align-items:center;gap:5px;min-width:65px;white-space:nowrap}
-#view-stats .stats-star-key i{width:9px;height:9px;border-radius:3px;flex:none}
-#view-stats .stats-star-key b{font-weight:800;font-variant-numeric:tabular-nums}
-#view-stats .stats-star-key span{color:var(--muted);font-variant-numeric:tabular-nums}
-#view-stats .stats-star-key.stars-0 i{background:var(--muted)}
-#view-stats .stats-star-key.stars-1 i{background:var(--red)}
-#view-stats .stats-star-key.stars-2 i{background:var(--amber)}
-#view-stats .stats-star-key.stars-3 i{background:var(--green)}
 
 /* CWL UI – compact data hierarchy. Keep the name as primary information. */
 #view-plan .player-chip>.player-meta{
@@ -3962,109 +3553,16 @@ button[data-cwl-loading="true"]::after{margin-top:3px;width:100%}
 @media(max-width:430px){.clan-management-cw-note{flex-basis:100%;max-width:100%;width:100%}}
 
 /* v1.27.0: compact, accessible statistics on narrow screens. */
-#view-stats [data-stats-panel="players"] .stats-player-scope>.stats-filters{
-  display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;align-items:start}
-#view-stats .stats-period{width:100%;max-width:100%}
-#view-stats .stats-period>summary{font-size:13px;line-height:1.35;overflow-wrap:anywhere;min-height:44px}
-#view-stats .stats-period-options{background:transparent;border-color:var(--line);padding:12px}
-#view-stats .stats-period-options>.field{width:100%;min-width:0}
-#view-stats .stats-period-options select{width:100%;min-width:0;max-width:100%}
-#view-stats .stats-scope-details{margin:3px 0 12px}
-#view-stats .stats-scope-details>summary{cursor:pointer;font-size:12px;color:var(--muted);padding:7px 0}
-#view-stats .stats-scope-details .stats-note{margin:3px 0 6px;font-size:12px}
-#view-stats .stats-query-explainer{margin:8px 0 2px;font-size:12px;color:var(--muted)}
-#view-stats .stats-form-row{display:block;padding:14px 0}
-#view-stats .stats-form-top{display:flex;justify-content:space-between;align-items:flex-start;gap:14px;min-width:0}
-#view-stats .stats-form-person{flex:1;min-width:0}
-#view-stats .stats-form-person b{display:inline;font-size:15px}
-#view-stats .stats-form-rank{font-weight:700;color:var(--primary);margin-right:8px}
-#view-stats .stats-form-person small{margin-top:3px}
-#view-stats .stats-form-primary{display:flex;flex-direction:column;align-items:flex-end;gap:2px;text-align:right;min-width:92px;font-variant-numeric:tabular-nums}
-#view-stats .stats-form-primary>span{color:var(--muted);font-size:11px}
-#view-stats .stats-form-primary>strong{color:var(--text);font-size:21px;line-height:1.2;font-weight:800;white-space:nowrap}
-#view-stats .stats-form-row .stats-form-results{display:block;min-width:0;margin-top:9px}
-#view-stats .stats-form-rate,#view-stats .stats-form-evidence{color:var(--text);font-size:12px;line-height:1.5;display:block}
-#view-stats .stats-form-evidence{color:var(--muted)}
-#view-stats .stats-form-row .stats-bar-track{height:5px;margin:6px 0 9px}
-#view-stats .stats-form-player-details{margin-top:5px}
-#view-stats .stats-form-player-details>summary{font-size:12px;color:var(--muted);cursor:pointer;min-height:34px;padding:7px 0}
-#view-stats .stats-form-player-details ul{padding:4px 0 3px 20px;margin:0;color:var(--muted);font-size:12px;line-height:1.6}
-#view-stats .stats-form-player-details>summary:focus-visible,
-#view-stats .stats-scope-details>summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
-@media(max-width:699px){
-  #view-stats [data-stats-panel="players"] .stats-player-scope>.stats-filters{grid-template-columns:minmax(0,1fr)}
-  #view-stats .stats-form-controls{grid-template-columns:minmax(0,1fr)}
-  #view-stats .stats-period-options{grid-template-columns:minmax(0,1fr)}
-  #view-stats .stats-form-primary{min-width:82px}
-}
-@media(max-width:359px){
-  #view-stats .stats-form-primary>strong{font-size:18px}
-  #view-stats .stats-form-top{gap:8px}
-}
-
-
-#view-stats .stats-linked-history-action{display:inline-flex;align-items:center;justify-content:center;
- min-height:38px;max-width:100%;padding:7px 11px;margin:8px 0 2px;border:1px solid var(--line);
- border-radius:9px;background:transparent;color:var(--text);font-size:12px;font-weight:650;cursor:pointer}
-#view-stats .stats-linked-history-action:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-#view-stats .stats-linked-history-action:disabled{opacity:.6;cursor:progress}
 #view-stats .stats-linked-history-result:empty{display:none}
 #view-stats .stats-linked-history-result{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.6}
 #view-stats .stats-linked-history-result p{margin:0 0 6px}
 #view-stats .stats-linked-history-result ul{margin:0;padding:0 0 0 17px}
 #view-stats .stats-linked-history-result li{margin:6px 0}
 #view-stats .stats-linked-history-result small{display:block;margin:7px 0;color:var(--muted);font-size:11px}
-#view-stats .stats-current-profile-action{display:inline-flex;align-items:center;justify-content:center;
- min-height:38px;max-width:100%;padding:7px 11px;margin:8px 8px 2px 0;
- border:1px solid var(--primary);border-radius:9px;background:transparent;color:var(--text);
- font-size:12px;font-weight:700;cursor:pointer}
-#view-stats .stats-current-profile-action:disabled{opacity:.6;cursor:progress}
-#view-stats .stats-current-profile-action:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
 #view-stats .stats-current-profile-result{margin:6px 0 8px;font-size:12px;line-height:1.5;color:var(--muted)}
 #view-stats .stats-current-profile-result:empty{display:none}
 
 /* v1.27.0 — dense, comprehensible desktop/mobile selection; no nested empty half-column. */
-#view-stats .stats-player-scope{display:block;width:100%;margin:10px 0 0}
-#view-stats .stats-scope-toolbar{display:grid;grid-template-columns:auto minmax(0,1fr);align-items:end;gap:16px}
-#view-stats .stats-scope-group{min-width:0}
-#view-stats .stats-scope-label{display:block;font-size:12px;color:var(--muted);margin:0 0 7px}
-#view-stats .stats-scope-buttons{display:flex;align-items:stretch;flex-wrap:wrap;gap:7px}
-#view-stats .stats-scope-buttons button,
-#view-stats .stats-form-kind button{border:1px solid var(--line);background:var(--card);color:var(--text);border-radius:10px;
-  padding:9px 15px;min-height:40px;font-size:13px;font-weight:650;white-space:nowrap;line-height:1.35}
-#view-stats .stats-scope-buttons button.active,
-#view-stats .stats-form-kind button.active{border-color:var(--primary);color:var(--text);
-  background:color-mix(in srgb,var(--primary) 13%,var(--card))}
-#view-stats .stats-scope-buttons button:focus-visible,
-#view-stats .stats-form-kind button:focus-visible,
-#view-stats .stats-scope-reset:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
-#view-stats .stats-scope-footer{display:flex;align-items:center;gap:14px;margin:10px 0 4px;flex-wrap:wrap}
-#view-stats .stats-scope-footer .stats-period{display:block;width:auto;max-width:100%;margin:0;background:transparent;border:0}
-#view-stats .stats-scope-footer .stats-period>summary{min-height:36px;padding:8px 3px;font-size:12px;font-weight:650;
-  color:var(--muted);background:transparent;border:none;list-style:revert;cursor:pointer}
-#view-stats .stats-scope-footer .stats-period[open]{width:100%;max-width:690px;
-  padding:0 10px 10px;border:1px solid var(--line);border-radius:12px}
-#view-stats .stats-scope-footer .stats-period.is-custom>summary{color:var(--primary)}
-#view-stats .stats-scope-footer .stats-period-options{padding:6px 0 0;border:0;display:block;box-shadow:none;background:transparent}
-#view-stats .stats-scope-footer .stats-period-options>.stats-note{margin:0 0 12px;font-size:12px;color:var(--muted)}
-#view-stats .stats-period-count-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-#view-stats .stats-period-count-grid select{width:100%;min-width:0;max-width:100%}
-#view-stats .stats-scope-reset{border:0;background:none;color:var(--muted);font-size:12px;padding:7px 4px;cursor:pointer}
-#view-stats .stats-scope-count-hint{font-size:12px;color:var(--muted)}
-#view-stats .stats-legacy-controls{display:none!important}
-#view-stats .stats-query-explainer{margin:10px 0 3px}
-#view-stats .stats-form-kind{display:flex;gap:9px;flex-wrap:wrap;margin:10px 0 12px}
-#view-stats .stats-form-kind button{min-width:150px;text-align:left}
-#view-stats .stats-form-kind small{display:block;font-size:11px;color:var(--muted);font-weight:500}
-@media(max-width:800px){
-  #view-stats .stats-scope-toolbar{grid-template-columns:minmax(0,1fr);gap:12px}
-}
-@media(max-width:480px){
-  #view-stats .stats-scope-buttons{gap:5px}
-  #view-stats .stats-scope-buttons button{padding:9px 11px;font-size:12px;flex:1 1 auto}
-  #view-stats .stats-form-kind button{min-width:0;flex:1}
-  #view-stats .stats-period-count-grid{grid-template-columns:minmax(0,1fr)}
-}
 
 
 /* v1.27.0: member form — clear primary score, explicit same-RH sample and separate metrics. */
@@ -4879,7 +4377,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="CWL Planer">
 <meta name="mobile-web-app-capable" content="yes">
-<link rel="stylesheet" href="./cwl-stats-workspace.css?v=1.70.0">
+<link rel="stylesheet" href="./cwl-stats-workspace.css?v=1.71.0">
 </head>
 <body>
 <div id="cloudStartupSplash" class="cloud-startup-splash" role="status" aria-label="Planer wird geöffnet">
@@ -5276,13 +4774,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="settings-subcard" id="settingsAutoRosterBox">
   <h4>Clash-Mitglieder</h4>
   <p class="settings-note">Den automatischen Abgleich, seinen Status und die manuelle Prüfung findest du direkt im Mitglieder-Tab.</p>
-</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.70.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
+</div><div class="settings-subcard" id="settingsAppearanceSection"><h4>Darstellung</h4><div class="settings-row"><div class="field"><label>Farbschema</label><select id="themeSelect"><option value="arena">Arena · Gold (Standard)</option><option value="dark">🌙 Dunkel</option><option value="light">☀️ Hell</option><option value="system">🖥️ System</option><option value="cyber">⚡ Cyberpunk Dunkel</option><option value="cyberlight">🌤️ Cyberpunk Hell</option></select></div><div class="field"><label>App-Version</label><div class="actions"><span class="badge ok" id="appVersion">v1.71.0</span><button class="btn small" id="updateAppBtn" hidden>↻ App aktualisieren</button><span class="statusline" id="autoUpdateStatus">Aktualisiert sich automatisch</span></div>
     <div class="latest-changelog" id="latestChangelog" aria-label="Änderungen der aktuellen App-Version">
-      <div class="latest-changelog-head"><strong>Neu in v1.70.0</strong><span>Clan-Statistik und Spielerprofile</span></div>
+      <div class="latest-changelog-head"><strong>Neu in v1.71.0</strong><span>Spielerduelle und Kriegsarchiv</span></div>
       <ul>
-       <li>30-Tage-Überblick mit Leistungsentwicklung und Spieler-Highlights.</li>
-       <li>CW und CWL filtern, Form vergleichen und Spielerprofile öffnen.</li>
-       <li>Die Grind-Vorschau prüft Raid-Ziele und Bonusgrenzen.</li>
+       <li>Direkte Duelle für CW, CWL und Ranked.</li>
+       <li>Historische Rathausstufen und Zeiträume vergleichen.</li>
+       <li>Kriegsberichte, Formkurven und Spielerprofile öffnen.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -5345,37 +4843,29 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="section-title view-lead-heading"><div class="view-lead-copy"><span class="view-lead-kicker">AUSWERTUNG</span><h3>Clan-Statistik</h3><div class="statusline" id="statsHeaderDescription">Angriffe, Sterne und Zuverlässigkeit – aus den Kriegen, die tatsächlich erfasst wurden.</div></div><button type="button" class="btn small" id="statsRefresh">↻ Aktualisieren</button></div>
     <p id="statsCollectorHealth" class="stats-note" role="status" aria-live="polite">Aktualität der Kriegsdaten wird geprüft …</p>
   </div>
+    <p class="stats-note" id="statsNoCloud">Melde dich an und wähle einen Clan aus, um dessen Kriegsstatistiken zu sehen. Ohne Anmeldung kannst du weiterhin CWL-Aufstellungen planen.</p>
   <dialog class="sx" id="sx-profile" aria-label="Spielerprofil"></dialog>
   <nav id="statsSectionTabs" class="stats-section-tabs" aria-label="Statistikbereiche">
     <button type="button" class="stats-section-tab active" data-stats-section="overview" aria-pressed="true">Überblick</button>
     <button type="button" class="stats-section-tab" data-stats-section="players" aria-pressed="false">CW &amp; CWL</button>
     <button type="button" class="stats-section-tab" data-stats-section="form" aria-pressed="false">Spielerform</button>
     <button type="button" class="stats-section-tab" data-stats-section="compare" aria-pressed="false">Vergleiche</button>
-    <button type="button" class="stats-section-tab" data-stats-section="history" aria-pressed="false">Verlauf & Kriege</button>
+    <button type="button" class="stats-section-tab" data-stats-section="history" aria-pressed="false">Verlauf &amp; Kriegsarchiv</button>
     <button type="button" class="stats-section-tab" data-stats-section="ranked" aria-pressed="false">Ranked</button>
   </nav>
   <section class="card stats-overview-card" data-stats-panel="overview" aria-label="Clanüberblick">
     <div class="sx" id="sx-overview"></div>
-    <details class="sxLegacy"><summary>Datenbasis und Abdeckung aller Kriege</summary>
-    <div class="section-title"><h3>Clan im Überblick</h3></div>
-    <p class="stats-note">Ergebnisse aus allen gespeicherten, abgeschlossenen Kriegen. Deine Filter in „Spielerstatistik“ ändern diesen Überblick nicht.</p>
-    <div id="statsSummary" class="stats-kpis" aria-live="polite"></div>
-    <p id="statsMissedCoverage" class="stats-missed-coverage" aria-live="polite"></p>
-    <div class="statusline" id="statsDataCount">Noch keine Kriege geladen</div>
-    <p id="statsReconciliationNote" class="stats-note" aria-live="polite" hidden></p>
-    <details class="stats-overview-source" id="statsSeasonDisclosure" hidden><summary>Welche Kriege zählen?</summary><p class="stats-season-details" id="statsSeasonDetails"></p></details>
-
-    </details>
     <div class="stats-import-entry" id="statsImportEntry" hidden>
-      <div><strong>Alte Kriege aus ClashPerk importieren</strong>
-        <p>Lade die originalen Excel-Dateien direkt hoch – egal ob zwei, zehn oder hundert Kriege darin stehen. Die App prüft zuerst alles und fragt vor dem Speichern.</p></div>
+      <strong>Alte Kriege aus ClashPerk importieren</strong>
       <button type="button" class="btn" id="statsImportButton" hidden>Excel-Dateien auswählen</button>
       <input type="file" id="statsImportFile" accept=".xlsx,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,.json,application/json" multiple hidden>
     </div>
     <div id="statsFeedback" role="status" class="statusline" aria-live="polite"></div>
     <details id="statsImportHelp" class="stats-coverage-guide">
-      <summary>Welche ClashPerk-Dateien brauche ich?</summary>
-      <p><strong>Für eine vollständige Historie empfehlen wir vier getrennte Exporte.</strong> Öffne Discord und wähle bei jedem Export unter <strong>clans</strong> denselben Clan wie in dieser App.</p>
+      <summary>Datenabdeckung und Importanleitung</summary>
+    <p id="statsMissedCoverage" class="stats-missed-coverage" aria-live="polite"></p>
+    <p id="statsReconciliationNote" class="stats-note" aria-live="polite" hidden></p>
+      <p><strong>Lade Excel-Dateien direkt hoch. Für eine vollständige Historie empfehlen wir vier getrennte Exporte.</strong> Öffne Discord und wähle bei jedem Export unter <strong>clans</strong> denselben Clan wie in dieser App.</p>
       <p><strong>1.</strong> <strong>/export attack-log</strong> mit <strong>war_type: Regular</strong> und <strong>limit: 100</strong> (Maximum).</p>
       <p><strong>2.</strong> <strong>/export attack-log</strong> mit <strong>war_type: CWL</strong> und <strong>limit: 100</strong>.</p>
       <p><strong>3.</strong> <strong>/export missed</strong> für <strong>Regular</strong>, wenn in Discord auswählbar, mit <strong>limit: 100</strong>.</p>
@@ -5384,172 +4874,11 @@ html[data-theme] #view-more .more-menu{max-width:900px}
       <p><strong>Reihenfolge ist flexibel:</strong> Du kannst die Excel-Dateien gemeinsam hochladen oder zunächst die Attack-Logs und danach separat „Missed Attacks“. Ein reiner Missed-Export ergänzt nur bereits gespeicherte, eindeutig passende Kriege; er legt keine neuen an. Ohne passende Missed-Einträge bleiben nicht beobachtete Angriffe „unbekannt“. <strong>limit: 100</strong> umfasst nur die neuesten erfassten Kriege je Export, nicht automatisch die ganze Clan-Geschichte. Bewahre ältere Exporte auf; beim erneuten Import werden Einträge abgeglichen.</p>
       <p><strong>Nicht nötig:</strong> <strong>/export wars</strong> liefert hauptsächlich zusammengefasste Spielerwerte und ersetzt keine einzelnen Angriffe. Der alte Statistik-JSON-Import bleibt als einzelne Datei möglich. Ehemalige Clanmitglieder behalten ihre historischen Ergebnisse, werden aber nicht als aktuelle Mitglieder angezeigt.</p>
     </details>
-    <details class="stats-coverage-guide" id="statsCoverageGuide" hidden>
-      <summary>ClashPerk-Exporte und fehlende Angriffe</summary>
-      <p>Für vollständige Ergebnisse empfehlen wir je Clan vier Exporte: <strong>Attack-Log Regular</strong>, <strong>Attack-Log CWL</strong>, <strong>Missed Regular</strong> und <strong>Missed CWL</strong>, soweit der Discord-Befehl die getrennte Auswahl anbietet, jeweils mit <strong>limit: 100</strong>. Ein gemeinsamer Missed-Export kann bei umfangreicher Historie unvollständig sein. Du kannst die Excel-Dateien zusammen oder nacheinander im Statistik-Überblick prüfen und nach Bestätigung übernehmen. Ein alleiniger Missed-Export benötigt bereits gespeicherte Attack-Logs derselben Kriege. Ein Import prüft vorhandene API-Kriege auf identische Angriffsbelege. Eindeutig identische API-/ClashPerk-Kriege werden in der Statistik nur einmal gezählt; nicht sicher zuordenbare Kriege werden beim Import nicht automatisch zusammengeführt. Historische Kriege mit veraltetem Offen-Status zählen nach belegtem Kriegsende wieder als abgeschlossen; unvollständige Fehlangriffe bleiben ausdrücklich offen. Ohne belegte Angaben können verpasste Angriffe nicht mit null gleichgesetzt werden. <a href="https://docs.clashperk.com/features/logs" target="_blank" rel="noopener noreferrer">ClashPerk-Logs erklärt</a>.</p>
-    </details>
   </section>
-  <section class="card stats-table-card" data-stats-panel="players" aria-label="Frei wählbare Spielerstatistik" hidden>
-    <div class="sx" id="sx-players"></div>
-    <details class="sxLegacy"><summary>Weitere Auswertungen und Angriffsdetails</summary>
-    <div class="section-title"><h3>Spielerstatistik</h3></div>
-    <p class="stats-note">Filter für diese Spielerliste. Die Spielerform bleibt unabhängig.</p>
-    <div class="stats-player-scope" id="statsScopeShortcuts">
-      <div class="stats-scope-toolbar">
-        <div class="stats-scope-group">
-          <span class="stats-scope-label" id="statsTypeLabel">Kriegstyp</span>
-          <div class="stats-scope-buttons" role="group" aria-labelledby="statsTypeLabel">
-            <button type="button" class="active" data-scope-type="all" aria-pressed="true">Alle</button>
-            <button type="button" data-scope-type="normal" aria-pressed="false">CW</button>
-            <button type="button" data-scope-type="cwl" aria-pressed="false">CWL</button>
-          </div>
-        </div>
-        <div class="stats-scope-group stats-scope-periods">
-          <span class="stats-scope-label" id="statsDaysLabel">Zeitraum</span>
-          <div class="stats-scope-buttons" role="group" aria-labelledby="statsDaysLabel">
-            <button type="button" class="active" data-scope-days="all" aria-pressed="true">Gesamt</button>
-            <button type="button" data-scope-days="30" aria-pressed="false">30 Tage</button>
-            <button type="button" data-scope-days="90" aria-pressed="false">90 Tage</button>
-            <button type="button" data-scope-days="180" aria-pressed="false">180 Tage</button>
-            <button type="button" data-scope-days="365" aria-pressed="false">365 Tage</button>
-          </div>
-        </div>
-      </div>
-      <div class="stats-scope-footer">
-        <details class="stats-period" id="statsPeriodConfig">
-          <summary id="statsPeriodSummary">Erweiterte Auswahl · letzte X Kriege</summary>
-          <div class="stats-period-options">
-            <p class="stats-note">Alternativ zum Kalenderzeitraum kannst du die letzten abgeschlossenen Kriege begrenzen.</p>
-            <div class="stats-period-count-grid">
-              <div class="field" id="statsCwField">
-                <label for="statsRange">Normale CWs</label>
-                <select id="statsRange">
-                  <option value="all" selected>Alle normalen CWs</option>
-                  <option value="1">Letzter CW</option><option value="2">Letzte 2 CWs</option>
-                  <option value="3">Letzte 3 CWs</option><option value="5">Letzte 5 CWs</option>
-                  <option value="10">Letzte 10 CWs</option><option value="25">Letzte 25 CWs</option>
-                  <option value="50">Letzte 50 CWs</option>
-                </select>
-              </div>
-              <div class="field" id="statsCwlField">
-                <label for="statsCwlRange">CWL-Durchgänge</label>
-                <select id="statsCwlRange">
-                  <option value="all" selected>Alle CWL-Durchgänge</option>
-                  <option value="1">Letzter Durchgang</option><option value="2">Letzte 2 Durchgänge</option>
-                  <option value="3">Letzte 3 Durchgänge</option>
-                </select>
-              </div>
-            </div>
-          </div>
-        </details>
-        <span class="stats-scope-count-hint" id="statsScopeCountHint" hidden>Auswahl nach Anzahl statt Tagen</span>
-        <button type="button" class="stats-scope-reset" id="statsScopeClear">Zurücksetzen</button>
-      </div>
-      <div class="stats-legacy-controls" hidden aria-hidden="true">
-        <select id="statsType" tabindex="-1" aria-label="Kriegstyp, technische Synchronisation"><option value="all">Alle Kriege</option><option value="normal">Normale CWs</option><option value="cwl">CWL</option></select>
-        <select id="statsPlayerDays" tabindex="-1" aria-label="Zeitraum, technische Synchronisation">
-          <option value="all" selected>Alle erfassten Zeiträume</option>
-          <option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option>
-          <option value="180">Letzte 180 Tage</option><option value="365">Letzte 365 Tage</option>
-        </select>
-      </div>
-    </div>
-    <div class="stats-query-explainer" id="statsScopeExplainer" role="status" aria-live="polite"></div>
-    <details class="stats-scope-details"><summary>Welche Kriege zählen?</summary>
-      <p class="stats-note" id="statsPlayerScope">Die Spielerwerte beziehen sich auf die oben ausgewählten Kriege.</p>
-    </details>
-    <p class="stats-reading-copy">Die <strong>3★-Quote</strong> zeigt echte Dreisterne-Angriffe im gewählten Zeitraum oder in den gewählten Kriegen. Achte immer auch auf die Anzahl der Angriffe: 2 von 2 ergeben 100 %, sind aber wesentlich weniger aussagekräftig als beispielsweise 40 von 60. Ø Sterne bedeutet durchschnittlich erreichte Sterne pro Angriff.</p>
-    <details class="stats-explain" id="statsExplain"><summary>Wie wird hier sortiert?</summary>
-      <p>Standardmäßig wird nach Anzahl der dokumentierten Angriffe sortiert. Bei jeder anderen Sortierung gilt exakt die oben angezeigte Kriegsmenge. Die Nummern sind Listenpositionen und keine Aussage über Spielerstärke. Eine 100%-Quote aus zwei Angriffen ist weniger belastbar als eine Quote aus vielen Angriffen. Die unabhängige Bewertung der jüngeren Form findest du unter „Spielerform“.</p>
-      <p>Alle sichtbaren Werte beziehen sich auf die gewählten Kriege. Gegnerrathaus, Basis-Schwierigkeit, Mirror und Angriffsrolle unterscheiden sich weiterhin; diese Tabelle ist ein Rohdatenvergleich und keine berechnete Stärke-Rangliste.</p>
-    </details>
-    <div class="stats-toggles">
-      <label><input type="checkbox" id="statsSameTH"> Nur Angriffe gegen gleiches oder höheres RH</label>
-      <label><input type="checkbox" id="statsFormer" checked> Ehemalige Spieler anzeigen</label>
-    </div>
-    <div class="stats-filters">
-      <div class="field"><label for="statsSearch">Spieler suchen</label><input type="search" id="statsSearch" placeholder="Name oder Player-Tag …"></div>
-      <div class="field"><label for="statsSort">Sortieren nach</label><select id="statsSort"><option value="hitRate">3★-Quote ↓</option><option value="attacks" selected>Angriffe ↓</option><option value="averageStars">Ø Sterne ↓</option><option value="missed">Verpasst (belegt) ↓</option><option value="name">Name (A–Z)</option></select></div>
-    </div>
-    <div class="stats-player-table" aria-label="Spielerstatistik">
-      <div class="stats-player-head"><span>Nr. · Spieler</span><span>3★-Quote</span><span>Angriffe</span><span>Verpasst</span></div>
-      <div id="statsRows"><div class="stats-empty">Statistik wird geladen …</div></div>
-    </div>
-<p class="stats-note" id="statsMissingNote" hidden></p>
-
-    <p class="stats-asset-credit">Rathausbilder: <a href="https://github.com/ClashKingInc/ClashKingAssets" target="_blank" rel="noopener noreferrer">ClashKingAssets</a> · inoffizielle Fan-App, nicht von Supercell unterstützt.</p>
-    <p class="stats-note" id="statsNoCloud">Melde dich an und wähle einen Clan aus, um dessen Kriegsstatistiken zu sehen. Ohne Anmeldung kannst du weiterhin CWL-Aufstellungen planen.</p>
-    </details>
-
-  </section>
-  <section class="card stats-form-card" data-stats-panel="form" aria-label="Unabhängige Spielerform" hidden>
-    <div class="sx" id="sx-form"></div>
-    <details class="sxLegacy"><summary>Historische Angriffe und RH-Prüfung</summary>
-    <div class="section-title"><div><h3>Spielerform</h3><p class="statusline">Form nach CW + CWL oder ausschließlich CWL, jeweils für die letzten 30, 90 oder 180 Tage.</p></div></div>
-    <div class="stats-form-kind" role="group" aria-label="Form nach Kriegstyp">
-      <button type="button" class="active" data-form-kind="all" aria-pressed="true">Gesamtform <small>CW + CWL</small></button>
-      <button type="button" data-form-kind="cwl" aria-pressed="false">CWL-Form <small>Nur CWL</small></button>
-    </div>
-    <div class="stats-form-window" role="group" aria-label="Zeitraum für Spielerform wählen">
-      <button type="button" data-form-window="30" aria-pressed="false">30 Tage <small>Kurzfristig</small></button>
-      <button type="button" data-form-window="90" class="active" aria-pressed="true">90 Tage <small>Mittelfristig</small></button>
-      <button type="button" data-form-window="180" aria-pressed="false">180 Tage <small>Langfristig</small></button>
-    </div>
-    <p class="stats-reading-copy">Der <strong>Formwert</strong> gewichtet gleich-RH-Leistung und belegte Zuverlässigkeit. Ohne CWL-Einsätze gibt es keine CWL-Form – keinen 0-Wert.</p>
-    <div class="stats-form-controls">
-      <div class="field"><label for="statsFormSearch">Spieler suchen</label><input id="statsFormSearch" type="search" placeholder="Name oder Player-Tag …"></div>
-      <div class="field"><label for="statsFormSort">Sortieren</label><select id="statsFormSort"><option value="evidence" selected>Formwert (empfohlen)</option><option value="hitRate">3★-Quote</option><option value="reliability">Zuverlässigkeit</option><option value="name">Spielername (A–Z)</option></select></div>
-    </div>
-    <p class="stats-note" id="statsFormIntro"></p>
-    <details class="stats-form-method" id="statsFormDetails"><summary>Warum steht 100 % nicht immer oben?</summary>
-      <p><strong>Leistung (65 %):</strong> „Gleiches RH“ bedeutet: Angreifer und Ziel haben dieselbe Rathausstufe. Die 3★-Quote wird vorsichtig an die Anzahl der Angriffe angepasst. Bei wenigen Angriffen wird die Leistung weniger sicher eingeschätzt (Wilson-Untergrenze, z = 1,28).</p>
-      <p><strong>Zuverlässigkeit (35 %):</strong> Nachweislich ausgeführte Angriffe geteilt durch belegte Pflichtangriffe. Verpasste Angriffe senken diesen Wert, sind aber <strong>keine ausgeführten 0★-Angriffe</strong>.</p>
-      <p><strong>Bei gleichem Ergebnis:</strong> Erst der Formwert (bei fehlender Zuverlässigkeit der Leistungswert), dann der Durchschnitt der Sterne, danach die durchschnittliche Zerstörung in %. Die Prozente zählen nur für echte Angriffe gegen gleiches RH und nur dann als Gleichstandsentscheidung, wenn sie bei beiden Spielern für alle vergleichbaren Angriffe erfasst sind. Diese Ergänzung verändert die Formel 65/35 nicht.</p>
-      <p>100 % Dreisterne aus einem einzelnen Angriff bedeuten nicht automatisch einen Formwert von 100 Punkten.</p>
-      <p><strong>Bei Datenlücken:</strong> Wenn verpasste Angriffe sicher belegt sind, berechnen wir aus ausgeführten und bestätigten Fehlangriffen einen <strong>mit ≈ gekennzeichneten vorläufigen Formwert</strong>. Weitere unbekannte Angriffe können den tatsächlichen Wert verändern. Ohne vollständige Abdeckung und ohne bestätigte Fehlangriffe zeigen wir nur die Leistung – keine erfundenen 100 % Zuverlässigkeit. Fehlangriffe zählen niemals als ausgeführte 0★-Angriffe. Diese Werte sind eine Orientierung, keine Spielstärke-Prognose.</p>
-      <p>Je nach Umschaltung nutzt die Spielerform alle abgeschlossenen CWs/CWL-Kriegstage oder nur CWL-Kriegstage des ausgewählten Clans der letzten 30, 90 oder 180 Kalendertage – unabhängig von den Filtern der Spielerstatistik. Eigene Angriffe gegen niedrigere oder höhere RH erscheinen nur in den aufklappbaren Angriffsdetails.</p>
-      <p><strong>Aktuelles RH prüfen:</strong> Bei Spielern mit dokumentierten Angriffen lässt sich das aktuelle öffentliche Clash-Profil nach Anmeldung gezielt abrufen. Der angegebene Prüfzeitpunkt unterscheidet den aktuellen Stand von damaligen Rathausstufen. Die Historie und der Formwert werden dabei nicht verändert.</p>
-    </details>
-    <div class="stats-form-rows" id="statsFormRows" aria-live="polite"></div>
-    
-    </details>
-
-  </section>
-  <section class="card stats-compare-card" data-stats-panel="compare" aria-label="Rathaus-Vergleiche" hidden>
-    <div class="section-title"><div><h3>Vergleiche</h3><p class="statusline">Wähle die Kriege für diesen Vergleich. Andere Statistikbereiche bleiben davon unberührt.</p></div></div>
-    <div class="stats-context-controls">
-      <div class="field"><label for="statsCompareType">Kriegsart</label><select id="statsCompareType"><option value="all">CW und CWL</option><option value="normal">Nur CW</option><option value="cwl">Nur CWL</option></select></div>
-      <div class="field"><label for="statsCompareDays">Zeitraum</label><select id="statsCompareDays"><option value="all">Alle erfassten Kriege</option><option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option><option value="180">Letzte 180 Tage</option></select></div>
-    </div>
-    <p class="stats-note" id="statsCompareScope"></p>
-    <div class="section-title"><div><h3>Angriffe nach Gegner-Rathaus</h3><p class="statusline">Erfasste Angriffe nach Gegner-Rathaus und Kriegsart.</p></div></div>
-    <p class="stats-note">Niedriger / gleich / höher vergleicht das Rathaus des Gegners mit dem des Angreifers. Gleiche Rathausstufe bedeutet nicht automatisch gleich starke Basen. Bei fehlendem RH zählen Angriffe separat als „Unbekannt“.</p>
-    <div id="statsMatchupComparison" class="stats-matchup-comparison" aria-live="polite"></div>
-    <div class="stats-duel">
-      <div class="section-title"><div><h3>Zwei Spieler direkt vergleichen</h3><p class="statusline">Beide Spieler werden in denselben ausgewählten Kriegen verglichen. Anzahl und Schwierigkeit der Angriffe können sich unterscheiden.</p></div></div>
-      <div class="stats-duel-controls">
-        <div class="field"><label for="statsDuelLeft">Spieler A</label><select id="statsDuelLeft" aria-label="Ersten Spieler auswählen"><option value="">Spieler wählen</option></select></div>
-        <div class="field"><label for="statsDuelRight">Spieler B</label><select id="statsDuelRight" aria-label="Zweiten Spieler auswählen"><option value="">Spieler wählen</option></select></div>
-        <label class="stats-duel-checkbox"><input type="checkbox" id="statsDuelSameTH" checked> Nur Angriffe auf gleiches RH vergleichen</label>
-      </div>
-      <div id="statsDuelResults" aria-live="polite"></div>
-    </div>
-  </section>
-  <section class="card stats-war-history-card" data-stats-panel="history" aria-label="Kriegsverlauf" hidden>
-    <div class="section-title"><div><h3>Verlauf & einzelne Kriege</h3><p class="statusline">So haben sich 3★-Quote und durchschnittliche Sterne entwickelt. Darunter findest du die einzelnen Kriege.</p></div></div>
-    <div class="stats-trend-controls">
-      <div class="field"><label for="statsTrendType">Kriegsart</label><select id="statsTrendType"><option value="all">CW und CWL</option><option value="normal">Nur CW</option><option value="cwl">Nur CWL</option></select></div>
-      <div class="field"><label for="statsTrendDays">Zeitraum</label><select id="statsTrendDays"><option value="all">Alle erfassten Kriege</option><option value="30">Letzte 30 Tage</option><option value="90">Letzte 90 Tage</option><option value="180">Letzte 180 Tage</option><option value="365">Letzte 365 Tage</option></select></div>
-      <div class="field"><label for="statsTrendMetric">Kennzahl</label><select id="statsTrendMetric"><option value="hitRate">3★-Quote</option><option value="averageStars">Ø Sterne je Angriff</option></select></div>
-      <div class="field"><label for="statsTrendGranularity">Anzeigen nach</label><select id="statsTrendGranularity"><option value="week" selected>Kalenderwoche (KW)</option><option value="day">Tag</option><option value="month">Monat</option></select></div>
-    </div>
-    <p class="stats-note"><span class="stats-chart-legend"><span><i class="legend-normal" aria-hidden="true"></i> Normaler CW</span><span><i class="legend-cwl" aria-hidden="true"></i> CWL</span></span> Kreise: CW · Rauten: CWL. <b>KW 12/26</b> bedeutet Kalenderwoche 12 im Jahr 2026. Lücken ohne erfasste Angriffe sind keine 0-%-Werte.</p>
-    <p id="statsTrendScope" class="stats-note" aria-live="polite"></p>
-    <div id="statsTrendChart" class="stats-trend-chart" aria-live="polite"></div>
-    <div id="statsTrendTable" class="stats-trend-table" aria-label="Verlaufswerte mit Anzahl erfasster Angriffe"></div>
-    <div class="section-title stats-war-list-title"><h3>Einzelne Kriege</h3></div>
-    <p class="statusline">Öffne einen Krieg, um die erfassten Angriffe und Sterne anzusehen. Die Sternsumme hier ist nicht das offizielle Kriegsergebnis.</p>
-    <div id="statsWarHistory"><p class="stats-note">Kriege werden geladen …</p></div></section>
+  <section class="card" data-stats-panel="players" hidden><div class="sx" id="sx-players"></div></section>
+  <section class="card" data-stats-panel="form" hidden><div class="sx" id="sx-form"></div></section>
+  <section class="card" data-stats-panel="compare" hidden><div class="sx" id="sx-compare"></div></section>
+  <section class="card" data-stats-panel="history" hidden><div class="sx" id="sx-history"></div></section>
   <section id="statsRanked" class="card" data-stats-panel="ranked" aria-labelledby="statsRankedTitle" hidden>
     <div class="section-title ranked-title"><h3 id="statsRankedTitle">Ranked</h3><span class="ranked-sync stats-note" role="status"></span></div>
     <div class="ranked-filters" hidden>
@@ -5630,13 +4959,13 @@ html[data-theme] #view-more .more-menu{max-width:900px}
     <div class="help-item"><b>Clan wechseln &amp; Laden</b><div>Beim Wechsel zwischen verknüpften Clans bleibt die vorherige Clanansicht verborgen, bis das neue Profil geladen wurde. Bei einem Verbindungsproblem erscheint „Erneut laden“ statt gemischter Clan-Daten. Bereits gespeicherte Pläne bleiben bestehen. Beim Start und bei längeren Abrufen zeigen Ladeleiste und Text den tatsächlichen Arbeitsschritt. In der laufenden Planung bleibt die App bedienbar; „Planstand prüfen“ ist auch bei gültiger Aufstellung verfügbar und prüft die aktuelle Profilrevision und das gespeicherte Serverergebnis, ohne eine zusätzliche Berechnung zu starten. „Neu berechnen“ fordert dagegen eine erneute Serverberechnung an; bei gültigem bisherigen Plan bleibt dieser währenddessen sichtbar. Der Auftragsstatus zeigt auch unveränderte Ergebnisse. Letzte Berechnung, Aufstellungsänderung und Clash-Datenstand sind getrennt; der Serverabruf bleibt ein eigener Zeitpunkt. Unbekannte ältere Zeiten werden nicht nachträglich geschätzt. Bei ausstehender intelligenter Aufstellung zeigt der Balken eine ausdrücklich geschätzte Wartezeit und den geschätzten Fortschritt. Die normale Serverprüfung läuft ungefähr einmal pro Minute; die App prüft neue Ergebnisse häufiger. Bei Verzögerung endet die Prozent- und Restzeitschätzung; der Ergebnisabruf läuft weiter. Modus und Automatik können bei gültigem Clan- und Zyklusstand unabhängig von der Berechnung gespeichert werden. Die App bestätigt den Speicherstatus; erst ein bestätigtes Ergebnis gilt als fertig. Unter Kriegstage kannst du Clash-Daten direkt abgleichen. Der vorläufige Standardplan ist in dieser Phase keine Wechselanweisung. Erfolgreiche gemeinsame Aktualisierungen laufen im Hintergrund; nicht automatisch auflösbare Konflikte schützen deine offenen Änderungen. Im lokalen Offline-Planer gelten eigene Profile.</div></div>
     <div class="help-item"><b>Rathaus &amp; Planung</b><div>RH bedeutet Rathausstufe. Im verbundenen Cloud-Clan stammt die aktuelle Stufe aus Clash, nicht aus einer manuellen Eingabe. Historische Angriffe behalten ihre damalige Rathausstufe. In der Offline-Planung kann die Stärke manuell geschätzt werden. Die automatische CWL-Einteilung nutzt weiterhin Fairness, Einsatzziele und Tagesregeln; der Formwert ist keine automatische Einsatzgarantie.</div></div>
     <div class="help-item"><b>Formwerte in Mitglieder</b><div>Wähle CW-Form (30 Tage), CWL-Form (letzte abgeschlossene Liga) oder Kombi-Form (CW der letzten 30 Tage, letzte abgeschlossene CWL und bereits abgeschlossene Tage der laufenden CWL; keine ältere persönliche Liga als Ersatz). Der gewählte Wert steht groß auf der Karte. Angriffe gegen dasselbe Rathaus zum Zeitpunkt des Angriffs zählen für die Leistung. Auch nach einem Upgrade bleiben diese Angriffe im jeweiligen Zeitraum gültig. Nur wenn frühere Rathausstufen einfließen, zeigt die Liste die tatsächliche Basis (z. B. Basis: RH18 + 19). In der geöffneten Karte stehen die Angriffszahlen je Rathausstufe. Ein Upgrade allein macht den Wert nicht vorläufig. Die Sortierung nach Leistung verwendet genau den angezeigten Wert. Kleine Stichproben sind vorläufig. Die 3★-Quote umfasst nur vergleichbare ausgeführte Angriffe. Zuverlässigkeit berücksichtigt alle belegten ausgeführten und verpassten Pflichtangriffe im gewählten Zeitraum, unabhängig vom RH. Die Form kombiniert 65 % Leistung und 35 % Zuverlässigkeit. Ist die Zuverlässigkeit nicht ausreichend belegt, erscheint nur der Leistungsindex mit „≈“ und „Nur Leistung“. Unvollständige Nachweise bleiben vorläufig oder unbekannt. Die Sortierung ist deine persönliche Ansicht und verändert nicht die Planung. Bei weiteren verknüpften Clans, für die du bereits Leserechte hast, zählen dokumentierte Angriffe desselben Spielertags mit. Die Quellen stehen auf der Karte. Nicht sicher abgleichbare Doppelimporte werden für diese Form ausgelassen.</div></div>
-    <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>Öffne unter CW &amp; CWL oder Spielerform einen Namen für das Profil. Mit ✕ kommst du zur gleichen Liste zurück. Im Überblick gelten 30 Tage. Der Formrang setzt je nach Zeitraum 6, 12 oder 20 gleichwertige Angriffe voraus. Die Statistik beeinflusst die Aufstellung nicht. In der zusätzlichen <b>Spielerstatistik</b> wählst du CW/CWL sowie Gesamt/30/90/180/365 Tage direkt; unter „Erweiterte Auswahl“ alternativ die letzten X CWs oder CWL-Durchgänge. Zeitraum und Anzahl begrenzen nicht heimlich gleichzeitig. <b>Spielerform</b> ist davon unabhängig: „Gesamtform“ (CW + CWL) und „CWL-Form“ (nur CWL), jeweils 30/90/180 Tage. Im Formtab zählen vergleichbare Angriffe derselben Rathausstufe; andere RH findest du in Angriffsdetails. Sortierung nach Formwert ist nicht dasselbe wie Sortierung nach 3★-Quote. Bei gleichem Formwert werden Ø Sterne und danach Ø Zerstörung als zusätzliche Entscheidung verwendet, sofern die Zerstörungsprozente bei beiden Spielern vollständig belegt sind. Fehlen Prozentwerte, gelten sie als unbekannt und nicht als 0 %. Ein Listenplatz ist keine garantierte Spielstärke.</div></div>
+    <div class="help-item"><b>Spielerstatistik &amp; Spielerform</b><div>Öffne unter CW &amp; CWL oder Spielerform einen Namen für das Profil. Mit ✕ kommst du zur gleichen Liste zurück. Im Überblick gelten 30 Tage. Der Formrang setzt je nach Zeitraum 6, 12 oder 20 gleichwertige Angriffe voraus. Die Statistik beeinflusst die Aufstellung nicht. Ø Sterne bedeutet durchschnittlich erreichte Sterne pro Angriff. Nutze das Info-Symbol für die berücksichtigten Rathausstufen. Ohne bestätigte Zuverlässigkeit gibt es keinen Formrang. Aktuelles RH und berechtigte Clan-Historien kannst du im Profil abfragen.</div></div>
     <div class="help-item"><b>Nachweise &amp; andere Clans</b><div>Unbekannte Angriffe werden nicht als verpasst angenommen. Importierte und über Clash erfasste Angriffe bleiben mit ihrer Herkunft und Datenabdeckung nachvollziehbar. Bei berechtigtem Zugriff kannst du in „Angriffsdetails“ auch dokumentierte Angriffe eines Spielers aus anderen eigenen Clans gezielt anzeigen; sie werden nicht ungeprüft addiert. Das <b>aktuelle öffentliche Clash-Profil</b> kann mit Prüfzeitpunkt gesondert abgerufen werden und verändert historische Angriffe nicht.</div></div>
     <div class="help-item"><b>Mehr: Goldpass-Verlosung</b><div>Der Clanbesitzer kann je CWL-Saison eine optionale Verlosung vorbereiten. Die empfohlene Vorlage zählt 1 Los je Angriff und 3 Zusatzlose je Dreier. Mindestanzahl an Dreiern und Ausschluss bei bestätigten Fehlangriffen lassen sich einstellen; eine ausdrücklich erlaubte Ausnahme betrifft nur den Fehlangriff. Andere Vorlagen bleiben verfügbar. Startlose gelten einmal je Teilnehmer. Mindestleistung und eigene Regeln bleiben einstellbar. Eine unverbindliche Testziehung mit Losbahn ist jederzeit möglich, sobald gültige Lose vorhanden sind. Während der CWL ist die Vorschau vorläufig. Der Server bestätigt die vollständigen Aufstellungen und Angriffszahlen, bevor die offizielle Ziehung möglich ist. Speichere die Regeln und prüfe den Veranstalter. Erst die ausdrückliche Bestätigung zieht einen Gewinner entsprechend den Losen. Das Ergebnis ist einmalig und bleibt mit seinen Regeln und Teilnehmerdaten erhalten. Kein automatischer Kauf oder Versand.</div></div>
     <div class="help-item"><b>Goldpass: Flexible Grind-Ziele</b><div>Standardmäßig müssen alle gewählten Ziele erfüllt sein. Neue Grind-Events werten einzelne Pflicht- und Wahlziele; alte Kategorien bleiben unverändert. Die drei Stufen schlagen zeitabhängige Ziele vor, die du vor dem Start anpassen kannst. Multiplayer, Ranked und Clanspiele sind separat wählbar. Clanspiele nutzen beobachtete Games-Champion-Zuwächse; echte Punkte sind erst während der Spiele überprüfbar. Wähle sie daher als optionales Ziel. Bonuslose sind optional und begrenzt. Die Gewinngewichtung bezeichnet das relative Losgewicht, nicht die absolute Gewinnwahrscheinlichkeit. Die öffentliche Eventseite bietet private Problemmeldungen an die Clanverwaltung. Discord bleibt als Alternative verfügbar. Offene Nachweise werden vor der Ziehung geprüft. CWL hat eine eigene Verlosung.</div></div>
     <div class="help-item"><b>Goldpass: Grind-Raids</b><div>Neue Raid-Ziele stehen bereit, sobald der Hintergrunddienst aktiv ist. Nur belegte abgeschlossene Wochenenden innerhalb des Kampagnenzeitraums zählen; das persönliche Angriffslimit enthält den Bonusangriff. Fehlende oder widersprüchliche Daten bleiben offen. Die Zeitraumvorschau ist eine Schätzung, noch keine Ranked-Wertung. Raid-Rohdaten sind im verschlüsselten Serverbackup, nicht im manuellen Clanexport enthalten.</div></div>
     <div class="help-item"><b>Goldpass: Grind-Spenden</b><div>Der Spendenfortschritt beginnt bei null. Nur Zuwächse zwischen bestätigten Beobachtungen, die vollständig im Kampagnenzeitraum liegen, zählen. Bereits belegte Zuwächse bleiben bei einem Zählerreset oder einer Rückkehr in den Clan erhalten. Alte Spendenstände werden nicht übernommen. Spieler können während der Kampagne beitreten. Nicht eindeutig zuordenbare Intervalle und unbemerkte Resets können Lücken verursachen; offene Teilnahmefälle werden vor der Ziehung geprüft.</div></div>\n    <div class="help-item"><b>Mehr: Clan &amp; Konto, Archiv und Sicherungen</b><div>Unter <b>Clan &amp; Konto</b> wechselst du zwischen deinen verbundenen Clans und siehst deine <b>App-Rolle</b>. Beobachter können lesen, aber nicht den CWL-Plan oder die Clanregeln bearbeiten. Vizes können je nach Planfreigabe mitplanen; der Besitzer verwaltet die wichtigsten Rechte. Diese App-Rollen sind keine Clash-Ränge. Im <b>CWL-Archiv</b> erscheint jede offiziell zugeordnete Saison nur einmal. Öffne den Monat und wechsle zwischen <b>Kriegstage, Tabelle, Spieler und Einsätze</b>. Die <b>Gruppenergebnisse aus Clash</b> und deine <b>archivierten CWL-Pläne</b> bleiben technisch unabhängig, werden aber innerhalb desselben Saisonrückblicks angezeigt. Manuelle und importierte Pläne ohne sichere Clan-Zuordnung behalten einen eigenen Eintrag – allein derselbe Monatsname reicht nicht für eine Zusammenführung. Bei fehlenden Clash-Ergebnissen bleiben gesicherte <b>Planaufstellungen</b> sichtbar, ohne als tatsächliche Einsätze zu gelten. Unter <b>Einsätze</b> gibt es eine Übersicht mit geplanter Aufstellung, bestätigter Clash-Aufstellung, Angriffs-/Sternbelegen und einer ausklappbaren Tagesmatrix. Über <b>Mit Clash abgleichen</b> kannst du bekannte Endstände erneut prüfen; unbekannte Ergebnisse werden nicht geschätzt. Nur mit Bearbeitungsrecht lassen sich einzelne gespeicherte Pläne im Reiter Einsätze löschen. <b>Automatische Plan-Sicherungspunkte</b> unter Backup &amp; Import → Erweiterte Wiederherstellung enthalten frühere CWL-Planstände, nicht die Statistik oder Benutzerkonten; nur der Besitzer kann sie wiederherstellen. Unter <b>Backup &amp; Import</b> kannst du zusätzlich eine JSON-Datei exportieren. Vor dem Löschen eines Archivplans solltest du eine eigene Sicherung anlegen.</div></div>
-    <div class="help-item"><b>Statistik: Vergleiche &amp; Verlauf</b><div>Unter <b>Vergleiche</b> wählst du Kriegsart und Zeitraum unabhängig von der Spielerstatistik. Bei der Rathaus-Auswertung zählt der Vergleich von Angreifer- und Gegner-Rathaus; unbekannte Rathausstufen bleiben separat. Für einen direkten Spielervergleich brauchen beide Spieler erfasste Angriffe. <b>Verlauf &amp; Kriege</b> zeigt die 3★-Quote oder Ø Sterne <b>pro Angriff</b> nach Tag, Kalenderwoche oder Monat. <b>KW 12/26</b> heißt Kalenderwoche 12 im Jahr 2026. Jeder Wert beruht auf den tatsächlich erfassten Angriffen; fehlende Zeiträume sind keine 0-%-Ergebnisse. Öffne die Tabelle für die genaue Angriffsanzahl pro Zeitraum und darunter einen Krieg für die erfassten Einzelangriffe. Die dortige Sternsumme ist nicht das offizielle Kriegsergebnis. Wähle bei leeren Ergebnissen einen größeren Zeitraum oder eine andere Kriegsart.</div></div>
+    <div class="help-item"><b>Statistik: Vergleiche &amp; Verlauf</b><div>Vergleiche zwei Spieler, historische Rathausstufen oder zwei gleich lange Zeiträume. Ranked-Duelle setzen denselben Modus, Turnierstart und dieselben Limits voraus. Im Verlauf markieren gestrichelte Linien Abstände zwischen Messungen. Öffne im Kriegsarchiv einen Gegner oder CWL-Tag für Aufstellung und Log. Nur gespeicherte Ergebnisse zählen. Eine Aufstellung allein belegt keine verpassten Angriffe.</div></div>
     <div class="help-item"><b>Einsatzverteilung</b><div>Im <b>gemeinsamen Cloud-Clan</b> bedeutet <b>Ausgeführt</b> einen durch Clash belegten Angriff dieser CWL – auch wenn der Krieg noch läuft. <b>Offen</b> sind geplante oder in Clash fixierte Einsätze ohne belegten Angriff; ein bereits abgeschlossener Kriegstag ohne Angriffsbeleg ist <b>ungeklärt</b>, nicht automatisch ein verpasster oder ausgeführter Angriff. <b>Gesamt</b> umfasst die dokumentierten Einsätze und die Planung. Im <b>lokalen Gastmodus</b> bleiben Gespielt/Geplant die manuell bestätigten Kriegstage. „6 von 7 Tagen verfügbar“ bedeutet: An sechs Kriegstagen gilt kein „RAUS“. Das ist <b>kein Einsatzziel</b>. Tippe auf einen Spieler für einzelne Kriegstage: geplant, in Clash fix, gespielt oder bereits angegriffen, mit belegten 0–3★-Ergebnissen; daneben stehen in der Cloud die <b>3★-Quote und Ø Sterne der aktuell erfassten CWL-Angriffe</b> mit Fallzahl. Die Mitgliederliste zeigt dagegen bevorzugt die Form aus der letzten belegten CWL, sonst ausdrücklich die letzten fünf normalen CWs; das ist eine andere Datenbasis als die aktuelle Einsatzverteilung. Das <b>8★-Ziel</b> zählt kumulierte CWL-Sterne, keine Durchschnittssterne. Bei unvollständigem Datenstand ist ein unbekannter Angriff keine 0★ und ein geplanter Angriff keine Garantie.</div></div>
     <div class="help-item"><b>Kriegsgröße und verkürzte CWL</b><div>Mit einem verknüpften Clash-Clan übernimmt die Cloud-Planung die offiziell gemeldete Größe der Tagesaufstellung (etwa 15 oder 30) und die Zahl der Kriege. Acht Clans spielen normalerweise sieben Kriege; bei sechs Clans sind es fünf. Während Clash noch keine verlässlichen Gruppendaten liefert, bleibt der bisherige Plan erhalten. Gespielte Tage werden bei einer Abweichung nicht automatisch umgeschrieben. Die Teilnehmerliste ist nicht dasselbe wie die Größe einer einzelnen Kriegsaufstellung. Für lokale Pläne ohne API kannst du Größe und Kriegstage weiterhin selbst wählen; alte 5-gegen-5-CWLs bleiben im Archiv nachvollziehbar.</div></div>
     <div class="help-item"><b>Planfreigabe zwischen den CWLs</b><div>Im verknüpften Cloud-Clan kann der Clanführer die aktuelle Planung während der Vorbereitung und laufenden CWL freigeben. Nach einem durch Clash bestätigten Saisonende oder während einer bestätigten Pause zeigt „Mitglieder“ stattdessen einen kurzen Hinweis. Sobald eine neue CWL offiziell erkannt und der neue Plan eröffnet ist, steht die Freigabe wieder bereit. Alte Freigaben und Vorschläge bleiben bei ihrer Saison. Bei unklaren Clash-Daten wird kein Saisonende angenommen. Im Gastmodus ändert sich nichts. Serverseitig werden Freigaben und Vorschläge außerdem an Saison und Planzyklus gebunden. Ein alter Tab muss nach einem Zykluswechsel neu laden. Ist der letzte CWL-Krieg durch Clash als beendet belegt, sperrt der Server weitere Freigaben für diese Saison. Fehlen Abschlussnachweise, wird kein Ende erfunden.</div></div>
@@ -6022,15 +5351,15 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
  <div class="cloud-change-actions"><button class="btn small" id="cloudChangeDetails" type="button">Änderungen ansehen</button><button class="btn small primary" id="cloudChangeReload" type="button" hidden>Cloud-Stand laden</button><button class="btn small" id="cloudChangeDismiss" type="button" aria-label="Hinweis schließen">✕</button></div>
 </div>
 <div class="toast" id="toast">Änderungen gespeichert ✓</div>
-<script src="./clan-management-core.js?v=1.70.0"></script>
-<script src="./clan-management-missed-core.js?v=1.70.0"></script>
-<script src="./clan-management-cw-core.js?v=1.70.0"></script>
-<script src="./clan-management-cw-view.js?v=1.70.0"></script>
-<script src="./cwl-deployment-filters.js?v=1.70.0"></script>
-<script src="./cwl-planning-core.js?v=1.70.0"></script>
-<script src="./cwl-plan-whatif.js?v=1.70.0"></script>
+<script src="./clan-management-core.js?v=1.71.0"></script>
+<script src="./clan-management-missed-core.js?v=1.71.0"></script>
+<script src="./clan-management-cw-core.js?v=1.71.0"></script>
+<script src="./clan-management-cw-view.js?v=1.71.0"></script>
+<script src="./cwl-deployment-filters.js?v=1.71.0"></script>
+<script src="./cwl-planning-core.js?v=1.71.0"></script>
+<script src="./cwl-plan-whatif.js?v=1.71.0"></script>
 <script>
-const APP_VERSION="v1.70.0";
+const APP_VERSION="v1.71.0";
 const DATA_VERSION=9;
 const STORAGE_KEY="cwl_planer_mobile_v9";
 const RECOVERY_KEY="cwl_planer_mobile_v9_recovery";
@@ -8351,7 +7680,7 @@ async function openReleaseHistory(source="more"){
  const host=document.getElementById("updatesHistory");
  try{
   // Load only when opened, never during the Cloud login or live-war refresh.
-  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.70.0");
+  releaseHistoryData=await import("./cloud-release-history.mjs?v=1.71.0");
   if(document.getElementById("view-updates").classList.contains("active"))renderReleaseHistory();
  }catch(error){
   if(document.getElementById("view-updates").classList.contains("active"))
@@ -8492,7 +7821,7 @@ async function openGoldpassPreview(){
  try{
   if(!goldpassView){
    root.textContent="Vorschau wird geladen …";
-   const module=await import("./cwl-goldpass-view.mjs?v=1.70.0");
+   const module=await import("./cwl-goldpass-view.mjs?v=1.71.0");
    const now=goldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-goldpass").classList.contains("active"))return;
    goldpassView=module.createGoldpassPreview({root,getProfile:()=>state,getContext:goldpassContext,
@@ -8526,7 +7855,7 @@ let activityMemberView=null,activityMemberImport=0,activityMemberScope=null;
   try{
    if(!activityMemberView){
     root.textContent="Mitgliedsmerkmale werden geladen …";
-    const m=await import("./cwl-activity-member-view.mjs?v=1.70.0");
+    const m=await import("./cwl-activity-member-view.mjs?v=1.71.0");
     const now=activityGoldpassContext();
     if(token!==activityMemberImport||!activityMemberPanel.open||now?.clanId!==c.clanId||now?.clanTag!==c.clanTag||now?.session!==c.session)return;
     activityMemberView=m.createActivityMemberView({root,getContext:activityGoldpassContext,api:r=>window.CWLCloud.activityMemberRequest(r)});
@@ -8550,7 +7879,7 @@ async function openActivityGoldpass(){
  try{
   if(!activityGoldpassView){
    root.textContent="Verlosungen werden geladen …";
-   const module=await import("./cwl-activity-campaign-view.mjs?v=1.70.0");
+   const module=await import("./cwl-activity-campaign-view.mjs?v=1.71.0");
    const now=activityGoldpassContext();
    if(now?.clanId!==context.clanId||now?.clanTag!==context.clanTag||now?.session!==context.session||!document.getElementById("view-activity-goldpass").classList.contains("active"))return;
    activityGoldpassView=module.createActivityCampaignView({root,getContext:activityGoldpassContext,api:request=>window.CWLCloud.activityCampaignRequest(request),
@@ -8869,6 +8198,6 @@ window.CWLLegacy={
  saveJson:()=>exportActiveProfile()
 };
 </script>
-<script type="module" src="./cloud-sync.mjs?v=1.70.0"></script>
+<script type="module" src="./cloud-sync.mjs?v=1.71.0"></script>
 </body>
 </html>

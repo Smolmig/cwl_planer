@@ -24,17 +24,9 @@ test("Combined statistics applies separate limits to normal CW and CWL seasons",
 });
 
 test("Stats controls are compact but individually selectable",()=>{
- const html=file("cloud-app.html"),ui=file("cwl-stats.mjs");
- assert.match(html,/id="statsPeriodConfig"/);
- assert.match(html,/id="statsPeriodSummary"/);
- assert.match(html,/id="statsRange"/);
- assert.match(html,/id="statsCwlRange"/);
- assert.match(html,/3★-Quote/);
- assert.match(html,/>Verpasst</);
- assert.match(ui,/type,last,cwlSeasons,playerDays,sameHigher/);
- assert.match(ui,/id="statsCwlField"|statsCwlField/);
- assert.match(ui,/assets\.clashk\.ing\/buildings\/home-village\/town_hall/);
- assert.match(ui,/onerror='this\.remove\(\)'/);
+ const ui=file("cwl-stats-workspace.mjs")
+ for(const key of ["Zeitraum","Letzte X Kriege","Verpasst","Rathaus","Gegner-Rathaus","Mitgliedschaft"])assert.ok(ui.includes(key))
+ assert.match(ui,/stats-th-icon/)
 });
 
 test("Account control fits without truncating the clan name",()=>{

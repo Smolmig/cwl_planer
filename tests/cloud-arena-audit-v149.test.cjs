@@ -21,12 +21,12 @@ test("Arena theme overrides interactive surfaces and visibly enabled clan synchr
     'html[data-theme="arena"] body',
     'html[data-theme="arena"] .modalbox',
     'html[data-theme="arena"] .member',
-    'html[data-theme="arena"] .stats-player',
     'html[data-theme="arena"] .btn.primary:not(:disabled)',
     'html[data-theme="arena"] #cloudMembersSyncBtn:not(:disabled)',
     'html[data-theme="arena"] .btn:disabled',
     'html[data-theme="arena"] :is(input,select,textarea)'
   ])assert.ok(css.includes(selector),selector);
+  assert.match(fs.readFileSync(path.join(root,"cwl-stats-workspace.css"),"utf8"),/\.sxRow[^{]*\{[^}]*background: transparent/);
   assert.match(css,/color-scheme:dark/);
   assert.match(css,/border-color:#f0d395;color:#221b11;opacity:1/);
 });

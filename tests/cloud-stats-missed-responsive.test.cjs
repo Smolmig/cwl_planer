@@ -25,17 +25,8 @@ test("CW and CWL missed coverage stays readable at 320–1366px in all themes",{
       const coverage=document.getElementById("statsMissedCoverage");
       coverage.textContent="Nachgewiesene Ausfälle: CW: 57 verpasst · 30/30 Kriege vollständig · "+
        "CWL: mind. 2 verpasst · 1/22 Kriege vollständig erfasst";
-      const rows=document.getElementById("statsRows");
-      rows.innerHTML="<div class='stats-player-row'>"+
-       "<div class='stats-player'><span class='stats-th'>RH18</span>"+
-       "<div class='stats-name'><b>Viel zu langer Clan-Spielername</b></div></div>"+
-       "<div class='stats-hit-cell'><strong class='stats-rate'>72 %</strong>"+
-       "<small class='stats-rate-avg'>Ø 2,55 ★</small></div>"+
-       "<span class='stats-number'>27</span>"+
-       "<span class='stats-number stats-missed-cell warn'>"+
-       "<strong>mind. 12</strong><small>CW 11</small><small>CWL mind. 1</small></span></div>";
-      const item=rows.querySelector(".stats-missed-cell");
-      const text=item.querySelector("small");
+      document.getElementById("statsImportHelp").open=true;
+      const item=coverage,text=coverage;
       const width=item.getBoundingClientRect().width;
       return {
         overall:document.documentElement.scrollWidth,

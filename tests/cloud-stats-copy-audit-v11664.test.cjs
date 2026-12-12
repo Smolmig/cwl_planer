@@ -8,23 +8,11 @@ const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 
 test("#226: stats overview and form show concise language, detail stays in disclosures and help",()=>{
  const html=read("cloud-app.html");
- assert.match(html,/Ergebnisse aus allen gespeicherten, abgeschlossenen Kriegen/);
- assert.match(html,/<summary>Welche Kriege zählen\?<\/summary>/);
- assert.match(html,/Erweiterte Auswahl/);
- assert.match(html,/Formwert \(empfohlen\)/);
- assert.match(html,/<option value="hitRate">3★-Quote<\/option>/);
- assert.doesNotMatch(html,/<option value="attacks">Angriffe auf gleiches RH<\/option>/);
- assert.match(html,/Wilson-Untergrenze/);
- assert.match(html,/id="statsFormDetails"/);
- assert.match(html,/Formwert.*Zuverlässigkeit/);
- assert.doesNotMatch(html,/Nur 3★-Quote \(roh\)|Anzahl gleich-RH-Angriffe|Eigenständige Formanalyse aus der gesamten/);
- const stats=read("cwl-stats.mjs");
- assert.match(stats,/unassessed\+" ohne gleich-RH-Angriffe/);
- assert.match(stats,/Sortiert nach Formwert/);
- assert.match(stats,/Leistungswert/);
- assert.match(stats,/Keine gleich-RH-Angriffe/);
- assert.match(stats,/stats-form-player-details/);
- assert.match(stats,/computePlayerFormWindows\(wars,attacks/);
+ const stats=read("cwl-stats-workspace.mjs")
+ assert.match(stats,/Wie entsteht der Formwert/)
+ assert.match(stats,/Wilson-Untergrenze/)
+ assert.match(html,/Datenabdeckung und Importanleitung/)
+ assert.doesNotMatch(html,/sxLegacy|statsFormRows/)
 });
 
 test("#226: automatic collection status is plain German without leaking internal errors",async()=>{

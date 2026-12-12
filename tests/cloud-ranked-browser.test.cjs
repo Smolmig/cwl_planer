@@ -89,7 +89,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.locator('[data-stats-section="ranked"]').click();
       assert.equal(await page.evaluate(()=>window.rankedCalls.length),1);
       assert.equal(await page.locator(".ranked-leaderboard li").count(),5);
-      if (width>=3000) assert.ok((await page.locator("#statsRanked").boundingBox()).width>width*.74);
+      if (width>=3000) assert.ok((await page.locator("#statsRanked").boundingBox()).width<=1440);
       const out=process.env.CWL_RANKED_SCREENSHOTS;
       if (out && (width===390||width===3440)) {
         fs.mkdirSync(out,{recursive:true});

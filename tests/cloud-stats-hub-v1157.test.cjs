@@ -48,18 +48,11 @@ test("relative RH comparison counts CW and CWL separately, including missing RH"
 });
 
 test("form windows and selected player-statistic wars remain independent of member badges",()=>{
- assert.match(script,/cwlSeasons="all"/);
- assert.match(script,/Diese Tabelle berücksichtigt ausschließlich /);
- assert.match(script,/windows:\[30,90,180\]/);
- assert.doesNotMatch(script,/Letzte 10 Kriege = zehn jüngste ausgewählte Kriege/);
- assert.match(script,/Listenposition /);
- assert.match(html,/Alle CWL-Durchgänge/);
+ assert.match(script,/getMemberFormV2/);
  assert.match(html,/data-stats-section="overview"/);
  for(const section of ["players","form","compare","history"])
   assert.match(html,new RegExp('data-stats-panel="'+section+'"'));
- assert.match(html,/statsMatchupComparison/);
- assert.match(html,/Nr\. · Spieler/);
- assert.match(html,/Erweiterte Auswahl · letzte X Kriege/);
+ assert.match(html,/sx-compare/);assert.match(html,/sx-history/);
  assert.doesNotMatch(html,/50 CWs \+ 3 CWLs/);
 });
 

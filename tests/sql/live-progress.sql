@@ -13,7 +13,7 @@ begin
  if has_function_privilege('anon','public.cwl_live_scopes()','execute') or
  has_function_privilege('authenticated','public.cwl_cache_live_progress(uuid,text,jsonb,timestamptz)','execute') then raise exception 'private access'; end if;
  insert into public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,start_at,end_at,rules)
- values(k,c,'#2PYL','Live test',current_date-2,current_date+3,now()-interval '2 days',now()+interval '3 days','[{"metric":"cwStars","minimum":3},{"metric":"raidCompletedWeekends","minimum":1}]');
+ values(k,c,'#2PYL','Live test',((now()-interval '2 days') at time zone 'Europe/Vienna')::date,((now()+interval '3 days') at time zone 'Europe/Vienna')::date,now()-interval '2 days',now()+interval '3 days','[{"metric":"cwStars","minimum":3},{"metric":"raidCompletedWeekends","minimum":1}]');
  insert into private.cwl_grind_publications(campaign_id,public_id,refreshed_at,payload) values(k,pub,now(),base);
  insert into public.cwl_stat_wars(clan_id,war_key,war_type,started_at,team_size,source,source_clash_tag,roster_tags,report)
  values(c,'normal:test','normal',now()-interval '1 hour',1,'api','#2PYL','["#G9QL"]',jsonb_build_object('state','inWar','end',now()+interval '1 hour','observed',now()));

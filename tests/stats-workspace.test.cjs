@@ -110,3 +110,36 @@ test("Former players keep known historical names; null sorting, stable highlight
     }
   }
 });
+test("All 31 projected form points match full clan evidence including missing slots and an upgrade", async () => {
+  const { createEvidence, thresholds } = await load();
+  const model = fixture();
+  model.memberTags.push("#QYLP");
+  model.attacks.push(...model.attacks.map((a) => ({ ...a, attacker_tag: "#QYLP", stars: 1 })));
+  model.wars[27].missed_log_complete = false;
+  model.attacks = model.attacks.filter((a) => a.war_key !== "w27" || a.attacker_tag === "#QYLP");
+  model.missedEvents = [{ war_key: "w42", player_tag: "#PYL2", missed_count: 1 }];
+  const data = createEvidence(model);
+  for (const days of [30, 90, 180])
+    for (const type of ["all", "cwl"]) {
+      const curve = data.curve(days, type, "#PYL2");
+      assert.equal(curve.length, 31);
+      assert.equal(curve, data.curve(days, type, "#PYL2"));
+      for (const point of curve) {
+        const f = data.forms(days, type, (now - point.t) / DAY).find((p) => p.tag === "#PYL2");
+        assert.equal(point.n, f.attacks);
+        assert.equal(point.y, f.attacks >= thresholds[days][0] && !f.formProvisional ? f.formIndex : null);
+      }
+    }
+});
+test("Provisional missed evidence remains inspectable, never earns a confirmed rank", async () => {
+  const { createEvidence } = await load(),
+    model = fixture();
+  model.wars[5].missed_log_complete = false;
+  model.attacks = model.attacks.filter((a) => a.war_key !== "w5");
+  model.missedEvents = [{ war_key: "w5", player_tag: "#PYL2", missed_count: 1 }];
+  const f = createEvidence(model).ranking(30, "all")[0];
+  assert.ok(f.formProvisional);
+  assert.ok(f.attacks >= 6);
+  assert.equal(f.qualified, false);
+  assert.equal(f.delta, null);
+});

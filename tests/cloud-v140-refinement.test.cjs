@@ -18,11 +18,11 @@ test("Reported average stars uses only recorded attacks",async()=>{
 });
 test("War history, missing-data labels and individual CW attacks are visible",()=>{
  const html=file("cloud-app.html"),ui=file("cwl-stats.mjs");
- for(const token of ["statsWarHistory","statsMissingNote","statsSameTH","settingsClose","settingsAutoRoster"])assert.ok(html.includes(token));
- assert.match(ui,/renderWarHistory\(\)/);
+ for(const token of ["sx-history","statsMissedCoverage","sx-players","settingsClose","settingsAutoRoster"])assert.ok(html.includes(token));
+ assert.match(file("cwl-stats-archive.mjs"),/Kriegslog/);
  assert.match(ui,/mind\. /);
  assert.match(ui,/k\. A\./);
- assert.match(ui,/stats-attack-chips/);
+ assert.match(file("cwl-stats-archive.mjs"),/data-war/);
 });
 test("Background roster sync never silently changes a planned departure",()=>{
  const sync=file("cloud-sync.mjs");

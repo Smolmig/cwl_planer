@@ -77,7 +77,7 @@ test("Stats UI, migration and data version are independent from the manual plann
  const stats=fs.readFileSync(path.join(root,"cwl-stats.mjs"),"utf8");
  assert.match(source,/id="view-stats"/);
  assert.match(source,/id="statsNav"/);
- assert.match(source,/id="statsSameTH"/);
+ assert.match(source,/id="sx-players"/);
  assert.match(source,/const DATA_VERSION=9/);
  assert.match(client,/createCloudStats/);
  assert.match(client,/onSnapshot:data=>stats\.captureCwl\(data\)/);
@@ -277,17 +277,10 @@ test("Partial league seasons are not silently expanded to seven days",async()=>{
 test("Statistics UI explicitly labels CWL season period and shows included months",()=>{
  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
  const ui=fs.readFileSync(path.join(root,"cwl-stats.mjs"),"utf8");
- assert.match(html,/id="statsTypeLabel"/);
- assert.match(html,/id="statsSeasonDetails"/);
- assert.match(ui,/cwlSeasons="all"/);
- assert.match(html,/Letzter Durchgang/);
- assert.match(html,/Letzte 3 Durchgänge/);
- assert.match(html,/Alle CWL-Durchgänge/);
- assert.match(ui,/abgeschlossenen CWL-Kriegstagen/);
- assert.match(ui,/erfasste Kriegstage/);
- assert.match(ui,/type,last,cwlSeasons,playerDays,sameHigher/);
+ const ws=fs.readFileSync(path.join(root,"cwl-stats-workspace.mjs"),"utf8")
+ assert.match(ws,/date\(r.firstAt\)/);assert.match(ws,/date\(r.lastAt\)/)
+ assert.match(ws,/r.warKeys|warKeys/);assert.match(html,/sx-history/)
 });
-
 
 test("Missed coverage stays exact for CW while CWL remains a lower bound",async()=>{
  const {computeWarStats}=await load();
@@ -341,9 +334,9 @@ test("Statistics UI explains incomplete historical CWL data and sorts proved mis
  assert.match(html,/id="statsMissedCoverage"/);
  assert.match(ui,/const coverageDescriptions=/);
  assert.match(ui,/missedCoverageHost\.textContent/);
- assert.match(ui,/order==="missed"\?p\.missedKnown/);
- assert.match(ui,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
+ assert.match(fs.readFileSync(path.join(root,"cwl-stats-workspace.mjs"),"utf8"),/missedKnown", "Verpasst/)
+ assert.match(html,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
  const version=JSON.parse(fs.readFileSync(path.join(root,"cloud-version.json"),"utf8")).version.slice(1);
  assert.ok(ui.includes("cwl-stats-core.mjs?v="+version));
- assert.match(ui,/CWL: /);
+ assert.match(ui,/coveredWars/);
 });

@@ -131,9 +131,7 @@ test("App keeps old 7-hit member badges and solver unchanged while exposing comp
  assert.match(ui,/computeRecentAttackStats\(wars,attacks,7\)/);
  assert.match(ui,/computeComparableForm\(wars,attacks\)/);
  assert.match(ui,/getComparablePlayerStats/);
- assert.match(html,/statsFormDetails/);
- assert.match(html,/statsFormRows/);
- assert.match(html,/Basis-Schwierigkeit/);
+ assert.match(html,/sx-form/);assert.match(html,/sx-profile/);
  assert.match(html,/const DATA_VERSION=9/);
  assert.ok(solver.length>100);
 });
@@ -193,17 +191,8 @@ test("Stale or low-coverage comparable form is unranked, while raw histories rem
 test("Raw statistics never inherit hidden form ranking or a nested last-ten-war window",()=>{
  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
  const ui=fs.readFileSync(path.join(root,"cwl-stats.mjs"),"utf8");
- assert.match(html,/option value="attacks" selected/);
  assert.match(html,/data-stats-section="form"/);
- assert.match(html,/statsFormSearch/);
- assert.match(html,/stats-player-details/);
- const statsStart=html.indexOf('id="view-stats"'),nextView=html.indexOf('<section id="view-',statsStart+1);
- assert.ok(statsStart>=0);
- const statsView=html.slice(statsStart,nextView<0?html.indexOf('</main>',statsStart):nextView);
- assert.match(statsView,/statsFormSearch/);
- assert.doesNotMatch(statsView,/option value="performance"/);
- assert.doesNotMatch(html,/option value="lastTen"/);
- assert.match(ui,/describeWarSelection\(wars,\{type,last,cwlSeasons,days:playerDays\}\)/);
- assert.match(ui,/computePlayerFormWindows/);
- assert.match(ui,/stats-player-details/);
+ const ws=fs.readFileSync(path.join(root,"cwl-stats-workspace.mjs"),"utf8")
+ assert.match(ws,/sort: "hitRate"/);assert.match(ws,/sort: "formIndex"/)
+ assert.match(ui,/last:"all",cwlSeasons:"all"/)
 });

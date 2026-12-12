@@ -61,26 +61,25 @@ test("current API profile is on-demand, labelled as current and does not change 
      active:true,clanId:"owned-tenant",role:"viewer",memberTags:[]
    }),notify:()=>{},confirmAction:async()=>true});
    await stats.load();
-   document.querySelector('[data-stats-section="form"]').click();
-   document.querySelector("#sx-form + details").open=true;
-   const row=[...document.querySelectorAll(".stats-form-row")]
-     .find(x=>x.dataset.formTag==="#2PYL");
-   return {before:row?.querySelector(".stats-form-rate")?.textContent,
+   document.querySelector('[data-stats-section="players"]').click();
+   document.querySelector("#sx-players [data-tag]").click()
+   document.querySelector("#sx-profile [data-val=overview]").click()
+   const row=document.getElementById("sx-profile")
+   return {before:row.querySelector(".sxKpi").textContent,
      buttonCount:row?.querySelectorAll("[data-current-profile]").length||0,
      calls:fetchCalls};
   });
   assert.equal(initial.calls,0);
   assert.equal(initial.buttonCount,1);
-  assert.match(initial.before,/3★-Quote 100 %/);
-  await page.locator(".stats-form-row .stats-form-player-details summary").first().click();
+  assert.match(initial.before,/Dreierquote100 %/);
   await page.locator("button[data-current-profile]").first().click();
   await page.waitForFunction(()=>document.querySelector(".stats-current-profile-result")
     ?.textContent.includes("RH 19"));
   const outcome=await page.evaluate(()=>({
     calls:window.__getCalls(),
     detail:document.querySelector(".stats-current-profile-result").textContent,
-    rate:document.querySelector(".stats-form-rate").textContent,
-    names:document.querySelector(".stats-form-person b").textContent
+    rate:document.querySelector("#sx-profile .sxKpi").textContent,
+    names:document.querySelector("#sx-profile h3").textContent
   }));
   assert.equal(outcome.calls,1);
   assert.match(outcome.detail,/Aktueller API-Stand: Weiss aktuell · RH 19/);

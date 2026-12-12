@@ -158,3 +158,7 @@ Der Profilzähler gilt für den Account. Nur positive Differenzen innerhalb ders
 ## Paket 2 · Spielerprofile und Raid-Machbarkeit
 
 [Modell, Stichproben, Abnahme und Rollback](STATS_WORKSPACE.md). Kein historischer Massenimport. Die Feldprüfungen für den ersten gewerteten Raid-Endstand, den CW-Live-Übergang, tatsächlichen Clanspiele-Fortschritt und die erweiterte Erfassung während der nächsten CWL bleiben offen.
+
+## Paket 3 · Quellen für Archiv und Vergleich
+
+Lesende Vorprüfung am 13.12.2026 über die gespeicherten Profile vor dem Quellenabgleich. 137 abgeschlossene normale Kriege und 226 abgeschlossene CWL-Tage ohne Einzelbericht. Vier Gruppenarchive ließen sich 28 eigenen CWL-Tagen über Kriegs-IDs zuordnen. Von drei nicht finalisierten normalen Datensätzen enthielt einer einen laufenden API-Bericht mit Aufstellungen und Gegenangriff. Dies ist keine Abnahme eines finalen API-Berichts. Keine Migration und kein Massenimport. Weitere Details in [Statistik-Arbeitsbereich](STATS_WORKSPACE.md).
