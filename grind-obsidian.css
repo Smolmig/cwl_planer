@@ -74,3 +74,5 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
 
 /* Report actions need their own spacing, including narrow touch layouts. */
 .report-actions{display:grid;gap:12px;align-items:start;margin-top:12px}.report-actions .primary{width:100%;margin:0}.report-actions .quiet{justify-self:start;margin:0;max-width:100%}.report-actions+ [role=status]:empty{display:none}
+.goal .live-progress {display:block; margin-top:.5rem; font-size:.8rem; line-height:1.35; white-space:normal; overflow-wrap:anywhere; color:inherit}
+.goal:has(.live-progress) {height:auto}

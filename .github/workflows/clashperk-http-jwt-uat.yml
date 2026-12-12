@@ -6,6 +6,7 @@ on:
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
       - 'supabase/migrations/20261212022721_cwl_clashperk_import_metadata.sql'
+      - 'supabase/migrations/20261212163000_provisional_import.sql'
       - 'tests/sql/clashperk-http-setup.sql'
       - 'tests/clashperk-http-jwt-uat.test.cjs'
       - '.github/workflows/clashperk-http-jwt-uat.yml'
@@ -16,6 +17,7 @@ on:
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
       - 'supabase/migrations/20261212022721_cwl_clashperk_import_metadata.sql'
+      - 'supabase/migrations/20261212163000_provisional_import.sql'
       - 'tests/sql/clashperk-http-setup.sql'
       - 'tests/clashperk-http-jwt-uat.test.cjs'
       - '.github/workflows/clashperk-http-jwt-uat.yml'
@@ -59,6 +61,7 @@ jobs:
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql
           psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212022721_cwl_clashperk_import_metadata.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261212163000_provisional_import.sql
           psql -v ON_ERROR_STOP=1 -f tests/sql/clashperk-http-setup.sql
       - name: Start isolated PostgREST (NO production Supabase credentials)
         run: |

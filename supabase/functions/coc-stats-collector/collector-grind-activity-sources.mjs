@@ -11,15 +11,16 @@ function timestamp(x){
  const ms=Date.parse(iso);
  return Number.isFinite(ms)&&new Date(ms).toISOString()===iso?iso:null;
 }
-export function normalizeRaidSeasons(clanTag,payload){
+export function normalizeRaidSeasons(clanTag,payload){return checkedSeasons(clanTag,payload,false)}
+function checkedSeasons(clanTag,payload,live){
  if(!tag(clanTag))throw Error("invalid_clan");
  const list=Array.isArray(payload?.items)?payload.items:null;
  if(!list)return {seasons:[],issues:["missing_season_list"],coverage:"unknown"};
  const seasons=new Map(),conflicts=new Set(),issues=[];
  for(const raw of list){
-  if(raw?.state==="ongoing"){issues.push("ongoing_season");continue}
+  if(!live&&raw?.state==="ongoing"){issues.push("ongoing_season");continue}
   const start=timestamp(raw?.startTime),end=timestamp(raw?.endTime);
-  if(raw?.state!=="ended"||!start||!end||start>=end){issues.push("invalid_season");continue}
+  if(raw?.state!==(live?"ongoing":"ended")||!start||!end||start>=end){issues.push("invalid_season");continue}
   if(!Array.isArray(raw.members)){issues.push("missing_members");continue}
   const members=[],seen=new Set();let valid=true;
   for(const p of raw.members){
@@ -113,4 +114,15 @@ export function raidObservationSummary(clanTag,payload){
   reconciledSeasons:[...starts.values()].filter(n=>n===1).length,
   conflictingSeasons:[...starts.values()].filter(n=>n>1).length,
   issueCounts:Object.fromEntries([...new Set(batch.issues)].map(issue=>[issue,batch.issues.filter(x=>x===issue).length]))};
+}
+
+// Display-only. Never pass ongoing data to the ended-weekend evidence writer.
+export function liveRaidPreview(clanTag,payload,now=Date.now()){
+ const candidates=Array.isArray(payload?.items)?payload.items.filter(r=>r?.state==="ongoing"):[];
+ if(candidates.length!==1)return null;
+ const raw=candidates[0],start=timestamp(raw.startTime),end=timestamp(raw.endTime);
+ if(!start||!end||Date.parse(start)>now||Date.parse(end)<=now||raw.members?.length>200)return null;
+ const {seasons}=checkedSeasons(clanTag,{items:[raw]},true);
+ if(seasons.length!==1)return null;
+ return {start,end,members:seasons[0].members.map(({tag,attacks,limit})=>({tag,attacks,limit}))};
 }

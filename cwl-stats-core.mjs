@@ -277,11 +277,6 @@ export function computePlayerFormWindows(wars,attacks,{
       if(age>days)continue;
       const b=p.windows[days];
       b.performed++;
-      if(w.missed_log_complete!==true && !(
-        w.war_type==="normal"&&w.finalized===true&&
-        Array.isArray(w.roster_tags)&&w.roster_tags.length===w.team_size &&
-        new Set(w.roster_tags.map(cleanTag)).size===w.team_size
-      ))b._unverified.add(w.war_key);
       if(!thA||!thD){b.excludedUnknownRH++;continue}
       if(a.attacker_th!==a.defender_th){b.excludedDifferentRH++;continue}
       if(currentThOnly&&currentTh.has(p.tag)&&a.attacker_th!==currentTh.get(p.tag)){b.excludedPreviousRH++;continue}
@@ -320,17 +315,13 @@ export function computePlayerFormWindows(wars,attacks,{
     const age=(now-Date.parse(w.started_at))/86400000;
     if(!Number.isFinite(age)||age<0)continue;
     const roster=Array.isArray(w.roster_tags)?w.roster_tags.map(cleanTag):[];
-    const fullNormal=w.war_type==="normal"&&w.finalized===true&&
-      roster.length===w.team_size&&new Set(roster).size===w.team_size;
-    const coverage=w.missed_log_complete===true||fullNormal;
-    let evidence=missedByWar.get(w.war_key)||new Map();
-    if(fullNormal&&w.missed_log_complete!==true){
-      evidence=new Map();
-      for(const tag of roster){
-        if(!validTag(tag))continue;
-        const used=usedByWar.get(w.war_key)?.get(tag)||0;
-        const missing=Math.max(0,2-used);
-        if(missing>0)evidence.set(tag,missing);
+    const evidence=missedByWar.get(w.war_key)||new Map();
+    const used=usedByWar.get(w.war_key)||new Map();
+    if(w.missed_log_complete!==true){
+      for(const tag of new Set([...roster,...used.keys(),...evidence.keys()])){
+        if(roster.includes(tag)&&!evidence.has(tag)&&(used.get(tag)||0)===(w.war_type==="normal"?2:1))continue;
+        const p=ensure(tag);
+        if(p)for(const days of windows)if(age<=days)p.windows[days]._unverified.add(w.war_key);
       }
     }
     for(const [tag,n] of evidence){
@@ -340,7 +331,7 @@ export function computePlayerFormWindows(wars,attacks,{
         if(age>days)continue;
         const b=p.windows[days];
         b.missedKnown+=n;
-        if(!coverage)b._unverified.add(w.war_key);
+
       }
     }
   }

@@ -190,7 +190,11 @@ async function retrieveGames(gameTag,key,deadline,completedLeagueKeys=new Set(),
         // is not a malformed record or an error for the current tenant.
         if(tag(raw.clan?.tag)!==gameTag&&tag(raw.opponent?.tag)!==gameTag)continue;
         identified=true;
-        try{ours=buildWarSnapshot(raw,gameTag,{warType:"cwl",warTag})}
+        try{ours=buildWarSnapshot(raw,gameTag,{warType:"cwl",warTag,league:{
+          season:group.season,day:group.rounds.indexOf(round)+1,
+          group:(group.clans||[]).map(c=>({tag:tag(c.tag),name:String(c.name||"").slice(0,80)})),
+          rounds:group.rounds.slice(0,7).map(r=>(r.warTags||[]).filter(validTag).map(tag))
+        }})}
         catch(e){roundErrors.push(apiDiagnostic(e,"leaguewar"))}
         if(!strategic)break;
       }
@@ -287,6 +291,47 @@ async function runPendingStrategic(settings){
  }catch{try{await finish("failed")}catch{/* Unconfirmed receipt will expire; never claim success. */}return response({ok:false,error:"strategic_recompute_unavailable"},503)}
 }
 // Isolated Grind fast lane: authenticated internal Cron only, no CWL work.
+// Scheduled only. Read once per linked Clash tag, write through the same
+// locked RPC as ordinary collection. Do not touch the full-run heartbeat.
+async function collectLiveProgress(settings,groups,deadline){
+ const call=(name,rows)=>rest(settings,"rpc/"+name,{method:"POST",rows,returnData:true});
+ const scopes=await call("cwl_live_scopes",{});
+ const {liveRaidPreview}=await import("./collector-grind-activity-sources.mjs");
+ let requests=0,saved=0,errors=0;
+ for(const [gameTag,ids] of groups){
+  const targets=scopes.filter(s=>s.game_tag===gameTag&&ids.includes(s.clan_id));
+  if(!targets.length||requests>=5||deadline-Date.now()<20000)continue;
+  const at=new Date().toISOString();
+  let raid=null,snap=null;
+  if(targets.some(s=>s.raid)&&Deno.env.get("CWL_GRIND_RAID_CAPTURE_ENABLED")!=="false"){
+   requests++;
+   const r=await activityProbeRead("/clans/"+encodeURIComponent(gameTag)+"/capitalraidseasons?limit=1",settings.gameKey);
+   if(r.status===429)break;
+   if(r.status===200)raid=liveRaidPreview(gameTag,r.body);
+   if(!raid)errors++;
+  }
+  if(targets.some(s=>s.war)&&requests<5){
+   requests++;
+   const r=await activityProbeRead("/clans/"+encodeURIComponent(gameTag)+"/currentwar",settings.gameKey);
+   if(r.status===429)break;
+   try{
+    if(r.status===200&&!["league","cwl"].includes(r.body?.type))snap=buildWarSnapshot(r.body,gameTag);
+    else if(r.status!==200)errors++;
+   }catch{errors++}
+  }
+  for(const s of targets){
+   if(deadline-Date.now()<8000)break;
+   try{
+    if(s.war&&snap){
+     const result=await call("cwl_record_api_stat_war",{p_clan:s.clan_id,p_war:snap.war,p_attacks:snap.attacks,p_missed:snap.missed});
+     if(!["saved","already_final"].includes(result))errors++;
+    }
+    saved+=await call("cwl_cache_live_progress",{p_clan:s.clan_id,p_tag:gameTag,p_raid:raid,p_at:at});
+   }catch{errors++}
+  }
+ }
+ return {requests,saved,errors};
+}
 async function runGrindBattleFastLane(settings){
  // The signed cron lane is opt-in via the administrator-owned DB lease.
  // Explicit false remains an emergency stop; ordinary collector stays unchanged.
@@ -307,7 +352,9 @@ async function runGrindBattleFastLane(settings){
   const {collectScheduledGrindBattles}=await import("./collector-grind-battle-bridge.mjs");
   const grindBattle=await collectScheduledGrindBattles({enabled:"true",rest,settings,linkedGroups:groups,deadline,fastLane:true,
    read:path=>activityProbeRead(path,settings.gameKey)});
-  return response({ok:true,grindRoster,grindBattle});
+  let live;
+  try{live=await collectLiveProgress(settings,groups,deadline)}catch{live={status:"unavailable"}}
+  return response({ok:true,grindRoster,grindBattle,live});
  }catch{return response({ok:false,error:"grind_battle_unavailable"},503)}
 }
 export default {

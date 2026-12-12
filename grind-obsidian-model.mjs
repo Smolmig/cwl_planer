@@ -27,6 +27,15 @@ function goal(c,goalMode=false,bonusRule=null){
   ratio:target===true?c.status==="met"?1:0:typeof value==="number"&&target>0?Math.max(0,Math.min(1,value/target)):c.status==="met"?1:0
  };
 }
+function liveLabel(metric,value){
+ if(metric==="raidCompletedWeekends"&&Number.isSafeInteger(value?.attacks)&&Number.isSafeInteger(value.limit)&&
+    value.attacks>=0&&value.attacks<=value.limit&&value.limit>0){
+  return "Raid · "+value.attacks+" / "+value.limit+" Angriffe"+(value.inside===true?" · vorläufig":" · außerhalb der Wertung (Raid liegt nur teilweise im Event)");
+ }
+ if(["cwStars","cwTriples","cwAttacks"].includes(metric)&&Number.isSafeInteger(value)&&value>=0)
+  return "Laufender CW · +"+value+" "+metrics[metric][1]+" vorläufig";
+ return "";
+}
 export function grindObsidianModel(snapshot){
  const policy=snapshot.qualificationPolicy??null,goalMode=policy?.unit==='goal',unitName=goalMode?'Ziele':'Kategorien';
  const rules=(snapshot.rules||[]).map(r=>goal({...r,value:null,status:"unknown"},goalMode));
@@ -43,7 +52,7 @@ export function grindObsidianModel(snapshot){
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
-  const goals=rules.map(r=>({...goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode,bonus?.performance?.find(b=>b.metric===r.metric)),required:r.category===null||required.includes(r.category)}));
+  const goals=rules.map(r=>({live:liveLabel(r.metric,snapshot.live?.players?.[p.id]?.[r.metric]),...goal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},goalMode,bonus?.performance?.find(b=>b.metric===r.metric)),required:r.category===null||required.includes(r.category)}));
   const groups=categories.map(category=>{const checks=goals.filter(g=>g.category===category);return {category,label:goalMode?checks[0]?.label:categoryNames[category],required:required.includes(category),checks,status:checks.some(g=>g.status==="unmet")?"unmet":checks.every(g=>g.met)?"met":"unknown"}});
   const met=groups.filter(g=>g.status==="met").length;
   const manual=goals.filter(g=>g.category===null),qualified=p.status==="qualified";

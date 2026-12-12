@@ -210,3 +210,18 @@ test("Recent/non-import war statuses are never inferred from missing historical 
  assert.equal(r.wars[0],recent);
  assert.equal(r.wars[1],official);
 });
+
+test("Balanced export replaces a provisional subset only in the read model",async()=>{
+ const {reconcileClashPerkApiHistory}=await mod();
+ const api=war(3,"api","normal",{team_size:2,finalized:false,roster_tags:["#PLY0","#PLY1"]});
+ const cp=war(3,"import","normal",{team_size:2});
+ const observed=hits(api.war_key,2),incoming=hits(cp.war_key,2);
+ incoming.push({...incoming[0],defender_tag:"#QPY200",attack_order:2});
+ const missed=[{war_key:cp.war_key,player_tag:"#PLY1",missed_count:1}];
+ const read=()=>reconcileClashPerkApiHistory([api,cp],[...observed,...incoming],missed);
+ const r=read();assert.equal(r.wars.length,1);assert.equal(r.attacks.length,3);
+ assert.equal(r.wars[0].source,"import");assert.equal(r.wars[0].started_at,api.started_at);
+ assert.equal(r.missedEvents.length,1);assert.equal(api.finalized,false);
+ observed[0].destruction++;assert.equal(read().conflicts.length,1);observed[0].destruction--;
+ observed[1]={...observed[0]};assert.equal(read().conflicts.length,1);
+});

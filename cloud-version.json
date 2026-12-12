@@ -1,5 +1,5 @@
 {
-  "version": "v1.67.0",
+  "version": "v1.68.0",
   "released": "2026-12-12",
-  "summary": "Statistik: ClashPerk-Exporte vorab vergleichen, Duplikate erkennen und verpasste Angriffe je Spieler nachvollziehen."
+  "summary": "Goldpass Grind zeigt laufende Raids und CW-Angriffe separat. Beim ClashPerk-Import kannst du Konflikte ausschließen."
 }
