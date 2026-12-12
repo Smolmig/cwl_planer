@@ -45,7 +45,22 @@ export const ACTIVITY_PRESETS=Object.freeze([
  Object.freeze({id:"challenge",name:"Grind-Challenge",description:"Ambitioniert, aber unter dem angenommenen Leistungsmaximum.",donationsPerWeek:1300,warParticipation:0.9,starsPerAttack:2.6,triplesPerAttack:0.7,rankedPct:90,raidPct:100,homePerDay:20,rankedPerWeek:14,gamesBase:4000,gamesBonus:10000,homeStarsPerWin:2.5,homeTripleRate:0.75})
 ]);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
-export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,raids=false,raidWeekends=false,selectedMetrics=null,startTime=null,endTime=null}={}){
+// Compare Vienna wall-clock input with the local representation of each
+// fixed UTC reset. No offset borrowed from the other side of a DST change.
+const resetClock=new Intl.DateTimeFormat("en-GB",{timeZone:"Europe/Vienna",hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+export function raidForecast(start,end,{startTime,endTime,byEnd=true}={}){
+ const lo=start+"T"+(startTime??"00:00"),hi=end+"T"+(endTime??"24:00");
+ if(hi<=lo)throw Error("invalid_period");
+ const reset=d=>d+"T"+resetClock.format(dateMs(d)+7*3600000);
+ const windows=activityCalendar(start,end).raid.windows.map(w=>{
+  const finish=reset(w.end),begin=reset(w.start);
+  const full=finish>lo&&finish<hi&&(byEnd||begin>=lo);
+  return {...w,full,finish,late:full&&start>=new Date(dateMs(w.end)-DAY).toISOString().slice(0,10)};
+ });
+ const counted=windows.filter(w=>w.full);
+ return {windows,full:counted.length,partial:windows.length-counted.length,late:counted.some(w=>w.late)};
+}
+export function presetTargets(id,start,end,{byEnd=true,normalWars=undefined,ranked=false,raids=false,raidWeekends=false,selectedMetrics=null,startTime=null,endTime=null}={}){
  const period=activityPeriod(start,end),p=ACTIVITY_PRESETS.find(x=>x.id===id);
  if(!p)throw Error("invalid_preset");
  // Explicit scenario, not a calendar prediction. Default: two normal wars
@@ -64,6 +79,7 @@ export function presetTargets(id,start,end,{normalWars=undefined,ranked=false,ra
  const minute=t=>{if(typeof t!=="string"||!/^([01][0-9]|2[0-3]):[0-5][0-9]$/.test(t))throw Error("invalid_preset_time");const [h,m]=t.split(":").map(Number);return h*60+m;};
  const lo=dateMs(start)+(startTime===null?0:minute(startTime)*60000),hi=dateMs(end)+(endTime===null?DAY:minute(endTime)*60000);
  if(hi<=lo)throw Error("invalid_period");
+ calendar.raid=raidForecast(start,end,{startTime,endTime,byEnd});
  const duration=(hi-lo)/DAY, overlap=(a,b)=>Math.max(0,Math.min(hi,b)-Math.max(lo,a))/DAY;
  // December Battle Options confirmed on calendar 9–23 Dec; 25% is a deliberately editable planning assumption, not an API/game multiplier.
  const boostedDays=overlap(Date.parse("2026-12-09T00:00:00Z"),Date.parse("2026-12-24T00:00:00Z"));
