@@ -58,6 +58,13 @@ test(
           missed_log_complete: true,
           roster_tags: tags,
           opponent_name: "Team " + (i + 1),
+          ...(i === 7
+            ? { result: "win", ours: 71, theirs: 68 }
+            : i === 8
+              ? { result: "loss", ours: 62, theirs: 68 }
+              : i === 9
+                ? { result: "draw", ours: 78, theirs: 78 }
+                : {}),
         }));
         const attacks = wars.flatMap((w, i) =>
           members.flatMap((m, j) =>
@@ -193,8 +200,26 @@ test(
         if (process.env.CWL_UX_SCREENSHOTS) {
           const dir = process.env.CWL_UX_SCREENSHOTS;
           fs.mkdirSync(dir, { recursive: true });
+          const modal = await page.locator("dialog[open]").count();
+          const mobile = page.viewportSize().width <= 430;
+          if (mobile && !modal) {
+            const target = key.startsWith("hinweis")
+              ? ".sxTip"
+              : key.startsWith("matrix")
+                ? ".sxScroll"
+                : key.startsWith("period")
+                  ? "#sx-compare .sxPlot"
+                  : key.startsWith("leer")
+                    ? ".sxForm"
+                    : key.startsWith("overview")
+                      ? "#statsSectionTabs"
+                      : "[data-stats-panel]:not([hidden])";
+            const region = page.locator(target).first();
+            if (await region.isVisible())
+              await region.evaluate((e) => window.scrollBy(0, e.getBoundingClientRect().top - 98));
+          }
           await page.screenshot({
-            fullPage: !(await page.locator("dialog[open]").count()),
+            fullPage: !modal && !mobile,
             path: path.join(dir, key + ".png"),
           });
         }
@@ -291,6 +316,10 @@ test(
         await click("#sx-history [data-val=archive]");
         await click("#sx-history [data-val=normal]");
         await snap("cw-" + width);
+        const resultFilter = el("#sx-history [data-field=result]");
+        await resultFilter.selectOption("win");
+        assert.equal(await page.locator("#sx-history [data-war]").count(), 1);
+        await resultFilter.selectOption("");
         await click("#sx-history [data-val=cwl]");
         await snap("cwl-" + width);
         await click("#sx-history [data-run]");
@@ -316,6 +345,9 @@ test(
         await tab("ranked");
         await el("[data-ranked-action=player]").waitFor();
         await snap("ranked-" + width);
+        const rankedWidth = (await el("#statsRanked").boundingBox()).width;
+        await tab("overview");
+        assert.ok(Math.abs((await el("[data-stats-panel=overview]").boundingBox()).width - rankedWidth) < 3);
         await page.waitForTimeout(50);
       }
       await page.setViewportSize({ width: 390, height: 844 });

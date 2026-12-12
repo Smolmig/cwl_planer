@@ -83,11 +83,16 @@ export async function readReport(sb, clan, w) {
 }
 export function archiveViews(ui) {
   const { tabs, choose, esc, fmt, date, pct, hint, pager, paginate, size, periodPicker, kinds } = ui;
+  const running = (w, r) =>
+    w.finalized === false &&
+    w.source === "api" &&
+    (r?.state || w.war_state) === "inWar" &&
+    Date.parse(r?.end || w.end_time) > Date.now();
   const result = (w, r) =>
     w.finalized !== true
-      ? w.source === "api" && w.finalized === false
+      ? running(w, r)
         ? "Laufend"
-        : "Vorläufig"
+        : "Abschluss offen"
       : outcomes[r?.result || w.result] || "Ergebnis offen";
   const versus = (a, b) => esc(a ?? "–") + " : " + esc(b ?? "–") + " ★";
   const war = (w) =>
@@ -253,7 +258,7 @@ export function archiveViews(ui) {
     const home = q.team === "own",
       def = q.direction === "def",
       team = home ? own : enemy,
-      complete = home ? r?.ownBalanced : r?.enemyLogComplete;
+      complete = w.finalized === true && (home ? r?.ownBalanced : r?.enemyLogComplete);
     const lineup = team.lineup?.slice() || [...members.values()].filter((p) => tags.has(p.tag) === home);
     const page = paginate(
       lineup.sort((a, b) => a.position - b.position),
@@ -286,7 +291,7 @@ export function archiveViews(ui) {
             missed = home
               ? data.missedEvents.find((e) => e.war_key === key && e.player_tag === p.tag)?.missed_count
               : null;
-          return `<div class="sxEvent">${player(p.tag)} · RH ${fmt(p.th)}<small>${list.length ? list.length + " belegt" : "Kein Eintrag"} ${def ? "" : missed ? " · " + fmt(missed) + " verpasst" : slots && list.length < slots && (complete || (w.finalized === false && team.used === (home ? ours : theirs).length)) ? " · " + (slots - list.length) + (w.finalized === false ? " offen" : " verpasst") : ""}</small>${list.map((a) => line(a, def)).join("<br>")}</div>`;
+          return `<div class="sxEvent">${player(p.tag)} · RH ${fmt(p.th)}<small>${list.length ? list.length + " belegt" : "Kein Eintrag"} ${def ? "" : missed ? " · " + fmt(missed) + " verpasst" : slots && list.length < slots && (complete || (running(w, r) && team.used === (home ? ours : theirs).length)) ? " · " + (slots - list.length) + (running(w, r) ? " offen" : " verpasst") : ""}</small>${list.map((a) => line(a, def)).join("<br>")}</div>`;
         })
         .join("") || "Keine Aufstellung belegt.") +
       pager(page, lineup.length)

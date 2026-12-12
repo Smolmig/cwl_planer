@@ -312,8 +312,11 @@ export function analysis(ui) {
       `<h4>${esc(p?.name || "Clan")} · jeweils ${q.period} Tage</h4><table><thead><tr><th>Messwert</th><th>Jetzt</th><th>Davor</th><th>Δ</th></tr></thead><tbody>${metrics
         .map(([k, label]) => {
           const f = k === "averageStars" ? stars : fmt,
-            d = a[k] != null && b[k] != null ? a[k] - b[k] : null;
-          return `<tr><td>${label}</td><td>${f(a[k])}</td><td>${f(b[k])}</td><td>${d > 0 ? "+" : ""}${f(d)}${d != null && k === "hitRate" ? " PP" : ""}</td></tr>`;
+            d =
+              a[k] != null && b[k] != null
+                ? Math.round((Number(a[k].toFixed(2)) - Number(b[k].toFixed(2))) * 100) / 100
+                : null;
+          return `<tr><td>${label}</td><td>${f(a[k])}${k === "hitRate" && a[k] != null ? " %" : ""}</td><td>${f(b[k])}${k === "hitRate" && b[k] != null ? " %" : ""}</td><td>${d > 0 ? "+" : ""}${f(d)}${d != null && k === "hitRate" ? " PP" : ""}</td></tr>`;
         })
         .join(
           "",
@@ -376,7 +379,7 @@ export function analysis(ui) {
         page.rows
           .map(
             (a) =>
-              `<div class="sxFocus"><button data-tag="${esc(a.attacker_tag)}">${esc(a.attacker_name || a.attacker_tag)}</button><button data-war="${esc(a.war_key)}">${date(data.lookup.get(a.war_key).started_at)} · ${a.stars} ★ ↗</button></div>`,
+              `<div class="sxFocus"><button data-tag="${esc(a.attacker_tag)}">${esc(data.current.get(cleanTag(a.attacker_tag))?.name || a.attacker_name || a.attacker_tag)}</button><button data-war="${esc(a.war_key)}">${date(data.lookup.get(a.war_key).started_at)} · ${a.stars} ★ ↗</button></div>`,
           )
           .join("") +
         pager(page, list.length);

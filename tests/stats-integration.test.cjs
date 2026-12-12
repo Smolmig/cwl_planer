@@ -91,6 +91,8 @@ test("Dashboard remains 30 days after changing independent player filters", asyn
 test("Unfinished API wars stay in archive only", async () => {
   const { show, wars, el, click } = await fixture({ n: 2 });
   wars[1].finalized = false;
+  wars[1].war_state = "inWar";
+  wars[1].end_time = new Date(Date.now() + day).toISOString();
   wars[1].result = "loss";
   show("players");
   click("#sx-players [data-val=normal]");
@@ -242,4 +244,18 @@ test("Chart has Austrian dates and no zero-valued gap points", async () => {
   assert.match(plot, /stroke-dasharray/);
   assert.match(plot, /01.02.26/);
   assert.match(plot, /02.03.26/);
+});
+
+test("Unconfirmed old snapshots cannot be displayed as live wars or official results", async () => {
+  const { show, wars, el, click } = await fixture({ n: 2 });
+  Object.assign(wars[1], {
+    finalized: false,
+    war_state: "inWar",
+    end_time: new Date(Date.now() - day).toISOString(),
+    result: "loss",
+  });
+  show("history");
+  click("[data-val=archive]");
+  assert.match(el("#sx-history [data-war]").textContent, /Abschluss offen/);
+  assert.doesNotMatch(el("#sx-history [data-war]").textContent, /Laufend|Niederlage/);
 });

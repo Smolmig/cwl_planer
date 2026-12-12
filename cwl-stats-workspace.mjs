@@ -842,8 +842,12 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   function open(tag, tab, rankedRow) {
     if (!data) return;
     const origin = states[section];
-    const q = { ...base(), ...(!profile && origin && section !== "history" ? origin : {}), page: 1 };
-    if (profile || section === "history") q.period = "all";
+    const q = {
+      ...base(),
+      ...(!profile && !rankedRow && origin && section !== "history" ? origin : {}),
+      page: 1,
+    };
+    if (profile || (!rankedRow && section === "history")) q.period = "all";
     if (tab === "form" && !thresholds[q.period]) q.period = "30";
     ranked();
     show({ tag: cleanTag(tag), tab, ranked: rankedRow, q });
@@ -1046,7 +1050,10 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     profile ? drawProfile() : update();
     if (page) {
       const footer = (profile ? dialog : host(section)).querySelectorAll("footer")[pagerIndex];
-      const next = footer?.querySelector("button:not(:disabled)");
+      const next =
+        [...(footer?.querySelectorAll("button:not(:disabled)") || [])].find(
+          (el) => el.ariaLabel === button.ariaLabel,
+        ) || footer?.querySelector("button:not(:disabled)");
       if (next) {
         const distance = next.getBoundingClientRect().top - pagerY;
         if (profile) dialog.scrollTop += distance;

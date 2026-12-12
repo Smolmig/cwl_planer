@@ -3155,26 +3155,26 @@ html[data-theme] #view-more-settings .latest-changelog{
 }
 /* Form and comparison: simple order, readable samples and only three main bars. */
 /* Statistics UX: make observed results primary, evidence secondary, methodology optional. */
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide){
+#view-stats .stats-coverage-guide{
   margin:10px 0 14px;padding:0;border:0;border-top:1px solid var(--line);
   border-radius:0;background:transparent;box-shadow:none;
   font-size:12px;line-height:1.6;color:var(--muted);
 }
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary{
+#view-stats .stats-coverage-guide>summary{
   display:flex;align-items:center;gap:9px;cursor:pointer;min-height:44px;
   padding:8px 2px;font-size:13px;line-height:1.35;font-weight:750;color:var(--text);
   list-style:none;
 }
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary::-webkit-details-marker{display:none}
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary::before{
+#view-stats .stats-coverage-guide>summary::-webkit-details-marker{display:none}
+#view-stats .stats-coverage-guide>summary::before{
   content:"›";display:inline-block;width:14px;flex:none;color:var(--primary);
   font-size:21px;font-weight:400;line-height:1;transition:transform .15s ease;
 }
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)[open]>summary::before{transform:rotate(90deg)}
-#view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>p{margin:5px 0 10px;overflow-wrap:anywhere}
+#view-stats .stats-coverage-guide[open]>summary::before{transform:rotate(90deg)}
+#view-stats .stats-coverage-guide>p{margin:5px 0 10px;overflow-wrap:anywhere}
 #view-stats .stats-coverage-guide a{color:var(--primary);text-underline-offset:2px}
 @media(prefers-reduced-motion:reduce){
-  #view-stats :is(.stats-explain,.stats-form-method,.stats-coverage-guide)>summary::before{transition:none}
+  #view-stats .stats-coverage-guide>summary::before{transition:none}
 }
 
 /* Mobile stats: player identity and labelled numbers instead of unreadable 4 columns. */
@@ -3553,7 +3553,6 @@ button[data-cwl-loading="true"]::after{margin-top:3px;width:100%}
 @media(max-width:430px){.clan-management-cw-note{flex-basis:100%;max-width:100%;width:100%}}
 
 /* v1.27.0: compact, accessible statistics on narrow screens. */
-#view-stats .stats-scope-details .stats-note{margin:3px 0 6px;font-size:12px}
 #view-stats .stats-linked-history-result:empty{display:none}
 #view-stats .stats-linked-history-result{margin-top:7px;color:var(--muted);font-size:12px;line-height:1.6}
 #view-stats .stats-linked-history-result p{margin:0 0 6px}
@@ -3564,7 +3563,6 @@ button[data-cwl-loading="true"]::after{margin-top:3px;width:100%}
 #view-stats .stats-current-profile-result:empty{display:none}
 
 /* v1.27.0 — dense, comprehensible desktop/mobile selection; no nested empty half-column. */
-#view-stats .stats-scope-footer .stats-period-options>.stats-note{margin:0 0 12px;font-size:12px;color:var(--muted)}
 
 
 /* v1.27.0: member form — clear primary score, explicit same-RH sample and separate metrics. */
