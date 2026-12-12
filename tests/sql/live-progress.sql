@@ -24,6 +24,13 @@ begin
  live:=public.cwl_grind_public_read(pub);
  if live-'live'<>base or live::text like '%#G9QL%' or live#>>array['live','players',ref,'cwStars'] is distinct from '3'
  or live#>>array['live','players',ref,'raidCompletedWeekends','inside'] is distinct from 'false' then raise exception 'live %',live; end if;
+ update public.cwl_activity_campaigns set raid_by_end=true where id=k;
+ perform public.cwl_cache_live_progress(c,'#2PYL',jsonb_set(r,'{members,0,attacks}','6'),now()+interval '500 milliseconds');
+ live:=public.cwl_grind_public_read(pub);
+ if live-'live'-'raidByEnd'<>base or live->>'raidByEnd' is distinct from 'true'
+ or live#>>array['live','players',ref,'raidCompletedWeekends','inside'] is distinct from 'true'
+ or live#>>array['live','players',ref,'raidCompletedWeekends','attacks'] is distinct from '6' then raise exception 'early completion %',live; end if;
+ update public.cwl_activity_campaigns set raid_by_end=false where id=k;
  update public.cwl_stat_wars set finalized=true where clan_id=c;
  perform public.cwl_cache_live_progress(c,'#2PYL',jsonb_set(r,'{start}',to_jsonb(now()-interval '1 day')),now()+interval '1 second');
  live:=public.cwl_grind_public_read(pub);

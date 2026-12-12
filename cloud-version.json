@@ -1,5 +1,5 @@
 {
-  "version": "v1.68.0",
+  "version": "v1.68.1",
   "released": "2026-12-12",
-  "summary": "Goldpass Grind zeigt laufende Raids und CW-Angriffe separat. Beim ClashPerk-Import kannst du Konflikte ausschließen."
+  "summary": "Beim Weihnachts-Grind zählen auch Angriffe vor Eventstart am ersten Raid-Wochenende. Maßgeblich ist der bestätigte persönliche Endstand."
 }

@@ -47,3 +47,16 @@ test("canonical timestamp normalization is idempotent and accepts both provider 
   assert.equal(gamesChampionDelta(a,b).value,4);
  }
 });
+test("Christmas uses confirmed personal totals for three raid endings, once per weekend",async()=>{
+ const {normalizeRaidSeasons,raidProgress}=await load();
+ const dates=[11,18,25].map(d=>({...raid,startTime:"202612"+d+"T070000.000Z",endTime:"202612"+(d+3)+"T070000.000Z"}));
+ const range={start:"2026-12-11T11:00:00Z",end:"2026-12-28T19:00:00Z"};
+ const score=(items,raidByEnd=true)=>raidProgress(clan,player,normalizeRaidSeasons(clan,{items}).seasons,{...range,raidByEnd});
+ assert.equal(score([{...dates[0],state:"ongoing"}]).raidCompletedWeekends.value,0);
+ assert.equal(score([dates[0]]).raidCompletedWeekends.value,1);
+ assert.equal(score(dates,false).raidCompletedWeekends.value,2);
+ const final=score([...dates,...dates]);
+ assert.equal(final.raidCompletedWeekends.value,3);
+ assert.equal(final.raidAttacks.value,12);
+ assert.deepEqual(final,score(dates));
+});

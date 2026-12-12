@@ -6,6 +6,9 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.68.1] - 2026-12-12
+- Beim Weihnachts-Grind zählen auch Angriffe vor Eventstart am ersten Raid-Wochenende. Maßgeblich ist der bestätigte persönliche Endstand. Das Wahlziel bleibt bei drei Wochenenden.
+
 ## [1.68.0] - 2026-12-12
 - Goldpass Grind zeigt vorläufige CW- und Raid-Fortschritte separat. Lose folgen weiterhin ausschließlich der bestätigten Wertung.
 - Eindeutige vollständige Exporte ergänzen vorläufige Kriege. Konflikte lassen sich ausschließen. Eine Aufstellung allein belegt keine verpassten Angriffe.

@@ -1,7 +1,7 @@
-import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.68.0";
-import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.68.0";
-import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.68.0";
-import {grindQualificationUnit,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.68.0";
+import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.68.1";
+import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.68.1";
+import {ACTIVITY_PRESETS,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.68.1";
+import {grindQualificationUnit,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.68.1";
 const metrics=[
  ["donations","Spenden",3500],["cwStars","Normale CW-Sterne",28],["cwAttacks","Normale CW-Angriffe",12],
  ["cwTriples","Normale CW-Dreier",8],["cwlStars","CWL-Sterne",15],["cwlAttacks","CWL-Angriffe",5],
@@ -477,7 +477,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
      const a=scenarios[0].assumptions,calendar=scenarios[0].calendar;
      estimate.append(n("p",a.normalWars+" normale CWs · maximal "+a.maximumStars+" Sterne · "+a.maximumAttacks+" Angriffe je Spieler.","statusline"),
       n("p",a.estimated?"Schätzung: 2 normale CWs/Woche, Tage 1–7 je Monat ausgenommen. Tatsächlicher Spielplan kann abweichen.":"Eigene CW-Anzahl. Tatsächliche Einsätze können abweichen.","statusline"));
-     estimate.append(n("p","Voraussichtlich vollständig im Zeitraum: "+calendar.raid.full+" Raid-Wochenenden · "+calendar.ranked.full+" Ranked-Turniere (außer Legende I).","statusline"));
+     estimate.append(n("p",(current?.raidCoverage?.byEnd?"Voraussichtlich im Zeitraum beendet: ":"Voraussichtlich vollständig im Zeitraum: ")+calendar.raid.full+" Raid-Wochenenden · "+calendar.ranked.full+" Ranked-Turniere (außer Legende I).","statusline"));
      estimate.append(n("small","Clanspiele: "+calendar.clanGames.full+" vollständige Runde(n) · "+calendar.clanGames.partial+" angebrochene · "+(calendar.clanGames.confirmed?"Dezember-Termin bestätigt (22.–28.12.2026).":"Termine außerhalb Dezember 2026 sind Schätzungen.")+" Ranked-Ziele sind zeitanteilige Vorschläge; das Angriffslimit hängt von der Liga ab.","statusline"));
      if(selected.includes("clanGamesPoints")&&calendar.clanGames.full===0)estimate.append(n("p","Keine vollständige Clanspielrunde im Zeitraum. Ein bereits manuell gewähltes Ziel bleibt erhalten; bitte Termin und Erreichbarkeit prüfen.","goldpass-estimate-warning"));
      if(a.boostedDays>0)estimate.append(n("small","Multiplayer: für Battle Options (9.–23.12.) werden die betroffenen Tage als Planungsannahme um 25 % höher angesetzt.","statusline"));
@@ -521,7 +521,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    if(!rule&&Object.hasOwn(suggested,metric))line.append(n("small","Vorschlag: "+suggested[metric].toLocaleString("de-AT"),"statusline"));
    root.append(line);
   }
-  if(raidAvailable||testMode)root.append(n("p","Ein Raid-Wochenende zählt, wenn alle persönlich verfügbaren Angriffe genutzt wurden (5/5 oder 6/6). Stadtgold spielt keine Rolle.","statusline"));
+  if(raidAvailable||testMode)root.append(n("p",current?.raidCoverage?.byEnd?"Endet ein Raid im Event, zählen alle Angriffe dieses Wochenendes, auch vor Eventstart. Erst der bestätigte Endstand mit allen persönlich verfügbaren Angriffen zählt als volles Wochenende.":"Ein Raid-Wochenende zählt, wenn alle persönlich verfügbaren Angriffe genutzt wurden (5/5 oder 6/6). Stadtgold spielt keine Rolle.","statusline"));
   if(homeAvailable||rankedAvailable||legendAvailable||gamesAvailable||testMode)root.append(n("p","Ranked und Multiplayer skalieren mit der gewählten Grind-Stufe und Dauer. Clanspiele-Ziele skalieren je vollständiger Runde, nicht je Tag. Alle Vorschläge sind frei editierbar; Stufe erneut wählen, um sie bewusst anzuwenden. Multiplayer zählt nur Siege; fehlende Beobachtungen werden nicht als null ausgegeben.","statusline"));
   collect("goals");
   renderPolicy(started);
