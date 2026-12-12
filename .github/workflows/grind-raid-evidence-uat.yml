@@ -207,6 +207,7 @@ jobs:
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-confirmed-only-review.sql -f tests/sql/cwl-grind-confirmed-only-review.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-public-membership.sql -f tests/sql/cwl-grind-public-membership.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-public-organizer.sql -f tests/sql/cwl-grind-public-organizer.sql
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261212163100_live_war_reports.sql -c "select * from public.cwl_live_scopes()" -c "select public.cwl_cache_live_progress(gen_random_uuid(),null,null,now())"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-problem-reports.sql -f tests/sql/cwl-grind-problem-reports.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-report-retention.sql -f tests/sql/cwl-grind-report-retention.sql
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/experimental/grind-report-notifier.sql -f tests/sql/cwl-grind-report-notifier.sql
