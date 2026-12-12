@@ -118,7 +118,7 @@ test("Missed-only players are visible without a fabricated 0-percent attack scor
  assert.equal(p.missedKnown,1);
  assert.equal(p.formIndex,null);
 });
-test("Unchanged normal-war roster fallback is evidence for missed slots, not extra 0-star attacks",async()=>{
+test("Roster alone leaves unaccounted slots unknown, not extra 0-star attacks",async()=>{
  const {computePlayerFormWindows}=await core();
  const w=war(5,"2026-11-11T12:00:00Z","normal",{
   missed_log_complete:false,team_size:2,roster_tags:["#PYYY","#PQLV"]
@@ -128,10 +128,10 @@ test("Unchanged normal-war roster fallback is evidence for missed slots, not ext
  const result=computePlayerFormWindows([w],rows,{asOf,missedEvents:[]});
  const p=new Map(result.players.map(x=>[x.tag,x.windows[30]]));
  assert.equal(p.get("#PYYY").missedKnown,0);
- assert.equal(p.get("#PQLV").missedKnown,1);
- assert.equal(p.get("#PQLV").reliability,50);
+ assert.equal(p.get("#PQLV").missedKnown,0);
+ assert.equal(p.get("#PQLV").reliability,null);
  assert.equal(p.get("#PQLV").hitRate,100);
- assert.equal(p.get("#PQLV").reliabilityComplete,true);
+ assert.equal(p.get("#PQLV").reliabilityComplete,false);
 });
 test("Player date filter respects 30, 90, 180 and all without changing overview",async()=>{
  const {computeWarStats,describeWarSelection}=await core();

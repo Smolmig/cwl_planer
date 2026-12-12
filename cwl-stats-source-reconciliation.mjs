@@ -8,7 +8,7 @@ const sameTenant=(a,b)=>!!a.clan_id&&!!b.clan_id?a.clan_id===b.clan_id:true;
 export const isPotentialClashPerkApiOverlap=(a,b)=>{
  const delta=time(b.started_at)-time(a.started_at);
  return a.source==="api"&&b.source==="import"&&
-  a.finalized===true&&b.finalized===true&&sameTenant(a,b)&&
+  (a.finalized===true||a.finalized===false)&&b.finalized===true&&sameTenant(a,b)&&
   a.war_type===b.war_type&&tag(a.opponent_tag).length>=4&&
   tag(a.opponent_tag)===tag(b.opponent_tag)&&
   Number(a.team_size)===Number(b.team_size)&&
@@ -79,6 +79,29 @@ export function normalizeLegacyImportedWarStatuses(wars=[],attacks=[],missedEven
  });
  return {wars:items,reclassified,incomplete};
 }
+// An old inWar snapshot is evidence of individual hits, never of the result.
+// Require a fully balanced export with precisely the observed lineup.
+function provesCompletion(api,imported,prior,rows,misses){
+ if(!imported.missed_log_complete||prior.length<2||!Array.isArray(api.roster_tags)||
+    api.roster_tags.length!==api.team_size||api.missed_log_complete||
+    (api.source_clash_tag&&imported.source_clash_tag&&api.source_clash_tag!==imported.source_clash_tag))return false;
+ const slots=new Map(api.roster_tags.map(t=>[tag(t),api.war_type==="cwl"?1:2]));
+ if(slots.size!==api.team_size)return false;
+ const available=rows.slice();
+ for(const a of prior){
+  const i=available.findIndex(b=>signature(a)===signature(b)&&
+    ["attacker_th","defender_th"].every(k=>a[k]==null||b[k]==null||a[k]===b[k]));
+  if(i<0)return false;
+  available.splice(i,1);
+ }
+ for(const a of rows)slots.set(tag(a.attacker_tag),slots.get(tag(a.attacker_tag))-1);
+ for(const m of misses){
+  if(m.war_key===api.war_key)return false;
+  if(m.war_key===imported.war_key)slots.set(tag(m.player_tag),slots.get(tag(m.player_tag))-m.missed_count);
+ }
+ return [...slots.values()].every(n=>n===0);
+}
+
 export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[],{
  preferApiOnMissedConflict=false
 }={}){
@@ -96,7 +119,9 @@ export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[],
  for(const imported of imports){
   const possible=api.filter(w=>isPotentialClashPerkApiOverlap(w,imported));
   if(!possible.length)continue;
-  const exact=possible.filter(w=>matchesAttacks(
+  const exact=possible.filter(w=>w.finalized===false?
+   possible.length===1&&provesCompletion(w,imported,byWar.get(w.war_key)||[],byWar.get(imported.war_key)||[],missedEvents):
+   matchesAttacks(
    byWar.get(w.war_key)||[],byWar.get(imported.war_key)||[]));
   if(exact.length!==1){
    conflicts.push({importKey:imported.war_key,reason:exact.length>1?
@@ -137,13 +162,18 @@ export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[],
   aliases.set(imported.war_key,apiKey);
   if(compatible)byOfficial.set(apiKey,imported);
  }
+ const provisional=new Set(api.filter(w=>!w.finalized&&byOfficial.has(w.war_key)).map(w=>w.war_key));
  const canonicalWars=normalizedWars.filter(w=>!aliases.has(w.war_key)).map(w=>{
+  if(provisional.has(w.war_key))return {...byOfficial.get(w.war_key),war_key:w.war_key,
+   started_at:w.started_at,roster_tags:w.roster_tags,completedFromExport:true};
   const imported=byOfficial.get(w.war_key);
   if(!imported)return w;
   return {...w,missed_log_complete:
    w.missed_log_complete===true||imported.missed_log_complete===true};
  });
- const canonicalAttacks=attacks.filter(a=>!aliases.has(a.war_key));
+ const canonicalAttacks=attacks.filter(a=>!aliases.has(a.war_key)&&!provisional.has(a.war_key));
+ for(const key of provisional)for(const a of byWar.get(byOfficial.get(key).war_key))
+  canonicalAttacks.push({...a,war_key:key});
  const acceptedMisses=[];
  // Use one consistent source for the whole verified war, not a sum of two.
  for(const row of missedEvents){
@@ -186,7 +216,7 @@ export function reconcileClashPerkApiHistory(wars=[],attacks=[],missedEvents=[],
 // Import preflight can call this with parsed import wars + existing official
 // wars/attacks, but should never treat a CLOSE match as sufficient by itself.
 export function classifyClashPerkApiCandidates(parsed,existingWars,existingAttacks,existingMisses=null){
- const official=existingWars.filter(w=>w.source==="api"&&w.finalized===true);
+ const official=existingWars.filter(w=>w.source==="api");
  const apiRows=existingAttacks.filter(a=>official.some(w=>w.war_key===a.war_key));
  const candidateWars=parsed.wars.filter(w=>
   official.some(o=>isPotentialClashPerkApiOverlap(o,w)));

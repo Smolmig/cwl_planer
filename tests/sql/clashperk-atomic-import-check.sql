@@ -725,3 +725,26 @@ begin
 end
 $$;
 reset role;
+
+begin;
+set role service_role;
+do $$
+declare x jsonb:=public.clashperk_test_payload('295');
+begin
+ if public.cwl_record_api_stat_war('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
+ (x#>'{wars,0}')||'{"source":"api","war_key":"normal:test:partial","finalized":false,"source_clash_tag":"#99JP2RL2","roster_tags":["#8PYL","#QPYL"],"missed_log_complete":false}'::jsonb,x->'attacks','[]')<>'saved' then raise exception 'stage failed'; end if;
+end $$;
+reset role;
+set role authenticated;
+set request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+do $$
+declare x jsonb:=public.clashperk_test_payload('295'); c uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+begin
+ begin
+ perform public.cwl_import_clashperk_enriched_atomic(c,jsonb_set(x,'{attacks,1,stars}','1'));
+ raise exception 'conflicting subset accepted';
+ exception when unique_violation then null; end;
+ if public.cwl_import_clashperk_enriched_atomic(c,x)->>'inserted'<>'1' then raise exception 'completion rejected'; end if;
+ if public.cwl_import_clashperk_enriched_atomic(c,x)->>'inserted'<>'0' then raise exception 'duplicate'; end if;
+end $$;
+rollback;
