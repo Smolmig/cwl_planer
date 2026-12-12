@@ -138,3 +138,9 @@ Laufende Raids wurden früher bewusst aus der Endabrechnung gefiltert. Für die 
 ### Deployment und Rückfall
 
 Die drei versionierten Migrationen provisional_import, live_war_reports und atomic_report wurden am 12.12. als 20261212163044, 20261212163045 und 20261212163046 installiert. Collector v31 nutzt die bestehende interne Signaturprüfung und getrennte Mandanten. Für einen Rückfall zuerst Collector v30 und den vorigen Cloud-Stand bereitstellen. Die Vorschau läuft nach zwölf Minuten aus. Bei Bedarf die vorherigen Definitionen des kanonischen Imports aus 20261114223000, des Schreibers aus 20261212022721 und des öffentlichen Lesers aus grind-replacement-draw.sql mit bisherigen Rechten wiederherstellen. Keine Spalten, Ereignisse oder Belege löschen.
+
+## Korrektur v1.68.1 – Weihnachts-Grind
+
+Die frühere Einschätzung zur Unerreichbarkeit ist überholt. Für 3a1e7f19-a6c1-4e3c-9094-8b08a412c814 gilt das Wahlziel 3/3 für den 11.–14., 18.–21. und 25.–28. Dezember. Das Kampagnenmerkmal raid_by_end (Standard false) lässt auch das am 11. Dezember vor 12 Uhr MEZ begonnene Wochenende zu. Das Ende muss nach Beginn und vor dem exklusiven Eventende liegen. Auch bei bereits vor Start erreichten 6/6 zählt nur der bestätigte persönliche Endstand. Live-Daten erzeugen keine Lose.
+
+Die Migration 20261212171000 erweitert nur für den grenzüberschreitenden Endstand das Fenster für Wochenenden und Abdeckung. Rohwerte für Stadtgold und Angriffe behalten ihr Zeitfenster. Der bestehende Collector trennt laufende und beendete Raids. Der SQL-Test christmas-raid-window prüft 2 gegen 3, 5/6, Wiederholung und Abdeckung. live-progress prüft die Vorschau ohne Gutschrift. Erste reale Endstandskontrolle ab 14. Dezember nach 08 Uhr MEZ. Für einen Rückfall vor Ziehung das Merkmal allein an dieser Kampagne deaktivieren, Vorschau neu laden und regulär auswerten. Keine Belege oder Ziehungen ändern.

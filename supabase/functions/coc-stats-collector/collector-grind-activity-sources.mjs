@@ -48,16 +48,17 @@ function checkedSeasons(clanTag,payload,live){
 // Counts are lower bounds over whole ended weekends within the window.
 // Participation percentage is deliberately not calculated here: it requires
 // independently verified eligible weekends, including missed weekends.
-export function raidProgress(clanTag,playerTag,seasons,{start,end}){
+export function raidProgress(clanTag,playerTag,seasons,{start,end,raidByEnd=false}){
  if(!tag(clanTag)||!tag(playerTag)||!Array.isArray(seasons)||!timestamp(start)||!timestamp(end)||timestamp(start)>=timestamp(end))throw Error("invalid_raid_window");
  const lo=timestamp(start),hi=timestamp(end),seen=new Set();let attacks=0,capitalGold=0,completed=0,observedWeekends=0;
  for(const s of seasons){
   if(s?.clanTag!==clanTag||s.reconciled!==true||!timestamp(s.start)||!timestamp(s.end)||s.start>=s.end||seen.has(s.start))throw Error("invalid_raid_evidence");
   seen.add(s.start);
-  if(s.start<lo||s.end>=hi)continue;
+  if((raidByEnd===true?s.end<=lo:s.start<lo)||s.end>=hi)continue;
   const p=s.members.find(p=>p.tag===playerTag);
   if(!p)continue;
-  observedWeekends++;attacks+=p.attacks;capitalGold+=p.capitalGold;completed+=Number(p.attacks===p.limit);
+  if(s.start>=lo){attacks+=p.attacks;capitalGold+=p.capitalGold;}
+  observedWeekends++;completed+=Number(p.attacks===p.limit);
  }
  return {raidAttacks:{value:attacks,coverage:"lower_bound"},capitalGold:{value:capitalGold,coverage:"lower_bound"},
   raidCompletedWeekends:{value:completed,coverage:"lower_bound"},observedWeekends,

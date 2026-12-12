@@ -52,7 +52,7 @@ test("The direct ClashPerk upload is explained in-app without requiring manual J
 });
 test("ClashPerk auth integration installs the v1.67.0 wrapper in the disposable database",()=>{
  const v=JSON.parse(read("cloud-version.json"));
- assert.equal(v.version,"v1.68.0");
+ assert.equal(v.version,"v1.68.1");
  // In this branch we create a migration file but NEVER run the production
  // supabase db push/deploy commands, and no production credentials are stored.
  const jobs=[".github/workflows/clashperk-local-supabase-auth-ci.yml"];

@@ -10,7 +10,8 @@ test("Obsidian uses actual authoritative tickets, AND categories, required/manua
  {id:"b",name:"Two",status:"qualified",tickets:0,checks:checks.map(c=>({...c,status:"met",value:c.minimum})),qualification:{baseTickets:4,bonusTickets:2}},
  {id:"c",name:"Three",status:"qualified",tickets:5,checks:checks.map(c=>({...c,status:"met",value:c.minimum})),qualification:{baseTickets:4,bonusTickets:1,bonusPending:true}}
  ]};
- const m=grindObsidianModel(snapshot);assert.equal(m.categories.length,3);assert.equal(m.threshold,2);assert.equal(m.maximumTickets,6);assert.equal(m.totalTickets,5);assert.equal(m.qualifiedCount,2);
+ assert.equal(grindObsidianModel({...snapshot,raidByEnd:true}).raidByEnd,true);
+ const m=grindObsidianModel(snapshot);assert.equal(m.raidByEnd,false);assert.equal(m.categories.length,3);assert.equal(m.threshold,2);assert.equal(m.maximumTickets,6);assert.equal(m.totalTickets,5);assert.equal(m.qualifiedCount,2);
  const [one,two,three]=m.players;assert.equal(one.met,1);assert.equal(one.groups.find(g=>g.category==="wars").status,"unmet");assert.equal(one.goals.find(g=>g.metric==="raidCompletedWeekends").valueText,"–");assert.equal(one.mandatoryOpen,true);
  assert.equal(two.qualified,true);assert.equal(two.poolExcluded,true);assert.equal(two.tickets,0);assert.equal(two.base,0);assert.equal(three.tickets,5);assert.equal(three.bonusPending,true);
 });
