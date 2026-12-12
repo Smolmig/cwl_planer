@@ -110,3 +110,12 @@ test("regular collector persists missed rows before finalized and ignores previo
  assert.match(sql,/GRANT INSERT \(clan_id,source_clash_tag,war_key,player_tag,decision,note\)/);
  assert.doesNotMatch(sql,/GRANT (?:UPDATE|DELETE)[^;]+TO authenticated/);
 });
+
+test("an available final snapshot can only promote storage when it includes all previously observed attacks",async()=>{
+ const {includesStoredWarAttacks}=await import(pathToFileURL(path.join(root,
+  "supabase/functions/coc-stats-collector/collector-core.mjs")).href);
+ const staged=(await capture(war())).attacks;
+ assert.equal(includesStoredWarAttacks(staged,staged.slice(0,1)),true);
+ assert.equal(includesStoredWarAttacks(staged.slice(0,1),staged),false);
+ assert.equal(includesStoredWarAttacks(staged,[{...staged[0],stars:0}]),false);
+});

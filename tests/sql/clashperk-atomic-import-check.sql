@@ -634,3 +634,44 @@ $missed_case$;
 reset role;
 
 select 'legacy global-to-per-player attack order and missed-only follow-ups: verified' as result;
+
+-- Enrichment uses the existing transaction and tenant authorization.
+do $$
+begin
+  if has_function_privilege('anon','public.cwl_import_clashperk_enriched_atomic(uuid,jsonb)','EXECUTE')
+     or (select prosecdef from pg_proc where oid='public.cwl_import_clashperk_enriched_atomic(uuid,jsonb)'::regprocedure)
+  then raise exception 'Unrestricted enriched import'; end if;
+end
+$$;
+set role authenticated;
+set request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+do $$
+declare
+  clan uuid := 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+  original jsonb := public.clashperk_test_payload('244');
+  partial jsonb := jsonb_set(jsonb_set(original,'{attacks,0,attacker_th}','null'),'{attacks,0,defender_th}','17');
+  result jsonb;
+begin
+  perform public.cwl_import_clashperk_enriched_atomic(clan,partial);
+  result := public.cwl_import_clashperk_enriched_atomic(clan,original);
+  if (result->>'enrichedAttacks')::integer <> 1 or not exists (
+    select 1 from public.cwl_stat_attacks where clan_id=clan and war_key='cp:244'
+    and attack_order=1 and attacker_th=18 and defender_th=17
+  ) then raise exception 'Metadata enrichment failed or replaced a known value'; end if;
+  result := public.cwl_import_clashperk_enriched_atomic(clan,original);
+  if (result->>'enrichedAttacks')::integer <> 0 then raise exception 'Reimport enriched rows again'; end if;
+  perform set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+  begin
+    perform public.cwl_import_clashperk_enriched_atomic(clan,original);
+    raise exception 'Viewer wrote metadata';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+  begin
+    perform public.cwl_import_clashperk_enriched_atomic(clan,original);
+    raise exception 'Cross-clan metadata write';
+  exception when insufficient_privilege then null;
+  end;
+end
+$$;
+reset role;

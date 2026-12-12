@@ -99,6 +99,8 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.getByRole("button",{name:/Beispiel mit längerem Spielernamen/}).click();
       await page.locator(".ranked-headline-metrics").getByText(/^1[.\s]?014$/).waitFor();
       await page.locator('[data-ranked-action="detail"][data-value="log"]').click();
+      const tiles=page.getByRole("button",{name:"Kacheln",exact:true});
+      assert.equal(await tiles.evaluate(button=>button.scrollWidth<=button.clientWidth),true);
       const columns=page.locator(".ranked-fight-side");
       await columns.first().getByText("Testgegner A",{exact:true}).waitFor();
       const switchSide=page.locator('[data-ranked-action="side"][data-value="defense"]');

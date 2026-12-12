@@ -67,6 +67,7 @@
 .ranked-history button {grid-template-columns:minmax(0,1fr) auto}
 .ranked-history button>span+span {text-align:right}
 .ranked-log-controls {display:flex;justify-content:flex-end;gap:12px;margin:12px 0}
+.ranked-log-controls button[data-ranked-action="layout"] {flex:1 0 auto;white-space:nowrap;overflow-wrap:normal}
 #statsRanked .ranked-log-switch {display:none}
 .ranked-fights[data-layout="tiles"] {display:grid;grid-template-columns:repeat(auto-fill,minmax(min(88px,100%),1fr));gap:6px}
 .ranked-fights li {

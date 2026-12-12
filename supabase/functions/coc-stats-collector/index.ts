@@ -3,7 +3,7 @@
 import {verifyCollectorIdentity} from "./collector-auth.mjs";
 import {probeActivityApi} from "./collector-activity-probe.mjs";
 import {hasCronHeaders,validCronHeaderShape,verifyIndependentCron} from "./collector-cron-auth.mjs";
-import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound} from "./collector-core.mjs";
+import {tag,validTag,buildWarSnapshot,hasCapturedCwlRound,includesStoredWarAttacks} from "./collector-core.mjs";
 import {rosterEvidence} from "./collector-roster.mjs";
 import {officialNewLeague,buildSeasonRollover} from "./collector-season-rollover.mjs";
 import {automaticEnabled,urgentRepairPolicy} from "./collector-strategic-config.mjs";
@@ -135,7 +135,7 @@ async function loadFullyCapturedLeagueKeys(settings,clanIds){
     for(const id of clanIds){
       const rows=await rest(settings,
         "cwl_stat_wars?select=war_key&clan_id=eq."+encodeURIComponent(id)+
-        "&war_type=eq.cwl&finalized=eq.true&order=started_at.desc&limit=200");
+        "&war_type=eq.cwl&source=eq.api&finalized=eq.true&missed_log_complete=eq.true&order=started_at.desc&limit=200");
       const keys=new Set(rows.map(row=>row.war_key));
       common=common===null?keys:new Set([...common].filter(key=>keys.has(key)));
     }
@@ -233,9 +233,25 @@ async function archiveForAppClan(settings,clanId,snapshots,checkedAt,partialErro
   for(const snapshot of unique.values()){
     const key=snapshot.war.war_key;
     // Never replace a finalized record with a later cached "inWar" snapshot.
-    const prior=await rest(settings,"cwl_stat_wars?select=finalized&clan_id=eq."+
-      encodeURIComponent(clanId)+"&war_key=eq."+encodeURIComponent(key)+"&limit=1");
-    const alreadyFinal=prior.some(row=>row.finalized===true);
+    const scope="&clan_id=eq."+encodeURIComponent(clanId)+"&war_key=eq."+encodeURIComponent(key);
+    const [prior]=await rest(settings,"cwl_stat_wars?select=source,source_clash_tag,finalized,missed_log_complete"+scope+"&limit=1");
+    const alreadyFinal=prior?.finalized===true;
+    const completeMissed=snapshot.war.finalized&&snapshot.war.missed_log_complete===true&&
+      Array.isArray(snapshot.missed);
+    if(prior&&(prior.source!=="api"||
+       (prior.source_clash_tag&&prior.source_clash_tag!==snapshot.war.source_clash_tag)))continue;
+    if(alreadyFinal&&(prior.missed_log_complete||!completeMissed)){
+      warCount++;finalCount++;
+      continue;
+    }
+    if(prior&&snapshot.war.finalized){
+      const previousAttacks=await rest(settings,
+        "cwl_stat_attacks?select=attacker_tag,attack_order,defender_tag,stars,destruction"+scope+"&limit=101");
+      if(!includesStoredWarAttacks(snapshot.attacks,previousAttacks)){
+        partialError||="war_data_incomplete:conflicting_final_attacks";
+        continue;
+      }
+    }
     if(!alreadyFinal){
       await upsert(settings,"cwl_stat_wars",[
         {...snapshot.war,clan_id:clanId,finalized:false}
@@ -245,11 +261,9 @@ async function archiveForAppClan(settings,clanId,snapshots,checkedAt,partialErro
     for(let i=0;i<attacks.length;i+=80)
       await upsert(settings,"cwl_stat_attacks",attacks.slice(i,i+80),
         "clan_id,war_key,attacker_tag,attack_order");
-    if(snapshot.war.finalized&&!alreadyFinal){
+    if(snapshot.war.finalized){
       // Persist confirmed misses BEFORE marking a war finalized/complete.
       // An interrupted write leaves a staged war for a safe retry.
-      const completeMissed= snapshot.war.missed_log_complete===true&&
-        Array.isArray(snapshot.missed);
       if(completeMissed&&snapshot.missed.length){
         for(let i=0;i<snapshot.missed.length;i+=80)
           await upsert(settings,"cwl_stat_missed",

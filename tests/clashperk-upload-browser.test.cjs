@@ -98,10 +98,10 @@ const missed=(id,player="#QPYL",count=2)=>[
  "Synthetic Missing",player,"United Fighters","Enemy",id,46000+id+2,
  "Regular",2,count
 ];
-async function setup(page,base,role="owner"){
+async function setup(page,base,role="owner",showDialog=false){
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
  await page.goto(base+"/cloud-app.html",{waitUntil:"domcontentloaded"});
- await page.evaluate(async role=>{
+ await page.evaluate(async ({role,showDialog})=>{
   document.body.classList.add("cloud-mode");
   document.querySelectorAll(".view.active").forEach(x=>x.classList.remove("active"));
   document.getElementById("view-stats").classList.add("active");
@@ -117,7 +117,7 @@ async function setup(page,base,role="owner"){
     const data=name==="cwl_stat_wars"?window.testWars:
       name==="cwl_stat_attacks"?window.testAttacks:
       name==="cwl_stat_missed"?window.testMissed:[];
-    return {select(){return this},eq(){return this},order(){return this},
+    return {select(){return this},eq(){return this},in(){return this},order(){return this},
      limit(){return Promise.resolve({data,error:null})},
      range(first,last){return Promise.resolve({data:data.slice(first,last+1),error:null})}};
    },
@@ -126,17 +126,26 @@ async function setup(page,base,role="owner"){
     if(window.testRpcError)return {data:null,error:{
       code:"PGRST202",message:"RPC not installed"
     }};
-    if(name!=="cwl_import_clashperk_canonical_atomic")throw Error("Unexpected RPC "+name);
+    if(name!=="cwl_import_clashperk_enriched_atomic")throw Error("Unexpected RPC "+name);
     const p=args.p_payload;
-    for(const w of p.wars)if(!window.testWars.some(x=>x.war_key===w.war_key))
+    let inserted=0;
+    for(const w of p.wars)if(!window.testWars.some(x=>x.war_key===w.war_key)){
+      inserted++;
       window.testWars.push({...w,source:"import",finalized:true,
        missed_log_complete:false,roster_tags:null});
+    }
     for(const a of p.attacks)if(!window.testAttacks.some(x=>x.war_key===a.war_key&&
       x.attacker_tag===a.attacker_tag&&x.attack_order===a.attack_order))
       window.testAttacks.push(a);
     for(const m of p.missed)if(!window.testMissed.some(x=>x.war_key===m.war_key&&
       x.player_tag===m.player_tag))window.testMissed.push(m);
-    return {data:{inserted:p.wars.length,extended:0,attacks:p.attacks.length,
+    for(const w of window.testWars){
+      const used=p.attacks.filter(a=>a.war_key===w.war_key).length;
+      const recorded=window.testAttacks.filter(a=>a.war_key===w.war_key).length;
+      const missed=window.testMissed.filter(m=>m.war_key===w.war_key).reduce((n,m)=>n+m.missed_count,0);
+      if((used||recorded)+missed===w.team_size*2)w.missed_log_complete=true;
+    }
+    return {data:{inserted,extended:p.wars.length-inserted,attacks:p.attacks.length,
       missed:p.missed.length,completeWars:0,skippedApi:0},error:null};
    }
   };
@@ -145,10 +154,11 @@ async function setup(page,base,role="owner"){
     clanTag:window.testClash,role:window.testRole,memberTags:["#8PYL"],
     memberProfiles:[]}),
    notify:x=>window.testNotices.push(x),
-   confirmAction:async(text)=>{window.testConfirmations.push(text);return window.testAccept}
+   confirmAction:async(text)=>{window.testConfirmations.push(text);return window.testAccept},
+   askAction:showDialog?options=>askInlineAction(options):undefined
   });
   await window.testStats.load();
- },role);
+ },{role,showDialog});
  return errors;
 }
 async function upload(page,files){
@@ -240,13 +250,13 @@ test("Real browser: upload attack log, then missed-only file; repeats do not dup
    assert.equal(p.calls,2);
    assert.equal(p.wars,1);
    assert.equal(p.misses,1);
-   assert.match(p.confirmations.at(-1),/Missed-Export/);
+   assert.match(p.confirmations.at(-1),/Verpasste Angriffe CW/);
    assert.match(p.confirmations.at(-1),/Passende gespeicherte Kriege: 1/);
    assert.match(p.confirmations.at(-1),/Nachgewiesene verpasste Angriffe: 2/);
    p=await upload(page,[mFile([missed(321)])]);
    assert.equal(p.wars,1);
    assert.equal(p.misses,1);
-   assert.equal(p.calls,3);
+   assert.equal(p.calls,2,"Identical evidence needs no database write");
    assert.equal(errors.length,0,errors.join("\n"));
    assert.ok(p.scrollWidth<=p.viewport+2);
   }finally{await page.close()}
@@ -272,5 +282,40 @@ test("Real browser: standalone missed with unknown war gives nearby visible erro
    assert.ok(uploadBox&&errorBox&&errorBox.y>=uploadBox.y);
    assert.equal(errors.length,0,errors.join("\n"));
   }finally{await page.close()}
+ }finally{await browser.close();await new Promise(ok=>server.close(ok))}
+});
+
+test("ClashPerk preview identifies duplicate workbooks and defaults to complete new wars",{
+ timeout:120000
+},async()=>{
+ const server=serve();await new Promise(ok=>server.listen(0,"127.0.0.1",ok));
+ const browser=await testEngine.launch({headless:true,...(engineLabel==="Chromium"?{args:["--no-sandbox"]}:{})});
+ try{
+  for(const width of [390,1366]){
+   const page=await browser.newPage({viewport:{width,height:820}});
+   try{
+    const errors=await setup(page,"http://127.0.0.1:"+server.address().port,"owner",true);
+    const rows=[attack(301,1),attack(301,2),attack(302)];
+    await page.locator("#statsImportFile").setInputFiles([
+     aFile(rows,"Angriffe.xlsx"),aFile(rows,"Kopie.xlsx"),mFile([missed(301)])
+    ]);
+    const dialog=page.getByRole("dialog",{name:"ClashPerk-Historie prüfen"});
+    await dialog.getByText(/Kopie\.xlsx · Duplikat von Datei 1/).waitFor();
+    assert.match(await dialog.innerText(),/Vollständig belegte Kriege: 1 · mit offenen Angaben: 1/);
+    assert.equal(await page.evaluate(()=>window.testCalls.length),0);
+    const complete=dialog.getByRole("button",{name:"Ohne neue Teilkriege"});
+    assert.equal(await complete.evaluate(el=>el.classList.contains("primary")),true);
+    const target=process.env.CWL_CLASHPERK_SCREENSHOTS;
+    if(target){
+     fs.mkdirSync(target,{recursive:true});
+     await dialog.screenshot({path:path.join(target,`ClashPerk-Vorschau-${engineLabel}-${width}.png`)});
+    }
+    await complete.click();
+    await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled);
+    assert.deepEqual(await page.evaluate(()=>window.testCalls.map(x=>x.args.p_payload.wars.map(w=>w.war_key))),
+     [["cp:301"]]);
+    assert.equal(errors.length,0,errors.join("\n"));
+   }finally{await page.close()}
+  }
  }finally{await browser.close();await new Promise(ok=>server.close(ok))}
 });

@@ -56,7 +56,7 @@ test("CWL missed attacks require a verified complete missed log, not roster-only
  assert.equal(unknown.misses,null);
  assert.equal(unknown.missesKnown,0);
  assert.equal(unknown.missedCoverage.cwl.coveredWars,0);
- assert.equal(unknown.rows.find(r=>r.tag==="#2PYL").missed,null);
+ assert.equal(unknown.rows.find(r=>r.tag==="#2PYL").missed,0,"The player used their own only slot");
  assert.equal(unknown.rows.some(r=>r.tag==="#8PY"),false,
    "No phantom missed-attack record for a player with no recorded attack");
 
@@ -125,7 +125,7 @@ test("Missed log is grouped by actual war and player, excluding unknown CWL miss
  assert.equal(all.misses,null);
  assert.equal(all.missesKnown,3);
  assert.equal(all.rows.find(p=>p.tag==="#2PYL").missedKnown,1);
- assert.equal(all.rows.find(p=>p.tag==="#2PYL").missed,null);
+ assert.equal(all.rows.find(p=>p.tag==="#2PYL").missed,1,"Their CWL attack accounts for their own slot");
  const cwl=computeWarStats(parsed.wars,parsed.attacks,{type:"cwl",missedEvents:parsed.missed});
  assert.equal(cwl.missesKnown,0);assert.equal(cwl.misses,null);
  const restricted=computeWarStats(parsed.wars,parsed.attacks,{...opts,sameHigher:true});
@@ -161,14 +161,14 @@ test("Exact CWL misses count as proven lower bound without assuming full league 
      {war_key:"cp:102",attacker_tag:"#8PY",attack_order:1,attacker_name:"Bravo",
       attacker_th:19,defender_th:18,stars:2,destruction:86}],
    missed:[{war_key:"cp:101",player_tag:"#2PYL",player_name:"Alpha",missed_count:1},
-     {war_key:"cp:102",player_tag:"#8PY",player_name:"Bravo",missed_count:1}]};
+     {war_key:"cp:102",player_tag:"#8PQ",player_name:"Charlie",missed_count:1}]};
  const parsed=validateHistoryFile(raw,raw.clanTag);
  const opts={type:"all",last:25,missedEvents:parsed.missed};
  const combined=computeWarStats(parsed.wars,parsed.attacks,opts);
  assert.equal(combined.missesKnown,2,"Both logs are counted exactly once");
  assert.equal(combined.misses,null,"Uncovered CWLs prohibit complete totals");
- assert.equal(combined.rows.find(p=>p.tag==="#8PY").missedKnown,1);
- assert.equal(combined.rows.find(p=>p.tag==="#8PY").missed,null);
+ assert.equal(combined.rows.find(p=>p.tag==="#8PQ").missedKnown,1);
+ assert.equal(combined.rows.find(p=>p.tag==="#8PQ").missed,1);
  const onlyCwl=computeWarStats(parsed.wars,parsed.attacks,{...opts,type:"cwl"});
  assert.equal(onlyCwl.missesKnown,1);
  assert.equal(onlyCwl.misses,null);
@@ -187,8 +187,8 @@ test("Cloud statistics show native normal CWs independently of manual CWL planni
  assert.match(src,/currentwar",key\)/); // official current-war endpoint
  assert.match(src,/attacksPerMember/);
  assert.match(ui,/const normal=payload\?\.currentWar/);
- assert.match(ui,/war_type:"normal"/);
- assert.match(ui,/source:"api",finalized:true/);
+ const capture=ui.slice(ui.indexOf("async function captureCwl"),ui.indexOf("function bind"));
+ assert.doesNotMatch(capture,/\.upsert\(|\.insert\(/,"Only the server collector can verify an API result");
  assert.match(ui,/const snap=sanitizeSnapshot\(payload\)/);
  assert.match(sync,/onSnapshot:data=>stats\.captureCwl\(data\)/);
 });
@@ -309,13 +309,13 @@ test("Missed coverage stays exact for CW while CWL remains a lower bound",async(
   {war_key:"cwl:api",player_tag:b,player_name:"B",missed_count:1}
  ];
  const all=computeWarStats(wars,attacks,{type:"all",missedEvents});
- assert.equal(all.missesKnown,3);
+ assert.equal(all.missesKnown,2,"A CWL player with an attack cannot also have missed that slot");
  assert.equal(all.misses,null,"Mixed CW/CWL history must not fabricate a complete total");
  assert.deepEqual(all.missedCoverage.normal,{wars:1,coveredWars:1,missedKnown:1,complete:true});
- assert.deepEqual(all.missedCoverage.cwl,{wars:2,coveredWars:0,missedKnown:2,complete:false});
+ assert.deepEqual(all.missedCoverage.cwl,{wars:2,coveredWars:1,missedKnown:1,complete:false});
  const known=all.rows.find(p=>p.tag===a);
- assert.deepEqual(known.missedKnownByType,{normal:1,cwl:1});
- assert.equal(known.missedKnown,2);
+ assert.deepEqual(known.missedKnownByType,{normal:1,cwl:0});
+ assert.equal(known.missedKnown,1);
  assert.equal(known.missed,null);
  const maybe=all.rows.find(p=>p.tag===b);
  assert.equal(maybe.missedKnown,1);
@@ -329,10 +329,10 @@ test("Missed coverage stays exact for CW while CWL remains a lower bound",async(
  assert.equal(cw.rows.find(p=>p.tag===a).missed,1);
  const cwl=computeWarStats(wars,attacks,{type:"cwl",missedEvents});
  assert.equal(cwl.misses,null);
- assert.equal(cwl.missedCoverage.cwl.missedKnown,2);
- assert.equal(cwl.missedCoverage.cwl.coveredWars,0);
+ assert.equal(cwl.missedCoverage.cwl.missedKnown,1);
+ assert.equal(cwl.missedCoverage.cwl.coveredWars,1);
  const filtered=computeWarStats(wars,attacks,{type:"all",sameHigher:true,missedEvents});
- assert.equal(filtered.missesKnown,3,"TH filters cannot erase missed attack evidence");
+ assert.equal(filtered.missesKnown,2,"TH filters cannot erase missed attack evidence");
 });
 
 test("Statistics UI explains incomplete historical CWL data and sorts proved misses",()=>{
@@ -342,7 +342,8 @@ test("Statistics UI explains incomplete historical CWL data and sorts proved mis
  assert.match(ui,/const coverageDescriptions=/);
  assert.match(ui,/missedCoverageHost\.textContent/);
  assert.match(ui,/order==="missed"\?p\.missedKnown/);
- assert.match(ui,/Eine CWL-Aufstellung allein ist kein Nachweis/,"Missing league data must be explained");
- assert.match(ui,/cwl-stats-core\.mjs\?v=1\.66\.0/);
+ assert.match(ui,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
+ const version=JSON.parse(fs.readFileSync(path.join(root,"cloud-version.json"),"utf8")).version.slice(1);
+ assert.ok(ui.includes("cwl-stats-core.mjs?v="+version));
  assert.match(ui,/CWL: /);
 });

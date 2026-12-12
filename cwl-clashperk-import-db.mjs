@@ -6,31 +6,96 @@ const sameIdentity=(a,b)=>a.war_type===b.war_type&&
  Number(a.team_size)===Number(b.team_size)&&
  Number.isFinite(Date.parse(a.started_at))&&
  Math.abs(Date.parse(a.started_at)-Date.parse(b.started_at))<=8*3600000;
-const batches=(items,n=80)=>Array.from({length:Math.ceil(items.length/n)},
- (_,i)=>items.slice(i*n,(i+1)*n));
+const attackSignature=a=>JSON.stringify([normalizeTag(a.attacker_tag),normalizeTag(a.defender_tag),a.stars,a.destruction]);
+const playerOrder=a=>normalizeTag(a.attacker_tag)+"/"+a.attack_order;
+
+function evidenceForWar(attacks,missed){
+ const result=new Map();
+ const entry=key=>{
+  if(!result.has(key))result.set(key,{attacks:[],missed:[]});
+  return result.get(key);
+ };
+ for(const a of attacks)entry(a.war_key).attacks.push(a);
+ for(const m of missed)entry(m.war_key).missed.push(m);
+ return result;
+}
+
+function compareStoredHistory(war,incoming,stored){
+ const current=stored??{attacks:[],missed:[]};
+ const proposed=incoming??{attacks:[],missed:[]};
+ const signatures=new Map();
+ for(const a of proposed.attacks){
+  const key=attackSignature(a);
+  signatures.set(key,(signatures.get(key)||0)+1);
+ }
+ if(proposed.attacks.length){
+  for(const a of current.attacks){
+   const key=attackSignature(a),count=signatures.get(key)||0;
+   if(!count||a.attack_order>=150)return "conflict";
+   signatures.set(key,count-1);
+  }
+ }
+ const misses=new Map(current.missed.map(m=>[normalizeTag(m.player_tag),m.missed_count]));
+ const addsMiss=proposed.missed.some(m=>!misses.has(normalizeTag(m.player_tag)));
+ for(const m of proposed.missed){
+  const player=normalizeTag(m.player_tag);
+  if(misses.has(player)&&misses.get(player)!==m.missed_count)return "conflict";
+  misses.set(player,m.missed_count);
+ }
+ const used=new Map();
+ for(const a of proposed.attacks.length?proposed.attacks:current.attacks){
+  const player=normalizeTag(a.attacker_tag);
+  used.set(player,(used.get(player)||0)+1);
+ }
+ for(const [player,count] of misses)used.set(player,(used.get(player)||0)+count);
+ const limit=war.war_type==="cwl"?1:2;
+ if(used.size>war.team_size||[...used.values()].some(count=>count>limit))return "conflict";
+ const byOrder=new Map(current.attacks.map(a=>[playerOrder(a),a]));
+ for(const a of proposed.attacks){
+  const prior=byOrder.get(playerOrder(a));
+  if(prior&&attackSignature(prior)===attackSignature(a)&&
+    ["attacker_th","defender_th"].some(key=>prior[key]!=null&&a[key]!=null&&prior[key]!==a[key]))
+   return "conflict";
+ }
+ const changesAttack=proposed.attacks.some(a=>{
+  const prior=byOrder.get(playerOrder(a));
+  return !prior||attackSignature(prior)!==attackSignature(a)||
+   (prior.attacker_th==null&&a.attacker_th!=null)||(prior.defender_th==null&&a.defender_th!=null);
+ });
+ const balanced=used.size===war.team_size&&[...used.values()].every(count=>count===limit);
+ return addsMiss||changesAttack||war.finalized!==true||
+   (balanced&&war.missed_log_complete!==true)?"extend":"identical";
+}
 
 export function planClashPerkMerge(parsed,existing=[],{
- verifiedApiPairs=new Map(),unverifiedCandidates=[]
+ verifiedApiPairs=new Map(),unverifiedCandidates=[],includePartial=true,knownEvidence=null
 }={}){
  if(!parsed||!Array.isArray(parsed.wars)||!parsed.wars.length)
   throw Error("Kein ClashPerk-Angriffsexport zum Importieren gefunden.");
  const old=new Map(existing.map(w=>[w.war_key,w]));
- const insert=[],extend=[],skip=[],conflicts=[],apiMatched=[];
+ const insert=[],extend=[],skip=[],conflicts=[],apiMatched=[],partial=[],identical=[];
  const uncertain=new Set(unverifiedCandidates.map(c=>c.importKey));
+ const proposed=evidenceForWar(parsed.attacks,parsed.missed);
+ const stored=knownEvidence?evidenceForWar(knownEvidence.attacks,knownEvidence.missed):null;
  for(const w of parsed.wars){
   const direct=old.get(w.war_key);
+  if(uncertain.has(w.war_key)){
+   conflicts.push(w.war_key);continue;
+  }
   if(direct){
    if(!sameIdentity(w,direct)){
     conflicts.push(w.war_key);
     continue;
    }
    if(direct.source==="api")skip.push(w.war_key);
-   else extend.push(w);
+   else{
+    const change=stored?compareStoredHistory(direct,proposed.get(w.war_key),stored.get(w.war_key)):"extend";
+    if(change==="conflict"){conflicts.push(w.war_key);continue}
+    if(change==="identical")identical.push(w.war_key);
+    else extend.push(w);
+   }
    if(verifiedApiPairs.has(w.war_key))apiMatched.push(w.war_key);
    continue;
-  }
-  if(uncertain.has(w.war_key)){
-   conflicts.push(w.war_key);continue;
   }
   const matched=verifiedApiPairs.get(w.war_key);
   if(matched){
@@ -56,10 +121,14 @@ export function planClashPerkMerge(parsed,existing=[],{
   // Old JSON history and newer ClashPerk War ID may describe one war.
   // Do not guess how to remap 1st/2nd attacks across mismatched identities.
   if(historical){conflicts.push(w.war_key);continue}
+  if(!w.missed_log_complete&&!matched){
+   partial.push(w.war_key);
+   if(!includePartial)continue;
+  }
   insert.push(w);
  }
  const allowed=new Set([...insert,...extend].map(w=>w.war_key));
- return {insert,extend,skip,conflicts,apiMatched,
+ return {insert,extend,skip,conflicts,apiMatched,partial,identical,
   logicalNew:insert.length-apiMatched.filter(key=>insert.some(w=>w.war_key===key)).length,
   attacks:parsed.attacks.filter(a=>allowed.has(a.war_key)),
   missed:parsed.missed.filter(m=>allowed.has(m.war_key)),
@@ -70,7 +139,7 @@ export async function readAllStatWars(sb,clanId){
  for(let offset=0;offset<10000;offset+=500){
   const {data,error}=await sb.from("cwl_stat_wars")
    .select("war_key,war_type,started_at,team_size,opponent_tag,opponent_name,source,finalized,missed_log_complete")
-   .eq("clan_id",clanId).order("started_at",{ascending:false})
+   .eq("clan_id",clanId).order("started_at",{ascending:false}).order("war_key")
    .range(offset,offset+499);
   if(error)throw error;
   result.push(...(data||[]));
@@ -107,7 +176,7 @@ export async function commitClashPerkMerge(sb,plan,{
   throw Error("Zu viele Daten für einen sicheren Import. Bitte kleinere Clan-/Zeiträume einzeln exportieren.");
  onProgress("Alle geprüften Kriege werden gemeinsam gespeichert …");
  if(!assertCurrent())throw Error("Clan gewechselt oder Berechtigung geändert. Bitte Import neu starten.");
- const {data,error}=await sb.rpc("cwl_import_clashperk_canonical_atomic",{
+ const {data,error}=await sb.rpc("cwl_import_clashperk_enriched_atomic",{
   p_clan:clanId,p_payload:payload
  });
  if(error){

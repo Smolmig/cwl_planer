@@ -1,0 +1,67 @@
+# CW/CWL-Datenqualität · Dezember 2026
+
+## Befunde der fünf ClashPerk-Exporte
+
+Die Zählung wurde privat sowohl mit unabhängiger Excel-Auswertung als auch mit dem App-Parser reproduziert. Vier inhaltlich unterschiedliche Arbeitsmappen enthalten zwei Angriffs- und zwei Fehlangriffs-Exporte. Die zweite CWL-Angriffsdatei ist inhaltlich gleich, obwohl ihre ZIP-Bytes abweichen. Nach Entfernen der Dateikopie bleiben 208 redundante Angriffszeilen. Ihre Kampfwerte stimmen überein, jeweils eine Zeile ergänzt Ligaangaben. Insgesamt enthalten die eindeutigen Zeilen 4.159 eigene und 3.868 gegnerische Angriffe. Gegnerische Angriffe dienen der Prüfung der Quelle. Die bestehende Statistik speichert eigene Angriffe.
+
+| Quelle | Kriegstage | Vollständig abgeglichene eigene Angriffsbilanzen |
+| --- | ---: | ---: |
+| Normale CWs | 100 | 95 |
+| CWL | 100 | 100 |
+
+Die CWL-Daten enthalten zwei Siebenergruppen vom 4.–10. und 19.–25. Juni gemäß Exportstart in UTC. Die Kriegs-ID identifiziert den einzelnen Tag. Der Kalendermonat dient zur Anzeige. Die primären Fehlangriffsblätter enthalten einzelne Ereignisse. Ihre früheste und letzte Zeile bestimmen keinen Abdeckungszeitraum. 15 normale Fehlangriffszeilen gehören zu IDs außerhalb des gelieferten Angriffsexports. Zugeordnete Fehlangriffe liegen beim CWL-Export 24 Stunden nach dem Angriffsexport-Zeitstempel. Bei normalen CWs reicht der beobachtete Abstand von 24 bis knapp 27,5 Stunden. Ein zeitlicher Unterschied ist mit übereinstimmender Kriegs-ID, Kriegsart, Gegner und Größe normal. Gegenüber gespeicherten API-Starts kommt auch ein Versatz von 24 Stunden vor. Für diese Zuordnung müssen zusätzlich die Angriffsbelege übereinstimmen.
+
+Die offenen Angriffsmöglichkeiten verteilen sich auf Juli (3), August (1), September (1), Oktober (2) und November (1). Juli und Oktober fehlt für je einen Teil der Bilanz bereits der lückenlose Teilnehmernachweis. November ist ein abgeschlossener API-Krieg mit vollständiger Aufstellung, 29 gespeicherten Angriffen und ohne dokumentierten Fehlangriff. Der gespeicherte API-Datensatz hat keinen Nachweis des offiziellen Gesamtzählers. Zwei andere ältere normale Kriege sind in der API-Speicherung als vorläufig erhalten. Für diese Exporte können die Quellen erst bei bestätigter Übernahme ergänzt werden. Der App-Import hat weiterhin eine serverseitige Schutzfrist von 72 Stunden für reine Excel-Kriege. Zum Prüfzeitpunkt enthält die Vorschau daher 198 der 200 Kriegstage und weist zwei sehr neue Tage gesondert aus.
+
+## Produktionsstand vor der Änderung
+
+Stichtag 12.12.2026, Datenbank vor der Freigabe. Die Tabelle zählt gespeicherte Quellzeilen. Die Anzeige gleicht verifizierte Doppelquellen pro Mandant ab. Zwei App-Profile des zweiten Clash-Clans werden für Berechtigung und Erfassungsstatus getrennt geprüft.
+
+| Profil und Quelle | Abgeschlossen | Mit abgeglichener eigener Bilanz | Abgeschlossen in 30 Tagen | Davon abgeglichen |
+| --- | ---: | ---: | ---: | ---: |
+| United Fighters · API · CW | 9 | 5 | 7 | 5 |
+| United Fighters · API · CWL | 14 | 8 | 7 | 7 |
+| United Fighters · Import · CW | 98 | 94 | 0 | 0 |
+| United Fighters · Import · CWL | 100 | 100 | 0 | 0 |
+| Zweiter Clash-Clan · API · CWL, je Profil | 14 | 11 | 7 | 7 |
+| Zweiter Clash-Clan · historischer Import, ein Profil · CW/CWL | 30 / 84 | 30 / 84 | 0 | 0 |
+
+Die API-Speicherung umfasst bei United Fighters zwei zusätzlich vorläufige normale CWs im 30-Tage-Fenster. Für normale CWs des zweiten Clans liegen in diesem Fenster keine gespeicherten Kriege vor. Aus dieser Datenbank allein lässt sich eine Nullzahl tatsächlich gespielter Kriege nicht ableiten.
+
+Der erste in [#104](https://github.com/Smolmig/cwl_planer/issues/104) belegte autonome Lauf war am **7. November um 11:29 Uhr MEZ**, am selben Tag ist ein zweiter Lauf dokumentiert. Das belegt den Betriebsbeginn, keine lückenlose Abdeckung. Der tatsächlich vorliegende Cron-Verlauf belegt 381 erfolgreiche Ausführungen im 30-Minuten-Abstand vom 4. Dezember, 05:05 Uhr, bis 12. Dezember, 03:05 Uhr MEZ. Alle drei Profile meldeten im letzten beobachteten Lauf Erfolg. Ein erfolgreicher Trigger allein ist kein Befund über eine einzelne API-Antwort.
+
+| Beleg | Frühester vollständiger gespeicherter API-Krieg |
+| --- | --- |
+| United Fighters · CW mit quellgebundenem Abschluss | 19.11.2026, 22:28 Uhr MEZ |
+| United Fighters · CWL | 09.11.2026, 20:55 Uhr MEZ |
+| Zweiter Clash-Clan · CWL, je Profil | 06.11.2026, 20:48 Uhr MEZ |
+| Beide Clans · vollständiger abgerechneter CWL-Durchgang | 7 von 7 Tagen im Dezember 2026 |
+
+Zwei Grenzen bleiben. Bei einem regulären Krieg kann nach einem Wechsel des ephemeren `currentwar`-Endpunkts der Abschluss verloren sein. Die gespeicherten JSON-Planarchive und Ergebniszusammenfassungen können bei älteren Kriegen keine fehlenden individuellen Angriffsdaten ersetzen. Bei CWL erlaubt ein noch verfügbares Kriegstag-Objekt eine erneute Prüfung über die echte War-ID. Gleichzeitig begrenzen vorhandene Aufrufbudgets die Abrufe. Beim Clanwechsel bleiben Clan-ID und verknüpfter Clash-Tag die Prüfschlüssel. Aktuelle Aufstellungen und eigene vollständige Angriffsbilanzen belegen keine vollständige gegnerische Aufstellung oder Defense-Historie.
+
+## Statistik und Formwert
+
+Die 3★-Quote teilt Triples durch dokumentierte ausgeführte Angriffe der gewählten Datenmenge. Sterne werden über denselben Nenner gemittelt. Zerstörung wird separat über gültige Prozentwerte gemittelt, inklusive belegter 0 %. Rathausvergleiche verwenden die Level zum jeweiligen Angriff. Fehlende RH schließen nur die betroffene Vergleichskennzahl aus. Die Zahl der möglichen Angriffe setzt sich aus den bekannten gespeicherten Kriegen mit 2 pro Spieler im CW und 1 pro Spieler in der CWL zusammen. Die dokumentierte Nutzung ist bei offener Bilanz eine Untergrenze. Ein fehlender Missed-Beleg entwertet ausgeführte Angriffe für Trefferquote, Stern- und Rathausvergleich nicht. CW/CWL, Zeiträume und die Spieleransicht nutzen denselben gewählten Kriegssatz. Kriegsabstände im Verlauf werden nicht als 0-Angriffe ergänzt.
+
+Die produktive Statistikform kombiniert zu 65 % den konservativen gleich-RH-Leistungswert (Wilson-Untergrenze) und zu 35 % die Zuverlässigkeit. Der Index dient zum Vergleich. Er ist keine kalibrierte 3★-Wahrscheinlichkeit. Gleiche Rathäuser verbessern die Vergleichbarkeit, reduzieren aber die Stichprobe und blenden gezielt leichter oder schwerer gewählte Gegner aus. Der 90-Tage-Index gewichtet Ereignisse innerhalb des Fensters gleich. Die 30-/180-Tage-Fenster zeigen aktuelle bzw. längerfristige Leistungen. Der Wilson-Abzug dämpft kleine Stichproben. Misses fließen separat in die Nutzung ein. Ältere normale Kriege mit vollständiger Aufstellung können in der bestehenden Formfunktion einen zu harten Zuverlässigkeitswert erzeugen. Das sollte bei einer späteren fachlichen Freigabe separat rückgetestet werden. Die Auswertung des Planers, seine Gewichte und die produktive Formformel bleiben bei diesem Release unberührt.
+
+Privater Rücktest auf den Originalexporten. Prognose für jeden vollständigen CWL-Durchgang vor dessen Beginn eingefroren, 90 Tage Training, 72 Stunden Abstand zum letzten berücksichtigten Kriegsstart. Ausgewertet wurden nur spätere gleich-RH-Angriffe. 11 Durchgänge, 992 geeignete Angriffe, 817 mit aktuellem Formwert im gemeinsamen Vergleich. AUC misst die Trennung von Triples und übrigen Ergebnissen innerhalb desselben Durchgangs. Je höher, desto besser. Brier bewertet echte Wahrscheinlichkeitsschätzungen, je niedriger, desto besser.
+
+| Modell | AUC | Brier |
+| --- | ---: | ---: |
+| Produktiver zusammengesetzter Formwert | 0,7513 | — |
+| Produktiver Wilson-Leistungswert allein | 0,7497 | — |
+| Gleich gewichtete eigene 90-Tage-Quote | 0,7379 | 0,1972 |
+| Eigene Quote, 30 Tage Halbwertszeit | 0,7408 | 0,1950 |
+| Gewichtete Quote mit acht clanweiten Vorab-Beobachtungen | 0,7444 | 0,2013 |
+| Clanweite Basisrate des Trainingsfensters | 0,5000 | 0,2380 |
+
+Der Vorsprung des kombinierten Indexes vor dem Wilson-Leistungswert ist klein und wurde nur in einem Clash-Clan geprüft. Für die spätere Planung wäre eine separat dargestellte Wahrscheinlichkeitsprognose mit zeitgewichteten RH-spezifischen Daten prüfenswert. Für eine neue Gewichtung fehlen ein unabhängiger Clan, mehr Daten zu schwereren oder leichteren Gegnern und Gegenproben auf Spielerauswahl und nicht ausgeführte Angriffe.
+
+## Betrieb und nächste Oberfläche
+
+Der neue Import nutzt den vorhandenen atomaren RPC-Vertrag. Eine zusätzliche Funktion ergänzt nur fehlende historische Rathauswerte auf exakt verifizierten Importzeilen. RLS und Datenstruktur bleiben bestehen. Die bisherige RPC bleibt parallel für ältere Clients. Der Collector wiederholt verfügbare, bisher unvollständige CWL-Tage und promoviert einen vorhandenen Krieg nur, wenn der neue offizielle Endstand die zuvor gespeicherten Kampfresultate enthält. Vollständig gespeicherte Tage werden bei der regulären Erfassung übersprungen. Browser-Snapshots aktualisieren die Ansicht. Die autonome Erfassung schreibt die neuen API-Belege.
+
+Rückfall bei Problemen: den vorherigen Cloud-Stand per Revert veröffentlichen und bei Collector-Problemen das vor dem Rollout gesicherte Edge-Bundle erneut bereitstellen. Die alte Importfunktion bleibt erreichbar. Die neue Funktion ändert durch ihre Installation keine gespeicherten Zeilen. Die Original-Exporte sind Prüfmaterial und bleiben bis zu einer ausdrücklichen Freigabe der Vorschau außerhalb des Produktionsimports.
+
+Für Teil 2 sollten sichtbare Abdeckungsangaben zwischen gespeicherten Kriegen, ausgeführten Angriffen und belegter Teilnahme unterscheiden. Der Spielerdetailbereich kann die jeweiligen Einzelangriffe, den Typfilter und den Zeitraum gemeinsam anzeigen. Private Rohdaten oder vollständige Datenbankinhalte werden dabei nicht veröffentlicht.

@@ -44,7 +44,7 @@ test("#226 review labels are clear, but permanent storage decisions and permissi
 test("#226 copy release applies only to Cloud and preserves local PWA version",()=>{
  assert.match(html,/Neu in v1\.66\.0/);
  assert.match(html,/const APP_VERSION="v1\.66\.0"/);
- assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.66.0");
+ assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.67.0");
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
  assert.match(read("CHANGELOG.md"),/\[1\.66\.0\]/);
 });

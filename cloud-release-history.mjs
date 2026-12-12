@@ -4,6 +4,13 @@
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
   {
+    "version": "v1.67.0",
+    "releaseType": "minor",
+    "date": "2026-12-12",
+    "title": "Kriegsstatistik und ClashPerk-Import",
+    "description": "Die Importvorschau zeigt Duplikate, Ergänzungen und offene Kriege. Die Kriegsstatistik zeigt, welche verpassten Angriffe pro Spieler belegt sind."
+  },
+  {
   "version": "v1.66.0",
   "releaseType": "minor",
   "date": "2026-12-11",

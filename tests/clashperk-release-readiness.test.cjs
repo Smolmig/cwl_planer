@@ -46,13 +46,13 @@ test("The direct ClashPerk upload is explained in-app without requiring manual J
  assert.match(html,/limit: 100/);
  assert.match(html,/alte[nr]? Kriege aus ClashPerk importieren/i);
  const browser=read("cwl-stats.mjs");
- assert.match(browser,/readClashPerkXlsx/);
+ assert.match(browser,/inspectClashPerkFiles/);
  assert.match(browser,/commitClashPerkMerge/);
  assert.match(browser,/await load\(true\)/);
 });
-test("Stats v1.66.0 release keeps ClashPerk SQL migration unchanged",()=>{
+test("ClashPerk auth integration installs the v1.67.0 wrapper in the disposable database",()=>{
  const v=JSON.parse(read("cloud-version.json"));
- assert.equal(v.version,"v1.66.0");
+ assert.equal(v.version,"v1.67.0");
  // In this branch we create a migration file but NEVER run the production
  // supabase db push/deploy commands, and no production credentials are stored.
  const jobs=[".github/workflows/clashperk-local-supabase-auth-ci.yml"];

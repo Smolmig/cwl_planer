@@ -25,13 +25,16 @@ const misses=(warKey,n,tag="#PLY2")=>n?[{war_key:warKey,player_tag:tag,player_na
 test("UF 2 synthetic regression: seven duplicated CWL wars and 100 duplicate attack rows",async()=>{
  const {reconcileClashPerkApiHistory}=await mod();
  const wars=[],attacks=[],missed=[];
- const impMiss=[0,2,1,0,0,1,1],apiMiss=[0,0,0,0,0,1,1];
+ const player=i=>"#PLY"+"0289PYLQGRJCUV"[i%14]+(i>=14?"2":"0");
  for(let i=0;i<7;i++){
   const a=war(i,"api","cwl",{missed_log_complete:i>=3});
   const b=war(i,"import");
   wars.push(a,b);
-  attacks.push(...hits(a.war_key,counts[i]),...hits(b.war_key,counts[i]));
-  missed.push(...misses(a.war_key,apiMiss[i]),...misses(b.war_key,impMiss[i]));
+  for(const w of [a,b]){
+   attacks.push(...hits(w.war_key,counts[i]).map((hit,index)=>({...hit,attacker_tag:player(index),attack_order:1})));
+   if(w.missed_log_complete)for(let index=counts[i];index<15;index++)
+    missed.push(...misses(w.war_key,1,player(index)));
+  }
  }
  assert.equal(attacks.length,200);
  const normalized=reconcileClashPerkApiHistory(wars,attacks,missed);
