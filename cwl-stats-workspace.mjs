@@ -131,22 +131,45 @@ export function createEvidence({
       });
     });
   }
-  const authorized = new Set([...members, ...attacks.map((a) => cleanTag(a.attacker_tag))]);
+  const authorized = new Set([
+    ...members,
+    ...attacks.map((a) => cleanTag(a.attacker_tag)),
+    ...missedEvents.map((m) => cleanTag(m.player_tag)),
+  ]);
   const curves = new Map();
-  function curve(days, type) {
-    const key = days + type;
+  // Every term in the existing form calculation is player-local. Project only
+  // this tag, including roster-only obligations, before evaluating 31 dates.
+  function curve(days, type, tag) {
+    const key = JSON.stringify([days, type, tag]);
     if (!curves.has(key)) {
+      const sample = all
+        .filter(
+          (w) => now - Date.parse(w.started_at) <= 2 * days * DAY && (type === "all" || w.war_type === type),
+        )
+        .map((w) => ({
+          ...w,
+          roster_tags: (w.roster_tags || []).some((t) => cleanTag(t) === tag) ? [tag] : [],
+        }));
+      const hits = sample.flatMap((w) =>
+        (index.get(w.war_key) || []).filter((a) => cleanTag(a.attacker_tag) === tag),
+      );
+      const misses = missedEvents.filter((m) => cleanTag(m.player_tag) === tag);
       const points = Array.from({ length: 31 }, (_, i) => {
-        const offset = ((30 - i) * days) / 30;
+        const t = now - (((30 - i) * days) / 30) * DAY;
+        const point = computePlayerFormWindows(sample, hits, {
+          asOf: t,
+          windows: [days],
+          memberTags: [tag],
+          warType: type,
+          missedEvents: misses,
+        }).players[0]?.windows[days];
         return {
-          t: now - offset * DAY,
-          rows: new Map(
-            forms(days, type, offset)
-              .filter((p) => p.attacks >= thresholds[days][0] && !p.formProvisional && p.formIndex != null)
-              .map((p) => [p.tag, [p.formIndex, p.attacks]]),
-          ),
+          t,
+          n: point?.attacks,
+          y: point && point.attacks >= thresholds[days][0] && !point.formProvisional ? point.formIndex : null,
         };
       });
+      if (curves.size >= 80) curves.delete(curves.keys().next().value);
       curves.set(key, points);
     }
     return curves.get(key);
@@ -194,7 +217,7 @@ export function highlights(rows, day, forms = [], group) {
         p.row.summary.attack.tripleSamples >= 6,
     );
     categories.push([
-      "Ranked · " + group.label,
+      "Ranked-Dreierquote · " + group.label,
       (p) => p.row.summary.attack.tripleRate,
       (p) => pct(p.row.summary.attack.tripleRate * 100) + " · " + p.row.summary.attack.tripleSamples + " AG",
       eligible,
@@ -306,8 +329,9 @@ function periodPicker(q, data, form) {
 function chart(series, metric = "hitRate", relative = false) {
   const points = series.flatMap((s) => s.values.filter((v) => v.y != null));
   if (!points.length) return "<p>Noch keine belegten Werte für diesen Zeitraum.</p>";
-  const min = Math.min(...points.map((v) => v.t)),
-    max = Math.max(...points.map((v) => v.t));
+  const times = series.flatMap((s) => s.values.map((v) => v.t));
+  const min = relative ? series[0].start : Math.min(...times),
+    max = relative ? min + 29 * series[0].step : Math.max(...times);
   const high =
     metric === "averageStars" ? 3 : metric === "attacks" ? Math.max(...points.map((v) => v.y)) : 100;
   const format = (n) =>
@@ -341,7 +365,7 @@ function chart(series, metric = "hitRate", relative = false) {
           );
           return (
             line +
-            `<circle tabindex="0" role="button" aria-label="${label}" data-note="${label}" cx="${x}" cy="${y}" r="4.3" stroke="transparent" stroke-width="8"/>`
+            `<circle tabindex="0" role="button" aria-label="${label}" data-note="${label}" data-wars="${esc(JSON.stringify(v.keys || []))}" cx="${x}" cy="${y}" r="4.3" stroke="transparent" stroke-width="8"/>`
           );
         })
         .join("")}</g>`;
@@ -351,9 +375,7 @@ function chart(series, metric = "hitRate", relative = false) {
     )}</svg><small>${axis(min)}${series.map((s) => `<span style="color:${color(s)}">● ${s.label}</span>`).join("")}${axis(max)}</small><output></output></div>`;
 }
 function formPlot(data, q, tag) {
-  const values = data
-    .curve(+q.period, q.type)
-    .map(({ t, rows }) => ({ t, y: rows.get(tag)?.[0], n: rows.get(tag)?.[1] }));
+  const values = data.curve(+q.period, q.type, tag);
   return chart([{ label: "Form", values, step: (q.period / 30) * DAY }], "form");
 }
 const base = () => ({
@@ -465,6 +487,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
           const hits = s.byWar.get(w.war_key) || [];
           return {
             t: Date.parse(w.started_at),
+            keys: [w.war_key],
             n: hits.length,
             y: hits.length
               ? Math.round((100 * hits.filter((a) => a.stars === 3).length) / hits.length)
@@ -883,7 +906,18 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   root.addEventListener("change", change);
   function showTip(e) {
     const dot = e.target.closest?.(".sxPlot circle");
-    if (dot) dot.closest(".sxPlot").querySelector("output").textContent = dot.dataset.note;
+    if (dot) {
+      const output = dot.closest(".sxPlot").querySelector("output");
+      output.textContent = dot.dataset.note;
+      for (const key of JSON.parse(dot.dataset.wars || "[]")) {
+        const w = data.archive.lookup.get(key);
+        if (!w) continue;
+        const link = document.createElement("button");
+        link.textContent = (w.opponent_name || date(w.started_at)) + " ↗";
+        link.dataset.war = key;
+        output.append(link);
+      }
+    }
   }
   root.addEventListener("pointerover", showTip);
   root.addEventListener("focusin", showTip);

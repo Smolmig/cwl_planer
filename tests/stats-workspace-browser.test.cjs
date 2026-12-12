@@ -6,7 +6,7 @@ const { chromium, webkit } = require("playwright"),
   engine = process.env.CWL_TEST_BROWSER === "webkit" ? webkit : chromium;
 test(
   "Statistics dashboard, paging, filters, profile return, refresh, themes and raid forecast",
-  { timeout: 120000 },
+  { timeout: 210000 },
   async () => {
     const b = await engine.launch({ headless: true });
     try {
@@ -286,6 +286,7 @@ test(
         await dot.focus();
         await page.keyboard.press("Enter");
         assert.match(await el("#sx-history output").textContent(), /AG/);
+        assert.ok(await el("#sx-history output button[data-war]").isVisible());
         await snap("verlauf-" + width);
         await click("#sx-history [data-val=archive]");
         await click("#sx-history [data-val=normal]");

@@ -5,7 +5,16 @@ export function archiveModel(wars, groups = [], clanTag) {
   const byKey = new Map();
   for (const row of groups) {
     const g = summarizeCwlGroup(row.group_json);
-    if (!g || row.clan_tag !== clanTag) continue;
+    if (!g || row.clan_tag !== clanTag || (g.clanTag && g.clanTag !== clanTag)) continue;
+    // A partial archive with only two recorded teams cannot prove a final rank.
+    const matches = g.rounds.flatMap((r) => r.matches.filter((m) => m.available));
+    const pairs = new Set(matches.map((m) => [m.clan.tag, m.opponent.tag].sort().join("/")));
+    g.complete =
+      g.complete &&
+      [6, 8].includes(g.clans.length) &&
+      pairs.size === (g.clans.length * g.warCount) / 2 &&
+      pairs.size === matches.length &&
+      matches.every((m) => m.clan.destructionPercentage != null && m.opponent.destructionPercentage != null);
     for (const round of g.rounds)
       for (const m of round.matches) {
         if (!m.available || !m.warTag || ![m.clan.tag, m.opponent.tag].includes(clanTag)) continue;

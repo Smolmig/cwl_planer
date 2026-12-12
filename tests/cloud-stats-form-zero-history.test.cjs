@@ -1,33 +1,11 @@
 "use strict";
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const fs=require("node:fs");
 const path=require("node:path");
-const http=require("node:http");
 const {pathToFileURL}=require("node:url");
-const {chromium}=require("playwright");
 
 const root=path.resolve(__dirname,"..");
-const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const core=()=>import(pathToFileURL(path.join(root,"cwl-stats-core.mjs")));
-const serve=()=>http.createServer((req,res)=>{
- const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
- if(name==="cloud-sync.mjs"){
-  res.writeHead(200,{"content-type":"text/javascript"});
-  res.end("export {};\n");
-  return;
- }
- if(name==="cloud-app.html"||name==="cwl-planning-core.js"||
-    /^[a-z0-9-]+\.mjs$/.test(name)){
-  if(fs.existsSync(path.join(root,name))){
-   res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html":"text/javascript"});
-   res.end(read(name));
-   return;
-  }
- }
- res.writeHead(404);
- res.end("");
-});
 
 test("current members without attacks have null form, and current profile names win",async()=>{
  const {computePlayerFormWindows,sortPlayerFormRows}=await core();

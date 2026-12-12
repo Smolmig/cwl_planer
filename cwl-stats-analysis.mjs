@@ -60,7 +60,27 @@ export function trend(data, q, tag) {
   return data.memo("trend" + JSON.stringify([q.period, q.type, q.limit, q.match, q.unit, tag]), () => {
     const s = data.performance(q);
     const hits = s.rows.filter((p) => !tag || p.tag === tag).flatMap((p) => p.hits);
-    return computeStatsTimeline(s.selected, hits, { granularity: q.unit || "day" }).rows;
+    const timeline = computeStatsTimeline(s.selected, hits, { granularity: q.unit || "day" }).rows;
+    const keys = new Set(hits.map((h) => h.war_key));
+    for (const row of timeline) {
+      const start = Date.parse(row.key),
+        d = new Date(start);
+      const end =
+        q.unit === "month"
+          ? Date.UTC(d.getUTCFullYear(), d.getUTCMonth() + 1, 1)
+          : start + (q.unit === "week" ? 7 : 1) * day;
+      for (const t of ["normal", "cwl"])
+        row[t].keys = s.selected
+          .filter(
+            (w) =>
+              w.war_type === t &&
+              keys.has(w.war_key) &&
+              Date.parse(w.started_at) >= start &&
+              Date.parse(w.started_at) < end,
+          )
+          .map((w) => w.war_key);
+    }
+    return timeline;
   });
 }
 export function relative(hits, now, days) {
@@ -133,7 +153,7 @@ export function analysis(ui) {
             step,
             values: rows
               .filter((r) => r[t].attacks)
-              .map((r) => ({ t: Date.parse(r.key), y: r[t][q.metric], n: r[t].attacks })),
+              .map((r) => ({ t: Date.parse(r.key), y: r[t][q.metric], n: r[t].attacks, keys: r[t].keys })),
           })),
         q.metric,
       ) +

@@ -1,11 +1,8 @@
 "use strict";
 const {test}=require("node:test");
 const assert=require("node:assert/strict");
-const fs=require("node:fs");
-const http=require("node:http");
 const path=require("node:path");
 const {pathToFileURL}=require("node:url");
-const {chromium}=require("playwright");
 const root=path.resolve(__dirname,"..");
 const core=()=>import(pathToFileURL(path.join(root,"cwl-stats-core.mjs")));
 const row=(key,normal=0,cwl=0)=>({
@@ -77,23 +74,3 @@ test("a single observation is centered and data gaps never create fake results",
  assert.equal(metrics.recordedAttacks,3);
  assert.ok(metrics.rows.every(r=>r.normal.hitRate===100));
 });
-
-const read=filename=>fs.readFileSync(path.join(root,filename),"utf8");
-const serverFor=()=>http.createServer((req,res)=>{
- const url=new URL(req.url||"/","http://localhost");
- const name=url.pathname.slice(1);
- if(name==="cloud-sync.mjs"){
-  res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return;
- }
- if(name==="cloud-app.html"||name==="cwl-planning-core.js"||
-    /^[a-z0-9-]+\.mjs$/.test(name)){
-  const file=path.join(root,name);
-  if(fs.existsSync(file)){
-   res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html":"text/javascript"});
-   res.end(read(name));return;
-  }
- }
- res.writeHead(404);res.end("");
-});
-
-// UI now draws dashed bridges between observations. See stats-integration.

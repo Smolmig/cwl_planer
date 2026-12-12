@@ -1,3 +1,26 @@
+# Statistik 2.0 · Paket 3 · v1.71.0
+
+## Architektur und Nutzung
+
+- Die sechs Bereiche teilen sich Kopfzeile und Breite bis 1440 px. Die früheren Spieler-, Form-, Vergleichs- und Verlaufstabellen sind entfernt. Der Überblick enthält den direkten Import für Owner und Editor sowie eine aufklappbare Anleitung mit Abdeckung und Quellenabgleich. Im gemeinsamen Profil liegen der gezielte RH-Abruf und der getrennte Abruf weiterer berechtigter Clans. Daten aus diesem Abruf gehen nicht in die Clan-Statistik ein.
+- cwl-stats.mjs liest weiterhin mandantengebunden, paginiert und gleicht API und ClashPerk vor der Übergabe ab. Die Übersicht lädt nur ausgewählte Felder des Berichts. Gruppenarchive werden aus der bestehenden Abfrage des ausgewählten Clans weitergereicht. Mitgliederwerte, Solver und Grind haben keine neuen Berechnungswege.
+- cwl-stats-workspace.mjs verwaltet createEvidence, statsUI, Bereichszustand und den gemeinsamen Dialog. Wechsel der Kriegslisten oder der Mitgliederdaten sowie fünf Minuten Zeitfortschritt beim Rendern erneuern den Index. Pro Instanz höchstens 24 Auswahlen und 80 Kurven. Tabwechsel nutzen die vorhandenen Daten. Der Wiedereinstieg nutzt eine frische Historie für 60 Sekunden, die Ranked-Übersicht für fünf Minuten. Keine privaten Daten im Browser-Verlauf oder persistenten Cache. Ein Clanwechsel verwirft den Dialogstapel und offene Leseergebnisse.
+- Profil und Bericht lassen sich über die Kopfzeile mit der Maus verschieben. Escape oder Zurück führt zur vorigen Ebene. X schließt den Stapel. Filter und Seite bleiben im jeweiligen Bereich. Listen zeigen 6, 8 oder 10 Zeilen, die Spielersuche im Duell jeweils fünf.
+- Die Form nutzt computePlayerFormWindows mit identischen Gewichten, Wilson z = 1,28, 65 % Leistung gegen gleiches RH und 35 % Zuverlässigkeit. Reguläre Ränge setzen eine bestätigte Zuverlässigkeit und 6/12/20 relevante Angriffe in 30/90/180 Tagen voraus. Gute Basis ab 15/30/50. Historische RH bleiben maßgeblich. Eine Kurve enthält 31 Stichtage im Abstand 1/3/6 Tage. Fehlende Werte unterbrechen die Linie. Die Berechnung verwendet die individuellen Angriffe, verpassten Angriffe und Aufstellungsbelege desselben Spielers. Paritätstest gegen das vollständige Clanmodell inklusive RH-Wechsel.
+- cwl-stats-analysis.mjs berechnet die Vergleiche aus derselben Auswahl. Das Spielerduell startet mit gleichwertigen Angriffen. Die RH-Matrix nutzt nur historische Paare. Verpasste Angriffe hängen vom Einsatz ab. Das Ranked-Duell gruppiert die jeweils neuesten verfügbaren Meldungen nach Modus, Turnierstart und gemeldeten Limits. Unbekannte Limits bleiben offen. Kampflogs lädt weiterhin nur die Ranked-Detailansicht. Zeiträume sind direkt benachbart, die gemeinsame Grenze zählt zum neueren Fenster. Die relative Achse hat 30 gleich lange Abschnitte. Der Kalenderverlauf nutzt computeStatsTimeline mit UTC-Gruppierung und Einzelangriffen. Gestrichelte Linien markieren Lücken, keine zusätzlichen Messpunkte.
+- cwl-stats-archive.mjs verknüpft CWL-Tage über die tatsächliche Kriegs-ID mit summarizeCwlGroup. Ohne Zuordnung werden beobachtete Durchgänge zeitlich gruppiert. Nur tatsächlich vorhandene Tage sind navigierbar. Ein fehlendes Einzelprotokoll verhindert keine belegte Gruppenwertung. Einzelberichte werden nach Clan, Krieg und Datenstand geprüft. Eigene Angriffe stammen aus dem abgeglichenen Log. Die globale Reihenfolge wird ausschließlich über orders ergänzt. Angriffe ohne belegte Reihenfolge erscheinen am Ende. Gegenangriffe kommen aus defenses. Kartenpositionen sind keine Ziele. Fehlende Ergebnisse bleiben offen.
+- Kein verlässlicher Siegesserienwert im verwendeten Datenvertrag, keine erfundenen Ligabezeichnungen, Spielupdate-Termine oder besten Angriffe. Keine manuelle Fenstergrößenänderung. Die bisherigen Rollen und RLS bleiben bestehen.
+
+## Abnahme und Rücknahme
+
+Die bisherigen Tests der entfernten Ansichten sind in stats-integration, stats-analysis, stats-workspace und stats-workspace-browser gebündelt. Die echten Browser prüfen unter anderem Wechsel der Seiten, Infotipp, Dialogposition, Auswahl, Matrix, Diagramme, Archiv und Rückweg. Mit CWL_UX_SCREENSHOTS=ux-screenshots node --test tests/stats-workspace-browser.test.cjs entstehen synthetische Ansichten. CWL_TEST_BROWSER=webkit wählt WebKit. Die SQL-Fixture live-progress.sql leitet die lokalen Datumsspalten wie der bestehende Constraint aus den Zeitstempeln in Europe/Vienna ab, auch wenn der Runner noch den vorigen UTC-Tag hat.
+
+Zurücknahme durch Revert des App-PR und erneute Pages-Auslieferung. Keine DB- oder Collector-Rücknahme für v1.71.0. Vor dem Schließen von #468 die persönliche UAT mit beiden Clans, echte historische Teildaten, Betrachterrolle, mobile Geräte und nächste echte CWL prüfen. Die Feldprüfungen für den Raid-Endstand am 14.12., den Übergang von laufendem CW auf Abschluss und die Clanspiele bleiben separat.
+
+## Historischer Stand von Paket 2
+
+Die folgenden Angaben dokumentieren v1.70.0. Für die aktuelle Oberfläche und die Rücknahme von v1.71.0 gilt der Abschnitt oben.
+
 # Statistik 2.0 · Paket 2 · v1.70.0
 
 ## Datenvertrag und Erweiterung
