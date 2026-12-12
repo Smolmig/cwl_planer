@@ -222,7 +222,7 @@ export async function inspectClashPerkFiles(files,{onFile=()=>{}}={}){
  return {sheets,reports};
 }
 
-export function parseClashPerkSheets(sheets,expectedClanTag,{now=Date.now()}={}){
+export function parseClashPerkSheets(sheets,expectedClanTag,{now=Date.now(),existingWars=[]}={}){
  if(!validTag(tag(expectedClanTag)))throw Error("Kein gültiger Clash-Clan ausgewählt.");
  const wars=new Map(),events=new Map(),missedInput=[],clanNames=new Set(),warnings=[];
  const recentWarIds=new Set(),clanByWar=new Map(),endByWar=new Map();
@@ -338,10 +338,18 @@ export function parseClashPerkSheets(sheets,expectedClanTag,{now=Date.now()}={})
    defender_th:e.defender_th,stars:e.stars,destruction:e.destruction
   }));
  }
- const missedMap=new Map();let unmatchedMissed=0;
+ const missedMap=new Map(),priorMissed=[];
+ const previous=new Map(existingWars.filter(w=>w.source==="import"&&w.finalized).map(w=>[w.war_key,w]));
+ let unmatchedMissed=0;
  for(const m of missedInput){
   const war=wars.get(m.war_key);
-  if(!war){if(!recentWarIds.has(m.war_key))unmatchedMissed++;continue}
+  if(!war){
+   if(recentWarIds.has(m.war_key))continue;
+   const prior=previous.get(m.war_key);
+   if(prior&&clanNames.has(m.clan_name)&&matchingMissedWar(m,prior))priorMissed.push(m);
+   else unmatchedMissed++;
+   continue;
+  }
   const key=m.war_key+"/"+m.player_tag;
   const prior=missedMap.get(key);
   if(prior&&prior.missed_count!==m.missed_count)
@@ -382,7 +390,7 @@ export function parseClashPerkSheets(sheets,expectedClanTag,{now=Date.now()}={})
  const arr=[...wars.values()].sort((a,b)=>a.started_at.localeCompare(b.started_at));
  return {wars:arr,attacks,missed,sourceAttacks:rawEvents,duplicates:rawEvents-events.size,
   enemyAttacks:usableEvents.filter(e=>!e.home).length,
-  completeWars,missingWars,unmatchedMissed,ignoredRecentWars:recentWarIds.size,warnings};
+  completeWars,missingWars,unmatchedMissed,priorMissed,ignoredRecentWars:recentWarIds.size,warnings};
 }
 
 // A /export missed workbook can also be uploaded *after* its attack logs.

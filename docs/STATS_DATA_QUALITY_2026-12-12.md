@@ -93,3 +93,48 @@ Produktionsmigration `20261212024510`, Code-Referenz `20261212022721`, und Colle
 - [Atomare SQL-Verarbeitung und Mandantengrenzen](https://github.com/Smolmig/cwl_planer/actions/runs/48921494251), [HTTP/RLS](https://github.com/Smolmig/cwl_planer/actions/runs/48921494146) und [Statistik-Backup/Restore im isolierten PostgreSQL](https://github.com/Smolmig/cwl_planer/actions/runs/48921494199) geprüft.
 - Vor Produktivänderungen [verschlüsseltes Produktionsbackup](https://github.com/Smolmig/cwl_planer/actions/runs/48877596179) mit [geprüftem Restore](https://github.com/Smolmig/cwl_planer/actions/runs/48879546101).
 - Das aktuelle öffentliche Grind-Dashboard war lesbar. Das Berechtigungsprofil der Problemmeldung und der unabhängige Ranked-Collector wurden im Live-Katalog geprüft. Ein neuer realer CW-/CWL-Abschluss konnte außerhalb der aktiven Saison im Live-Testfenster nicht beobachtet werden. Die Browserprüfung auf Smartphonebreite lief mit WebKit.
+
+## Paket 1/3 · Live-Daten und Quellenabgleich
+
+Stand 12.12.2026, [PR #472](https://github.com/Smolmig/cwl_planer/pull/472). Dieser Nachtrag aktualisiert die Befunde zu v1.67.0 oben.
+
+### Private Trockenprüfung
+
+Fünf Originaldateien lokal mit openpyxl ausgelesen, Datumszellen als Excel-Seriennummern übergeben, leere Zeilen ausgelassen, Tabelleninhalte verglichen. Die Statistikmodule wurden mit den gelesenen Tabellen und einer privaten, lesenden Abfrage der 223 Kriegszeilen des gewählten Clans ausgeführt. Die Testdaten in GitHub sind synthetisch. Kein Excel-Schreibaufruf in Produktion.
+
+| Prüfschritt | Ergebnis |
+| --- | --- |
+| Voller Export inklusive Schutzfrist | 100 CW und 100 CWL-Tage, 4.159 eigene und 3.868 gegnerische Trefferzeilen. Ein doppeltes CWL-Buch und 208 weitere redundante Zeilen. |
+| Belegte eigene Bilanz | 95 CW und 100 CWL-Tage. Acht offene Slots in fünf CWs (3, 1, 1, 2, 1). |
+| Vorschau am 12.12. mit 72 Stunden Schutzfrist | 100 CW und 98 CWL-Tage, 4.130 eigene und 3.838 gegnerische Angriffe, 193 belegte Bilanzen. |
+| Bisher | 196 bekannte Kriege, 183 identische Importzeilen, 21 API-Treffer, zwei Blockaden. |
+| Neu | 198 bekannte Kriege, 183 identische Importe, 23 API-Treffer. Davon 15 speicherbare Quellbelege mit 373 eigenen Angriffen und 21 belegten verpassten Slots. Keine neuen logischen Kriege und keine Konflikte. |
+| Simulation nach Ablauf der Schutzfrist am 16.12. bei unverändertem DB-Stand | 200 bekannte Kriege, 183 identisch, 25 API-Treffer, 17 speicherbare Quellbelege. |
+| Erneute Vorschau nach simulierter Übernahme | In beiden Zeitfenstern 0 neue, 0 ergänzbare, 0 widersprüchliche Datensätze. |
+| 15 Missed-Zeilen außerhalb des gelieferten Angriffslogs | Alle 15 stimmen nach Kriegs-ID, Clanname aus dem geprüften Export, Gegner, Format, Größe, Zeitraum, Spielertag und Anzahl mit sechs gespeicherten Importkriegen vom 24.12.2025 bis 15.01.2026 überein. Kein zusätzlicher Eintrag. |
+
+Die Vorschau übersprang früher vorläufige Kriege. Auch das atomare RPC verglich nur abgeschlossene Kriege auf vollständige Gleichheit. ESPARTANOS507 hat 29 von 29 identischen Angriffen plus einen belegten Fehlangriff, the winner 37 von 38 plus zwei belegte Fehlangriffe. Der Exportstart liegt jeweils genau 24 Stunden später. Ein einzelner vorläufiger Kandidat im 36-Stunden-Fenster muss zum Clan, Gegner-Tag, Format, Teamgröße, gesamten Kader und allen beobachteten Treffern einschließlich Häufigkeit passen. Mindestens zwei Treffer und eine ausgeglichene Exportbilanz sind erforderlich. Der SQL-Abgleich läuft unter derselben Mandantensperre wie der Collector. Bei Widerspruch bleibt die Transaktion atomar. Nur explizit ausgeschlossene Vorschaukonflikte werden vor dem Speichern entfernt.
+
+Die getrennten API- und cp:-Belege bleiben nachvollziehbar. Für das Lesen liefert reconcileClashPerkApiHistory genau einen Krieg unter dem API-Schlüssel mit dessen Startzeit und den vollständigen Importangriffen. completedFromExport kennzeichnet die Ergänzung. Der API-Snapshot bleibt vorläufig und kann keine Grind-Wertung aus historischen Daten erzeugen. Das offizielle Ergebnis bleibt unbekannt. Die ältere offene Novemberbilanz mit 29 Angriffen ist ein anderer Krieg.
+
+### Hinweise für Paket 2
+
+computeWarStats und computePlayerFormWindows erhalten die abgeglichenen Listen. Ausgeführte Angriffe zählen für Leistung. Explizite Import-Misses und aus Endzähler, vollständiger Aufstellung und Format abgeleitete API-Misses sind über die Quellzeilen unterscheidbar. Ein Kader allein belegt keinen Ausfall. Ohne Kader oder mit offenen eigenen Slots bleibt die Zuverlässigkeit vorsichtig bewertet. Bei bekanntem Kader und ausgeschöpften eigenen Angriffen beeinträchtigen fremde Lücken die eigene Nutzung nicht. Die 65/35-Formel und die Solver-Gewichte bleiben unverändert.
+
+### Hinweise für Paket 3
+
+Für neue API-Snapshots cwl_stat_wars.report per clan_id und war_key bei Bedarf lesen. Version 1 enthält end, observed, state, slots, own und enemy mit Tag, Name, Clanlevel, optionaler Abzeichen-URL, Sternen, Zerstörung, Angriffszähler und lineup (tag, name, position, th). Eigene Treffer aus cwl_stat_attacks mit orders[attacker_tag][attack_order-1] verknüpfen. defenses enthält nur die gegnerische Richtung. ownBalanced und enemyLogComplete getrennt prüfen. Resultat win/loss/draw nur aus beiden endgültigen API-Stern- und Zerstörungsständen. Bei fehlenden Feldern bleibt es null. Beste Treffer pro Ziel nach Sternen und Zerstörung nur bei ausreichender Abdeckung bestimmen. Bei Gleichstand ohne Reihenfolge keinen Sieger erfinden. Offene Slots aus Format und Verbrauch anzeigen, bei abweichendem API-Limit keine Misses ableiten.
+
+league enthält bei CWL Saison, Tag, Gruppenclans und Runden mit echten Kriegstags-IDs. Durchgänge anhand der Tags unterscheiden, nie allein am Monat. Vorhandene cwl_group_archives.group_json (clans, rounds.matches) mit summarizeCwlGroup für Gruppenstände verwenden. Keine garantierte Liga oder offizielle Endplatzierung im einzelnen Kriegsobjekt. Die Ingame-Screenshots sind Strukturreferenzen. Fehlende alte Berichte und nicht beobachtete Gegnerdaten bleiben unbekannt. Reguläre vollständige DB-Dumps umfassen die ergänzten Spalten. Der manuelle portable Clanexport bleibt unverändert und enthält report nicht.
+
+### Live-Betrieb und Grenzen
+
+361 reguläre Cron-Ausführungen vom 5.12. 04:05 bis 12.12. 16:05 UTC ohne SQL-Fehler. Zwölf erhaltene HTTP-Berichte ab 10:35 UTC am 12.12. ohne Profilfehler. Ein erfolgreicher Trigger beweist keine Endstandserfassung. Der 30-Minuten-Lauf bleibt bestehen. Der vorhandene signierte Fünf-Minuten-Lauf prüft aktive veröffentlichte CW-Ziele sowie bekannte CW-Enden von zehn Minuten vorher bis 35 Minuten danach. Bis zu fünf zusätzliche Spielabfragen pro Lauf, geteilt je verknüpftem Tag. Bei Zeitmangel oder HTTP 429 wird abgebrochen. Der nächste Lauf versucht es erneut. Keine Hochstufung durch Zeitablauf, bei notInWar oder einem neuen Gegner. Alte und unvollständige Antworten dürfen vorhandene Angriffe nicht verdrängen. CWL bleibt im regulären Collector.
+
+Laufende Raids wurden früher bewusst aus der Endabrechnung gefiltert. Für die Anzeige prüft liveRaidPreview einzeln Mitglieder, Limits inklusive Bonus, Zeitraum und Summengleichheit. cwl_live_scopes und cwl_cache_live_progress sind ausschließlich für service_role verfügbar. private.cwl_grind_publications.live_progress hält den letzten Zwischenstand. cwl_grind_public_read liefert live.players nur zu veröffentlichten Teilnehmerreferenzen, höchstens zwölf Minuten lang und während des Events. CW-Werte sind Zuwächse, Raid-Werte sind Angriffe und aktuelles Limit. Die Wertung liest nur abgeschlossene Quellen. Die Zuordnung für CW erfolgt nach Kriegsbeginn, für Raids muss das ganze Wochenende im Event liegen.
+
+17:31 MEZ, erster signierter Test mit Collector v31. Zwei Anfragen, eine Aktualisierung, kein Fehler. 16 Raid-Stände im öffentlichen RPC, zwölfmal 6/6, je einmal 1/6, 3/6, 5/6 und 0/5. Alle außerhalb der Wertung wegen Überschneidung. Kein laufender Raid im bestätigten Speicher. Event 11.12. 12 Uhr bis 28.12. 20 Uhr MEZ. Das Wahlziel von drei vollständigen Wochenenden ist mit den zwei verbleibenden regulären Wochenenden voraussichtlich unerreichbar. Keine Regeländerung. Reale Abschlussübergänge und eine neue CWL bleiben zur Beobachtung offen.
+
+### Deployment und Rückfall
+
+Die drei versionierten Migrationen provisional_import, live_war_reports und atomic_report wurden am 12.12. als 20261212163044, 20261212163045 und 20261212163046 installiert. Collector v31 nutzt die bestehende interne Signaturprüfung und getrennte Mandanten. Für einen Rückfall zuerst Collector v30 und den vorigen Cloud-Stand bereitstellen. Die Vorschau läuft nach zwölf Minuten aus. Bei Bedarf die vorherigen Definitionen des kanonischen Imports aus 20261114223000, des Schreibers aus 20261212022721 und des öffentlichen Lesers aus grind-replacement-draw.sql mit bisherigen Rechten wiederherstellen. Keine Spalten, Ereignisse oder Belege löschen.

@@ -1060,7 +1060,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       async function readWars(){
         const ww=[];
         for(let offset=0;offset<10000;offset+=500){
-          const {data:part,error:e1}=await sb.from("cwl_stat_wars").select("*")
+          const {data:part,error:e1}=await sb.from("cwl_stat_wars").select("clan_id,war_key,war_type,started_at,team_size,opponent_tag,opponent_name,source,roster_tags,finalized,updated_at,missed_log_complete,source_clash_tag")
             .eq("clan_id",id).order("started_at",{ascending:false})
             .range(offset,offset+499);
           if(e1)throw e1;
@@ -1237,16 +1237,17 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       notice("Vorhandene Kriege abgleichen …");
       const old=await readAllStatWars(sb,clanId);
       const parsed=hasClashPerkAttackSheets(sheets)?
-        parseClashPerkSheets(sheets,ctx.clanTag):
+        parseClashPerkSheets(sheets,ctx.clanTag,{existingWars:old}):
         parseClashPerkMissedOnly(sheets,ctx.clanTag,old);
       const importedKeys=new Set(parsed.wars.map(w=>w.war_key));
       const overlaps=old.filter(w=>importedKeys.has(w.war_key)||
         (!parsed.missedOnly&&w.source==="api"&&(!w.source_clash_tag||w.source_clash_tag===ctx.clanTag)&&
          parsed.wars.some(candidate=>isPotentialClashPerkApiOverlap(w,candidate))));
       const comparisonKeys=[...new Set(overlaps.map(w=>w.war_key))];
+      const missedKeys=[...new Set([...comparisonKeys,...(parsed.priorMissed||[]).map(m=>m.war_key)])];
       const readEvidence=async(table,fields,orderBy,orderedAttacks)=>{
         const rows=[];
-        for(const keys of chunks(comparisonKeys,40)){
+        for(const keys of chunks(orderedAttacks?comparisonKeys:missedKeys,40)){
           for(let offset=0;offset<10000;offset+=500){
             if(!stillCurrent())throw Error("Clan gewechselt. Import neu starten.");
             const query=sb.from(table).select(fields).eq("clan_id",clanId).in("war_key",keys)
@@ -1295,6 +1296,14 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         (parsed.duplicates?"Doppelte Angriffe erkannt: "+parsed.duplicates+"\n":"")+
         (plan.apiMatched.length?"Als API-Krieg wiedererkannt: "+plan.apiMatched.length+"\n":"")+
         (plan.partial.length?"Neue Kriege mit offenen Angaben: "+plan.partial.length+" · Übernahme optional\n":"");
+      if(parsed.priorMissed?.length){
+        const confirmed=parsed.priorMissed.filter(m=>knownMisses.some(row=>row.war_key===m.war_key&&
+          row.player_tag===m.player_tag&&row.missed_count===m.missed_count));
+        summary+="Ältere Fehlangriffszeilen bereits belegt: "+confirmed.length+" aus "+
+          new Set(confirmed.map(m=>m.war_key)).size+" gespeicherten Kriegen.\n";
+        if(confirmed.length<parsed.priorMissed.length)summary+=(parsed.priorMissed.length-confirmed.length)+
+          " ältere Zeilen weichen ab oder fehlen. Separat mit dem zugehörigen Attack Log prüfen.\n";
+      }
       const missingMissedKinds=[["normal","CW"],["cwl","CWL"]].filter(([kind])=>
         parsed.wars.some(w=>w.war_type===kind)&&
         !reports.some(r=>r.hasMissed&&(!r.kinds.length||r.kinds.includes(kind))));

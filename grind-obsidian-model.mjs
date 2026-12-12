@@ -30,7 +30,7 @@ function goal(c,goalMode=false,bonusRule=null){
 function liveLabel(metric,value){
  if(metric==="raidCompletedWeekends"&&Number.isSafeInteger(value?.attacks)&&Number.isSafeInteger(value.limit)&&
     value.attacks>=0&&value.attacks<=value.limit&&value.limit>0){
-  return "Raid · "+value.attacks+" / "+value.limit+" Angriffe"+(value.inside===true?" · vorläufig":" · außerhalb der Wertung");
+  return "Raid · "+value.attacks+" / "+value.limit+" Angriffe"+(value.inside===true?" · vorläufig":" · außerhalb der Wertung (Raid liegt nur teilweise im Event)");
  }
  if(["cwStars","cwTriples","cwAttacks"].includes(metric)&&Number.isSafeInteger(value)&&value>=0)
   return "Laufender CW · +"+value+" "+metrics[metric][1]+" vorläufig";

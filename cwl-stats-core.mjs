@@ -319,7 +319,7 @@ export function computePlayerFormWindows(wars,attacks,{
     const used=usedByWar.get(w.war_key)||new Map();
     if(w.missed_log_complete!==true){
       for(const tag of new Set([...roster,...used.keys(),...evidence.keys()])){
-        if(!evidence.has(tag)&&(used.get(tag)||0)===(w.war_type==="normal"?2:1))continue;
+        if(roster.includes(tag)&&!evidence.has(tag)&&(used.get(tag)||0)===(w.war_type==="normal"?2:1))continue;
         const p=ensure(tag);
         if(p)for(const days of windows)if(age<=days)p.windows[days]._unverified.add(w.war_key);
       }

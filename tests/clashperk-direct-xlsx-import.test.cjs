@@ -444,3 +444,11 @@ test("standalone missed export rejects mismatched war identity and cannot invent
   contradictory,ms(316,"#QPYL",2)
  ])],tag,old),/widersprüchliche doppelte/);
 });
+
+test("Older missed-only rows from the same upload can be checked against saved history without adding wars",async()=>{
+ const {parseClashPerkSheets}=await xlsx();
+ const {wars}=parseClashPerkSheets([attackSheet([hit(3)])],tag);
+ const x=parseClashPerkSheets([attackSheet([hit(1)]),missedSheet([ms(3),ms(4)])],tag,{existingWars:wars});
+ assert.equal(x.priorMissed.length,1);assert.equal(x.unmatchedMissed,1);
+ assert.equal(x.missed.length,0);assert.equal(x.wars.length,1);
+});
