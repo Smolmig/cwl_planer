@@ -154,3 +154,7 @@ Alle öffentlichen Zielkarten, Kurzansichten, Ringe und Balken lesen dasselbe An
 Der Profilzähler gilt für den Account. Nur positive Differenzen innerhalb derselben beobachteten Mitgliedschaft und vollständig innerhalb des Events zählen. Nach Rückkehr, Rückgang oder über drei Stunden Lücke beginnt eine neue Messreihe. Fehlende Werte bleiben offen. Ein unbemerkter Wechsel zwischen Messungen ist nicht beweisbar. Der Zeitpunkt der Erledigung ist aus dem Zähler nicht ableitbar. Ohne Anstieg gibt es keine geschätzten Punkte. Beim Weihnachts-Grind folgt nach 4.000 bestätigten Punkten das Bonusziel 10.000. Es gelten weiterhin die Bonusgrenzen.
 
 **Offene Feldabnahme**. Bei den nächsten Clanspielen den ersten tatsächlichen Punkteanstieg im Spiel mit dem Profilzähler, dessen Messzeit und der veröffentlichten Differenz vergleichen. Grundziel und Bonusübergang bei erreichbaren Schwellen prüfen. Die Verzögerung des Anbieters ist aktuell unbekannt. Für einen Rückfall die vorherige öffentliche Ansicht wiederherstellen. Der neue Lesefilter bleibt mit ihr kompatibel.
+
+## Paket 2 · Spielerprofile und Raid-Machbarkeit
+
+[Modell, Stichproben, Abnahme und Rollback](STATS_WORKSPACE.md). Kein historischer Massenimport. Die Feldprüfungen für den ersten gewerteten Raid-Endstand, den CW-Live-Übergang, tatsächlichen Clanspiele-Fortschritt und die erweiterte Erfassung während der nächsten CWL bleiben offen.

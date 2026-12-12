@@ -207,7 +207,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       return "<div class='stats-form-row' data-form-tag='"+esc(p.tag)+"'>"+
         "<div class='stats-form-top'>"+
           "<div class='stats-form-person'><span class='stats-form-rank' aria-label='Listenposition "+(i+1)+"'>"+(i+1)+".</span>"+
-            "<b>"+esc(p.name)+"</b><small>"+(p.former?"Ehemaliger Spieler · ":"")+esc(quality)+"</small></div>"+
+            "<button type='button' class='sxLink' data-stat-profile='"+esc(p.tag)+"'><b>"+esc(p.name)+"</b></button><small>"+(p.former?"Ehemaliger Spieler · ":"")+esc(quality)+"</small></div>"+
           "<div class='stats-form-primary' aria-label='"+esc(mainLabel+" "+mainValue)+"'>"+
             "<span>"+esc(mainLabel)+"</span><strong>"+esc(mainValue)+"</strong></div>"+
         "</div>"+
@@ -238,7 +238,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     }
     lastFormRowsVersion=version;lastFormRowsClan=ctx.clanId;
   }
-  let rankedView,rankedImport,overviewMemo,formMemo,rankSnapshot;
+  let rankedView,rankedImport,overviewMemo,formMemo,rankSnapshot,scopeMemo;
   function readRanked(){
     const clan=context().clanId;
     if(rankSnapshot?.clan===clan&&Date.now()-rankSnapshot.at<300000)return rankSnapshot.pending;
@@ -249,7 +249,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   const workspace=$("sx-profile")&&mountStatistics({root:$("view-stats"),sb,readRanked,context,
     navigate:next=>{setStatsSection(next);if(next!=="ranked")render()},
     openRanked:row=>rankedImport?.then(()=>{if(section==="ranked")rankedView?.openPlayer(row)})});
-  function clearWorkspace(){workspace?.reset();overviewMemo=formMemo=rankSnapshot=null}
+  function clearWorkspace(){workspace?.reset();overviewMemo=formMemo=rankSnapshot=scopeMemo=null}
 
   function showRanked(){
     const root=$("statsRanked");
@@ -418,7 +418,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const renderOne=(p,i)=>{
       const name=keyed.get(cleanTag(p.tag))?.name||p.tag;
       return "<div class='stats-duel-person'><h4><span class='stats-duel-player-key'>Spieler "+
-        (i===0?"A":"B")+"</span>"+esc(name)+"</h4>"+
+        (i===0?"A":"B")+"</span><button type='button' class='sxLink' data-stat-profile='"+esc(p.tag)+"'>"+esc(name)+"</button></h4>"+
         "<div class='stats-form-figure'><span>3★-Quote</span><strong>"+
           human(p.hitRate)+"</strong></div>"+
         "<div class='stats-bar-track' role='img' aria-label='"+esc(
@@ -689,7 +689,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       ].filter(Boolean).join(" ");
     }
     syncPeriodChoices();
-    const scopeInfo=describeWarSelection(wars,{type,last,cwlSeasons,days:playerDays});
+    const scopeInfo=scopeMemo?.wars===wars&&scopeMemo.key===metricSignature?scopeMemo.value:
+      describeWarSelection(wars,{type,last,cwlSeasons,days:playerDays});
+    scopeMemo={wars,key:metricSignature,value:scopeInfo};
     const selected=scopeInfo.selected;
     if($("statsPlayerScope"))$("statsPlayerScope").textContent=scopeInfo.selectedWars?
       "Diese Tabelle berücksichtigt ausschließlich "+scopeInfo.selectedWars+
@@ -858,7 +860,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
           (shownTh&&Number.isInteger(shownTh)&&shownTh>=1&&shownTh<=20?
            "<img class='stats-th-icon' src='https://assets.clashk.ing/buildings/home-village/town_hall/level_"+shownTh+".webp' width='28' height='28' loading='lazy' decoding='async' alt='' onerror='this.remove()'>":"")+
           "<small>"+(shownTh?"RH"+shownTh:"RH?")+"</small></span><div class='stats-name'>"+
-          "<b>"+esc(p.name)+"</b>"+(p.former?"<small>Ehemals</small>":"")+"</div></div>"+
+          "<button type='button' class='sxLink' data-stat-profile='"+esc(p.tag)+"'><b>"+esc(p.name)+"</b></button>"+(p.former?"<small>Ehemals</small>":"")+"</div></div>"+
         "<div class='stats-hit-cell'><small class='stats-mobile-label'>3★-Quote</small><strong class='stats-rate'>"+pct(p.hitRate)+"</strong>"+
         "<small class='stats-rate-avg' title='Durchschnittliche Sterne pro Angriff'>"+
         (p.averageStars===null?"Ø –":"Ø "+p.averageStars.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2})+" ★")+
@@ -927,7 +929,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const rows=(historyAttacksByWar.get(disclosure.dataset.warKey)||[]).slice().sort((a,b)=>
       String(a.attacker_name||"").localeCompare(String(b.attacker_name||""),"de")||a.attack_order-b.attack_order);
     target.innerHTML=rows.length?rows.map(a=>"<div class='war-history-attack'><span>"+
-      esc(a.attacker_name)+" <small>RH"+esc(a.attacker_th??"?")+"</small></span><span>"+
+      "<button type='button' class='sxLink' data-stat-profile='"+esc(a.attacker_tag)+"'>"+esc(a.attacker_name)+"</button> <small>RH"+esc(a.attacker_th??"?")+"</small></span><span>"+
       "<strong class='war-history-stars'>"+("★".repeat(a.stars)+"☆".repeat(3-a.stars))+"</strong> "+
       esc(a.destruction)+"% <small>gegen "+esc(a.defender_name||"Gegner")+" · RH"+
       esc(a.defender_th??"?")+"</small></span></div>").join(""):
@@ -1047,6 +1049,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       // table too early would prime the row caches and suppress the first
       // real table render (seen in unrelated stats browser regressions).
       const hadOtherClan=scope!==null;clearWorkspace();rankedView?.reset();
+      for(const k of ["overview","players","form"]){
+        const host=$("sx-"+k);if(host)host.textContent="Statistik wird geladen …";
+      }
       memberFormHistory=null;
       scope=null;wars=[];attacks=[];missedEvents=[];collectorHealth=null;
       cachedMemberFormsV2.clear();lastMemberFormVersion=-1;
@@ -1191,7 +1196,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         " · "+sourceReconciliation.conflicts.length+
         " ähnliche Kriege konnten nicht sicher abgeglichen werden.":""));
     }catch(e){
-      if(epoch===version)notice("Fehler beim Laden der Statistik: "+String(e.message||e),"error");
+      if(epoch===version){
+        if(!scope)for(const k of ["overview","players","form"]){
+          const host=$("sx-"+k);if(host)host.textContent="Keine Statistik verfügbar. Bitte erneut aktualisieren.";
+        }
+        notice("Fehler beim Laden der Statistik: "+String(e.message||e),"error");
+      }
     }finally{if(epoch===version){loading=false;loadingClan=null;render()}}
   }
   async function importFile(file){
@@ -1433,6 +1443,10 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const disclosure=event.target;
       if(disclosure?.matches?.(".war-history-item")&&disclosure.open)renderHistoryAttacks(disclosure);
     },true);
+    e("view-stats")?.addEventListener("click",event=>{
+      const link=event.target.closest("[data-stat-profile]");
+      if(link&&scope===context().clanId)workspace?.open(link.dataset.statProfile,section==="form"?"form":"players");
+    });
     e("statsSectionTabs")?.addEventListener("click",event=>{
       const button=event.target.closest("button[data-stats-section]");
       if(!button)return;
@@ -1624,7 +1638,11 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       }
       finally{ev.target.value=""}
     });
-    document.querySelector('[data-view="stats"]')?.addEventListener("click",()=>load());
+    document.querySelector('[data-view="stats"]')?.addEventListener("click",()=>{if(scope===context().clanId){
+      render();
+      if(strategicSnapshot&&Date.now()-strategicSnapshot.at<60000)return;
+    }
+    load()});
   }
   function syncPeriodChoices(){
     const cw=$("statsRange"),league=$("statsCwlRange");
@@ -1648,7 +1666,6 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     if($("statsScopeCountHint"))$("statsScopeCountHint").hidden=!countMode;
     const detail=$("statsPeriodConfig");
     if(detail)detail.classList.toggle("is-custom",countMode);
-    const scopeInfo=describeWarSelection(wars,{type,last,cwlSeasons,days:playerDays});
     const parts=[];
     if(type!=="cwl"&&last!=="all")
       parts.push("Letzte "+last+" CW");
