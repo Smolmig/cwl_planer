@@ -134,7 +134,7 @@ test("collector is scheduled and protected; authenticated browser can only read 
  assert.match(yaml,/COLLECT_AUDIENCE: cwl-stats-collector:/);
  assert.doesNotMatch(yaml,/SUPABASE_SERVICE_ROLE_KEY|COC_API_KEY/);
  assert.match(edge,/verifyCollectorIdentity/);
- assert.match(edge,/rest\(settings,"cwl_stat_wars/);
+ assert.match(edge,/rest\(settings,\s*"cwl_stat_wars/);
  assert.match(edge,/MAX_CLANS_PER_RUN=5/);
  assert.match(config,/\[functions.coc-stats-collector\][\s\S]*?verify_jwt = false/);
  assert.match(migration,/enable row level security/);
