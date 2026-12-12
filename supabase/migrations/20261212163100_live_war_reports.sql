@@ -92,3 +92,17 @@ RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path='' AS $public
 $public$;
 REVOKE ALL ON FUNCTION public.cwl_grind_public_read(uuid) FROM PUBLIC,anon,authenticated,service_role;
 GRANT EXECUTE ON FUNCTION public.cwl_grind_public_read(uuid) TO anon,authenticated;
+
+-- Legacy editors can still import. Never let a browser supply official
+-- report fields or control the scheduler through an invented end time.
+create function private.cwl_guard_report() returns trigger
+language plpgsql security invoker set search_path='' as $$
+begin
+ if current_user in ('authenticated','anon') and new.report is distinct from old.report then
+  raise exception 'Official report requires collector' using errcode='42501';
+ end if;
+ return new;
+end $$;
+revoke all on function private.cwl_guard_report() from public,anon,authenticated;
+create trigger cwl_guard_report before insert or update of report on public.cwl_stat_wars
+for each row execute function private.cwl_guard_report();

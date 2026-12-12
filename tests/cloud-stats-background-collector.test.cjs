@@ -141,3 +141,15 @@ test("collector is scheduled and protected; authenticated browser can only read 
  assert.match(migration,/grant select on public.cwl_stat_collector_status to authenticated/);
  assert.doesNotMatch(migration,/grant (insert|update|delete).*authenticated/i);
 });
+
+test("Report preserves both teams, defender hits and real order without duplicating own hits",async()=>{
+ const {buildWarSnapshot}=await importCore();
+ const raw=sample();Object.assign(raw.clan,{stars:3,destructionPercentage:100,attacks:1});
+ Object.assign(raw.opponent,{stars:2,destructionPercentage:85,attacks:1});
+ raw.opponent.members[0].attacks=[{defenderTag:"#8PYL",stars:2,destructionPercentage:85,order:18}];
+ const {report}=buildWarSnapshot(raw,own,{now}).war;
+ assert.equal(report.result,"win");assert.equal(report.defenses[0].order,18);
+ assert.deepEqual(report.orders["#8PYL"],[17]);assert.equal(report.own.lineup[0].attacks,undefined);
+ assert.equal(buildWarSnapshot({...raw,state:"inWar"},own,{now}).war.report.result,null);
+ assert.equal(buildWarSnapshot(sample(),own,{now}).war.report.result,null);
+});

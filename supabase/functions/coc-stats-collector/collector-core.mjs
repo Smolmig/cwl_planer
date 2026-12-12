@@ -21,7 +21,7 @@ const string=(value,limit)=>String(value||"").slice(0,limit);
  * Returns null for not-started/inaccessible wars; throws for inconsistent
  * snapshots, which may be retried later. No partial data are persisted.
  */
-export function buildWarSnapshot(raw,clanTag,{warType="normal",warTag="",now=Date.now()}={}){
+export function buildWarSnapshot(raw,clanTag,{warType="normal",warTag="",league=null,now=Date.now()}={}){
   if(!raw||!["normal","cwl"].includes(warType))return null;
   if(!["inWar","warEnded"].includes(raw.state))return null;
   const ownTag=tag(clanTag);
@@ -104,7 +104,7 @@ export function buildWarSnapshot(raw,clanTag,{warType="normal",warTag="",now=Dat
       war_key:key,war_type:warType,started_at:started,
       team_size:size,opponent_tag:tag(opponent.tag),opponent_name:string(opponent.name,80),
       source:"api",source_clash_tag:ownTag,roster_tags:ownTags,finalized:final,
-      missed_log_complete:missedLogComplete
+      missed_log_complete:missedLogComplete,report:warReport(raw,clan,opponent,ended,now,final,league,missedLogComplete)
     },attacks:rows,missed,state:raw.state};
 }
 
@@ -113,4 +113,36 @@ export function buildWarSnapshot(raw,clanTag,{warType="normal",warTag="",now=Dat
 export function hasCapturedCwlRound(warTags,completedKeys){
   return Array.isArray(warTags)&&warTags.some(value=>
     completedKeys.has("cwl:"+tag(value)));
+}
+
+// Own attacks already exist in cwl_stat_attacks. Link only their global
+// sequence by (player tag, local attack index), never store a second copy.
+function warReport(raw,own,enemy,end,now,final,league,balanced){
+ const count=n=>Number.isSafeInteger(n)&&n>=0?n:null;
+ const team=t=>({
+  tag:tag(t.tag),name:string(t.name,80),level:count(t.clanLevel),
+  badge:/^https:\/\/api-assets\.clashofclans\.com\//.test(t.badgeUrls?.small)?string(t.badgeUrls.small,300):null,
+  stars:count(t.stars),destruction:validPercentage(t.destructionPercentage)?t.destructionPercentage:null,
+  used:count(t.attacks),
+  lineup:t.members.map(m=>({tag:tag(m.tag),name:string(m.name,80),position:count(m.mapPosition),th:count(m.townhallLevel)}))
+ });
+ const ours=team(own),theirs=team(enemy);
+ const defenders=new Set(ours.lineup.map(m=>m.tag)),defenses=[],orders={};
+ for(const m of own.members)orders[tag(m.tag)]=(m.attacks||[]).map(a=>count(a.order));
+ let valid=true;
+ for(const m of enemy.members){
+  if(!Array.isArray(m.attacks??[])){valid=false;continue}
+  for(const a of m.attacks??[]){
+   if(!a||!defenders.has(tag(a.defenderTag))||!validStars(a.stars)||!validPercentage(a.destructionPercentage)||
+     (a.attackerTag&&tag(a.attackerTag)!==tag(m.tag))){valid=false;continue}
+   defenses.push({attacker:tag(m.tag),defender:tag(a.defenderTag),order:count(a.order),stars:a.stars,destruction:a.destructionPercentage});
+  }
+ }
+ const scoreComplete=[ours,theirs].every(t=>t.stars!=null&&t.stars<=raw.teamSize*3&&t.destruction!=null);
+ const diff=ours.stars-theirs.stars||ours.destruction-theirs.destruction;
+ return {version:1,end,observed:new Date(now).toISOString(),state:raw.state,
+  slots:count(raw.attacksPerMember),own:ours,enemy:theirs,orders,defenses,
+  result:final&&scoreComplete?(diff>0?"win":diff<0?"loss":"draw"):null,
+  ownBalanced:balanced,enemyLogComplete:final&&valid&&defenses.length===theirs.used,
+  league:league??null};
 }
