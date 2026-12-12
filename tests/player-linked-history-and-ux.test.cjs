@@ -104,14 +104,8 @@ test("Invalid Player-Tag is rejected before reading authorized clans",async()=>{
 });
 test("UI keeps sort metric prominent and moves historical details behind disclosure",()=>{
  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
- const js=fs.readFileSync(path.join(root,"cwl-stats.mjs"),"utf8");
- assert.match(html,/stats-form-primary/);
- assert.match(js,/class='stats-form-primary'/);
- assert.match(js,/Zuverlässigkeit nicht vollständig belegbar/);
- assert.doesNotMatch(js,/Leistung "\+b\.performanceIndex\+"\/100 · Zuverlässigkeit offen"/);
- assert.match(js,/data-linked-player/);
- assert.match(js,/class='stats-form-player-details'/);
- assert.match(html,/stats-scope-details/);
- assert.doesNotMatch(html,/<option value="attacks">Angriffe auf gleiches RH<\/option>/);
- assert.match(html,/data-form-window="30"[^>]*>30 Tage <small>Kurzfristig/);
+ const js=fs.readFileSync(path.join(root,"cwl-stats-workspace.mjs"),"utf8");
+ assert.match(js,/data-linked-player/);assert.match(js,/data-current-profile/)
+ assert.match(js,/Zuverlässigkeit/);assert.match(js,/Formwert/)
+ assert.match(html,/sx-profile/)
 });

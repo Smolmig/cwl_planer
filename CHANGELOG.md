@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.71.0] - 2026-12-13
+- Vergleiche Spieler, Rathausstufen und Zeiträume. Öffne im Kriegsarchiv CW- und CWL-Berichte und verfolge die Spielerform über die Zeit.
+- Das gemeinsame Spielerprofil enthält historische Rathausstufen, Ranked und rollierende Formkurven. Ältere Kriege zeigen nur belegte Daten. Doppelte Statistikansichten entfallen.
+- Die Wertungen für Spielerform, Solver, Ranked und Grind bleiben unverändert.
+
 ## [1.70.0] - 2026-12-12
 - Sieh die letzten 30 Tage im Überblick, filtere CW und CWL und öffne Spielerprofile mit Form und Ranked. Beim Grind siehst du vorab, welche Raid-Wochenenden zählen.
 - Die Form nutzt weiterhin 65 % konservative Leistung und 35 % Zuverlässigkeit. Kleine Stichproben bleiben sichtbar. Bestehende Events, Lose und Solver bleiben unverändert.

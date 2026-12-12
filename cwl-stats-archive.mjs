@@ -1,5 +1,5 @@
-import { summarizeCwlGroup } from "./cwl-group-core.mjs?v=1.70.0";
-import { groupCwlRuns, cleanTag } from "./cwl-stats-core.mjs?v=1.70.0";
+import { summarizeCwlGroup } from "./cwl-group-core.mjs?v=1.71.0";
+import { groupCwlRuns, cleanTag } from "./cwl-stats-core.mjs?v=1.71.0";
 const outcomes = { win: "Sieg", loss: "Niederlage", draw: "Unentschieden" };
 export function archiveModel(wars, groups = [], clanTag) {
   const byKey = new Map();
@@ -11,6 +11,8 @@ export function archiveModel(wars, groups = [], clanTag) {
         if (!m.available || !m.warTag || ![m.clan.tag, m.opponent.tag].includes(clanTag)) continue;
         byKey.set("cwl:" + m.warTag, {
           day: round.day,
+          match: m,
+          home: m.clan.tag === clanTag,
           g,
           id: row.season + "-" + g.rounds.flatMap((r) => r.matches.map((m) => m.warTag)).join(","),
         });
@@ -21,7 +23,28 @@ export function archiveModel(wars, groups = [], clanTag) {
     .map((w) => {
       const info = byKey.get(w.war_key);
       const key = w.rounds?.flat?.().find((t) => t && t !== "#0");
-      return { ...w, info, league_run_id: info?.id || w.league_run_id || key };
+      const m = info?.match,
+        own = info?.home ? m?.clan : m?.opponent,
+        enemy = info?.home ? m?.opponent : m?.clan;
+      const final = w.finalized === true && m?.state === "warEnded";
+      const diff =
+        final &&
+        [own.stars, enemy.stars, own.destructionPercentage, enemy.destructionPercentage].every(
+          Number.isFinite,
+        )
+          ? own.stars - enemy.stars || own.destructionPercentage - enemy.destructionPercentage
+          : null;
+      const result = w.result ?? (diff == null ? null : diff > 0 ? "win" : diff < 0 ? "loss" : "draw");
+      return {
+        ...w,
+        info,
+        result,
+        ours: w.ours ?? own?.stars,
+        theirs: w.theirs ?? enemy?.stars,
+        groupOwn: own,
+        groupEnemy: enemy,
+        league_run_id: info?.id || w.league_run_id || key,
+      };
     })
     .sort((a, b) => Date.parse(b.started_at) - Date.parse(a.started_at));
   const lookup = new Map(all.map((w) => [w.war_key, w]));
@@ -52,8 +75,8 @@ export async function readReport(sb, clan, w) {
 export function archiveViews(ui) {
   const { tabs, choose, esc, fmt, date, pct, hint, pager, paginate, size, periodPicker, kinds } = ui;
   const result = (w, r) =>
-    w.finalized === false
-      ? w.source === "api"
+    w.finalized !== true
+      ? w.source === "api" && w.finalized === false
         ? "Laufend"
         : "Vorläufig"
       : outcomes[r?.result || w.result] || "Ergebnis offen";
@@ -127,8 +150,9 @@ export function archiveViews(ui) {
     const { key, report: r, q } = detail,
       w = data.archive.lookup.get(key);
     if (!w) return "Dieser Krieg ist nicht mehr verfügbar.";
-    const own = r?.own || {},
-      enemy = r?.enemy || {};
+    const fallback = (t) => ({ name: t?.name, destruction: t?.destructionPercentage, used: t?.attacks });
+    const own = r?.own || fallback(w.groupOwn),
+      enemy = r?.enemy || fallback(w.groupEnemy);
     const hits = data.logs.get(key) || [],
       members = new Map();
     for (const p of [...(own.lineup || []), ...(enemy.lineup || [])]) members.set(p.tag, p);
@@ -149,6 +173,11 @@ export function archiveViews(ui) {
     const theirs = r?.defenses || [],
       log = [...ours, ...theirs],
       tags = new Set([...ours.map((a) => a.attacker), ...(own.lineup || []).map((p) => p.tag)]);
+    for (const entry of data.missedEvents.filter((e) => e.war_key === key)) {
+      tags.add(entry.player_tag);
+      if (!members.has(entry.player_tag))
+        members.set(entry.player_tag, { name: entry.player_name, tag: entry.player_tag });
+    }
     const player = (t) => {
       const p = members.get(t),
         label = (p?.position ? "#" + esc(p.position) + " " : "") + esc(p?.name || t || "Unbekannt");
@@ -158,6 +187,9 @@ export function archiveViews(ui) {
     };
     const gaps = [
       !r && "Kein gespeicherter API-Bericht. Kartenpositionen und gegnerische Angriffe können fehlen.",
+      r &&
+        [own.stars, enemy.stars, own.destruction, enemy.destruction].some((v) => v == null) &&
+        "Sterne oder Zerstörung fehlen.",
       r && !r.ownBalanced && "Eigene Angriffsbilanz offen.",
       r && !r.enemyLogComplete && "Gegnerlog nicht abschließend bestätigt.",
       log.some((a) => a.order == null) && "Ohne Reihenfolge am Ende.",
@@ -182,7 +214,7 @@ export function archiveViews(ui) {
       const used = (t) => fmt(t.used) + " / " + (r?.slots && w.team_size ? r.slots * w.team_size : "–");
       return (
         title +
-        `<table><tbody>${row("Zerstörung", pct(own.destruction), pct(enemy.destruction))}${row("AG / möglich", used(own), used(enemy))}${row("Im Log", ours.length || "–", theirs.length || "–")}${[3, 2, 1, 0].map((n) => row(n + " ★", ...[ours, theirs].map((l) => (l.length ? l.filter((a) => a.stars === n).length : "–")))).join("")}</tbody></table><small>Sternverteilung der dokumentierten Angriffe. Striche stehen für fehlende Belege.</small>`
+        `<table><tbody>${row("Zerstörung", pct(own.destruction), pct(enemy.destruction))}${row("AG / möglich", used(own), used(enemy))}${row("Im Log", ours.length || (own.used === 0 ? 0 : "–"), theirs.length || (enemy.used === 0 ? 0 : "–"))}${[3, 2, 1, 0].map((n) => row(n + " ★", ...[ours, theirs].map((l) => (l.length ? l.filter((a) => a.stars === n).length : "–")))).join("")}</tbody></table><small>Sternverteilung der dokumentierten Angriffe. Striche stehen für fehlende Belege.</small>`
       );
     }
     if (q.view === "log") {
@@ -241,11 +273,11 @@ export function archiveViews(ui) {
       (page.rows
         .map((p) => {
           const list = log.filter((a) => p.tag === (def ? a.defender : a.attacker)),
-            slots = r?.slots,
+            slots = r?.slots === (w.war_type === "cwl" ? 1 : 2) ? r.slots : null,
             missed = home
               ? data.missedEvents.find((e) => e.war_key === key && e.player_tag === p.tag)?.missed_count
               : null;
-          return `<div class="sxEvent">${player(p.tag)} · RH ${fmt(p.th)}<small>${list.length} belegt ${def ? "" : missed ? " · " + fmt(missed) + " verpasst" : slots && list.length < slots && (complete || w.finalized === false) ? " · " + (slots - list.length) + (w.finalized === false ? " offen" : " verpasst") : ""}</small>${list.map((a) => line(a, def)).join("<br>")}</div>`;
+          return `<div class="sxEvent">${player(p.tag)} · RH ${fmt(p.th)}<small>${list.length ? list.length + " belegt" : "Kein Eintrag"} ${def ? "" : missed ? " · " + fmt(missed) + " verpasst" : slots && list.length < slots && (complete || (w.finalized === false && team.used === (home ? ours : theirs).length)) ? " · " + (slots - list.length) + (w.finalized === false ? " offen" : " verpasst") : ""}</small>${list.map((a) => line(a, def)).join("<br>")}</div>`;
         })
         .join("") || "Keine Aufstellung belegt.") +
       pager(page, lineup.length)

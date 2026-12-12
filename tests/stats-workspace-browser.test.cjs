@@ -10,7 +10,7 @@ test(
   async () => {
     const b = await engine.launch({ headless: true });
     try {
-      const page = await b.newPage({ serviceWorkers: "block" }),
+      const page = await b.newPage({ serviceWorkers: "block", hasTouch: true }),
         errors = [];
       page.setDefaultTimeout(5000);
       page.on("pageerror", (e) => errors.push(e.message));
@@ -67,6 +67,8 @@ test(
               return {
                 war_key: w.war_key,
                 attacker_tag: m.playerTag,
+                defender_tag: "#Q" + j,
+                defender_name: "Rival " + (j + 1),
                 attacker_name: m.name,
                 attacker_th: th,
                 defender_th: (i + j) % 7 === 0 ? th + 1 : th,
@@ -77,6 +79,14 @@ test(
             }),
           ),
         );
+        window.reports = 0;
+        const lineup = members.map((m, i) => ({
+          name: m.name,
+          tag: m.playerTag,
+          position: i + 1,
+          th: m.townHall,
+        }));
+        const enemy = lineup.map((m, i) => ({ ...m, name: "Rival " + (i + 1), tag: "#Q" + i }));
         const sb = {
           rpc: async () => ({
             data: {
@@ -89,8 +99,19 @@ test(
                   seasonId: "2026-12-07",
                   tierName: "Liga 32",
                   totalTrophies: 100 + i,
-                  attack: { count: 8 },
-                  defense: { count: 6 },
+                  tierId: 105000032,
+                  townHallLevel: m.townHall,
+                  placement: i + 1,
+                  attack: {
+                    count: 8,
+                    limit: 12,
+                    tripleSamples: 8,
+                    starSamples: 8,
+                    tripleRate: i % 2 ? 0.625 : 0.75,
+                    averageStars: i % 2 ? 2.625 : 2.75,
+                    averageDestruction: 93,
+                  },
+                  defense: { count: 6, tripleRate: 0.5, averageStars: 2.5, averageDestruction: 88 },
                 },
               })),
             },
@@ -101,7 +122,36 @@ test(
               select() {
                 return this;
               },
-              eq() {
+              async maybeSingle() {
+                window.reports++;
+                const key = this.key;
+                const hits = attacks.filter((a) => a.war_key === key);
+                return {
+                  data: {
+                    clan_id: "A",
+                    war_key: key,
+                    report: {
+                      version: 1,
+                      result: "win",
+                      slots: 1,
+                      ownBalanced: true,
+                      enemyLogComplete: true,
+                      own: {
+                        name: "Sternenbund",
+                        lineup,
+                        stars: hits.reduce((n, a) => n + a.stars, 0),
+                        destruction: 94,
+                        used: hits.length,
+                      },
+                      enemy: { name: "Rivalen", lineup: enemy, stars: 2, destruction: 3.5, used: 1 },
+                      orders: Object.fromEntries(tags.map((t, i) => [t, [i + 2]])),
+                      defenses: [{ attacker: "#Q1", defender: tags[0], order: 1, stars: 2, destruction: 91 }],
+                    },
+                  },
+                };
+              },
+              eq(field, v) {
+                if (field === "war_key") this.key = v;
                 return this;
               },
               order() {
@@ -131,13 +181,22 @@ test(
       });
       const snap = async (key) => {
         await page.evaluate(() => window.scrollTo(0, 0));
-        await page.waitForTimeout(100);
+        await page.waitForTimeout(85);
+        const clipped = await page.evaluate(() =>
+          [...document.querySelectorAll(".sx:where(dialog[open],div) button")]
+            .filter((b) => b.offsetWidth && b.scrollWidth > b.clientWidth + 4)
+            .map((b) => b.outerHTML.slice(0, 110)),
+        );
+        assert.deepEqual(clipped, [], key + " " + clipped);
         const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
         assert.ok(overflow <= 2, key + " overflow " + overflow);
         if (process.env.CWL_UX_SCREENSHOTS) {
           const dir = process.env.CWL_UX_SCREENSHOTS;
           fs.mkdirSync(dir, { recursive: true });
-          await page.screenshot({ path: path.join(dir, key + ".png") });
+          await page.screenshot({
+            fullPage: !(await page.locator("dialog[open]").count()),
+            path: path.join(dir, key + ".png"),
+          });
         }
       };
       const tab = async (k) => page.locator('[data-stats-section="' + k + '"]').click();
@@ -153,20 +212,119 @@ test(
         for (const key of ["overview", "players", "form"]) {
           await tab(key);
           await snap(key + "-" + width);
-          if (key === "players") assert.equal(await page.locator("#sx-players [data-tag]").count(), 12);
+          if (key === "players")
+            assert.equal(
+              await page.locator("#sx-players [data-tag]").count(),
+              width <= 620 ? 6 : width <= 1024 ? 8 : 10,
+            );
         }
-        await page.locator("#sx-form [data-tag]").first().click();
+        const el = (selector) => page.locator(selector).first();
+        const click = (selector) => el(selector).click();
+        const panel = "#sx-profile ";
+        const info = el("#sx-form .sxRecord .sxInfo");
+        await info.tap();
+        assert.equal(await page.locator("dialog[open]").count(), 0);
+        assert.match(await el("#sx-form .sxTip").textContent(), /RH18.*RH19|RH19.*RH18/);
+        await snap("hinweis-" + width);
+        await page.keyboard.press("Escape");
+        assert.equal(await page.locator(".sxTip").count(), 0);
+        await click("#sx-form [data-curve]");
+        assert.ok((await page.locator("#sx-form circle").count()) > 4);
+        await click("#sx-form [data-curve]");
+        await el("#sx-form input").fill("Kein Treffer");
+        assert.match(await el("#sx-form").innerText(), /Noch keine bewertbaren Spieler/);
+        await snap("leer-" + width);
+        await el("#sx-form input").fill("");
+        await click("#sx-form [data-tag]");
         await snap("profil-" + width);
         await page.locator("#sx-profile [data-val=players]").click();
         await snap("angriffe-" + width);
-        await page.locator("#sx-profile [data-action=close]").click();
+        await click(panel + "[data-val=trend]");
+        await snap("profil-verlauf-" + width);
+        await click(panel + "[data-val=ranked]");
+        await snap("profil-ranked-" + width);
+        if (width === 1440) {
+          const box = await el("#sx-profile").boundingBox();
+          assert.ok(Math.abs((width - box.width) / 2 - box.x) < 3);
+          await page.mouse.move(box.x + 80, box.y + 44);
+          await page.mouse.down();
+          await page.mouse.move(box.x + 180, box.y + 45, { steps: 4 });
+          await page.mouse.up();
+          assert.ok((await el("#sx-profile").boundingBox()).x > box.x + 60);
+        }
+        await page.keyboard.press("Escape");
+        await page.waitForTimeout(100);
+        await tab("compare");
+        for (const mode of ["duel", "matrix", "rank", "period"]) {
+          await click("#sx-compare [data-val=" + mode + "]");
+          await snap(mode + "-" + width);
+          if (mode === "duel" || mode === "rank") {
+            const names = () => page.locator("#sx-compare [data-tag]").allTextContents();
+            const before = await names();
+            assert.equal(before.length, 2);
+            await click("#sx-compare [data-action=swap]");
+            assert.deepEqual(await names(), before.reverse());
+            await click("#sx-compare [data-pick=a]");
+            assert.equal(await page.locator("#sx-compare [data-select]").count(), 5);
+            await el("#sx-compare input").fill("a");
+            await click("#sx-compare [data-select]");
+            const selected = await names();
+            await click("#sx-compare [data-tag]");
+            await click(panel + "[data-action=close]");
+            await page.waitForTimeout(75);
+            assert.deepEqual(await names(), selected);
+          }
+          if (mode === "matrix") {
+            await click("#sx-compare [data-cell]");
+            assert.ok(await el("#sx-compare [data-war]").isVisible());
+            await click("#sx-compare [data-cell]");
+          }
+        }
+        await tab("history");
+        await click("#sx-history [data-val=curve]");
+        const dot = el("#sx-history circle");
+        await dot.focus();
+        await page.keyboard.press("Enter");
+        assert.match(await el("#sx-history output").textContent(), /AG/);
+        await snap("verlauf-" + width);
+        await click("#sx-history [data-val=archive]");
+        await click("#sx-history [data-val=normal]");
+        await snap("cw-" + width);
+        await click("#sx-history [data-val=cwl]");
+        await snap("cwl-" + width);
+        await click("#sx-history [data-run]");
+        await snap("saison-" + width);
+        if (width === 1440) assert.equal(await page.evaluate(() => window.reports), 0);
+        await click(panel + "[data-war]");
+        for (const view of ["score", "line", "log"]) {
+          await click(panel + "[data-val=" + view + "]");
+          await snap("bericht-" + view + "-" + width);
+          if (view === "line") {
+            await click(panel + "[data-val=enemy]");
+            assert.equal(await page.locator("#sx-profile .sxEvent [data-tag]").count(), 1);
+            await click(panel + "[data-val=own]");
+          }
+        }
+        await click(panel + ".sxEvent [data-tag]");
+        await click(panel + "[data-action=back]");
+        await el(panel + ".sxEvent").waitFor();
+        await page.goBack();
+        await el(panel + "[data-war]").waitFor();
+        await click(panel + "[data-action=close]");
+        await page.waitForTimeout(100);
+        await tab("ranked");
+        await el("[data-ranked-action=player]").waitFor();
+        await snap("ranked-" + width);
         await page.waitForTimeout(50);
       }
       await page.setViewportSize({ width: 390, height: 844 });
       await tab("players");
-      await page.locator("#sx-players [data-page='2']").click();
+      await page.locator("#sx-players [data-page='2']").first().click();
       const first = page.locator("#sx-players [data-tag]").first(),
         tag = await first.getAttribute("data-tag");
+      await page.locator("#sx-players [data-page='1']").last().click();
+      await page.locator("#sx-players [data-page='2']").last().click();
+      assert.equal(await first.getAttribute("data-tag"), tag);
       await first.click();
       await page.evaluate(() => window.statsTest.load(true));
       assert.ok(await page.locator("#sx-profile").isVisible());

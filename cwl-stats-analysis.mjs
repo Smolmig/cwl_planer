@@ -1,4 +1,4 @@
-import { cleanTag, computeStatsTimeline } from "./cwl-stats-core.mjs?v=1.70.0";
+import { cleanTag, computeStatsTimeline } from "./cwl-stats-core.mjs?v=1.71.0";
 const day = 86400000;
 export const metrics = [
   ["hitRate", "Dreierquote"],
@@ -36,7 +36,7 @@ export function cohorts(rows = [], data) {
     if (!groups.has(key))
       groups.set(key, {
         key,
-        label: tournament(s) + " · " + (s.attack?.limit ?? "–") + " AG möglich",
+        label: tournament(s) + " · " + (s.attack?.limit ? s.attack.limit + " AG möglich" : "Limit offen"),
         players: [],
       });
     const g = groups.get(key);
@@ -223,11 +223,20 @@ export function analysis(ui) {
                 pct,
               ) +
               mirror("Ø Sterne", l.averageStars, r.averageStars, 3, stars) +
-              mirror("Ø Zerstörung", l.averageDestruction, r.averageDestruction, 100, pct)
+              mirror("Ø Zerstörung", l.averageDestruction, r.averageDestruction, 100, pct) +
+              [l, r]
+                .map((side, i) =>
+                  ["tripleSamples", "starSamples", "destructionSamples"].some(
+                    (key) => side[key] != null && side[key] !== side.count,
+                  )
+                    ? `<small>${esc(i ? b.name : a.name)} · Belege für 3 ★ / Sterne / Zerstörung · ${fmt(side.tripleSamples)} / ${fmt(side.starSamples)} / ${fmt(side.destructionSamples)}</small>`
+                    : "",
+                )
+                .join("")
             );
           })
           .join("") +
-        "<small>Jeweils neuestes Turnier · nur gleicher Modus, Start und Angriffslimits. Liga und Datenumfang können abweichen. Kampflog über den Namen öffnen.</small>"
+        "<small>Jeweils neuestes Turnier · gleicher Modus und Start, identische Limits soweit bekannt. Liga und Datenumfang können abweichen. Kampflog über den Namen öffnen.</small>"
       );
     }
     let body =

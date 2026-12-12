@@ -121,9 +121,9 @@ test("When CWL is idle with no saved postseason, even the pause information cann
 });
 test("Historical import sits in the visible overview, not behind player statistics",()=>{
  const overview=html.slice(html.indexOf('<section class="card stats-overview-card"'),
-    html.indexOf('<section class="card stats-table-card"'));
- const players=html.slice(html.indexOf('<section class="card stats-table-card"'),
-    html.indexOf('<section class="card stats-form-card"'));
+    html.indexOf('<section class="card" data-stats-panel="players"'));
+ const players=html.slice(html.indexOf('<section class="card" data-stats-panel="players"'),
+    html.indexOf('<section class="card" data-stats-panel="form"'));
  assert.match(overview,/id="statsImportEntry"/);
  assert.match(overview,/id="statsImportButton"/);
  assert.match(overview,/id="statsFeedback"/);

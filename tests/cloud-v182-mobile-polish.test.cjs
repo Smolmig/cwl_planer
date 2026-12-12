@@ -4,7 +4,7 @@ const {pathToFileURL}=require("node:url");
 const root=path.resolve(__dirname,"..");
 const app=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
 const live=fs.readFileSync(path.join(root,"cwl-live.mjs"),"utf8");
-const stats=fs.readFileSync(path.join(root,"cwl-stats.mjs"),"utf8");
+const stats=fs.readFileSync(path.join(root,"cwl-stats-workspace.mjs"),"utf8");
 const style=app.match(/<style>([\s\S]*?)<\/style>/)?.[1];
 const loadCore=()=>import(pathToFileURL(path.join(root,"cwl-live-core.mjs")).href);
 test("Clash swap copy prefixes incoming players with @ and preserves the compact one-line layout",async()=>{
@@ -44,8 +44,7 @@ test("Member note label, viewer read-only styling, individual average stars and 
  assert.match(app,/Weitere Kennzahlen und Aktionen/);
  assert.match(app,/Diese Ansicht vergleicht die geplanten Teams/);
  assert.match(app,/CWL läuft: Team gestarteter Kriege steht fest/);
- assert.match(stats,/p\.averageStars\.toLocaleString\("de-AT"/);
- assert.match(stats,/stats-rate-avg/);
+ assert.match(stats,/stars\(p.averageStars\)/);assert.match(stats,/minimumFractionDigits: 2/);
 });
 test("Mobile plan always shows participants and fixed players, expanded overview adds secondary KPIs",{
  timeout:90000

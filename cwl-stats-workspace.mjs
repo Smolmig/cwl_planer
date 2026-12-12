@@ -1,5 +1,5 @@
-import { analysis, cohorts, tournament, league } from "./cwl-stats-analysis.mjs?v=1.70.0";
-import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.70.0";
+import { analysis, cohorts, tournament, league } from "./cwl-stats-analysis.mjs?v=1.71.0";
+import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.71.0";
 import {
   sortPlayerFormRows,
   computeWarStats,
@@ -7,7 +7,7 @@ import {
   groupCwlRuns,
   selectStatWars,
   cleanTag,
-} from "./cwl-stats-core.mjs?v=1.70.0";
+} from "./cwl-stats-core.mjs?v=1.71.0";
 export const thresholds = { 30: [6, 15], 90: [12, 30], 180: [20, 50] };
 const DAY = 86400000;
 // Caller supplies only reconciled, authorized rows of one clan. One memo per evidence snapshot.
@@ -187,12 +187,16 @@ export function highlights(rows, day, forms = [], group) {
   categories.push(["Formplus", (p) => deltas.get(p.tag) || 0, (p, n) => "+" + n + " Punkte"]);
   if (group) {
     const eligible = group.players.filter(
-      (p) => !p.former && p.attacks >= 6 && p.row.summary.attack?.tripleRate != null,
+      (p) =>
+        !p.former &&
+        p.attacks >= 6 &&
+        p.row.summary.attack?.tripleRate != null &&
+        p.row.summary.attack.tripleSamples >= 6,
     );
     categories.push([
       "Ranked · " + group.label,
       (p) => p.row.summary.attack.tripleRate,
-      (p) => pct(p.row.summary.attack.tripleRate * 100) + " · " + p.attacks + " AG",
+      (p) => pct(p.row.summary.attack.tripleRate * 100) + " · " + p.row.summary.attack.tripleSamples + " AG",
       eligible,
     ]);
   }
@@ -505,6 +509,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       : [
           ["hitRate", "Dreierquote"],
           ["threes", "Dreier"],
+          ["attacks", "Angriffe"],
           ["averageStars", "Ø Sterne"],
           ["missedKnown", "Verpasst"],
           ["th", "Rathaus"],
@@ -597,12 +602,17 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   }
   function drawProfile() {
     if (profile.kind) {
+      const focused = dialog.contains(document.activeElement) ? document.activeElement.dataset : null;
       const top = dialog.scrollTop;
       dialog.innerHTML =
         `<header><h3>${profile.kind === "war" ? "Kriegsbericht" : "CWL-Durchgang"}</h3>${back()}<button data-action="close" aria-label="Schließen">✕</button></header>` +
         (profile.kind === "war"
           ? archive.report(data, profile)
           : archive.season(data.archive.runs.find((r) => r.id === profile.key)));
+      if (focused)
+        [...dialog.querySelectorAll("button")]
+          .find((b) => JSON.stringify(b.dataset) === JSON.stringify(focused))
+          ?.focus({ preventScroll: true });
       dialog.scrollTop = top;
       return;
     }
@@ -651,7 +661,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
  ${p && !p.missedComplete ? "<small>Offene Slots – nur bestätigte Ausfälle zählen. Sie gelten für alle Gegner-RH.</small>" : ""}
  ${p && p.desSamples < p.attacks ? `<small>Zerstörung für ${p.desSamples} von ${p.attacks} Angriffen bekannt.</small>` : ""}
  ${p && p.attacks < 6 ? "<small>Wenige Angriffe – Quote nur bedingt aussagekräftig.</small>" : ""}
- ${tab === "overview" ? `<button class="sxRank" data-key="tab" data-val="form">Form · ${days} Tage <b>${fmt(f?.formIndex)} · Trend ${delta(f?.delta)} ›</b></button>${rankedSummary}` : `<h4>Angriffe nach Rathauslevel</h4><table><thead><tr><th>Angreifer / Gegner</th><th>Dreier / AG</th><th>Quote</th></tr></thead><tbody>${[...breakdown].map(([key, [n, t]]) => `<tr><td>${esc(key)}</td><td>${t}/${n}</td><td>${pct((100 * t) / n)}</td></tr>`).join("")}</tbody></table>`}
+ ${tab === "overview" ? `<button class="sxRank" data-key="tab" data-val="form">${f?.formProvisional ? "Vorläufige Form" : "Form"} · ${days} Tage <b>${fmt(f?.formIndex)} · Trend ${delta(f?.delta)} ›</b></button>${rankedSummary}` : `<h4>Angriffe nach Rathauslevel</h4><table><thead><tr><th>Angreifer / Gegner</th><th>Dreier / AG</th><th>Quote</th></tr></thead><tbody>${[...breakdown].map(([key, [n, t]]) => `<tr><td>${esc(key)}</td><td>${t}/${n}</td><td>${pct((100 * t) / n)}</td></tr>`).join("")}</tbody></table>`}
  ${tab === "players" ? pager(page, hits.length) : ""}
  <h4>${tab === "overview" ? "Letzte Angriffe" : "Angriffshistorie"}</h4>
  ${
@@ -680,7 +690,9 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
  }${content}${tab === "overview" || tab === "form" ? `<div><button data-current-profile="${esc(tag)}">Aktuelles RH prüfen</button><p class="stats-current-profile-result"></p><button data-linked-player="${esc(tag)}">Weitere berechtigte Clans</button><div class="stats-linked-history-result"></div></div>` : ""}`;
     if (focused) {
       const match = [...dialog.querySelectorAll("button,select,input")].find((el) =>
-        ["key", "val", "field", "action", "page"].every((k) => el.dataset[k] === focused[k]),
+        ["key", "val", "field", "action", "page", "war", "tag", "currentProfile", "linkedPlayer"].every(
+          (k) => el.dataset[k] === focused[k],
+        ),
       );
       match?.focus({ preventScroll: true });
     }
@@ -704,8 +716,21 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
             ? archive.history(data, states.history, views.timeline)
             : list(states[section], section === "form");
     if (el._markup !== markup || !el.firstChild) {
+      const expanded = el.querySelector("details")?.open;
+      const focused = el.contains(active) && active.matches("button,summary") ? active : null;
+      const row = el.querySelector(".sxScroll"),
+        left = row?.scrollLeft;
+
       el.innerHTML = markup;
       el._markup = markup;
+      if (expanded && el.querySelector("details")) el.querySelector("details").open = true;
+      if (left && el.querySelector(".sxScroll")) el.querySelector(".sxScroll").scrollLeft = left;
+      if (focused) {
+        const match = [...el.querySelectorAll(focused.localName)].find(
+          (b) => JSON.stringify(b.dataset) === JSON.stringify(focused.dataset) && !b.disabled,
+        );
+        match?.focus({ preventScroll: true });
+      }
       if (field) {
         const input = el.querySelector('[data-field="' + field + '"]');
         input?.focus({ preventScroll: true });
@@ -895,6 +920,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       };
       tip.append(close);
       button.closest(".sxRecord,header,small,.sx").append(tip);
+      tip.scrollIntoView?.({ block: "nearest" });
       return;
     }
     const ds = button.dataset;
@@ -930,6 +956,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     }
     const q = profile?.q || states[section];
     if (!q) return;
+    if (key === "mode" && q.mode === val) return;
     if (key === "mode") {
       if (section === "compare") {
         const old = states.compare;
@@ -976,8 +1003,23 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if (action === "clear")
       Object.assign(q, { membership: section === "form" ? "current" : "", th: "", match: "" });
     if (action === "asc") q.asc = !q.asc;
-    if (action !== "filter") q.page = Number(page) || 1;
+    if (action !== "filter" && !ds.curve) q.page = Number(page) || 1;
+    const pagerIndex = page
+      ? [...(profile ? dialog : host(section)).querySelectorAll("footer")].indexOf(button.closest("footer"))
+      : -1;
+    const pagerY = page ? button.getBoundingClientRect().top : null;
+
     profile ? drawProfile() : update();
+    if (page) {
+      const footer = (profile ? dialog : host(section)).querySelectorAll("footer")[pagerIndex];
+      const next = footer?.querySelector("button:not(:disabled)");
+      if (next) {
+        const distance = next.getBoundingClientRect().top - pagerY;
+        if (profile) dialog.scrollTop += distance;
+        else if (Math.abs(distance) > 1) win.scrollBy(0, distance);
+        next.focus({ preventScroll: true });
+      }
+    }
   });
   return {
     reset,
@@ -985,7 +1027,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     refreshRanked() {
       rankTime = 0;
       request = null;
-      if (section === "overview" || profile) ranked();
+      if (section === "overview" || profile || section === "compare") ranked();
     },
     openRankedProfile: (row) => open(cleanTag(row.player_tag), "ranked", row),
     render(next, model) {
@@ -993,7 +1035,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         signature = JSON.stringify([ctx.clanId, ctx.memberTags, ctx.memberProfiles]);
       section = next;
       if (!root.classList.contains("active") && !profile) return;
-      if (!data || source !== model.wars || identity !== signature || Date.now() - data.now > 60000) {
+      if (!data || source !== model.wars || identity !== signature || Date.now() - data.now > 300000) {
         source = model.wars;
         identity = signature;
         reports.clear();

@@ -674,3 +674,40 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
     display: none;
   }
 }
+@media (max-width: 700px) {
+  #sx-compare > .sxTabs:first-child {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+  }
+  .sx .sxTabs button {
+    overflow-wrap: anywhere;
+    padding-inline: 4px;
+  }
+}
+.sxTip button {
+  flex: 0 0 34px;
+}
+.sx .sxHead {
+  width: calc(100% - 32px);
+}
+.sxForm .sxHead {
+  width: calc(100% - 68px);
+}
+.sx .sxRecord,
+.sx .sxRow {
+  scroll-margin-block: 110px;
+}
+.sx .sxTip {
+  scroll-margin-block: 100px;
+}
+#sx-history .sxPlot,
+#sx-profile .sxPlot,
+#sx-compare .sxPlot {
+  max-width: 900px;
+  margin-inline: auto;
+}
+#sx-history .sxPlot svg,
+#sx-profile .sxPlot svg,
+#sx-compare .sxPlot svg {
+  max-height: 300px;
+}

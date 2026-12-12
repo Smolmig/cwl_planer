@@ -8,18 +8,16 @@ const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 
 test("Cloud user-facing text is consistent with the statistics and actual features",()=>{
  const html=read("cloud-app.html");
- assert.match(html,/<option value="hitRate">3★-Quote ↓<\/option>/);
- assert.match(html,/<option value="attacks" selected>Angriffe ↓<\/option>/);
- assert.match(html,/2 von 2 ergeben 100 %/);
- assert.match(html,/durchschnittlich erreichte Sterne pro Angriff/);
- assert.match(html,/<span>Verpasst<\/span>/);
+ const ws=read("cwl-stats-workspace.mjs")
+ assert.match(ws,/Verpasst/);assert.match(ws,/Kleine Stichprobe/);assert.match(ws,/Dreierquote/)
+ assert.match(html,/durchschnittlich erreichte Sterne pro Angriff/)
  const stats=read("cwl-stats.mjs");
- assert.match(stats,/\["3★-Quote",pct\(summary\.hitRate\)\]/);
+ assert.match(read("cwl-stats-workspace.mjs"),/Dreierquote/);
  assert.doesNotMatch(stats,/3★-Hit-Rate/);
- assert.match(stats,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
+ assert.match(read("cloud-app.html"),/Eine Aufstellung allein belegt keine verpassten Angriffe/);
  assert.doesNotMatch(html,/>Hit Rate</);
  assert.match(html,/auf bis zu sieben CWL-Kriegstage/);
- assert.match(html,/Neu in v1\.70\.0/);
+ assert.match(html,/Neu in v1\.71\.0/);
 });
 
 test("Every Cloud user decision uses the planner's app-native modal",()=>{
@@ -44,10 +42,10 @@ test("Every Cloud user decision uses the planner's app-native modal",()=>{
 test("UX release metadata and cloud app references agree without changing offline PWA",()=>{
  const html=read("cloud-app.html"),sync=read("cloud-sync.mjs");
  const version=JSON.parse(read("cloud-version.json"));
- assert.equal(version.version,"v1.70.0");
- assert.match(html,/const APP_VERSION="v1\.70\.0";/);
- assert.match(html,/cloud-sync\.mjs\?v=1\.70\.0/);
- assert.match(sync,/cloud-backups\.mjs\?v=1\.70\.0/);
+ assert.equal(version.version,"v1.71.0");
+ assert.match(html,/const APP_VERSION="v1\.71\.0";/);
+ assert.match(html,/cloud-sync\.mjs\?v=1\.71\.0/);
+ assert.match(sync,/cloud-backups\.mjs\?v=1\.71\.0/);
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0";/);
  assert.match(read("CHANGELOG.md"),/\[1\.3\.8\]/);
 });

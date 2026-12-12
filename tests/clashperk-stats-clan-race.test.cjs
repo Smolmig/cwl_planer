@@ -42,7 +42,7 @@ test("Switching tenants supersedes an in-flight statistics refresh and never sho
     const clanB="22222222-2222-4222-8222-222222222222";
     const war=(key,stars)=>({
      war_key:key,war_type:"normal",source:"api",finalized:true,
-     started_at:"2026-09-01T12:00:00Z",team_size:2,
+     started_at:new Date(Date.now()-86400000).toISOString(),team_size:2,
      opponent_name:key==="clan-a-war"?"Enemy Alpha":"Enemy Beta",
      opponent_tag:"#2PYL",missed_log_complete:false
     });
@@ -79,35 +79,35 @@ test("Switching tenants supersedes an in-flight statistics refresh and never sho
     const stats=createCloudStats({sb,context:()=>ctx,notify:()=>{},
      confirmAction:async()=>false});
     await stats.load();
-    const before=document.getElementById("statsSummary").textContent;
-    if(!before.includes("100%"))throw Error("Initial Clan A percentage did not render: "+before);
+    const before=document.getElementById("sx-overview").textContent;
+    if(!before.includes("100 %"))throw Error("Initial Clan A percentage did not render: "+before);
     blockA=true;blockB=true;
     const stale=stats.load(true);
     await Promise.resolve();
     ctx.clanId=clanB;ctx.clanTag="#2JGC2J8VG";
     const next=stats.load();
     await Promise.resolve();
-    const during=document.getElementById("statsSummary").textContent;
-    if(during.includes("100%")||during.includes("Player Alpha"))
+    const during=document.getElementById("sx-overview").textContent;
+    if(during.includes("100 %")||during.includes("Player Alpha"))
      throw Error("Clan A leaked into Clan B during the waiting state");
     resolveB();await next;
-    const afterB=document.getElementById("statsSummary").textContent;
-    if(!afterB.includes("0%"))throw Error("Clan B was blocked by Clan A loading: "+afterB);
+    const afterB=document.getElementById("sx-overview").textContent;
+    if(!afterB.includes("0 %"))throw Error("Clan B was blocked by Clan A loading: "+afterB);
     resolveA();await stale;
-    const afterLate=document.getElementById("statsSummary").textContent;
+    const afterLate=document.getElementById("sx-overview").textContent;
     if(afterLate!==afterB)throw Error("Late response from Clan A changed Clan B");
     blockA=false;blockB=false;
     ctx.clanId=clanA;ctx.clanTag="#99JP2RL2";
     await stats.load();
-    const returnA=document.getElementById("statsSummary").textContent;
-    if(!returnA.includes("100%"))throw Error("Returning to Clan A failed");
+    const returnA=document.getElementById("sx-overview").textContent;
+    if(!returnA.includes("100 %"))throw Error("Returning to Clan A failed");
     return {before,during,afterB,afterLate,returnA};
    });
-   assert.match(result.before,/100%/);
-   assert.doesNotMatch(result.during,/100%/);
-   assert.match(result.afterB,/0%/);
+   assert.match(result.before,/100 %/);
+   assert.doesNotMatch(result.during,/100 %/);
+   assert.match(result.afterB,/0 %/);
    assert.equal(result.afterLate,result.afterB);
-   assert.match(result.returnA,/100%/);
+   assert.match(result.returnA,/100 %/);
    assert.deepEqual(errors,[]);
   }finally{await page.close()}
  }finally{await browser.close();await new Promise(ok=>server.close(ok))}
