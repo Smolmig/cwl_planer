@@ -106,14 +106,14 @@ function attack(id,order){
 }
 const missed=id=>["Synthetic Missing","#QPYL","United Fighters",
  "Synthetic Enemy",id,46000+id+2,"Regular",2,2];
-const files=()=>[
+const files=first=>[
  {name:"attack-log-Regular.xlsx",
   mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  buffer:xlsx([HEAD,attack(321,1),attack(321,2),attack(322,1)],
+  buffer:xlsx([HEAD,attack(first,1),attack(first,2),attack(first+1,1)],
    "United Fighters (#99JP2RL2)")},
  {name:"missed-Regular.xlsx",
   mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-  buffer:xlsx([MISSED_HEAD,missed(321)],"Missed Attacks")}
+  buffer:xlsx([MISSED_HEAD,missed(first)],"Missed Attacks")}
 ];
 const server=()=>createServer((req,res)=>{
  const pathName=new URL(req.url||"/","http://localhost").pathname.slice(1);
@@ -169,6 +169,7 @@ async function preparePage(page,email,role,base){
     return {
      select(fields){q.set("select",fields);return this},
      eq(key,value){q.append(key,"eq."+value);return this},
+     in(key,values){q.append(key,"in.("+values.join(",")+")");return this},
      order(column,{ascending=true}={}){sort.push(column+(ascending?".asc":".desc"));return this},
      range(start,end){
       if(sort.length)q.set("order",sort.join(","));
@@ -214,10 +215,13 @@ async function preparePage(page,email,role,base){
  return errors;
 }
 
-async function upload(page,items,expected){
+async function upload(page,items){
  await page.locator("#statsImportFile").setInputFiles(items);
- await page.waitForFunction(expected,null,{timeout:45000});
- await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled);
+ await page.waitForFunction(()=>{
+  const feedback=document.getElementById("statsFeedback");
+  return !document.getElementById("statsImportButton").disabled&&
+   (feedback.dataset.state==="error"||/✓.*(?:neue Kriege|eigene Angriffe)|bereits gespeichert/.test(feedback.textContent));
+ },null,{timeout:45000});
  return page.evaluate(()=>({
   feedback:document.getElementById("statsFeedback").textContent,
   calls:window.testRpcCalls,confirmations:[...window.testConfirmations],
@@ -225,16 +229,16 @@ async function upload(page,items,expected){
  }));
 }
 
-async function currentRows(page,table){
- return page.evaluate(async table=>{
+async function currentRows(page,table,warKeys){
+ return page.evaluate(async ({table,warKeys})=>{
   const q=await window.testSb.from(table).select("*")
    .eq("clan_id",window.testClanId).range(0,100);
   if(q.error)throw Error(q.error.message);
   // The preceding GoTrue HTTP UAT shares this isolated database and has
   // already inserted its own synthetic cp:720 war. Check ONLY the two wars
   // uploaded by this browser, never assume the local DB starts empty.
-  return q.data.filter(row=>["cp:321","cp:322"].includes(row.war_key));
- },table);
+  return q.data.filter(row=>warKeys.includes(row.war_key));
+ },{table,warKeys});
 }
 
 if(process.env.CWL_LOCAL_BROWSER_AUTH_UAT==="1"){
@@ -243,6 +247,8 @@ test("Chromium/WebKit actual GoTrue login -> native Excel -> confirmed atomic Po
 },async()=>{
  assertLocal();
  const engine=process.env.CWL_TEST_BROWSER==="webkit"?webkit:chromium;
+ const firstId=engine===chromium?321:323;
+ const warKeys=["cp:"+firstId,"cp:"+(firstId+1)];
  const ownEmail="browser-owner-"+(process.env.CWL_TEST_BROWSER||"chromium")+"@synth-clashperk.invalid";
  const viewEmail="browser-viewer-"+(process.env.CWL_TEST_BROWSER||"chromium")+"@synth-clashperk.invalid";
  const [ownerId,viewerId]=await Promise.all([
@@ -261,21 +267,26 @@ test("Chromium/WebKit actual GoTrue login -> native Excel -> confirmed atomic Po
    try{
     const errors=await preparePage(page,ownEmail,"owner",url);
     assert.equal(await page.locator("#statsImportButton").isVisible(),true);
-    const result=await upload(page,files(),
-     "()=>/✓.*(?:neue Kriege|eigene Angriffe)/.test(document.getElementById('statsFeedback').textContent)");
-    assert.equal(result.calls,1,"Exactly one real PostgREST RPC");
-    assert.match(result.confirmations[0],/2 normale CWs/);
-    assert.match(result.confirmations[0],/Vollständig belegte Kriege: 1/);
+    const result=await upload(page,files(firstId));
+    if(width===390){
+     assert.equal(result.calls,1,"Exactly one real PostgREST RPC: "+result.feedback);
+     assert.match(result.feedback,/✓.*2 neue Kriege/);
+     assert.match(result.confirmations[0],/2 normale CWs/);
+     assert.match(result.confirmations[0],/Vollständig belegte Kriege: 1/);
+    }else{
+     assert.equal(result.calls,0,"Identical second upload does not issue a write RPC: "+result.feedback);
+     assert.match(result.feedback,/bereits gespeichert/);
+    }
     assert.equal(result.width<=result.viewport+2,true,"No horizontal overflow");
-    assert.equal((await currentRows(page,"cwl_stat_wars")).length,2);
-    const hits=await currentRows(page,"cwl_stat_attacks");
+    assert.equal((await currentRows(page,"cwl_stat_wars",warKeys)).length,2);
+    const hits=await currentRows(page,"cwl_stat_attacks",warKeys);
     assert.equal(hits.length,3,"Player attack events are persisted");
-    const missed=await currentRows(page,"cwl_stat_missed");
+    const missed=await currentRows(page,"cwl_stat_missed",warKeys);
     assert.equal(missed.length,1,"Missed evidence remains visible and separate");
-    assert.equal((await currentRows(page,"cwl_stat_wars"))
-     .find(w=>w.war_key==="cp:321").missed_log_complete,true);
-    assert.equal((await currentRows(page,"cwl_stat_wars"))
-     .find(w=>w.war_key==="cp:322").missed_log_complete,false);
+    assert.equal((await currentRows(page,"cwl_stat_wars",warKeys))
+     .find(w=>w.war_key===warKeys[0]).missed_log_complete,true);
+    assert.equal((await currentRows(page,"cwl_stat_wars",warKeys))
+     .find(w=>w.war_key===warKeys[1]).missed_log_complete,false);
     assert.deepEqual(errors,[],"Browser javascript errors");
    }finally{await page.close()}
   }
@@ -284,10 +295,10 @@ test("Chromium/WebKit actual GoTrue login -> native Excel -> confirmed atomic Po
   try{
    const errors=await preparePage(viewer,viewEmail,"viewer",url);
    assert.equal(await viewer.locator("#statsImportButton").isVisible(),false);
-   const result=await upload(viewer,files(),
-     "()=>/Nur Besitzer und Vize/.test(document.getElementById('statsFeedback').textContent)");
+   const result=await upload(viewer,files(firstId));
    assert.equal(result.calls,0,"Viewer client does not attempt import RPC");
-   assert.equal((await currentRows(viewer,"cwl_stat_wars")).length,2,
+   assert.match(result.feedback,/Nur Besitzer und Vize/);
+   assert.equal((await currentRows(viewer,"cwl_stat_wars",warKeys)).length,2,
     "Viewer may read own clan's history");
    assert.deepEqual(errors,[]);
   }finally{await viewer.close()}
