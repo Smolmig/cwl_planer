@@ -91,3 +91,22 @@ test("Live raid limit corrections, CW totals, bonus and confirmed handoff use a 
  assert.equal(final.liveMet,false);
  assert.equal(view(6,6,[null,16,2,4,null]).goals[4].value,null);
 });
+
+test("Finalization uses exact Vienna bounds and frozen server receipts, not an automatic draw",async()=>{
+ const {grindEventPhase,grindObsidianModel}=await import("../grind-obsidian-model.mjs");
+ const start="2026-12-11T11:00:00Z",end="2026-12-28T19:00:00Z",at=Date.parse;
+ const rules=[{metric:"homeAttacks",minimum:150},{metric:"cwStars",minimum:19}];
+ const x={startAt:start,endAt:end,rules,totalTickets:0,participants:[{id:"a",name:"A",status:"unknown",tickets:0,checks:[{...rules[0],value:87,status:"unknown"},{...rules[1],value:16,status:"unknown"}]}],live:{players:{a:{cwStars:3}}}};
+ assert.equal(grindEventPhase(x,at(start)-1),"planned");
+ assert.equal(grindEventPhase(x,at(start)),"active");
+ assert.equal(grindObsidianModel(x,at(end)-1).players[0].goals[1].value,19);
+ const ended=grindObsidianModel(x,at(end));assert.equal(ended.phase,"review");assert.equal(ended.finalSnapshot,false);
+ assert.equal(ended.players[0].goals[1].value,16);assert.equal(ended.totalTickets,0);assert.equal(ended.homeWins,87);
+ assert.equal(grindEventPhase({start:"2026-12-11",end:"2026-12-28"},at("2026-12-28T22:59:59Z")),"active");
+ assert.equal(grindEventPhase({start:"2026-12-11",end:"2026-12-28"},at("2026-12-28T23:00:00Z")),"review");
+ const drawn={...x,official:{},prizeStatus:"confirmed"};
+ assert.equal(grindObsidianModel(drawn,at(end)).finalSnapshot,true);assert.equal(grindEventPhase(drawn,at(end)),"drawn");
+ assert.equal(grindEventPhase({...drawn,prizeHandedAt:"2026-12-29T12:00:00Z"},at(end)),"closed");
+ assert.equal(grindEventPhase({...drawn,prizeStatus:"unawarded"},at(end)),"closed");
+ assert.equal(grindEventPhase({...x,closedAt:"2026-12-29T12:00:00Z"},at(end)),"closed");
+});
