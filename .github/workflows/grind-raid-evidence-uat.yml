@@ -82,6 +82,8 @@ on:
       - 'tests/sql/cwl-grind-retention-recovery-seed.sql'
       - 'supabase/experimental/grind-retention-preview.sql'
       - 'tests/sql/cwl-grind-retention-preview.sql'
+      - 'supabase/migrations/20261213110000_grind_prize_handover.sql'
+      - 'tests/sql/cwl-grind-prize-handover-public.sql'
       - 'supabase/experimental/grind-confirm-handover.sql'
       - 'tests/sql/cwl-grind-confirm-handover.sql'
       - 'cwl-grind-qualification.mjs'
@@ -231,6 +233,8 @@ jobs:
           } > "$target"
           cp "$target" "$LOCAL_WORK/generated/"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target" -f tests/sql/cwl-grind-retention-preview.sql -f tests/sql/cwl-grind-confirm-handover.sql -f tests/sql/cwl-grind-retention-executor.sql
+          # Independently install the handover-only migration, preserving the disabled retention gate.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213110000_grind_prize_handover.sql -f tests/sql/cwl-grind-prize-handover-public.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-flexible-pool.sql -f tests/sql/cwl-grind-public-progress.sql
       - name: Encrypted private-schema COPY recovery including conflicting variants
