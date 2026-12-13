@@ -60,3 +60,12 @@ test("Public target revision history is optional and rejects malformed or increa
  assert.equal(validatePublicSnapshot({...x,ruleChanges:[change]}).ruleChanges[0],change);
  for(const malformed of [{...change,reason:""},{...change,changes:[{...change.changes[0],after:130}]},{...change,changes:[{...change.changes[0],kind:"policy"}]}])assert.throws(()=>validatePublicSnapshot({...x,ruleChanges:[malformed]}),/invalid_rule_changes/);
 });
+
+test("Public actual prize handover requires an official confirmed draw and a later timestamp",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs"),x=fixture();
+ x.official={winnerId:a,ticket:0,drawnAt:"2026-12-28T19:30:00Z",pool:[{id:a,tickets:4}]};
+ x.prizeStatus="confirmed";
+ assert.equal(validatePublicSnapshot(x),x);
+ assert.equal(validatePublicSnapshot({...x,prizeHandedAt:"2026-12-29T12:00:00Z"}).prizeStatus,"confirmed");
+ for(const bad of [{...x,prizeHandedAt:"2026-12-27T00:00:00Z"},{...x,prizeHandedAt:"invalid"},{...x,prizeStatus:"pending",prizeHandedAt:"2026-12-29T12:00:00Z"},{...x,official:null,prizeStatus:null,prizeHandedAt:"2026-12-29T12:00:00Z"}])assert.throws(()=>validatePublicSnapshot(bad),/invalid_prize_handover/);
+});
