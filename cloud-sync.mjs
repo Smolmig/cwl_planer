@@ -912,6 +912,12 @@ const cloud={
   const expected=clanId,epoch=accountEpoch,actor=user?.id,tag=this.getActiveClanTag();
   const valid=()=>this.active&&role==="owner"&&!!actor&&!!expected&&clanId===expected&&accountEpoch===epoch&&user?.id===actor&&this.getActiveClanTag()===tag&&request?.context?.clanId===expected&&request?.context?.clanTag===tag&&request?.context?.session===epoch;
   if(!valid()||!navigator.onLine)throw Error("activity_context_unavailable");
+  if(["preview_targets","adjust_targets"].includes(request.action)){
+   const {data,error:err}=await sb.rpc("cwl_grind_adjust_targets",{p_clan:expected,p_campaign:request.id,p_revision:request.revision,p_changes:request.changes,p_reason:request.reason,p_preview:request.action==="preview_targets"});
+   if(!valid())throw Error("activity_context_changed");
+   if(err)throw Error(err.message||"activity_unavailable");
+   return data;
+  }
   if(request.action==="confirm_handover"){
    const {data,error:err}=await sb.rpc("cwl_grind_confirm_handover",{p_clan:expected,p_id:request.id,p_revision:request.revision,p_confirm:request.confirmed===true});
    if(!valid())throw Error("activity_context_changed");

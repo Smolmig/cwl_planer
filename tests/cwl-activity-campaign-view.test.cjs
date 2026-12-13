@@ -417,7 +417,7 @@ test("Planned timed event keeps native picker mounted, marks dirty, and refreshe
   const time=control("Endzeit");time.value="20:30";time.dispatchEvent(new dom.window.Event("input"));time.value="21:00";time.dispatchEvent(new dom.window.Event("change"));
   assert.equal(control("Endzeit"),time);assert.equal(time.isConnected,true);assert.equal(root.querySelector(".grind-saved-picker"),null);assert.equal(btn("Änderungen speichern").disabled,false);assert.ok(btn("Entwurf verwerfen"));
   btn("Ziele").click();btn("Event").click();assert.equal(control("Endzeit").value,"21:00");btn("Änderungen speichern").click();await tick();assert.equal(calls.find(r=>r.action==="save").endLocal,"2026-12-24T21:00");assert.match(root.textContent,/Änderungen gespeichert/);
-  now=new Date("2026-12-11T08:00:00Z");v.open();await tick();assert.equal(control("Startzeit").disabled,true);assert.equal(control("Endzeit").disabled,true);assert.match(root.textContent,/Zeitraum und Ziele sind seit Eventbeginn gesperrt/);assert.equal(btn("Änderungen speichern").disabled,true);
+  now=new Date("2026-12-11T08:00:00Z");v.open();await tick();assert.equal(control("Startzeit").disabled,true);assert.equal(control("Endzeit").disabled,true);assert.match(root.textContent,/Zeitraum und Grundstruktur sind seit Eventbeginn gesperrt/);assert.equal(btn("Änderungen speichern").disabled,true);
  }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
 
@@ -573,4 +573,32 @@ test("Prize handover is capability-gated, explicitly confirmed, revision-bound a
   btn("Goldpass übergeben").click();await tick();assert.equal(calls.filter(r=>r.action==="confirm_handover").length,0);
   consent=true;btn("Goldpass übergeben").click();await tick();assert.equal(calls.filter(r=>r.action==="confirm_handover").length,1);assert.equal(btn("Goldpass übergeben"),undefined);assert.match(root.textContent,/Goldpass übergeben ·/);assert.deepEqual(saved.official,receipt);assert.equal(calls.filter(r=>r.action==="draw"||r.action==="replace_winner").length,0);
  }finally{if(old===undefined)delete global.document;else global.document=old;if(oldMedia===undefined)delete global.matchMedia;else global.matchMedia=oldMedia;dom.window.close()}
+});
+
+test("Active Grind goal editor requires reduction, reason, fresh preview and explicit apply",async()=>{
+ const {createActivityCampaignView}=await import("../cwl-activity-campaign-view.mjs"),dom=new JSDOM("<main id='root'></main>"),old=global.document;
+ global.document=dom.window.document;
+ try{
+  const root=document.getElementById("root"),c={owner:true,clanId:"A",clanTag:"#8PYL",session:1},calls=[];
+  let now=new Date("2026-12-13T10:00:00Z");
+  let saved={id:"saved",title:"Grind",start:"2026-12-11",end:"2026-12-28",startAt:"2026-12-11T11:00:00Z",endAt:"2026-12-28T19:00:00Z",started:true,ended:false,rules:[{metric:"homeAttacks",minimum:205},{metric:"donations",minimum:100}],decisions:{},revision:3,rows:[],pool:[],qualified:0,unknown:0,ready:false};
+  const api=async req=>{calls.push(req);if(req.action==="list")return [saved];if(req.action==="preview_targets")return {preview:true,revision:saved.revision,before:{qualified:0,tickets:0},after:{qualified:1,tickets:4}};if(req.action==="adjust_targets"){assert.equal(req.revision,3);saved={...saved,revision:4,rules:saved.rules.map(r=>r.metric==="homeAttacks"?{...r,minimum:req.changes[0].minimum}:r)};return {preview:false,revision:4}}return saved};
+  const view=createActivityCampaignView({root,getContext:()=>c,timedAvailable:true,homeAvailable:true,today:()=>"2026-12-13",clock:()=>now,api});
+  const btn=t=>[...root.querySelectorAll("button")].find(b=>b.textContent===t);
+  const write=(e,value)=>{e.value=value;e.dispatchEvent(new dom.window.Event("input"))};
+  view.open();await tick();const picker=root.querySelector(".grind-saved-picker");picker.value=saved.id;picker.dispatchEvent(new dom.window.Event("change"));await tick();
+  btn("Ziele").click();btn("Eventziele anpassen").click();
+  const field=()=>root.querySelector(".grind-target-adjustment input[type=number]"),reason=()=>root.querySelector(".grind-target-adjustment textarea");
+  assert.equal(btn("Ziele verbindlich anpassen").disabled,true);
+  write(field(),"206");write(reason(),"Wir passen das Ziel für eine faire Teilnahme an.");
+  assert.equal(btn("Auswirkungen prüfen").disabled,true);
+  write(field(),"150");assert.equal(btn("Auswirkungen prüfen").disabled,false);
+  btn("Auswirkungen prüfen").click();await tick();assert.match(root.querySelector(".grind-target-adjustment").textContent,/0 → 1 qualifiziert/);
+  write(field(),"149");assert.equal(btn("Ziele verbindlich anpassen").disabled,true);
+  write(field(),"150");btn("Auswirkungen prüfen").click();await tick();assert.equal(btn("Ziele verbindlich anpassen").disabled,false);
+  assert.equal(calls.filter(r=>r.action==="adjust_targets").length,0);
+  btn("Ziele verbindlich anpassen").click();await tick();assert.equal(saved.rules[0].minimum,150);assert.equal(saved.rules[1].minimum,100);
+  assert.equal(calls.filter(r=>r.action==="adjust_targets").length,1);assert.equal(calls.filter(r=>r.action==="save").length,0);assert.match(root.textContent,/Zielanpassung gespeichert/);
+  now=new Date("2026-12-28T20:00:00Z");view.open();await tick();assert.equal(btn("Eventziele anpassen"),undefined);
+ }finally{if(old===undefined)delete global.document;else global.document=old;dom.window.close()}
 });
