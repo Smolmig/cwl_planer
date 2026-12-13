@@ -52,3 +52,11 @@ test("Empty closure is distinct from a draw, rejects unresolved or ticketed resu
  await tick();assert.match(root.textContent,/Ohne Gewinner abgeschlossen/);assert.doesNotMatch(root.textContent,/Gewinnlos|Ziehung ansehen/);
  view.destroy();dom.window.close();
 });
+
+test("Public target revision history is optional and rejects malformed or increased targets",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs"),x=fixture();
+ const change={revision:2,at:new Date().toISOString(),reason:"Test einer fairen Zielanpassung",changes:[{metric:"donations",kind:"goal",before:120,after:100}]};
+ assert.equal(validatePublicSnapshot(x),x);
+ assert.equal(validatePublicSnapshot({...x,ruleChanges:[change]}).ruleChanges[0],change);
+ for(const malformed of [{...change,reason:""},{...change,changes:[{...change.changes[0],after:130}]},{...change,changes:[{...change.changes[0],kind:"policy"}]}])assert.throws(()=>validatePublicSnapshot({...x,ruleChanges:[malformed]}),/invalid_rule_changes/);
+});
