@@ -6,6 +6,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.72.0] - 2026-12-13
+- Grind: Veranstalter können laufende Pflicht-, Wahl- und Leistungsbonusziele mit Begründung senken. Die öffentliche Übersicht und Eventregeln zeigen die Änderungshistorie; bestehende Fortschritte bleiben erhalten.
+- Nach Eventende erscheint die Endauswertung. Nach offizieller Ziehung werden die gespeicherten Ergebnisse, Eventzahlen und der Gewinnstatus angezeigt. Die tatsächliche Goldpass-Übergabe ist eine separate Bestätigung, sofern serverseitig verfügbar.
+- Das Weihnachts-MP-Ziel wurde bereits am 13.12. von 205 auf 150 Siege gesenkt; Bonusziel 300, andere Ziele und LordMavs Sonderregelung bleiben unverändert. Kein automatischer Draw oder Cleanup. Dashboard/Archiv separat nach Eventende (#469, #428).
+
 ## [1.71.1] - 2026-12-13
 - Statistik: Vollständig belegte eigene Angriffe zählen zur Spielerform auch bei lückenhaften historischen Clankriegen.
 - Die persönlichen CW-/CWL-Slots müssen durch ausgeführte Angriffe oder bestätigte Ausfälle exakt belegt sein. Ungeklärte persönliche Einsätze bleiben ohne Formrang. Formel, Stichprobengrenzen, Mitgliederform, Solver und Grind unverändert.
