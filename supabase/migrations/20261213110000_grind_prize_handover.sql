@@ -1,6 +1,6 @@
 -- Prize delivery is a separate owner confirmation, not Discord verification.
 -- No automatic draw, no mutation of the original/replacement receipts.
-CREATE FUNCTION public.cwl_grind_confirm_handover(p_clan uuid,p_id uuid,p_revision bigint,p_confirm boolean)
+CREATE OR REPLACE FUNCTION public.cwl_grind_confirm_handover(p_clan uuid,p_id uuid,p_revision bigint,p_confirm boolean)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $handover$
 DECLARE actor uuid:=auth.uid(); own text; c public.cwl_activity_campaigns%rowtype;
  receipt jsonb; handed_at timestamptz;
@@ -34,6 +34,7 @@ DECLARE f regprocedure:='private.cwl_activity_manage(uuid,text,uuid,bigint,text,
  a text:=' IF p_action=''read'' THEN';
  b text:=' IF p_action=''capabilities'' THEN result:=result||jsonb_build_object(''handoverAvailable'',true);END IF;'||chr(10)||a;
 BEGIN
+ IF strpos(d,'jsonb_build_object(''handoverAvailable'',true)')>0 THEN RETURN;END IF;
  IF (length(d)-length(replace(d,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'handover capability anchor changed';END IF;
  EXECUTE replace(d,a,b);
 END $patch$;
@@ -46,6 +47,7 @@ DECLARE d text:=pg_get_functiondef('public.cwl_grind_public_read(uuid)'::regproc
  a text:='||CASE WHEN jsonb_array_length(a.replacement_draws)>0 THEN';
  b text:='||CASE WHEN a.winner_review->>''status''=''confirmed'' AND a.winner_review->>''handedAt'' IS NOT NULL AND a.winner_review->>''handedWinner''=coalesce(a.replacement_draws->-1,a.official)#>>''{winner,tag}'' THEN jsonb_build_object(''prizeHandedAt'',a.winner_review->>''handedAt'') ELSE ''{}''::jsonb END'||chr(10)||' '||a;
 BEGIN
+ IF strpos(d,'''prizeHandedAt''')>0 THEN RETURN;END IF;
  IF (length(d)-length(replace(d,a,'')))/length(a)<>1 THEN RAISE EXCEPTION 'handover public read anchor changed';END IF;
  EXECUTE replace(d,a,b);
 END $patch$;
