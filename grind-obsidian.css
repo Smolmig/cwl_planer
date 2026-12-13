@@ -97,3 +97,16 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
 .rule-history-body>.quiet{justify-self:start}
 @media(min-width:681px){.rule-history-latest{max-width:100%}}
 @media(max-width:680px){.rule-history summary{padding:11px 12px}.rule-history-body{padding:0 12px 12px}.rule-history-summary small{font-size:11px}}
+
+/* Event finalization; active layout remains unchanged. */
+.event-phase{display:flex;align-items:flex-start;gap:12px;padding:15px 18px;border-color:#55482d}
+.event-phase>.icon{flex:none;color:#e6c374;width:24px;height:24px}
+.event-phase h2,.event-result-stats h2{font-size:17px;margin:0 0 6px}
+.event-phase p{margin:0;line-height:1.55}
+.event-result-stats{padding:16px;display:grid;gap:9px}
+.event-result-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(150px,100%),1fr));gap:8px}
+.event-result-stat{padding:10px 12px;border:1px solid var(--line);border-radius:10px;background:#ffffff03;display:grid;gap:3px;min-width:0}
+.event-result-stat strong{font-size:clamp(21px,2vw,27px);color:#e6c374}
+.event-result-stat small{overflow-wrap:anywhere}
+.end-personal-title{font-size:18px;margin:0}
+@media(max-width:680px){.event-phase{padding:12px}.event-phase h2,.event-result-stats h2{font-size:15px}.event-result-stats{padding:12px}.event-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.event-result-stat{padding:8px}}
