@@ -3,6 +3,7 @@
 // Bei jedem neuen Cloud-App-Release eine verständliche neue Version vorn ergänzen.
 // Vor v1.0.0 waren Versionen anders benannt; ihre Einzeldaten sind nicht belegbar.
 export const releaseHistory = [
+  {"version":"v1.72.0","releaseType":"minor","date":"2026-12-13","title":"Grind-Ziele und Eventabschluss","description":"Grind: Laufende Ziele mit öffentlicher Begründung anpassen. Nach Eventende Endauswertung, gespeichertes Ergebnis und Gewinnübergabe nachvollziehen."},
   {"version": "v1.71.1", "releaseType": "patch", "date": "2026-12-13", "title": "Spielerform bei älteren Kriegen", "description": "Statistik: Vollständig belegte eigene Angriffe zählen zur Spielerform auch bei lückenhaften historischen Clankriegen."},
   {"version": "v1.71.0", "releaseType": "minor", "date": "2026-12-13", "title": "Spielerduelle und Kriegsarchiv", "description": "Vergleiche Spieler, Rathausstufen und Zeiträume. Öffne im Kriegsarchiv CW- und CWL-Berichte und verfolge die Spielerform über die Zeit."},
   {"version": "v1.70.0", "releaseType": "minor", "date": "2026-12-12", "title": "Clan-Statistik und Spielerprofile", "description": "Sieh die letzten 30 Tage im Überblick, filtere CW und CWL und öffne Spielerprofile mit Form und Ranked. Beim Grind siehst du vorab, welche Raid-Wochenenden zählen."},
