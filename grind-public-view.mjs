@@ -24,6 +24,7 @@ export function validatePublicSnapshot(x){
   let offset=o.ticket;const winner=o.pool.find(p=>{if(offset<p.tickets)return true;offset-=p.tickets;return false});
   if(winner?.id!==o.winnerId)throw Error("invalid_winner");
  }
+ if(x.prizeHandedAt!=null&&(!x.official||x.prizeStatus!=='confirmed'||typeof x.prizeHandedAt!=='string'||!Number.isFinite(Date.parse(x.prizeHandedAt))))throw Error("invalid_prize_handover");
  if(x.replacementDraws!=null){
   if(!x.official||!x.prizeStatus||!Array.isArray(x.replacementDraws)||x.replacementDraws.length>=x.official.pool.length)throw Error("invalid_replacement_history");
   let previous=x.official;
@@ -35,6 +36,7 @@ export function validatePublicSnapshot(x){
    previous=round;
   }
  }
+ if(x.prizeHandedAt!=null&&Number.isFinite(Date.parse((x.replacementDraws?.at(-1)||x.official)?.drawnAt))&&Date.parse(x.prizeHandedAt)<Date.parse((x.replacementDraws?.at(-1)||x.official).drawnAt))throw Error("invalid_prize_handover");
  if(x.prizeStatus==="unawarded"&&(x.replacementDraws?.at(-1)||x.official).pool.length!==1)throw Error("invalid_unawarded_pool");
  if(x.closedAt!=null&&(!Number.isFinite(Date.parse(x.closedAt))||x.official||x.totalTickets!==0||x.participants.some(p=>p.status==="unknown"||p.status==="qualified")))throw Error("invalid_empty_closure");
  return x;
