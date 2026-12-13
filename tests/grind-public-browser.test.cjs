@@ -122,6 +122,26 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.reload();await page.locator(".team-grid .member").first().waitFor();
   assert.equal(await page.locator(".team-grid .member-away").count(),0);
   assert.equal(await page.locator(".team-grid .member").count(),50);
+  // Target revisions remain compact, text-only and visible at 320px.
+  assert.equal(await page.locator(".rule-history").count(),0);
+  data.rules=data.rules.map(r=>r.metric==="homeAttacks"?{...r,minimum:75}:r);
+  data.participants=data.participants.map(p=>({...p,checks:p.checks.map(r=>r.metric==="homeAttacks"?{...r,minimum:75}:r)}));
+  data.ruleChanges=[{revision:4,at:new Date().toISOString(),reason:"Aktivität fair anpassen <script>Test</script>",changes:[{metric:"homeAttacks",kind:"goal",before:100,after:75}]}];
+  await page.setViewportSize({width:320,height:700});await page.reload();await page.locator(".rule-history-latest").waitFor();
+  assert.equal(await page.locator(".rule-history-latest").evaluate(el=>el.open),false);
+  assert.match(await page.locator(".rule-history-latest summary").innerText(),/100 → 75/);
+  assert.ok(await page.locator(".rule-history-latest").evaluate(el=>el.nextElementSibling.classList.contains("main-layout")));
+  await page.locator(".rule-history-latest summary").click();
+  assert.match(await page.locator(".rule-history-latest").innerText(),/Aktivität fair anpassen <script>/);
+  assert.equal(await page.locator(".rule-history-latest script").count(),0);
+  await page.getByRole("button",{name:"Alle Regeländerungen",exact:true}).click();
+  await page.locator(".rule-grid .rule-history").waitFor();
+  assert.ok(await page.locator(".rule-grid .rule-history").evaluate(el=>el.open&&el.previousElementSibling.classList.contains("event-goals")));
+  assert.match(await page.locator(".event-goals").innerText(),/100 → 75/);
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  if(dir)await page.screenshot({path:path.join(dir,"grind-rule-history-320.png"),fullPage:true});
+  await page.locator(".mobile-nav").getByRole("button",{name:"Übersicht",exact:true}).click();
+  await page.setViewportSize({width:390,height:844});
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
