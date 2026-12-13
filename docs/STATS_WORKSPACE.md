@@ -1,3 +1,5 @@
+> **PATCH v1.71.1:** Bei der Statistikform gilt eine persönliche Slotbilanz als bestätigt, wenn dokumentierte Angriffe und explizit belegte Ausfälle zusammen genau das individuelle CW-/CWL-Limit ergeben – auch ohne vollständiges Clanroster. Keine unbekannten Ausfälle ableiten. Ungeklärte persönliche Slots bleiben ohne Rang. Dieser opt-in Pfad gilt für die Statistik inklusive Formkurven und Trends; andere Aufrufer des Formkerns bleiben unverändert.
+
 # Statistik 2.0 · Paket 3 · v1.71.0
 
 ## Architektur und Nutzung

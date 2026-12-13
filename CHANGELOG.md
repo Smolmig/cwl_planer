@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.71.1] - 2026-12-13
+- Statistik: Vollständig belegte eigene Angriffe zählen zur Spielerform auch bei lückenhaften historischen Clankriegen.
+- Die persönlichen CW-/CWL-Slots müssen durch ausgeführte Angriffe oder bestätigte Ausfälle exakt belegt sein. Ungeklärte persönliche Einsätze bleiben ohne Formrang. Formel, Stichprobengrenzen, Mitgliederform, Solver und Grind unverändert.
+
 ## [1.71.0] - 2026-12-13
 - Vergleiche Spieler, Rathausstufen und Zeiträume. Öffne im Kriegsarchiv CW- und CWL-Berichte und verfolge die Spielerform über die Zeit.
 - Das gemeinsame Spielerprofil enthält historische Rathausstufen, Ranked und rollierende Formkurven. Ältere Kriege zeigen nur belegte Daten. Doppelte Statistikansichten entfallen.

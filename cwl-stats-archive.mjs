@@ -1,5 +1,5 @@
-import { summarizeCwlGroup } from "./cwl-group-core.mjs?v=1.71.0";
-import { groupCwlRuns, cleanTag } from "./cwl-stats-core.mjs?v=1.71.0";
+import { summarizeCwlGroup } from "./cwl-group-core.mjs?v=1.71.1";
+import { groupCwlRuns, cleanTag } from "./cwl-stats-core.mjs?v=1.71.1";
 const outcomes = { win: "Sieg", loss: "Niederlage", draw: "Unentschieden" };
 export function archiveModel(wars, groups = [], clanTag) {
   const byKey = new Map();

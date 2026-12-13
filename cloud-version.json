@@ -1,5 +1,5 @@
 {
-  "version": "v1.71.0",
+  "version": "v1.71.1",
   "released": "2026-12-13",
-  "summary": "Vergleiche Spieler, Rathausstufen und Zeiträume. Öffne im Kriegsarchiv CW- und CWL-Berichte und verfolge die Spielerform über die Zeit."
+  "summary": "Statistik: Vollständig belegte eigene Angriffe zählen zur Spielerform auch bei lückenhaften historischen Clankriegen."
 }
