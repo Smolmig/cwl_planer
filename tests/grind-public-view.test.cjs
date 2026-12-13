@@ -60,3 +60,15 @@ test("Public target revision history is optional and rejects malformed or increa
  assert.equal(validatePublicSnapshot({...x,ruleChanges:[change]}).ruleChanges[0],change);
  for(const malformed of [{...change,reason:""},{...change,changes:[{...change.changes[0],after:130}]},{...change,changes:[{...change.changes[0],kind:"policy"}]}])assert.throws(()=>validatePublicSnapshot({...x,ruleChanges:[malformed]}),/invalid_rule_changes/);
 });
+
+test("Optional public player tags are valid distinct Clash tags, not account refs",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs"),x=fixture();
+ assert.equal(validatePublicSnapshot(x),x);
+ x.participants[0].playerTag="#2Y00JYRVC";x.participants[1].playerTag="#G2L8U0202";
+ assert.equal(validatePublicSnapshot(x),x);
+ for(const tag of ["#2Y00JYRVC","<script>","#ABC",42,"2Y00JYRVC"]){
+  const bad={...x,participants:[x.participants[0],{...x.participants[1],playerTag:tag}]};
+  assert.throws(()=>validatePublicSnapshot(bad),/invalid_player_tags/);
+ }
+ assert.equal(validatePublicSnapshot({...x,participants:[x.participants[0],{...x.participants[1],playerTag:null}]}).participants[1].playerTag,null);
+});
