@@ -77,8 +77,10 @@ test("Historical equal RH survives upgrade, Wilson and reliability are identical
     w.missed_log_complete = false;
   });
   const partial = createEvidence(model).ranking(30, "all")[0];
-  assert.equal(partial.reliability, null);
-  assert.equal(partial.formIndex, null);
+  // A documented CWL hit proves the personal allowance even without a roster.
+  assert.equal(partial.reliability, 100);
+  assert.notEqual(partial.formIndex, null);
+  assert.equal(partial.qualified, false);
 });
 test("Former players keep known historical names; null sorting, stable highlights and page limits", async () => {
   const { createEvidence, paginate, sortRows, highlights } = await load();
@@ -135,6 +137,7 @@ test("Provisional missed evidence remains inspectable, never earns a confirmed r
   const { createEvidence } = await load(),
     model = fixture();
   model.wars[5].missed_log_complete = false;
+  model.wars[5].war_type = "normal";
   model.attacks = model.attacks.filter((a) => a.war_key !== "w5");
   model.missedEvents = [{ war_key: "w5", player_tag: "#PYL2", missed_count: 1 }];
   const f = createEvidence(model).ranking(30, "all")[0];
@@ -142,4 +145,49 @@ test("Provisional missed evidence remains inspectable, never earns a confirmed r
   assert.ok(f.attacks >= 6);
   assert.equal(f.qualified, false);
   assert.equal(f.delta, null);
+});
+
+test("Statistics rank uses individual complete slots without a complete historical clan roster", async () => {
+  const { createEvidence } = await load();
+  const { computePlayerFormWindows } = await import("../cwl-stats-core.mjs");
+  const tags = ["#PYL2", "#QYLP", "#PYY2", "#QYLY", "#QYLR"];
+  const model = { now, memberTags: tags, wars: [], attacks: [], missedEvents: [] };
+  for (let i = 1; i <= 8; i++) {
+    const war_key = "partial" + i;
+    model.wars.push({war_key, war_type: "normal", source: "import", finalized: true,
+      team_size: 5, roster_tags: null, missed_log_complete: false,
+      started_at: new Date(now - i * DAY).toISOString()});
+    const add = (tag, count) => {
+      for (let j = 0; j < count; j++) model.attacks.push({war_key, attacker_tag: tag,
+        attacker_th: 19, defender_th: 19, stars: 3, attack_order: j + 1, destruction: 100});
+    };
+    add(tags[0], 2);
+    add(tags[1], 1);
+    add(tags[2], 1);
+    add(tags[3], 2);
+    add(tags[4], 2);
+    model.missedEvents.push({war_key, player_tag: tags[1], missed_count: 1});
+    if (i === 1) model.missedEvents.push({war_key, player_tag: tags[3], missed_count: 1});
+  }
+  model.wars.push({war_key:"live", war_type:"normal", source:"api", finalized:false,
+    roster_tags:tags, team_size:5, missed_log_complete:false, started_at:new Date(now).toISOString()});
+  model.attacks.push({war_key:"live",attacker_tag:tags[0],attacker_th:19,defender_th:19,stars:3});
+  const data = createEvidence(model);
+  const rows = new Map(data.ranking(30, "all").map(p => [p.tag, p]));
+  assert.equal(rows.get(tags[0]).qualified, true);
+  assert.equal(rows.get(tags[0]).attacks, 16);
+  assert.equal(rows.get(tags[0]).reliability, 100);
+  assert.equal(rows.get(tags[1]).qualified, true);
+  assert.equal(rows.get(tags[1]).reliability, 50);
+  assert.equal(rows.get(tags[1]).missedKnown, 8);
+  assert.equal(rows.get(tags[2]).qualified, false);
+  assert.equal(rows.get(tags[2]).reliability, null);
+  assert.equal(rows.get(tags[3]).qualified, false);
+  assert.equal(rows.get(tags[4]).qualified, true);
+  assert.equal(data.curve(30, "all", tags[0]).at(-1).y, rows.get(tags[0]).formIndex);
+  assert.equal(data.curve(30, "all", tags[2]).at(-1).y, null);
+  const legacy = computePlayerFormWindows(model.wars, model.attacks, {
+    asOf: now, windows: [30], memberTags: tags, missedEvents: model.missedEvents
+  }).players.find(p => p.tag === tags[0]).windows[30];
+  assert.equal(legacy.reliability, null);
 });

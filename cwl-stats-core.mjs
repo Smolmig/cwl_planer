@@ -229,7 +229,7 @@ export function selectWarDateScope(wars,{type="all",days="all",asOf=Date.now()}=
  */
 export function computePlayerFormWindows(wars,attacks,{
   asOf=Date.now(),windows=[30,90,180],memberTags=[],memberProfiles=[],missedEvents=[],
-  warType="all",eligibleWarKeys=null,currentThOnly=false
+  warType="all",eligibleWarKeys=null,currentThOnly=false,personalSlotProof=false
 }={}){
   const now=typeof asOf==="number"?asOf:Date.parse(asOf);
   if(!Number.isFinite(now)||!Array.isArray(windows)||!windows.length||
@@ -319,6 +319,9 @@ export function computePlayerFormWindows(wars,attacks,{
     const used=usedByWar.get(w.war_key)||new Map();
     if(w.missed_log_complete!==true){
       for(const tag of new Set([...roster,...used.keys(),...evidence.keys()])){
+        // A complete personal slot balance is sufficient even if another player
+        // or the historical roster is missing. Require exact documented slots.
+        if(personalSlotProof&&(used.get(tag)||0)+(evidence.get(tag)||0)===(w.war_type==="normal"?2:1))continue;
         if(roster.includes(tag)&&!evidence.has(tag)&&(used.get(tag)||0)===(w.war_type==="normal"?2:1))continue;
         const p=ensure(tag);
         if(p)for(const days of windows)if(age<=days)p.windows[days]._unverified.add(w.war_key);

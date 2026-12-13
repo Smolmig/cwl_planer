@@ -106,6 +106,7 @@ export function createEvidence({
         memberTags,
         memberProfiles,
         missedEvents,
+        personalSlotProof: true,
         warType: type,
         asOf: now - offset * DAY,
         windows: [+days],
@@ -160,6 +161,7 @@ export function createEvidence({
           asOf: t,
           windows: [days],
           memberTags: [tag],
+          personalSlotProof: true,
           warType: type,
           missedEvents: misses,
         }).players[0]?.windows[days];
@@ -545,7 +547,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       ? `Rang ab ${min} gleichwertigen Angriffen, gute Basis ab ${good}. Veränderung in Punkten zum vorherigen Zeitraum nur bei ausreichenden bestätigten Daten.`
       : "AG = dokumentierte Angriffe. Unter sechs AG ist die Quote wenig belastbar. Verpasst bezieht sich auf alle Einsätze im Zeitraum, unabhängig vom Gegner-RH. ≥ kennzeichnet bestätigte Mindestwerte.";
     return `<header><h3>${form ? "Spielerform" : "CW & CWL"}</h3>${hint("Wertung und Stichprobe", info)}</header>
- ${form ? `<details><summary>Wie entsteht der Formwert? · 65 % Leistung + 35 % Zuverlässigkeit</summary>Erfolge gegen gleichwertige Rathäuser und die Nutzung vorgesehener Angriffe zählen. Längere Serien sind belastbarer. ${info} Ohne bestätigte Zuverlässigkeit kein Rang. – bedeutet fehlende Vergleichsdaten.</details>` : ""}
+ ${form ? `<details><summary>Wie entsteht der Formwert? · 65 % Leistung + 35 % Zuverlässigkeit</summary>Erfolge gegen gleichwertige Rathäuser und die Nutzung vorgesehener Angriffe zählen. Längere Serien sind belastbarer. ${info} Lücken bei anderen Spielern verhindern deinen Rang nicht, wenn deine eigenen Angriffe und Ausfälle vollständig belegt sind. Ungeklärte persönliche Einsätze verhindern einen Rang. – bedeutet fehlende Vergleichsdaten.</details>` : ""}
  <div class="sxControls">${tabs(
    "type",
    form
