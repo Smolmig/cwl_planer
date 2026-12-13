@@ -45,6 +45,10 @@ DO $test$ BEGIN
  IF public.cwl_grind_public_read(current_setting('test.grind_public_id')::uuid)#>>'{participants,0,playerTag}' IS DISTINCT FROM '#G9QL' THEN RAISE EXCEPTION 'anonymous participant tag unavailable';END IF;
  IF public.cwl_grind_public_read(current_setting('test.grind_public_id')::uuid)#>>'{official,ticket}'<>'0' THEN RAISE EXCEPTION 'anonymous result unavailable';END IF;
  IF public.cwl_grind_public_read(gen_random_uuid()) IS NOT NULL THEN RAISE EXCEPTION 'unknown event returned';END IF;
+END $test$;
+RESET ROLE;
+-- Inspect ACL as test administrator; anon need not have schema lookup permission.
+DO $test$ BEGIN
  IF has_function_privilege('anon','private.cwl_grind_public_payload(uuid,uuid,text,jsonb,timestamptz)','execute') OR has_function_privilege('anon','private.cwl_grind_public_player_ref(uuid,text)','execute') OR has_table_privilege('anon','private.cwl_grind_publications','select') OR has_function_privilege('anon','public.cwl_grind_publication_manage(uuid,uuid,text)','execute') THEN RAISE EXCEPTION 'anonymous private access';END IF;
 END $test$;
 RESET ROLE;
