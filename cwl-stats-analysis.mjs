@@ -1,4 +1,4 @@
-import { cleanTag, computeStatsTimeline } from "./cwl-stats-core.mjs?v=1.71.0";
+import { cleanTag, computeStatsTimeline } from "./cwl-stats-core.mjs?v=1.71.1";
 const day = 86400000;
 export const metrics = [
   ["hitRate", "Dreierquote"],
