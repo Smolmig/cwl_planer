@@ -75,7 +75,7 @@ export function grindObsidianModel(snapshot){
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
   const liveMet=goals.some(g=>g.met&&g.provisional&&g.confirmedStatus!=="met");
-  return {liveMet,id:p.id,name:p.name,playerTag:p.playerTag??null,duplicateName:nameCounts.get(nameKey(p.name))>1,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
+  return {liveMet,id:p.id,name:p.name,playerTag:p.playerTag??null,duplicateName:nameCounts.get(nameKey(p.name))>1,away:p.away===true,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
    qualified,status:p.status,statusText:p.organizer===true?"Veranstalter · nicht gewinnberechtigt":liveMet&&!qualified&&p.status!=="excluded"?"Bestätigung offen":statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,

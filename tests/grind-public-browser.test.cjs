@@ -119,6 +119,11 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator(".team-grid .member").nth(1).locator(".member-ticket").innerText(),/5/);
   assert.equal(await page.locator(".team-grid .member-away").count(),1);
   data.participants[1].awayLong=false;
+  data.participants[1].away=true;
+  await page.reload();await page.locator(".team-grid .member-away").waitFor();
+  assert.equal(await page.locator(".team-grid .member-away").innerText(),"Nicht im Clan");
+  assert.match(await page.locator(".team-grid .member").nth(1).locator(".member-ticket").innerText(),/5/);
+  data.participants[1].away=null;
   await page.reload();await page.locator(".team-grid .member").first().waitFor();
   assert.equal(await page.locator(".team-grid .member-away").count(),0);
   assert.equal(await page.locator(".team-grid .member").count(),50);
