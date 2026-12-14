@@ -44,12 +44,26 @@ function visibleGoal(check,live,goalMode,bonusRule){
 function liveLabel(value){
  return "Raid · "+value.attacks+" / "+value.limit+" Angriffe"+(value.inside===true?" · vorläufig":" · außerhalb der Wertung (Raid liegt nur teilweise im Event)");
 }
+// A presentation state only. The server still owns eligibility and all draws.
+export function grindEventPhase(snapshot,now=Date.now()){
+ if(snapshot.closedAt||snapshot.official&&(snapshot.prizeStatus==='unawarded'||snapshot.prizeHandedAt))return 'closed';
+ if(snapshot.official)return 'drawn';
+ const start=Date.parse(snapshot.startAt),end=Date.parse(snapshot.endAt);
+ if(Number.isFinite(start)&&Number.isFinite(end))return now<start?'planned':now>=end?'review':'active';
+ if(/^\d{4}-\d{2}-\d{2}$/.test(snapshot.start||'')&&/^\d{4}-\d{2}-\d{2}$/.test(snapshot.end||'')){
+  const day=Object.fromEntries(new Intl.DateTimeFormat('en-CA',{timeZone:'Europe/Vienna',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(new Date(now)).map(x=>[x.type,x.value]));
+  const today=day.year+'-'+day.month+'-'+day.day;
+  return today<snapshot.start?'planned':today>snapshot.end?'review':'active';
+ }
+ return 'unknown';
+}
 const nameKey=s=>String(s??'').trim().normalize('NFC').toLocaleLowerCase('de-AT');
 export function matchesGrindPlayer(p,query){
  const q=nameKey(query);if(!q)return true;
  return nameKey(p.name).includes(q)||(!!p.playerTag&&nameKey(p.playerTag).replace(/^#/,'').includes(q.replace(/^#/,''))&&q!=='#');
 }
-export function grindObsidianModel(snapshot){
+export function grindObsidianModel(snapshot,now=Date.now()){
+ const phase=grindEventPhase(snapshot,now),finalSnapshot=!!(snapshot.official||snapshot.closedAt);
  const policy=snapshot.qualificationPolicy??null,goalMode=policy?.unit==='goal',unitName=goalMode?'Ziele':'Kategorien';
  const rules=(snapshot.rules||[]).map(r=>goal({...r,value:null,status:"unknown"},goalMode));
  const categories=[...new Set(rules.map(r=>r.category).filter(Boolean))];
@@ -63,7 +77,7 @@ export function grindObsidianModel(snapshot){
  const ruleSummary=policy
  ? (required.length?required.length+(goalMode?(required.length===1?" Pflichtziel":" Pflichtziele"):(required.length===1?" Pflichtkategorie":" Pflichtkategorien"))+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
- const previews=snapshot.official||snapshot.closedAt?null:snapshot.live?.players;
+ const previews=finalSnapshot||phase==='review'||phase==='planned'?null:snapshot.live?.players;
  const nameCounts=new Map();
  for(const p of snapshot.participants){const k=nameKey(p.name);nameCounts.set(k,(nameCounts.get(k)||0)+1)}
  const players=snapshot.participants.map(p=>{
@@ -75,7 +89,7 @@ export function grindObsidianModel(snapshot){
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
   const liveMet=goals.some(g=>g.met&&g.provisional&&g.confirmedStatus!=="met");
-  return {liveMet,id:p.id,name:p.name,playerTag:p.playerTag??null,duplicateName:nameCounts.get(nameKey(p.name))>1,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
+  return {liveMet,id:p.id,name:p.name,playerTag:p.playerTag??null,duplicateName:nameCounts.get(nameKey(p.name))>1,away:p.away===true,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
    qualified,status:p.status,statusText:p.organizer===true?"Veranstalter · nicht gewinnberechtigt":liveMet&&!qualified&&p.status!=="excluded"?"Bestätigung offen":statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
@@ -85,6 +99,8 @@ export function grindObsidianModel(snapshot){
  return {title:snapshot.title,clanName:snapshot.clanName??null,start:snapshot.start,end:snapshot.end,startAt:snapshot.startAt??null,endAt:snapshot.endAt??null,refreshedAt:snapshot.refreshedAt,
   players,extraChoiceBonus,rules:rules.map(r=>({...r,required:r.category===null||required.includes(r.category)})),categories,required,optional,minimumOptional,threshold,maximumTickets,ruleSummary,goalMode,unitName,
   manual:rules.filter(r=>r.category===null),policy,bonus,onePerPerson:snapshot.onePerPerson===true,
+  phase,finalSnapshot,prizeHandedAt:snapshot.prizeHandedAt??null,
+  homeWins:rules.some(r=>r.metric==='homeAttacks')&&players.some(p=>Number.isSafeInteger(p.goals.find(g=>g.metric==='homeAttacks')?.confirmed))?players.reduce((n,p)=>n+count(p.goals.find(g=>g.metric==='homeAttacks')?.confirmed),0):null,
   ruleChanges:snapshot.ruleChanges??[],participantCount:players.length,qualifiedCount:players.filter(p=>p.qualified).length,
   raidByEnd:snapshot.raidByEnd===true,totalTickets:snapshot.totalTickets,closedAt:snapshot.closedAt??null,official:snapshot.official??null,replacementDraws:snapshot.replacementDraws??[],prizeStatus:snapshot.prizeStatus??null};
 }

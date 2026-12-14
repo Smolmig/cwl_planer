@@ -1,7 +1,21 @@
-import { summarizeCwlGroup } from "./cwl-group-core.mjs?v=1.71.1";
-import { groupCwlRuns, cleanTag } from "./cwl-stats-core.mjs?v=1.71.1";
+import { summarizeCwlGroup } from "./cwl-group-core.mjs?v=1.72.0";
+import { groupCwlRuns, cleanTag } from "./cwl-stats-core.mjs?v=1.72.0";
 const outcomes = { win: "Sieg", loss: "Niederlage", draw: "Unentschieden" };
-export function archiveModel(wars, groups = [], clanTag) {
+// End scores only. CWL group bonuses and individual attack totals are not scores.
+export function scoreOutcome(size,ours,theirs,ownPct,enemyPct) {
+  if (!Number.isInteger(size) || size<1 || size>50 ||
+      ![ours,theirs].every(n=>Number.isInteger(n) && n>=0 && n<=size*3)) return null;
+  const validPct=n=>Number.isFinite(n) && n>=0 && n<=100;
+  if ([ownPct,enemyPct].some(n=>n!=null && !validPct(n))) return null;
+  const stars=ours-theirs;
+  if (stars) return stars>0 ? "win" : "loss";
+  if (![ownPct,enemyPct].every(validPct)) return null;
+  const delta=ownPct-enemyPct;
+  return delta>0 ? "win" : delta<0 ? "loss" : "draw";
+}
+
+export function archiveModel(wars, groups = [], clanTag, conflicts = []) {
+  const ambiguous=new Set(conflicts.map(c=>c.importKey));
   const byKey = new Map();
   for (const row of groups) {
     const g = summarizeCwlGroup(row.group_json);
@@ -18,7 +32,14 @@ export function archiveModel(wars, groups = [], clanTag) {
     for (const round of g.rounds)
       for (const m of round.matches) {
         if (!m.available || !m.warTag || ![m.clan.tag, m.opponent.tag].includes(clanTag)) continue;
-        byKey.set("cwl:" + m.warTag, {
+        const warKey="cwl:" + m.warTag;
+        const prior=byKey.get(warKey);
+        if (prior) {
+          if (JSON.stringify(prior.match)!==JSON.stringify(m) || prior.day!==round.day)
+            ambiguous.add(warKey);
+          continue;
+        }
+        byKey.set(warKey, {
           day: round.day,
           match: m,
           home: m.clan.tag === clanTag,
@@ -30,24 +51,30 @@ export function archiveModel(wars, groups = [], clanTag) {
   const all = wars
     .filter((w) => Number.isFinite(Date.parse(w.started_at)))
     .map((w) => {
-      const info = byKey.get(w.war_key);
+      const candidate = byKey.get(w.war_key);
+      const opponent = candidate?.home ? candidate.match.opponent : candidate?.match.clan;
+      if(candidate && ((w.opponent_tag && opponent.tag!==w.opponent_tag) ||
+         (w.team_size!=null && candidate.match.teamSize!==w.team_size))) ambiguous.add(w.war_key);
+      const info=ambiguous.has(w.war_key) ? null : candidate;
       const key = w.rounds?.flat?.().find((t) => t && t !== "#0");
       const m = info?.match,
         own = info?.home ? m?.clan : m?.opponent,
         enemy = info?.home ? m?.opponent : m?.clan;
-      const final = w.finalized === true && m?.state === "warEnded";
-      const diff =
-        final &&
-        [own.stars, enemy.stars, own.destructionPercentage, enemy.destructionPercentage].every(
-          Number.isFinite,
-        )
-          ? own.stars - enemy.stars || own.destructionPercentage - enemy.destructionPercentage
-          : null;
-      const result = w.result ?? (diff == null ? null : diff > 0 ? "win" : diff < 0 ? "loss" : "draw");
+      const finished=w.finalized===true && (!w.war_state || w.war_state==="warEnded");
+      const official=finished && Object.hasOwn(outcomes,w.result) ? w.result : null;
+      const report=finished && w.source==="api" && w.report_version===1 && w.war_state==="warEnded"
+        ? scoreOutcome(w.team_size,w.ours,w.theirs,w.own_pct,w.enemy_pct) : null;
+      const group=finished && w.war_type==="cwl" && m?.state==="warEnded" &&
+        (w.team_size==null || w.team_size===m.teamSize) && (!w.opponent_tag || enemy.tag===w.opponent_tag)
+        ? scoreOutcome(m.teamSize,own.stars,enemy.stars,own.destructionPercentage,enemy.destructionPercentage) : null;
+      const conflict=ambiguous.has(w.war_key) || new Set([official,report,group].filter(Boolean)).size>1;
+      const result=conflict ? null : official || report || group;
       return {
         ...w,
         info,
         result,
+        conflict,
+        partialImport:w.source==="import" && w.missed_log_complete!==true,
         ours: w.ours ?? own?.stars,
         theirs: w.theirs ?? enemy?.stars,
         groupOwn: own,
@@ -62,6 +89,13 @@ export function archiveModel(wars, groups = [], clanTag) {
       group = days.find((w) => w.info)?.info.g;
     return { ...run, wars: days, group, own: group?.clans.find((c) => c.tag === clanTag) };
   });
+  const months=new Map();
+  for(const run of [...runs].reverse()){
+    const n=(months.get(run.season)||0)+1;
+    months.set(run.season,n);
+    run.sequence=n;
+  }
+  for(const run of runs) if(months.get(run.season)===1) run.sequence=null;
   return { lookup, all, runs };
 }
 export async function readReport(sb, clan, w) {
@@ -93,10 +127,14 @@ export function archiveViews(ui) {
       ? running(w, r)
         ? "Laufend"
         : "Abschluss offen"
-      : outcomes[r?.result || w.result] || "Ergebnis offen";
+      : (outcomes[w.result] || "Ergebnis nicht erfasst") +
+        (w.conflict ? " · Quellen widersprechen sich" : w.partialImport ? " · Teilimport" : "");
   const versus = (a, b) => esc(a ?? "–") + " : " + esc(b ?? "–") + " ★";
   const war = (w) =>
     `<button class="sxFocus" data-war="${esc(w.war_key)}">${String(w.badge || "").startsWith("https://api-assets.clashofclans.com/") ? `<img width="34" alt="" src="${esc(w.badge)}">` : ""}<span>${w.info || w.day ? "Tag " + esc(w.info?.day || w.day) + " · " : ""}${esc(w.opponent_name || w.opponent_tag || "Gegner offen")}<small>${date(w.started_at)} · ${fmt(w.team_size)} vs. ${fmt(w.team_size)}</small></span><b>${result(w)}<small>${versus(w.ours, w.theirs)}</small></b></button>`;
+  const runLabel=run=>esc(run.season)+(run.sequence ? " · Durchgang "+run.sequence : "")+
+    " · "+[run.firstAt,run.lastAt].map(t=>new Date(t).toLocaleDateString("de-AT",
+      {timeZone:"UTC",day:"2-digit",month:"2-digit",year:"2-digit"})).join(" – ")+" UTC";
   function history(data, q, timeline) {
     const nav = tabs(
       "mode",
@@ -142,7 +180,7 @@ export function archiveViews(ui) {
       (page.rows
         .map((w) =>
           cwl
-            ? `<button class="sxFocus" data-run="${esc(w.id)}"><span>${esc(w.season)} · ${date(w.firstAt)} – ${date(w.lastAt)}<small>${w.days} Kriegstage${w.inferred ? " · zeitlich gruppiert" : ""}</small></span><b>${w.own ? groupLabel(w) : "Details ›"}</b></button>`
+            ? `<button class="sxFocus" data-run="${esc(w.id)}"><span>${runLabel(w)}<small>${w.days} Kriegstage${w.inferred ? " · zeitlich gruppiert" : ""}</small></span><b>${w.own ? groupLabel(w) : "Details ›"}</b></button>`
             : war(w),
         )
         .join("") || "<p>Keine passenden Kriege.</p>") +
@@ -154,7 +192,7 @@ export function archiveViews(ui) {
   function season(run) {
     if (!run) return "Durchgang nicht mehr verfügbar.";
     return (
-      `<h4>${date(run.firstAt)} – ${date(run.lastAt)}</h4>${run.wars.map(war).join("")}` +
+      `<h4>${runLabel(run)}</h4>${run.wars.map(war).join("")}` +
       (run.group
         ? `<h4>Gruppe · ${run.group.complete ? "Endstand" : "vorläufig"}</h4>${run.group.clans.map((c) => `<div class="sxFocus"><span>${c.position}. ${esc(c.name)}</span><b>${c.stars} ★ · ${c.wins} Siege</b></div>`).join("")}`
         : "<p>Keine eindeutige Gruppenzuordnung. Liga und Platz bleiben offen.</p>")
@@ -200,6 +238,7 @@ export function archiveViews(ui) {
         : label;
     };
     const gaps = [
+      w.finalized && !w.result && !w.conflict && "Für den Ausgang fehlen eindeutige Endsterne oder bei Sternengleichstand die Zerstörungswerte.",
       !r && "Kein gespeicherter API-Bericht. Kartenpositionen und gegnerische Angriffe können fehlen.",
       r &&
         [own.stars, enemy.stars, own.destruction, enemy.destruction].some((v) => v == null) &&

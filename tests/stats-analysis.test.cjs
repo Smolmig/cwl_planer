@@ -143,3 +143,40 @@ test("Missing results are never labeled as draws; old API and log data stay dist
   assert.equal(s.lookup.get(war.war_key).result, null);
   assert.equal(s.runs[0].inferred, true);
 });
+
+test("Exact tier and both limits gate comparisons. Each metric uses its own observed sample",async()=>{
+ const {cohorts,rankedSamples}=await analysis();
+ const make=(tag,tierId,limit,count,rate)=>({player_tag:tag,summary:{
+  mode:"legend_modified",seasonId:"2026-12-07",tierId,
+  attack:{limit,count,tripleSamples:count,tripleRate:rate,starSamples:1,averageStars:2},
+  defense:{limit,count:1,creditEntries:4,destructionSamples:1,averageDestruction:70}
+ }});
+ const groups=cohorts([make("#PYL2",33,12,1,1),make("#PYL8",33,12,9,0),
+  make("#PYL9",32,12,1,1),make("#PYL0",33,null,2,1)],{current:new Map(),members:new Set()});
+ assert.equal(groups.length,3);
+ assert.equal(groups.filter(g=>g.comparable).length,2);
+ const a=rankedSamples(groups[0].players,"attack"),d=rankedSamples(groups[0].players,"defense");
+ assert.deepEqual(a.rate,{value:.1,n:10});
+ assert.equal(a.stars.n,2);
+ assert.equal(d.count,2);
+ assert.equal(d.rate.value,null);
+ assert.equal(d.destruction.value,70);
+ assert.equal(rankedSamples([],"attack").count,null);
+});
+
+test("Revision adapter deduplicates reads, ignores hidden and obsolete results and retries after errors",async()=>{
+ const {watchStats}=await import("../cwl-stats-revision.mjs");
+ let scope={clanId:"A",wars:"1",ranked:"1"},show=true,next=scope,timer,reads=0,errors=0;
+ const changes=[];
+ const w=watchStats({read:()=>{reads++;return next},current:()=>scope,visible:()=>show,
+   apply:(keys,valid)=>{if(valid())changes.push(keys)},onError:()=>errors++,
+   clock:{setTimeout:(_,ms)=>timer=ms,clearTimeout:()=>timer=null}});
+ await Promise.all([w.check(),w.check()]);
+ assert.equal(reads,1); assert.equal(timer,60000); assert.deepEqual(changes,[]);
+ next={...scope,ranked:"2"};await w.check();
+ assert.deepEqual(changes,[["ranked"]]);
+ next=null;await w.check();assert.equal(errors,1);
+ next={...scope,wars:"2"};const p=w.check();scope={...scope,clanId:"B"};await p;
+ assert.equal(changes.length,1);w.stop();show=false;await w.check();
+ assert.equal(timer,null);assert.equal(reads,4);
+});
