@@ -40,6 +40,9 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 
 ## 14.12.2026 · [PR #484](https://github.com/Smolmig/cwl_planer/pull/484) · Review
 
+**Review-Nachtrag #110 · 79a4f01.** Gemeinsamer manueller Ladestatus bis zu Saison und Detail, Teilfehler und veraltete Antworten, Ansichtserhalt und reduzierte Bewegung. 47/47 gezielte Tests inklusive Chromium. [CI am PR](https://github.com/Smolmig/cwl_planer/pull/484/checks). Offen bleiben Geräte, echte Daten, revisionssichere automatische Prüfung und Integration nach #480. Kein Merge oder Release.
+
+
 #110 · d9bb479 bis f957d88. MINOR wegen Ranked je Liga. 80/80 lokale Zwischenprüfung mit node --test tests/stats-*.test.cjs tests/cloud-stats*.test.cjs tests/clashperk-upload-browser.test.cjs. 52 Spieler in Chromium. [CI mit WebKit](https://github.com/Smolmig/cwl_planer/pull/484/checks) am finalen Stand prüfen. iPhone-Repro offen, Hintergrundprüfung nur Testvertrag bis zum revisionssicheren Backend. Kein Merge, Release oder Deploy. Nach #480 und #483 Übergaben integrieren und Versionspflege vornehmen. Nächster Schritt #468.
 
 Nachtrag zu #484 · [WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/49371984530) erfolgreich. [Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49371984578) fand zwei verletzte Namensverträge der Lademeldungen. Gemeinsame notice-Funktion wiederhergestellt, Importmeldung separat. 55/55 lokale Nachtests mit cloud-december-integration, cloud-nonblocking-loading, stats-analysis und stats-integration. Neuen PR-Lauf prüfen.
