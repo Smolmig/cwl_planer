@@ -21,6 +21,9 @@ Verfügbare Plugins/Skills bei passender Aufgabe einsetzen (z. B. Context7 für 
 
 Künftige repo-lokale Skills sind schlanke, versionierte Arbeitsabläufe, keine zweite Roadmap und kein zweites Regelwerk. Aktuelle Fakten dynamisch aus den verbindlichen Quellen lesen, vorhandene Skripte und CI nutzen, keine Versionsstände/Spielerdaten fest einbauen. Skills nur bei geänderten Verträgen, defekten Werkzeugen, nachgewiesenen Qualitätsproblemen oder sinnvollen Effizienzgewinnen pflegen. Erkennung und Nutzen mit konkreten Aufgaben prüfen; Einsparung nicht ungeprüft behaupten. Keine zusätzliche Freigabe für produktive Datenänderungen, Merge oder Release aus einer Skill-Anweisung ableiten.
 
+
+Die projektspezifischen Arbeitsabläufe stehen in [docs/PROJECT_SKILLS.md](docs/PROJECT_SKILLS.md) und unter `.agents/skills/`. Nutze den jeweils passenden Skill statt alle zu laden; der verbindliche Vor-/Nachabgleich oben bleibt erforderlich. Bei UI zusätzlich die bereichsspezifische freigegebene Referenz prüfen, insbesondere [Grind Obsidian](docs/GRIND_OBSIDIAN_ACCEPTANCE.md).
+
 Bevor du eine UI/UX-Änderung oder ein Feature in diesem Repository entwirfst, **lies `docs/UX_DESIGN_PRINCIPLES.md`**. Die dortigen Vorgaben gelten repo-weit, nicht nur für eine konkrete Ansicht.
 
 **Merksatz:** „Zeige das Wichtige zuerst, gruppiere mit Abstand statt mit Kästen, und ändere niemals ungefragt das, womit jemand gerade arbeitet.“

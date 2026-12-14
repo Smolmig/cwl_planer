@@ -1,4 +1,6 @@
 # Obsidian Gold V4.1 — accepted design and integration contract
+
+This is the approved area-specific public Grind reference, complementing [general UX principles](UX_DESIGN_PRINCIPLES.md) and [copy guidelines](COPY_STYLE_GUIDE.md). Later explicit user decisions in #431 govern affected layout details. No blanket app redesign is authorized.
 User approved V4 desktop HTML, not earlier V2 or V3, on 10 Dec 2026. Preserve graphite/black, strong metallic gold, top desktop and fixed bottom mobile navigation, icons, spotlight on interactive cards, blurred dialog backdrop, restrained motion, full goals on each player card. No AI-style slogans; real event title and meaningful rules. No default mock names or values in live route.
 
 Mobile fix: ring-center grid, 65% width, 27px number/9px label desktop, 23px/8px <=1000, 21px/8px <=680. Local Chromium geometry at 320/360/390/430/768/1024/1366/1920/2560/3440: no horizontal overflow; all four corners of each ring text box within inner arc (mobile max 25.88px vs 28px). Actual V4.1 HTML and screenshot delivered in chat. Safari not yet validated.
