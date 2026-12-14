@@ -2,6 +2,8 @@ name: Grind Raid private evidence UAT
 on:
   pull_request:
     paths:
+      - 'supabase/migrations/20261213220000_grind_public_player_tags.sql'
+      - 'tests/sql/cwl-grind-public-player-tags.sql'
       - 'supabase/migrations/20261212193000_grind_live_handoff.sql'
       - 'supabase/migrations/20261212171000_grind_raid_end_window.sql'
       - 'tests/sql/christmas-raid-window.sql'
@@ -516,6 +518,12 @@ jobs:
           test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT enabled FROM private.cwl_grind_retention_config WHERE singleton")" = f
           test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT private.cwl_grind_retention_tick()->>'status'")" = disabled
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -c "SELECT cron.unschedule('cwl-grind-retention')"
+      - name: Explicit player tag projection with preserved receipt and ACL
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213220000_grind_public_player_tags.sql -f supabase/migrations/20261213220000_grind_public_player_tags.sql -f tests/sql/cwl-grind-public-player-tags.sql
       - uses: actions/upload-artifact@v4
         if: success()
         with:

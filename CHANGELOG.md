@@ -6,9 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
-## [1.72.0] - 2026-12-13
+## [1.72.0] - 2026-12-14
 - Grind: Veranstalter können laufende Pflicht-, Wahl- und Leistungsbonusziele mit Begründung senken. Die öffentliche Übersicht und Eventregeln zeigen die Änderungshistorie; bestehende Fortschritte bleiben erhalten.
 - Nach Eventende erscheint die Endauswertung. Nach offizieller Ziehung werden die gespeicherten Ergebnisse, Eventzahlen und der Gewinnstatus angezeigt. Die tatsächliche Goldpass-Übergabe ist eine separate Bestätigung, sofern serverseitig verfügbar.
+- Spielertags bei Auswahl, persönlichem Profil und Details; doppelte Namen in der Übersicht eindeutig unterscheiden. Suche nach Name oder Tag (#481).
 - Das Weihnachts-MP-Ziel wurde bereits am 13.12. von 205 auf 150 Siege gesenkt; Bonusziel 300, andere Ziele und LordMavs Sonderregelung bleiben unverändert. Kein automatischer Draw oder Cleanup. Dashboard/Archiv separat nach Eventende (#469, #428).
 
 ## [1.71.1] - 2026-12-13

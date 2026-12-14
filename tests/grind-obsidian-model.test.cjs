@@ -110,3 +110,15 @@ test("Finalization uses exact Vienna bounds and frozen server receipts, not an a
  assert.equal(grindEventPhase({...drawn,prizeStatus:"unawarded"},at(end)),"closed");
  assert.equal(grindEventPhase({...x,closedAt:"2026-12-29T12:00:00Z"},at(end)),"closed");
 });
+
+test("Duplicate names are normalized and searching by game tag preserves the event-scoped identity",async()=>{
+ const {grindObsidianModel,matchesGrindPlayer}=await import("../grind-obsidian-model.mjs");
+ const p=(id,name,playerTag)=>({id,name,playerTag,checks:[],status:"unknown",tickets:0});
+ const model=grindObsidianModel({rules:[],totalTickets:0,participants:[p("a","David","#2Y00JYRVC"),p("b","david ","#G2L8U0202"),p("c","Davidroehl21","#CQ0C9JQL"),p("d","Legacy",null)]});
+ assert.deepEqual(model.players.map(p=>p.duplicateName),[true,true,false,false]);
+ assert.deepEqual(model.players.filter(p=>matchesGrindPlayer(p,"david")).map(p=>p.id),["a","b","c"]);
+ assert.deepEqual(model.players.filter(p=>matchesGrindPlayer(p," #g2l8u0202 ")).map(p=>p.id),["b"]);
+ assert.deepEqual(model.players.filter(p=>matchesGrindPlayer(p,"2y00jyrvc")).map(p=>p.id),["a"]);
+ assert.equal(matchesGrindPlayer(model.players[3],"#"),false);
+ assert.equal(model.players[3].playerTag,null);
+});

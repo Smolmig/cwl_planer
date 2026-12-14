@@ -110,3 +110,11 @@ body{background:radial-gradient(ellipse at 68% -14%,#b77a0013,transparent 42%),v
 .event-result-stat small{overflow-wrap:anywhere}
 .end-personal-title{font-size:18px;margin:0}
 @media(max-width:680px){.event-phase{padding:12px}.event-phase h2,.event-result-stats h2{font-size:15px}.event-result-stats{padding:12px}.event-result-grid{grid-template-columns:repeat(2,minmax(0,1fr))}.event-result-stat{padding:8px}}
+
+/* Public Clash player tags: subdued secondary identity, not another statistic. */
+.player-tag{display:block;color:var(--muted);font-size:11px;line-height:1.35;font-weight:400;letter-spacing:.015em;overflow-wrap:anywhere}
+.member .player-tag{font-size:10px}
+.dialog-list .picker-player-name{display:grid;gap:2px;min-width:0;text-align:left;overflow-wrap:anywhere}
+.dialog-list .picker-player-name .player-tag{display:block;color:var(--muted);font-size:11px}
+.dialog-list .picker-tickets{flex:none;white-space:nowrap}
+.hero-head .player,.member-head .player,.dialog-title .player{min-width:0}

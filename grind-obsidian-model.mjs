@@ -57,6 +57,11 @@ export function grindEventPhase(snapshot,now=Date.now()){
  }
  return 'unknown';
 }
+const nameKey=s=>String(s??'').trim().normalize('NFC').toLocaleLowerCase('de-AT');
+export function matchesGrindPlayer(p,query){
+ const q=nameKey(query);if(!q)return true;
+ return nameKey(p.name).includes(q)||(!!p.playerTag&&nameKey(p.playerTag).replace(/^#/,'').includes(q.replace(/^#/,''))&&q!=='#');
+}
 export function grindObsidianModel(snapshot,now=Date.now()){
  const phase=grindEventPhase(snapshot,now),finalSnapshot=!!(snapshot.official||snapshot.closedAt);
  const policy=snapshot.qualificationPolicy??null,goalMode=policy?.unit==='goal',unitName=goalMode?'Ziele':'Kategorien';
@@ -73,6 +78,8 @@ export function grindObsidianModel(snapshot,now=Date.now()){
  ? (required.length?required.length+(goalMode?(required.length===1?" Pflichtziel":" Pflichtziele"):(required.length===1?" Pflichtkategorie":" Pflichtkategorien"))+(minimumOptional?" + "+minimumOptional+" von "+optional.length+(goalMode?" Wahlzielen":" Wahlkategorien"):""):minimumOptional+" von "+categories.length+" "+unitName)
  : "Alle "+categories.length+(goalMode?" Aktivitätsziele":" Aktivitätskategorien");
  const previews=finalSnapshot||phase==='review'||phase==='planned'?null:snapshot.live?.players;
+ const nameCounts=new Map();
+ for(const p of snapshot.participants){const k=nameKey(p.name);nameCounts.set(k,(nameCounts.get(k)||0)+1)}
  const players=snapshot.participants.map(p=>{
   const byMetric=new Map(p.checks.map(c=>[c.metric,c]));
   const goals=rules.map(r=>({...visibleGoal(byMetric.get(r.metric)||{metric:r.metric,minimum:r.target,value:null,status:"unknown"},previews?.[p.id]?.[r.metric],goalMode,bonus?.performance?.find(b=>b.metric===r.metric)),required:r.category===null||required.includes(r.category)}));
@@ -82,7 +89,7 @@ export function grindObsidianModel(snapshot,now=Date.now()){
   const base=p.tickets>0?count(p.qualification?.baseTickets,p.tickets):0;
   const bonusTickets=p.tickets>0?count(p.qualification?.bonusTickets):0;
   const liveMet=goals.some(g=>g.met&&g.provisional&&g.confirmedStatus!=="met");
-  return {liveMet,id:p.id,name:p.name,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
+  return {liveMet,id:p.id,name:p.name,playerTag:p.playerTag??null,duplicateName:nameCounts.get(nameKey(p.name))>1,awayLong:p.awayLong===true,organizer:p.organizer===true,goals,groups,manual,met,goalMode,unitName,categoryCount:categories.length,threshold,requiredCount:required.length,requiredMet:groups.filter(g=>g.required&&g.status==="met").length,optionalMet:groups.filter(g=>!g.required&&g.status==="met").length,minimumOptional,
    qualified,status:p.status,statusText:p.organizer===true?"Veranstalter · nicht gewinnberechtigt":liveMet&&!qualified&&p.status!=="excluded"?"Bestätigung offen":statusText[p.status]??"Unbekannt",tickets:p.tickets,
    base,bonus:bonusTickets,bonusPending:p.qualification?.bonusPending===true,
    sources:p.sources??{},poolExcluded:qualified&&p.tickets===0,
