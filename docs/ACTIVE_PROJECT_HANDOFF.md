@@ -42,6 +42,8 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 
 #110 · d9bb479 bis f957d88. MINOR wegen Ranked je Liga. 80/80 lokale Zwischenprüfung mit node --test tests/stats-*.test.cjs tests/cloud-stats*.test.cjs tests/clashperk-upload-browser.test.cjs. 52 Spieler in Chromium. [CI mit WebKit](https://github.com/Smolmig/cwl_planer/pull/484/checks) am finalen Stand prüfen. iPhone-Repro offen, Hintergrundprüfung nur Testvertrag bis zum revisionssicheren Backend. Kein Merge, Release oder Deploy. Nach #480 und #483 Übergaben integrieren und Versionspflege vornehmen. Nächster Schritt #468.
 
+Nachtrag zu #484 · [WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/49371984530) erfolgreich. [Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49371984578) fand zwei verletzte Namensverträge der Lademeldungen. Gemeinsame notice-Funktion wiederhergestellt, Importmeldung separat. 55/55 lokale Nachtests mit cloud-december-integration, cloud-nonblocking-loading, stats-analysis und stats-integration. Neuen PR-Lauf prüfen.
+
 ## Historische Nachweise
 
 - [Langübergabe bis 13.12.2026 (bytegleich)](archive/ACTIVE_PROJECT_HANDOFF_through_2026-12-13.md), alternativ [unveränderlicher Git-Stand](https://github.com/Smolmig/cwl_planer/blob/ca86b17fe2a2d46beba98130c26dd7e8c51416f0/docs/ACTIVE_PROJECT_HANDOFF.md).
