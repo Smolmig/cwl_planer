@@ -43,3 +43,7 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 - [Langübergabe bis 13.12.2026 (bytegleich)](archive/ACTIVE_PROJECT_HANDOFF_through_2026-12-13.md), alternativ [unveränderlicher Git-Stand](https://github.com/Smolmig/cwl_planer/blob/ca86b17fe2a2d46beba98130c26dd7e8c51416f0/docs/ACTIVE_PROJECT_HANDOFF.md).
 - [Alter START_HERE (bytegleich)](archive/START_HERE_through_2026-12-10.md).
 - Bei neuen Arbeiten kompakte Einträge mit Datum, Issue, PR, Commit, Tests, Release-/DB-/Live-Status, offenen Gates und nächster Aufgabe ergänzen. Große alte Blöcke nach Bedarf archivieren, nicht löschen.
+
+## 14.12.2026 · [PR #483](https://github.com/Smolmig/cwl_planer/pull/483) · Review
+
+#431 · 51c5e24 auf eb1bf4a. Kompakte Loszeile und neutraler Ersatzname, 22/22 node --test tests/grind*.test.cjs (Chromium, 50 Spieler). PGlite 0.6.3 zweimal auf Minimalfunktion, echte Snapshot-Zuordnung und ACL in Staging offen. SQL nur experimental. PATCH. Nächster Schritt #110. [CI am PR](https://github.com/Smolmig/cwl_planer/pull/483/checks). Kein Merge, Release oder Produktivzugriff. Version, Hilfe, Cache und Geräteabnahme vor Freigabe nach #480 prüfen.
