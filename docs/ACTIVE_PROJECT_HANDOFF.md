@@ -19,6 +19,10 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 5. #407 P0 vor nächster Januar-CWL (bei Zeitkonflikt vorziehen): festgelegte Aufstellung stabil, Notfalltausch, Latenz, echte Vorschlagsannahme, Saison-/Rechte-/Format-Gates; danach taktische Toggles und Replays. #406/#385/#399/#412 bereits integrierte Teile.
 6. 28.12 Eventabschluss praktisch abnehmen (#436/#430/#351/#366/#448/#466/#428). Danach #469 öffentlicher Clan-Hub/Archiv, Retention erst nach separater Datenentscheidung; keine automatische Löschung. Restliche Themen und Reihenfolge vollständig in #121.
 
+## 14.12.2026 · [PR #485](https://github.com/Smolmig/cwl_planer/pull/485) · Review
+
+#468 · 6a6da29 und dd092e5. PATCH für Endstände und Durchgänge. Zwischenlauf node --test tests/stats-*.test.cjs tests/cloud-stats*.test.cjs 75/75, Archivprobe separat 3/3. [CI](https://github.com/Smolmig/cwl_planer/pull/485/checks) am finalen Stand prüfen. Kein Merge, Release, Produktivzugriff oder Import. Nächster Schritt #480 mit #482 abgleichen, dann #483–485 integriert prüfen. Vor Freigabe Version und Hilfe pflegen, historische Originalberichte und Geräte separat abnehmen.
+
 ## Dokumentenlandkarte
 
 | Quelle | Rolle |
