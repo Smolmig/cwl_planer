@@ -438,5 +438,5 @@ export function analysis(ui) {
       (q.mode === "matrix" ? matrix(data, q) : duel(data, q, rankRows))
     );
   }
-  return { compare, timeline };
+  return { compare, timeline, rankedSamples };
 }

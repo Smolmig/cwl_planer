@@ -461,7 +461,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         (x.comparable ? x.rules.split(" · ").at(-1) : x.players[0].name)]))+
       `<small>${esc(g.label)} · ${g.players.length} Spieler · Letzte Meldung ${stamp}</small>`+
       '<div class="sxSamples">'+["attack","defense"].map(side=>{
-        const m=rankedSamples(g.players,side);
+        const m=views.rankedSamples(g.players,side);
         return `<div><b>${side==="attack"?"Angriffe":"Verteidigungen"} · ${m.count??"–"}</b>
          <small>Zähler für ${m.covered}/${g.players.length} Spieler</small>
          ${line(side==="attack"?"Dreierquote":"Dreier erhalten",m.rate,n=>n==null?"–":pct(n*100))}
