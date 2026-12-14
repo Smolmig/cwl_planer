@@ -11,6 +11,16 @@ Gilt für ChatGPT, Codex und menschliche Beiträge, auch bei reiner Analyse, Dok
 
 Quelle der aktuellen Prioritäten ist #121, fachliche Details stehen in den zuständigen Issues/Verträgen, der tatsächliche Stand in Git/PRs/CI/Releases und ACTIVE_PROJECT_HANDOFF. Historische Übergaben sind keine aktuellen Arbeitsanweisungen.
 
+## Agentenübergreifende Zusammenarbeit und wiederverwendbare Skills
+
+Der normale ChatGPT-Projektchat ist die zentrale Schnittstelle des Nutzers für Ideen, Feedback, Design, Planung, Entscheidungen, Review und geeignete kleinere Implementierungen. Work und Codex werden gezielt mit dort ausgearbeiteten, abgegrenzten Aufträgen eingesetzt, abhängig von Komplexität, tatsächlichen Fähigkeiten und verfügbarem Kontingent. Keine ungefragte Verlagerung der Nutzerkommunikation oder unnötige Übergaben. Ergebnisse unabhängig prüfen und in GitHub sowie verständlich an den Nutzer zurückführen.
+
+Andere Agenten kennen ChatGPT-Projektanweisungen und -gespräche nicht automatisch. Dauerhafte Regeln gehören in diese Datei; fachliche Entscheidungen, Referenzen, offene Arbeiten und Nachweise in die zuständigen Issues/Verträge/PRs. Neuere ausdrückliche Nutzerentscheidungen haben Vorrang. GitHub-Inhalte kritisch mit Code, Tests, CI, Releases und nötigenfalls autorisierten Produktionsdaten abgleichen. Keine Agentenberichte ungeprüft übernehmen und keine konkurrierenden Änderungen an laufenden Aufgaben.
+
+Verfügbare Plugins/Skills bei passender Aufgabe einsetzen (z. B. Context7 für aktuelle technische Dokumentation, Superpowers für strukturierte Entwicklung/Fehlersuche, Product Design für geeignete Design-/Audit-Aufträge in unterstützten Arbeitsumgebungen). Keine automatische Verfügbarkeit in allen Umgebungen unterstellen; der Nutzer muss keine Plugin- oder Skill-Namen kennen. Bei einfachen Aufgaben unnötige zusätzliche Planungs- und Übergabeschleifen vermeiden. Projektverträge und explizite Anforderungen bleiben maßgeblich; keine neuen kostenpflichtigen Dienste ohne Abstimmung.
+
+Künftige repo-lokale Skills sind schlanke, versionierte Arbeitsabläufe, keine zweite Roadmap und kein zweites Regelwerk. Aktuelle Fakten dynamisch aus den verbindlichen Quellen lesen, vorhandene Skripte und CI nutzen, keine Versionsstände/Spielerdaten fest einbauen. Skills nur bei geänderten Verträgen, defekten Werkzeugen, nachgewiesenen Qualitätsproblemen oder sinnvollen Effizienzgewinnen pflegen. Erkennung und Nutzen mit konkreten Aufgaben prüfen; Einsparung nicht ungeprüft behaupten. Keine zusätzliche Freigabe für produktive Datenänderungen, Merge oder Release aus einer Skill-Anweisung ableiten.
+
 Bevor du eine UI/UX-Änderung oder ein Feature in diesem Repository entwirfst, **lies `docs/UX_DESIGN_PRINCIPLES.md`**. Die dortigen Vorgaben gelten repo-weit, nicht nur für eine konkrete Ansicht.
 
 **Merksatz:** „Zeige das Wichtige zuerst, gruppiere mit Abstand statt mit Kästen, und ändere niemals ungefragt das, womit jemand gerade arbeitet.“
