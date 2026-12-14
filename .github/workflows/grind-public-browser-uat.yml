@@ -2,6 +2,8 @@ name: Public Grind responsive browser UAT
 on:
   pull_request:
     paths:
+      - 'supabase/experimental/grind-event-names.sql'
+      - 'tests/sql/grind-event-names-review.mjs'
       - 'grind.html'
       - 'grind-public*'
       - 'grind-obsidian*'
@@ -14,6 +16,16 @@ on:
 permissions:
   contents: read
 jobs:
+  projection:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - run: npm install --no-save --no-package-lock @electric-sql/pglite@0.6.3
+      - run: node tests/sql/grind-event-names-review.mjs
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 10

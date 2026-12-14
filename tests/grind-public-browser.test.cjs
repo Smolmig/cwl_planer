@@ -119,6 +119,11 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator(".team-grid .member").nth(1).locator(".member-ticket").innerText(),/5/);
   assert.equal(await page.locator(".team-grid .member-away").count(),1);
   data.participants[1].awayLong=false;
+  data.participants[1].away=true;
+  await page.reload();await page.locator(".team-grid .member-away").waitFor();
+  assert.equal(await page.locator(".team-grid .member-away").innerText(),"Nicht im Clan");
+  assert.match(await page.locator(".team-grid .member").nth(1).locator(".member-ticket").innerText(),/5/);
+  data.participants[1].away=null;
   await page.reload();await page.locator(".team-grid .member").first().waitFor();
   assert.equal(await page.locator(".team-grid .member-away").count(),0);
   assert.equal(await page.locator(".team-grid .member").count(),50);
@@ -142,10 +147,29 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   if(dir)await page.screenshot({path:path.join(dir,"grind-rule-history-320.png"),fullPage:true});
   await page.locator(".mobile-nav").getByRole("button",{name:"Übersicht",exact:true}).click();
   await page.setViewportSize({width:390,height:844});
+  // Timed event boundary without an official draw: no winner and no final statistics.
+  const currentTime=Date.now();
+  data.startAt=new Date(currentTime-86400000).toISOString();data.endAt=new Date(currentTime-60000).toISOString();
+  await page.reload();await page.locator(".event-phase").waitFor();
+  assert.match(await page.locator(".event-phase").innerText(),/Endauswertung/);
+  assert.equal(await page.locator(".event-status .live").innerText(),"AUSWERTUNG");
+  assert.equal(await page.locator(".event-result-stats").count(),0);
+  assert.equal(await page.locator(".left .live-progress").count(),0);
+  assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
+  await page.setViewportSize({width:320,height:700});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
+  if(dir)await page.screenshot({path:path.join(dir,"grind-event-review-320.png"),fullPage:true});
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
   data.prizeStatus="pending";await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();assert.match(await page.locator(".official-result").innerText(),/Gewinnübergabe noch offen/);
+  assert.equal(await page.locator(".event-status .live").innerText(),"GEZOGEN");
+  assert.match(await page.locator(".event-result-stats").innerText(),/50[\s\S]*Teilnehmende Accounts/);
+  assert.match(await page.locator(".event-result-stats").innerText(),/100[\s\S]*Lose · erste Ziehung/);
+  assert.equal(await page.locator(".end-personal-title").innerText(),"Dein Endergebnis");
+  assert.doesNotMatch(await page.locator(".hero").innerText(),/Weitere Lose nach Eventregeln möglich/);
+  assert.equal(await page.locator(".rule-history-latest").count(),1);
+  if(dir)await page.screenshot({path:path.join(dir,"grind-event-drawn-320.png"),fullPage:true});
   await page.setViewportSize({width:390,height:844});await page.waitForFunction(()=>innerWidth===390);
   const before=requests.length;
   await page.getByRole("button",{name:"Ziehung ansehen"}).click();
@@ -181,6 +205,11 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
+  assert.equal(await page.locator(".event-status .live").innerText(),"GEZOGEN");
+  assert.match(await page.locator(".official-result").innerText(),/tatsächliche Goldpass-Übergabe noch nicht bestätigt/);
+  data.prizeHandedAt=new Date(Date.now()+1000).toISOString();await page.reload();await page.getByText("Goldpass übergeben ·",{exact:false}).waitFor();
+  assert.equal(await page.locator(".event-status .live").innerText(),"ABGESCHLOSSEN");
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+2));
   await page.setViewportSize({width:1366,height:768});
   // Two equal names: tag shown only on duplicate overview cards, all picker and personal identities.
   data=fixture();data.participants[0].playerTag="#CQ0C9JQL";

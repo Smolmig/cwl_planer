@@ -1,5 +1,5 @@
-import { analysis, cohorts, tournament, league } from "./cwl-stats-analysis.mjs?v=1.71.1";
-import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.71.1";
+import { analysis, cohorts, tournament, league } from "./cwl-stats-analysis.mjs?v=1.72.0";
+import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.72.0";
 import {
   sortPlayerFormRows,
   computeWarStats,
@@ -7,7 +7,7 @@ import {
   groupCwlRuns,
   selectStatWars,
   cleanTag,
-} from "./cwl-stats-core.mjs?v=1.71.1";
+} from "./cwl-stats-core.mjs?v=1.72.0";
 export const thresholds = { 30: [6, 15], 90: [12, 30], 180: [20, 50] };
 const DAY = 86400000;
 // Caller supplies only reconciled, authorized rows of one clan. One memo per evidence snapshot.
@@ -16,6 +16,7 @@ export function createEvidence({
   attacks,
   missedEvents = [],
   groups = [],
+  conflicts = [],
   clanTag,
   clanName,
   memberTags = [],
@@ -26,7 +27,7 @@ export function createEvidence({
     current = new Map(
       memberProfiles.filter((p) => members.has(cleanTag(p.playerTag))).map((p) => [cleanTag(p.playerTag), p]),
     );
-  const archive = archiveModel(wars, groups, clanTag);
+  const archive = archiveModel(wars, groups, clanTag, conflicts);
   const all = selectStatWars(archive.all, { last: "all", cwlSeasons: "all", asOf: now }).filter(
     (w) => Date.parse(w.started_at) <= now,
   );
@@ -419,6 +420,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       host(id)._markup = null;
     }
     states = {
+      overview: {},
       compare: { ...base(), mode: "duel", match: "same" },
       history: { ...base(), mode: "curve", side: "normal", result: "", span: "all" },
       players: base(),
@@ -428,6 +430,15 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     rankTime = 0;
   }
   reset();
+  function updateRankedProfile(rows) {
+    for(const entry of [...stack.map(i=>i.profile),profile]){
+      const chosen=entry?.ranked?.summary;
+      if(!chosen)continue;
+      const next=rows.find(r=>cleanTag(r.player_tag)===entry.tag &&
+        r.summary?.seasonId===chosen.seasonId && r.summary?.groupTag===chosen.groupTag);
+      if(next)entry.ranked=next;
+    }
+  }
   function ranked() {
     if (!root.classList.contains("active") || !sb.rpc || request || Date.now() - rankTime < 300000) return;
     const clan = context().clanId,
@@ -435,7 +446,10 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     readRanked()
       .then(({ data, error }) => {
         if (token !== request || context().clanId !== clan) return;
-        if (!error && Array.isArray(data?.rows)) rankRows = data.rows;
+        if (!error && Array.isArray(data?.rows)) {
+          rankRows = data.rows;
+          updateRankedProfile(rankRows);
+        }
       })
       .catch(() => {})
       .finally(() => {
@@ -446,38 +460,42 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         if (profile && ["ranked", "overview"].includes(profile.tab)) drawProfile();
       });
   }
-  function rankText() {
+  function rankText(groups,g) {
     if (!rankRows) return request ? "Lädt …" : "Keine Ranked-Daten verfügbar";
-    const g = cohorts(rankRows, data)[0];
-    if (!g) return "Noch keine vergleichbaren Turniere";
-    const sample = g.players.filter(
-      (p) =>
-        p.row.summary.attack?.averageStars != null &&
-        p.attacks &&
-        p.row.summary.attack.starSamples === p.attacks,
-    );
-    const n = sample.reduce((s, p) => s + p.attacks, 0);
-    return esc(
-      g.label +
-        " · " +
-        (n
-          ? stars(sample.reduce((s, p) => s + p.attacks * p.row.summary.attack.averageStars, 0) / n) +
-            " Ø ★ · " +
-            n +
-            " AG"
-          : g.players.reduce((s, p) => s + p.attacks, 0) + " Angriffe"),
-    );
+    if (!g) return "Keine vergleichbaren Meldungen mit Liga, Turnier und beiden Limits. Einzelstände im Ranked-Tab.";
+    const observed=g.players.map(p=>Date.parse(p.row.observed_at)).filter(Number.isFinite);
+    const stamp=observed.length ? date(Math.max(...observed)) : "offen";
+    const line=(label,metric,format)=>`<span>${label}<b>${format(metric.value)} · n=${metric.n}</b></span>`;
+    return choose("group","Liga und Turnier",g.key,groups.map(x=>[x.key,x.league+" · "+(Number.isFinite(x.start)?date(x.start):"offen")+" · "+
+        (x.comparable ? x.rules.split(" · ").at(-1) : x.players[0].name)]))+
+      `<small>${esc(g.label)} · ${g.players.length} Spieler · Letzte Meldung ${stamp}</small>`+
+      '<div class="sxSamples">'+["attack","defense"].map(side=>{
+        const m=views.rankedSamples(g.players,side);
+        return `<div><b>${side==="attack"?"Angriffe":"Verteidigungen"} · ${m.count??"–"}</b>
+         <small>Zähler für ${m.covered}/${g.players.length} Spieler</small>
+         ${line(side==="attack"?"Dreierquote":"Dreier erhalten",m.rate,n=>n==null?"–":pct(n*100))}
+         ${line("Ø Sterne",m.stars,stars)}${line("Ø Zerstörung",m.destruction,pct)}</div>`;
+      }).join("")+'</div>';
   }
   function overview() {
     ranked();
     const summaries = ["normal", "cwl"].map((type) => data.performance({ type }));
+    // Existing order favors the most represented active group.
+    const groups=cohorts(rankRows,data).flatMap(g=>{
+      if(g.comparable) return [g];
+      // A league without limits can be inspected but not pooled.
+      if(!g.players[0].row.summary.tierId && !g.players[0].row.summary.tierName) return [];
+      return g.players.map(p=>({...g,key:JSON.stringify([g.key,p.tag]),players:[p],
+        label:g.label+" · Einzelstand "+p.name+" "+p.tag}));
+    });
+    const selected=groups.find(g=>g.key===states.overview.group) || groups[0];
     const focus = highlights(
       data.performance().rows,
       Math.floor(
         Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(data.now)) / DAY,
       ),
       data.ranking(30, "all"),
-      cohorts(rankRows, data)[0],
+      selected?.comparable ? selected : null,
     );
     const series = summaries.map((s, i) => ({
       label: i ? "CWL" : "CW",
@@ -501,7 +519,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
  <div class="sxDash"><div class="sxTile"><header><b>Dreierquote je Krieg</b><button data-go="history">Verlauf ↗</button></header>${chart(series)}</div>
  <div class="sxTile"><header><b>Spieler im Fokus</b>${hint("Auswahl", "Beste belegte Leistung ab sechs Angriffen. Bei Gleichstand wechselt die Auswahl täglich.")}</header>
  ${focus.map(({ p, label, value }) => `<button class="sxFocus" data-entry="${p.row ? "ranked" : label.startsWith("Form") ? "form" : "overview"}" data-tag="${esc(p.tag)}"><span>${esc(p.name)}<small>${esc(label)}</small></span><b>${esc(value)} ›</b></button>`).join("") || "<small>Noch keine sechs Angriffe pro Spieler belegt.</small>"}</div></div>
- <button class="sxRank" data-go="ranked"><b>Ranked ↗</b><span id="sx-rank">${rankText()}</span></button>`;
+ <section class="sxTile" id="sx-rank"><header><b>Ranked</b><button data-go="ranked">Zum Ranked-Tab</button></header>${rankText(groups,selected)}</section>`;
   }
   function list(q, form) {
     if (data.members.size === 0 && q.membership === "current") q.membership = "";
@@ -712,7 +730,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
            : kinds,
          q.type,
        )}</div>${q.match ? "<button data-action='unmatch'>Gegnerfilter entfernen ×</button>" : ""}`
- }${content}${tab === "overview" || tab === "form" ? `<div><button data-current-profile="${esc(tag)}">Aktuelles RH prüfen</button><p class="stats-current-profile-result"></p><button data-linked-player="${esc(tag)}">Weitere berechtigte Clans</button><div class="stats-linked-history-result"></div></div>` : ""}`;
+ }${content}${tab === "overview" || tab === "form" ? `<div class="sxActions"><button data-current-profile="${esc(tag)}">Aktuelles RH prüfen</button><p class="stats-current-profile-result"></p><button data-linked-player="${esc(tag)}">Weitere berechtigte Clans</button><div class="stats-linked-history-result"></div></div>` : ""}`;
     if (focused) {
       const match = [...dialog.querySelectorAll("button,select,input")].find((el) =>
         ["key", "val", "field", "action", "page", "war", "tag", "currentProfile", "linkedPlayer"].every(
@@ -858,12 +876,13 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const model = data,
       w = model.archive.lookup.get(d.key),
       clan = context().clanId;
-    if (!w) return;
+    if (!w) { d.loading=false; d.failed=true; return false; }
     if (!reports.has(d.key)) reports.set(d.key, readReport(sb, clan, w));
     const pending = reports.get(d.key);
     try {
       const r = await pending;
       if (data !== model || context().clanId !== clan) return;
+      if (!r && d.report) throw Error("missing_report");
       d.report = r;
     } catch {
       if (data !== model || context().clanId !== clan) return;
@@ -872,6 +891,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     }
     d.loading = false;
     if (profile === d) drawProfile();
+    return !d.failed;
   }
   function detail(kind, key) {
     const d = {
@@ -898,9 +918,14 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if ((e.type === "input") !== (input.type === "search")) return;
     const q = profile?.q || states[section],
       key = input.dataset.field;
+    // Do not programmatically reopen a freshly replaced native iOS picker.
+    if (input.tagName==="SELECT" && e.type==="change" && win.matchMedia?.("(pointer: coarse)").matches)
+      input.blur();
     q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+input.value) || 1)) : input.value;
     if (key === "period" && data.runs.some((r) => r.id === q.period)) q.type = "cwl";
-    if (key === "group") {
+    if (key === "season") q.tier = "";
+    if (key === "season" || key === "tier") q.group = "";
+    if (["season","tier","group"].includes(key)) {
       q.a = q.b = q.pick = "";
     }
     if (!["search", "th"].includes(key)) q.cell = "";
@@ -1067,13 +1092,17 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   return {
     reset,
     open,
+    historicalRows(rows) {
+      updateRankedProfile(rows);
+      if(profile?.ranked)drawProfile();
+    },
     refreshRanked() {
       rankTime = 0;
       request = null;
-      if (section === "overview" || profile || section === "compare") ranked();
+      ranked();
     },
     openRankedProfile: (row) => open(cleanTag(row.player_tag), "ranked", row),
-    render(next, model) {
+    render(next, model, run) {
       const ctx = context(),
         signature = JSON.stringify([ctx.clanId, ctx.memberTags, ctx.memberProfiles]);
       section = next;
@@ -1085,8 +1114,9 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         data = createEvidence({ ...model, ...ctx });
         for (const detail of [...stack.map((i) => i.profile), profile])
           if (detail?.kind === "war") {
-            Object.assign(detail, { loading: true, failed: false, report: null });
-            void fetchDetail(detail);
+            Object.assign(detail, { loading: true, failed: false });
+            const pending=fetchDetail(detail);
+            if(run)run.details.push(pending);
           }
         if (profile) drawProfile();
       }

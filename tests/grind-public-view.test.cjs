@@ -61,6 +61,15 @@ test("Public target revision history is optional and rejects malformed or increa
  for(const malformed of [{...change,reason:""},{...change,changes:[{...change.changes[0],after:130}]},{...change,changes:[{...change.changes[0],kind:"policy"}]}])assert.throws(()=>validatePublicSnapshot({...x,ruleChanges:[malformed]}),/invalid_rule_changes/);
 });
 
+test("Public actual prize handover requires an official confirmed draw and a later timestamp",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs"),x=fixture();
+ x.official={winnerId:a,ticket:0,drawnAt:"2026-12-28T19:30:00Z",pool:[{id:a,tickets:4}]};
+ x.prizeStatus="confirmed";
+ assert.equal(validatePublicSnapshot(x),x);
+ assert.equal(validatePublicSnapshot({...x,prizeHandedAt:"2026-12-29T12:00:00Z"}).prizeStatus,"confirmed");
+ for(const bad of [{...x,prizeHandedAt:"2026-12-27T00:00:00Z"},{...x,prizeHandedAt:"invalid"},{...x,prizeStatus:"pending",prizeHandedAt:"2026-12-29T12:00:00Z"},{...x,official:null,prizeStatus:null,prizeHandedAt:"2026-12-29T12:00:00Z"}])assert.throws(()=>validatePublicSnapshot(bad),/invalid_prize_handover/);
+});
+
 test("Optional public player tags are valid distinct Clash tags, not account refs",async()=>{
  const {validatePublicSnapshot}=await import("../grind-public-view.mjs"),x=fixture();
  assert.equal(validatePublicSnapshot(x),x);
@@ -71,4 +80,20 @@ test("Optional public player tags are valid distinct Clash tags, not account ref
   assert.throws(()=>validatePublicSnapshot(bad),/invalid_player_tags/);
  }
  assert.equal(validatePublicSnapshot({...x,participants:[x.participants[0],{...x.participants[1],playerTag:null}]}).participants[1].playerTag,null);
+});
+
+test("Only a matching legacy ref suffix is masked. Absence and rejoin never change the pool",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs");
+ const data=fixture(), first=data.participants[0];
+ first.playerTag="#PYL02";
+ for(const [name,awayLong,expected] of [
+  ["Alpha",false,"Alpha"],["Spieler aaaaaa",true,"Name nicht erfasst"],
+  ["Alpha",true,"Alpha"],["Nova",false,"Nova"],["",null,"Name nicht erfasst"],
+  ["Spieler bbbbbb",true,"Spieler bbbbbb"],["Nova",false,"Nova"]
+ ]){
+  const before={...first,name,awayLong};
+  const result=validatePublicSnapshot({...data,participants:[before,data.participants[1]]});
+  assert.deepEqual(result.participants,[{...before,name:expected},data.participants[1]]);
+  assert.equal(result.totalTickets,4);
+ }
 });

@@ -1,0 +1,26 @@
+name: Statistics WebKit
+on:
+  pull_request:
+    paths:
+      - 'cwl-stats*.mjs'
+      - 'cwl-stats-workspace.css'
+      - 'tests/stats-workspace-browser.test.cjs'
+      - '.github/workflows/statistics-webkit.yml'
+permissions:
+  contents: read
+jobs:
+  webkit:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps webkit
+      - run: node --test tests/stats-workspace-browser.test.cjs
+        env:
+          CWL_TEST_BROWSER: webkit

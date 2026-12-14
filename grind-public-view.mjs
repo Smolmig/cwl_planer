@@ -10,7 +10,7 @@ const playerId=x=>typeof x==="string"&&/^[0-9a-f]{24}$/.test(x),safeCount=x=>Num
 export function validatePublicSnapshot(x){
  if(x?.schemaVersion!==1||typeof x.title!=="string"||!Array.isArray(x.participants)||x.participants.length>1000||!safeCount(x.totalTickets)||!Array.isArray(x.rules)||!Number.isFinite(Date.parse(x.refreshedAt)))throw Error("invalid_snapshot");
  if(x.startAt!=null||x.endAt!=null){if(typeof x.startAt!=="string"||typeof x.endAt!=="string"||!Number.isFinite(Date.parse(x.startAt))||!Number.isFinite(Date.parse(x.endAt))||Date.parse(x.startAt)>=Date.parse(x.endAt))throw Error("invalid_event_time")}
- if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||(p.awayLong!=null&&typeof p.awayLong!=="boolean")||(p.organizer!=null&&typeof p.organizer!=="boolean")||(p.organizer===true&&(p.status!=="excluded"||p.tickets!==0))||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
+ if(new Set(x.participants.map(p=>p.id)).size!==x.participants.length||x.participants.some(p=>!playerId(p.id)||typeof p.name!=="string"||(p.away!=null&&typeof p.away!=="boolean")||(p.awayLong!=null&&typeof p.awayLong!=="boolean")||(p.organizer!=null&&typeof p.organizer!=="boolean")||(p.organizer===true&&(p.status!=="excluded"||p.tickets!==0))||!Object.hasOwn(statusLabels,p.status)||!safeCount(p.tickets)||!Array.isArray(p.checks)||p.checks.some(c=>!Object.hasOwn(labels,c.metric)||!(safeCount(c.minimum)||c.minimum===true)||!(safeCount(c.value)||typeof c.value==="boolean"||c.value===null)||!["met","unmet","unknown"].includes(c.status))))throw Error("invalid_participants");
  const tags=x.participants.map(p=>p.playerTag).filter(t=>t!=null);
  if(tags.some(t=>typeof t!=="string"||!/^#[0289PYLQGRJCUV]{3,15}$/.test(t))||new Set(tags).size!==tags.length)throw Error("invalid_player_tags");
  if(x.participants.reduce((n,p)=>n+p.tickets,0)!==x.totalTickets)throw Error("invalid_tickets");
@@ -26,6 +26,7 @@ export function validatePublicSnapshot(x){
   let offset=o.ticket;const winner=o.pool.find(p=>{if(offset<p.tickets)return true;offset-=p.tickets;return false});
   if(winner?.id!==o.winnerId)throw Error("invalid_winner");
  }
+ if(x.prizeHandedAt!=null&&(!x.official||x.prizeStatus!=='confirmed'||typeof x.prizeHandedAt!=='string'||!Number.isFinite(Date.parse(x.prizeHandedAt))))throw Error("invalid_prize_handover");
  if(x.replacementDraws!=null){
   if(!x.official||!x.prizeStatus||!Array.isArray(x.replacementDraws)||x.replacementDraws.length>=x.official.pool.length)throw Error("invalid_replacement_history");
   let previous=x.official;
@@ -37,9 +38,16 @@ export function validatePublicSnapshot(x){
    previous=round;
   }
  }
+ if(x.prizeHandedAt!=null&&Number.isFinite(Date.parse((x.replacementDraws?.at(-1)||x.official)?.drawnAt))&&Date.parse(x.prizeHandedAt)<Date.parse((x.replacementDraws?.at(-1)||x.official).drawnAt))throw Error("invalid_prize_handover");
  if(x.prizeStatus==="unawarded"&&(x.replacementDraws?.at(-1)||x.official).pool.length!==1)throw Error("invalid_unawarded_pool");
  if(x.closedAt!=null&&(!Number.isFinite(Date.parse(x.closedAt))||x.official||x.totalTickets!==0||x.participants.some(p=>p.status==="unknown"||p.status==="qualified")))throw Error("invalid_empty_closure");
- return x;
+ // Legacy public projections used the last six hex digits of the event ref.
+ const participants=x.participants.map(p=>{
+  const name=p.name.trim();
+  return !name || name===p.playerTag || name==="Spieler "+p.id.slice(-6)
+   ? {...p,name:"Name nicht erfasst"} : p;
+ });
+ return participants.some((p,i)=>p!==x.participants[i]) ? {...x,participants} : x;
 }
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
  const doc=root.ownerDocument,n=(tag,text="",cls="")=>{const el=doc.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el};

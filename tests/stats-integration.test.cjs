@@ -224,7 +224,8 @@ test("No fake stars, official result or opponents in historical reports", async 
   show("history");
   click("[data-val=archive]");
   click("[data-war]");
-  assert.match(el("dialog").textContent, /Ergebnis offen/);
+  assert.match(el("dialog").textContent, /Ergebnis nicht erfasst/);
+  assert.doesNotMatch(el("dialog").textContent, /Laufend|Unentschieden|Niederlage|Sieg/);
   click("[data-val=line]");
   click("[data-val=enemy]");
   assert.match(el("dialog").textContent, /Keine Aufstellung belegt/);
