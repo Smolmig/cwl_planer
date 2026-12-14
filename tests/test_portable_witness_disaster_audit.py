@@ -135,6 +135,28 @@ class OffsiteOriginSafety(unittest.TestCase):
             self.assertIn("COPY " + table, canonical)
             self.assertNotIn("COPY " + table, older)
 
+    def test_prepare_preserves_parent_before_child_copy_order(self):
+        # The alphabetical order is wrong for this non-deferrable private FK.
+        parent = "private.cwl_grind_player_exceptions"
+        child = "private.cwl_grind_exception_facts"
+        (self.root / "private-schema.sql").write_text(
+            schema(self.required) + "CREATE TABLE " + parent + " (id uuid PRIMARY KEY);\n"
+            + "CREATE TABLE " + child + " (id uuid REFERENCES " + parent + "(id));\n")
+        source = copy(self.required) + "".join(
+            "COPY " + table + " (id) FROM stdin;\n"
+            "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa\n\\.\n"
+            for table in (parent, child))
+        (self.root / "private-data.sql").write_text(source)
+        audit.capture(self.root)
+        audit.prepare(self.root)
+        prepared = (self.root / "private-data-local.sql").read_text()
+        self.assertEqual(prepared, source)
+        self.assertLess(prepared.index("COPY " + parent),
+                        prepared.index("COPY " + child))
+        manifest = audit.validated_manifest(self.root)[-1]
+        self.assertEqual(manifest["tables"][parent]["rows"], 1)
+        self.assertEqual(manifest["tables"][child]["rows"], 1)
+
     def test_later_private_receipt_wins_over_older_default_copy(self):
         (self.root / "schema.sql").write_text(schema(self.required))
         (self.root / "data.sql").write_text(copy(self.required))

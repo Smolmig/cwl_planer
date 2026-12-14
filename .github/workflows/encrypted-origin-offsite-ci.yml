@@ -132,6 +132,19 @@ jobs:
             '2026-11-22T01:00:00+00'::timestamptz);
           INSERT INTO private.cwl_portable_plan_apply_checkpoints
             VALUES('dddddddd-dddd-4ddd-8ddd-dddddddddddd');
+          -- Match the real failure: child sorts before its non-deferrable parent.
+          CREATE TABLE private.cwl_grind_player_exceptions(
+            campaign_id uuid PRIMARY KEY);
+          CREATE TABLE private.cwl_grind_exception_facts(
+            campaign_id uuid NOT NULL REFERENCES private.cwl_grind_player_exceptions(campaign_id),
+            identity text NOT NULL,
+            PRIMARY KEY(campaign_id,identity));
+          INSERT INTO private.cwl_grind_player_exceptions
+            VALUES('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee');
+          INSERT INTO private.cwl_grind_exception_facts
+            VALUES('eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee','synthetic-fact');
+          ALTER TABLE private.cwl_grind_player_exceptions ENABLE ROW LEVEL SECURITY;
+          ALTER TABLE private.cwl_grind_exception_facts ENABLE ROW LEVEL SECURITY;
           ALTER TABLE private.cwl_portable_backup_witnesses ENABLE ROW LEVEL SECURITY;
           ALTER TABLE private.cwl_portable_fresh_clan_recovery_checkpoints ENABLE ROW LEVEL SECURITY;
           ALTER TABLE private.cwl_portable_history_recovery_checkpoints ENABLE ROW LEVEL SECURITY;

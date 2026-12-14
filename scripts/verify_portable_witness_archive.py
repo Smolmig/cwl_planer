@@ -242,7 +242,10 @@ def prepare(root):
         default_local.read_text(encoding="utf-8"))
     default_local.write_text(primary_clean, encoding="utf-8")
     # Restore from the explicitly sealed, later private snapshot, exactly once.
-    data_sql = "".join(x["sql"] for name, x in sorted(extra.items()))
+    # pg_dump orders data-only COPY blocks by foreign-key dependencies.
+    # Preserve the source sequence; sorting table names can replay children
+    # before parents. The manifest remains order-independent for row checks.
+    data_sql = "".join(x["sql"] for x in extra.values())
     files["private-schema-local.sql"].write_text(schema_sql, encoding="utf-8")
     files["private-data-local.sql"].write_text(data_sql, encoding="utf-8")
     print("OFFSITE-ORIGIN PREPARE: authoritative explicit private tables; "
