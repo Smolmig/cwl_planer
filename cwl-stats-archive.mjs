@@ -4,9 +4,13 @@ const outcomes = { win: "Sieg", loss: "Niederlage", draw: "Unentschieden" };
 // End scores only. CWL group bonuses and individual attack totals are not scores.
 export function scoreOutcome(size,ours,theirs,ownPct,enemyPct) {
   if (!Number.isInteger(size) || size<1 || size>50 ||
-      ![ours,theirs].every(n=>Number.isInteger(n) && n>=0 && n<=size*3) ||
-      ![ownPct,enemyPct].every(n=>Number.isFinite(n) && n>=0 && n<=100)) return null;
-  const delta=ours-theirs || ownPct-enemyPct;
+      ![ours,theirs].every(n=>Number.isInteger(n) && n>=0 && n<=size*3)) return null;
+  const validPct=n=>Number.isFinite(n) && n>=0 && n<=100;
+  if ([ownPct,enemyPct].some(n=>n!=null && !validPct(n))) return null;
+  const stars=ours-theirs;
+  if (stars) return stars>0 ? "win" : "loss";
+  if (![ownPct,enemyPct].every(validPct)) return null;
+  const delta=ownPct-enemyPct;
   return delta>0 ? "win" : delta<0 ? "loss" : "draw";
 }
 
@@ -64,7 +68,7 @@ export function archiveModel(wars, groups = [], clanTag, conflicts = []) {
         (w.team_size==null || w.team_size===m.teamSize) && (!w.opponent_tag || enemy.tag===w.opponent_tag)
         ? scoreOutcome(m.teamSize,own.stars,enemy.stars,own.destructionPercentage,enemy.destructionPercentage) : null;
       const conflict=ambiguous.has(w.war_key) || new Set([official,report,group].filter(Boolean)).size>1;
-      const result=official || (conflict ? null : report || group);
+      const result=conflict ? null : official || report || group;
       return {
         ...w,
         info,
@@ -234,7 +238,7 @@ export function archiveViews(ui) {
         : label;
     };
     const gaps = [
-      w.finalized && !w.result && "Für den Ausgang fehlt ein bestätigter Endstand beider Clans mit Sternen und Zerstörung.",
+      w.finalized && !w.result && !w.conflict && "Für den Ausgang fehlen eindeutige Endsterne oder bei Sternengleichstand die Zerstörungswerte.",
       !r && "Kein gespeicherter API-Bericht. Kartenpositionen und gegnerische Angriffe können fehlen.",
       r &&
         [own.stars, enemy.stars, own.destruction, enemy.destruction].some((v) => v == null) &&

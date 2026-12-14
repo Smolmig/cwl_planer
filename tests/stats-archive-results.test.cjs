@@ -15,8 +15,12 @@ test("Only a complete final report or a confirmed result counts, conflicts stay 
  for(const bad of [{war_state:"inWar"},{finalized:false,result:"win"},{theirs:null},{enemy_pct:null},{report_version:null},{source:"import"}])
   assert.equal(check(bad).result,null);
  const clash=check({result:"win"});
- assert.equal(clash.result,"win");
+ assert.equal(clash.result,null);
  assert.ok(clash.conflict);
+ assert.equal(check({ours:11,own_pct:null,enemy_pct:null}).result,"win");
+ assert.equal(check({theirs:11,own_pct:null,enemy_pct:82}).result,"loss");
+ assert.equal(check({ours:11,own_pct:null,enemy_pct:null,result:"loss"}).result,null);
+ assert.equal(check({ours:11,own_pct:null,enemy_pct:null,result:"win"}).result,"win");
  assert.equal(archiveModel([base],[],null,[{importKey:base.war_key}]).all[0].result,null);
 });
 
@@ -42,4 +46,10 @@ test("Offline CW preview takes the best hit per base and refuses incomplete or m
    {enemy:{...enemy,warKey:"b"}},{type:"cwl"},{conflict:true},{result:"loss"},
    {own:{...own,hits:[own.hits[0],own.hits[0],own.hits[2]]}}])
   assert.equal(previewWarScore({...w,...bad}),null);
+});
+
+ test("Different final stars decide without destruction; missing or invalid evidence stays unknown",async()=>{
+ const {scoreOutcome}=await archive();
+ for(const [a,b,x,y,want] of [[42,39,null,null,"win"],[39,42,undefined,95,"loss"],[42,39,80,null,"win"],[42,42,98,95,"win"],[42,42,98,98,"draw"],[42,42,null,95,null],[null,42,90,90,null],[46,42,null,null,null],[42,39,101,95,null]])
+  assert.equal(scoreOutcome(15,a,b,x,y),want,JSON.stringify([a,b,x,y]));
 });
