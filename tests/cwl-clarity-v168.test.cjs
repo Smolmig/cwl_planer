@@ -54,7 +54,7 @@ test("seven recorded attacks disclose how many of this season are included",asyn
 });
 test("war history displays war size, recorded count and unknown import completeness",()=>{
  const stats=read("cwl-stats-archive.mjs");
- for(const word of ["team_size","Ergebnis offen","Im Log","Sternverteilung","Datenlage"])assert.ok(stats.includes(word));
+ for(const word of ["team_size","Ergebnis nicht erfasst","Abschluss offen","Laufend","Teilimport","Im Log","Sternverteilung","Datenlage"])assert.ok(stats.includes(word));
 });
 test("member tab opens actual approval controls on same page, not by switching tabs",()=>{
  const html=read("cloud-app.html"),sync=read("cloud-sync.mjs");

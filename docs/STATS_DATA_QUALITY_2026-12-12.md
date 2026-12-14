@@ -162,3 +162,11 @@ Der Profilzähler gilt für den Account. Nur positive Differenzen innerhalb ders
 ## Paket 3 · Quellen für Archiv und Vergleich
 
 Lesende Vorprüfung am 13.12.2026 über die gespeicherten Profile vor dem Quellenabgleich. 137 abgeschlossene normale Kriege und 226 abgeschlossene CWL-Tage ohne Einzelbericht. Vier Gruppenarchive ließen sich 28 eigenen CWL-Tagen über Kriegs-IDs zuordnen. Von drei nicht finalisierten normalen Datensätzen enthielt einer einen laufenden API-Bericht mit Aufstellungen und Gegenangriff. Dies ist keine Abnahme eines finalen API-Berichts. Keine Migration und kein Massenimport. Weitere Details in [Statistik-Arbeitsbereich](STATS_WORKSPACE.md).
+
+## #468 · Review vom 14.12.2026
+
+Bestätigte Ergebnisse haben Vorrang. Bei fehlendem Ergebnis zählt nur ein vollständiger finaler v1-API-Endstand oder ein eindeutiger abgeschlossener CWL-Einzelkrieg aus der eigenen Gruppe. Beide Sternwerte und beide Gesamtzerstörungen müssen im zulässigen Bereich liegen. Liga-Siegboni bleiben außen vor. Ein alter inWar-Stand ist keine Bestätigung. Auffällige Zuordnungen und Teilimporte sind markiert. Keinerlei Speicherung aus der Anzeige.
+
+Für fehlende Berichte werden die originale Kriegs-ID, Clan, Gegner, Teamgröße, Zeitraum und beide Endstände benötigt. Alternativ müssen vollständige authentische Aufstellungen, Angriffszähler und vollständige Protokolle beider Seiten vorliegen. Eigene Treffer und einzelne gegnerische Treffer belegen kein Ergebnis. scripts/preview-war-score.mjs prüft nur bereits abgeglichene normale CWs mit bestätigter Vollständigkeit, ganzzahligen Prozenten und eindeutigen Angriffsslots. Keine Netz- oder Schreibfunktion. Je Ziel zählt der beste Treffer, dann wird durch die volle Teamgröße geteilt. Die Stärke des Herkunftsnachweises muss vor Verwendung separat geprüft werden.
+
+Ein späterer Reparaturauftrag benötigt autorisierte Originalquellen, eine Vorschau je Mandant und Kriegsschlüssel mit Quellhash und Änderungsstand sowie einen separaten freigegebenen Schreibweg. Nur bei unveränderter Revision und fehlendem Ergebnis schreiben. Konflikte aussortieren, identischen zweiten Lauf ohne Änderung testen, Backup und Rollback auf Staging nachweisen. Die Juni-Durchgänge 04.–10. und 19.–25.06.2026 UTC bleiben getrennt. Keine Originaldaten oder Exporte wurden in dieser Runde gelesen.

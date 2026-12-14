@@ -32,11 +32,19 @@ export function cohorts(rows = [], data) {
       tag = cleanTag(r.player_tag);
     if (!s || !tag || !Object.hasOwn(modes, s.mode) || !s.seasonId || !(s.attack?.count || s.defense?.count))
       continue;
-    const key = JSON.stringify([s.mode, s.seasonId, s.attack?.limit, s.defense?.limit]);
+    const tier = s.tierId || s.tierName?.trim();
+    const season = String(s.seasonId);
+    const start = /^\d{10}$/.test(season) ? Number(season)*1000 :
+      /^\d{4}-\d{2}-\d{2}$/.test(season) ? Date.parse(season) : NaN;
+    const limits = [s.attack?.limit, s.defense?.limit];
+    const comparable = !!tier && Number.isFinite(start) && limits.every(n=>Number.isSafeInteger(n) && n>0);
+    const key = JSON.stringify([s.mode, season, tier, ...limits]);
+    const limitsText = limits.map((n,i)=>(n ?? "?")+(i?" DEF":" AG")).join(" / ");
     if (!groups.has(key))
       groups.set(key, {
         key,
-        label: tournament(s) + " · " + (s.attack?.limit ? s.attack.limit + " AG möglich" : "Limit offen"),
+        season, start, tier:String(tier), league:league(s), rules:modes[s.mode]+" · "+limitsText, comparable,
+        label: league(s)+" · "+tournament(s)+" · "+limitsText,
         players: [],
       });
     const g = groups.get(key);
@@ -56,6 +64,27 @@ export function cohorts(rows = [], data) {
       b.players.length - a.players.length,
   );
 }
+// A missing limit does not establish common rules, even within one tier.
+export function rankedSamples(players,side) {
+  const values=players.map(p=>p.row.summary[side]).filter(Boolean);
+  function weighted(field, sample) {
+    let n=0, sum=0;
+    for(const entry of values){
+      const size=entry[sample], value=entry[field];
+      if(!Number.isSafeInteger(size) || size<=0 || !Number.isFinite(value)
+        || (entry.count!=null && size>entry.count)) continue;
+      n+=size;
+      sum+=size*value;
+    }
+    return {n,value:n ? sum/n : null};
+  }
+  const counts=values.map(x=>x.count).filter(n=>Number.isSafeInteger(n)&&n>=0);
+  return {count:counts.length ? counts.reduce((a,b)=>a+b,0) : null,
+    covered:counts.length, rate:weighted("tripleRate","tripleSamples"),
+    stars:weighted("averageStars","starSamples"),
+    destruction:weighted("averageDestruction","destructionSamples")};
+}
+
 export function trend(data, q, tag) {
   return data.memo("trend" + JSON.stringify([q.period, q.type, q.limit, q.match, q.unit, tag]), () => {
     const s = data.performance(q);
@@ -177,16 +206,21 @@ export function analysis(ui) {
   function duel(data, q, rankRows) {
     const rank = q.mode === "rank",
       period = q.mode === "period",
-      groups = rank ? cohorts(rankRows, data) : [],
-      g = groups.find((g) => g.key === q.group) || groups[0];
+      groups = rank ? cohorts(rankRows, data).filter(x=>x.comparable).sort((a,b)=>b.start-a.start) : [],
+      seasons = groups.filter(x=>x.season===(q.season || groups[0]?.season)),
+      tiers = seasons.filter(x=>x.tier===(q.tier || seasons[0]?.tier)),
+      g = tiers.find(x=>x.key===q.group) || tiers[0];
     let top = "";
-    if (rank)
-      top = choose(
-        "group",
-        "Turnier und Modus",
-        g?.key,
-        groups.map((x) => [x.key, x.label + " · " + x.players.length + " Spieler"]),
-      );
+    if (rank) {
+      if (!g) return "<p>Kein Vergleich mit belegter Liga, Turnierbeginn und beiden Limits verfügbar.</p>";
+      q.season=g.season; q.tier=g.tier; q.group=g.key;
+      const options=(list,k,fn)=>[...new Map(list.map(x=>[x[k],fn(x)]))];
+      top = '<div class="sxControls sxLeague">'+
+        choose("season","Turnierbeginn",g.season,options(groups,"season",x=>date(x.start)))+
+        choose("tier","Liga",g.tier,options(seasons,"tier",x=>x.league))+
+        choose("group","Regeln und Limits",g.key,options(tiers,"key",x=>x.rules))+
+        '</div><small>Nur gleiche Liga, gleiches Turnier und belegte Limits · '+g.players.length+' Spieler</small>';
+    }
     else if (!period)
       top = tabs(
         "match",
@@ -357,7 +391,7 @@ export function analysis(ui) {
       }
     }
     if (!valid.length) return out + "<p>Keine belegten RH-Paare.</p>";
-    out += `<h4>Angreifer ↓ · Gegner →</h4><small>Unter 6 AG wenig belastbar · ${hits.length - valid.length} ohne RH-Paar</small><div class="sxScroll"><table><thead><tr><th>RH</th>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${levels(
+    out += `<h4>Angreifer ↓ · Gegner →</h4><small>Mehr Farbe = höherer Wert · Rahmen = gleiches RH · unter 6 AG blass und wenig belastbar · ${hits.length - valid.length} ohne RH-Paar</small><div class="sxScroll"><table><thead><tr><th>RH</th>${cols.map((c) => `<th>${c}</th>`).join("")}</tr></thead><tbody>${levels(
       "attacker_th",
     )
       .map(
@@ -365,7 +399,7 @@ export function analysis(ui) {
           `<tr><th>${r}</th>${cols
             .map((c) => {
               const s = aggregate(valid.filter((h) => h.attacker_th === r && h.defender_th === c));
-              return `<td>${s.n ? `<button data-cell="${r}-${c}" aria-pressed="${q.cell === r + "-" + c}">${format(s[q.metric])}<small>${s.n} AG</small></button>` : "–"}</td>`;
+              return `<td class="${r===c?"sxSame":""}">${s.n ? `<button style="--heat:${s.n<6?4:Math.round(10+45*s[q.metric]/(rate?100:3))}%" data-cell="${r}-${c}" aria-pressed="${q.cell === r + "-" + c}">${format(s[q.metric])}<small>${s.n} AG</small></button>` : "–"}</td>`;
             })
             .join("")}</tr>`,
       )
@@ -404,5 +438,5 @@ export function analysis(ui) {
       (q.mode === "matrix" ? matrix(data, q) : duel(data, q, rankRows))
     );
   }
-  return { compare, timeline };
+  return { compare, timeline, rankedSamples };
 }

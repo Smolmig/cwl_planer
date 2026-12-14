@@ -127,7 +127,7 @@ function historyRows(rows,selected) {
   }).join("");
 }
 
-export function createRankedView({root,sb,context,readRanked,onProfile}) {
+export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}) {
   const filters = root.querySelector(".ranked-filters");
   const results = root.querySelector(".ranked-results");
   const resultsStatus = root.querySelector(".ranked-list-status");
@@ -150,7 +150,8 @@ export function createRankedView({root,sb,context,readRanked,onProfile}) {
 
   function renderList() {
     const state=overview.get(season), rows=state?.data?.rows ?? [];
-    const seasons=state?.data?.seasons ?? overview.get("")?.data?.seasons ?? [];
+    const seasons=[...(state?.data?.seasons ?? overview.get("")?.data?.seasons ?? [])];
+    if(season && !seasons.includes(season))seasons.push(season);
     const sync=state?.data?.sync;
     const term=search.trim().toLocaleLowerCase("de-AT");
     const filtered=rows.filter(row=>(!term || (playerName(row)+" "+row.player_tag).toLocaleLowerCase("de-AT").includes(term))
@@ -233,14 +234,23 @@ export function createRankedView({root,sb,context,readRanked,onProfile}) {
     opened=true;
     const scope=clan, stamp=epoch, key=season;
     if (!selected) visibleRows=renderList();
-    if (overviewRequests.has(key) || !force && overview.has(key)) return;
-    const pending=!key&&readRanked?readRanked():Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null}));
+    if (!force && overview.has(key)) return;
+    if (overviewRequests.has(key) && !force) return;
+    const pending=overviewRequests.get(key) ?? (!key&&readRanked?readRanked():Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null})));
     overviewRequests.set(key,pending);
     try {
       const {data,error}=await pending;
       if (epoch!==stamp || context().clanId!==scope) return;
-      if (error || !data) throw new Error("ranked_overview_unavailable");
+      if (error || !Array.isArray(data?.rows) || data.rows.some(r=>!r.summary || (key && r.summary.seasonId!==key))) throw new Error("ranked_overview_unavailable");
+      const previous=new Map(overview.get(key)?.data?.rows.map(r=>[r.player_tag,r]));
+      for(const row of data.rows){
+        const old=previous.get(row.player_tag);
+        if(old && old.summary.seasonId===row.summary.seasonId &&
+           old.summary.groupTag===row.summary.groupTag && Date.parse(row.observed_at)<Date.parse(old.observed_at))
+          throw Error("ranked_stale_overview");
+      }
       overview.set(key,{data});
+      if(key && key===season)onSeason?.(data.rows);
     } catch {
       if (epoch!==stamp || context().clanId!==scope) return;
       const previous=overview.get(key)?.data;
@@ -249,11 +259,13 @@ export function createRankedView({root,sb,context,readRanked,onProfile}) {
       if (overviewRequests.get(key)===pending) overviewRequests.delete(key);
     }
     if (season===key && !selected) visibleRows=renderList();
+    return season===key && !overview.get(key)?.error;
   }
-  async function loadPlayer(row,nextView,focus=false,seasonId=row.summary.seasonId,groupTag=row.summary.groupTag) {
+  async function loadPlayer(row,nextView,focus=false,seasonId=row.summary.seasonId,groupTag=row.summary.groupTag,refresh=false) {
     const stamp=++selectionEpoch, scope=clan, tag=row.player_tag;
     selected={...row,summary:{...row.summary,seasonId,groupTag}};
-    playerData=null;playerError=false;view=nextView;
+    if(!refresh)playerData=null;
+    playerError=false;view=nextView;
     renderDetail();
     if (focus) {
       root.scrollIntoView({block:"start"});
@@ -262,13 +274,17 @@ export function createRankedView({root,sb,context,readRanked,onProfile}) {
     try {
       const {data,error}=await sb.rpc("cwl_ranked_player",{p_clan:scope,p_player:tag,p_season:seasonId,p_group:groupTag});
       if (stamp!==selectionEpoch || context().clanId!==scope) return;
-      if (error || !data?.detail) throw new Error("ranked_player_unavailable");
+      if (error || !data?.detail?.summary || !Array.isArray(data.history) ||
+          (refresh && Date.parse(data.detail.observed_at)<Date.parse(playerData?.detail?.observed_at)) || data.detail.summary.seasonId!==seasonId ||
+          (data.detail.summary.groupTag??"")!==(groupTag??"") ||
+          (data.detail.player_tag && data.detail.player_tag!==tag)) throw new Error("ranked_player_unavailable");
       playerData={history:data.history,detail:{...data.detail,player_tag:tag}};
     } catch {
       if (stamp!==selectionEpoch || context().clanId!==scope) return;
       playerError=true;
     }
     renderDetail();
+    return !playerError;
   }
   root.addEventListener("input",event=>{
     if (event.target!==controls.search) return;
@@ -299,7 +315,20 @@ export function createRankedView({root,sb,context,readRanked,onProfile}) {
   return {
     openPlayer:row=>loadPlayer(row,"overview",true),
     show:()=>{if (!opened || context().clanId!==clan) void load();},
-    refresh:()=>selected ? loadPlayer(selected,view) : load(true),
+    async refresh(latest) {
+      if(!opened)return true;
+      const stamp=epoch, key=season, jobs=[load(true)];
+      if(selected)jobs.push(loadPlayer(selected,view,false,selected.summary.seasonId,selected.summary.groupTag,true));
+      const results=await Promise.allSettled(jobs);
+      if(stamp!==epoch || context().clanId!==clan || key!==season)return false;
+      if(key && latest){
+        const {data,error}=await latest;
+        if(stamp!==epoch || context().clanId!==clan || key!==season)return false;
+        if(!error && Array.isArray(data?.rows))overview.set("",{data});
+        else if(overview.has(""))overview.set("",{...overview.get(""),error:true});
+      }
+      return results.every(r=>r.value===true);
+    },
     reset
   };
 }

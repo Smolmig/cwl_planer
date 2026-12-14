@@ -60,6 +60,12 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
           limit(){return Promise.resolve({data:[],error:null})},range(){return Promise.resolve({data:[],error:null})}};},
           async rpc(name,args){
             window.rankedCalls.push([name,args]);
+            if(window.delaySeason && args.p_season)await new Promise(resolve=>window.finishSeason=resolve);
+            if(window.wrongDetail && name==="cwl_ranked_player")return {data:{history:[history],detail:history}};
+            if(window.failDetail && name==="cwl_ranked_player")throw Error("offline");
+            if(window.staleSeason && args.p_season)return {data:{rows:roster}};
+            if(name==="cwl_ranked_overview" && args.p_season===history.summary.seasonId)
+              return {data:{rows:[history],seasons:[row.summary.seasonId,history.summary.seasonId]}};
             if (args.p_clan==="ranked-foreign") return {data:{rows:[],seasons:[],sync:{}}};
             if (name==="cwl_ranked_overview") return {data:{rows:roster,seasons:[row.summary.seasonId,history.summary.seasonId],
               sync:{last_success_at:new Date().toISOString(),errors:0}}};
@@ -89,6 +95,30 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.locator('[data-stats-section="ranked"]').click();
       assert.equal(await page.evaluate(()=>window.rankedCalls.length),1);
       assert.equal(await page.locator(".ranked-leaderboard li").count(),5);
+      if(width===390){
+        const season=page.locator('[data-ranked-filter="season"]');
+        await season.selectOption(history.summary.seasonId);
+        await page.locator(".ranked-list-status").getByText(/1 Spieler/).waitFor();
+        await page.locator('[data-ranked-filter="search"]').fill("Beispiel");
+        await page.emulateMedia({reducedMotion:"reduce"});
+        await page.evaluate(()=>{window.delaySeason=window.staleSeason=true;document.querySelector("#statsRefresh").click()});
+        await page.waitForFunction(()=>window.finishSeason && document.querySelector("#statsReadStatus").dataset.state==="loading");
+        await page.waitForTimeout(100);
+        assert.equal(await page.locator("#statsReadStatus").getAttribute("data-state"),"loading");
+        assert.equal(await page.locator("#statsReadStatus").evaluate(e=>getComputedStyle(e,"::before").animationName),"none");
+        await page.emulateMedia({reducedMotion:"no-preference"});
+        assert.equal(await page.locator("#statsReadStatus").evaluate(e=>getComputedStyle(e,"::before").animationName),"stats-read-spin");
+        await page.evaluate(()=>{window.delaySeason=window.staleSeason=false;window.finishSeason()});
+        await page.locator('#statsReadStatus[data-state=status]').waitFor();
+        await page.evaluate(()=>{window.staleSeason=true;document.querySelector("#statsRefresh").click()});
+        await page.locator('#statsReadStatus[data-state=error]').waitFor();
+        assert.equal(await season.inputValue(),history.summary.seasonId);
+        assert.equal(await page.locator('[data-ranked-filter="search"]').inputValue(),"Beispiel");
+        assert.equal(await page.locator(".ranked-leaderboard li").count(),1);
+        await page.evaluate(()=>window.staleSeason=false);
+        await season.selectOption("");
+        await page.locator('[data-ranked-filter="search"]').fill("");
+      }
       if (width>=3000) assert.ok((await page.locator("#statsRanked").boundingBox()).width<=1440);
       const out=process.env.CWL_RANKED_SCREENSHOTS;
       if (out && (width===390||width===3440)) {
@@ -116,6 +146,18 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       assert.equal(await page.locator('[data-tone="triple"]').count(),8);
       await page.locator('[data-ranked-action="layout"][data-value="list"]').click();
       assert.equal(await page.locator('.ranked-fights[data-layout="list"]').count(),2);
+      if(width===390){
+        await page.evaluate(()=>{window.failDetail=true;document.querySelector("#statsRefresh").click()});
+        await page.locator('#statsReadStatus[data-state=error]').waitFor();
+        assert.equal(await page.locator('.ranked-fights[data-layout="list"]').count(),2);
+        assert.match(await page.locator(".ranked-detail-status").innerText(),/nicht geladen/);
+        await page.evaluate(()=>{window.failDetail=false;window.wrongDetail=true;document.querySelector("#statsRefresh").click()});
+        await page.locator('#statsReadStatus[data-state=error]').waitFor();
+        assert.equal(await page.locator('.ranked-fights[data-layout="list"]').count(),2);
+        await page.evaluate(()=>{window.wrongDetail=false;document.querySelector("#statsRefresh").click()});
+        await page.locator('#statsReadStatus[data-state=status]').waitFor();
+        assert.equal(await page.locator('.ranked-fights[data-layout="list"]').count(),2);
+      }
       if (out && (width===390||width===3440)) await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-kampflog.png")});
       await page.locator('[data-ranked-action="detail"][data-value="history"]').click();
       await page.getByRole("button",{name:/Historischer Import/}).click();

@@ -95,7 +95,7 @@ test(
         }));
         const enemy = lineup.map((m, i) => ({ ...m, name: "Rival " + (i + 1), tag: "#Q" + i }));
         const sb = {
-          rpc: async () => ({
+          rpc: async () => (window.rankReads=(window.rankReads||0)+1, {
             data: {
               rows: members.map((m, i) => ({
                 active: true,
@@ -104,9 +104,9 @@ test(
                   name: m.name,
                   mode: "ranked",
                   seasonId: "2026-12-07",
-                  tierName: "Liga 32",
+                  tierName: i<20 ? "Liga 32" : "Liga 31",
                   totalTrophies: 100 + i,
-                  tierId: 105000032,
+                  tierId: i<20 ? 105000032 : 105000031,
                   townHallLevel: m.townHall,
                   placement: i + 1,
                   attack: {
@@ -116,9 +116,9 @@ test(
                     starSamples: 8,
                     tripleRate: i % 2 ? 0.625 : 0.75,
                     averageStars: i % 2 ? 2.625 : 2.75,
-                    averageDestruction: 93,
+                    averageDestruction: 93, destructionSamples: 8,
                   },
-                  defense: { count: 6, tripleRate: 0.5, averageStars: 2.5, averageDestruction: 88 },
+                  defense: { count: 6, limit: 12, tripleSamples: 6, starSamples: 6, destructionSamples: 6, tripleRate: 0.5, averageStars: 2.5, averageDestruction: 88 },
                 },
               })),
             },
@@ -131,6 +131,7 @@ test(
               },
               async maybeSingle() {
                 window.reports++;
+                if(window.staleWar)return {data:{clan_id:"A",war_key:this.key,updated_at:"old"}};
                 const key = this.key;
                 const hits = attacks.filter((a) => a.war_key === key);
                 return {
@@ -335,6 +336,14 @@ test(
             await click(panel + "[data-val=own]");
           }
         }
+        if(width===1440){
+          await page.evaluate(()=>{window.staleWar=true;document.querySelector("#statsRefresh").click()});
+          await page.locator('#statsReadStatus[data-state=error]').waitFor();
+          assert.match(await page.locator("#statsReadStatus").textContent(),/Kriegsbericht/);
+          assert.ok(await el(panel+".sxEvent").isVisible());
+          await page.evaluate(()=>{window.staleWar=false;document.querySelector("#statsRefresh").click()});
+          await page.locator('#statsReadStatus[data-state=status]').waitFor();
+        }
         await click(panel + ".sxEvent [data-tag]");
         await click(panel + "[data-action=back]");
         await el(panel + ".sxEvent").waitFor();
@@ -351,6 +360,16 @@ test(
         await page.waitForTimeout(50);
       }
       await page.setViewportSize({ width: 390, height: 844 });
+      await tab("overview");
+      const group=page.locator("#sx-rank select");
+      assert.equal(await group.locator("option").count(),2);
+      await group.selectOption({index:1});
+      assert.match(await page.locator("#sx-rank small").first().innerText(),/Liga 31.*6 Spieler/);
+      const reads=await page.evaluate(()=>window.rankReads);
+      await page.evaluate(()=>{document.querySelector("#statsRefresh").click();document.querySelector("#statsRefresh").click()});
+      await page.waitForFunction(()=>document.querySelector("#statsReadStatus")?.textContent.includes("Ranked geprüft"));
+      assert.equal(await page.evaluate(()=>window.rankReads),reads+1);
+      assert.match(await page.locator("#sx-rank small").first().innerText(),/Liga 31/);
       await tab("players");
       await page.locator("#sx-players [data-page='2']").first().click();
       const first = page.locator("#sx-players [data-tag]").first(),
@@ -359,6 +378,8 @@ test(
       await page.locator("#sx-players [data-page='2']").last().click();
       assert.equal(await first.getAttribute("data-tag"), tag);
       await first.click();
+      await page.evaluate(()=>document.querySelector("#statsRefresh").click());
+      await page.locator('#statsReadStatus[data-state=status]').waitFor();
       await page.evaluate(() => window.statsTest.load(true));
       assert.ok(await page.locator("#sx-profile").isVisible());
       await page.goBack();
