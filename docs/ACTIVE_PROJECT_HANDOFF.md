@@ -60,3 +60,10 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 - [Langübergabe bis 13.12.2026 (bytegleich)](archive/ACTIVE_PROJECT_HANDOFF_through_2026-12-13.md), alternativ [unveränderlicher Git-Stand](https://github.com/Smolmig/cwl_planer/blob/ca86b17fe2a2d46beba98130c26dd7e8c51416f0/docs/ACTIVE_PROJECT_HANDOFF.md).
 - [Alter START_HERE (bytegleich)](archive/START_HERE_through_2026-12-10.md).
 - Bei neuen Arbeiten kompakte Einträge mit Datum, Issue, PR, Commit, Tests, Release-/DB-/Live-Status, offenen Gates und nächster Aufgabe ergänzen. Große alte Blöcke nach Bedarf archivieren, nicht löschen.
+
+
+## P0 – Wiederherstellung verschlüsselter DB-Backups (14.12.2026)
+
+- Backup-Artefakt [49348222969](https://github.com/Smolmig/cwl_planer/actions/runs/49348222969) erfolgreich, **Restore nicht erfolgreich**: [14.12.](https://github.com/Smolmig/cwl_planer/actions/runs/49348709008) und [13.12.](https://github.com/Smolmig/cwl_planer/actions/runs/49131725363), SQLSTATE 23503 auf `private.cwl_grind_exception_facts_campaign_id_fkey`. Letzter beobachteter erfolgreicher Restore [12.12.](https://github.com/Smolmig/cwl_planer/actions/runs/49000852694). Lesender Produktionscheck: keine verwaisten Fakten, FK validiert. Ursache im Restore-Aufbereitungscode: alphabetische Neusortierung der expliziten privaten COPY-Blöcke statt Original-pg_dump-Abhängigkeitsreihenfolge.
+- Separater technischer Fix (#178), kein App-Release: Originalreihenfolge erhalten, unveränderte Manifest-/Zeilen-/RLS-Prüfungen und FK-Gates, synthetischer Regressionstest und echtes PostgreSQL-17-Roundtrip mit nichtdeferrierbarem Eltern/Kind-FK. CI und echter erneuter verschlüsselter Backup-/isolierter Restore-Nachweis erforderlich. Keine Datenbankmigration oder Constraint-Abschwächung.
+- Gemeinsamer App-Release-Draft #486 enthält aktuelle Übergabe, bleibt bis Backup- und Staging-Gates offen. Vor Freigabe auf aktuellen main abgleichen; keine parallele Einzel-Freigabe #480/#483–485.
