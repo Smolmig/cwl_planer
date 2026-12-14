@@ -7,6 +7,10 @@ Für alle nutzerseitigen Texte zusätzlich [Textstandard und laufendes Audit #22
 
 > **Zeige das Wichtige zuerst, gruppiere mit Abstand statt mit Kästen, und ändere niemals ungefragt das, womit jemand gerade arbeitet.**
 
+## Bereichsspezifische Designreferenzen
+
+Allgemeine App: freigegebener Mitglieder-Tab als Ausgangsbasis (siehe unten). Öffentliche Grindseite: [Obsidian Gold V4.1 – verbindliche Referenz](GRIND_OBSIDIAN_ACCEPTANCE.md) mit [Original-HTML](design/grind-obsidian-v4.1-reference.html). V2/V3 sind historische Entwürfe. Neuere konkrete Nutzerkorrekturen in #431 haben Vorrang für die betroffenen Layoutdetails. Keine automatische Übertragung des Grind-Designs auf die gesamte App oder den späteren Clan-Hub.
+
 ## Ergänzung 11.11.2026: Clankrieg und Alltag zwischen den CWLs
 
 - **Das aktuelle Ereignis gewinnt:** Nach der CWL zeigen wir den Rückblick mit maximal drei direkt erkennbaren Reitern. In der normalen CW-Vorbereitung bleibt der alte Rückblick geöffnet; mit dem ersten echten Kampftag rückt der **normaler CW** nach oben, der vorherige Rückblick ist optional aufklappbar.
