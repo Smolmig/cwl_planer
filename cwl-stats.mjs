@@ -129,7 +129,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       cachedPlayerStats.clear();
       return;
     }
-    if(scope===ctx.clanId)workspace?.render(section,{wars,attacks,missedEvents,groups});
+    if(scope===ctx.clanId)workspace?.render(section,{wars,attacks,missedEvents,groups,conflicts:sourceReconciliation.conflicts});
     // The overview and member badges are never restricted by the free
     // player-statistics query. No hidden filter can change their results.
     const overviewKey=JSON.stringify([ctx.clanId,version,ctx.memberTags]);
@@ -240,7 +240,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       async function readWars(){
         const ww=[];
         for(let offset=0;offset<10000;offset+=500){
-          const {data:part,error:e1}=await sb.from("cwl_stat_wars").select("clan_id,war_key,war_type,started_at,team_size,opponent_tag,opponent_name,source,roster_tags,finalized,updated_at,missed_log_complete,source_clash_tag,end_time:report->>end,war_state:report->>state,result:report->>result,ours:report->own->stars,theirs:report->enemy->stars,badge:report->enemy->>badge,day:report->league->day,rounds:report->league->rounds")
+          const {data:part,error:e1}=await sb.from("cwl_stat_wars").select("clan_id,war_key,war_type,started_at,team_size,opponent_tag,opponent_name,source,roster_tags,finalized,updated_at,missed_log_complete,source_clash_tag,end_time:report->>end,war_state:report->>state,result:report->>result,report_version:report->version,own_pct:report->own->destruction,enemy_pct:report->enemy->destruction,ours:report->own->stars,theirs:report->enemy->stars,badge:report->enemy->>badge,day:report->league->day,rounds:report->league->rounds")
             .eq("clan_id",id).order("started_at",{ascending:false})
             .range(offset,offset+499);
           if(e1)throw e1;

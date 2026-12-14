@@ -16,6 +16,7 @@ export function createEvidence({
   attacks,
   missedEvents = [],
   groups = [],
+  conflicts = [],
   clanTag,
   clanName,
   memberTags = [],
@@ -26,7 +27,7 @@ export function createEvidence({
     current = new Map(
       memberProfiles.filter((p) => members.has(cleanTag(p.playerTag))).map((p) => [cleanTag(p.playerTag), p]),
     );
-  const archive = archiveModel(wars, groups, clanTag);
+  const archive = archiveModel(wars, groups, clanTag, conflicts);
   const all = selectStatWars(archive.all, { last: "all", cwlSeasons: "all", asOf: now }).filter(
     (w) => Date.parse(w.started_at) <= now,
   );
