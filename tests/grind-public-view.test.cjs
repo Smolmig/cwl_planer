@@ -72,3 +72,19 @@ test("Optional public player tags are valid distinct Clash tags, not account ref
  }
  assert.equal(validatePublicSnapshot({...x,participants:[x.participants[0],{...x.participants[1],playerTag:null}]}).participants[1].playerTag,null);
 });
+
+test("Only a matching legacy ref suffix is masked. Absence and rejoin never change the pool",async()=>{
+ const {validatePublicSnapshot}=await import("../grind-public-view.mjs");
+ const data=fixture(), first=data.participants[0];
+ first.playerTag="#PYL02";
+ for(const [name,awayLong,expected] of [
+  ["Alpha",false,"Alpha"],["Spieler aaaaaa",true,"Name nicht erfasst"],
+  ["Alpha",true,"Alpha"],["Nova",false,"Nova"],["",null,"Name nicht erfasst"],
+  ["Spieler bbbbbb",true,"Spieler bbbbbb"],["Nova",false,"Nova"]
+ ]){
+  const before={...first,name,awayLong};
+  const result=validatePublicSnapshot({...data,participants:[before,data.participants[1]]});
+  assert.deepEqual(result.participants,[{...before,name:expected},data.participants[1]]);
+  assert.equal(result.totalTickets,4);
+ }
+});

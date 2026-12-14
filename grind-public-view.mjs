@@ -39,7 +39,13 @@ export function validatePublicSnapshot(x){
  }
  if(x.prizeStatus==="unawarded"&&(x.replacementDraws?.at(-1)||x.official).pool.length!==1)throw Error("invalid_unawarded_pool");
  if(x.closedAt!=null&&(!Number.isFinite(Date.parse(x.closedAt))||x.official||x.totalTickets!==0||x.participants.some(p=>p.status==="unknown"||p.status==="qualified")))throw Error("invalid_empty_closure");
- return x;
+ // Legacy public projections used the last six hex digits of the event ref.
+ const participants=x.participants.map(p=>{
+  const name=p.name.trim();
+  return !name || name===p.playerTag || name==="Spieler "+p.id.slice(-6)
+   ? {...p,name:"Name nicht erfasst"} : p;
+ });
+ return participants.some((p,i)=>p!==x.participants[i]) ? {...x,participants} : x;
 }
 export function mountGrindPublic({root,read,win=window,refreshMs=60000}){
  const doc=root.ownerDocument,n=(tag,text="",cls="")=>{const el=doc.createElement(tag);el.textContent=text;if(cls)el.className=cls;return el};
