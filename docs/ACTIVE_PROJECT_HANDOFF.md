@@ -2,7 +2,15 @@
 
 Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. **Vor jeder Aufgabe** AGENTS.md, START_HERE.md, [#121](https://github.com/Smolmig/cwl_planer/issues/121) und betroffene Issues samt Kommentaren lesen; tatsächlichen Stand erneut abgleichen. Nach jeder Aufgabe hier und im zuständigen Issue/PR dokumentieren, auch wenn nur analysiert oder ein Blocker gefunden wurde.
 
-## Aktueller Review-Stand – Codex A/B/C (14.12.2026)
+## Neuester Nachreview – Codex A/B (14.12.2026)
+
+- #483 Head ac25be4: [1415/1415 Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49384420079), 5/5 CI-Jobs. Namensauflösung und neutraler Status umgesetzt; SQL weiterhin experimental, nach #480 vollständiges Schema/Staging/Backup/ACL/Laufzeit/Rollback prüfen und kontrolliert aktivieren. Noch nicht produktiv. [Nachreview](https://github.com/Smolmig/cwl_planer/pull/483#issuecomment-7713129936).
+- #484 Head 7fe8108: [1416/1416 Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49385279064), 5/5 CI-Jobs. Ladefeedback/Reduced Motion und Gesamtstatus einschließlich relevanter Detailabrufe nachgebessert. 60s-Automatik weiterhin deaktiviert; reale iOS/PWA-/visuelle Abnahme offen. [Nachreview](https://github.com/Smolmig/cwl_planer/pull/484#issuecomment-7713130715).
+- Beide Regressionen ohne Skip. Code-Deltas, Testcode, CI und REST-Mergeability geprüft; #483/#484/#485 einzeln clean, #480 weiterhin dirty. Keine erneute Browserausführung, keine Staging-/Live-Abnahme, kein Merge/DB-Write/Release. Offizieller Stand v1.71.1. #485 Sternvergleich-Nacharbeit weiterhin offen.
+- Nächste Schritte im normalen Projektchat: #480 Konflikt auflösen, #485 Ergebnisregel korrigieren, A/B/C integrieren und vollständige Sicherheits-/Release-Gates prüfen. Keine neuen konkurrierenden Feature-PRs. Dauerhafte gemeinsame Arbeitsweise in AGENTS.md ([5251b06](https://github.com/Smolmig/cwl_planer/commit/5251b06732d5c2d563127266f1063878d0261d2b)); eigene Skills nur geplant (#121).
+ 
+## Früherer Review-Stand – Codex A/B/C (14.12.2026; historische Nachweise)
+
 
 - #483 (Grind, d6fe749), #484 (Statistik, 82117fa), #485 (Archiv, e65b003) als Draft-PRs auf eb1bf4a verifiziert. Originalregressionslogs: [1415/1415](https://github.com/Smolmig/cwl_planer/actions/runs/49370610349), [1416/1416](https://github.com/Smolmig/cwl_planer/actions/runs/49373045339), [1417/1417](https://github.com/Smolmig/cwl_planer/actions/runs/49373529656), keine übersprungenen Tests. PR-Workflows 3/3, 4/4, 3/3 erfolgreich. Main-Regression #482 ebenfalls erfolgreich. Kein Merge/Release; offizieller Stand v1.71.1. Die vorliegende Prüfung ist Code-/CI-Review, keine erneute Browser-/Geräteabnahme; Codex-Bildvergleiche fehlen in diesem Review-Chat.
 - #480 bleibt nicht mergebar (Doku-Konflikt laut Codex); zuerst aktuellen main konfliktfrei integrieren und neue CI/Backup/DB-Migrations-/Release-Gates prüfen. #483–485 unabhängig auf bisherigem main, nicht als gemeinsam vollständig CI-geprüft behandeln.
