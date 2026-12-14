@@ -1,4 +1,4 @@
-import { analysis, cohorts, rankedSamples, tournament, league } from "./cwl-stats-analysis.mjs?v=1.71.1";
+import { analysis, cohorts, tournament, league } from "./cwl-stats-analysis.mjs?v=1.71.1";
 import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.71.1";
 import {
   sortPlayerFormRows,
