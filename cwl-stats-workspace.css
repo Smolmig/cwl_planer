@@ -754,3 +754,11 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
  #sx-profile > .sxTabs button { grid-column:span 2; padding-inline:2px }
  #sx-profile > .sxTabs button:nth-last-child(-n+2) { grid-column:span 3 }
 }
+#statsReadStatus[data-state=loading]::before {
+  content:""; display:inline-block; width:.65em; height:.65em; margin-inline-end:.55em;
+  border:2px solid currentColor; border-inline-end-color:transparent; border-radius:50%;
+}
+@media (prefers-reduced-motion:no-preference) {
+  #statsReadStatus[data-state=loading]::before { animation:stats-read-spin 1.1s linear infinite }
+}
+@keyframes stats-read-spin { to { transform:rotate(1turn) } }

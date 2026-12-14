@@ -131,6 +131,7 @@ test(
               },
               async maybeSingle() {
                 window.reports++;
+                if(window.staleWar)return {data:{clan_id:"A",war_key:this.key,updated_at:"old"}};
                 const key = this.key;
                 const hits = attacks.filter((a) => a.war_key === key);
                 return {
@@ -335,6 +336,14 @@ test(
             await click(panel + "[data-val=own]");
           }
         }
+        if(width===1440){
+          await page.evaluate(()=>{window.staleWar=true;document.querySelector("#statsRefresh").click()});
+          await page.locator('#statsReadStatus[data-state=error]').waitFor();
+          assert.match(await page.locator("#statsReadStatus").textContent(),/Kriegsbericht/);
+          assert.ok(await el(panel+".sxEvent").isVisible());
+          await page.evaluate(()=>{window.staleWar=false;document.querySelector("#statsRefresh").click()});
+          await page.locator('#statsReadStatus[data-state=status]').waitFor();
+        }
         await click(panel + ".sxEvent [data-tag]");
         await click(panel + "[data-action=back]");
         await el(panel + ".sxEvent").waitFor();
@@ -369,6 +378,8 @@ test(
       await page.locator("#sx-players [data-page='2']").last().click();
       assert.equal(await first.getAttribute("data-tag"), tag);
       await first.click();
+      await page.evaluate(()=>document.querySelector("#statsRefresh").click());
+      await page.locator('#statsReadStatus[data-state=status]').waitFor();
       await page.evaluate(() => window.statsTest.load(true));
       assert.ok(await page.locator("#sx-profile").isVisible());
       await page.goBack();

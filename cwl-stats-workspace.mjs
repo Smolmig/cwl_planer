@@ -429,6 +429,15 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     rankTime = 0;
   }
   reset();
+  function updateRankedProfile(rows) {
+    for(const entry of [...stack.map(i=>i.profile),profile]){
+      const chosen=entry?.ranked?.summary;
+      if(!chosen)continue;
+      const next=rows.find(r=>cleanTag(r.player_tag)===entry.tag &&
+        r.summary?.seasonId===chosen.seasonId && r.summary?.groupTag===chosen.groupTag);
+      if(next)entry.ranked=next;
+    }
+  }
   function ranked() {
     if (!root.classList.contains("active") || !sb.rpc || request || Date.now() - rankTime < 300000) return;
     const clan = context().clanId,
@@ -438,8 +447,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         if (token !== request || context().clanId !== clan) return;
         if (!error && Array.isArray(data?.rows)) {
           rankRows = data.rows;
-          if(profile?.ranked && profile.ranked.active)
-            profile.ranked=rankRows.find(r=>cleanTag(r.player_tag)===profile.tag) || profile.ranked;
+          updateRankedProfile(rankRows);
         }
       })
       .catch(() => {})
@@ -867,12 +875,13 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const model = data,
       w = model.archive.lookup.get(d.key),
       clan = context().clanId;
-    if (!w) return;
+    if (!w) { d.loading=false; d.failed=true; return false; }
     if (!reports.has(d.key)) reports.set(d.key, readReport(sb, clan, w));
     const pending = reports.get(d.key);
     try {
       const r = await pending;
       if (data !== model || context().clanId !== clan) return;
+      if (!r && d.report) throw Error("missing_report");
       d.report = r;
     } catch {
       if (data !== model || context().clanId !== clan) return;
@@ -881,6 +890,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     }
     d.loading = false;
     if (profile === d) drawProfile();
+    return !d.failed;
   }
   function detail(kind, key) {
     const d = {
@@ -1081,13 +1091,17 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   return {
     reset,
     open,
+    historicalRows(rows) {
+      updateRankedProfile(rows);
+      if(profile?.ranked)drawProfile();
+    },
     refreshRanked() {
       rankTime = 0;
       request = null;
       ranked();
     },
     openRankedProfile: (row) => open(cleanTag(row.player_tag), "ranked", row),
-    render(next, model) {
+    render(next, model, run) {
       const ctx = context(),
         signature = JSON.stringify([ctx.clanId, ctx.memberTags, ctx.memberProfiles]);
       section = next;
@@ -1099,8 +1113,9 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         data = createEvidence({ ...model, ...ctx });
         for (const detail of [...stack.map((i) => i.profile), profile])
           if (detail?.kind === "war") {
-            Object.assign(detail, { loading: true, failed: false, report: null });
-            void fetchDetail(detail);
+            Object.assign(detail, { loading: true, failed: false });
+            const pending=fetchDetail(detail);
+            if(run)run.details.push(pending);
           }
         if (profile) drawProfile();
       }
