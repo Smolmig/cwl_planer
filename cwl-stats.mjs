@@ -58,6 +58,22 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     e.dataset.state=kind;
     e.setAttribute("role",kind==="error"?"alert":"status");
   };
+  // Keep file-import errors next to the file picker. Reads belong above all six tabs.
+  function readNotice(message,kind="status"){
+    const header=$("statsCollectorHealth")?.parentElement;
+    if(!header) return notice(message,kind);
+    let status=$("statsReadStatus");
+    if(!status){
+      status=document.createElement("div");
+      status.id="statsReadStatus";
+      status.className="statusline";
+      status.setAttribute("aria-live","polite");
+      header.append(status);
+    }
+    status.textContent=message;
+    status.dataset.state=kind;
+    status.setAttribute("role",kind==="error"?"alert":"status");
+  }
   let cachedPlayerStats=new Map(),cachedRecentStats=new Map(),cachedMemberForms=new Map(),cachedMemberFormsV2=new Map(),lastMemberFormVersion=-1;
   let comparableProfiles=new Map();
   function getPlayerStats(tag){return scope===context().clanId?cachedPlayerStats.get(cleanTag(tag))||null:null}
@@ -71,7 +87,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const clan=context().clanId;
     if(rankSnapshot?.clan===clan&&Date.now()-rankSnapshot.at<300000)return rankSnapshot.pending;
     const pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:clan,p_season:null}));
-    rankSnapshot={clan,at:Date.now(),pending};
+    const entry=rankSnapshot={clan,at:Date.now(),pending,busy:true};
+    const done=result=>{
+      entry.busy=false;
+      if(rankSnapshot===entry && (!result?.data || result.error)) rankSnapshot=null;
+    };
+    pending.then(done,()=>done(null));
     return pending;
   }
   const workspace=$("sx-profile")&&mountStatistics({root:$("view-stats"),sb,readRanked,context,
@@ -197,7 +218,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     comparableProfiles.clear();lastMembersNotifiedVersion=-1;
     cachedMemberForms.clear();cachedMemberFormsV2.clear();lastMemberFormVersion=-1;
     version++;lastCapture.clear();loading=false;importing=false;
-    notice("");render();
+    notice("");readNotice("");render();
   }
   async function load(force=false){
     const ctx=context();if(!ctx.active||!ctx.clanId)return;
@@ -227,7 +248,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       }
       cachedPlayerStats.clear();lastMembersNotifiedVersion=-1;
     }
-    const progress=message=>{if(epoch===version&&context().clanId===id)notice(message,"loading")};
+    const progress=message=>{if(epoch===version&&context().clanId===id)readNotice(message,"loading")};
     progress("Kriegshistorie wird geladen …");
     try{
       // Keep all available completed wars. A pair of ClashPerk limit-100
@@ -345,7 +366,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       cachedRecentStats=computeRecentAttackStats(wars,attacks,7);
       const comparable=computeComparableForm(wars,attacks);
       comparableProfiles=comparable.profiles;
-      notice(statsLoadNotice(wars)+(sourceReconciliation.deduplicatedWars?
+      readNotice(statsLoadNotice(wars)+(sourceReconciliation.deduplicatedWars?
         " · "+sourceReconciliation.deduplicatedWars+
         " doppelte API-/ClashPerk-Kriege nur einmal ausgewertet.":"")+
         (sourceReconciliation.conflicts.length?
@@ -356,7 +377,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         if(!scope)for(const k of ["overview","players","form","compare","history"]){
           const host=$("sx-"+k);if(host)host.textContent="Keine Statistik verfügbar. Bitte erneut aktualisieren.";
         }
-        notice("Fehler beim Laden der Statistik: "+String(e.message||e),"error");
+        readNotice("Fehler beim Laden der Statistik: "+String(e.message||e),"error");
       }
     }finally{if(epoch===version){loading=false;loadingClan=null;render()}}
   }
@@ -667,10 +688,23 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         if(button.isConnected)button.disabled=false;
       }
     });
-    e("statsRefresh")?.addEventListener("click",()=>{
-      if(section!=="ranked"){void load();return}
-      rankSnapshot=null;workspace?.refreshRanked();if(rankedView)void rankedView.refresh();
-      else showRanked();
+    let manual;
+    e("statsRefresh")?.addEventListener("click",async()=>{
+      const {active,clanId}=context();
+      if(!active || !clanId || manual?.clanId===clanId || importing || (loading && loadingClan===clanId))return;
+      const run=manual={clanId};
+      const history=load();
+      const epoch=version;
+      if(!rankSnapshot?.busy) rankSnapshot=null;
+      const ranked=readRanked();
+      workspace?.refreshRanked();
+      try{
+        const [,result]=await Promise.all([history,ranked.catch(()=>null),rankedView?.refresh()]);
+        if(epoch!==version || context().clanId!==clanId || $("statsReadStatus")?.dataset.state==="error")return;
+        if(!Array.isArray(result?.data?.rows) || result.error)
+          readNotice("Ranked konnte nicht aktualisiert werden. Bisherige Daten bleiben sichtbar.","error");
+        else readNotice("Kriege und Ranked geprüft · "+new Date().toLocaleTimeString("de-AT")+" · "+statsLoadNotice(wars));
+      }finally{if(manual===run)manual=null}
     });
     e("statsImportButton")?.addEventListener("click",()=>e("statsImportFile").click());
     e("statsImportFile")?.addEventListener("change",async ev=>{

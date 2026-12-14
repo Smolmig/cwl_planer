@@ -703,3 +703,54 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
   min-height: 32px;
   overflow-wrap: anywhere;
 }
+
+/* #110 – retain the shared 1440px workspace. */
+#sx-rank { margin-top:12px; display:grid; gap:8px }
+#sx-rank select { width:100%; max-width:32rem }
+.sxSamples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:16px }
+.sxSamples span { display:flex; justify-content:space-between; gap:6px; margin-top:5px }
+.sxSamples small { display:block }
+.sx .sxLeague { display:grid; grid-template-columns:1fr 1fr 2fr }
+.sx .sxScroll [data-cell] { background:color-mix(in srgb,var(--primary) var(--heat),var(--card)); min-width:78px }
+.sx .sxScroll .sxSame [data-cell] { border-color:var(--text) }
+.sx .sxScroll [data-cell][aria-pressed=true] { outline:2px solid var(--primary) }
+.sxScroll th:first-child { position:sticky; left:0; background:var(--card); z-index:1 }
+.sx .sxHead { border-bottom:0; position:relative }
+.sx .sxHead::after { content:""; position:absolute; inset:auto -32px 0 0; border-bottom:1px solid var(--line) }
+.sx .sxForm .sxHead::after { right:-68px }
+#sx-profile { scroll-padding-top:90px }
+#sx-profile .sxActions { display:flex; flex-wrap:wrap; gap:12px; margin:18px 0 8px }
+.sxActions :empty:not(button) { display:none }
+.sxActions :is(p,div):not(:empty) { flex-basis:100% }
+#sx-profile > header { cursor:auto }
+@media (min-width:621px) and (pointer:fine) {
+ #sx-profile > header { cursor:move }
+ #sx-profile > header::before { content:""; width:22px; border-block:2px solid var(--muted); height:4px }
+}
+@media (max-width:620px) {
+ .sx .sxLeague { grid-template-columns:1fr }
+ .sx .sxLeague select { width:100% }
+ .sx :is(button,input,select),.sx .sxRecord button:not(.sxRow) { min-height:44px }
+ .sx footer button,.sx [data-action=asc],#sx-profile [data-action=close] { min-width:44px }
+ #sx-profile > .sxTabs { display:flex; flex-wrap:wrap; gap:4px }
+ #sx-profile > .sxTabs button { flex:1 0 auto; white-space:nowrap; padding-inline:8px }
+ #sx-history .sxControls:has([data-field=result]) { display:grid; grid-template-columns:1fr 1fr }
+ #sx-history [data-field=search] { grid-column:1/-1; width:100% }
+ #sx-history :is([data-field=result],[data-field=span]) { width:100% }
+ #view-stats .stats-header { padding:8px 10px }
+ #view-stats .stats-header h3 { font-size:20px }
+ #view-stats .stats-header p { margin-block:3px }
+}
+#statsReadStatus { overflow-wrap:anywhere; margin-top:4px; font-size:12px }
+#statsReadStatus:empty { display:none }
+#statsReadStatus[data-state=loading] { color:var(--primary) }
+#statsReadStatus[data-state=error] { font-weight:700 }
+@media (max-width:620px) {
+ #view-stats .stats-header #statsRefresh { min-height:44px }
+ #view-stats .stats-header h3 { font-size:17px }
+ #view-stats .stats-header { padding:5px 9px }
+ #view-stats #statsSectionTabs { gap:4px; margin-block:7px }
+ #sx-profile > .sxTabs { display:grid; grid-template-columns:repeat(6,1fr) }
+ #sx-profile > .sxTabs button { grid-column:span 2; padding-inline:2px }
+ #sx-profile > .sxTabs button:nth-last-child(-n+2) { grid-column:span 3 }
+}
