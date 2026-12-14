@@ -1,6 +1,15 @@
 # CWL-Planer – Projektanweisungen für Entwicklungsarbeit
 
-**Pflicht bei jedem neuen Chat und jeder Änderung:** Aktuellen Projektstand aus [docs/ACTIVE_PROJECT_HANDOFF.md](docs/ACTIVE_PROJECT_HANDOFF.md) lesen und dort nach der Arbeit echte Ergebnisse, PR, CI, Release, offene Punkte und nächste Aufgabe fortschreiben. Das bisherige [docs/NEXT_CHAT_HANDOFF.md](docs/NEXT_CHAT_HANDOFF.md) ist eine historische Übergabe, keine aktuelle Statusquelle.
+## Verbindlicher Arbeitsablauf – vor UND nach jedem Auftrag
+
+Gilt für ChatGPT, Codex und menschliche Beiträge, auch bei reiner Analyse, Dokumentation, SQL-/CI-Arbeit und Chatwechseln.
+
+1. **Vor Arbeitsbeginn:** [START_HERE](docs/START_HERE.md), [ACTIVE_PROJECT_HANDOFF](docs/ACTIVE_PROJECT_HANDOFF.md) und die [lebende Roadmap #121](https://github.com/Smolmig/cwl_planer/issues/121) lesen. Tatsächlichen Git-Stand (main, letzter Release, relevante offene PRs, CI) und die zuständigen Issues inklusive letzter Kommentare prüfen. Fachliche Verträge, Tests und bereits umgesetzte Teile identifizieren. Nicht aus alten Entwürfen oder einem früheren Chat ableiten, dass etwas noch offen oder live sei.
+2. **Scope:** Neue Wünsche zuerst dem bestehenden zuständigen Issue zuordnen. Nur bei eigenständigem Thema ein neues Issue eröffnen. Konflikte, Abhängigkeiten, Änderungen der Anforderungen und Nutzerentscheidungen im zuständigen Issue dokumentieren; Prioritäten nur in #121 zentral führen. Branch/PR mit Issue verknüpfen. Kein Wiederaufrollen archivierter PRs ohne frischen Diff-Abgleich.
+3. **Nach jeder Arbeitseinheit, auch bei Abbruch/Analyse ohne Code:** Issue/PR und ACTIVE_PROJECT_HANDOFF mit tatsächlich geändertem Stand, Commit/PR, Test-/CI-Links, ggf. Migration/Release/Deployment, offenen Gates, Risiken und konkreter nächster Aufgabe aktualisieren. Status unterscheiden: geplant, umgesetzt, CI-grün, gemergt, veröffentlicht, produktiv verifiziert, manuell abgenommen. Nicht geprüfte Punkte ausdrücklich offen lassen. Bei reiner Analyse keinen App-Release erzeugen. Falls GitHub nicht erreichbar/Schreibrecht fehlt: Blocker und exakten Übergabetext im Chat offenlegen; nicht behaupten, die Ablage sei aktualisiert.
+4. **Vor Übergabe/Chatwechsel:** Lesen des aktualisierten Handoffs und Abgleich mit GitHub. Kein Abschluss ohne nachvollziehbare Übergabe oder ausdrücklich benannten Dokumentationsblocker. Die aktive Übergabe kompakt halten; ältere Nachweise über Commit-Permalinks/Archiv erhalten. Bei UI-Arbeit echte Gerätetests separat von Browseremulation kennzeichnen.
+
+Quelle der aktuellen Prioritäten ist #121, fachliche Details stehen in den zuständigen Issues/Verträgen, der tatsächliche Stand in Git/PRs/CI/Releases und ACTIVE_PROJECT_HANDOFF. Historische Übergaben sind keine aktuellen Arbeitsanweisungen.
 
 Bevor du eine UI/UX-Änderung oder ein Feature in diesem Repository entwirfst, **lies `docs/UX_DESIGN_PRINCIPLES.md`**. Die dortigen Vorgaben gelten repo-weit, nicht nur für eine konkrete Ansicht.
 

@@ -1,3 +1,5 @@
+> **Historische Referenz – seit 14.12.2026 nicht mehr aktive Roadmap/Übergabe.** Aktueller Einstieg: [START_HERE.md](START_HERE.md), [ACTIVE_PROJECT_HANDOFF.md](ACTIVE_PROJECT_HANDOFF.md) und [#121](https://github.com/Smolmig/cwl_planer/issues/121). Die folgenden früheren Aussagen sind nicht automatisch heutiger Status; fachlich weiterhin relevante Anforderungen gegen zuständiges Issue prüfen.
+
 # CWL Planer — future UX/architecture direction (user feedback 10.12.2026)
 Priority now: Grind pilot and real tracking. Do not redesign CWL Planner or change intelligent planning while finishing Grind.
 After pilot, highest functional priority: intelligent planer (existing recorded feedback: swaps, explanation, selection fairness, real opponent/RH matchup, performance, automatic calculation). Review existing issues/docs rather than inventing new requirements.
