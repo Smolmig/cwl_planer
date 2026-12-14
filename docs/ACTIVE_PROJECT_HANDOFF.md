@@ -38,6 +38,10 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 
 79 Markdown-Dateien unter docs/ und die Grind-Designreferenz nach Zweck/Stand geprüft; aktuelle Schlüsselverträge vertieft. Keine pauschale Neuvalidierung aller historischen technischen Behauptungen. Relevante Issues aktualisiert (#431 #110 #468 #388 #407 #436 #96 #46 #424 #430 #104 #180 #227 #269 #351 #366 #448 sowie #121). Veraltete Einstiegspunkte deutlich markiert; ursprüngliche Langübergabe und alter START_HERE sind bytegleich archiviert. Reine Dokumentation/Organisation, kein App-Release, keine produktiven DB-Änderungen. Aktuellen Doku-PR/CI bei Start prüfen.
 
+## 14.12.2026 · [PR #484](https://github.com/Smolmig/cwl_planer/pull/484) · Review
+
+#110 · d9bb479 bis f957d88. MINOR wegen Ranked je Liga. 80/80 lokale Zwischenprüfung mit node --test tests/stats-*.test.cjs tests/cloud-stats*.test.cjs tests/clashperk-upload-browser.test.cjs. 52 Spieler in Chromium. [CI mit WebKit](https://github.com/Smolmig/cwl_planer/pull/484/checks) am finalen Stand prüfen. iPhone-Repro offen, Hintergrundprüfung nur Testvertrag bis zum revisionssicheren Backend. Kein Merge, Release oder Deploy. Nach #480 und #483 Übergaben integrieren und Versionspflege vornehmen. Nächster Schritt #468.
+
 ## Historische Nachweise
 
 - [Langübergabe bis 13.12.2026 (bytegleich)](archive/ACTIVE_PROJECT_HANDOFF_through_2026-12-13.md), alternativ [unveränderlicher Git-Stand](https://github.com/Smolmig/cwl_planer/blob/ca86b17fe2a2d46beba98130c26dd7e8c51416f0/docs/ACTIVE_PROJECT_HANDOFF.md).
