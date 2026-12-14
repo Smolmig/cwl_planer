@@ -86,6 +86,8 @@ on:
       - 'tests/sql/cwl-grind-retention-recovery-seed.sql'
       - 'supabase/experimental/grind-retention-preview.sql'
       - 'tests/sql/cwl-grind-retention-preview.sql'
+      - 'supabase/migrations/20261213010000_grind_player_exception.sql'
+      - 'supabase/migrations/20261213015000_grind_live_target_adjustments.sql'
       - 'supabase/migrations/20261213110000_grind_prize_handover.sql'
       - 'tests/sql/cwl-grind-prize-handover-public.sql'
       - 'supabase/experimental/grind-confirm-handover.sql'
@@ -237,6 +239,10 @@ jobs:
           } > "$target"
           cp "$target" "$LOCAL_WORK/generated/"
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f "$target" -f tests/sql/cwl-grind-retention-preview.sql -f tests/sql/cwl-grind-confirm-handover.sql -f tests/sql/cwl-grind-retention-executor.sql
+          # Replay the already deployed exception and target-history definitions before handover.
+          # Local fixtures do not match the live event; do not install the production exception cron.
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213010000_grind_player_exception.sql -f supabase/migrations/20261213015000_grind_live_target_adjustments.sql
+          test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM private.cwl_grind_player_exceptions')" = 0
           # Independently install the handover-only migration, preserving the disabled retention gate.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213110000_grind_prize_handover.sql -f tests/sql/cwl-grind-prize-handover-public.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
