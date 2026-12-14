@@ -1,3 +1,5 @@
+> **Historische Referenz – seit 14.12.2026 nicht mehr aktive Roadmap/Übergabe.** Aktueller Einstieg: [START_HERE.md](START_HERE.md), [ACTIVE_PROJECT_HANDOFF.md](ACTIVE_PROJECT_HANDOFF.md) und [#121](https://github.com/Smolmig/cwl_planer/issues/121). Die folgenden früheren Aussagen sind nicht automatisch heutiger Status; fachlich weiterhin relevante Anforderungen gegen zuständiges Issue prüfen.
+
 # CWL-Planer Cloud – nächste Etappen (Stand 30.10.2026)
 
 ## Umgesetzte UX-Runde v1.1.0-alpha.3

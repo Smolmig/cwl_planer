@@ -1,3 +1,36 @@
+## Verbindliche Projektprüfung (auch Doku-/Test-PRs)
+
+- [ ] Vor Beginn AGENTS.md, START_HERE, ACTIVE_PROJECT_HANDOFF, #121, zuständige Issues und aktuelle PR-/Release-/CI-Lage geprüft; Scope und bestehende Implementierung abgeglichen.
+- [ ] Zuständiges Issue mit neuen Anforderungen/Entscheidungen, PR und tatsächlichen Ergebnissen aktualisiert. Keine doppelten Themen angelegt.
+- [ ] ACTIVE_PROJECT_HANDOFF mit Commit/PR, tatsächlichen Tests, offenen Gates und nächster Aufgabe aktualisiert. Merge, Release, produktive Verifikation und manuelle Abnahme getrennt ausgewiesen; noch nicht erfolgte Schritte offen lassen.
+- [ ] Nur bei geänderten Prioritäten #121 aktualisiert; bei Abschluss/Übergabe GitHub-Stand erneut prüfen und tatsächlichen Merge-/Release-/Live-Status nachtragen.
+
+## Änderung aus Nutzersicht
+
+_Was sehen oder nutzen Clanführer, Vize und Beobachter nach dieser Änderung anders?_
+
+## Versionsentscheidung für die Cloud-App
+
+- [ ] **Kein Cloud-App-Release** – nur interne Arbeiten, Doku oder Tests
+- [ ] **PATCH** – Fehler, Sicherheit oder kleine UX-/Textkorrektur, keine eigenständige neue Funktion
+- [ ] **MINOR** – neue rückwärtskompatible Funktion oder eigenständiger nutzbarer App-Bereich
+- [ ] **MAJOR** – bewusste inkompatible Änderung mit Migration
+
+**Begründung:** _Ein Satz zur Nutzerwirkung und warum diese Stufe zutrifft. Bei einem gemischten Release die höchste Stufe wählen._
+
+**Version (falls Release):** `vX.Y.Z`
+
+## Release- und Qualitätsprüfung
+
+- [ ] Altdaten, gespielte Tage, Archive und Rollen unverändert bzw. Migration dokumentiert
+- [ ] Hilfe-Seite geprüft/aktualisiert; nach Einführung von Englisch beide Sprachen gepflegt
+- [ ] Öffentlicher `cloud-release-history.mjs`-Eintrag mit Datum, einfachem Titel und `releaseType`, neuester Settings-Changelog, `cloud-version.json`, Cloud-Cache und `CHANGELOG.md` synchron (nur bei Cloud-Release)
+- [ ] Browser-/Rollen-/Mobile-Regressionen und bestehende Tests geprüft
+- [ ] Neue Funktionen nicht als PATCH etikettiert, um nur die dritte Zahl zu erhöhen
+
+Details: [VERSIONING.md](../VERSIONING.md). Die Offline-PWA hat einen eigenen Versionsstrang; historisch veröffentlichte Tags nicht ändern.
+
+
 ## Ziel / Umfang
 
 Kurze Beschreibung und zugehörige Issues/PRs:
@@ -9,7 +42,7 @@ Kurze Beschreibung und zugehörige Issues/PRs:
 - [ ] **Theme/Responsive geprüft**: Gold, Dark/Light (und vorhandene weitere Themes) sowie 320/390/430 px und Desktop geprüft, soweit UI betroffen. Bevorstehender Gold-Default (#46) darf bestehende bewusste Nutzerpräferenzen nicht überschreiben.
 - [ ] **Daten- und Sicherheitsgrenzen geprüft**: bestehende Plan-/Statistikdaten, Rollen/RLS, Cloud vs. Offline und fremde Clanprofile nicht ungewollt verändert. Bei Import/Export (#176) Idempotenz, Provenienz, Backups und Konfliktvorschau berücksichtigt, soweit betroffen.
 - [ ] **Regressionen dokumentiert**: relevante automatisierte Checks und/oder manuelle Browserprüfung; tatsächliche Safari-/Android-Praxisabnahme nicht ohne echten Test behaupten.
-- [ ] **Projektübergabe/Backlog aktualisiert**, wenn neue Entscheidungen, noch offene Nacharbeiten, APIs, Migrationen oder Nutzeranforderungen entstehen (#121, docs/NEXT_CHAT_HANDOFF.md).
+- [ ] **Projektübergabe/Backlog aktualisiert**: bei jeder Arbeitseinheit, einschließlich Doku und Analyse (#121, docs/ACTIVE_PROJECT_HANDOFF.md).
 
 Weitere verbindliche UX-Regeln: [docs/UX_DESIGN_PRINCIPLES.md](../docs/UX_DESIGN_PRINCIPLES.md).
 
