@@ -1,5 +1,6 @@
 -- Run only against the disposable localhost database constructed by CI.
--- This fixture invokes no draw, publication write, or delivery confirmation.
+-- This fixture invokes no draw, real publication RPC, or delivery confirmation.
+-- A synthetic cached publication is inserted and rolled back to test name continuity.
 \set ON_ERROR_STOP on
 CREATE TEMP TABLE grind_name_original AS
  SELECT pg_get_functiondef(oid) body, proacl::text acl, proowner, prosecdef, proconfig
@@ -11,6 +12,9 @@ INSERT INTO auth.users(id,email) VALUES
 INSERT INTO public.cwl_clans(id,name,clash_tag,owner_user_id) VALUES
  ('f4310000-0000-4000-8000-000000000002','Name fixture','#2PYL','f4310000-0000-4000-8000-000000000001'),
  ('f4310000-0000-4000-8000-000000000008','Foreign fixture','#2QPR','f4310000-0000-4000-8000-000000000009');
+INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,rules,decisions)
+ VALUES ('f4310000-0000-4000-8000-000000000004','f4310000-0000-4000-8000-000000000002','#2PYL','Synthetic name fixture',
+ (now() AT TIME ZONE 'Europe/Vienna')::date-2,(now() AT TIME ZONE 'Europe/Vienna')::date+1,'[{"metric":"donations","minimum":500}]','{}');
 INSERT INTO public.cwl_profile_snapshots(clan_id,revision,created_at,profile_json) VALUES
  ('f4310000-0000-4000-8000-000000000002',1,now()-interval '2 hours','{"cwlLive":{"clanTag":"#2PYL"},"members":[{"playerTag":"#G9QL","name":"Earlier"}]}'),
  ('f4310000-0000-4000-8000-000000000002',2,now()-interval '1 hour','{"cwlLive":{"clanTag":"#2PYL"},"members":[{"playerTag":"#G9QL","name":"Verified name","note":"private-marker"}]}'),
@@ -48,6 +52,22 @@ BEGIN
  IF refreshed#>>'{participants,0,name}' IS DISTINCT FROM 'Current name' THEN RAISE EXCEPTION 'current name must win';END IF;
  refreshed:=private.cwl_grind_public_payload(args.pub,args.clan,'#2PYL',args.input,now()+interval '4 hours');
  IF refreshed#>>'{participants,0,away}' IS NOT NULL THEN RAISE EXCEPTION 'stale absence displayed';END IF;
+
+ -- Once a name has been published, ordinary snapshot rotation must not erase it.
+ INSERT INTO private.cwl_grind_publications(campaign_id,public_id,published,refreshed_at,payload)
+ VALUES ((args.input->>'id')::uuid,args.pub,true,now(),p);
+ INSERT INTO public.cwl_profile_snapshots(clan_id,revision,created_at,profile_json) VALUES
+ (args.clan,5,now(),'{"cwlLive":{"clanTag":"#2PYL"},"members":[{"playerTag":"#G9QL","name":"Ambiguous A"},{"playerTag":"#G9QL","name":"Ambiguous B"}]}');
+ refreshed:=private.cwl_grind_public_payload(args.pub,args.clan,'#2PYL',args.input,now());
+ IF refreshed#>>'{participants,0,name}' IS DISTINCT FROM 'Name nicht erfasst' THEN RAISE EXCEPTION 'cached name hid ambiguous evidence';END IF;
+ DELETE FROM public.cwl_profile_snapshots WHERE clan_id=args.clan AND revision IN (1,2,5);
+ refreshed:=private.cwl_grind_public_payload(args.pub,args.clan,'#2PYL',args.input,now());
+ IF refreshed IS DISTINCT FROM p THEN RAISE EXCEPTION 'snapshot rotation changed the verified public projection';END IF;
+ refreshed:=private.cwl_grind_public_payload(gen_random_uuid(),args.clan,'#2PYL',args.input,now());
+ IF refreshed#>>'{participants,0,name}' IS DISTINCT FROM 'Name nicht erfasst' THEN RAISE EXCEPTION 'cached name escaped public-link scope';END IF;
+ UPDATE private.cwl_grind_publications SET published=false WHERE campaign_id=(args.input->>'id')::uuid;
+ refreshed:=private.cwl_grind_public_payload(args.pub,args.clan,'#2PYL',args.input,now());
+ IF refreshed#>>'{participants,0,name}' IS DISTINCT FROM 'Name nicht erfasst' THEN RAISE EXCEPTION 'withdrawn cache reused';END IF;
  IF has_function_privilege('anon','private.cwl_grind_public_payload(uuid,uuid,text,jsonb,timestamptz)','execute')
  OR has_function_privilege('authenticated','private.cwl_grind_public_payload(uuid,uuid,text,jsonb,timestamptz)','execute')
  OR has_function_privilege('service_role','private.cwl_grind_public_payload(uuid,uuid,text,jsonb,timestamptz)','execute')

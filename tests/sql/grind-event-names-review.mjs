@@ -20,6 +20,8 @@ const project=async result=>(await db.query(`SELECT private.cwl_grind_public_pay
 try {
  await db.exec(`CREATE SCHEMA private; CREATE ROLE anon; CREATE ROLE authenticated; CREATE ROLE service_role;
  CREATE TABLE public.cwl_clans(id uuid primary key);
+ CREATE TABLE public.cwl_activity_campaigns(id uuid primary key,clan_id uuid NOT NULL,clan_tag text NOT NULL);
+ ${section('20261210133756','CREATE TABLE private.cwl_grind_publications','REVOKE ALL ON private.cwl_grind_publications FROM PUBLIC,anon,authenticated,service_role;')}
  INSERT INTO public.cwl_clans VALUES ('${id}'),('${id.replace(/1$/,'2')}');
  ${section('20261030100706','create table public.cwl_profile_snapshots','enable row level security;')}
  CREATE TABLE public.cwl_clan_member_tenure(clan_id uuid,source_clash_tag text,player_tag text,last_donations_at timestamptz,last_observed_at timestamptz,is_present boolean,observed_visits int);
@@ -43,7 +45,7 @@ try {
  // Use the actual #480 definition if present. Never invoke it.
  const handover='supabase/migrations/20261213110000_grind_prize_handover.sql'
  if(fs.existsSync(handover)){
-  await db.exec('CREATE TABLE public.cwl_activity_campaigns(id uuid);'+read(handover).split('-- Advertise capability')[0])
+  await db.exec(read(handover).split('-- Advertise capability')[0])
  } else
  await db.exec(`CREATE FUNCTION public.cwl_grind_confirm_handover(uuid,uuid,bigint,boolean) RETURNS void LANGUAGE sql AS 'SELECT';`)
  for(const role of ['anon','authenticated','service_role']){
@@ -91,6 +93,23 @@ try {
  assert.deepEqual(await project(input),expected)
  await db.query("insert into cwl_profile_snapshots(clan_id,revision,created_at,profile_json) values ($1,8,'2026-01-05',$2)",[id,{cwlLive:{clanTag:'#PYL'},members:[member('A'),member('B')]}])
  assert.equal((await project(input)).participants[0].name,'Name nicht erfasst')
+
+ // The previously published name is a fallback only for this exact active link.
+ // An ambiguous newer historical snapshot must not be hidden by that cache.
+ await db.query("INSERT INTO public.cwl_activity_campaigns(id,clan_id,clan_tag) VALUES ($1,$1,'#PYL')",[id])
+ await db.query("INSERT INTO private.cwl_grind_publications(campaign_id,public_id,published,refreshed_at,payload) VALUES ($1,$1,true,'2026-01-04',$2)",[id,expected])
+ assert.equal((await project({...input,id})).participants[0].name,'Name nicht erfasst')
+ // Simulate ordinary snapshot rotation in the isolated transaction.
+ await db.query('DELETE FROM public.cwl_profile_snapshots WHERE clan_id=$1',[id])
+ assert.equal((await project({...input,id})).participants[0].name,'New')
+ assert.equal((await project(input)).participants[0].name,'Name nicht erfasst')
+ assert.equal((await project({...input,id:id.replace(/1$/,'2')})).participants[0].name,'Name nicht erfasst')
+ await db.exec("UPDATE private.cwl_grind_publications SET published=false")
+ assert.equal((await project({...input,id})).participants[0].name,'Name nicht erfasst')
+ await db.exec("UPDATE private.cwl_grind_publications SET published=true,refreshed_at='2026-01-06'")
+ assert.equal((await project({...input,id})).participants[0].name,'Name nicht erfasst')
+ await db.exec("UPDATE private.cwl_grind_publications SET refreshed_at='2026-01-04',payload=jsonb_set(payload,'{participants,0,id}','\"wrong-ref\"')")
+ assert.equal((await project({...input,id})).participants[0].name,'Name nicht erfasst')
  const alphabet="0289PYLQGRJCUV"
  const rows=Array.from({length:54},(_,i)=>({tag:"#QPR"+alphabet[i%14]+alphabet[Math.floor(i/14)]}))
  await db.query(`INSERT INTO cwl_profile_snapshots(clan_id,revision,created_at,profile_json)

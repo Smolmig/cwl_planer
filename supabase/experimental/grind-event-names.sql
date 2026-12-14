@@ -35,9 +35,25 @@ DECLARE
    AND jsonb_typeof(m->'name')='string' AND btrim(m->>'name') NOT IN
     ('',x.tag,'Spieler '||right(private.cwl_grind_public_player_ref(p_public,x.tag),6))
   GROUP BY x.tag,s.created_at,s.revision ORDER BY x.tag,s.created_at DESC,s.revision DESC
+ ), prior_public AS MATERIALIZED (
+  -- A rolling profile backup is not a permanent event name source. Retain the
+  -- last already-public name for the same campaign, link, tenant, tag and ref.
+  SELECT x.tag,CASE WHEN count(*)=1 THEN left(min(btrim(m->>'name')),80) END display_name
+  FROM private.cwl_grind_publications p
+  JOIN public.cwl_activity_campaigns ca ON ca.id=p.campaign_id AND ca.clan_id=p_clan AND ca.clan_tag=p_tag
+  CROSS JOIN LATERAL jsonb_array_elements(CASE WHEN jsonb_typeof(p.payload->'participants')='array'
+    THEN p.payload->'participants' ELSE '[]'::jsonb END) m
+  JOIN missing x ON x.tag=m->>'playerTag' AND m->>'id'=private.cwl_grind_public_player_ref(p_public,x.tag)
+  WHERE EXISTS (SELECT FROM missing) AND p.published AND p.public_id=p_public
+   AND p.campaign_id=(p_result->>'id')::uuid AND p.refreshed_at<=p_at
+   AND jsonb_typeof(m->'name')='string' AND btrim(m->>'name') NOT IN
+    ('',x.tag,'Name nicht erfasst','Spieler '||right(m->>'id',6))
+  GROUP BY x.tag
  ), players AS (
-  SELECT e.r,e.ref,coalesce(e.current_name,h.display_name,'Name nicht erfasst') display_name
+  SELECT e.r,e.ref,coalesce(e.current_name,h.display_name,
+    CASE WHEN h.tag IS NULL THEN pp.display_name END,'Name nicht erfasst') display_name
   FROM event_rows e LEFT JOIN historical h ON h.tag=e.r->>'tag'
+  LEFT JOIN prior_public pp ON pp.tag=e.r->>'tag'
  )$new$;
  c text := $old$'awayLong',CASE WHEN private.cwl_grind_exception_current$old$;
  h text := $new$'away',CASE WHEN t.is_present IS FALSE AND t.last_observed_at BETWEEN p_at-interval '3 hours' AND p_at
