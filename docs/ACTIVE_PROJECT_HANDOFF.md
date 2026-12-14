@@ -23,6 +23,8 @@ Diese Datei ist eine kurze, fortzuschreibende Übergabe, keine zweite Roadmap. *
 
 #468 · 6a6da29 und dd092e5. PATCH für Endstände und Durchgänge. Zwischenlauf node --test tests/stats-*.test.cjs tests/cloud-stats*.test.cjs 75/75, Archivprobe separat 3/3. [CI](https://github.com/Smolmig/cwl_planer/pull/485/checks) am finalen Stand prüfen. Kein Merge, Release, Produktivzugriff oder Import. Nächster Schritt #480 mit #482 abgleichen, dann #483–485 integriert prüfen. Vor Freigabe Version und Hilfe pflegen, historische Originalberichte und Geräte separat abnehmen.
 
+[Erster Gesamtlauf](https://github.com/Smolmig/cwl_planer/actions/runs/49372657535) fand eine veraltete Textprüfung in cwl-clarity-v168. Auf die präzisen Statuswerte erweitert. 38/38 mit cwl-clarity-v168, stats-analysis, stats-integration und stats-archive-results. Erneuten Gesamtlauf prüfen.
+
 ## Dokumentenlandkarte
 
 | Quelle | Rolle |
