@@ -12,6 +12,11 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 - Spielertags bei Auswahl, persönlichem Profil und Details; doppelte Namen in der Übersicht eindeutig unterscheiden. Suche nach Name oder Tag (#481).
 - Das Weihnachts-MP-Ziel wurde bereits am 13.12. von 205 auf 150 Siege gesenkt; Bonusziel 300, andere Ziele und LordMavs Sonderregelung bleiben unverändert. Kein automatischer Draw oder Cleanup. Dashboard/Archiv separat nach Eventende (#469, #428).
 
+- Grind: kompakter persönlicher Fortschritt, besser lesbare Zielzahlen und Spielertags; historische Namen und neutraler Mitgliedschaftshinweis aus belegten Daten. Eventteilnahme und Lose unverändert.
+- Statistik: Ranked nach konkreter Liga, Turnier und belegten Limits; Angriffe und Verteidigungen mit eigener Stichprobe, verständlichere Duelle und Rathausmatrix. Tabellen, Profile und mobile Auswahlmenüs überarbeitet.
+- Statistik: manuelle Aktualisierung gemeinsam für Kriegshistorie und Ranked mit Lade- und Fehlerfeedback; bestehende Auswahl bleibt erhalten. Automatische Frischeprüfung noch nicht aktiv.
+- Kriegsarchiv: beendete Kriege mit fehlenden oder widersprüchlichen Ergebnissen eindeutig kennzeichnen; bestätigte Endsterne zuerst, Zerstörung nur bei Gleichstand. Zwei Juni-CWL-Durchgänge separat gekennzeichnet. Keine nachträgliche Schätzung oder Datenübernahme.
+
 ## [1.71.1] - 2026-12-13
 - Statistik: Vollständig belegte eigene Angriffe zählen zur Spielerform auch bei lückenhaften historischen Clankriegen.
 - Die persönlichen CW-/CWL-Slots müssen durch ausgeführte Angriffe oder bestätigte Ausfälle exakt belegt sein. Ungeklärte persönliche Einsätze bleiben ohne Formrang. Formel, Stichprobengrenzen, Mitgliederform, Solver und Grind unverändert.

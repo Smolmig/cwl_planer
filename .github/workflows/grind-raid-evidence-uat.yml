@@ -4,6 +4,8 @@ on:
     paths:
       - 'supabase/migrations/20261213220000_grind_public_player_tags.sql'
       - 'tests/sql/cwl-grind-public-player-tags.sql'
+      - 'supabase/experimental/grind-event-names.sql'
+      - 'tests/sql/cwl-grind-event-names-staging.sql'
       - 'supabase/migrations/20261212193000_grind_live_handoff.sql'
       - 'supabase/migrations/20261212171000_grind_raid_end_window.sql'
       - 'tests/sql/christmas-raid-window.sql'
@@ -524,6 +526,15 @@ jobs:
           set -a; source "$LOCAL_WORK/local.env"; set +a
           [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213220000_grind_public_player_tags.sql -f supabase/migrations/20261213220000_grind_public_player_tags.sql -f tests/sql/cwl-grind-public-player-tags.sql
+      - name: Full-schema historical name and membership projection (rollback only)
+        run: |
+          set -euo pipefail
+          set -a; source "$LOCAL_WORK/local.env"; set +a
+          [[ "$DB_URL" == postgres*://*@127.0.0.1:* || "$DB_URL" == postgres*://*@localhost:* ]]
+          if [[ "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c "SELECT to_regclass('public.cwl_profile_snapshots') IS NULL")" = t ]]; then
+            psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261030100706_cwl_profile_snapshots_recovery.sql
+          fi
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f tests/sql/cwl-grind-event-names-staging.sql
       - uses: actions/upload-artifact@v4
         if: success()
         with:
