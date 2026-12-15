@@ -138,10 +138,14 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
   const controls = Object.fromEntries([...root.querySelectorAll("[data-ranked-filter]")].map(el=>[el.dataset.rankedFilter,el]));
   let clan, epoch=0, selectionEpoch=0, opened=false, overview=new Map(), overviewRequests=new Map();
   const rowKey=row=>JSON.stringify([row.player_tag,row.summary.seasonId,row.summary.groupTag]);
-  let origin;
+  let origin, backToOverview;
   function returnToList(){
     selectionEpoch++;selected=null;playerData=null;
     visibleRows=renderList();
+    if(backToOverview){
+      const back=backToOverview;
+      backToOverview=null;back();return;
+    }
     const target=[...results.querySelectorAll("button")].find(b=>b.dataset.key===origin?.key && b.dataset.rankedAction===origin.action);
     (target||controls.search).focus({preventScroll:true});
     if(target)window.scrollBy(0,target.getBoundingClientRect().top-origin.top);
@@ -149,7 +153,7 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
   }
   let selected, playerData, playerError, view, side, layout, mode, sort, search, tier, townHall, season;
   function reset() {
-    origin=null;visibleRows=[];clan=null;epoch++;selectionEpoch++;opened=false;overview.clear();overviewRequests.clear();
+    origin=backToOverview=null;visibleRows=[];clan=null;epoch++;selectionEpoch++;opened=false;overview.clear();overviewRequests.clear();
     selected=null;playerData=null;playerError=false;view="overview";side="attack";layout="tiles";
     mode="all";sort="trophies";search="";tier="";townHall="";season="";
     controls.search.value="";
@@ -330,6 +334,7 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (action==="player" || action==="tournament") {
       const row=visibleRows.find(r=>rowKey(r)===button.dataset.key);
       if(!row)return;
+      root.querySelector('[data-ranked-action="back"]').textContent="← Zur Clan-Rangliste";
       origin={key:rowKey(row),action,top:button.getBoundingClientRect().top};
       if(action==="player" && onProfile){button.focus({preventScroll:true});return onProfile(row)}
       void loadPlayer(row,"overview",true);
@@ -343,7 +348,9 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (next) root.querySelector('[data-ranked-action="'+action+'"][data-value="'+next+'"]')?.focus({preventScroll:true});
   });
   return {
-    openPlayer:row=>{
+    openPlayer:(row,back)=>{
+      backToOverview=back;
+      root.querySelector('[data-ranked-action="back"]').textContent=back?"← Zum Überblick":"← Zur Clan-Rangliste";
       if(origin?.key!==rowKey(row))origin=null;
       return loadPlayer(row,"overview",true);
     },

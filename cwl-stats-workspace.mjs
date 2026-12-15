@@ -1,4 +1,4 @@
-import { analysis, cohorts, tournament, league } from "./cwl-stats-analysis.mjs?v=1.72.0";
+import { analysis, currentRanked, tournament, league } from "./cwl-stats-analysis.mjs?v=1.72.0";
 import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.72.0";
 import {
   sortPlayerFormRows,
@@ -460,34 +460,45 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         if (profile && ["ranked", "overview"].includes(profile.tab)) drawProfile();
       });
   }
-  function rankText(groups,g) {
-    if (!rankRows) return request ? "Lädt …" : "Keine Ranked-Daten verfügbar";
-    if (!g) return "Keine vergleichbaren Meldungen mit Liga, Turnier und beiden Limits. Einzelstände im Ranked-Tab.";
-    const observed=g.players.map(p=>Date.parse(p.row.observed_at)).filter(Number.isFinite);
-    const stamp=observed.length ? date(Math.max(...observed)) : "offen";
-    const line=(label,metric,format)=>`<span>${label}<b>${format(metric.value)} · n=${metric.n}</b></span>`;
-    return choose("group","Liga und Turnier",g.key,groups.map(x=>[x.key,x.league+" · "+(Number.isFinite(x.start)?date(x.start):"offen")+" · "+
-        (x.comparable ? x.rules.split(" · ").at(-1) : x.players[0].name)]))+
-      `<small>${esc(g.label)} · ${g.players.length} Spieler · Letzte Meldung ${stamp}</small>`+
-      '<div class="sxSamples">'+["attack","defense"].map(side=>{
-        const m=views.rankedSamples(g.players,side);
-        return `<div><b>${side==="attack"?"Angriffe":"Verteidigungen"} · ${m.count??"–"}</b>
-         <small>Zähler für ${m.covered}/${g.players.length} Spieler</small>
-         ${line(side==="attack"?"Dreierquote":"Dreier erhalten",m.rate,n=>n==null?"–":pct(n*100))}
-         ${line("Ø Sterne",m.stars,stars)}${line("Ø Zerstörung",m.destruction,pct)}</div>`;
-      }).join("")+'</div>';
+  function rankText(model,g) {
+    if (!rankRows) return request ? "Ranked wird geladen …" : "Keine Ranked-Daten verfügbar.";
+    if (!model) return "Noch keine aktuelle Turnierwoche bestätigt. Frühere Ergebnisse findest du im Ranked-Tab.";
+    const {start,observed,total,attacking,distribution,groups,leader}=model;
+    const spread=distribution.map(t=>`<li><span>${esc(t.name)}</span><b>${t.rows.length}</b></li>`).join("");
+    const stats=side=>{
+      const m=views.rankedSamples(g.players,side), off=side==="attack";
+      const line=(label,metric,format)=>{
+        const unit=off?(metric.n===1?"Angriff":"Angriffen"):(metric.n===1?"Verteidigung":"Verteidigungen");
+        return `<span>${label}<b>${format(metric.value)}</b></span>`+
+          (metric.n && metric.n!==common?`<small>aus ${metric.n} ${unit}</small>`:"");
+      };
+      const common=m.rate.n===m.stars.n && m.stars.n===m.destruction.n ? m.rate.n : 0;
+      const noun=off?(common===1?"Angriff":"Angriffe"):(common===1?"Verteidigung":"Verteidigungen");
+      return `<div><b>${off?"Angriffe":"Verteidigungen · erhalten"}</b>
+        ${common?`<small>${common} ${noun} ausgewertet</small>`:""}
+        ${line(off?"Dreierquote":"Dreier erhalten",m.rate,n=>n==null?"–":pct(n*100))}
+        ${line("Ø Sterne",m.stars,stars)}${line("Ø Zerstörung",m.destruction,pct)}</div>`;
+    };
+    const s=leader?.summary;
+    const leaderText=s ? `<button data-action="leader" data-player="${esc(leader.player_tag)}">
+      ${esc(s.name||leader.player_tag)} · ${esc(league(s))} · ${fmt(s.totalTrophies)} 🏆 · ${s.placement?"Platz "+fmt(s.placement):s.calculatedPlacement?"Gruppenrang "+fmt(s.calculatedPlacement):"Platz offen"} ›</button>` :
+      "Noch kein eindeutiger Spitzenreiter.";
+    return `<small>Woche ab ${date(start)} · letzte Meldung ${date(observed)} · vorläufig</small>
+      <div class="sxClanRank"><div><strong>${total}</strong> bestätigt · <strong>${distribution.length||"–"}</strong> ${distribution.length===1?"Liga":"Ligen"}
+      <small>${attacking} mit Angriff · ${data.members.size} Mitglieder im Clan</small>
+      ${total<data.members.size?"<small>Erfassung noch unvollständig</small>":""}
+      <ul>${spread}</ul></div>
+      <div>${g ? (groups.length>1?choose("group","Liga und Regeln",g.key,groups.map(x=>[x.key,x.league+" · "+x.rules])):"")+
+        `<small>${esc(g.league)} · ${g.players.length} Spieler · ${esc(g.rules)}</small>
+        <div class="sxSamples">${stats("attack")}${stats("defense")}</div>` :
+        "Für einen Clanvergleich fehlen noch mehrere Spieler derselben Liga mit gleichen Regeln und bestätigten Limits."}</div></div>
+      <div class="sxLeader">Spitze der Turnierwoche · vorläufig &nbsp; ${leaderText}</div>`;
   }
   function overview() {
     ranked();
+    const model=currentRanked(rankRows,data);
+    const groups=model?.groups||[];
     const summaries = ["normal", "cwl"].map((type) => data.performance({ type }));
-    // Existing order favors the most represented active group.
-    const groups=cohorts(rankRows,data).flatMap(g=>{
-      if(g.comparable) return [g];
-      // A league without limits can be inspected but not pooled.
-      if(!g.players[0].row.summary.tierId && !g.players[0].row.summary.tierName) return [];
-      return g.players.map(p=>({...g,key:JSON.stringify([g.key,p.tag]),players:[p],
-        label:g.label+" · Einzelstand "+p.name+" "+p.tag}));
-    });
     const selected=groups.find(g=>g.key===states.overview.group) || groups[0];
     const focus = highlights(
       data.performance().rows,
@@ -519,7 +530,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
  <div class="sxDash"><div class="sxTile"><header><b>Dreierquote je Krieg</b><button data-go="history">Verlauf ↗</button></header>${chart(series)}</div>
  <div class="sxTile"><header><b>Spieler im Fokus</b>${hint("Auswahl", "Beste belegte Leistung ab sechs Angriffen. Bei Gleichstand wechselt die Auswahl täglich.")}</header>
  ${focus.map(({ p, label, value }) => `<button class="sxFocus" data-entry="${p.row ? "ranked" : label.startsWith("Form") ? "form" : "overview"}" data-tag="${esc(p.tag)}"><span>${esc(p.name)}<small>${esc(label)}</small></span><b>${esc(value)} ›</b></button>`).join("") || "<small>Noch keine sechs Angriffe pro Spieler belegt.</small>"}</div></div>
- <section class="sxTile" id="sx-rank"><header><b>Ranked</b><button data-go="ranked">Zum Ranked-Tab</button></header>${rankText(groups,selected)}</section>`;
+ <section class="sxTile" id="sx-rank"><header><b>Ranked</b><button data-go="ranked">Zum Ranked-Tab</button></header>${rankText(model,selected)}</section>`;
   }
   function list(q, form) {
     if (data.members.size === 0 && q.membership === "current") q.membership = "";
@@ -989,6 +1000,19 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       return;
     }
     const ds = button.dataset;
+    if(action==="leader"){
+      const row=currentRanked(rankRows,data)?.leader;
+      if(row && row.player_tag===ds.player){
+        const y=win.scrollY;
+        navigate("ranked");
+        openRanked(row,()=>{
+          navigate("overview");
+          win.scrollTo(0,y);
+          host("overview").querySelector('[data-action="leader"],[data-go="ranked"]')?.focus({preventScroll:true});
+        });
+      }
+      return;
+    }
     if (ds.war) return detail("war", ds.war);
     if (ds.run) return detail("run", ds.run);
     if (action === "back") return goBack();

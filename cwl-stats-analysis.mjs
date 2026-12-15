@@ -25,12 +25,12 @@ export function league(s) {
       .replace(" League", "-Liga") || (s.tierId ? "Liga " + (s.tierId % 1000) : "Liga offen")
   );
 }
-export function cohorts(rows = [], data) {
+export function cohorts(rows = [], data, includeRegistered=false) {
   const groups = new Map();
   for (const r of rows || []) {
     const s = r.summary,
       tag = cleanTag(r.player_tag);
-    if (!s || !tag || !Object.hasOwn(modes, s.mode) || !s.seasonId || !(s.attack?.count || s.defense?.count))
+    if (!s || !tag || !Object.hasOwn(modes, s.mode) || !s.seasonId || (!includeRegistered && !(s.attack?.count || s.defense?.count)))
       continue;
     const tier = s.tierId || s.tierName?.trim();
     const season = String(s.seasonId);
@@ -439,4 +439,57 @@ export function analysis(ui) {
     );
   }
   return { compare, timeline, rankedSamples };
+}
+
+// The RPC identifies a player's active group for the current membership visit.
+// A calendar boundary can expire evidence, never establish participation.
+export function currentRanked(rows, data, now=Date.now()) {
+  const members=data.members, candidates=[];
+  for(const row of rows||[]){
+    const s=row.summary, tag=cleanTag(row.player_tag);
+    if(!members.has(tag) || !row.active || !s?.groupTag || s.phase!=="active" ||
+       (row.state && row.state!=="ok"))continue;
+    const id=String(s.seasonId);
+    const start=/^\d{10}$/.test(id)?Number(id)*1000:/^\d{4}-\d\d-\d\d$/.test(id)?Date.parse(id):NaN;
+    const observed=Date.parse(row.observed_at);
+    if(start<=observed && observed<=now && now<start+7*day)candidates.push({row,tag,start,observed});
+  }
+  if(!candidates.length)return null;
+  const start=Math.max(...candidates.map(x=>x.start));
+  const byTag=new Map(), conflicts=new Set();
+  for(const item of candidates.filter(x=>x.start===start)){
+    const prev=byTag.get(item.tag);
+    if(prev && prev.row.summary.groupTag!==item.row.summary.groupTag)conflicts.add(item.tag);
+    if(!prev || item.observed>prev.observed)byTag.set(item.tag,item);
+  }
+  for(const tag of conflicts)byTag.delete(tag);
+  const active=[...byTag.values()].map(x=>x.row);
+  if(!active.length)return null;
+  const tiers=new Map();
+  for(const {summary:s} of active){
+    const id=s.tierId||s.tierName?.trim();
+    if(!id)continue;
+    if(!tiers.has(id))tiers.set(id,{name:league(s),rows:[]});
+    tiers.get(id).rows.push(s);
+  }
+  const distribution=[...tiers.values()].sort((a,b)=>b.rows.length-a.rows.length);
+  const groups=cohorts(active,data,true).filter(g=>g.comparable && g.players.length>1);
+  // Only the three Legend identities have an explicit ordinal mapping in
+  // the existing Ranked contract. Do not rank arbitrary IDs numerically.
+  const legends=[105000036,105000035,105000034];
+  const highest=tiers.size===1 ? distribution[0] :
+    [...tiers.keys()].every(id=>legends.includes(id)) ? tiers.get(legends.find(id=>tiers.has(id))) : null;
+  let leader=null;
+  if(highest && distribution.reduce((n,t)=>n+t.rows.length,0)===active.length){
+    const group=groups.find(g=>g.players.length===highest.rows.length &&
+      g.players.every(p=>highest.rows.includes(p.row.summary)));
+    if(group && group.players.every(p=>Number.isFinite(p.row.summary.totalTrophies))){
+      const best=Math.max(...highest.rows.map(s=>s.totalTrophies));
+      const first=group.players.filter(p=>p.row.summary.totalTrophies===best);
+      if(first.length===1)leader=first[0].row;
+    }
+  }
+  return {start,observed:Math.max(...Array.from(byTag.values(),x=>x.observed)),
+    total:active.length,attacking:active.filter(r=>r.summary.attack?.count>0).length,
+    distribution,groups,leader};
 }

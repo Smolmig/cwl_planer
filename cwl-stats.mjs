@@ -103,7 +103,10 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   }
   const workspace=$("sx-profile")&&mountStatistics({root:$("view-stats"),sb,readRanked,context,
     navigate:next=>{setStatsSection(next);if(next!=="ranked")render()},
-    openRanked:row=>rankedImport?.then(()=>{if(section==="ranked")rankedView?.openPlayer(row)})});
+    openRanked:(row,back)=>{
+      const clan=context().clanId;
+      rankedImport?.then(()=>{if(section==="ranked" && context().active && context().clanId===clan)rankedView?.openPlayer(row,back)});
+    }});
   function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=rankSnapshot=null;for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
 
   function showRanked(){
