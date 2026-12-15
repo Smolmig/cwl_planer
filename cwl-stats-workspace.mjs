@@ -288,7 +288,7 @@ const pct = (n) => fmt(n, " %"),
 const delta = (n) => (n == null ? "–" : (n > 0 ? "+" : "") + n);
 const miss = (p) => (p?.missedComplete ? p.missedKnown : p?.missedKnown ? "≥ " + p.missedKnown : "–");
 const hint = (label, text) =>
-  `<button type="button" class="sxInfo" aria-label="${esc(label)}" data-note="${esc(text)}" title="${esc(text)}">ⓘ</button>`;
+  `<button type="button" class="sxInfo" aria-expanded="false" aria-label="${esc(label)}" data-note="${esc(text)}" title="${esc(text)}">ⓘ</button>`;
 const kpi = (title, value, sub = "") =>
   `<div><small>${esc(title)}</small><strong>${esc(value)}</strong>${sub ? `<small>${esc(sub)}</small>` : ""}</div>`;
 const bar = (n) => `<i class="sxBar"><i style="width:${n ?? 0}%"></i></i>`;
@@ -1025,10 +1025,14 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   }
   root.addEventListener("pointerover", showTip);
   root.addEventListener("focusin", showTip);
+  function removeInfo(tip){
+    tip?.origin?.setAttribute("aria-expanded","false");
+    tip?.remove();
+  }
   root.addEventListener("keydown", (e) => {
     if (e.key === "Escape" && root.querySelector(".sxTip")) {
       e.preventDefault();
-      root.querySelector(".sxTip").remove();
+      removeInfo(root.querySelector(".sxTip"));
       return;
     }
     if (e.target.matches?.(".sx circle") && ["Enter", " "].includes(e.key)) {
@@ -1041,19 +1045,20 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if (!button || !data) return;
     const { key, val, action, go, tag, page, note } = button.dataset;
     const old = root.querySelector(".sxTip");
-    old?.remove();
+    removeInfo(old);
     if (note) {
       if (button.matches("circle")) return showTip(e);
       if (old?.origin === button) return;
       const tip = document.createElement("output");
       tip.className = "sxTip";
       tip.origin = button;
+      button.setAttribute("aria-expanded","true");
       tip.textContent = note;
       const close = document.createElement("button");
       close.textContent = "✕";
       close.setAttribute("aria-label", "Hinweis schließen");
       close.onclick = () => {
-        tip.remove();
+        removeInfo(tip);
         button.focus();
       };
       tip.append(close);
