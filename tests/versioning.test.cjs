@@ -22,3 +22,9 @@ test("SemVer app version matches PWA cache, separately from persistent data form
   assert.match(html,/version:APP_VERSION,dataVersion:DATA_VERSION/);
   assert.match(readme,/VERSIONING\.md/);
 });
+
+ test("Cloud release notes do not hardcode the independent offline PWA version",()=>{
+  const workflow=fs.readFileSync(path.join(root,".github/workflows/publish-cloud-release.yml"),"utf8");
+  assert.match(workflow,/Die separate Offline-PWA wird unabhängig versioniert\./);
+  assert.doesNotMatch(workflow,/Offline-PWA[^\r\n]*\bv\d+\.\d+\.\d+/);
+});

@@ -39,5 +39,5 @@ jobs:
               --title "CWL Planer Cloud $VERSION" \
               --notes "Cloud $VERSION: $SUMMARY
 
-              Weitere Änderungen und Kompatibilität: CHANGELOG.md. Die separate Offline-PWA bleibt v1.0.2."
+              Weitere Änderungen und Kompatibilität: CHANGELOG.md. Die separate Offline-PWA wird unabhängig versioniert."
           fi

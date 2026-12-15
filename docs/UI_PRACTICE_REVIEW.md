@@ -2,6 +2,10 @@
 
 Branch `feat/110-ranked-praxis` von main `5fd017a1787170cc990fe4a9fecd0b979e866168`. Der Ausgangsstand enthält die Auftragsdokumentation nach d3b65fe. [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49482879120) erfolgreich. Die genauen Git-Stände, Commits und Dateien stehen in revisions.txt der Abnahme-ZIP und im Draft. Maßgeblich sind dessen aktueller Head und die zugehörigen Läufe. Der abschließende PR-Kommentar ergänzt diesen Bericht um Zahlen und Links.
 
+## Abschließender Release-Status (15.12.2026)
+
+[PR #490](https://github.com/Smolmig/cwl_planer/pull/490) technisch freigegeben und gemergt. [v1.73.0](https://github.com/Smolmig/cwl_planer/releases/tag/v1.73.0) auf `a6ae2d42eebff8a2aa246188e0801508305654aa`, 13:27:58 MEZ. Integrierter Kandidat d87f4ab: [1429/1429](https://github.com/Smolmig/cwl_planer/actions/runs/49530862105), 10/10 Workflows, 19/19 Jobs; [Main 1429/1429](https://github.com/Smolmig/cwl_planer/actions/runs/49539249710), [Pages](https://github.com/Smolmig/cwl_planer/actions/runs/49539244545) und offizieller Release erfolgreich. Build-Artefakt gegen Merge-Blobs geprüft. Nutzerfreigabe zur nachgelagerten Geräte-UAT ausdrücklich dokumentiert, [#213](https://github.com/Smolmig/cwl_planer/issues/213#issuecomment-7733525637) offen; kein direkter Live-HTTP-/Login- oder echter Geräte-Nachweis. Die folgenden Review-/Codex-Abschnitte sind historische Phasen-Nachweise, keine aktuelle Draft- oder Freigabesperre.
+
 ## Unabhängige Delta-Abnahme auf 7f8a386 (15.12.2026)
 
 - Originalregression [1429/1429, 0 Fehler/Skips](https://github.com/Smolmig/cwl_planer/actions/runs/49491982385/job/152360630058), neun Workflows, 18 Jobs unabhängig bestätigt. Delta-ZIP SHA-256 `ff78bf7e6cecb1e1a5bca4d6dc20fd742ee03112188c118c79ce05f8a8a4059c`, Revisionen stimmen; repräsentative neue mobile Chromium-/WebKit- und Desktop-WebKit-Bilder tatsächlich visuell geprüft. Keine neue eigene Browserausführung.
