@@ -1,0 +1,219 @@
+// Run from the repository root. Read only static app assets. No external traffic.
+const fs=require("node:fs"),path=require("node:path"),assert=require("node:assert/strict");
+const engine=require("playwright")[process.env.CWL_TEST_BROWSER||"chromium"];
+const base=path.resolve(process.argv[2]||"."),out=path.resolve(process.argv[3]||"ux-screenshots");
+const before=process.argv.includes("--before");
+fs.mkdirSync(out,{recursive:true});
+async function fixture({theme,width}){
+  window.CWLStartup?.finish?.();
+  document.body.classList.add("cloud-mode");
+  document.documentElement.dataset.theme=theme;
+  window.show=id=>{
+    document.querySelectorAll(".view.active,[data-view].active").forEach(el=>el.classList.remove("active"));
+    document.getElementById("view-"+id).classList.add("active");
+    document.querySelector('[data-view="'+id+'"]')?.classList.add("active");
+    scrollTo(0,0);
+  };
+  window.show("stats");
+  document.querySelector("#statsNav").hidden=false;
+  const {createCloudStats}=await import("./cwl-stats.mjs");
+  const alphabet="0289PYLQGRJCUV", members=Array.from({length:52},(_,i)=>({
+    playerTag:"#YQ"+alphabet[Math.floor(i/14)]+alphabet[i%14],
+    name:["Morgenstern","Waldkauz","Mond mit einem sehr langen Namen","Fluss","Stern"][i%5]+" "+(i+1),townHall:16+i%4
+  }));
+  const tags=members.map(m=>m.playerTag), now=Date.now();
+  const wars=Array.from({length:216},(_,i)=>({war_key:"w"+i,war_type:"normal",started_at:new Date(now-(i+1)*86400000).toISOString(),
+    team_size:50,source:"import",finalized:i!==215,roster_tags:tags,missed_log_complete:true,opponent_name:"Team "+i}));
+  const attacks=wars.slice(0,8).flatMap((w,j)=>members.map((m,i)=>({war_key:w.war_key,attacker_tag:m.playerTag,defender_tag:"#Q"+i,
+    attacker_name:m.name,attacker_th:m.townHall,defender_th:17,stars:(i+j)%3?3:2,destruction:95,attack_order:i+1})));
+  const side=(count,triples)=>({count,limit:12,trophies:210,averageStars:2.5,starSamples:count,averageDestruction:91,
+    destructionSamples:count,tripleSamples:count,tripleRate:triples/count,triples});
+  const rows=members.slice(0,46).map((m,i)=>({player_tag:m.playerTag,active:true,state:"ok",observed_at:new Date(now-300000).toISOString(),
+    summary:{seasonId:String(Math.floor(now/1000)-86400),phase:"active",source:"leaguegroup",groupTag:"#YQ2",mode:"legend_modified",
+      name:m.name,tierId:i<32?105000034:105000035,tierName:i<32?"Legend League III":"Legend League II",
+      totalTrophies:1000-i*4,calculatedPlacement:i+1,townHallLevel:m.townHall,attack:side(10,7),defense:side(8,3)}}));
+  const sb={from(name){
+    const data=name==="cwl_stat_wars"?wars:name==="cwl_stat_attacks"?attacks:name==="cwl_stat_collector_status"?[{last_success_at:new Date(now-60000).toISOString()}]:[];
+    return {select(){return this},eq(){return this},order(){return this},limit(){return {data}},range(a,b){return {data:data.slice(a,b+1)}}};
+  },async rpc(name,p){
+    if(name==="cwl_ranked_player"){
+      const detail=rows.find(r=>r.player_tag===p.p_player);
+      return {data:{detail,history:[detail]}};
+    }
+    return {data:{rows:window.partial?[{...rows[0],summary:{...rows[0].summary,attack:{...side(1,1),limit:null}}}]:rows,seasons:[rows[0].summary.seasonId]}};
+  }};
+  window.stats=createCloudStats({sb,context:()=>({active:true,clanId:"A",role:width>1000?"owner":"viewer",memberTags:tags,memberProfiles:members}),notify(){}});
+  await window.stats.load();
+}
+async function evidence(browser,width,theme){
+ const height=width===390?844:width===3440?1440:width<500?810:width>=1920?1080:900;
+ const page=await browser.newPage({viewport:{width,height},isMobile:width<500,hasTouch:width<500,serviceWorkers:"block"});
+ const errors=[];
+ page.setDefaultTimeout(20000);
+ page.on("console",m=>{if(m.type()==="error")console.log("console",m.text().slice(0,120))});
+ page.on("pageerror",e=>errors.push(e.message));
+ await page.route("**/*",route=>{
+   const url=new URL(route.request().url()),file=url.pathname.slice(1);
+   if(url.hostname==="plan.test" && ["cloud-manifest.webmanifest","brand-icon-192.png","brand-mark.svg"].includes(file))
+     return route.fulfill({path:path.join(base,file)});
+   if(url.hostname!=="plan.test" || !/^[a-z0-9-]+\.(m?js|html|css)$/.test(file) || !fs.existsSync(path.join(base,file))){console.log("blocked",url.hostname,file);return route.abort()}
+   return route.fulfill({contentType:file.endsWith(".css")?"text/css":file.endsWith(".html")?"text/html":"text/javascript",
+     body:file==="cloud-sync.mjs"?"export {};":fs.readFileSync(path.join(base,file),"utf8")});
+ });
+ await page.goto("https://plan.test/cloud-app.html");
+ await page.evaluate(fixture,{width,theme});
+ const click=s=>page.locator(s).first()[width<500?"tap":"click"](),tab=t=>click('[data-stats-section="'+t+'"]');
+ const shot=async label=>{await page.waitForTimeout(100);await page.screenshot({path:path.join(out,width+"-"+label+".png")})};
+ const check=async label=>{
+   const metrics=await page.evaluate(()=>{
+     const controls=[...document.querySelectorAll("#view-stats :is(select,input,.sxTabs button,.stats-section-tab)")].filter(e=>e.offsetWidth);
+     const rect=e=>e.getBoundingClientRect();
+     const low=controls.filter(e=>rect(e).height<43.99).map(e=>[e.outerHTML.slice(0,55),rect(e).height]);
+     const centers=controls.filter(e=>e.matches("select")).flatMap(e=>controls.filter(b=>b!==e && Math.abs(rect(e).y-rect(b).y)<12 &&
+       (Math.abs(rect(e).height-rect(b).height)>2 || Math.abs(rect(e).y+rect(e).height/2-rect(b).y-rect(b).height/2)>2)).map(b=>[e.ariaLabel,b.textContent.slice(0,10)]));
+     return {overflow:document.documentElement.scrollWidth-innerWidth,header:rect(document.querySelector(".stats-header")).height,low,centers};
+   });
+   console.log(width,label,JSON.stringify(metrics));
+   if(!before){assert.ok(metrics.overflow<=1);if(width<=430){assert.deepEqual(metrics.low,[]);assert.deepEqual(metrics.centers,[])}}
+ };
+ await page.waitForSelector("#sx-rank select");
+ const capture=[390,1366,3440].includes(width);
+ if(capture){
+   await page.locator("#sx-rank").evaluate(e=>e.scrollIntoView({block:"center"}));
+   await shot("overview");
+   if(!before){
+     await click('[data-action=leader]');await page.locator(".ranked-detail-name").getByText("Mond",{exact:false}).waitFor();
+     await click('[data-ranked-action=back]');await page.waitForSelector("#sx-rank");
+   }
+ }
+ for(const name of ["overview","players","form","compare","history","ranked"]){
+   await tab(name);
+   if(name==="ranked")await page.waitForSelector("[data-ranked-action=player]");
+   await page.evaluate(()=>scrollTo(0,0));
+   await check(name);
+   if(capture && ["players","ranked"].includes(name))await shot(name);
+   if(name==="players" && width===390 && !before){
+     const picker=page.locator("#sx-players select[data-field=period]").first();
+     for(const index of [1,0,1]){
+       await picker.selectOption({index});
+       assert.ok(await picker.evaluate(e=>document.activeElement!==e));
+     }
+   }
+   {
+     await page.evaluate(()=>document.querySelector("#statsRefresh").click());
+     await page.waitForSelector('#statsReadStatus[data-state=status]');
+     assert.ok(await page.locator('[data-stats-panel="'+name+'"]').isVisible());
+   }
+ }
+ if(capture){
+   if(width===390 && !before){
+     for(const mode of ["attack","defense","all"]){
+       await click("[data-ranked-action=mode][data-value="+mode+"]");
+       const deep=page.locator("[data-ranked-action=tournament]").nth(25);
+       await deep.evaluate(e=>e.scrollIntoView({block:"center"}));
+       const start=await deep.boundingBox(),key=await deep.getAttribute("data-key");
+       await deep.tap();
+       await page.waitForSelector(".ranked-detail-name");
+       await page.evaluate(()=>document.querySelector("#statsRefresh").click());
+       await page.waitForSelector('#statsReadStatus[data-state=status]');
+       await click("[data-ranked-action=back]");
+       assert.equal(await deep.getAttribute("data-key"),key);
+       assert.ok(Math.abs((await deep.boundingBox()).y-start.y)<3);
+       await click("[data-ranked-action=player]");
+       await page.waitForSelector("dialog[open]");
+       await page.keyboard.press("Escape");await page.waitForSelector("dialog[open]",{state:"hidden"});
+     }
+   }
+   await click("[data-ranked-action=player]");await page.waitForSelector("dialog[open]");await check("profile");await shot("profile");
+   if(before)await click('#sx-profile [data-action=ranked]');
+   else {await page.keyboard.press("Escape");await page.waitForSelector("dialog[open]",{state:"hidden"});await click("[data-ranked-action=tournament]")}
+   await page.waitForSelector(".ranked-detail-name");await shot("detail");
+   await click("[data-ranked-action=back]");
+   await tab("overview");
+   await page.evaluate(()=>{window.partial=true;document.querySelector("#statsRefresh").click()});
+   await page.waitForSelector('#statsReadStatus[data-state=status]');
+   await page.locator("#sx-rank").evaluate(e=>e.scrollIntoView({block:"center"}));await shot("partial");
+   await otherViews(page,shot,before);
+ }
+ if(width>=1100){
+   await page.evaluate(()=>(window.show("stats"), document.body.classList.add("sidebar-collapsed")));
+   await check("sidebar-collapsed");
+   if(width===1366 || width===3440){
+     await shot("sidebar");
+     await page.setViewportSize({width:width/2,height:height/2});
+     await check("200%-reflow");await shot("reflow");
+   }
+ }
+ console.log(width,"page errors",errors);
+ assert.deepEqual(errors,[]);
+ await page.close();
+}
+async function otherViews(page,shot,before){
+ await page.evaluate(async()=>{
+   window.show("plan");
+   const ctx={active:true,clanId:"A",hasClanTag:true,clanTag:"#2PYL",role:"viewer",profile:{members:[],locks:[],config:{slots:15,days:5}}};
+   const {createCwlLive}=await import("./cwl-live.mjs");
+   const {createCurrentWarOverview}=await import("./cwl-current-war.mjs");
+   const overview=createCurrentWarOverview({context:()=>ctx,refresh(){}});
+   const team=name=>({name,stars:5,destructionPercentage:80,members:[{name:"Nova",tag:"#YQP",townHallLevel:17,attacks:[]}]});
+   const data={ok:true,active:false,currentWar:{state:"inWar",attacksPerMember:2,teamSize:1,clan:team("Sternenbund"),opponent:team("Eichenwald")}};
+   const live=createCwlLive({sb:{functions:{invoke:async()=>({data})}},context:()=>ctx,storage:{},notify(){},onStatus(){}});
+   live.start();overview.update(data);
+   const bar=document.querySelector("#strategicPublishedStatus");
+   bar.hidden=false;bar.querySelector("span").textContent="Standardplan aktiv · Intelligente Automatik aus";
+ });
+ await page.waitForSelector(".plan-between-cwl-mode");
+ assert.equal(await page.locator("#strategicPublishedStatus").isVisible(),before);
+ await shot("pause");
+ await page.evaluate(async()=>{
+   window.show("activity-goldpass");
+   const {createActivityCampaignView}=await import("./cwl-activity-campaign-view.mjs");
+   const root=document.querySelector("#activityGoldpassContent");
+   window.record={id:"test",title:"Winterrunde",start:"2026-12-10",end:"2027-01-05",today:"2026-12-15",rules:[{metric:"donations",minimum:100}],rows:[],pool:[],revision:1};
+   window.grind=createActivityCampaignView({root,getContext:()=>({owner:true,clanId:"A",clanTag:"#2PYL"}),
+     api:async()=>new Promise((resolve,reject)=>{window.reply=resolve;window.fail=reject})});
+   window.grind.open();
+ });
+ await page.evaluate(()=>window.reply([window.record]));
+ await page.locator(".grind-saved-picker").selectOption("test");
+ await shot("grind-initial");
+ if(!before){
+   await page.emulateMedia({reducedMotion:"reduce"});
+   assert.equal(await page.locator(".cwl-read-start").evaluate(e=>getComputedStyle(e,"::before").animationName),"none");
+   await page.emulateMedia({reducedMotion:"no-preference"});
+ }
+ await page.evaluate(()=>window.reply(window.record));
+ await page.locator(".grind-owner-toolbar button").last().click();
+ await shot("grind-refresh");await page.evaluate(()=>window.fail(Error("offline")));await shot("grind-error");
+ await page.evaluate(async()=>{
+   window.show("goldpass");
+   const {createGoldpassPreview}=await import("./cwl-goldpass-view.mjs");
+   createGoldpassPreview({root:document.querySelector("#goldpassContent"),getContext:()=>({owner:true,clanId:"A",clanTag:"#2PYL"}),
+     getProfile:()=>({}),api:async()=>{
+       const {DEFAULT_RAFFLE_RULES,rafflePreview}=await import("./cwl-goldpass-core.mjs");
+       const evidence={complete:true,warCount:5,ended:5,players:[{tag:"#2PYL",name:"Nova",appearances:5,attacks:5,stars:15,one:0,two:0,three:5,missed:0}]};
+       return {revision:0,eligibility:{},rules:DEFAULT_RAFFLE_RULES,evidence,preview:rafflePreview(evidence,DEFAULT_RAFFLE_RULES,{}),witness:"test"};
+     },listSeasons:()=>new Promise((resolve,reject)=>{window.reply=resolve;window.fail=reject})}).open();
+ });
+ await shot("cwl-initial");await page.evaluate(()=>window.fail(Error("offline")));await shot("cwl-error");
+ await page.locator("#goldpassContent button").first().click();
+ await page.evaluate(()=>window.reply(["2026-12"]));
+ await page.locator(".goldpass-controls button").click();
+ await shot("cwl-refresh");
+ await page.evaluate(()=>window.fail(Error("offline")));
+ const bug=await page.evaluate(()=>{
+   let result;
+   window.open=(url,target)=>{result={url,target}};
+   document.querySelector("#reportBugBtn").click();
+   return new URL(result.url).searchParams.get("body").includes(navigator.userAgent);
+ });
+ assert.equal(bug,true);
+}
+(async()=>{
+ const browser=await engine.launch();
+ try{
+   console.log(engine.name(),browser.version());
+   for(const width of (process.env.WIDTHS||"390,1366,3440,320,360,430,768,1024,1100,1280,1440,1920,2560").split(",").map(Number))
+     await evidence(browser,width,({320:"cyber",360:"cyberlight",430:"light",768:"dark",1366:"light"})[width]||"arena");
+ }finally{await browser.close()}
+})().catch(e=>{console.error(e);process.exitCode=1});
