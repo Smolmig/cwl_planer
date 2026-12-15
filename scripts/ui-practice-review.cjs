@@ -27,7 +27,7 @@ async function fixture({theme,width,delta,praxis}){
   const wars=Array.from({length:216},(_,i)=>({war_key:"w"+i,war_type:"normal",started_at:new Date(now-(i+1)*86400000).toISOString(),
     team_size:50,source:"import",finalized:i!==215,roster_tags:tags,missed_log_complete:true,opponent_name:"Team "+i}));
   const attacks=wars.slice(0,8).flatMap((w,j)=>members.map((m,i)=>({war_key:w.war_key,attacker_tag:m.playerTag,defender_tag:"#Q"+i,
-    attacker_name:m.name,attacker_th:m.townHall,defender_th:17,stars:(i+j)%3?3:2,destruction:praxis && j===0?null:95,attack_order:i+1})));
+    attacker_name:m.name,attacker_th:praxis && j===0?null:m.townHall,defender_th:17,stars:(i+j)%3?3:2,destruction:praxis && j===0?null:95,attack_order:i+1})));
   const side=(count,triples)=>({count,limit:12,trophies:210,averageStars:2.5,starSamples:count,averageDestruction:91,
     destructionSamples:count,tripleSamples:count,tripleRate:triples/count,triples});
   const rows=members.slice(0,46).map((m,i)=>({player_tag:m.playerTag,active:true,state:"ok",observed_at:new Date(now-300000).toISOString(),
@@ -50,7 +50,8 @@ async function fixture({theme,width,delta,praxis}){
     if(delta){
       if(name==="cwl_ranked_player"){
         window.detailRequest=p;
-        return {data:{detail:finals.find(r=>r.player_tag===p.p_player),history:finals}};
+        const source=praxis && p.p_season!==window.prev ? (window.mode==="current"?rows:live) : finals;
+        return {data:{detail:source.find(r=>r.player_tag===p.p_player),history:source}};
       }
       window.reads.push(p.p_season);
       if(p.p_clan!=="A")return {data:{rows:[],seasons:[]}};
@@ -218,7 +219,7 @@ async function reviewPraxis(page,width,shot,tab,check){
  await tile.getByText(/231 Angriffe ausgewertet/).waitFor();
  await check("overview");
  console.log(width,"Ranked overview height",Math.round((await tile.boundingBox()).height));
- if([390,1366,3440].includes(width))await shotTile("overview");
+ if([320,390,1366,3440].includes(width))await shotTile("overview");
  if(!before && width===390){
    const tiers=tile.locator('details[data-ranked-details="tiers"]');
    await tiers.locator("summary").tap();
@@ -294,6 +295,16 @@ async function reviewPraxis(page,width,shot,tab,check){
    await dialog.locator('[data-action=close]').click();
    await dialog.waitFor({state:"hidden"});
    if(width===1366)assert.ok(await name.evaluate(e=>e===document.activeElement));
+   if(!before){
+     const key=JSON.parse(await detail.getAttribute("data-key"));
+     await detail[width===390?"tap":"click"]();
+     await page.locator(".ranked-detail-name").waitFor();
+     await page.waitForFunction(()=>window.detailRequest);
+     assert.deepEqual(await page.evaluate(()=>[window.detailRequest.p_player,window.detailRequest.p_season,window.detailRequest.p_group]),key);
+     assert.equal(await dialog.isVisible(),false);
+     await page.locator("[data-ranked-action=back]").click();
+     await detail.waitFor();
+   }
  }
  for(const section of ["players","form"]){
    await tab(section);
