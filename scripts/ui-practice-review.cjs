@@ -40,7 +40,8 @@ async function fixture({theme,width}){
       const detail=rows.find(r=>r.player_tag===p.p_player);
       return {data:{detail,history:[detail]}};
     }
-    return {data:{rows:window.partial?[{...rows[0],summary:{...rows[0].summary,attack:{...side(1,1),limit:null}}}]:rows,seasons:[rows[0].summary.seasonId]}};
+    const ranked=window.reorder?rows.map((r,i)=>i===25?{...r,summary:{...r.summary,totalTrophies:890}}:r):rows;
+    return {data:{rows:window.partial?[{...rows[0],summary:{...rows[0].summary,attack:{...side(1,1),limit:null}}}]:ranked,seasons:[rows[0].summary.seasonId]}};
   }};
   window.stats=createCloudStats({sb,context:()=>({active:true,clanId:"A",role:width>1000?"owner":"viewer",memberTags:tags,memberProfiles:members}),notify(){}});
   await window.stats.load();
@@ -123,11 +124,16 @@ async function evidence(browser,width,theme){
        const start=await deep.boundingBox(),key=await deep.getAttribute("data-key");
        await deep.tap();
        await page.waitForSelector(".ranked-detail-name");
-       await page.evaluate(()=>document.querySelector("#statsRefresh").click());
+       await page.evaluate(sortChanged=>{
+         window.reorder=sortChanged;
+         document.querySelector("#statsRefresh").click();
+       },mode==="all");
        await page.waitForSelector('#statsReadStatus[data-state=status]');
        await click("[data-ranked-action=back]");
-       assert.equal(await deep.getAttribute("data-key"),key);
-       assert.ok(Math.abs((await deep.boundingBox()).y-start.y)<3);
+       const returned=mode==="all"?page.locator("[data-ranked-action=tournament]").nth(27):deep;
+       assert.equal(await returned.getAttribute("data-key"),key);
+       assert.equal(await returned.evaluate(e=>document.activeElement===e),true);
+       assert.ok(Math.abs((await returned.boundingBox()).y-start.y)<3);
        await click("[data-ranked-action=player]");
        await page.waitForSelector("dialog[open]");
        await page.keyboard.press("Escape");await page.waitForSelector("dialog[open]",{state:"hidden"});
@@ -136,7 +142,13 @@ async function evidence(browser,width,theme){
    await click("[data-ranked-action=player]");await page.waitForSelector("dialog[open]");await check("profile");await shot("profile");
    if(before)await click('#sx-profile [data-action=ranked]');
    else {await page.keyboard.press("Escape");await page.waitForSelector("dialog[open]",{state:"hidden"});await click("[data-ranked-action=tournament]")}
-   await page.waitForSelector(".ranked-detail-name");await shot("detail");
+   await page.waitForSelector(".ranked-detail-name");
+   if(!before){
+     await page.locator(".ranked-headline-metrics").getByText("Gruppenrang",{exact:true}).waitFor();
+     assert.ok(await page.locator(".ranked-headline-metrics dd").evaluateAll(items=>
+       items.length===6 && items.every(e=>e.scrollWidth<=e.clientWidth+1)));
+   }
+   await shot("detail");
    await click("[data-ranked-action=back]");
    await tab("overview");
    await page.evaluate(()=>{window.partial=true;document.querySelector("#statsRefresh").click()});

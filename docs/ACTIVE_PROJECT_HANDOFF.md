@@ -4,7 +4,7 @@ Vor und nach jeder Aufgabe gelten AGENTS.md und docs/START_HERE.md. Prioritäten
 
 ## UI-Praxisrunde zur unabhängigen Abnahme
 
-Branch `feat/110-ranked-praxis` ab 5fd017a, UI-Stand 695b9ce und Browservergleich 73bfd0b. [Prüfbericht, Bildindex und offene Grenzen](UI_PRACTICE_REVIEW.md). #110 Ranked und Statistik, #226 mobile Bedienung, #489 Pause, #118/#424 private Ladeanzeigen, #46 nur Konzept, #213 Regression. Laufende Ranked-Limits sind im Collector regulär unbekannt. Kein Vergleich ohne belegte Basis. Maßgeblich bleiben Draft-Head und zugehörige CI. Vor Freigabe echte Safari/PWA, unabhängige Prüfung und Release-Checkliste offen. Keine Veröffentlichung oder Produktionsänderung.
+Branch `feat/110-ranked-praxis` ab 5fd017a, Browservergleich ab 73bfd0b, mobile Nachprüfung auf c14b9d2 mit anschließender Korrektur des Gruppenrangs. [Prüfbericht, Bildindex und offene Grenzen](UI_PRACTICE_REVIEW.md). #110 Ranked und Statistik, #226 mobile Bedienung, #489 Pause, #118/#424 private Ladeanzeigen, #46 nur Konzept, #213 Regression. Laufende Ranked-Limits sind im Collector regulär unbekannt. Kein Vergleich ohne belegte Basis. Maßgeblich bleiben Draft-Head und zugehörige CI. Vor Freigabe echte Safari/PWA, unabhängige Prüfung und Release-Checkliste offen. Keine Veröffentlichung oder Produktionsänderung.
 
 ## Aktuell: Cloud v1.72.0 veröffentlicht und Backend verifiziert
 

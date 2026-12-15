@@ -33,7 +33,7 @@ Stand der lokalen Prüfungen. Die CI-Zuordnung für den finalen Head im PR ergä
 |ID|Status|Nachweis und Prüfumfang|
 |---|---|---|
 |A1|bestanden|cloud-ranked-browser und ui-practice-review, Enter/Space und Touch in drei Modi, Profil und direkte Details, keine verschachtelten Buttons|
-|A2|bestanden|Historienfilter und Suche inkl. fehlerhaftem Refresh in cloud-ranked-browser, Scrollrückkehr Zeile 26 mit Refresh im Browservergleich, Profilrückkehr in stats-workspace-browser|
+|A2|bestanden|Historienfilter und Suche inkl. fehlerhaftem Refresh in cloud-ranked-browser, Scroll- und Fokusrückkehr nach Wechsel von Zeile 26 auf 28 durch Refresh im Browservergleich, Profilrückkehr in stats-workspace-browser|
 |B1|bestanden|ranked-clan-overview, 54 Mitglieder mit Duplikaten, fremdem Tag, Gruppenwiderspruch und alter Saison|
 |B2|bestanden|ranked-clan-overview und partial, unbekannte Limits, Ablauf und Einzelstand|
 |B3|bestanden|ranked-clan-overview, stats-analysis und ranked-statistics, getrennte Nenner und Gutschriften|
@@ -64,7 +64,7 @@ Im ZIP zeigen chromium.html und webkit.html die Bildpaare mit benanntem Prüfber
 |grind-initial, cwl-initial, jeweiliges refresh und error|Verwaltungsinhalt und Aktualisieren-Button|
 |sidebar, reflow|Eingeklappte Navigation und halbierter CSS-Viewport als 200-%-Reflow-Näherung|
 
-Breiten in CSS-px 320, 360, 390, 430, 768, 1024, 1100, 1280, 1366, 1440, 1920, 2560 und 3440. Messprotokolle je Engine enthalten Höhe, Überlauf, niedrige Controls und Abweichungen. Die 44-px-Grenze wird mobil bis 430 geprüft. Bei Desktop sind kompaktere Controls zulässig. Der erste CI-Bildlauf auf 69ab57d meldete bei 320 px eine Abweichung zwischen Zeitraum und CWL. Die Tabs haben dort jetzt eine eigene Zeile. Die Ranglistenfilter für Saison und Sortierung nutzen bei sehr geringer Breite je eine volle Zeile. Keine echte Safari-/PWA- oder physische Zoomabnahme.
+Breiten in CSS-px 320, 360, 390, 430, 768, 1024, 1100, 1280, 1366, 1440, 1920, 2560 und 3440. Messprotokolle je Engine enthalten Höhe, Überlauf, niedrige Controls und Abweichungen. Die 44-px-Grenze wird mobil bis 430 geprüft. Bei Desktop sind kompaktere Controls zulässig. Der erste CI-Bildlauf auf 69ab57d meldete bei 320 px eine Abweichung zwischen Zeitraum und CWL. Die Tabs haben dort jetzt eine eigene Zeile. Die Ranglistenfilter für Saison und Sortierung nutzen bei sehr geringer Breite je eine volle Zeile. Die visuelle WebKit-Kontrolle zu c14b9d2 zeigte zusätzlich eine Kollision im berechneten Gruppenrang. Das Label steht nun separat über dem Wert. Die Detailprüfung misst alle sechs Werte auf Überlauf. Keine echte Safari-/PWA- oder physische Zoomabnahme.
 
 ## Problem melden
 

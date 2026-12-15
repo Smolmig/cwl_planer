@@ -224,12 +224,13 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (!selected) return;
     const row=playerData?.detail ?? selected, s=row.summary;
     const phase=sourceNote(row);
-    const rank=s.placement ? "#"+value(s.placement) : s.calculatedPlacement ? "#"+value(s.calculatedPlacement)+" (Gruppenrang)" : "–";
+    const placement=s.placement || s.calculatedPlacement;
     const modeLabel={ranked:"Ranked",legend_modified:"Legenden-Liga mit Modifikatoren",legend1:"Legenden-Liga I · Defense mit Trophäenabzug"}[s.mode];
     root.querySelector(".ranked-detail-name").textContent=playerName(row);
     root.querySelector(".ranked-detail-context").textContent=[league(s),seasonDate(s.seasonId),phase,s.townHallLevel ? "RH "+s.townHallLevel : null].filter(Boolean).join(" · ");
     root.querySelector(".ranked-headline-metrics").innerHTML=[
-      highlight("Gesamttrophäen",value(s.totalTrophies)),highlight("Turnierplatz",rank),
+      highlight("Gesamttrophäen",value(s.totalTrophies)),
+      highlight(!s.placement && s.calculatedPlacement ? "Gruppenrang" : "Turnierplatz",placement ? "#"+value(placement) : "–"),
       highlight("Angriffstrophäen",signed(s.attack.trophies)),
       highlight(s.defense.totalTrophies==null?"Defense im Log":"Defense-Trophäen",signed(s.defense.totalTrophies ?? s.defense.trophies)),
       highlight("Angriffe",count(s.attack)),highlight("Defense",count(s.defense))
