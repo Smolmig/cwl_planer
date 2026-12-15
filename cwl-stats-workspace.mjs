@@ -528,7 +528,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     };
     const s=honor?.summary;
     const award=s ? `<button class="sxRankHonor" data-action="leader" data-player="${esc(honor.player_tag)}" data-week="${esc(s.seasonId)}">
-      <span class="sxHonorIcon" aria-hidden="true">🏆</span><span><small>Ehrenplatz · Woche ab ${date(weekStart(s.seasonId))}</small>
+      <span class="sxHonorIcon" aria-hidden="true">🏆</span><span><small>Bester Spieler · Woche ab ${date(weekStart(s.seasonId))}</small>
       <b>${esc(s.name||honor.player_tag)}</b><small>${esc(league(s))} · ${s.placement?"Platz "+fmt(s.placement):s.calculatedPlacement?"Gruppenrang "+fmt(s.calculatedPlacement):"Platz offen"} · ${fmt(s.totalTrophies)} Trophäen</small></span><span aria-hidden="true">›</span></button>`:"";
     const currentLabel=total===1?"bestätigter Teilnehmer":"bestätigte Teilnehmer";
     const past=week==="previous";

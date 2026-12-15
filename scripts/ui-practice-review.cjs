@@ -241,6 +241,7 @@ async function reviewPraxis(page,width,shot,tab,check){
  if(!before && width===390){
    const award=tile.locator(".sxRankHonor"),weeks=tile.locator(".sxRankWeeks");
    await award.waitFor();
+   assert.match(await award.innerText(),/Bester Spieler · Woche ab/);
    const oldWeek=await award.getAttribute("data-week");
    const historic=weeks.getByRole("button",{name:"Abgeschlossene Woche"});
    const current=weeks.getByRole("button",{name:"Aktuelle Woche"});
@@ -300,10 +301,26 @@ async function reviewPraxis(page,width,shot,tab,check){
  const name=page.locator('[data-ranked-action=player]').first(), detail=page.locator('[data-ranked-action=tournament]').first();
  await name.waitFor();
  await check("ranked");
+ const cue=async(action,selector)=>{
+   const target=selector?action.locator(selector):action;
+   await page.mouse.move(0,0);
+   const idle=await target.evaluate(e=>getComputedStyle(e).color);
+   await action.hover();
+   if(!before)assert.ok(await target.evaluate((e,idle)=>{
+     const css=getComputedStyle(e);
+     const probe=document.createElement("span");
+     probe.style.color="var(--primary)";
+     e.append(probe);
+     const expected=getComputedStyle(probe).color;
+     probe.remove();
+     return css.color===expected && css.color!==idle && css.textDecorationLine==="none";
+   },idle));
+ };
  const hover=async (action,label)=>{
    await action.scrollIntoViewIfNeeded();
    const row=action.locator(".."),box=await row.boundingBox();
-   await action.hover();
+   const selector=label==="ranked-name"?".ranked-player-name":label==="ranked-turnier"?".ranked-chevron":".sxPlayerLabel";
+   await cue(action,selector);
    if(!before){
      assert.deepEqual(await row.boundingBox(),box);
      assert.equal(await action.evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
@@ -363,13 +380,13 @@ async function reviewPraxis(page,width,shot,tab,check){
    if(width!==1366)continue;
    await hover(row.locator(".sxRow"),section+"-hauptaktion");
    const info=row.locator("[data-note]");
-   await info.hover();
+   await cue(info);
    if(section==="form"){
      assert.ok(await panel.locator("select").first().evaluate(e=>{
        const css=getComputedStyle(e);
        return css.appearance==="none" && css.colorScheme==="dark";
      }));
-     assert.ok(await info.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine.includes("underline")));
+     assert.ok(await info.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine==="none"));
      await shot("form-info-hover");
    }
    if(!before){
@@ -382,8 +399,8 @@ async function reviewPraxis(page,width,shot,tab,check){
      await row.locator(".sxTip button").click();
      if(section==="form"){
        const curve=row.locator("[data-curve]");
-       await curve.hover();
-       assert.ok(await curve.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine.includes("underline")));
+       await cue(curve);
+       assert.ok(await curve.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine==="none"));
        await shot("form-verlauf-hover");
        await info.focus();
        await page.keyboard.press("Tab");
