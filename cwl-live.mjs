@@ -383,6 +383,9 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const between=ctx.active&&model.mode==="idle"&&confirmedNoCwl;
     view.classList.toggle("plan-postseason-mode",!!postseason);
     view.classList.toggle("plan-between-cwl-mode",!!between);
+    // Transition may already carry a new CWL. Keep its warnings visible.
+    view.classList.toggle("plan-confirmed-pause",!!(ctx.active && ctx.hasClanTag &&
+      ctx.clanId===activeClan && (model.mode==="postseason" || between)));
     host.hidden=!postseason&&!between;
     // Outside a running/finished normal CW, the latest CWL recap is the
     // only meaningful Plan-page content. Never let it collapse to an empty

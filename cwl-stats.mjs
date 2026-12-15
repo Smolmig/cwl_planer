@@ -1,10 +1,10 @@
-import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.72.0";
-import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.72.0";
-import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.72.0";
+import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.73.0";
+import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.73.0";
+import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.73.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
-import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.72.0";
-import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.72.0";
-import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.72.0";
+import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.73.0";
+import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.73.0";
+import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.73.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
 import {computeComparableForm} from "./cwl-comparable-form.mjs?v=1.16.3";
 const $=id=>document.getElementById(id);
@@ -70,7 +70,19 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       status.setAttribute("aria-live","polite");
       header.append(status);
     }
-    status.textContent=message;
+    $("statsRefresh")?.setAttribute("aria-busy",String(kind==="loading"));
+    const compact=kind==="status" && message && wars.length && !sourceReconciliation.conflicts.length;
+    if(compact){
+      const disclosure=document.createElement("details"),summary=document.createElement("summary");
+      const pending=wars.filter(w=>w.finalized!==true).length;
+      summary.textContent=(message.includes("Ranked geprüft")?"Kriege und Ranked geprüft · ":"")+
+        wars.length+" Kriege"+(pending?" · "+pending+" unbestätigt":"")+" · Details";
+      disclosure.append(summary,document.createTextNode(message+
+        (collectorHealth?.last_success_at?" Laufende Kriege bleiben bis zum Abschluss vorläufig.":"")+
+        (manual && sourceReconciliation.deduplicatedWars?" · "+sourceReconciliation.deduplicatedWars+" doppelte Kriege nur einmal ausgewertet.":"")));
+      disclosure.open=!!status.querySelector("details")?.open;
+      status.replaceChildren(disclosure);
+    }else status.textContent=message;
     status.dataset.state=kind;
     status.setAttribute("role",kind==="error"?"alert":"status");
   }
@@ -82,35 +94,45 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   function getMemberForm(tag){return scope===context().clanId?cachedMemberForms.get(cleanTag(tag))||null:null}
   function getMemberFormV2(tag){return scope===context().clanId?cachedMemberFormsV2.get(cleanTag(tag))||null:null}
   window.CWLCloudStats={getPlayerStats,getRecentPlayerStats,getComparablePlayerStats,getMemberForm,getMemberFormV2,compareMemberFormV2,onUpdate:()=>window.CWLRefreshMembers?.()};
-  let rankedView,rankedImport,overviewMemo,rankSnapshot;
-  function readRanked(){
+  let rankedView,rankedImport,overviewMemo;
+  const rankSnapshots=new Map();
+  function readRanked(season=null){
     const clan=context().clanId;
-    if(rankSnapshot?.clan===clan&&Date.now()-rankSnapshot.at<300000)return rankSnapshot.pending;
-    const pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:clan,p_season:null}))
+    const cached=rankSnapshots.get(season);
+    const previous=cached?.clan===clan ? cached : null;
+    if(previous && (previous.busy || Date.now()-previous.at<300000))return previous.pending;
+    const entry={clan,at:Date.now(),busy:true,rows:previous?.rows};
+    rankSnapshots.set(season,entry);
+    entry.pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:clan,p_season:season}))
       .then(result=>{
         const rows=result?.data?.rows;
-        if(!Array.isArray(rows) || rows.some(row=>!row?.summary || !row.player_tag))
-          throw Error("ranked_overview_unavailable");
+        if(result?.error || !Array.isArray(rows) || rows.some(row=>!row?.summary || !row.player_tag ||
+          (season && row.summary.seasonId!==season)))throw Error("ranked_overview_unavailable");
+        const old=new Map(entry.rows?.map(r=>[r.player_tag,r]));
+        for(const row of rows){
+          const prior=old.get(row.player_tag);
+          if(prior && prior.summary.seasonId===row.summary.seasonId &&
+            prior.summary.groupTag===row.summary.groupTag && Date.parse(prior.observed_at)>Date.parse(row.observed_at))
+            throw Error("ranked_stale_overview");
+        }
+        entry.rows=rows;
         return result;
-      });
-    const entry=rankSnapshot={clan,at:Date.now(),pending,busy:true};
-    const done=result=>{
-      entry.busy=false;
-      if(rankSnapshot===entry && (!result?.data || result.error)) rankSnapshot=null;
-    };
-    pending.then(done,()=>done(null));
-    return pending;
+      }).catch(error=>{entry.at=0;throw error}).finally(()=>{entry.busy=false});
+    return entry.pending;
   }
   const workspace=$("sx-profile")&&mountStatistics({root:$("view-stats"),sb,readRanked,context,
     navigate:next=>{setStatsSection(next);if(next!=="ranked")render()},
-    openRanked:row=>rankedImport?.then(()=>{if(section==="ranked")rankedView?.openPlayer(row)})});
-  function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=rankSnapshot=null;for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
+    openRanked:(row,back)=>{
+      const clan=context().clanId;
+      rankedImport?.then(()=>{if(section==="ranked" && context().active && context().clanId===clan)rankedView?.openPlayer(row,back)});
+    }});
+  function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=null;rankSnapshots.clear();for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
 
   function showRanked(){
     const root=$("statsRanked");
     if(!root || !context().active || !context().clanId)return;
     if(rankedView){rankedView.show();return}
-    rankedImport??=import("./cwl-ranked-view.mjs?v=1.72.0").then(({createRankedView})=>{
+    rankedImport??=import("./cwl-ranked-view.mjs?v=1.73.0").then(({createRankedView})=>{
       rankedView=createRankedView({root,sb,context,readRanked,onProfile:workspace?.openRankedProfile,onSeason:workspace?.historicalRows});
       if(section==="ranked")rankedView.show();
     }).catch(()=>{
@@ -144,7 +166,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const freshness=$("statsCollectorHealth");
     if(freshness){
       const presentation=collectorHealthDisplay(collectorHealth,enabled);
-      freshness.textContent=presentation.text;
+      if(presentation.state==="ok"){
+        const extra=document.createElement("span");
+        extra.className="stats-health-note";
+        extra.textContent=" Laufende Kriege bleiben bis zum Abschluss vorläufig.";
+        freshness.replaceChildren(document.createTextNode(presentation.text.split(" Laufende")[0]),extra);
+      }else freshness.textContent=presentation.text;
       freshness.dataset.health=presentation.state;
     }
     const canImport=enabled&&(ctx.role==="owner"||ctx.role==="editor");
@@ -714,14 +741,15 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const run=manual={clanId,epoch:version+1,errors:new Set(),details:[]};
       const history=load();
       const epoch=version;
-      if(!rankSnapshot?.busy) rankSnapshot=null;
+      for(const entry of rankSnapshots.values())if(!entry.busy)entry.at=0;
       const ranked=readRanked();
-      workspace?.refreshRanked();
+      const projection=workspace?.refreshRanked();
       const current=()=>epoch===version && context().active && context().clanId===clanId;
       try{
-        const results=await Promise.allSettled([history,ranked,rankedView?.refresh(ranked)]);
+        const results=await Promise.allSettled([history,ranked,rankedView?.refresh(ranked),projection]);
         if(!current())return;
-        const [warsRead,latest,view]=results;
+        const [warsRead,latest,view,overview]=results;
+        if(overview.status==="rejected" || overview.value===false)run.errors.add("Ranked-Überblick");
         if(warsRead.status==="rejected")run.errors.add("Kriegshistorie");
         if(latest.value?.error || !Array.isArray(latest.value?.data?.rows))run.errors.add("Ranked");
         if(view.status==="rejected" || view.value===false)run.errors.add("Ranked-Auswahl");

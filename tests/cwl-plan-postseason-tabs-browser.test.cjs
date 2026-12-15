@@ -52,6 +52,9 @@ test("After CWL: 3 tabs; on CW battle collapses recap only once; on preparation 
     await page.setContent(pageHTML);
     await page.addScriptTag({content:fixture});
     await page.evaluate(()=>window.demo.refresh());
+    const status=page.locator("#strategicPublishedStatus");
+    await status.evaluate(e=>{e.hidden=false;e.querySelector("span").textContent="Standardplan aktiv"});
+    assert.equal(await status.isVisible(),false);
     const details=page.locator("#planCwlPostseason");
     assert.equal(await details.isVisible(),true);
     assert.equal(await details.evaluate(e=>e.open),true);
@@ -74,6 +77,7 @@ test("After CWL: 3 tabs; on CW battle collapses recap only once; on preparation 
     await page.evaluate(()=>window.demo.setWar("preparation",true));
     assert.equal(await details.evaluate(e=>e.open),false,"later preparation folds the recap");
     await page.evaluate(()=>window.demo.newSeason());
+    assert.equal(await status.isVisible(),true);
     assert.equal(await details.isVisible(),false,
       "The confirmed new CWL should restore the normal planner");
     assert.equal(await page.locator("#view-plan").evaluate(e=>e.classList.contains("plan-postseason-mode")),false);

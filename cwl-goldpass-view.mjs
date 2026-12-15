@@ -1,5 +1,5 @@
-import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.72.0";
-import {DEFAULT_RAFFLE_RULES,RAFFLE_PRESETS,starThresholds,raffleTicketBreakdown,collectRaffleEvidence,rafflePreview,sampleRaffle,rafflePresetKey} from "./cwl-goldpass-core.mjs?v=1.72.0";
+import {renderDrawReveal,redrawRaffleRead} from "./cwl-raffle-reveal.mjs?v=1.73.0";
+import {DEFAULT_RAFFLE_RULES,RAFFLE_PRESETS,starThresholds,raffleTicketBreakdown,collectRaffleEvidence,rafflePreview,sampleRaffle,rafflePresetKey} from "./cwl-goldpass-core.mjs?v=1.73.0";
 const pct=new Intl.NumberFormat("de-AT",{style:"percent",maximumFractionDigits:2});
 const month=new Intl.DateTimeFormat("de-AT",{month:"long",year:"numeric",timeZone:"UTC"});
 const el=(tag,text="",className="")=>{const n=document.createElement(tag);if(text)n.textContent=text;if(className)n.className=className;return n};
@@ -53,12 +53,12 @@ function playerPager(state){
 export function createGoldpassPreview({root,getProfile,getContext,api=null,listSeasons=null,confirmDraw=async()=>false}){
  let scope=null,season="",rules={...RAFFLE_PRESETS.fair},eligibility=Object.create(null),seasons=[];
  const listState={query:'',filter:'all',page:0};
- let server=null,serverSeasons=[],organizerConfirmed=false,dirty=false,busy=false,serial=0,message="",animateNextDraw=false,customOpen=false;
+ let server=null,serverSeasons=[],organizerConfirmed=false,dirty=false,reading=false,busy=false,serial=0,message="",animateNextDraw=false,customOpen=false;
  const allowed=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const scopeOf=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  const matches=(token,target,context)=>token===serial&&season===target&&scope===scopeOf(context)&&scope===scopeOf(allowed());
  const resetDraft=()=>{Object.assign(listState,{query:'',filter:'all',page:0});animateNextDraw=false;customOpen=false;rules={...RAFFLE_PRESETS.fair};eligibility=Object.create(null);server=null;organizerConfirmed=false;dirty=false;message=""};
- const reset=()=>{serial++;busy=false;season="";serverSeasons=[];seasons=[];resetDraft();root.replaceChildren()};
+ const reset=()=>{reading=false;root.removeAttribute("aria-busy");serial++;busy=false;season="";serverSeasons=[];seasons=[];resetDraft();root.replaceChildren()};
  function rebuildSeasons(){
   const c=allowed();if(!c)return;
   const map=new Map(raffleSeasons(getProfile(),c.clanTag).map(e=>[e.season,e]));
@@ -83,7 +83,11 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  }
  async function loadServer({includeList=false}={}){
   const c=allowed();if(!api||!c||scope!==scopeOf(c)||busy)return;
-  const token=++serial;busy=true;message="Serverstand wird geladen …";render();
+  const restore=root.querySelector(".goldpass-controls button")===root.ownerDocument.activeElement;
+  const keptSeason=server && !dirty ? season : null;
+  const redraw=()=>keptSeason===season ? redrawRaffleRead(root,render) : render();
+  reading=true;
+  const token=++serial;busy=true;message="Verlosungen werden geladen …";redraw();
   try{
    if(includeList&&listSeasons){
     const incoming=await listSeasons(c);
@@ -91,14 +95,18 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
     if(Array.isArray(incoming))serverSeasons=incoming.filter(validSeason);
     rebuildSeasons();
    }
-   message="CWL-Saison und gespeicherte Losregeln abrufen …";render();
+
    const target=season;
    if(!target){message="Noch keine CWL-Saison vorhanden.";return}
    const result=await api({context:c,season:target,action:"read"});
    if(!matches(token,target,c))return;
    adopt(result);message="";
   }catch(error){if(token===serial&&scope===scopeOf(allowed())){server=null;message=failure(error)}}
-  finally{if(token===serial&&scope===scopeOf(allowed())){busy=false;render()}}
+  finally{if(token===serial&&scope===scopeOf(allowed())){
+   reading=false;busy=false;redraw();
+   if(restore && root.ownerDocument.activeElement===root.ownerDocument.body)
+    root.querySelector(".goldpass-controls button")?.focus({preventScroll:true});
+  }}
  }
  async function run(action){
   const c=allowed(),target=season;
@@ -124,7 +132,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  function refresh(){const c=allowed();if(!c||scope!==scopeOf(c)){reset();return}
   // A background data update must not interrupt a recorded reveal.
   if(root.querySelector("[data-raffle-animation]:not([hidden])"))return;
-  rebuildSeasons();render()}
+  rebuildSeasons();if(server&&!dirty)redrawRaffleRead(root,render);else render()}
  function renderOfficial(result){
   const o=result.official,animate=animateNextDraw,details=el("div");animateNextDraw=false;
   root.append(renderDrawReveal({winnerName:o.winnerName,winnerTag:o.winnerTag,animate,weighted:true,
@@ -139,7 +147,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   for(const r of o.preview.rows){
    const wrap=el("article","","goldpass-player goldpass-compact-player"),head=el("div","","goldpass-player-head");
    head.append(el("strong",r.name+(r.tag===o.winnerTag?" · Gewinner": "")),el("strong",pct.format(Number(r.probability)),"goldpass-chance"));
-   const detail=el('details');detail.append(el('summary','Losdetails'),el('small',r.tag,'statusline'),el('p',breakdownText(r,o.rules,o.evidence.warCount),'statusline'));
+   const detail=el('details');detail.dataset.player=r.tag;detail.append(el('summary','Losdetails'),el('small',r.tag,'statusline'),el('p',breakdownText(r,o.rules,o.evidence.warCount),'statusline'));
    wrap.append(head,el('p',metricsText(r),'statusline'),el('p',reasons[r.reason]||r.reason||'Teilnahmeberechtigt'+(r.decision?.missedException&&r.missed?' · Fehlangriff-Ausnahme':''),'statusline'),detail);pager.rows.append(wrap);entries.push({r,wrap});
   }pager.set(entries);
   const audit=el("details"),summary=el("summary","Ziehungsnachweis");
@@ -148,6 +156,10 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  }
  function render(){
   root.replaceChildren();
+  root.setAttribute("aria-busy",String(busy));
+  if(reading && !server){
+   const status=el("p","Verlosungen werden geladen …","cwl-read-start");status.setAttribute("role","status");root.append(status);return;
+  }
   if(!seasons.length){
    const info=el("p",busy?(message||"Serverstand wird geladen …"):message||"Noch keine belegten CWL-Daten dieses Clans gespeichert.","season-empty");
    info.setAttribute("role","status");if(busy)info.dataset.cwlLoading="true";root.append(info);
@@ -167,9 +179,10 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   const top=el("div","","goldpass-controls");top.append(field("CWL-Saison",select));
   const refreshButton=el("button",dirty?"Neu laden (Entwurf verwerfen)":"Gespeicherte Daten aktualisieren","btn small");
   refreshButton.type="button";refreshButton.disabled=busy;
-  refreshButton.onclick=()=>{if(api){resetDraft();refresh();loadServer({includeList:true})}else refresh()};
+  refreshButton.onclick=()=>{if(api){if(dirty)resetDraft();loadServer({includeList:true})}else refresh()};
+  if(reading)refreshButton.setAttribute("aria-busy","true");
   top.append(refreshButton);root.append(top);
-  if(message){const msg=el("p",message,"statusline");msg.setAttribute("role","status");if(busy)msg.dataset.cwlLoading="true";root.append(msg)}
+  if(message){const msg=el("p",message,"statusline");msg.setAttribute("role","status");if(reading)msg.classList.add("cwl-read-caption");else if(busy)msg.dataset.cwlLoading="true";root.append(msg)}
   if(server?.official){renderOfficial(server);return}
   // Final server data is authoritative; partial local live evidence is just a
   // provisional preview and never enables a draw.
@@ -275,7 +288,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
       input.onchange=()=>{eligibility[r.tag]={...(eligibility[r.tag]||{}),[key]:input.checked};dirty=true;if(key==="organizer"){organizerConfirmed=false;if(organizer)organizer.checked=false}update()};
       checks[key]=input;(['organizer','excluded'].includes(key)?primary:options).append(field(label,input));
      }
-     const edit=el("details");edit.append(el("summary","Losdetails & Ausnahmen"),el('small',r.tag,'statusline'),breakdown,options);wrap.append(primary,edit);rows.append(wrap);node={wrap,chance,metrics,reason,breakdown,checks};rowNodes.set(r.tag,node);
+     const edit=el("details");edit.dataset.player=r.tag;edit.append(el("summary","Losdetails & Ausnahmen"),el('small',r.tag,'statusline'),breakdown,options);wrap.append(primary,edit);rows.append(wrap);node={wrap,chance,metrics,reason,breakdown,checks};rowNodes.set(r.tag,node);
     }
     node.chance.textContent=pct.format(Number(r.probability));node.metrics.textContent=metricsText(r);
     node.breakdown.textContent=breakdownText(r,rules,e.warCount);

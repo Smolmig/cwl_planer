@@ -55,8 +55,8 @@ const buttons = (items,selected,kind) => Object.entries(items).map(([id,label])=
   '" aria-pressed="'+(id===selected)+'">'+label+"</button>").join("");
 const options = (values,selected) => values.map(([key,label])=>'<option value="'+markup(key)+'"'+
   (String(key)===selected ? " selected" : "")+">"+markup(label)+"</option>").join("");
-const fact = (label,text,samples) => '<div><dt>'+label+'</dt><dd>'+text+(samples>0 ?
-  ' <small>aus '+value(samples)+'</small>' : '')+'</dd></div>';
+const metricFact = (label,text,samples,side) => '<div><dt>'+label+'</dt><dd>'+text+(samples>0 ?
+  ' <small>aus '+value(samples)+(side==='attack'?(samples===1?' Angriff':' Angriffen'):(samples===1?' Verteidigung':' Verteidigungen'))+'</small>' : '')+'</dd></div>';
 const highlight = (label,text) => '<div><dt>'+label+'</dt><dd>'+text+'</dd></div>';
 const rowStats = (entry,mode) => {
   if (mode==="all") return [
@@ -99,6 +99,7 @@ function fightColumn(detail,side,layout,shownSide) {
     '</section>';
 }
 function summarySide(entry,side) {
+  const fact=(label,text,samples)=>metricFact(label,text,samples,side);
   const s=entry[side];
   const trophyTotal=side==="attack" ? s.trophies : s.totalTrophies ?? s.trophies;
   const values=[
@@ -137,18 +138,35 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
   const syncStatus = root.querySelector(".ranked-sync");
   const controls = Object.fromEntries([...root.querySelectorAll("[data-ranked-filter]")].map(el=>[el.dataset.rankedFilter,el]));
   let clan, epoch=0, selectionEpoch=0, opened=false, overview=new Map(), overviewRequests=new Map();
+  const rowKey=row=>JSON.stringify([row.player_tag,row.summary.seasonId,row.summary.groupTag]);
+  let origin, backToOverview;
+  function returnToList(){
+    selectionEpoch++;selected=null;playerData=null;
+    visibleRows=renderList();
+    if(backToOverview){
+      const back=backToOverview;
+      backToOverview=null;back();return;
+    }
+    const target=[...results.querySelectorAll("button")].find(b=>b.dataset.key===origin?.key && b.dataset.rankedAction===origin.action);
+    (target||controls.search).focus({preventScroll:true});
+    if(target)window.scrollBy(0,target.getBoundingClientRect().top-origin.top);
+    origin=null;
+  }
   let selected, playerData, playerError, view, side, layout, mode, sort, search, tier, townHall, season;
   function reset() {
-    clan=null;epoch++;selectionEpoch++;opened=false;overview.clear();overviewRequests.clear();
+    origin=backToOverview=null;visibleRows=[];clan=null;epoch++;selectionEpoch++;opened=false;overview.clear();overviewRequests.clear();
     selected=null;playerData=null;playerError=false;view="overview";side="attack";layout="tiles";
     mode="all";sort="trophies";search="";tier="";townHall="";season="";
     controls.search.value="";
     results.replaceChildren();detailBody.replaceChildren();syncStatus.textContent="";resultsStatus.textContent="";
     filters.hidden=true;results.hidden=false;detail.hidden=true;
   }
+  let visibleRows=[];
   reset();
 
   function renderList() {
+    const focus=root.ownerDocument.activeElement;
+    const keep=results.contains(focus)||modeHost.contains(focus);
     const state=overview.get(season), rows=state?.data?.rows ?? [];
     const seasons=[...(state?.data?.seasons ?? overview.get("")?.data?.seasons ?? [])];
     if(season && !seasons.includes(season))seasons.push(season);
@@ -182,32 +200,43 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
         const s=row.summary;
         const metrics=rowStats(s,mode).map(([label,score])=>'<span class="ranked-row-stat"><small>'+label+
           '</small><b>'+score+'</b></span>').join("");
-        return '<li><button type="button" data-ranked-action="player" data-index="'+i+'"><span class="ranked-clan-position" aria-label="Clanrang '+(i+1)+'">'+(i+1)+
-          '</span><span class="ranked-player-name"><b>'+markup(playerName(row))+'</b><small>'+markup(
-            [league(s),s.townHallLevel ? "RH "+s.townHallLevel : "",sourceNote(row),season ? "" : seasonDate(s.seasonId)].filter(Boolean).join(" · "))+
-          '</small></span>'+metrics+'</button></li>';
+        const key=markup(rowKey(row)), name=markup(playerName(row));
+        return `<li><button type="button" data-ranked-action="player" data-key="${key}" aria-label="Profil von ${name}">
+          <span class="ranked-clan-position" aria-label="Clanrang ${i+1}">${i+1}</span>
+          <span class="ranked-player-name"><b><svg aria-hidden="true" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="7" r="4"/><path d="M4 21v-2a8 7 0 0 1 16 0v2"/></svg> ${name}</b></span></button>
+          <button type="button" data-ranked-action="tournament" data-key="${key}">
+          <span class="ranked-context"><span class="sr-only">Turnierdetails </span>${markup([league(s),s.townHallLevel ? "RH "+s.townHallLevel : "",sourceNote(row),season ? "" : seasonDate(s.seasonId)].filter(Boolean).join(" · "))}</span>
+          ${metrics}<span aria-hidden="true" class="ranked-chevron">›</span></button></li>`;
       }).join("")+'</ol>';
     }
+    if(keep)[...root.querySelectorAll("button")].find(b=>b.dataset.rankedAction===focus.dataset.rankedAction &&
+      b.dataset.key===focus.dataset.key && b.dataset.value===focus.dataset.value)?.focus({preventScroll:true});
     return filtered;
   }
-  let visibleRows=[];
-  function renderDetail() {
+  function renderDetail(){
+    const active=root.ownerDocument.activeElement;
+    const restore=detail.contains(active) && active.dataset.rankedAction;
+    paintDetail();
+    if(restore)[...detail.querySelectorAll("button")].find(b=>JSON.stringify(b.dataset)===JSON.stringify(active.dataset))?.focus({preventScroll:true});
+  }
+  function paintDetail() {
     filters.hidden=!!selected;results.hidden=!!selected;resultsStatus.hidden=!!selected;detail.hidden=!selected;
     if (!selected) return;
     const row=playerData?.detail ?? selected, s=row.summary;
     const phase=sourceNote(row);
-    const rank=s.placement ? "#"+value(s.placement) : s.calculatedPlacement ? "#"+value(s.calculatedPlacement)+" (Gruppenrang)" : "–";
+    const placement=s.placement || s.calculatedPlacement;
     const modeLabel={ranked:"Ranked",legend_modified:"Legenden-Liga mit Modifikatoren",legend1:"Legenden-Liga I · Defense mit Trophäenabzug"}[s.mode];
     root.querySelector(".ranked-detail-name").textContent=playerName(row);
     root.querySelector(".ranked-detail-context").textContent=[league(s),seasonDate(s.seasonId),phase,s.townHallLevel ? "RH "+s.townHallLevel : null].filter(Boolean).join(" · ");
     root.querySelector(".ranked-headline-metrics").innerHTML=[
-      highlight("Gesamttrophäen",value(s.totalTrophies)),highlight("Turnierplatz",rank),
+      highlight("Gesamttrophäen",value(s.totalTrophies)),
+      highlight(!s.placement && s.calculatedPlacement ? "Gruppenrang" : "Turnierplatz",placement ? "#"+value(placement) : "–"),
       highlight("Angriffstrophäen",signed(s.attack.trophies)),
       highlight(s.defense.totalTrophies==null?"Defense im Log":"Defense-Trophäen",signed(s.defense.totalTrophies ?? s.defense.trophies)),
       highlight("Angriffe",count(s.attack)),highlight("Defense",count(s.defense))
     ].join("");
     root.querySelector(".ranked-detail-tabs").innerHTML=buttons(detailLabels,view,"detail");
-    const status=playerError ? "Spielerdetails konnten nicht geladen werden."
+    const status=playerError ? "Spielerdetails konnten nicht geladen werden."+(playerData?" Gespeicherter Stand wird angezeigt.":"")
       : !playerData ? "Spielerdetails werden geladen …" : "";
     root.querySelector(".ranked-detail-status").textContent=status;
     if (view==="history") {
@@ -236,7 +265,7 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (!selected) visibleRows=renderList();
     if (!force && overview.has(key)) return;
     if (overviewRequests.has(key) && !force) return;
-    const pending=overviewRequests.get(key) ?? (!key&&readRanked?readRanked():Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null})));
+    const pending=overviewRequests.get(key) ?? (readRanked?readRanked(key||null):Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null})));
     overviewRequests.set(key,pending);
     try {
       const {data,error}=await pending;
@@ -304,8 +333,16 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (!button) return;
     const {rankedAction:action,value:next}=button.dataset;
     if (action==="mode") {mode=next;sort="trophies";visibleRows=renderList();}
-    if (action==="player") {if(onProfile)return onProfile(visibleRows[Number(button.dataset.index)]);void loadPlayer(visibleRows[Number(button.dataset.index)],"overview",true);return;}
-    if (action==="back") {selectionEpoch++;selected=null;playerData=null;visibleRows=renderList();controls.search.focus();return;}
+    if (action==="player" || action==="tournament") {
+      const row=visibleRows.find(r=>rowKey(r)===button.dataset.key);
+      if(!row)return;
+      root.querySelector('[data-ranked-action="back"]').textContent="← Zur Clan-Rangliste";
+      origin={key:rowKey(row),action,top:button.getBoundingClientRect().top};
+      if(action==="player" && onProfile){button.focus({preventScroll:true});return onProfile(row)}
+      void loadPlayer(row,"overview",true);
+      return;
+    }
+    if (action==="back") {returnToList();return;}
     if (action==="history") {void loadPlayer(selected,"overview",true,button.dataset.season,button.dataset.group);return;}
     if (action==="detail") {view=next;renderDetail();}
     if (action==="side") {side=next;renderDetail();}
@@ -313,7 +350,12 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (next) root.querySelector('[data-ranked-action="'+action+'"][data-value="'+next+'"]')?.focus({preventScroll:true});
   });
   return {
-    openPlayer:row=>loadPlayer(row,"overview",true),
+    openPlayer:(row,back)=>{
+      backToOverview=back;
+      root.querySelector('[data-ranked-action="back"]').textContent=back?"← Zum Überblick":"← Zur Clan-Rangliste";
+      if(origin?.key!==rowKey(row))origin=null;
+      return loadPlayer(row,"overview",true);
+    },
     show:()=>{if (!opened || context().clanId!==clan) void load();},
     async refresh(latest) {
       if(!opened)return true;

@@ -1,4 +1,4 @@
-import { cleanTag, computeStatsTimeline } from "./cwl-stats-core.mjs?v=1.72.0";
+import { cleanTag, computeStatsTimeline } from "./cwl-stats-core.mjs?v=1.73.0";
 const day = 86400000;
 export const metrics = [
   ["hitRate", "Dreierquote"],
@@ -17,20 +17,23 @@ export function tournament(s) {
       : "Zeitraum offen")
   );
 }
+// Shared by the cohort label and the leader comparison. Only this family
+// has a documented ordinal mapping. Never extrapolate it to other tiers.
+const legendTiers=new Map([[105000036,"Legenden-Liga I"],[105000035,"Legenden-Liga II"],[105000034,"Legenden-Liga III"]]);
 export function league(s) {
   return (
     s.tierName
       ?.replace("Legend League", "Legenden-Liga")
       .replace("Electro League", "Elektro-Liga")
-      .replace(" League", "-Liga") || (s.tierId ? "Liga " + (s.tierId % 1000) : "Liga offen")
+      .replace(" League", "-Liga") || legendTiers.get(s.tierId) || (s.tierId ? "Liga " + (s.tierId % 1000) : "Liga offen")
   );
 }
-export function cohorts(rows = [], data) {
+export function cohorts(rows = [], data, includeRegistered=false) {
   const groups = new Map();
   for (const r of rows || []) {
     const s = r.summary,
       tag = cleanTag(r.player_tag);
-    if (!s || !tag || !Object.hasOwn(modes, s.mode) || !s.seasonId || !(s.attack?.count || s.defense?.count))
+    if (!s || !tag || !Object.hasOwn(modes, s.mode) || !s.seasonId || (!includeRegistered && !(s.attack?.count || s.defense?.count)))
       continue;
     const tier = s.tierId || s.tierName?.trim();
     const season = String(s.seasonId);
@@ -439,4 +442,93 @@ export function analysis(ui) {
     );
   }
   return { compare, timeline, rankedSamples };
+}
+
+function weekStart(id){
+  return /^\d{10}$/.test(id)?Number(id)*1000:/^\d{4}-\d\d-\d\d$/.test(id)?Date.parse(id):NaN;
+}
+
+// Only choose an API key advertised by this clan. Never probe earlier weeks.
+export function priorSeason(current,seasons){
+  if(!current || current.groups.length || !Array.isArray(seasons))return null;
+  return seasons.filter(id=>typeof id==="string" && weekStart(id)+7*day<=current.start)
+    .sort((a,b)=>weekStart(b)-weekStart(a))[0] || null;
+}
+
+export function completedRanked(rows,data,season,now=Date.now()){
+  const start=weekStart(season),end=start+7*day;
+  if(!Number.isFinite(end) || end>now)return null;
+  const candidates=[];
+  for(const row of rows||[]){
+    const s=row.summary,tag=cleanTag(row.player_tag),observed=Date.parse(row.observed_at);
+    if(data.members.has(tag) && row.active===false && s?.seasonId===season &&
+       s.phase==="finished" && observed>=end && observed<=now)
+      candidates.push({row,tag,observed});
+  }
+  return rankedWeek(candidates,data,start);
+}
+
+// The RPC identifies a player's active group for the current membership visit.
+// A calendar boundary can expire evidence, never establish participation.
+export function currentRanked(rows, data, now=Date.now()) {
+  const members=data.members, candidates=[];
+  for(const row of rows||[]){
+    const s=row.summary, tag=cleanTag(row.player_tag);
+    if(!members.has(tag) || row.active!==true || !s?.groupTag || s.phase!=="active" ||
+       (row.state && row.state!=="ok"))continue;
+    const id=String(s.seasonId);
+    const start=weekStart(id);
+    const observed=Date.parse(row.observed_at);
+    if(start<=observed && observed<=now && now<start+7*day)candidates.push({row,tag,start,observed});
+  }
+  if(!candidates.length)return null;
+  const start=Math.max(...candidates.map(x=>x.start));
+  return rankedWeek(candidates.filter(x=>x.start===start),data,start);
+}
+
+function rankedWeek(candidates,data,start){
+  const byTag=new Map(), conflicts=new Set();
+  for(const item of candidates){
+    const prev=byTag.get(item.tag);
+    if(prev && prev.row.summary.groupTag!==item.row.summary.groupTag)conflicts.add(item.tag);
+    if(!prev || item.observed>prev.observed)byTag.set(item.tag,item);
+  }
+  for(const tag of conflicts)byTag.delete(tag);
+  const active=[...byTag.values()].map(x=>x.row);
+  if(!active.length)return null;
+  const tiers=new Map();
+  for(const {summary:s} of active){
+    const id=s.tierId||s.tierName?.trim();
+    if(!id)continue;
+    if(!tiers.has(id))tiers.set(id,{name:league(s),rows:[]});
+    tiers.get(id).rows.push(s);
+  }
+  const distribution=[...tiers.values()].sort((a,b)=>b.rows.length-a.rows.length);
+  const groups=cohorts(active,data,true).filter(g=>g.comparable && g.players.length>1 &&
+    g.players.every(({row:{summary:s}})=>[s.attack,s.defense].every(side=>
+      side.count==null || (Number.isSafeInteger(side.count) && side.count>=0 && side.count<=side.limit))));
+  // collector-ranked-snapshot.tierMode defines the regular family, not the
+  // ordering within it. A known Legend tier outranks that entire family.
+  const ids=[...tiers.keys()];
+  const covered=distribution.reduce((n,t)=>n+t.rows.length,0)===active.length;
+  const known=ids.every(id=>legendTiers.has(id) || (Number.isInteger(id) &&
+    id>=105000001 && id<=105000033 && tiers.get(id).rows.every(s=>s.mode==="ranked")));
+  const topId=[...legendTiers.keys()].find(id=>tiers.has(id));
+  const highest=covered && (ids.length===1 || known) ? tiers.get(ids.length===1?ids[0]:topId) : null;
+  const topGroup=highest && groups.find(g=>g.players.length===highest.rows.length &&
+    g.players.every(p=>highest.rows.includes(p.row.summary)));
+  const leaders=bestResults(topGroup);
+  const leader=leaders.length===1?leaders[0]:null;
+  return {start,observed:Math.max(...Array.from(byTag.values(),x=>x.observed)),
+    attackUnknown:active.filter(r=>!Number.isSafeInteger(r.summary.attack?.count)).length,
+    total:active.length,attacking:active.filter(r=>r.summary.attack?.count>0).length,
+    distribution,groups,leader,leaders,highest:highest?.name};
+}
+
+export function bestResults(group){
+  const players=group?.players;
+  if(!players?.some(p=>p.attacks>0) ||
+     !players.every(p=>Number.isFinite(p.row.summary.totalTrophies)))return [];
+  const best=Math.max(...players.map(p=>p.row.summary.totalTrophies));
+  return players.filter(p=>p.row.summary.totalTrophies===best).map(p=>p.row);
 }

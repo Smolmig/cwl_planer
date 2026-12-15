@@ -754,11 +754,59 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
  #sx-profile > .sxTabs button { grid-column:span 2; padding-inline:2px }
  #sx-profile > .sxTabs button:nth-last-child(-n+2) { grid-column:span 3 }
 }
-#statsReadStatus[data-state=loading]::before {
-  content:""; display:inline-block; width:.65em; height:.65em; margin-inline-end:.55em;
-  border:2px solid currentColor; border-inline-end-color:transparent; border-radius:50%;
+/* Shared read indicator for the two private Goldpass views and statistics. */
+.cwl-read-start {display:grid;justify-items:center;gap:12px;padding:24px 0;color:var(--text)}
+.cwl-read-caption {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+:is(.cwl-read-start,#statsReadStatus[data-state=loading],.goldpass-controls button[aria-busy=true],.grind-owner-toolbar button[aria-busy=true])::before {
+  content:"";display:inline-block;width:.8em;height:.8em;vertical-align:middle;margin-inline-end:.55em;
+  border:2px solid color-mix(in srgb,var(--amber,var(--primary)) 30%,transparent);
+  border-top-color:var(--amber,var(--primary));border-radius:50%;
 }
+#goldpassContent .cwl-read-start::before,#activityGoldpassContent .cwl-read-start::before {width:42px;height:42px;border-width:4px;margin:0}
 @media (prefers-reduced-motion:no-preference) {
-  #statsReadStatus[data-state=loading]::before { animation:stats-read-spin 1.1s linear infinite }
+  :is(.cwl-read-start,#statsReadStatus[data-state=loading],.goldpass-controls button[aria-busy=true],.grind-owner-toolbar button[aria-busy=true])::before {animation:stats-read-spin 1.1s linear infinite}
 }
 @keyframes stats-read-spin { to { transform:rotate(1turn) } }
+.sxClanRank {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
+#sx-rank .sxClanRank strong {display:inline;font-size:1.35rem;color:var(--primary)}
+.sxClanRank small {display:block;margin:4px 0}
+.sxClanRank ul {list-style:none;padding:0;margin:8px 0}
+.sxClanRank li {display:flex;justify-content:space-between;gap:8px;padding:3px 0}
+.sxLeader {border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
+.sxClanRank>* {min-width:0;overflow-wrap:anywhere}
+@media(max-width:900px){.sxClanRank{grid-template-columns:minmax(0,1fr);gap:10px}}
+#statsReadStatus summary {cursor:pointer;color:var(--muted)}
+@media(max-width:720px) {
+  #view-stats {--control-height:44px}
+  #view-stats :is(.sx,.ranked-filter-fields) :is(input,select),
+  #view-stats .sx :is(.sxControls,.sxTabs) button,
+  #view-stats #statsRanked .ranked-filter-fields :is(input,select) {
+    box-sizing:border-box;min-height:var(--control-height);margin-block:0;
+    line-height:1.2;font-family:inherit;
+  }
+  #view-stats :is(.sx,#statsRanked .ranked-filter-fields) :is(input,select) {
+    height:var(--control-height);padding-block:0;max-width:100%;
+  }
+  #view-stats :is(.sx,#statsRanked .ranked-filter-fields) select {
+    -webkit-appearance:none;appearance:none;padding-inline:8px 26px;
+    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+    background-size:5px 5px;background-repeat:no-repeat;
+    background-position:right 14px center,right 9px center;
+  }
+  #view-stats :is(select,input,button):focus-visible {outline:2px solid var(--primary);outline-offset:1px}
+  #view-stats .sxControls {align-items:center}
+  #statsRanked .ranked-filter-fields:has([data-ranked-filter=sort] option[value=triples]:checked) label:last-child {grid-column:1/-1}
+  #view-stats .stats-health-note {display:none}
+  #view-stats .stats-header #statsCollectorHealth,#statsReadStatus {margin:1px 0;line-height:1.35}
+  #view-stats .stats-header .section-title {margin-bottom:0}
+}
+/* Reserve a full row for long selections, including enlarged system fonts. */
+@media(max-width:430px) {
+  #statsRanked .ranked-filter-fields label:has([data-ranked-filter=tier] option:checked:not([value=""])),
+  #statsRanked .ranked-filter-fields label:has([data-ranked-filter=sort] option[value=destruction]:checked),
+  #view-stats .sxControls:has([data-field=period] option:checked:is([value=last],[value=all],[value*="-"])) > .sxTabs {grid-column:1/-1;flex-basis:100%}
+}
+@media(max-width:379px) {
+  #view-stats .sxControls > .sxTabs {flex-basis:100%}
+  #statsRanked .ranked-filter-fields label:has([data-ranked-filter=season],[data-ranked-filter=sort]) {grid-column:1/-1}
+}

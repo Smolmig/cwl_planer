@@ -1,7 +1,7 @@
-import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.72.0";
-import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.72.0";
-import {ACTIVITY_PRESETS,raidForecast,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.72.0";
-import {grindQualificationUnit,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.72.0";
+import {sampleRaffle} from "./cwl-goldpass-core.mjs?v=1.73.0";
+import {renderDrawReveal,redrawRaffleRead} from "./cwl-raffle-reveal.mjs?v=1.73.0";
+import {ACTIVITY_PRESETS,raidForecast,activityPeriod,presetTargets,activityGoalPace,campaignPreview} from "./cwl-activity-campaign.mjs?v=1.73.0";
+import {grindQualificationUnit,evaluateGrindQualification} from "./cwl-grind-qualification.mjs?v=1.73.0";
 const metrics=[
  ["donations","Spenden",3500],["cwStars","Normale CW-Sterne",28],["cwAttacks","Normale CW-Angriffe",12],
  ["cwTriples","Normale CW-Dreier",8],["cwlStars","CWL-Sterne",15],["cwlAttacks","CWL-Angriffe",5],
@@ -75,7 +75,7 @@ export function grindDrawStatus(current,{ended,dirty=false,now=Date.now()}){
  return {kind:"waiting",title:"Auswertung noch nicht freigegeben",detail:"Aktualisiere den Serverstand, um die Ziehungsbereitschaft zu prüfen.",allowed:false};
 }
 export function createActivityCampaignView({root,getContext,api,confirmDraw=async()=>false,confirmDelete=async()=>false,confirmWinnerReview=async()=>false,confirmHandover=async()=>false,confirmReplacement=async()=>false,confirmUnawarded=async()=>false,confirmEmpty=async()=>false,confirmConfirmedReview=async()=>false,deleteAvailable=false,handoverAvailable=false,today=todayVienna,raidAvailable=false,battleAvailable=false,homeAvailable=battleAvailable,rankedAvailable=battleAvailable,legendAvailable=battleAvailable,gamesAvailable=false,timedAvailable=false,clock=()=>new Date(),loadCapabilities=null,publicationApi=null,reportApi=null,confirmPublication=async()=>false,copyPublicLink=link=>navigator.clipboard.writeText(link),publicBase=()=>document.baseURI,autoRefresh=false,isActive=()=>true}){
- let scope=null,list=[],current=null,draft=null,message="",busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
+ let scope=null,list=[],current=null,draft=null,message="",reading=false,busy=false,dirty=false,serial=0,wars="",animateNextDraw=false,testMode=false;
  let targetAdjustment=null;
  let coverageReview=null,publication=null,section="event",selectedPlayer=null,playerQuery="",finalizationTimer=null,lastReadAt=null;
  const context=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
@@ -83,7 +83,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  let includeRaid=false,chosenPreset="active",qualificationMode="all",advancedQualification=false,advancedBonus=false;
  const battleReady=k=>k.startsWith('home')?homeAvailable:k.startsWith('legend')?legendAvailable:rankedAvailable;
  const stopFinalization=()=>{if(finalizationTimer!==null){root.ownerDocument.defaultView?.clearTimeout(finalizationTimer);finalizationTimer=null}};
- const reset=()=>{targetAdjustment=null;coverageReview=null;stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;handoverAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
+ const reset=()=>{reading=false;root.removeAttribute("aria-busy");targetAdjustment=null;coverageReview=null;stopFinalization();section="event";selectedPlayer=null;playerQuery="";if(loadCapabilities){raidAvailable=false;battleAvailable=false;homeAvailable=false;rankedAvailable=false;legendAvailable=false;gamesAvailable=false;timedAvailable=false;deleteAvailable=false;handoverAvailable=false;}includeRaid=false;testMode=false;animateNextDraw=false;serial++;list=[];current=null;draft=null;publication=null;busy=false;dirty=false;message="";wars="";root.replaceChildren()};
  function adopt(result){targetAdjustment=null;coverageReview=null;if(current?.id!==result.id){section="event";selectedPlayer=null;playerQuery=""}chosenPreset="active";const policy=policyOf(result.rules);qualificationMode=policy&&(policy.requiredCategories.length||policy.minimumOptionalCategories!==categoryIds(result.rules).length)?"flex":"all";advancedQualification=!!policy?.requiredCategories.length;advancedBonus=!!policy?.bonus?.performance.length;includeRaid=result.rules.some(r=>r.metric==="raidCompletedWeekends");animateNextDraw=false;current=result;lastReadAt=clock().getTime();draft={id:result.id,title:result.title,start:result.start,end:result.end,rules:clone(result.rules),decisions:clone(result.decisions||{}),...(result.startAt&&result.endAt?{startTime:viennaParts(result.startAt).time,endTime:viennaParts(result.endAt).time}:{})};dirty=false;wars=""}
  function fresh(sandbox=false){targetAdjustment=null;coverageReview=null;section="event";selectedPlayer=null;playerQuery="";chosenPreset="active";qualificationMode="all";advancedQualification=false;advancedBonus=false;includeRaid=raidAvailable;testMode=sandbox;const next=timedAvailable?viennaParts(new Date(Math.ceil((clock().getTime()+5*60000)/1800000)*1800000)):null,start=next?.date??today();current=null;publication=null;draft={id:globalThis.crypto.randomUUID(),title:"Grind-Verlosung",start,end:new Date(Date.parse(start+"T00:00:00Z")+29*86400000).toISOString().slice(0,10),rules:[],decisions:{},...(next?{startTime:next.time,endTime:"20:00"}:{})};dirty=true;wars="";applyPreset("active");draft.rules.push({metric:"qualificationPolicy",minimum:{unit:"goal",requiredCategories:[],minimumOptionalCategories:1}});reconcilePolicy();render()}
  function presetOptions(){return {byEnd:!current||(current.raidCoverage?.byEnd??!!current.startAt),...(wars===""?{}:{normalWars:Number(wars)}),raidWeekends:includeRaid&&(raidAvailable||testMode),startTime:draft.startTime??null,endTime:draft.endTime??null};}
@@ -104,7 +104,12 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  async function request(args,apply){
   const c=context();if(!c||key(c)!==scope||busy||testMode)return;
-  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",confirmed_review:"Bestätigte Ergebnisse übernehmen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",confirm_handover:"Goldpass-Übergabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");render();
+  const focus=root.ownerDocument.activeElement;
+  const restore=focus?.matches?.(".grind-owner-toolbar button:last-child,.grind-saved-picker,[data-grind-reload]") && root.contains(focus);
+  reading=args.action==="list"||args.action==="read";
+  const keep=reading && current && !dirty && (args.action==="list" || current.id===args.id);
+  const redraw=()=>keep ? redrawRaffleRead(root,render) : render();
+  const token=++serial;busy=true;message=({list:"Gespeicherte Verlosungen laden …",read:"Teilnehmer und Fortschritt abrufen …",coverage_review:"Aktivitätsnachweise prüfen …",confirmed_review:"Bestätigte Ergebnisse übernehmen …",save:"Regeln speichern …",create:"Verlosung anlegen …",draw:"Offizielle Ziehung läuft …",delete:"Verlosung wird gelöscht …",review_winner:"Gewinnfreigabe speichern …",confirm_handover:"Goldpass-Übergabe speichern …",replace_winner:"Ersatzgewinner ziehen …",close_unawarded:"Verlosung abschließen …",close_empty:"Verlosung abschließen …",discord:"Discord-Zuordnung speichern …"}[args.action]||"Serverstand abgleichen …");redraw();
   try{let r=await api({...args,context:c});if(token!==serial||key(context())!==scope)return;
    if(args.action==="discord"||args.action==="adjust_targets"){r=await api({action:"read",id:args.refreshId??args.id,context:c});if(token!==serial||key(context())!==scope)return}
    if(args.action==="list"&&loadCapabilities){
@@ -124,7 +129,11 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    }
   }
   catch(e){if(token===serial&&key(context())===scope)message=/grind_adjustment_bonus_above_goal/.test(String(e?.message))?"Das Bonusziel muss über dem Grundziel bleiben.":/grind_adjustment_decrease_only|grind_adjustment_invalid/.test(String(e?.message))?"Nur niedrigere positive ganze Zielwerte sind zulässig.":/grind_adjustment_not_active/.test(String(e?.message))?"Das Event ist nicht mehr aktiv. Bitte neu laden.":/grind_adjustment_reason/.test(String(e?.message))?"Bitte eine öffentliche Begründung mit 10 bis 500 Zeichen eingeben.":/ambiguous_activity_time/.test(String(e?.message))?"Die Uhrzeit ist wegen der Zeitumstellung nicht eindeutig. Bitte eine andere Uhrzeit wählen.":/invalid_activity_time/.test(String(e?.message))?"Bitte einen gültigen Beginn in der Zukunft und ein späteres Ende wählen.":/activity_started_rules_locked/.test(String(e?.message))?"Das Event hat bereits begonnen. Zeitraum und Ziele sind fixiert. Bitte neu laden.":/raid_capture_not_ready/.test(String(e?.message))?"Raid-Erfassung derzeit nicht verfügbar. Bitte Kampagnen aktualisieren.":/activity_empty_not_ready/.test(String(e?.message))?"Abschluss nicht möglich: Bitte offene Nachweise und den Lostopf prüfen.":/winner_replacement_pool_not_empty/.test(String(e?.message))?"Es gibt noch gültige Lose für eine Nachziehung.":/winner_replacement_pool_empty/.test(String(e?.message))?"Keine weiteren gültigen Lose vorhanden.":/activity_already_drawn/.test(String(e?.message))?"Offiziell gezogene Verlosungen bleiben erhalten.":/revision|evidence_changed/.test(String(e?.message))?"Stand verändert. Bitte neu laden.":"Aktion nicht bestätigt. Bitte Serverstand prüfen."}
-  finally{if(token===serial&&key(context())===scope){busy=false;render()}}
+  finally{if(token===serial&&key(context())===scope){
+   reading=false;busy=false;redraw();
+   if(restore && root.ownerDocument.activeElement===root.ownerDocument.body)
+    root.querySelector(focus.matches("select")?".grind-saved-picker":focus.matches("[data-grind-reload]")?"[data-grind-reload]":".grind-owner-toolbar button:last-child")?.focus({preventScroll:true});
+  }}
  }
  function validPublication(state){
   if(typeof state?.published!=="boolean")return null;
@@ -405,6 +414,7 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
  }
  function render(){
   stopFinalization();root.replaceChildren();
+  root.setAttribute("aria-busy",String(busy));
   const toolbar=n("div","","actions grind-owner-toolbar");
   function fillToolbar(){
    toolbar.replaceChildren();toolbar.dataset.dirty=String(dirty);
@@ -418,8 +428,16 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   if(list.length&&!testMode&&!dirty){
   const picker=select([["","Gespeicherte Verlosung wählen"],...list.map(x=>[x.id,x.title+" · "+x.start+" – "+x.end])],current?.id||"");
   picker.classList.add("grind-saved-picker");picker.disabled=busy;picker.onchange=()=>{if(picker.value)read(picker.value)};root.append(field("Verlosung",picker));}
-  if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy)m.dataset.cwlLoading="true";root.append(m)}
-  if(!draft){root.append(n("p",busy?"Verlosungen werden geladen …":list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
+  if(busy && !draft){
+   const initial=n("p","Verlosungen werden geladen …","cwl-read-start");
+   initial.setAttribute("role","status");root.append(initial);return;
+  }
+  if(message){const m=n("p",message,"statusline");m.setAttribute("role","status");if(busy){
+   if(reading){
+    toolbar.lastElementChild?.setAttribute("aria-busy","true");m.classList.add("cwl-read-caption");
+   }else m.dataset.cwlLoading="true";
+  }root.append(m)}
+  if(!draft){if(message)return;root.append(n("p",list.length?"Wähle eine gespeicherte Verlosung oder erstelle eine neue.":"Noch keine Grind-Verlosung. Erstelle eine Verlosung oder probiere sie unverbindlich aus.","statusline"));return}
   const date=current?.today||today(),timed=Object.hasOwn(draft,'startTime'),started=!!current&&(current.startAt?current.started===true||clock().getTime()>=Date.parse(current.startAt):date>=draft.start),ended=!!current&&(current.endAt?current.ended===true||clock().getTime()>=Date.parse(current.endAt):date>draft.end),locked=!!current?.official;
   if(locked||current?.closedAt){renderPublication();renderReportInbox();}
   if(current?.closedAt){const panel=n("section","","grind-draw-status");panel.append(n("h3","Ohne Gewinner abgeschlossen"),n("p","Keine gültigen Lose vorhanden. Es wurde kein Gewinner gezogen.","statusline"),n("p","Abgeschlossen: "+localLabel(current.closedAt),"statusline"));root.append(panel);return;}
@@ -633,8 +651,10 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
   drawPanel.append(n("p",(current.qualified||0)+" qualifiziert · "+ticketTotal(wheelRows(current.pool||[]))+" gültige Lose","statusline"));
   const drawButton=button("Gewinner offiziell ziehen",draw,busy||!drawStatus.allowed);drawButton.classList.add("primary");drawPanel.append(drawButton);
   if(drawStatus.kind==="empty"&&current.rows?.length&&current.witness)drawPanel.append(button("Ohne Gewinner abschließen",closeEmpty,busy||dirty));
+  const reload=button("Fortschritt neu laden",()=>read(current.id),busy||dirty);
+  reload.dataset.grindReload="";
   root.append(drawPanel,n("h3","Fortschritt"),n("p",current.qualified+(current.onePerPerson?" qualifizierte Personen":" qualifiziert")+" · "+current.unknown+" Accounts noch nicht eindeutig · "+(current.rows||[]).length+" beobachtete Teilnehmer","statusline"),
-   button("Fortschritt neu laden",()=>read(current.id),busy||dirty));
+   reload);
   if(ended&&current.startAt&&current.witness&&(current.unknown>0||current.pendingBonus>0)){
    const diag=n("section","","grind-draw-status");
    diag.append(n("h3","Offene Nachweise"),n("p","Prüft die vorhandenen Beobachtungen. Keine automatische Änderung der Qualifikation.","statusline"));
@@ -760,6 +780,6 @@ export function createActivityCampaignView({root,getContext,api,confirmDraw=asyn
    if(win&&Number.isFinite(next)&&drawStatus.kind!=="ready")finalizationTimer=win.setTimeout(refresh,Math.min(next,2147483647));
   }
  }
- return {open(){const c=context();if(!c){reset();scope=null;return false}if(scope!==key(c)){reset();scope=key(c)}render();if(!dirty)listLoad();return true},
+ return {open(){const c=context();if(!c){reset();scope=null;return false}if(scope!==key(c)){reset();scope=key(c)}if(current&&!dirty)redrawRaffleRead(root,render);else render();if(!dirty)listLoad();return true},
  accessChanged(c){if(key(c)!==scope){reset();scope=null;return false}return true}};
 }

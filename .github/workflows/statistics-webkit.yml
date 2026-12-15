@@ -24,3 +24,41 @@ jobs:
       - run: node --test tests/stats-workspace-browser.test.cjs
         env:
           CWL_TEST_BROWSER: webkit
+  review:
+    if: github.head_ref == 'feat/110-ranked-praxis'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.56.1
+      - run: npx playwright install --with-deps chromium webkit
+      - name: Review delta since independent acceptance of 4cf715f
+        env:
+          BASE: 4cf715f7e9605b487e8979a932517450cf47d510
+        shell: bash
+        run: |
+          set -euo pipefail
+          mkdir review "$RUNNER_TEMP/base"
+          git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
+          cp docs/UI_PRACTICE_REVIEW.md review/
+          git rev-parse "$BASE" HEAD > review/revisions.txt
+          git log --oneline "$BASE"..HEAD >> review/revisions.txt
+          git diff --name-only "$BASE"...HEAD >> review/revisions.txt
+          for engine in chromium webkit; do
+            export CWL_TEST_BROWSER="$engine"
+            WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs "$RUNNER_TEMP/base" "review/$engine-before" --delta --before |& tee "review/$engine-before.log"
+            WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs . "review/$engine-after" --delta |& tee "review/$engine-after.log"
+          done
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: cwl-ui-review-delta
+          path: review/
+          retention-days: 30

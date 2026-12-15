@@ -94,16 +94,17 @@ test(
           th: m.townHall,
         }));
         const enemy = lineup.map((m, i) => ({ ...m, name: "Rival " + (i + 1), tag: "#Q" + i }));
+        const seasonId=String(Math.floor(Date.now()/1000)-86400);
         const sb = {
           rpc: async () => (window.rankReads=(window.rankReads||0)+1, {
             data: {
               rows: members.map((m, i) => ({
-                active: true,
+                active: true, observed_at:new Date().toISOString(),
                 player_tag: m.playerTag,
                 summary: {
                   name: m.name,
                   mode: "ranked",
-                  seasonId: "2026-12-07",
+                  seasonId, phase:"active", groupTag:"#PYL",
                   tierName: i<20 ? "Liga 32" : "Liga 31",
                   totalTrophies: 100 + i,
                   tierId: i<20 ? 105000032 : 105000031,
@@ -364,12 +365,12 @@ test(
       const group=page.locator("#sx-rank select");
       assert.equal(await group.locator("option").count(),2);
       await group.selectOption({index:1});
-      assert.match(await page.locator("#sx-rank small").first().innerText(),/Liga 31.*6 Spieler/);
+      assert.match(await page.locator("#sx-rank .sxClanRank > div:last-child > small").first().innerText(),/Liga 31.*6 Spieler/);
       const reads=await page.evaluate(()=>window.rankReads);
       await page.evaluate(()=>{document.querySelector("#statsRefresh").click();document.querySelector("#statsRefresh").click()});
       await page.waitForFunction(()=>document.querySelector("#statsReadStatus")?.textContent.includes("Ranked geprüft"));
       assert.equal(await page.evaluate(()=>window.rankReads),reads+1);
-      assert.match(await page.locator("#sx-rank small").first().innerText(),/Liga 31/);
+      assert.match(await page.locator("#sx-rank .sxClanRank > div:last-child > small").first().innerText(),/Liga 31/);
       await tab("players");
       await page.locator("#sx-players [data-page='2']").first().click();
       const first = page.locator("#sx-players [data-tag]").first(),
