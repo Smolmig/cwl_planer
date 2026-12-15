@@ -5,7 +5,8 @@ const base=path.resolve(process.argv[2]||"."),out=path.resolve(process.argv[3]||
 const before=process.argv.includes("--before");
 fs.mkdirSync(out,{recursive:true});
 const delta=process.argv.includes("--delta");
-async function fixture({theme,width,delta}){
+const praxis=process.argv.includes("--praxis");
+async function fixture({theme,width,delta,praxis}){
   window.CWLStartup?.finish?.();
   document.body.classList.add("cloud-mode");
   document.documentElement.dataset.theme=theme;
@@ -26,7 +27,7 @@ async function fixture({theme,width,delta}){
   const wars=Array.from({length:216},(_,i)=>({war_key:"w"+i,war_type:"normal",started_at:new Date(now-(i+1)*86400000).toISOString(),
     team_size:50,source:"import",finalized:i!==215,roster_tags:tags,missed_log_complete:true,opponent_name:"Team "+i}));
   const attacks=wars.slice(0,8).flatMap((w,j)=>members.map((m,i)=>({war_key:w.war_key,attacker_tag:m.playerTag,defender_tag:"#Q"+i,
-    attacker_name:m.name,attacker_th:m.townHall,defender_th:17,stars:(i+j)%3?3:2,destruction:95,attack_order:i+1})));
+    attacker_name:m.name,attacker_th:m.townHall,defender_th:17,stars:(i+j)%3?3:2,destruction:praxis && j===0?null:95,attack_order:i+1})));
   const side=(count,triples)=>({count,limit:12,trophies:210,averageStars:2.5,starSamples:count,averageDestruction:91,
     destructionSamples:count,tripleSamples:count,tripleRate:triples/count,triples});
   const rows=members.slice(0,46).map((m,i)=>({player_tag:m.playerTag,active:true,state:"ok",observed_at:new Date(now-300000).toISOString(),
@@ -40,7 +41,7 @@ async function fixture({theme,width,delta}){
     seasonId:window.prev,phase:"finished",groupTag:"#YQ8",
     attack:{...side(i?23:24,14),limit:24},defense:{...side(i<3?21:22,8),limit:24}}}));
   const live=rows.slice(0,25).map((r,i)=>({...r,summary:{...r.summary,
-    ...(i<18?{tierId:105000030+i%4,tierName:"League "+(30+i%4),mode:"ranked"}:{}),
+    ...(i<18?{tierId:105000026+i%8,tierName:"Liga "+(26+i%8),mode:"ranked"}:{}),
     attack:{...r.summary.attack,limit:null},defense:{...r.summary.defense,limit:null}}}));
   const sb={from(name){
     const data=name==="cwl_stat_wars"?wars:name==="cwl_stat_attacks"?attacks:name==="cwl_stat_collector_status"?[{last_success_at:new Date(now-60000).toISOString()}]:[];
@@ -54,11 +55,14 @@ async function fixture({theme,width,delta}){
       window.reads.push(p.p_season);
       if(p.p_clan!=="A")return {data:{rows:[],seasons:[]}};
       const seasons=[rows[0].summary.seasonId,window.prev,String(Number(window.prev)-7*86400)];
-      if(!p.p_season)return {data:{rows:live,seasons}};
+      if(!p.p_season){
+        if(praxis && window.mode==="current")return {data:{rows,seasons}};
+        return {data:{rows:live,seasons}};
+      }
       if(window.mode==="delay")await new Promise(resolve=>window.release=resolve);
       if(window.mode==="error")throw Error("offline");
       if(window.mode==="stale")return {data:{rows:finals.map(r=>({...r,observed_at:new Date(now-600000).toISOString()})),seasons}};
-      return {data:{rows:window.mode==="empty"?[]:finals,seasons}};
+      return {data:{rows:window.mode==="empty"?[]:praxis && window.mode==="small"?finals.map((r,i)=>({...r,summary:{...r.summary,totalTrophies:i<2?1000:r.summary.totalTrophies,attack:{...side(1,1),limit:24,destructionSamples:i?1:0},defense:{...side(0,0),limit:24}}})):finals,seasons}};
     }
     if(name==="cwl_ranked_player"){
       const detail=rows.find(r=>r.player_tag===p.p_player);
@@ -89,7 +93,7 @@ async function evidence(browser,width,theme){
      body:file==="cloud-sync.mjs"?"export {};":fs.readFileSync(path.join(base,file),"utf8")});
  });
  await page.goto("https://plan.test/cloud-app.html");
- await page.evaluate(fixture,{width,theme,delta});
+ await page.evaluate(fixture,{width,theme,delta:delta||praxis,praxis});
  const click=s=>page.locator(s).first()[width<500?"tap":"click"](),tab=t=>click('[data-stats-section="'+t+'"]');
  const shot=async label=>{await page.waitForTimeout(100);await page.screenshot({path:path.join(out,width+"-"+label+".png")})};
  const check=async label=>{
@@ -104,13 +108,19 @@ async function evidence(browser,width,theme){
    console.log(width,label,JSON.stringify(metrics));
    if(!before){assert.ok(metrics.overflow<=1);if(width<=430){assert.deepEqual(metrics.low,[]);assert.deepEqual(metrics.centers,[])}}
  };
+ if(praxis){
+   await reviewPraxis(page,width,shot,tab,check);
+   assert.deepEqual(errors,[]);
+   console.log(width,"praxis passed",errors);
+   return page.close();
+ }
  if(delta){
    await reviewDelta(page,width,shot,tab,click,check);
    assert.deepEqual(errors,[]);
    console.log(width,"delta passed, page errors",errors);
    return page.close();
  }
- await page.waitForSelector("#sx-rank select");
+ await page.waitForSelector("#sx-rank select",{state:"attached"});
  const capture=[390,1366,3440].includes(width);
  if(capture){
    await page.locator("#sx-rank").evaluate(e=>e.scrollIntoView({block:"center"}));
@@ -198,6 +208,120 @@ async function evidence(browser,width,theme){
  console.log(width,"page errors",errors);
  assert.deepEqual(errors,[]);
  await page.close();
+}
+async function reviewPraxis(page,width,shot,tab,check){
+ const tile=page.locator("#sx-rank");
+ const shotTile=async label=>{
+   await tile.evaluate(e=>{e.scrollIntoView({block:"start"});scrollBy(0,-86)});
+   await shot(label);
+ };
+ await tile.getByText(/231 Angriffe ausgewertet/).waitFor();
+ await check("overview");
+ console.log(width,"Ranked overview height",Math.round((await tile.boundingBox()).height));
+ if([390,1366,3440].includes(width))await shotTile("overview");
+ if(!before && width===390){
+   const tiers=tile.locator('details[data-ranked-details="tiers"]');
+   await tiers.locator("summary").tap();
+   assert.equal(await tile.locator(".sxTierBars li:visible").count(),9);
+   async function refresh(mode,state="status"){
+     await page.evaluate(mode=>{window.mode=mode;document.querySelector("#statsRefresh").click()},mode);
+     await page.waitForSelector('#statsReadStatus[data-state='+state+']');
+   }
+   await refresh("error","error");
+   assert.match(await tile.innerText(),/Gespeicherter Stand/);
+   assert.ok(await tiers.evaluate(e=>e.open));
+   await refresh("small");
+   assert.match(await tile.innerText(),/Gleichstand/);
+   assert.match(await tile.innerText(),/Keine belegte Dreierquote/);
+   assert.match(await tile.innerText(),/Basis: 9 Angriffe/);
+   await refresh("empty");
+   assert.match(await tile.innerText(),/Keine vergleichbare Gruppe mit bestätigten Limits/);
+   await refresh("current");
+   await tile.getByText(/Laufend · Woche/).first().waitFor();
+   const performance=tile.locator('details[data-ranked-details="performance"]');
+   if(!(await performance.evaluate(e=>e.open)))await performance.locator("summary").click();
+   await tile.locator("select").selectOption({index:1});
+   assert.match(await tile.locator(".sxRankBasis").innerText(),/Legenden-Liga II/);
+   await refresh("current");
+   assert.equal(await tile.locator("select").isVisible(),true);
+ }
+ await tab("ranked");
+ const name=page.locator('[data-ranked-action=player]').first(), detail=page.locator('[data-ranked-action=tournament]').first();
+ await name.waitFor();
+ await check("ranked");
+ const hover=async (action,label)=>{
+   await action.scrollIntoViewIfNeeded();
+   const row=action.locator(".."),box=await row.boundingBox();
+   await action.hover();
+   if(!before){
+     assert.deepEqual(await row.boundingBox(),box);
+     assert.equal(await action.evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
+   }
+   await shot(label);
+ };
+ if(width===1366){
+   await hover(name,"ranked-name");
+   await hover(detail,"ranked-turnier");
+   await name.focus();await page.keyboard.press("Tab");
+   assert.ok(await detail.evaluate(e=>e===document.activeElement));
+ }
+ if([390,1366,768].includes(width)){
+   await name[width===390?"tap":"click"]();
+   const dialog=page.locator("#sx-profile"),header=dialog.locator("header").first();
+   await dialog.waitFor();
+   const grip=()=>header.evaluate(e=>getComputedStyle(e,"::before").content);
+   if(width===390)assert.equal(await grip(),"none");
+   if(width===1366){
+     await shot("profilgriff");
+     if(!before){
+       const box=await header.boundingBox();
+       const point={x:box.x+box.width/2,y:box.y+10};
+       const start=await dialog.boundingBox();
+       await page.mouse.move(point.x,point.y);await page.mouse.down();
+       await page.mouse.move(0,0,{steps:4});
+       assert.ok(await dialog.evaluate(e=>e.classList.contains("sxDragging")));
+       const moved=await dialog.boundingBox();
+       assert.ok(moved.x>=-1 && moved.y>=-1 && moved.x<start.x);
+       await dialog.dispatchEvent("pointercancel");
+       await page.mouse.up();
+       assert.ok(await dialog.evaluate(e=>!e.classList.contains("sxDragging")));
+       await page.setViewportSize({width:1024,height:900});
+       assert.equal(await dialog.evaluate(e=>e.style.transform),"");
+       await page.setViewportSize({width,height:900});
+     }
+   }
+   if(width===768 && !before)await shot("profilgriff");
+   await dialog.locator('[data-action=close]').click();
+   await dialog.waitFor({state:"hidden"});
+   if(width===1366)assert.ok(await name.evaluate(e=>e===document.activeElement));
+ }
+ for(const section of ["players","form"]){
+   await tab(section);
+   const panel=page.locator("#sx-"+section),row=panel.locator(".sxRecord").filter({has:page.locator("[data-note]")}).first();
+   await panel.locator(".sxRecord").first().waitFor();
+   await check(section);
+   if(width!==1366)continue;
+   await hover(row.locator(".sxRow"),section+"-hauptaktion");
+   const info=row.locator("[data-note]");
+   await info.hover();
+   if(section==="players")await shot("players-info");
+   if(!before){
+     await info.press("Enter");
+     await row.locator(".sxTip").waitFor();
+     assert.equal(await page.locator("#sx-profile").isVisible(),false);
+     await row.locator(".sxTip button").click();
+     if(section==="form"){
+       const curve=row.locator("[data-curve]");
+       await curve.hover();await shot("form-verlauf");
+       await curve.press("Space");
+       assert.equal(await curve.getAttribute("aria-expanded"),"true");
+       assert.equal(await page.locator("#sx-profile").isVisible(),false);
+     }
+   }else if(section==="form"){
+     await row.locator("[data-curve]").hover();await shot("form-verlauf");
+   }
+ }
+ assert.equal(await page.locator(".sxRecord button button,.ranked-leaderboard button button").count(),0);
 }
 async function reviewDelta(page,width,shot,tab,click,check){
  const tile=page.locator("#sx-rank");
@@ -367,7 +491,7 @@ async function raffleViews(page,shot,onlyRefresh){
    console.log(engine.name(),browser.version());
    for(const width of (process.env.WIDTHS||"390,1366,3440,320,360,430,768,1024,1100,1280,1440,1920,2560").split(",").map(Number))
      await evidence(browser,width,({320:"cyber",360:"cyberlight",430:"light",768:"dark",1366:"light"})[width]||"arena");
-    if(!before && path.basename(out)===engine.name()+"-after"){
+    if(!praxis && !before && path.basename(out)===engine.name()+"-after"){
      const gallery=['<!doctype html><html lang="de"><meta charset="utf-8"><title>CWL · '+engine.name()+'</title>',
        '<style>body{font:16px system-ui;background:#171c22;color:white;margin:3vw}section{display:flex;gap:2vw}figure{margin:0;width:46vw}img{max-width:100%}h2{border-left:4px solid #ffc352;padding-left:1em}figcaption{padding:10px 0}</style>',
        '<h1>CWL · '+engine.name()+'</h1><p>Synthetische Daten · Bilder zum Vergrößern anklicken</p>'];

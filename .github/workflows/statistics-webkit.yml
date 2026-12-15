@@ -25,7 +25,7 @@ jobs:
         env:
           CWL_TEST_BROWSER: webkit
   review:
-    if: github.head_ref == 'feat/110-ranked-praxis'
+    if: github.head_ref == 'feat/110-statistik-praxis-v173'
     runs-on: ubuntu-24.04
     timeout-minutes: 18
     steps:
@@ -39,9 +39,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium webkit
-      - name: Review delta since independent acceptance of 4cf715f
+      - name: Compare targeted statistics views against the PR base
         env:
-          BASE: 4cf715f7e9605b487e8979a932517450cf47d510
+          BASE: ${{ github.event.pull_request.base.sha }}
         shell: bash
         run: |
           set -euo pipefail
@@ -53,12 +53,12 @@ jobs:
           git diff --name-only "$BASE"...HEAD >> review/revisions.txt
           for engine in chromium webkit; do
             export CWL_TEST_BROWSER="$engine"
-            WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs "$RUNNER_TEMP/base" "review/$engine-before" --delta --before |& tee "review/$engine-before.log"
-            WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs . "review/$engine-after" --delta |& tee "review/$engine-after.log"
+            WIDTHS=390,1366 node scripts/ui-practice-review.cjs "$RUNNER_TEMP/base" "review/$engine-before" --praxis --before |& tee "review/$engine-before.log"
+            WIDTHS=320,390,430,768,1024,1366,1440,1920,2560,3440 node scripts/ui-practice-review.cjs . "review/$engine-after" --praxis |& tee "review/$engine-after.log"
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cwl-ui-review-delta
+          name: cwl-statistik-praxisfixes
           path: review/
           retention-days: 30
