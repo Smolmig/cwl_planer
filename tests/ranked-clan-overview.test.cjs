@@ -10,6 +10,11 @@ test("Current cohort requires active API evidence, unique current members and an
  const {currentRanked}=await lib();
  const rows=Array.from({length:52},(_,i)=>entry(i));
  const m=currentRanked([...rows,entry(1),entry(52,{phase:"finished"}),entry(55),entry(53,{seasonId:"2026-12-07"})],data,now);
+ const coverage=currentRanked([entry(0),entry(1,{attack:{count:null}}),{...entry(2),active:false}],data,now);
+ assert.equal(coverage.total,2);
+ assert.equal(coverage.attackUnknown,1);
+ assert.equal(coverage.attacking,0);
+ assert.equal(coverage.distribution[0].name,"Legenden-Liga III");
  assert.equal(m.total,52);assert.equal(m.attacking,51);assert.equal(m.distribution.length,1);
  assert.equal(currentRanked(rows,data,now+7*86400000),null);
  assert.equal(currentRanked([entry(0),entry(0,{groupTag:"#Q2"})],data,now),null);

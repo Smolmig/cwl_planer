@@ -55,8 +55,8 @@ const buttons = (items,selected,kind) => Object.entries(items).map(([id,label])=
   '" aria-pressed="'+(id===selected)+'">'+label+"</button>").join("");
 const options = (values,selected) => values.map(([key,label])=>'<option value="'+markup(key)+'"'+
   (String(key)===selected ? " selected" : "")+">"+markup(label)+"</option>").join("");
-const fact = (label,text,samples) => '<div><dt>'+label+'</dt><dd>'+text+(samples>0 ?
-  ' <small>aus '+value(samples)+'</small>' : '')+'</dd></div>';
+const metricFact = (label,text,samples,side) => '<div><dt>'+label+'</dt><dd>'+text+(samples>0 ?
+  ' <small>aus '+value(samples)+(side==='attack'?(samples===1?' Angriff':' Angriffen'):(samples===1?' Verteidigung':' Verteidigungen'))+'</small>' : '')+'</dd></div>';
 const highlight = (label,text) => '<div><dt>'+label+'</dt><dd>'+text+'</dd></div>';
 const rowStats = (entry,mode) => {
   if (mode==="all") return [
@@ -99,6 +99,7 @@ function fightColumn(detail,side,layout,shownSide) {
     '</section>';
 }
 function summarySide(entry,side) {
+  const fact=(label,text,samples)=>metricFact(label,text,samples,side);
   const s=entry[side];
   const trophyTotal=side==="attack" ? s.trophies : s.totalTrophies ?? s.trophies;
   const values=[

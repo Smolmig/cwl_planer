@@ -17,12 +17,15 @@ export function tournament(s) {
       : "Zeitraum offen")
   );
 }
+// Shared by the cohort label and the leader comparison. Only this family
+// has a documented ordinal mapping. Never extrapolate it to other tiers.
+const legendTiers=new Map([[105000036,"Legenden-Liga I"],[105000035,"Legenden-Liga II"],[105000034,"Legenden-Liga III"]]);
 export function league(s) {
   return (
     s.tierName
       ?.replace("Legend League", "Legenden-Liga")
       .replace("Electro League", "Elektro-Liga")
-      .replace(" League", "-Liga") || (s.tierId ? "Liga " + (s.tierId % 1000) : "Liga offen")
+      .replace(" League", "-Liga") || legendTiers.get(s.tierId) || (s.tierId ? "Liga " + (s.tierId % 1000) : "Liga offen")
   );
 }
 export function cohorts(rows = [], data, includeRegistered=false) {
@@ -476,7 +479,7 @@ export function currentRanked(rows, data, now=Date.now()) {
   const groups=cohorts(active,data,true).filter(g=>g.comparable && g.players.length>1);
   // Only the three Legend identities have an explicit ordinal mapping in
   // the existing Ranked contract. Do not rank arbitrary IDs numerically.
-  const legends=[105000036,105000035,105000034];
+  const legends=[...legendTiers.keys()];
   const highest=tiers.size===1 ? distribution[0] :
     [...tiers.keys()].every(id=>legends.includes(id)) ? tiers.get(legends.find(id=>tiers.has(id))) : null;
   let leader=null;
@@ -490,6 +493,7 @@ export function currentRanked(rows, data, now=Date.now()) {
     }
   }
   return {start,observed:Math.max(...Array.from(byTag.values(),x=>x.observed)),
+    attackUnknown:active.filter(r=>!Number.isSafeInteger(r.summary.attack?.count)).length,
     total:active.length,attacking:active.filter(r=>r.summary.attack?.count>0).length,
     distribution,groups,leader};
 }

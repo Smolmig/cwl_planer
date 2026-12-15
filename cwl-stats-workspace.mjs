@@ -463,7 +463,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   function rankText(model,g) {
     if (!rankRows) return request ? "Ranked wird geladen …" : "Keine Ranked-Daten verfügbar.";
     if (!model) return "Noch keine aktuelle Turnierwoche bestätigt. Frühere Ergebnisse findest du im Ranked-Tab.";
-    const {start,observed,total,attacking,distribution,groups,leader}=model;
+    const {start,observed,total,attacking,attackUnknown,distribution,groups,leader}=model;
     const spread=distribution.map(t=>`<li><span>${esc(t.name)}</span><b>${t.rows.length}</b></li>`).join("");
     const stats=side=>{
       const m=views.rankedSamples(g.players,side), off=side==="attack";
@@ -485,7 +485,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       "Noch kein eindeutiger Spitzenreiter.";
     return `<small>Woche ab ${date(start)} · letzte Meldung ${date(observed)} · vorläufig</small>
       <div class="sxClanRank"><div><strong>${total}</strong> bestätigt · <strong>${distribution.length||"–"}</strong> ${distribution.length===1?"Liga":"Ligen"}
-      <small>${attacking} mit Angriff · ${data.members.size} Mitglieder im Clan</small>
+      <small>${attacking} mit belegtem Angriff${attackUnknown?" · "+attackUnknown+" offen":""} · ${data.members.size} Mitglieder im Clan</small>
       ${total<data.members.size?"<small>Erfassung noch unvollständig</small>":""}
       <ul>${spread}</ul></div>
       <div>${g ? (groups.length>1?choose("group","Liga und Regeln",g.key,groups.map(x=>[x.key,groups.some(y=>y!==x&&y.league===x.league)?x.league+" · "+x.rules:x.league])):"")+
