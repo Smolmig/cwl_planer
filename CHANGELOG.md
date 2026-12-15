@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.74.0] - 2026-12-15
+- Ranked-Überblick kompakter mit grafischer Ligaverteilung und laufender beobachteter Leistung ohne bestätigte Endlimits; strenge Vergleichsgates bleiben bestehen.
+- Datierte Wochenpfeile, Auswahl bei Refresh erhalten, Auszeichnung „Bester Spieler“ anhand belegter abgeschlossener Ergebnisse unabhängig von der Leistungswoche.
+- Einheitliche Spielerzeilen mit dezentem Hover und lokaler Akzentfarbe ohne Unterstriche, sichtbarer Tastaturfokus; mittiger Profil-Verschiebegriff auf Mausgeräten.
+- Reduzierte Routinehinweise, echte Abruf-/historische Datenlücken bleiben sichtbar; bestätigte null Kämpfe sind keine Datenlücke.
+- Keine Änderung an Collector, DB/RLS, Importer, Solver, Eventregeln oder Offline-PWA. (#110, #491)
+
 ## [1.73.0] - 2026-12-15
 - Ranked: bestätigte aktuelle Teilnehmer nach Liga, bei fehlenden laufenden Vergleichsdaten datierter Rückblick auf eine verfügbare abgeschlossene Woche; getrennte AG-/DEF-Stichproben und nur belegbare Liga-/Gruppenspitze.
 - Name öffnet das Spielerprofil, Werte und Pfeil direkt die zugehörigen Turnierdetails. Mobile Statistik-Kopfzeile, Auswahlfelder und Cyber-Theme verbessert.

@@ -50,7 +50,7 @@
 .ranked-leaderboard[data-mode=all] [data-ranked-action=tournament] {grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr)) 1em}
 .ranked-context {font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
 .ranked-chevron {font-size:1.55rem;color:var(--primary)}
-.ranked-leaderboard button:hover,.ranked-history button:hover,.ranked-history button[aria-current="true"] {
+.ranked-history button:hover,.ranked-history button[aria-current="true"] {
   background:color-mix(in srgb,var(--primary) 8%,transparent);
 }
 .ranked-leaderboard small,.ranked-history small {display:block}

@@ -60,11 +60,12 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
           limit(){return Promise.resolve({data:[],error:null})},range(){return Promise.resolve({data:[],error:null})}};},
           async rpc(name,args){
             window.rankedCalls.push([name,args]);
-            if(window.delaySeason && args.p_season)await new Promise(resolve=>window.finishSeason=resolve);
+            const selectedHistory=name==="cwl_ranked_overview" && args.p_season===history.summary.seasonId;
+            if(window.delaySeason && selectedHistory)await new Promise(resolve=>window.finishSeason=resolve);
             if(window.wrongDetail && name==="cwl_ranked_player")return {data:{history:[history],detail:history}};
             if(window.failDetail && name==="cwl_ranked_player")throw Error("offline");
-            if(window.staleSeason && args.p_season)return {data:{rows:roster}};
-            if(name==="cwl_ranked_overview" && args.p_season===history.summary.seasonId)
+            if(window.staleSeason && selectedHistory)return {data:{rows:roster}};
+            if(selectedHistory)
               return {data:{rows:[history],seasons:[row.summary.seasonId,history.summary.seasonId]}};
             if (args.p_clan==="ranked-foreign") return {data:{rows:[],seasons:[],sync:{}}};
             if (name==="cwl_ranked_overview") return {data:{rows:roster,seasons:[row.summary.seasonId,history.summary.seasonId],
@@ -85,7 +86,9 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
           notify:()=>{},confirmAction:async()=>false});
         await window.testStats.load();
       },{roster,row,history,theme});
-      assert.deepEqual(await page.evaluate(()=>window.rankedCalls.map(c=>c[0])),["cwl_ranked_overview"]);
+      await page.waitForFunction(()=>window.rankedCalls.length>=2);
+      assert.deepEqual(await page.evaluate(()=>window.rankedCalls.map(([name,args])=>[name,args.p_season])),
+        [["cwl_ranked_overview",null],["cwl_ranked_overview",summary.seasonId]]);
       await page.locator('[data-stats-section="ranked"]').click();
       await page.getByText("5 Spieler in der Auswahl").waitFor();
       await page.locator('[data-ranked-filter="search"]').fill("Drei");
@@ -93,7 +96,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.locator('[data-ranked-filter="search"]').fill("");
       await page.locator('[data-stats-section="overview"]').click();
       await page.locator('[data-stats-section="ranked"]').click();
-      assert.equal(await page.evaluate(()=>window.rankedCalls.length),1);
+      assert.equal(await page.evaluate(()=>window.rankedCalls.length),2);
       assert.equal(await page.locator(".ranked-leaderboard li").count(),5);
       if(width===390){
         const season=page.locator('[data-ranked-filter="season"]');

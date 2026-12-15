@@ -1,10 +1,10 @@
-import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.73.0";
-import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.73.0";
-import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.73.0";
+import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.74.0";
+import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.74.0";
+import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.74.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
-import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.73.0";
-import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.73.0";
-import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.73.0";
+import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.74.0";
+import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.74.0";
+import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.74.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
 import {computeComparableForm} from "./cwl-comparable-form.mjs?v=1.16.3";
 const $=id=>document.getElementById(id);
@@ -32,7 +32,7 @@ export function collectorHealthDisplay(health,enabled,now=Date.now()){
     return {state:"stale",
       text:"Neue Kriegsdaten kommen möglicherweise verspätet. Zuletzt erfolgreich: "+lastText+". Neue Angriffe könnten noch fehlen."};
   return {state:"ok",
-    text:"Kriegsdaten zuletzt erfolgreich geprüft: "+lastText+". Laufende Kriege bleiben bis zum Abschluss vorläufig."};
+    text:"Kriegsdaten zuletzt erfolgreich geprüft: "+lastText+"."};
 }
 export function statsLoadNotice(wars=[]){
   const items=Array.isArray(wars)?wars:[];
@@ -74,11 +74,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const compact=kind==="status" && message && wars.length && !sourceReconciliation.conflicts.length;
     if(compact){
       const disclosure=document.createElement("details"),summary=document.createElement("summary");
-      const pending=wars.filter(w=>w.finalized!==true).length;
       summary.textContent=(message.includes("Ranked geprüft")?"Kriege und Ranked geprüft · ":"")+
-        wars.length+" Kriege"+(pending?" · "+pending+" unbestätigt":"")+" · Details";
+        wars.length+" Kriege · Details";
       disclosure.append(summary,document.createTextNode(message+
-        (collectorHealth?.last_success_at?" Laufende Kriege bleiben bis zum Abschluss vorläufig.":"")+
         (manual && sourceReconciliation.deduplicatedWars?" · "+sourceReconciliation.deduplicatedWars+" doppelte Kriege nur einmal ausgewertet.":"")));
       disclosure.open=!!status.querySelector("details")?.open;
       status.replaceChildren(disclosure);
@@ -132,7 +130,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const root=$("statsRanked");
     if(!root || !context().active || !context().clanId)return;
     if(rankedView){rankedView.show();return}
-    rankedImport??=import("./cwl-ranked-view.mjs?v=1.73.0").then(({createRankedView})=>{
+    rankedImport??=import("./cwl-ranked-view.mjs?v=1.74.0").then(({createRankedView})=>{
       rankedView=createRankedView({root,sb,context,readRanked,onProfile:workspace?.openRankedProfile,onSeason:workspace?.historicalRows});
       if(section==="ranked")rankedView.show();
     }).catch(()=>{
@@ -166,12 +164,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const freshness=$("statsCollectorHealth");
     if(freshness){
       const presentation=collectorHealthDisplay(collectorHealth,enabled);
-      if(presentation.state==="ok"){
-        const extra=document.createElement("span");
-        extra.className="stats-health-note";
-        extra.textContent=" Laufende Kriege bleiben bis zum Abschluss vorläufig.";
-        freshness.replaceChildren(document.createTextNode(presentation.text.split(" Laufende")[0]),extra);
-      }else freshness.textContent=presentation.text;
+      freshness.textContent=presentation.text;
       freshness.dataset.health=presentation.state;
     }
     const canImport=enabled&&(ctx.role==="owner"||ctx.role==="editor");

@@ -364,13 +364,14 @@ test(
       await tab("overview");
       const group=page.locator("#sx-rank select");
       assert.equal(await group.locator("option").count(),2);
+      await page.locator('#sx-rank details[data-ranked-details="performance"] summary').click();
       await group.selectOption({index:1});
-      assert.match(await page.locator("#sx-rank .sxClanRank > div:last-child > small").first().innerText(),/Liga 31.*6 Spieler/);
+      assert.match(await page.locator("#sx-rank .sxRankBasis").first().innerText(),/Liga 31.*6 Spieler/);
       const reads=await page.evaluate(()=>window.rankReads);
       await page.evaluate(()=>{document.querySelector("#statsRefresh").click();document.querySelector("#statsRefresh").click()});
       await page.waitForFunction(()=>document.querySelector("#statsReadStatus")?.textContent.includes("Ranked geprüft"));
       assert.equal(await page.evaluate(()=>window.rankReads),reads+1);
-      assert.match(await page.locator("#sx-rank .sxClanRank > div:last-child > small").first().innerText(),/Liga 31/);
+      assert.match(await page.locator("#sx-rank .sxRankBasis").first().innerText(),/Liga 31/);
       await tab("players");
       await page.locator("#sx-players [data-page='2']").first().click();
       const first = page.locator("#sx-players [data-tag]").first(),

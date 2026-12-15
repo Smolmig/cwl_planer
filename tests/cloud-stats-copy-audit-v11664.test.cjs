@@ -11,6 +11,8 @@ test("#226: stats overview and form show concise language, detail stays in discl
  const stats=read("cwl-stats-workspace.mjs")
  assert.match(stats,/Wie entsteht der Formwert/)
  assert.match(stats,/Wilson-Untergrenze/)
+ assert.match(stats,/Bester Spieler · Woche ab/)
+ assert.doesNotMatch(stats,/Ehrenplatz/)
  assert.match(html,/Datenabdeckung und Importanleitung/)
  assert.doesNotMatch(html,/sxLegacy|statsFormRows/)
 });
@@ -21,7 +23,7 @@ test("#226: automatic collection status is plain German without leaking internal
  const ok=collectorHealthDisplay({last_success_at:"2026-11-11T11:00:00Z"},true,now);
  assert.equal(ok.state,"ok");
  assert.match(ok.text,/Kriegsdaten zuletzt erfolgreich geprüft/);
- assert.match(ok.text,/Laufende Kriege bleiben bis zum Abschluss vorläufig/);
+ assert.doesNotMatch(ok.text,/vorläufig|unvollständig/);
  const stale=collectorHealthDisplay({last_success_at:"2026-11-11T07:00:00Z"},true,now);
  assert.equal(stale.state,"stale");
  assert.match(stale.text,/möglicherweise verspätet/);

@@ -109,7 +109,6 @@
 }
 .sx .sxTile:hover:is(button),
 .sx .sxRank:hover,
-.sx .sxRow:hover:not(.sxHead),
 .sx button.sxFocus:hover {
   background: color-mix(in srgb, var(--primary) 10%, var(--card));
 }
@@ -571,11 +570,6 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sx {
   background: none;
   padding: 4px;
 }
-#sx-profile > header {
-  cursor: move;
-  user-select: none;
-  touch-action: pan-y;
-}
 .sx footer {
   margin: 5px 0;
 }
@@ -707,9 +701,22 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
 /* #110 – retain the shared 1440px workspace. */
 #sx-rank { margin-top:12px; display:grid; gap:8px }
 #sx-rank select { width:100%; max-width:32rem }
-.sxSamples { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,245px),1fr)); gap:16px }
-.sxSamples span { display:flex; justify-content:space-between; gap:6px; margin-top:5px }
-.sxSamples small { display:block }
+.sxSamples { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; margin-top:8px }
+#sx-rank .sxClanRank .sxRankMetric strong { display:block; font-size:clamp(1.3rem,2.4vw,1.8rem); margin:3px 0 }
+.sxRankMetric > b {display:block}
+.sxRankMetric dl { margin:6px 0 0; font-size:.8rem }
+.sxRankMetric dl > div { display:flex; flex-wrap:wrap; justify-content:space-between; gap:0 6px }
+.sxRankMetric dd { margin:0; font-variant-numeric:tabular-nums }
+.sxRankMetric dd small { text-align:end }
+#sx-rank details { margin:4px 0 0 }
+#sx-rank summary { padding:5px 0 }
+.sxRankCount { margin-top:5px }
+.sxRankCount + div > .sxBar { max-width:none }
+.sxTierHeading { margin:8px 0 0; font-size:.85rem }
+.sxClanRank .sxTierBars li { display:grid; grid-template-columns:minmax(0,1fr) 2ch minmax(0,.65fr); align-items:center; padding:2px 0 }
+.sxTierBars li > b { text-align:end }
+.sxTierBars .sxBar { margin:0 }
+
 .sx .sxLeague { display:grid; grid-template-columns:1fr 1fr 2fr }
 .sx .sxScroll [data-cell] { background:color-mix(in srgb,var(--primary) var(--heat),var(--card)); min-width:78px }
 .sx .sxScroll .sxSame [data-cell] { border-color:var(--text) }
@@ -724,8 +731,14 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
 .sxActions :is(p,div):not(:empty) { flex-basis:100% }
 #sx-profile > header { cursor:auto }
 @media (min-width:621px) and (pointer:fine) {
- #sx-profile > header { cursor:move }
- #sx-profile > header::before { content:""; width:22px; border-block:2px solid var(--muted); height:4px }
+ #sx-profile > header { cursor:grab; user-select:none }
+ #sx-profile > header button { cursor:pointer }
+ #sx-profile.sxDragging > header { cursor:grabbing }
+ #sx-profile > header::before {
+   content:""; position:absolute; pointer-events:none; inset-block-start:5px;
+   inset-inline-start:50%; translate:-50% 0; width:30px; height:5px;
+   border-radius:4px; background:var(--muted); opacity:.65;
+ }
 }
 @media (max-width:620px) {
  .sx .sxLeague { grid-template-columns:1fr }
@@ -767,14 +780,17 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
   :is(.cwl-read-start,#statsReadStatus[data-state=loading],.goldpass-controls button[aria-busy=true],.grind-owner-toolbar button[aria-busy=true])::before {animation:stats-read-spin 1.1s linear infinite}
 }
 @keyframes stats-read-spin { to { transform:rotate(1turn) } }
-.sxClanRank {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,2fr);gap:20px}
+.sxClanRank {display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.25fr);gap:18px}
+.sxClanRank > div + div {border-inline-start:1px solid var(--line);padding-inline-start:16px}
 #sx-rank .sxClanRank strong {display:inline;font-size:1.35rem;color:var(--primary)}
 .sxClanRank small {display:block;margin:4px 0}
 .sxClanRank ul {list-style:none;padding:0;margin:8px 0}
 .sxClanRank li {display:flex;justify-content:space-between;gap:8px;padding:3px 0}
-.sxLeader {border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
 .sxClanRank>* {min-width:0;overflow-wrap:anywhere}
-@media(max-width:900px){.sxClanRank{grid-template-columns:minmax(0,1fr);gap:10px}}
+@media(max-width:720px){
+  .sxClanRank{grid-template-columns:minmax(0,1fr);gap:10px}
+  .sxClanRank > div + div {border-inline-start:0;padding-inline-start:0;border-top:1px solid var(--line);padding-top:10px}
+}
 #statsReadStatus summary {cursor:pointer;color:var(--muted)}
 @media(max-width:720px) {
   #view-stats {--control-height:44px}
@@ -796,7 +812,6 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
   #view-stats :is(select,input,button):focus-visible {outline:2px solid var(--primary);outline-offset:1px}
   #view-stats .sxControls {align-items:center}
   #statsRanked .ranked-filter-fields:has([data-ranked-filter=sort] option[value=triples]:checked) label:last-child {grid-column:1/-1}
-  #view-stats .stats-health-note {display:none}
   #view-stats .stats-header #statsCollectorHealth,#statsReadStatus {margin:1px 0;line-height:1.35}
   #view-stats .stats-header .section-title {margin-bottom:0}
 }
@@ -809,4 +824,47 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
 @media(max-width:379px) {
   #view-stats .sxControls > .sxTabs {flex-basis:100%}
   #statsRanked .ranked-filter-fields label:has([data-ranked-filter=season],[data-ranked-filter=sort]) {grid-column:1/-1}
+}
+
+
+/* Ranked and player statistics share a quiet row highlight and local action cues. */
+#view-stats .stats-action-row { --stats-row-highlight:color-mix(in srgb,var(--primary) 6%,transparent) }
+#view-stats .stats-action-row > button { background:transparent }
+#view-stats .stats-action-row:has(> button:focus-visible) { background:var(--stats-row-highlight) }
+#view-stats .stats-action-row > button:focus-visible { outline:2px solid var(--primary); outline-offset:-2px }
+#view-stats .stats-action-row .ranked-chevron { color:var(--muted) }
+#view-stats .stats-action-row > button:is(:active,[aria-expanded=true]) { color:var(--primary) }
+#view-stats .stats-action-row > button:is(:active,:focus-visible) :is(.sxPlayerLabel,.ranked-player-name,.ranked-chevron) {
+  color:var(--primary);
+}
+@media (hover:hover) and (pointer:fine) {
+  #view-stats .stats-action-row:hover { background:var(--stats-row-highlight) }
+  #view-stats .stats-action-row > button:hover :is(.sxPlayerLabel,.ranked-player-name,.ranked-chevron),
+  #view-stats .stats-action-row > button:is([data-note],[data-curve]):hover {
+    color:var(--primary); text-decoration:none;
+  }
+}
+
+.sxRankWeeks {display:grid;grid-template-columns: auto minmax(0,1fr) auto;align-items:center;gap:6px}
+#sx-rank .sxRankWeeks button {min-width:44px;padding:4px 8px;font-size:1.2rem}
+#sx-rank .sxRankWeeks button[aria-disabled=true] {opacity:.55;cursor:default}
+.sxRankWeeks b {text-align:center}
+#sx-rank .sxRankHonor {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:12px;width:100%;text-align:start;margin-top:3px;
+  background:color-mix(in srgb,var(--primary) 8%,var(--card));
+}
+#sx-rank .sxRankHonor:hover {border-color:var(--primary)}
+.sxRankHonor small {display:block}
+.sxRankHonor b {display:block;margin:3px 0;overflow-wrap:anywhere}
+.sxHonorIcon {font-size:clamp(1.3rem,3vw,1.8rem)}
+@media(min-width:721px) {
+  /* WebKit can paint a light native field despite the dark card color. */
+  html:is([data-theme=dark],[data-theme=arena],[data-theme=cyber]) #view-stats :is(#sx-form,#sx-rank) select {
+    color-scheme:dark;
+    -webkit-appearance:none;appearance:none;padding-inline-end:26px;
+    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+    background-size:5px 5px;background-repeat:no-repeat;
+    background-position:right 14px center,right 9px center;
+  }
 }
