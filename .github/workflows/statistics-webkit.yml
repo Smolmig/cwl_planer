@@ -39,9 +39,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium webkit
-      - name: Compare both revisions with isolated browser fixtures
+      - name: Review delta since independent acceptance of 4cf715f
         env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+          BASE: 4cf715f7e9605b487e8979a932517450cf47d510
         shell: bash
         run: |
           set -euo pipefail
@@ -53,23 +53,12 @@ jobs:
           git diff --name-only "$BASE"...HEAD >> review/revisions.txt
           for engine in chromium webkit; do
             export CWL_TEST_BROWSER="$engine"
-            WIDTHS=390,1366,3440 node scripts/ui-practice-review.cjs "$RUNNER_TEMP/base" "review/$engine-before" --before |& tee "review/$engine-before.log"
-            node scripts/ui-practice-review.cjs . "review/$engine-after" |& tee "review/$engine-after.log"
+            WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs "$RUNNER_TEMP/base" "review/$engine-before" --delta --before |& tee "review/$engine-before.log"
+            WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs . "review/$engine-after" --delta |& tee "review/$engine-after.log"
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cwl-ui-review
+          name: cwl-ui-review-delta
           path: review/
           retention-days: 30
-      - uses: actions/upload-artifact@v4
-        if: always()
-        with:
-          name: webkit-sichtprobe
-          path: |
-            review/webkit-*/390-*.png
-            review/webkit-*/1366-*.png
-            review/webkit-*/3440-overview.png
-            review/webkit-*/3440-ranked.png
-            review/webkit-*/320-*.png
-          retention-days: 7

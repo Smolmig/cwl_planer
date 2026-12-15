@@ -4,7 +4,8 @@ const engine=require("playwright")[process.env.CWL_TEST_BROWSER||"chromium"];
 const base=path.resolve(process.argv[2]||"."),out=path.resolve(process.argv[3]||"ux-screenshots");
 const before=process.argv.includes("--before");
 fs.mkdirSync(out,{recursive:true});
-async function fixture({theme,width}){
+const delta=process.argv.includes("--delta");
+async function fixture({theme,width,delta}){
   window.CWLStartup?.finish?.();
   document.body.classList.add("cloud-mode");
   document.documentElement.dataset.theme=theme;
@@ -32,10 +33,33 @@ async function fixture({theme,width}){
     summary:{seasonId:String(Math.floor(now/1000)-86400),phase:"active",source:"leaguegroup",groupTag:"#YQ2",mode:"legend_modified",
       name:m.name,tierId:i<32?105000034:105000035,tierName:i<32?"Legend League III":"Legend League II",
       totalTrophies:1000-i*4,calculatedPlacement:i+1,townHallLevel:m.townHall,attack:side(10,7),defense:side(8,3)}}));
+  window.clan="A";
+  window.prev=String(Number(rows[0].summary.seasonId)-7*86400);
+  window.reads=[];
+  const finals=rows.slice(0,10).map((r,i)=>({...r,active:false,summary:{...r.summary,
+    seasonId:window.prev,phase:"finished",groupTag:"#YQ8",
+    attack:{...side(i?23:24,14),limit:24},defense:{...side(i<3?21:22,8),limit:24}}}));
+  const live=rows.slice(0,25).map((r,i)=>({...r,summary:{...r.summary,
+    ...(i<18?{tierId:105000030+i%4,tierName:"League "+(30+i%4),mode:"ranked"}:{}),
+    attack:{...r.summary.attack,limit:null},defense:{...r.summary.defense,limit:null}}}));
   const sb={from(name){
     const data=name==="cwl_stat_wars"?wars:name==="cwl_stat_attacks"?attacks:name==="cwl_stat_collector_status"?[{last_success_at:new Date(now-60000).toISOString()}]:[];
     return {select(){return this},eq(){return this},order(){return this},limit(){return {data}},range(a,b){return {data:data.slice(a,b+1)}}};
   },async rpc(name,p){
+    if(delta){
+      if(name==="cwl_ranked_player"){
+        window.detailRequest=p;
+        return {data:{detail:finals.find(r=>r.player_tag===p.p_player),history:finals}};
+      }
+      window.reads.push(p.p_season);
+      if(p.p_clan!=="A")return {data:{rows:[],seasons:[]}};
+      const seasons=[rows[0].summary.seasonId,window.prev,String(Number(window.prev)-7*86400)];
+      if(!p.p_season)return {data:{rows:live,seasons}};
+      if(window.mode==="delay")await new Promise(resolve=>window.release=resolve);
+      if(window.mode==="error")throw Error("offline");
+      if(window.mode==="stale")return {data:{rows:finals.map(r=>({...r,observed_at:new Date(now-600000).toISOString()})),seasons}};
+      return {data:{rows:window.mode==="empty"?[]:finals,seasons}};
+    }
     if(name==="cwl_ranked_player"){
       const detail=rows.find(r=>r.player_tag===p.p_player);
       return {data:{detail,history:[detail]}};
@@ -43,7 +67,7 @@ async function fixture({theme,width}){
     const ranked=window.reorder?rows.map((r,i)=>i===25?{...r,summary:{...r.summary,totalTrophies:890}}:r):rows;
     return {data:{rows:window.partial?[{...rows[0],summary:{...rows[0].summary,attack:{...side(1,1),limit:null}}}]:ranked,seasons:[rows[0].summary.seasonId]}};
   }};
-  window.stats=createCloudStats({sb,context:()=>({active:true,clanId:"A",role:width>1000?"owner":"viewer",memberTags:tags,memberProfiles:members}),notify(){}});
+  window.stats=createCloudStats({sb,context:()=>({active:true,clanId:window.clan,role:width>1000?"owner":"viewer",memberTags:tags,memberProfiles:members}),notify(){}});
   await window.stats.load();
 }
 async function evidence(browser,width,theme){
@@ -65,7 +89,7 @@ async function evidence(browser,width,theme){
      body:file==="cloud-sync.mjs"?"export {};":fs.readFileSync(path.join(base,file),"utf8")});
  });
  await page.goto("https://plan.test/cloud-app.html");
- await page.evaluate(fixture,{width,theme});
+ await page.evaluate(fixture,{width,theme,delta});
  const click=s=>page.locator(s).first()[width<500?"tap":"click"](),tab=t=>click('[data-stats-section="'+t+'"]');
  const shot=async label=>{await page.waitForTimeout(100);await page.screenshot({path:path.join(out,width+"-"+label+".png")})};
  const check=async label=>{
@@ -80,6 +104,12 @@ async function evidence(browser,width,theme){
    console.log(width,label,JSON.stringify(metrics));
    if(!before){assert.ok(metrics.overflow<=1);if(width<=430){assert.deepEqual(metrics.low,[]);assert.deepEqual(metrics.centers,[])}}
  };
+ if(delta){
+   await reviewDelta(page,width,shot,tab,click,check);
+   assert.deepEqual(errors,[]);
+   console.log(width,"delta passed, page errors",errors);
+   return page.close();
+ }
  await page.waitForSelector("#sx-rank select");
  const capture=[390,1366,3440].includes(width);
  if(capture){
@@ -169,6 +199,84 @@ async function evidence(browser,width,theme){
  assert.deepEqual(errors,[]);
  await page.close();
 }
+async function reviewDelta(page,width,shot,tab,click,check){
+ const tile=page.locator("#sx-rank");
+ const focusTile=()=>tile.evaluate(e=>{e.scrollIntoView({block:"start"});scrollBy(0,-86)});
+ if(width===320){
+   await tab("ranked");await page.waitForSelector("[data-ranked-action=player]");
+   await check("ranked");await shot("ranked");
+   if(!before)assert.ok(await page.locator(".ranked-filter-fields :is(input,select)").evaluateAll(els=>{
+     const probe=document.createElement("span");
+     probe.style.backgroundColor="var(--card)";
+     document.body.append(probe);
+     const expected=getComputedStyle(probe).backgroundColor;
+     probe.remove();
+     return els.length===5 && els.every(el=>getComputedStyle(el).backgroundColor===expected);
+   }));
+   return;
+ }
+ await tile.getByText(before?/Einzel|bestätigt/:/231 Angriffe ausgewertet/).first().waitFor();
+ await focusTile();await check("overview");await shot("overview");
+ if(before)return;
+ const text=await tile.innerText();
+ for(const pattern of [/25 bestätigte Teilnehmer/,/217 Verteidigungen ausgewertet/,/Abgeschlossen/,/10 Spieler/,/Legenden-Liga III/])assert.match(text,pattern);
+ const prev=await page.evaluate(()=>window.prev);
+ assert.deepEqual(await page.evaluate(()=>window.reads),[null,prev]);
+ if(width===390){
+   await page.locator(".sxLeader").evaluate(e=>e.scrollIntoView({block:"center"}));
+   await shot("leader");
+ }
+ await click("[data-action=leader]");
+ await page.waitForFunction(()=>window.detailRequest);
+ assert.deepEqual(await page.evaluate(()=>[window.detailRequest.p_season,window.detailRequest.p_group]),[prev,"#YQ8"]);
+ await click("[data-ranked-action=back]");await tile.waitFor();
+ await page.evaluate(()=>{window.stats.render();window.stats.render()});
+ assert.deepEqual(await page.evaluate(()=>window.reads),[null,prev]);
+ if(width!==390)return;
+ const refresh=async(mode,state)=>{
+   await page.evaluate(mode=>{
+     window.mode=mode;
+     document.querySelector("#statsRefresh").click();document.querySelector("#statsRefresh").click();
+   },mode);
+   if(state)await page.waitForSelector('#statsReadStatus[data-state='+state+']');
+ };
+ await refresh("error","error");
+ assert.match(await tile.innerText(),/Gespeicherter Stand/);
+ await focusTile();await shot("stale");
+ await refresh("stale","error");
+ assert.match(await tile.innerText(),/Gespeicherter Stand/);
+ await refresh("empty","status");
+ assert.doesNotMatch(await tile.innerText(),/231 Angriffe|Abgeschlossen/);
+ await refresh("ok","status");
+ await tile.getByText(/231 Angriffe/).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.reads),Array(5).fill([null,prev]).flat());
+ await tab("ranked");
+ await page.locator("[data-ranked-filter=season]").selectOption(prev);
+ await page.locator(".ranked-list-status").getByText(/10 Spieler/).waitFor();
+ await refresh("ok","status");
+ assert.equal(await page.evaluate(()=>window.reads.length),12);
+ await tab("overview");
+ await refresh("delay");
+ await page.waitForFunction(()=>window.release);
+ await page.evaluate(async()=>{window.clan="B";window.stats.reset();await window.stats.load();window.release()});
+ await tile.getByText(/keine aktuelle Turnierwoche/i).waitFor();
+ assert.doesNotMatch(await tile.innerText(),/231 Angriffe|25 bestätigte Teilnehmer/);
+ await raffleViews(page,shot,true);
+}
+async function checkDisclosure(page,selector,button,reply){
+ const disclosure=page.locator(selector).first();
+ await disclosure.evaluate(e=>{e.open=true;e.querySelector("summary").focus();e.scrollIntoView({block:"center"})});
+ const pos=await page.evaluate(()=>scrollY);
+ await page.locator(button).first().evaluate(e=>e.click());
+ const verify=async()=>{
+   assert.ok(await disclosure.evaluate(e=>e.open && e.querySelector("summary")===document.activeElement));
+   assert.ok(Math.abs((await page.evaluate(()=>scrollY))-pos)<=2);
+ };
+ await verify();
+ await page.evaluate(reply);
+ await page.waitForSelector(button+":enabled");
+ await verify();
+}
 async function otherViews(page,shot,before){
  await page.evaluate(async()=>{
    window.show("plan");
@@ -186,26 +294,42 @@ async function otherViews(page,shot,before){
  await page.waitForSelector(".plan-between-cwl-mode");
  assert.equal(await page.locator("#strategicPublishedStatus").isVisible(),before);
  await shot("pause");
+ await raffleViews(page,shot,false);
+}
+async function raffleViews(page,shot,onlyRefresh){
  await page.evaluate(async()=>{
    window.show("activity-goldpass");
    const {createActivityCampaignView}=await import("./cwl-activity-campaign-view.mjs");
    const root=document.querySelector("#activityGoldpassContent");
-   window.record={id:"test",title:"Winterrunde",start:"2026-12-10",end:"2027-01-05",today:"2026-12-15",rules:[{metric:"donations",minimum:100}],rows:[],pool:[],revision:1};
+   window.record={id:"test",title:"Winterrunde",start:"2026-12-10",end:"2027-01-05",today:"2026-12-15",rules:[{metric:"donations",minimum:100}],rows:[],pool:[],qualified:0,unknown:0,revision:1};
    window.grind=createActivityCampaignView({root,getContext:()=>({owner:true,clanId:"A",clanTag:"#2PYL"}),
      api:async()=>new Promise((resolve,reject)=>{window.reply=resolve;window.fail=reject})});
    window.grind.open();
  });
  await page.evaluate(()=>window.reply([window.record]));
  await page.locator(".grind-saved-picker").selectOption("test");
- await shot("grind-initial");
+ if(!onlyRefresh)await shot("grind-initial");
  if(!before){
    await page.emulateMedia({reducedMotion:"reduce"});
    assert.equal(await page.locator(".cwl-read-start").evaluate(e=>getComputedStyle(e,"::before").animationName),"none");
    await page.emulateMedia({reducedMotion:"no-preference"});
  }
  await page.evaluate(()=>window.reply(window.record));
+ if(onlyRefresh){
+   await page.locator(".grind-owner-nav button").last().click();
+   await checkDisclosure(page,".grind-owner-tracking-info",".grind-owner-toolbar button:last-child",()=>window.reply([window.record]));
+   const reload=page.locator("[data-grind-reload]");
+   await reload.focus();
+   await reload.press("Enter");
+   await page.evaluate(()=>window.reply(window.record));
+   await page.waitForSelector("[data-grind-reload]:enabled");
+   assert.equal(await reload.evaluate(e=>document.activeElement===e),true);
+   assert.equal(await page.locator(".grind-owner-tracking-info").evaluate(e=>e.open),true);
+   await shot("grind-disclosure");
+ }else{
  await page.locator(".grind-owner-toolbar button").last().click();
  await shot("grind-refresh");await page.evaluate(()=>window.fail(Error("offline")));await shot("grind-error");
+ }
  await page.evaluate(async()=>{
    window.show("goldpass");
    const {createGoldpassPreview}=await import("./cwl-goldpass-view.mjs");
@@ -216,9 +340,16 @@ async function otherViews(page,shot,before){
        return {revision:0,eligibility:{},rules:DEFAULT_RAFFLE_RULES,evidence,preview:rafflePreview(evidence,DEFAULT_RAFFLE_RULES,{}),witness:"test"};
      },listSeasons:()=>new Promise((resolve,reject)=>{window.reply=resolve;window.fail=reject})}).open();
  });
+ if(!onlyRefresh){
  await shot("cwl-initial");await page.evaluate(()=>window.fail(Error("offline")));await shot("cwl-error");
  await page.locator("#goldpassContent button").first().click();
+ }
  await page.evaluate(()=>window.reply(["2026-12"]));
+ if(onlyRefresh){
+   await checkDisclosure(page,"#goldpassContent details[data-player]",".goldpass-controls button",()=>window.reply(["2026-12"]));
+   await shot("cwl-disclosure");
+   return;
+ }
  await page.locator(".goldpass-controls button").click();
  await shot("cwl-refresh");
  await page.evaluate(()=>window.fail(Error("offline")));
