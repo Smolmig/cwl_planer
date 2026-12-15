@@ -1,4 +1,4 @@
-import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, tournament, league } from "./cwl-stats-analysis.mjs?v=1.73.0";
+import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.73.0";
 import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.73.0";
 import {
   sortPlayerFormRows,
@@ -517,8 +517,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     let historicalGap=false;
     const stats=side=>{
       const m=views.rankedSamples(g.players,side), off=side==="attack";
-      if([m.rate,m.stars,m.destruction].some(metric=>
-        !metric.n || (m.count!=null && metric.n<m.count)))historicalGap=true;
+      if(rankedSampleGap(m,g.players.length))historicalGap=true;
       const sample=n=>n ? off ? n+" "+(n===1?"Angriff":"Angriffe") : n+" "+(n===1?"Verteidigung":"Verteidigungen") : "";
       const metric=(label,entry,format)=>`<div><dt>${label}</dt><dd>${format(entry.value)}${entry.n && entry.n!==m.rate.n ? ` <small>Basis: ${sample(entry.n)}</small>` : ""}</dd></div>`;
       return `<div class="sxRankMetric"><b>${off?"Angriff":"Verteidigung"}</b>

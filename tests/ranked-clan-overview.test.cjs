@@ -97,3 +97,18 @@ test("Honor requires a completed comparable result without unresolved competitio
  assert.equal(completedHonor([end(1,{tierId:105000030,mode:"ranked"}),end(2,{tierId:105000031,mode:"ranked"})],data,key,now).row,undefined);
  assert.equal(priorSeason(null,["2026-12-14",key],now),key);
 });
+
+test("Completed overview distinguishes verified zero battles from missing historical data",async()=>{
+ const {rankedSamples,rankedSampleGap}=await lib();
+ const gap=(...sides)=>{
+   const players=sides.map((defense,i)=>({row:entry(i,{defense})}));
+   return rankedSampleGap(rankedSamples(players,"defense"),players.length);
+ };
+ const zero={count:0,tripleSamples:0,starSamples:0,destructionSamples:0,creditEntries:3};
+ const full={count:2,tripleSamples:2,tripleRate:0.5,starSamples:2,averageStars:2,destructionSamples:2,averageDestruction:90};
+ assert.equal(gap(zero,zero),false);
+ assert.equal(gap(zero,full),false);
+ assert.equal(gap(zero,{count:null}),true);
+ assert.equal(gap({...full,destructionSamples:1}),true);
+ assert.equal(gap({...full,tripleRate:null}),true);
+});

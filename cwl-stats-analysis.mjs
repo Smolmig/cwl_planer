@@ -88,6 +88,13 @@ export function rankedSamples(players,side) {
     destruction:weighted("averageDestruction","destructionSamples")};
 }
 
+// A verified zero-battle side has no samples by definition, not a data gap.
+// Missing counts or samples below a positive recorded count are real gaps.
+export function rankedSampleGap(samples,playerCount){
+  return samples.covered!==playerCount ||
+    (samples.count>0 && [samples.rate,samples.stars,samples.destruction].some(metric=>metric.n<samples.count));
+}
+
 export function trend(data, q, tag) {
   return data.memo("trend" + JSON.stringify([q.period, q.type, q.limit, q.match, q.unit, tag]), () => {
     const s = data.performance(q);
