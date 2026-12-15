@@ -770,3 +770,28 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
 .sxLeader {border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
 .sxClanRank>* {min-width:0;overflow-wrap:anywhere}
 @media(max-width:900px){.sxClanRank{grid-template-columns:minmax(0,1fr);gap:10px}}
+#statsReadStatus summary {cursor:pointer;color:var(--muted)}
+@media(max-width:720px) {
+  #view-stats {--control-height:44px}
+  #view-stats :is(.sx,.ranked-filter-fields) :is(input,select),
+  #view-stats .sx :is(.sxControls,.sxTabs) button,
+  #view-stats #statsRanked .ranked-filter-fields :is(input,select) {
+    box-sizing:border-box;min-height:var(--control-height);margin-block:0;
+    line-height:1.2;font-family:inherit;
+  }
+  #view-stats :is(.sx,#statsRanked .ranked-filter-fields) :is(input,select) {
+    height:var(--control-height);padding-block:0;max-width:100%;
+  }
+  #view-stats :is(.sx,#statsRanked .ranked-filter-fields) select {
+    -webkit-appearance:none;appearance:none;padding-inline:8px 26px;
+    background-image:linear-gradient(45deg,transparent 50%,currentColor 50%),linear-gradient(135deg,currentColor 50%,transparent 50%);
+    background-size:5px 5px;background-repeat:no-repeat;
+    background-position:right 14px center,right 9px center;
+  }
+  #view-stats :is(select,input,button):focus-visible {outline:2px solid var(--primary);outline-offset:1px}
+  #view-stats .sxControls {align-items:center}
+  #statsRanked .ranked-filter-fields:has([data-ranked-filter=sort] option[value=triples]:checked) label:last-child {grid-column:1/-1}
+  #view-stats .stats-health-note {display:none}
+  #view-stats .stats-header #statsCollectorHealth,#statsReadStatus {margin:1px 0;line-height:1.35}
+  #view-stats .stats-header .section-title {margin-bottom:0}
+}

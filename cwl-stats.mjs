@@ -70,7 +70,19 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       status.setAttribute("aria-live","polite");
       header.append(status);
     }
-    status.textContent=message;
+    $("statsRefresh")?.setAttribute("aria-busy",String(kind==="loading"));
+    const compact=kind==="status" && message && wars.length && !sourceReconciliation.conflicts.length;
+    if(compact){
+      const disclosure=document.createElement("details"),summary=document.createElement("summary");
+      const pending=wars.filter(w=>w.finalized!==true).length;
+      summary.textContent=(message.includes("Ranked geprüft")?"Kriege und Ranked geprüft · ":"")+
+        wars.length+" Kriege"+(pending?" · "+pending+" unbestätigt":"")+" · Details";
+      disclosure.append(summary,document.createTextNode(message+
+        (collectorHealth?.last_success_at?" Laufende Kriege bleiben bis zum Abschluss vorläufig.":"")+
+        (manual && sourceReconciliation.deduplicatedWars?" · "+sourceReconciliation.deduplicatedWars+" doppelte Kriege nur einmal ausgewertet.":"")));
+      disclosure.open=!!status.querySelector("details")?.open;
+      status.replaceChildren(disclosure);
+    }else status.textContent=message;
     status.dataset.state=kind;
     status.setAttribute("role",kind==="error"?"alert":"status");
   }
@@ -147,7 +159,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const freshness=$("statsCollectorHealth");
     if(freshness){
       const presentation=collectorHealthDisplay(collectorHealth,enabled);
-      freshness.textContent=presentation.text;
+      if(presentation.state==="ok"){
+        const extra=document.createElement("span");
+        extra.className="stats-health-note";
+        extra.textContent=" Laufende Kriege bleiben bis zum Abschluss vorläufig.";
+        freshness.replaceChildren(document.createTextNode(presentation.text.split(" Laufende")[0]),extra);
+      }else freshness.textContent=presentation.text;
       freshness.dataset.health=presentation.state;
     }
     const canImport=enabled&&(ctx.role==="owner"||ctx.role==="editor");
