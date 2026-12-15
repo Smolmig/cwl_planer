@@ -2,7 +2,18 @@
 
 Branch `feat/110-ranked-praxis` von main `5fd017a1787170cc990fe4a9fecd0b979e866168`. Der Ausgangsstand enthält die Auftragsdokumentation nach d3b65fe. [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49482879120) erfolgreich. Die genauen Git-Stände, Commits und Dateien stehen in revisions.txt der Abnahme-ZIP und im Draft. Maßgeblich sind dessen aktueller Head und die zugehörigen Läufe. Der abschließende PR-Kommentar ergänzt diesen Bericht um Zahlen und Links.
 
-## Änderungen und Prüfpunkte
+## Delta nach unabhängiger Prüfung von 4cf715f
+
+[Review 7727244780](https://github.com/Smolmig/cwl_planer/pull/490#issuecomment-7727244780). Dieser Abschnitt ersetzt die Aussagen zur fehlenden Rückblickfunktion und zum Bildumfang im nachfolgenden ursprünglichen Bericht.
+
+- Die aktuelle Woche enthält ausschließlich bestätigte Teilnehmer und Ligen der heutigen Mitglieder. Ohne geeignete Gruppe liest der Überblick über cwl_ranked_overview genau den jüngsten angebotenen, vor dem aktuellen Start beendeten Wochenschlüssel. Gibt es dort keinen Vergleich, folgt keine Suche durch ältere Wochen. Keine Ableitung der Limits aus Zählern. Ohne aktuelle Wochenbindung wird keine Vorwoche geraten.
+- completedRanked berücksichtigt nur heutige Mitglieder mit passender Saison, inaktivem Endstand der Phase finished und Beobachtung ab Wochenende bis jetzt. Ehemalige bleiben ausgeschlossen. Die Zahl der Spieler bezieht sich auf die gewählte Vergleichsgruppe, die Nenner auf tatsächlich belegte Kämpfe je Kennzahl. Keine Fortschreibung der alten Werte in den aktuellen Spielerfokus. Synthetischer Prüffall mit zehn Endständen, 24/24 und 231 Angriffen bzw. 217 Verteidigungen.
+- Das RPC-Schema liefert keine vollständige Ligareihenfolge. Der bekannte Legendenkatalog und die reguläre Familie aus collector-ranked-snapshot.mjs (tierMode) erlauben die höchste Legende auch neben regulären Ligen. Zwischen mehreren regulären Ligen wird keine Reihenfolge geraten. Bei unklarer Spitze ist nur das beste Ergebnis innerhalb der ausgewählten vergleichbaren Gruppe beschriftet. Gleiche Höchstwerte bleiben gleichrangig. Der Link verwendet Spieler, Saison und Gruppe des angezeigten Stands.
+- cwl-stats.mjs teilt den Fünf-Minuten-Cache und laufende Anfragen pro Clan und Saison mit der Rangliste. Manueller Refresh wartet auch auf den Rückblick. Bei Fehlern oder rückläufigen Beobachtungszeiten sind gespeicherte Werte markiert. Leere gültige Antworten ersetzen die Anzeige. Tests decken den Wechsel des Clans bei ausstehender Antwort ab.
+- Die Cyber-Felder verwenden Themefarben. Ein sauberes Neuladen derselben Verlosung erhält offene Details anhand von Zusammenfassung und ggf. Spieler-Tag, Fokus und Scrollposition. Es werden keine Eingabewerte zurückgeschrieben.
+- Reproduktion mit WIDTHS=320,390,1366 node scripts/ui-practice-review.cjs . review/chromium-after --delta und entsprechend CWL_TEST_BROWSER=webkit. Vorher mit einem Export von 4cf715f und --before. Die neue ZIP cwl-ui-review-delta enthält nur die betreffenden Ansichten, Messprotokolle und Git-Revisionen. 320-ranked zeigt den Kontrast, 390/1366-overview die Trennung, 390-leader und 390-stale den Rückblick sowie 390-cwl-disclosure und 390-grind-disclosure die geöffneten Details. Uhr und Bezeichnungen im Fixture sind synthetisch. Die vollständige Ausgangsgalerie bleibt im [Original-Lauf](https://github.com/Smolmig/cwl_planer/actions/runs/49487065209).
+
+## Ursprüngliche Änderungen und Prüfpunkte auf 4cf715f
 
 |Bereich|Code und Ergebnis|
 |---|---|

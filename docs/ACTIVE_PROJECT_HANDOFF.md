@@ -2,6 +2,10 @@
 
 Vor und nach jeder Aufgabe gelten AGENTS.md und docs/START_HERE.md. Prioritäten: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachdetails in den zuständigen Issues. Historische Nachweise im [bisherigen Handoff auf a647baf](https://github.com/Smolmig/cwl_planer/blob/a647bafe10717adf5c02c7bd2de8ec099431f4ca/docs/ACTIVE_PROJECT_HANDOFF.md), nicht erneut als offene Arbeiten behandeln.
 
+## Nacharbeit im Entwurf #490
+
+[Review ab 4cf715f](https://github.com/Smolmig/cwl_planer/pull/490#issuecomment-7727244780) auf feat/110-ranked-praxis. 5bee3f7 ergänzt den getrennten Wochenrückblick und geteilte Anfragen, 9f64a3f erhält Losdetails und korrigiert Cyber-Felder, 38c9cdd prüft gezielt beide Browser. Lokal 39 Statistik-/Ranked- und 46 Goldpass-/Grind-Tests grün, Chromium-Delta 320/390/1366 geprüft. [Delta und Bewertungsgrenzen](UI_PRACTICE_REVIEW.md). [CI und Abschlusskommentar am jeweiligen Head](https://github.com/Smolmig/cwl_planer/pull/490). Unabhängige Nachprüfung sowie echte iPhone-/PWA-Abnahme #213 offen. Keine Produktionsänderungen oder Freigabe.
+
 ## UI-Praxisrunde zur unabhängigen Abnahme
 
 Branch `feat/110-ranked-praxis` ab 5fd017a, Browservergleich ab 73bfd0b, mobile Nachprüfung auf c14b9d2 mit anschließender Korrektur des Gruppenrangs. [Prüfbericht, Bildindex und offene Grenzen](UI_PRACTICE_REVIEW.md). #110 Ranked und Statistik, #226 mobile Bedienung, #489 Pause, #118/#424 private Ladeanzeigen, #46 nur Konzept, #213 Regression. Laufende Ranked-Limits sind im Collector regulär unbekannt. Kein Vergleich ohne belegte Basis. Maßgeblich bleiben Draft-Head und zugehörige CI. Vor Freigabe echte Safari/PWA, unabhängige Prüfung und Release-Checkliste offen. Keine Veröffentlichung oder Produktionsänderung.
