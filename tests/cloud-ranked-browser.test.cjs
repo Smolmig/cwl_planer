@@ -60,11 +60,12 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
           limit(){return Promise.resolve({data:[],error:null})},range(){return Promise.resolve({data:[],error:null})}};},
           async rpc(name,args){
             window.rankedCalls.push([name,args]);
-            if(window.delaySeason && args.p_season)await new Promise(resolve=>window.finishSeason=resolve);
+            const selectedHistory=name==="cwl_ranked_overview" && args.p_season===history.summary.seasonId;
+            if(window.delaySeason && selectedHistory)await new Promise(resolve=>window.finishSeason=resolve);
             if(window.wrongDetail && name==="cwl_ranked_player")return {data:{history:[history],detail:history}};
             if(window.failDetail && name==="cwl_ranked_player")throw Error("offline");
-            if(window.staleSeason && args.p_season)return {data:{rows:roster}};
-            if(name==="cwl_ranked_overview" && args.p_season===history.summary.seasonId)
+            if(window.staleSeason && selectedHistory)return {data:{rows:roster}};
+            if(selectedHistory)
               return {data:{rows:[history],seasons:[row.summary.seasonId,history.summary.seasonId]}};
             if (args.p_clan==="ranked-foreign") return {data:{rows:[],seasons:[],sync:{}}};
             if (name==="cwl_ranked_overview") return {data:{rows:roster,seasons:[row.summary.seasonId,history.summary.seasonId],
