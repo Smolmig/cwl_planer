@@ -62,3 +62,14 @@ jobs:
           name: cwl-ui-review
           path: review/
           retention-days: 30
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: webkit-sichtprobe
+          path: |
+            review/webkit-*/390-*.png
+            review/webkit-*/1366-*.png
+            review/webkit-*/3440-overview.png
+            review/webkit-*/3440-ranked.png
+            review/webkit-*/320-*.png
+          retention-days: 7

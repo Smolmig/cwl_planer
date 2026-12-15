@@ -800,3 +800,13 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
   #view-stats .stats-header #statsCollectorHealth,#statsReadStatus {margin:1px 0;line-height:1.35}
   #view-stats .stats-header .section-title {margin-bottom:0}
 }
+/* Reserve a full row for long selections, including enlarged system fonts. */
+@media(max-width:430px) {
+  #statsRanked .ranked-filter-fields label:has([data-ranked-filter=tier] option:checked:not([value=""])),
+  #statsRanked .ranked-filter-fields label:has([data-ranked-filter=sort] option[value=destruction]:checked),
+  #view-stats .sxControls:has([data-field=period] option:checked:is([value=last],[value=all],[value*="-"])) > .sxTabs {grid-column:1/-1;flex-basis:100%}
+}
+@media(max-width:379px) {
+  #view-stats .sxControls > .sxTabs {flex-basis:100%}
+  #statsRanked .ranked-filter-fields label:has([data-ranked-filter=season],[data-ranked-filter=sort]) {grid-column:1/-1}
+}

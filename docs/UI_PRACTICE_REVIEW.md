@@ -53,7 +53,7 @@ Stand der lokalen Prüfungen. Die CI-Zuordnung für den finalen Head im PR ergä
 
 Node 22, jsdom 27 und Playwright 1.56.1 wie in regression.yml. Vollständige Regression mit `node --test tests/*.test.cjs`. Ergänzende Workflows für Statistics WebKit, Ranked und Goldpass. Browsernachweise mit `WIDTHS=390,1366,3440 node scripts/ui-practice-review.cjs /pfad/zur/basis vorher --before` sowie `node scripts/ui-practice-review.cjs . nachher`, jeweils auch mit `CWL_TEST_BROWSER=webkit`. Nur lokale App-Ressourcen, Cloud-Synchronisation ersetzt, Daten und verzögerte Antworten synthetisch. Die Testuhr richtet sich nach dem Lauf. Keine Produktionsanmeldung. Die sieben privaten Referenzen dienten ausschließlich zur Sichtprüfung.
 
-Im ZIP stehen je Engine die Verzeichnisse before und after mit identischen Dateisuffixen. Mit der Breite als Präfix sind folgende Stellen zu vergleichen.
+Im ZIP zeigen chromium.html und webkit.html die Bildpaare mit benanntem Prüfbereich. Die externen, rein dekorativen Rathausbilder sind im isolierten Lauf deaktiviert. Im ZIP stehen je Engine die Verzeichnisse before und after mit identischen Dateisuffixen. Mit der Breite als Präfix sind folgende Stellen zu vergleichen.
 
 |Bild|Vergleichsbereich|
 |---|---|
@@ -64,7 +64,7 @@ Im ZIP stehen je Engine die Verzeichnisse before und after mit identischen Datei
 |grind-initial, cwl-initial, jeweiliges refresh und error|Verwaltungsinhalt und Aktualisieren-Button|
 |sidebar, reflow|Eingeklappte Navigation und halbierter CSS-Viewport als 200-%-Reflow-Näherung|
 
-Breiten in CSS-px 320, 360, 390, 430, 768, 1024, 1100, 1280, 1366, 1440, 1920, 2560 und 3440. Messprotokolle je Engine enthalten Höhe, Überlauf, niedrige Controls und Abweichungen. Die 44-px-Grenze wird mobil bis 430 geprüft. Bei Desktop sind kompaktere Controls zulässig. Keine echte Safari-/PWA- oder physische Zoomabnahme.
+Breiten in CSS-px 320, 360, 390, 430, 768, 1024, 1100, 1280, 1366, 1440, 1920, 2560 und 3440. Messprotokolle je Engine enthalten Höhe, Überlauf, niedrige Controls und Abweichungen. Die 44-px-Grenze wird mobil bis 430 geprüft. Bei Desktop sind kompaktere Controls zulässig. Der erste CI-Bildlauf auf 69ab57d meldete bei 320 px eine Abweichung zwischen Zeitraum und CWL. Die Tabs haben dort jetzt eine eigene Zeile. Die Ranglistenfilter für Saison und Sortierung nutzen bei sehr geringer Breite je eine volle Zeile. Keine echte Safari-/PWA- oder physische Zoomabnahme.
 
 ## Problem melden
 

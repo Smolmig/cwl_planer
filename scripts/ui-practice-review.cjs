@@ -54,6 +54,9 @@ async function evidence(browser,width,theme){
  page.on("pageerror",e=>errors.push(e.message));
  await page.route("**/*",route=>{
    const url=new URL(route.request().url()),file=url.pathname.slice(1);
+   // Do not request external decoration in the isolated comparison.
+   if(url.hostname==="assets.clashk.ing" && route.request().resourceType()==="image")
+     return route.fulfill({status:204});
    if(url.hostname==="plan.test" && ["cloud-manifest.webmanifest","brand-icon-192.png","brand-mark.svg"].includes(file))
      return route.fulfill({path:path.join(base,file)});
    if(url.hostname!=="plan.test" || !/^[a-z0-9-]+\.(m?js|html|css)$/.test(file) || !fs.existsSync(path.join(base,file))){console.log("blocked",url.hostname,file);return route.abort()}
@@ -91,7 +94,13 @@ async function evidence(browser,width,theme){
    if(name==="ranked")await page.waitForSelector("[data-ranked-action=player]");
    await page.evaluate(()=>scrollTo(0,0));
    await check(name);
-   if(capture && ["players","ranked"].includes(name))await shot(name);
+   if((capture || width===320) && ["players","ranked"].includes(name))await shot(name);
+   if(width===320 && !before && name==="ranked"){
+     for(const field of ["season","sort"]){
+       assert.equal(await page.locator('[data-ranked-filter="'+field+'"]').evaluate(e=>
+         e.offsetWidth>=e.closest(".ranked-filter-fields").clientWidth-2),true);
+     }
+   }
    if(name==="players" && width===390 && !before){
      const picker=page.locator("#sx-players select[data-field=period]").first();
      for(const index of [1,0,1]){
@@ -215,5 +224,21 @@ async function otherViews(page,shot,before){
    console.log(engine.name(),browser.version());
    for(const width of (process.env.WIDTHS||"390,1366,3440,320,360,430,768,1024,1100,1280,1440,1920,2560").split(",").map(Number))
      await evidence(browser,width,({320:"cyber",360:"cyberlight",430:"light",768:"dark",1366:"light"})[width]||"arena");
+    if(!before && path.basename(out)===engine.name()+"-after"){
+     const gallery=['<!doctype html><html lang="de"><meta charset="utf-8"><title>CWL · '+engine.name()+'</title>',
+       '<style>body{font:16px system-ui;background:#171c22;color:white;margin:3vw}section{display:flex;gap:2vw}figure{margin:0;width:46vw}img{max-width:100%}h2{border-left:4px solid #ffc352;padding-left:1em}figcaption{padding:10px 0}</style>',
+       '<h1>CWL · '+engine.name()+'</h1><p>Synthetische Daten · Bilder zum Vergrößern anklicken</p>'];
+     const regions={overview:"Ranked · Ligen und Vergleich",partial:"Ranked · fehlende Limits",players:"CW & CWL · Kopf und Filter",ranked:"Profil und Turnierzugriff",pause:"Übergang zwischen CW und Rückblick"};
+     for(const file of fs.readdirSync(out).filter(f=>/^\d+-[a-z-]+\.png$/.test(f))){
+       const label=file.slice(file.indexOf("-")+1,-4);
+       gallery.push('<h2>'+file.split("-")[0]+' px · '+(regions[label]||label)+'</h2><section>');
+       for(const which of ["before","after"]){
+         const src=engine.name()+"-"+which+"/"+file;
+         if(fs.existsSync(path.join(out,"..",src)))gallery.push('<figure><figcaption>'+(which==="before"?"Vorher":"Nachher")+'</figcaption><a href="'+src+'"><img loading="lazy" src="'+src+'" alt="'+label+'"></a></figure>');
+       }
+       gallery.push('</section>');
+     }
+     fs.writeFileSync(path.join(out,"..",engine.name()+".html"),gallery.join("\n"));
+   }
  }finally{await browser.close()}
 })().catch(e=>{console.error(e);process.exitCode=1});
