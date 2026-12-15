@@ -41,8 +41,15 @@
   font:inherit;
   font-variant-numeric:tabular-nums;
 }
-.ranked-leaderboard button {grid-template-columns:2ch minmax(0,1.8fr) repeat(6,minmax(0,1fr))}
-.ranked-leaderboard[data-mode="all"] button {grid-template-columns:2ch minmax(0,2fr) repeat(4,minmax(0,1fr))}
+.ranked-leaderboard li {display:grid;grid-template-columns:minmax(0,23%) minmax(0,1fr)}
+.ranked-leaderboard button {min-width:0;min-height:44px}
+.ranked-leaderboard button:focus-visible {outline:2px solid var(--primary);outline-offset:-2px}
+.ranked-leaderboard [data-ranked-action=player] {grid-template-columns:2ch minmax(0,1fr)}
+.ranked-player-name svg {color:var(--primary);vertical-align:text-bottom}
+.ranked-leaderboard [data-ranked-action=tournament] {grid-template-columns:minmax(0,1.8fr) repeat(6,minmax(0,1fr)) 1em}
+.ranked-leaderboard[data-mode=all] [data-ranked-action=tournament] {grid-template-columns:minmax(0,1.5fr) repeat(4,minmax(0,1fr)) 1em}
+.ranked-context {font-size:.82rem;color:var(--muted);overflow-wrap:anywhere}
+.ranked-chevron {font-size:1.55rem;color:var(--primary)}
 .ranked-leaderboard button:hover,.ranked-history button:hover,.ranked-history button[aria-current="true"] {
   background:color-mix(in srgb,var(--primary) 8%,transparent);
 }
@@ -96,13 +103,13 @@
 @container(max-width:680px) {
   .ranked-filter-fields {grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
   .ranked-filter-fields label:first-child {grid-column:1/-1}
-  .ranked-leaderboard button,.ranked-leaderboard[data-mode="all"] button {
-    grid-template-columns:2ch repeat(3,minmax(0,1fr));gap:5px 7px;
+  .ranked-leaderboard li {grid-template-columns:minmax(0,1fr)}
+  .ranked-leaderboard:is([data-mode]) [data-ranked-action=tournament] {
+    grid-template-columns:repeat(3,minmax(0,1fr)) 1em;gap:5px 7px;padding-top:0;
   }
-  .ranked-player-name {grid-column:2/-1}
-  .ranked-row-stat {grid-column:auto}
-  .ranked-row-stat:nth-child(3n) {grid-column:2}
-  .ranked-row-stat:nth-child(n+6) {display:none}
+  .ranked-context {grid-column:1/4}
+  .ranked-chevron {grid-column:4;grid-row:1/3}
+  .ranked-row-stat:nth-child(n+5) {display:none}
   .ranked-headline-metrics {grid-template-columns:repeat(3,minmax(0,1fr))}
   .ranked-columns {grid-template-columns:minmax(0,1fr)}
   .ranked-log-controls {gap:8px}
@@ -114,3 +121,4 @@
 @media(min-width:1000px) {
   .ranked-filter-fields {max-width:84rem}
 }
+.ranked-context .sr-only {position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}

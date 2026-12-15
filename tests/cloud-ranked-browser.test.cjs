@@ -126,7 +126,23 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
         if(width===390) await page.locator("#statsRanked").evaluate(section=>section.scrollIntoView({block:"start"}));
         await page.screenshot({path:path.join(out,"ranked-"+engine.name()+"-"+width+"-rangliste.png")});
       }
-      await page.getByRole("button",{name:/Beispiel mit längerem Spielernamen/}).click();
+      assert.equal(await page.locator(".ranked-leaderboard button button").count(),0);
+      if(width===390){
+        for(const mode of ["attack","defense","all"]){
+          await page.locator('[data-ranked-action=mode][data-value='+mode+']').click();
+          const direct=page.locator('[data-ranked-action=tournament]').first();
+          await direct.focus();
+          await direct.press(mode==="attack"?"Enter":"Space");
+          await page.locator(".ranked-detail").waitFor();
+          assert.equal(await page.locator("#sx-profile").isVisible(),false);
+          await page.locator('[data-ranked-action=back]').click();
+          assert.equal(await direct.evaluate(b=>b===document.activeElement),true);
+          assert.equal(await page.locator(".ranked-leaderboard").getAttribute("data-mode"),mode);
+        }
+      }
+      const reads=await page.evaluate(()=>window.rankedCalls.length);
+      await page.getByRole("button",{name:/Profil von Beispiel mit längerem Spielernamen/}).click();
+      assert.equal(await page.evaluate(()=>window.rankedCalls.length),reads);
       await page.locator("#sx-profile [data-action=ranked]").click();
       await page.locator(".ranked-headline-metrics").getByText(/^1[.\s]?014$/).waitFor();
       await page.locator('[data-ranked-action="detail"][data-value="log"]').click();
