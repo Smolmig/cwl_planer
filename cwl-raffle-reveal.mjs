@@ -136,3 +136,20 @@ export function renderDrawReveal({winnerName,winnerTag,animate=false,weighted=fa
  else{result.classList.remove("draw-winner");reveal()}
  return wrap;
 }
+
+// A read redraws both the busy and settled view. Re-read disclosure state
+// each time so changes made while waiting also survive. Never copy inputs.
+export function redrawRaffleRead(root,render){
+ const doc=root.ownerDocument,win=doc.defaultView,top=win.scrollY;
+ const key=d=>JSON.stringify([d.querySelector("summary")?.textContent,d.dataset.player]);
+ const opened=new Set([...root.querySelectorAll("details[open]")].map(key));
+ const active=doc.activeElement;
+ const focused=root.contains(active) && active.matches("summary") ? key(active.parentElement) : null;
+ render();
+ for(const details of root.querySelectorAll("details")){
+  const id=key(details);
+  if(opened.has(id))details.open=true;
+  if(focused===id && doc.activeElement===doc.body)details.querySelector("summary")?.focus({preventScroll:true});
+ }
+ if(win.scrollY!==top)win.scrollTo(win.scrollX,top);
+}

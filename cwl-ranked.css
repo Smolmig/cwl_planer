@@ -129,3 +129,9 @@
 @media(max-width:379px) {
   .ranked-filter-fields {grid-template-columns:minmax(0,.86fr) minmax(0,1.14fr)}
 }
+html[data-theme="cyber"] #statsRanked .ranked-filter-fields :is(input,select) {
+  color-scheme:dark;
+  color:var(--text);
+  background-color:var(--card);
+  border-color:var(--line);
+}

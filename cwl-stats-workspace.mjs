@@ -532,7 +532,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       <small>Letzte Meldung ${date(observed)} · vorläufig</small>
       <strong>${total}</strong> ${currentLabel} · <strong>${distribution.length||"–"}</strong> ${distribution.length===1?"Liga":"Ligen"}
       <small>${attacking} mit belegtem Angriff${attackUnknown?" · "+attackUnknown+" offen":""} · ${data.members.size} Mitglieder im Clan</small>
-      ${total<data.members.size?"<small>Erfassung noch unvollständig · weitere Anmeldungen offen</small>":""}
+      ${total<data.members.size?"<small>Erfassung noch unvollständig · weitere Anmeldungen unbekannt</small>":""}
       <ul>${spread}</ul>
       ${model.highest?"<small>Höchste belegte Liga · "+esc(model.highest)+"</small>":""}</div>
       <div>${past?"<small>Aktuell keine vergleichbare Gruppe.</small>":""}

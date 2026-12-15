@@ -1,4 +1,4 @@
-import {renderDrawReveal} from "./cwl-raffle-reveal.mjs?v=1.72.0";
+import {renderDrawReveal,redrawRaffleRead} from "./cwl-raffle-reveal.mjs?v=1.72.0";
 import {DEFAULT_RAFFLE_RULES,RAFFLE_PRESETS,starThresholds,raffleTicketBreakdown,collectRaffleEvidence,rafflePreview,sampleRaffle,rafflePresetKey} from "./cwl-goldpass-core.mjs?v=1.72.0";
 const pct=new Intl.NumberFormat("de-AT",{style:"percent",maximumFractionDigits:2});
 const month=new Intl.DateTimeFormat("de-AT",{month:"long",year:"numeric",timeZone:"UTC"});
@@ -84,8 +84,10 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  async function loadServer({includeList=false}={}){
   const c=allowed();if(!api||!c||scope!==scopeOf(c)||busy)return;
   const restore=root.querySelector(".goldpass-controls button")===root.ownerDocument.activeElement;
+  const keptSeason=server && !dirty ? season : null;
+  const redraw=()=>keptSeason===season ? redrawRaffleRead(root,render) : render();
   reading=true;
-  const token=++serial;busy=true;message="Verlosungen werden geladen …";render();
+  const token=++serial;busy=true;message="Verlosungen werden geladen …";redraw();
   try{
    if(includeList&&listSeasons){
     const incoming=await listSeasons(c);
@@ -101,7 +103,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
    adopt(result);message="";
   }catch(error){if(token===serial&&scope===scopeOf(allowed())){server=null;message=failure(error)}}
   finally{if(token===serial&&scope===scopeOf(allowed())){
-   reading=false;busy=false;render();
+   reading=false;busy=false;redraw();
    if(restore && root.ownerDocument.activeElement===root.ownerDocument.body)
     root.querySelector(".goldpass-controls button")?.focus({preventScroll:true});
   }}
@@ -130,7 +132,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  function refresh(){const c=allowed();if(!c||scope!==scopeOf(c)){reset();return}
   // A background data update must not interrupt a recorded reveal.
   if(root.querySelector("[data-raffle-animation]:not([hidden])"))return;
-  rebuildSeasons();render()}
+  rebuildSeasons();if(server&&!dirty)redrawRaffleRead(root,render);else render()}
  function renderOfficial(result){
   const o=result.official,animate=animateNextDraw,details=el("div");animateNextDraw=false;
   root.append(renderDrawReveal({winnerName:o.winnerName,winnerTag:o.winnerTag,animate,weighted:true,
@@ -145,7 +147,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   for(const r of o.preview.rows){
    const wrap=el("article","","goldpass-player goldpass-compact-player"),head=el("div","","goldpass-player-head");
    head.append(el("strong",r.name+(r.tag===o.winnerTag?" · Gewinner": "")),el("strong",pct.format(Number(r.probability)),"goldpass-chance"));
-   const detail=el('details');detail.append(el('summary','Losdetails'),el('small',r.tag,'statusline'),el('p',breakdownText(r,o.rules,o.evidence.warCount),'statusline'));
+   const detail=el('details');detail.dataset.player=r.tag;detail.append(el('summary','Losdetails'),el('small',r.tag,'statusline'),el('p',breakdownText(r,o.rules,o.evidence.warCount),'statusline'));
    wrap.append(head,el('p',metricsText(r),'statusline'),el('p',reasons[r.reason]||r.reason||'Teilnahmeberechtigt'+(r.decision?.missedException&&r.missed?' · Fehlangriff-Ausnahme':''),'statusline'),detail);pager.rows.append(wrap);entries.push({r,wrap});
   }pager.set(entries);
   const audit=el("details"),summary=el("summary","Ziehungsnachweis");
@@ -286,7 +288,7 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
       input.onchange=()=>{eligibility[r.tag]={...(eligibility[r.tag]||{}),[key]:input.checked};dirty=true;if(key==="organizer"){organizerConfirmed=false;if(organizer)organizer.checked=false}update()};
       checks[key]=input;(['organizer','excluded'].includes(key)?primary:options).append(field(label,input));
      }
-     const edit=el("details");edit.append(el("summary","Losdetails & Ausnahmen"),el('small',r.tag,'statusline'),breakdown,options);wrap.append(primary,edit);rows.append(wrap);node={wrap,chance,metrics,reason,breakdown,checks};rowNodes.set(r.tag,node);
+     const edit=el("details");edit.dataset.player=r.tag;edit.append(el("summary","Losdetails & Ausnahmen"),el('small',r.tag,'statusline'),breakdown,options);wrap.append(primary,edit);rows.append(wrap);node={wrap,chance,metrics,reason,breakdown,checks};rowNodes.set(r.tag,node);
     }
     node.chance.textContent=pct.format(Number(r.probability));node.metrics.textContent=metricsText(r);
     node.breakdown.textContent=breakdownText(r,rules,e.warCount);
