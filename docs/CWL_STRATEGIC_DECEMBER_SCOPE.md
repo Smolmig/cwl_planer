@@ -1,3 +1,5 @@
+> **Historische Dezember-Scope-Referenz (26.11.2026).** Aktueller fachlicher Arbeitsauftrag für die nächste CWL ist [#407](https://github.com/Smolmig/cwl_planer/issues/407), aktuelle Prioritäten [#121](https://github.com/Smolmig/cwl_planer/issues/121) und Ist-Stand [ACTIVE_PROJECT_HANDOFF.md](ACTIVE_PROJECT_HANDOFF.md). Die damaligen Anforderungen bleiben Referenz, kein Auftrag zur erneuten Implementierung veröffentlichter Funktionen. Neuere ausdrückliche Nutzerentscheidungen haben Vorrang.
+
 # #44 – Dezember-Abnahme: intelligenter Planer statt separater Vorschau
 
 Nutzerpräzisierung 26.11.2026. **Freigabeziel geändert:** echte intelligente gemeinsame Einsatzplanung, nicht bloß isolierte Empfehlungen; vor Dezember nutzbar, Praxisfeedback während der CWL. Pilot-Modellrisiken akzeptiert; Datenintegrität und App-Rechte nicht lockern. Bisherige harte Regeln und #44 bleiben verbindlich.

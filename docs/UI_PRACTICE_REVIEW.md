@@ -2,6 +2,12 @@
 
 Branch `feat/110-ranked-praxis` von main `5fd017a1787170cc990fe4a9fecd0b979e866168`. Der Ausgangsstand enthält die Auftragsdokumentation nach d3b65fe. [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49482879120) erfolgreich. Die genauen Git-Stände, Commits und Dateien stehen in revisions.txt der Abnahme-ZIP und im Draft. Maßgeblich sind dessen aktueller Head und die zugehörigen Läufe. Der abschließende PR-Kommentar ergänzt diesen Bericht um Zahlen und Links.
 
+## Unabhängige Delta-Abnahme auf 7f8a386 (15.12.2026)
+
+- Originalregression [1429/1429, 0 Fehler/Skips](https://github.com/Smolmig/cwl_planer/actions/runs/49491982385/job/152360630058), neun Workflows, 18 Jobs unabhängig bestätigt. Delta-ZIP SHA-256 `ff78bf7e6cecb1e1a5bca4d6dc20fd742ee03112188c118c79ce05f8a8a4059c`, Revisionen stimmen; repräsentative neue mobile Chromium-/WebKit- und Desktop-WebKit-Bilder tatsächlich visuell geprüft. Keine neue eigene Browserausführung.
+- Fachlogik, Saison-/Clan-Cache, RPC-Lesegrenzen, Stichproben, Liga-/Gruppenspitze und saubere Refresh-Disclosures plausibel; keine neuen blockierenden Codebefunde. Reiner Produktions-Leseabgleich 15.12. bestätigt fehlende laufende Limits und vorhandene vergleichbare Vorwoche (keine Spieler-/Accountdaten publiziert).
+- MINOR-Kandidat v1.73.0 wegen neuer eigenständig nutzbarer Clanübersicht. Neuere main-Dokumentation bleibt bei Integration erhalten, Hilfe/Versionsartefakte synchron. Vollständige CI am integrierten Kandidaten erneut erforderlich. Echte iPhone Safari/PWA, Desktop-Praxis, VoiceOver und tatsächlicher Zoom sind **nicht** abgenommen; VERSIONING.md Geräte-Gate vor Merge beachten. Kein Merge/Release/Deployment aus diesem Review.
+
 ## Delta nach unabhängiger Prüfung von 4cf715f
 
 [Review 7727244780](https://github.com/Smolmig/cwl_planer/pull/490#issuecomment-7727244780). Dieser Abschnitt ersetzt die Aussagen zur fehlenden Rückblickfunktion und zum Bildumfang im nachfolgenden ursprünglichen Bericht.

@@ -1,10 +1,10 @@
-import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.72.0";
-import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.72.0";
-import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.72.0";
+import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.73.0";
+import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.73.0";
+import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.73.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
-import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.72.0";
-import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.72.0";
-import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.72.0";
+import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.73.0";
+import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.73.0";
+import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.73.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
 import {computeComparableForm} from "./cwl-comparable-form.mjs?v=1.16.3";
 const $=id=>document.getElementById(id);
@@ -132,7 +132,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const root=$("statsRanked");
     if(!root || !context().active || !context().clanId)return;
     if(rankedView){rankedView.show();return}
-    rankedImport??=import("./cwl-ranked-view.mjs?v=1.72.0").then(({createRankedView})=>{
+    rankedImport??=import("./cwl-ranked-view.mjs?v=1.73.0").then(({createRankedView})=>{
       rankedView=createRankedView({root,sb,context,readRanked,onProfile:workspace?.openRankedProfile,onSeason:workspace?.historicalRows});
       if(section==="ranked")rankedView.show();
     }).catch(()=>{

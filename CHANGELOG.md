@@ -6,6 +6,13 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.73.0] - 2026-12-15
+- Ranked: bestätigte aktuelle Teilnehmer nach Liga, bei fehlenden laufenden Vergleichsdaten datierter Rückblick auf eine verfügbare abgeschlossene Woche; getrennte AG-/DEF-Stichproben und nur belegbare Liga-/Gruppenspitze.
+- Name öffnet das Spielerprofil, Werte und Pfeil direkt die zugehörigen Turnierdetails. Mobile Statistik-Kopfzeile, Auswahlfelder und Cyber-Theme verbessert.
+- In bestätigter CWL-Pause den Planstatus ausblenden; lokale Planung und unklarer Zustand bleiben unverändert.
+- Private Goldpass-Verwaltung: einheitlicher Lader, offene Losdetails, Fokus und Scrollposition bei sauberer Aktualisierung erhalten. Fehler und gespeicherter Stand erkennbar.
+- Keine Änderung an Collector, Datenbank/RLS, Solver, Eventregeln oder automatischer 60s-Aktualisierung. (#110, #489, #118, #424)
+
 ## [1.72.0] - 2026-12-14
 - Grind: Veranstalter können laufende Pflicht-, Wahl- und Leistungsbonusziele mit Begründung senken. Die öffentliche Übersicht und Eventregeln zeigen die Änderungshistorie; bestehende Fortschritte bleiben erhalten.
 - Nach Eventende erscheint die Endauswertung. Nach offizieller Ziehung werden die gespeicherten Ergebnisse, Eventzahlen und der Gewinnstatus angezeigt. Die tatsächliche Goldpass-Übergabe ist eine separate Bestätigung, sofern serverseitig verfügbar.

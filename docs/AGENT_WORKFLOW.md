@@ -1,0 +1,77 @@
+# Agenten-Workflow, Modellwahl und Kontingenteffizienz
+
+Stand 15.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
+
+## 1. Umgebung nach Aufgabe
+
+| Umgebung | Bevorzugte Aufgaben | Grenze |
+| --- | --- | --- |
+| Chat im Projekt | Planung, Feedback, Produktentscheidungen, kleine umsetzbare Korrekturen, unabhängige PR-/CI-/Datenprüfung, Organisation | Tatsächliche Tool-/Browser-/Testfähigkeit prüfen, keine fehlende Laufzeit vortäuschen |
+| Codex | Repository-zentrierte Entwicklung, terminalbasierte Tests, Fehlersuche, Refactorings, Branch/Diff/PR, wiederholbare Entwicklungsumgebung | Cloud-/Local-Verfügbarkeit und Rechte prüfen; Projektchat-Kontext nicht voraussetzen |
+| Work im Projekt | Umfangreiche Recherche/Analyse, Design- und Browserabnahme, datei-/appübergreifende Arbeit, geeignete Codepakete mit nachweisbarer Repo-/Testumgebung | Kein automatischer Qualitätsvorteil gegenüber Codex, kein Ersatz für fehlende Testwerkzeuge |
+
+Keine starre Aufteilung nach Größe. Wenn derselbe Auftrag in Work mit vorhandenen Werkzeugen besser durchführbar ist, Work wählen; bei einem laufenden Codex-Auftrag im bestehenden Branch und Chat bleiben, solange Kontext/Ergebnis dies rechtfertigen. Neue Sitzung bei unübersichtlichem oder veraltetem Kontext mit aktuellem Git-Handoff statt Wiederholung der gesamten Historie. Kein gleichzeitiges Editieren derselben Dateien durch mehrere Agenten. Work und Codex folgen laut OpenAI derselben Nutzungsstruktur; gemeinsame ChatGPT-/Codex-Allowance wird ab Dezember ausgerollt. Tatsächliche Kontostände und Resetfenster prüfen, kein Kontingent-Umgehungsversprechen. Instant und etwaige separate Limits gemäß aktueller Produktdokumentation behandeln.
+
+## 2. Vorläufige Modellwahl (keine gemessene Projekt-Rangliste)
+
+**Nutzerpriorität:** Erst gleichwertiges, zuverlässig abgenommenes Ergebnis; dann möglichst wenig Gesamtkontingent. Zeit ist nachrangig (30, 45 oder 60 Minuten sind bei delegierten Aufgaben kein Problem), außer bei echten Fristen. Eine niedrigere Stufe darf mehr Zeit oder einzelne zusätzliche Versuche benötigen, wenn sie insgesamt weniger Kontingent verbraucht und alle Gates erfüllt. Nicht allein wegen höherer Laufzeit eskalieren; bei wiederholtem Stillstand, fehlender Sicherheit oder ineffizienten Schleifen begründet eskalieren. Keine pauschale Gleichwertigkeit schwächerer Modelle behaupten.
+
+| Aufwand/Risiko | Startempfehlung am 15.12.2026 |
+| --- | --- |
+| Text/CSS, isolierte reversible Änderungen | GPT-6.2 Sol Low/Medium |
+| Klar abgegrenzter Bugfix | Sol Medium |
+| Normale Feature-Arbeit, klarer Review-Nachtrag | Sol Medium/High (bei mehreren Abhängigkeiten High) |
+| Ambitionierte visuelle Implementierung, komplexes Feature/Fehlerbild | GPT-6.3 Astra Medium; bei Bedarf High |
+| Solver, Architektur, komplizierte Regression | Astra High |
+| Kritische Datenmigration, Auth/RLS, sicherheitsrelevante Analyse | Astra High/XHigh plus unveränderte unabhängige Sicherheitsgates |
+
+Standardgeschwindigkeit als sichere Basis; aktuelle offizielle Speed-/Abrechnungsregeln prüfen. Max/Ultra/persistent nur mit begründetem Zusatznutzen, nicht als Standard. Kein pauschales High für alle Aufgaben. Bei wiederholten Fehlern, unklarer Fachlogik oder fehlender Testabdeckung nicht auf Kosten der Qualität beim billigeren Modell bleiben; gezielte Eskalation statt endloser Neuversuche. Konkrete Modellnamen, unterstützte Stufen und Verfügbarkeit am Auftragstag prüfen, bei neuen Modellen diese Tabelle aktualisieren; keine dauerhafte harte Modellbindung in AGENTS.md oder Skills. Benchmarks und API-Preise sind keine festen Multiplikatoren des persönlichen Kontingents. Keine garantierte Prozentprognose.
+
+Jeder Übergabeprompt beginnt/endet mit einer kurzen Startempfehlung außerhalb des eigentlichen Prompts: Umgebung (ggf. bestehende Sitzung), Modell, Denkstufe, Speed (falls relevant), Scope, Begründung, Freigabegate. ZIP nur wenn Referenzen nicht bereits eindeutig im Repo/PR verfügbar oder private Nutzerbilder nötig sind. Verbindliche Repo-Regeln referenzieren statt den gesamten Inhalt in Prompt/ZIP zu duplizieren.
+
+## 3. Aufwand reduzieren, ohne Qualität zu reduzieren
+
+- Ein zusammenhängendes, überschaubares Paket, klare Nicht-Ziele, betroffene Issues und Abnahmeszenarien; kleine Änderungen direkt, wenn die Umgebung eine angemessene Prüfung ermöglicht.
+- Zuerst gezielte Tests und Repro, dann für den freizugebenden Stand die vorgeschriebenen vollständigen Regressionen, Sicherheits- und Release-Checks. Keine identischen Volltests bei jeder kleinen Zwischenänderung ohne Anlass. CI am exakten Head verwenden, nicht alte grüne Läufe umetikettieren.
+- Visual QA: gemeinsame realistische Fixtures, automatisierte Geometrie-/Overflow-/Interaktionsprüfung auf den relevanten Breiten/Engines; visuell wenige repräsentative Bilder pro geändertem Zustand tatsächlich prüfen, bei Fehlern gezielt vertiefen. Vollständige notwendige Browserabdeckung erhalten, keine pauschale Pflicht zu 176 Bildern oder wiederholter Vollgalerie. Bei Delta-Review nur veränderte Szenarien erneut bildlich belegen, solange unveränderte Nachweise weiter gültig sind. Echte Geräte separat.
+- Wiederholte stabile Shell-/Test-/Release-Rezepte in vorhandene Skripte und CI verlagern statt immer neu analysieren. Vorhandene Setup-/Dependency-Caches nutzen, sofern korrekt versioniert und reproduzierbar; keine neuen bezahlten Dienste. Erst bei beobachteter Wiederholung oder Engpass neue Skripte schaffen.
+- GitHub als Faktenquelle; nur relevante Diffs, Ausschnitte, Fehlerlogs, Artefakte laden. Pflicht-Projektabgleich kurz, nicht dieselben vollständigen Dateien mehrfach lesen. Bei Kontingentende kleine sichere Commits, Teststatus und nächster Schritt dokumentieren. Keine automatische Zukäufe/Resets.
+
+## 4. Plugins und Skills
+
+Product Design: neue/grundlegend geänderte Nutzerflüsse, Prototypen und UX-Audits; vor teurer Implementierung konkrete Richtung mit Nutzer klären. Keine Pflicht bei jedem CSS-Fix.
+Context7: versionierte externe Bibliotheken/APIs, wenn aktuelle Dokumentation fehlt oder Unsicherheit besteht; vorhandene Projektverträge und Tests bleiben maßgeblich. Kein pauschales Laden von Dokumentation bei einfachen JS-/CSS-Änderungen.
+Superpowers: gezielt strukturierte Fehlersuche, Test-first, Planung oder schwieriges Review; keine doppelte Plan-/Review-Schleife neben unseren Repo-Skills ohne Nutzen. Verbindliche Vorgaben der tatsächlich verwendeten Skills respektieren.
+Die fünf repo-lokalen Skills unter `.agents/skills/`:
+
+| Skill | Einsatz |
+| --- | --- |
+| [cwl-project-review](../.agents/skills/cwl-project-review/SKILL.md) | Projektabgleich, Scope und kompakte Übergabe |
+| [cwl-independent-review](../.agents/skills/cwl-independent-review/SKILL.md) | Unabhängige Prüfung von Anforderungen, PR, Tests und Agentenergebnissen |
+| [cwl-visual-qa](../.agents/skills/cwl-visual-qa/SKILL.md) | Echte Browserbilder, responsive Darstellung, Interaktionen und Barrierefreiheit |
+| [cwl-database-safety](../.agents/skills/cwl-database-safety/SKILL.md) | Datenqualität, Migration, RLS, Backup und isolierter Restore |
+| [cwl-release](../.agents/skills/cwl-release/SKILL.md) | SemVer, Cache, Hilfe, Update-Verlauf, CI, Release- und Live-Gates |
+
+Nur den passenden Workflow laden, z. B. `$cwl-independent-review`, Referenzen bedarfsweise. Automatische Erkennung und GitHub-/CI-/Supabase-Zugriff nicht voraussetzen. Bei fehlender Erkennung direkt im Repository lesen. Erkennung/Umgebung/Branch/Startpfad bei der nächsten geeigneten Sitzung prüfen; Manifest und Links bei Bedarf kontrollieren. Pflege nur bei geänderten Verträgen, defekten Verweisen oder beobachteten Qualitäts-/Effizienzproblemen. Keine aktuellen Spielerdaten, Versionsstände oder Ergebnisse im Skill speichern. Keine zusätzlichen Skills allein für mehr Anleitung, keine nachgewiesene Ersparnis behaupten, keine zusätzlichen Freigaberechte ableiten. Kein App-Release für Skill-/Dokupflege. Product Design, Context7 und Superpowers sind in ChatGPT als installiert bestätigt; Verfügbarkeit in anderen Oberflächen/Sessions separat prüfen. Keine neuen Plugins/Hosting/Abhängigkeiten ohne konkreten Nutzen.
+
+## 5. Abnahme und Nutzerfeedback
+
+Bei wesentlicher sichtbarer UX-/Produktänderung möglichst früh Design/Prototyp oder repräsentative Browseransicht abstimmen. Technische Umsetzung im Draft-PR mit vereinbarten Tests; unabhängige Abnahme des Diffs, fachlicher Ergebnisse und relevanter Screenshots im Projektchat oder geeigneter separater Umgebung. Blockierende Befunde vor Release im gleichen PR beheben. Bei wichtigen Produkt-/Designentscheidungen Nutzerfreigabe der Richtung/Ergebnisse einholen, bei kleinen reversiblen Korrekturen keine unnötigen Freigabeschleifen. Nach Veröffentlichung kurze konkrete manuelle Checkliste mit betroffener Ansicht, Aktion, Soll-Ergebnis, Gerät/Rolle und offenen Live-Szenarien; Nutzerfeedback wieder dem passenden Issue zuordnen. Kein CI-/Agentenbericht als Ersatz für echte Geräte, praktische CWL oder Nutzerurteil. Review-Gates aus konkretem Auftrag (z. B. Draft-only) bleiben verbindlich.
+
+## 6. Leichtgewichtige Messung
+
+Nicht jede Aufgabe künstlich doppelt ausführen. Vergleichbare kleine, risikoarme Arbeitspakete im realen Backlog mit wechselnden Modellen/Umgebungen bearbeiten. Für aussagekräftige Stichproben im vorhandenen PR oder in #488 notieren: Scope/Komplexität, Umgebung, Modell/Stufe/Speed, grober Verbrauch vorher/nachher im selben Resetfenster sofern vom Nutzer verfügbar, Laufzeit sofern bekannt, CI/Abnahme, notwendige Nacharbeit und Nutzerfeedback. Parallelverbrauch/Reset, unterschiedliche Aufgaben und fehlende Telemetrie kennzeichnen. Keine Kontostände, Secrets oder personenbezogene Daten unnötig veröffentlichen. Erfolg = gleichwertige, abgenommene Änderung mit möglichst geringem Gesamtkontingent einschließlich Nacharbeit, nicht kürzeste Laufzeit oder bloß mehr Commits/Tests. Nach mehreren vergleichbaren Aufgaben Empfehlungen nachziehen. Separate Telemetrie/Personal Analytics nur bei tatsächlich verfügbarer Kontofunktion; kein kostenpflichtiges Monitoring.
+
+Erste Beobachtung #490 (15.12.2026): Nutzer berichtet rund 70 Prozentpunkte Verbrauch für das erste UI-Paket mit Astra 6.3 Medium; 19 Dateien, 10 Commits, 1427/1427 Tests, 176 Screenshots, unabhängiger Review fand Ranked-Live-Datenlücke. Keine isolierte Messung einzelner Schritte, kein fairer Modellvergleich. Fünf Repo-Skills laut Codex nicht automatisch erkannt, manuell gelesen; keine belegte Ersparnis. Nachtrag wurde bereits mit Astra 6.3 Medium und rund 30% Rest gestartet; nicht laufend wechseln, Sol-Test erst bei geeignetem zukünftigen Auftrag. Nachtrag auf 7f8a386 technisch unabhängig abgenommen; neun Workflows, 18 Jobs und 1429/1429 ohne Skips bestätigt; integrierte Release-CI und Geräte-Gate getrennt offen. Nutzer meldet danach 6% Rest, also ca. 24 Prozentpunkte für den Nachtrag und insgesamt ca. 94 Prozentpunkte im beobachteten Kontingentfenster; beide Astra 6.3 Medium. Parallelverbrauch/Reset nicht isoliert gemessen. Keine Schlussfolgerung zur Überlegenheit einer anderen Modellstufe. Kein weiterer Modellvergleich/Meta-Auftrag nötig; Messung bei passenden realen Planer-Aufgaben nebenbei fortführen.
+
+## Quellen (15.12.2026)
+
+- [OpenAI – Skill-Aufbau](https://developers.openai.com/plugins/build/skills)
+- [OpenAI – projektlokale Codex-Verzeichnisse](https://developers.openai.com/api/reference/cli)
+- [OpenAI – Modellwahl](https://developers.openai.com/api/docs/guides/model-selection)
+- [OpenAI – Work und Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
+- [OpenAI – gemeinsame Nutzungslimits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits)
+- [OpenAI – schlanke Skills/Prompts](https://developers.openai.com/blog/rethinking-skills-and-prompts-for-gpt-6-astra)
+- [OpenAI – wiederholbare Codex-Workflows](https://developers.openai.com/blog/skills-agents-sdk)
+- [OpenAI – Nutzungsanalyse (kontospezifische Verfügbarkeit)](https://help.openai.com/en/articles/20001478-reviewing-work-and-codex-usage-and-using-personal-analytics-in-chatgpt-desktop)
+- [#490 unabhängiger Review](https://github.com/Smolmig/cwl_planer/pull/490#issuecomment-7727244780), [#488](https://github.com/Smolmig/cwl_planer/pull/488)
