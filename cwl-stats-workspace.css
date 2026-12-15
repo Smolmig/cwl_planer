@@ -716,8 +716,6 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
 .sxClanRank .sxTierBars li { display:grid; grid-template-columns:minmax(0,1fr) 2ch minmax(0,.65fr); align-items:center; padding:2px 0 }
 .sxTierBars li > b { text-align:end }
 .sxTierBars .sxBar { margin:0 }
-.sxLeader > small { display:block; margin-bottom:4px }
-.sxLeader > button { white-space:normal; text-align:start }
 
 .sx .sxLeague { display:grid; grid-template-columns:1fr 1fr 2fr }
 .sx .sxScroll [data-cell] { background:color-mix(in srgb,var(--primary) var(--heat),var(--card)); min-width:78px }
@@ -788,7 +786,6 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
 .sxClanRank small {display:block;margin:4px 0}
 .sxClanRank ul {list-style:none;padding:0;margin:8px 0}
 .sxClanRank li {display:flex;justify-content:space-between;gap:8px;padding:3px 0}
-.sxLeader {border-top:1px solid var(--line);padding-top:8px;overflow-wrap:anywhere}
 .sxClanRank>* {min-width:0;overflow-wrap:anywhere}
 @media(max-width:720px){
   .sxClanRank{grid-template-columns:minmax(0,1fr);gap:10px}
@@ -815,7 +812,6 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
   #view-stats :is(select,input,button):focus-visible {outline:2px solid var(--primary);outline-offset:1px}
   #view-stats .sxControls {align-items:center}
   #statsRanked .ranked-filter-fields:has([data-ranked-filter=sort] option[value=triples]:checked) label:last-child {grid-column:1/-1}
-  #view-stats .stats-health-note {display:none}
   #view-stats .stats-header #statsCollectorHealth,#statsReadStatus {margin:1px 0;line-height:1.35}
   #view-stats .stats-header .section-title {margin-bottom:0}
 }
@@ -850,3 +846,17 @@ html:is([data-theme="light"], [data-theme="cyberlight"]) .sxDown {
     color:var(--primary); text-decoration:underline;
   }
 }
+
+.sxRankWeeks {display:grid;grid-template-columns: auto minmax(0,1fr) auto;align-items:center;gap:6px}
+#sx-rank .sxRankWeeks button {min-width:44px;padding:4px 8px;font-size:1.2rem}
+#sx-rank .sxRankWeeks button[aria-disabled=true] {opacity:.55;cursor:default}
+.sxRankWeeks b {text-align:center}
+#sx-rank .sxRankHonor {
+  display:grid;grid-template-columns:auto minmax(0,1fr) auto;
+  align-items:center;gap:12px;width:100%;text-align:start;margin-top:3px;
+  background:color-mix(in srgb,var(--primary) 8%,var(--card));
+}
+#sx-rank .sxRankHonor:hover {border-color:var(--primary)}
+.sxRankHonor small {display:block}
+.sxRankHonor b {display:block;margin:3px 0;overflow-wrap:anywhere}
+.sxHonorIcon {font-size:clamp(1.3rem,3vw,1.8rem)}

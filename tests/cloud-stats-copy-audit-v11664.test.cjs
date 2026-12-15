@@ -21,7 +21,7 @@ test("#226: automatic collection status is plain German without leaking internal
  const ok=collectorHealthDisplay({last_success_at:"2026-11-11T11:00:00Z"},true,now);
  assert.equal(ok.state,"ok");
  assert.match(ok.text,/Kriegsdaten zuletzt erfolgreich geprüft/);
- assert.match(ok.text,/Laufende Kriege bleiben bis zum Abschluss vorläufig/);
+ assert.doesNotMatch(ok.text,/vorläufig|unvollständig/);
  const stale=collectorHealthDisplay({last_success_at:"2026-11-11T07:00:00Z"},true,now);
  assert.equal(stale.state,"stale");
  assert.match(stale.text,/möglicherweise verspätet/);

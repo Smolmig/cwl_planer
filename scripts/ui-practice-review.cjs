@@ -6,7 +6,7 @@ const before=process.argv.includes("--before");
 fs.mkdirSync(out,{recursive:true});
 const delta=process.argv.includes("--delta");
 const praxis=process.argv.includes("--praxis");
-async function fixture({theme,width,delta,praxis}){
+async function fixture({theme,width,delta,praxis,beforeFixture}){
   window.CWLStartup?.finish?.();
   document.body.classList.add("cloud-mode");
   document.documentElement.dataset.theme=theme;
@@ -43,6 +43,15 @@ async function fixture({theme,width,delta,praxis}){
   const live=rows.slice(0,25).map((r,i)=>({...r,summary:{...r.summary,
     ...(i<18?{tierId:105000026+i%8,tierName:"Liga "+(26+i%8),mode:"ranked"}:{}),
     attack:{...r.summary.attack,limit:null},defense:{...r.summary.defense,limit:null}}}));
+  const few=live.map((r,i)=>({...r,summary:{...r.summary,
+    attack:i===0?{...side(2,1),limit:null}:{count:0,limit:null},
+    defense:{count:0,limit:null}}}));
+  const currentKey=rows[0].summary.seasonId;
+  const nextKey=String(Number(currentKey)+7*86400);
+  const nextRows=few.map(r=>({...r,observed_at:new Date(now+7*86400000).toISOString(),
+    summary:{...r.summary,seasonId:nextKey}}));
+  const nextFinals=finals.map((r,i)=>({...r,observed_at:new Date(now+7*86400000).toISOString(),
+    summary:{...r.summary,seasonId:currentKey,placement:i+1,totalTrophies:i===1?1500:r.summary.totalTrophies}}));
   const sb={from(name){
     const data=name==="cwl_stat_wars"?wars:name==="cwl_stat_attacks"?attacks:name==="cwl_stat_collector_status"?[{last_success_at:new Date(now-60000).toISOString()}]:[];
     return {select(){return this},eq(){return this},order(){return this},limit(){return {data}},range(a,b){return {data:data.slice(a,b+1)}}};
@@ -50,13 +59,23 @@ async function fixture({theme,width,delta,praxis}){
     if(delta){
       if(name==="cwl_ranked_player"){
         window.detailRequest=p;
+        if(praxis && p.p_season===currentKey && window.mode==="rollover")
+          return {data:{detail:nextFinals.find(r=>r.player_tag===p.p_player),history:nextFinals}};
         const source=praxis && p.p_season!==window.prev ? (window.mode==="current"?rows:live) : finals;
         return {data:{detail:source.find(r=>r.player_tag===p.p_player),history:source}};
       }
       window.reads.push(p.p_season);
       if(p.p_clan!=="A")return {data:{rows:[],seasons:[]}};
       const seasons=[rows[0].summary.seasonId,window.prev,String(Number(window.prev)-7*86400)];
+      if(praxis && ["rollover","pending"].includes(window.mode)){
+        if(!p.p_season)return {data:{rows:nextRows,seasons:[nextKey,...seasons]}};
+        if(p.p_season===currentKey)return {data:{rows:window.mode==="pending"?[]:nextFinals,seasons}};
+      }
       if(!p.p_season){
+        if(praxis && !beforeFixture){
+          if(window.mode==="emptyLive")return {data:{rows:few.map(r=>({...r,summary:{...r.summary,attack:{count:0,limit:null}}})),seasons}};
+          if(window.mode!=="current")return {data:{rows:few,seasons}};
+        }
         if(praxis && window.mode==="current")return {data:{rows,seasons}};
         return {data:{rows:live,seasons}};
       }
@@ -94,7 +113,7 @@ async function evidence(browser,width,theme){
      body:file==="cloud-sync.mjs"?"export {};":fs.readFileSync(path.join(base,file),"utf8")});
  });
  await page.goto("https://plan.test/cloud-app.html");
- await page.evaluate(fixture,{width,theme,delta:delta||praxis,praxis});
+ await page.evaluate(fixture,{width,theme,delta:delta||praxis,praxis,beforeFixture:before});
  const click=s=>page.locator(s).first()[width<500?"tap":"click"](),tab=t=>click('[data-stats-section="'+t+'"]');
  const shot=async label=>{await page.waitForTimeout(100);await page.screenshot({path:path.join(out,width+"-"+label+".png")})};
  const check=async label=>{
@@ -216,11 +235,18 @@ async function reviewPraxis(page,width,shot,tab,check){
    await tile.evaluate(e=>{e.scrollIntoView({block:"start"});scrollBy(0,-86)});
    await shot(label);
  };
- await tile.getByText(/231 Angriffe ausgewertet/).waitFor();
+ await tile.getByText(before?/231 Angriffe ausgewertet/:/2 Angriffe ausgewertet/).waitFor();
  await check("overview");
- console.log(width,"Ranked overview height",Math.round((await tile.boundingBox()).height));
- if([320,390,1366,3440].includes(width))await shotTile("overview");
+ if([390,1366].includes(width))await shotTile("ranked-aktuell");
  if(!before && width===390){
+   const award=tile.locator(".sxRankHonor"),weeks=tile.locator(".sxRankWeeks");
+   await award.waitFor();
+   const oldWeek=await award.getAttribute("data-week");
+   const historic=weeks.getByRole("button",{name:"Abgeschlossene Woche"});
+   const current=weeks.getByRole("button",{name:"Aktuelle Woche"});
+   assert.match(await tile.innerText(),/50 %/);
+   assert.doesNotMatch(await tile.innerText(),/vorläufig|Letzte Meldung|unvollständig|keine vergleichbare Gruppe/i);
+   assert.match(await tile.locator(".sxRankMetric").nth(1).innerText(),/–/);
    const tiers=tile.locator('details[data-ranked-details="tiers"]');
    await tiers.locator("summary").tap();
    assert.equal(await tile.locator(".sxTierBars li:visible").count(),9);
@@ -228,24 +254,48 @@ async function reviewPraxis(page,width,shot,tab,check){
      await page.evaluate(mode=>{window.mode=mode;document.querySelector("#statsRefresh").click()},mode);
      await page.waitForSelector('#statsReadStatus[data-state='+state+']');
    }
+   await refresh("emptyLive");
+   await tile.getByText(/231 Angriffe ausgewertet/).waitFor();
+   await current.tap();
+   await tile.getByText("Keine Kampfwerte für diese Woche.").waitFor();
+   await historic.press("Enter");
+   assert.equal(await historic.evaluate(e=>document.activeElement===e),true);
+   assert.equal(await award.getAttribute("data-week"),oldWeek);
+   await tiers.locator("summary").tap();
+   await shotTile("ranked-vorwoche");
    await refresh("error","error");
    assert.match(await tile.innerText(),/Gespeicherter Stand/);
-   assert.ok(await tiers.evaluate(e=>e.open));
-   await refresh("small");
-   assert.match(await tile.innerText(),/Gleichstand/);
-   assert.match(await tile.innerText(),/Keine belegte Dreierquote/);
-   assert.match(await tile.innerText(),/Basis: 9 Angriffe/);
-   await refresh("empty");
-   assert.match(await tile.innerText(),/Keine vergleichbare Gruppe mit bestätigten Limits/);
+   assert.equal(await historic.getAttribute("aria-disabled"),"true");
    await refresh("current");
-   await tile.getByText(/Laufend · Woche/).first().waitFor();
+   assert.equal(await historic.getAttribute("aria-disabled"),"true");
+   await current.tap();
    const performance=tile.locator('details[data-ranked-details="performance"]');
-   if(!(await performance.evaluate(e=>e.open)))await performance.locator("summary").click();
+   await performance.locator("summary").click();
    await tile.locator("select").selectOption({index:1});
    assert.match(await tile.locator(".sxRankBasis").innerText(),/Legenden-Liga II/);
+   await historic.tap();
+   await current.tap();
    await refresh("current");
-   assert.equal(await tile.locator("select").isVisible(),true);
+   assert.match(await tile.locator(".sxRankBasis").innerText(),/Legenden-Liga II/);
+   await page.clock.setFixedTime(new Date(Date.now()+7*86400000));
+   await refresh("pending");
+   assert.equal(await award.getAttribute("data-week"),oldWeek);
+   await refresh("rollover");
+   assert.notEqual(await award.getAttribute("data-week"),oldWeek);
+   assert.match(await award.innerText(),/Waldkauz 2/);
+   const target=await award.getAttribute("data-week");
+   await award.tap();
+   await page.locator(".ranked-detail-name").waitFor();
+   await page.waitForFunction(()=>window.detailRequest);
+   assert.equal(await page.evaluate(()=>window.detailRequest.p_season),target);
+   await page.locator("[data-ranked-action=back]").click();
+   await tile.waitFor();
+   await page.evaluate(async()=>{window.clan="B";window.stats.reset();await window.stats.load()});
+   await tile.getByText(/Keine Teilnehmer/).waitFor();
+   assert.equal(await award.count(),0);
+   await page.evaluate(async()=>{window.clan="A";window.mode="rollover";window.stats.reset();await window.stats.load()});
  }
+
  await tab("ranked");
  const name=page.locator('[data-ranked-action=player]').first(), detail=page.locator('[data-ranked-action=tournament]').first();
  await name.waitFor();
@@ -258,7 +308,6 @@ async function reviewPraxis(page,width,shot,tab,check){
      assert.deepEqual(await row.boundingBox(),box);
      assert.equal(await action.evaluate(e=>getComputedStyle(e).backgroundColor),"rgba(0, 0, 0, 0)");
    }
-   await shot(label);
  };
  if(width===1366){
    await hover(name,"ranked-name");
@@ -273,7 +322,7 @@ async function reviewPraxis(page,width,shot,tab,check){
    const grip=()=>header.evaluate(e=>getComputedStyle(e,"::before").content);
    if(width===390)assert.equal(await grip(),"none");
    if(width===1366){
-     await shot("profilgriff");
+
      if(!before){
        const box=await header.boundingBox();
        const point={x:box.x+box.width/2,y:box.y+10};
@@ -291,7 +340,7 @@ async function reviewPraxis(page,width,shot,tab,check){
        await page.setViewportSize({width,height:900});
      }
    }
-   if(width===768 && !before)await shot("profilgriff");
+
    await dialog.locator('[data-action=close]').click();
    await dialog.waitFor({state:"hidden"});
    if(width===1366)assert.ok(await name.evaluate(e=>e===document.activeElement));
@@ -315,15 +364,26 @@ async function reviewPraxis(page,width,shot,tab,check){
    await hover(row.locator(".sxRow"),section+"-hauptaktion");
    const info=row.locator("[data-note]");
    await info.hover();
-   if(section==="players")await shot("players-info");
+   if(section==="form"){
+     assert.ok(await info.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine.includes("underline")));
+     await shot("form-info-hover");
+   }
    if(!before){
+     await row.locator(".sxRow").focus();
+     await page.keyboard.press("Tab");
+     assert.ok(await info.evaluate(e=>e===document.activeElement && e.matches(":focus-visible") && getComputedStyle(e).outlineStyle==="solid"));
      await info.press("Enter");
      await row.locator(".sxTip").waitFor();
      assert.equal(await page.locator("#sx-profile").isVisible(),false);
      await row.locator(".sxTip button").click();
      if(section==="form"){
        const curve=row.locator("[data-curve]");
-       await curve.hover();await shot("form-verlauf");
+       await curve.hover();
+       assert.ok(await curve.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine.includes("underline")));
+       await shot("form-verlauf-hover");
+       await info.focus();
+       await page.keyboard.press("Tab");
+       assert.ok(await curve.evaluate(e=>e===document.activeElement && e.matches(":focus-visible") && getComputedStyle(e).outlineStyle==="solid"));
        await curve.press("Space");
        assert.equal(await curve.getAttribute("aria-expanded"),"true");
        assert.equal(await page.locator("#sx-profile").isVisible(),false);
@@ -501,7 +561,7 @@ async function raffleViews(page,shot,onlyRefresh){
  try{
    console.log(engine.name(),browser.version());
    for(const width of (process.env.WIDTHS||"390,1366,3440,320,360,430,768,1024,1100,1280,1440,1920,2560").split(",").map(Number))
-     await evidence(browser,width,({320:"cyber",360:"cyberlight",430:"light",768:"dark",1366:"light"})[width]||"arena");
+     await evidence(browser,width,({320:"cyber",360:"cyberlight",430:"light",768:"dark",1366:praxis?"dark":"light"})[width]||"arena");
     if(!praxis && !before && path.basename(out)===engine.name()+"-after"){
      const gallery=['<!doctype html><html lang="de"><meta charset="utf-8"><title>CWL · '+engine.name()+'</title>',
        '<style>body{font:16px system-ui;background:#171c22;color:white;margin:3vw}section{display:flex;gap:2vw}figure{margin:0;width:46vw}img{max-width:100%}h2{border-left:4px solid #ffc352;padding-left:1em}figcaption{padding:10px 0}</style>',

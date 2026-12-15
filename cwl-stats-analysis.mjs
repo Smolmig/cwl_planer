@@ -444,14 +444,15 @@ export function analysis(ui) {
   return { compare, timeline, rankedSamples };
 }
 
-function weekStart(id){
+export function weekStart(id){
   return /^\d{10}$/.test(id)?Number(id)*1000:/^\d{4}-\d\d-\d\d$/.test(id)?Date.parse(id):NaN;
 }
 
 // Only choose an API key advertised by this clan. Never probe earlier weeks.
-export function priorSeason(current,seasons){
-  if(!current || current.groups.length || !Array.isArray(seasons))return null;
-  return seasons.filter(id=>typeof id==="string" && weekStart(id)+7*day<=current.start)
+export function priorSeason(current,seasons,now=Date.now()){
+  if(!Array.isArray(seasons))return null;
+  const cutoff=current?.start ?? now;
+  return seasons.filter(id=>typeof id==="string" && weekStart(id)+7*day<=cutoff)
     .sort((a,b)=>weekStart(b)-weekStart(a))[0] || null;
 }
 
@@ -504,17 +505,11 @@ function rankedWeek(candidates,data,start){
     tiers.get(id).rows.push(s);
   }
   const distribution=[...tiers.values()].sort((a,b)=>b.rows.length-a.rows.length);
-  const groups=cohorts(active,data,true).filter(g=>g.comparable && g.players.length>1 &&
+  const profiles=cohorts(active,data,true);
+  const groups=profiles.filter(g=>g.comparable && g.players.length>1 &&
     g.players.every(({row:{summary:s}})=>[s.attack,s.defense].every(side=>
       side.count==null || (Number.isSafeInteger(side.count) && side.count>=0 && side.count<=side.limit))));
-  // collector-ranked-snapshot.tierMode defines the regular family, not the
-  // ordering within it. A known Legend tier outranks that entire family.
-  const ids=[...tiers.keys()];
-  const covered=distribution.reduce((n,t)=>n+t.rows.length,0)===active.length;
-  const known=ids.every(id=>legendTiers.has(id) || (Number.isInteger(id) &&
-    id>=105000001 && id<=105000033 && tiers.get(id).rows.every(s=>s.mode==="ranked")));
-  const topId=[...legendTiers.keys()].find(id=>tiers.has(id));
-  const highest=covered && (ids.length===1 || known) ? tiers.get(ids.length===1?ids[0]:topId) : null;
+  const highest=highestTier(tiers,active.length);
   const topGroup=highest && groups.find(g=>g.players.length===highest.rows.length &&
     g.players.every(p=>highest.rows.includes(p.row.summary)));
   const leaders=bestResults(topGroup);
@@ -522,7 +517,60 @@ function rankedWeek(candidates,data,start){
   return {start,observed:Math.max(...Array.from(byTag.values(),x=>x.observed)),
     attackUnknown:active.filter(r=>!Number.isSafeInteger(r.summary.attack?.count)).length,
     total:active.length,attacking:active.filter(r=>r.summary.attack?.count>0).length,
-    distribution,groups,leader,leaders,highest:highest?.name};
+    distribution,groups,profiles,leader,leaders,highest:highest?.name,highestRows:highest?.rows};
+}
+
+function highestTier(tiers,count){
+  // collector-ranked-snapshot.tierMode defines the regular family, not the
+  // ordering within it. A known Legend tier outranks that entire family.
+  const ids=[...tiers.keys()];
+  const covered=[...tiers.values()].reduce((n,t)=>n+t.rows.length,0)===count;
+  const known=ids.every(id=>legendTiers.has(id) || (Number.isInteger(id) &&
+    id>=105000001 && id<=105000033 && tiers.get(id).rows.every(s=>s.mode==="ranked")));
+  const topId=[...legendTiers.keys()].find(id=>tiers.has(id));
+  return covered && (ids.length===1 || known) ? tiers.get(ids.length===1?ids[0]:topId) : null;
+}
+
+function hasSamples(group){
+  return ["attack","defense"].some(side=>{
+    const {rate,stars,destruction}=rankedSamples(group.players,side);
+    return rate.n || stars.n || destruction.n;
+  });
+}
+
+// Render-only projection. Keep the existing comparable groups for duels,
+// highlights and results. Cohort keys also separate unknown and known limits.
+export function overviewPerformance(week){
+  if(!week)return [];
+  const groups=week.profiles;
+  const counts=new Map();
+  for(const tier of week.distribution){
+    const summary=tier.rows[0];
+    counts.set(String(summary.tierId || summary.tierName?.trim()),tier.rows.length);
+  }
+  return groups.filter(group=>counts.has(group.tier) && hasSamples(group))
+    .sort((a,b)=>(counts.get(b.tier)||0)-(counts.get(a.tier)||0) || b.players.length-a.players.length);
+}
+
+export function completedHonor(rows,data,season,now=Date.now()){
+  const week=completedRanked(rows,data,season,now);
+  const scope=(rows||[]).filter(r=>r.summary?.seasonId===season && data.members.has(cleanTag(r.player_tag)));
+  const tags=new Set(scope.map(r=>cleanTag(r.player_tag)));
+  if(!week || week.total!==tags.size || scope.some(r=>r.active!==false || r.summary.phase!=="finished"
+    || Date.parse(r.observed_at)<week.start+7*day || !(Date.parse(r.observed_at)<=now)))return {pending:true};
+  if(week.leader)return {row:week.leader};
+  const highest=week.highestRows;
+  if(highest?.length===1){
+    const profile=week.profiles.find(g=>g.players.some(p=>p.row.summary===highest[0]));
+    const row=profile?.players.find(p=>p.row.summary===highest[0])?.row;
+    const s=row?.summary;
+    if(profile?.comparable && Number.isSafeInteger(s.placement) && s.placement>0
+      && Number.isFinite(s.totalTrophies) && s.attack?.count>0
+      && [s.attack,s.defense].every(side=>Number.isSafeInteger(side.count) && side.count>=0 && side.count<=side.limit))
+      return {row};
+  }
+  if(highest?.some(s=>!Number.isFinite(s.totalTrophies)))return {pending:true};
+  return {};
 }
 
 export function bestResults(group){

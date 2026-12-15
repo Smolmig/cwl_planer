@@ -39,26 +39,18 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.56.1
       - run: npx playwright install --with-deps chromium webkit
-      - name: Compare targeted statistics views against the PR base
-        env:
-          BASE: ${{ github.event.pull_request.base.sha }}
+      - name: Verify the final Ranked overview and Form actions
         shell: bash
         run: |
           set -euo pipefail
-          mkdir review "$RUNNER_TEMP/base"
-          git archive "$BASE" | tar -x -C "$RUNNER_TEMP/base"
-          cp docs/UI_PRACTICE_REVIEW.md review/
-          git rev-parse "$BASE" HEAD > review/revisions.txt
-          git log --oneline "$BASE"..HEAD >> review/revisions.txt
-          git diff --name-only "$BASE"...HEAD >> review/revisions.txt
+          mkdir review
+          git rev-parse HEAD > review/revision.txt
           for engine in chromium webkit; do
-            export CWL_TEST_BROWSER="$engine"
-            WIDTHS=390,1366 node scripts/ui-practice-review.cjs "$RUNNER_TEMP/base" "review/$engine-before" --praxis --before |& tee "review/$engine-before.log"
-            WIDTHS=320,390,430,768,1024,1366,1440,1920,2560,3440 node scripts/ui-practice-review.cjs . "review/$engine-after" --praxis |& tee "review/$engine-after.log"
+            CWL_TEST_BROWSER="$engine" WIDTHS=390,1366 node scripts/ui-practice-review.cjs . "review/$engine" --praxis |& tee "review/$engine.log"
           done
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: cwl-statistik-praxisfixes
+          name: cwl-statistik-nachtrag
           path: review/
           retention-days: 30

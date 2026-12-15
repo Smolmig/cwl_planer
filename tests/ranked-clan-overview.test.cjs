@@ -42,7 +42,7 @@ test("One advertised completed week, separate roster and evidence, no guessed li
  assert.equal(current.highest,"Legenden-Liga III");
  assert.equal(current.groups.length,0);
  assert.equal(priorSeason(current,["2026-12-14","2026-12-15","2026-11-30",key,"bad"]),key);
- assert.equal(priorSeason(currentRanked([entry(1),entry(2)],data,now),[key]),null);
+ assert.equal(priorSeason(currentRanked([entry(1),entry(2)],data,now),[key]),key);
  const side=count=>({count,limit:24,averageStars:2,starSamples:count});
  const end=i=>({...entry(i,{phase:"finished",seasonId:key,attack:side(i?23:24),defense:side(i<3?21:22)}),active:false});
  const rows=Array.from({length:10},(_,i)=>end(i));
@@ -67,4 +67,33 @@ test("Regular tiers have no implicit ordering. Ties remain candidates within one
  assert.equal(model.highest,undefined);
  assert.equal(model.leader,null);
  assert.equal(bestResults(model.groups[0]).length,2);
+});
+test("Overview describes observed battles at unknown limits without granting comparison eligibility",async()=>{
+ const {currentRanked,overviewPerformance,rankedSamples}=await lib();
+ const side=(count,triples,limit)=>({count,limit,tripleRate:triples/count,tripleSamples:count});
+ const model=currentRanked([
+  entry(1,{attack:side(2,1,null)}),entry(2,{attack:side(1,1,null)}),
+  entry(3,{attack:side(2,0,12)}),entry(4,{mode:"legend1",attack:side(2,0,null)}),
+  entry(5,{tierId:105000036,mode:"legend1",attack:side(1,1,null)}),
+  entry(6,{tierId:105000036,mode:"legend1",attack:side(1,1,null),seasonId:"2026-12-07"}),
+ ],data,now);
+ assert.equal(model.groups.length,0);
+ const groups=overviewPerformance(model);
+ assert.equal(groups.length,4);
+ assert.deepEqual(rankedSamples(groups[0].players,"attack").rate,{n:3,value:2/3});
+ assert.equal(rankedSamples(groups[0].players,"defense").rate.value,null);
+ assert.deepEqual(overviewPerformance(currentRanked([entry(1)],data,now)),[]);
+ assert.equal(overviewPerformance(currentRanked([entry(1,{attack:side(2,1,null)})],data,now)).length,1);
+});
+test("Honor requires a completed comparable result without unresolved competition",async()=>{
+ const {completedHonor,priorSeason}=await lib();
+ const key="2026-12-07";
+ const end=(i,summary={})=>({...entry(i,{phase:"finished",seasonId:key,placement:i+1,...summary}),active:false});
+ assert.equal(completedHonor([end(1),end(2)],data,key,now).row.player_tag,member(2));
+ assert.equal(completedHonor([end(1),end(2,{totalTrophies:1})],data,key,now).row,undefined);
+ assert.equal(completedHonor([end(1),end(2,{phase:"previous"})],data,key,now).pending,true);
+ assert.equal(completedHonor([end(1,{tierId:105000036,mode:"legend1"}),end(2)],data,key,now).row.player_tag,member(1));
+ assert.equal(completedHonor([end(1,{placement:null})],data,key,now).row,undefined);
+ assert.equal(completedHonor([end(1,{tierId:105000030,mode:"ranked"}),end(2,{tierId:105000031,mode:"ranked"})],data,key,now).row,undefined);
+ assert.equal(priorSeason(null,["2026-12-14",key],now),key);
 });
