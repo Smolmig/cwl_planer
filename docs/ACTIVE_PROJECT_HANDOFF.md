@@ -13,7 +13,7 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 
 ## Nächster Entwicklungsfokus
 
-- #490 abgeschlossen/geschlossen; #110 praktische Ranked-/Statistik-Restabnahme, #118/#424 weiterer Motion-/Goldpass-Umfang separat; #46 allgemeiner Problem-melden-Workflow nur Audit, Konzept und Produktentscheidung offen. Kein erneutes Bauen bereits gelieferter Änderungen.
+- #490 veröffentlicht/geschlossen. Desktop-Praxisfeedback 15.12.: #110 führt kompakteren grafischen Ranked-Überblick, einheitliche Zeilen-/Aktions-Hover und Profil-Drag-Griff; direkte Profil-/Turniernavigation bestätigt, übrige UAT #213 offen. Designrichtung zu konkretisieren, noch keine neue Umsetzung. #468 führt separaten Datenbefund: privater ClashPerk-Regular-Export mit 2.432 gegnerischen / 2.674 eigenen Angriffen in 100 Kriegen; 99 starke Rekonstruktionskandidaten, Endvollständigkeit noch nicht bestätigt. Bestehender Importer filtert Gegnerangriffe aus eigener Leistung, speichert keinen Gegnerbericht. #269 verlinkt auf #468; sichere Vorschau/Ergänzung historischer Berichte erst nach fachlicher Freigabe und Sicherheitsgates. Keine Produktionsdaten verändert. #118/#424 weiterer Motion-/Goldpass-Umfang separat; #46 Problem-melden nur Audit/Konzept.
 - #407 P0 rechtzeitig vor Januar-CWL: aktuellen Scope und relevante Tests/Issues vor nächstem Entwicklungsauftrag prüfen. Nutzerfeedback zu v1.73.0 und echte #213-UAT aufnehmen. Neue Aufgaben erst nach Scope-Abgleich; kein laufender Codex-Auftrag aus #490.
 
 ## Arbeitsweise und übrige Prioritäten
