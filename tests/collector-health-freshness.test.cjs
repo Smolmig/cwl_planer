@@ -12,7 +12,7 @@ test("a recent successful collector is informational, not a guaranteed complete 
  const view=collectorHealthDisplay({last_success_at:"2026-11-06T20:05:00Z",last_error:null},true,now);
  assert.equal(view.state,"ok");
  assert.match(view.text,/Kriegsdaten zuletzt erfolgreich geprüft/);
- assert.match(view.text,/Laufende Kriege bleiben bis zum Abschluss vorläufig/);
+ assert.doesNotMatch(view.text,/vorläufig|unvollständig|vollständig erfasst/);
 });
 test("an old success is visibly stale even if no error is recorded",async()=>{
  const {collectorHealthDisplay}=await importStats();
