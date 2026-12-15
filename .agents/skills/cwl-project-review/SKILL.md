@@ -11,7 +11,7 @@ AGENTS.md bleibt verbindlich. Arbeitsverzeichnis ist die Repository-Wurzel. Bei 
 2. Ermittle das zuständige Issue, die neuesten Nutzerentscheidungen, laufende Agentenaufträge und den konkreten Scope. Prüfe zugehörige PR-Diffs, Quellcode, Tests und Fachverträge auf bereits umgesetzte Anforderungen. Bei widersprüchlichen Aussagen den tatsächlich beobachteten Stand bevorzugen.
 3. Entscheide proportional zur Aufgabe: kleiner Fix direkt, komplexes Paket sauber abgrenzen. Keine erneute Vollinventur unbetroffener Module. Reversible technische Details selbst wählen; fachliche/visuelle Grundsatzänderungen abstimmen.
 4. Bei Bedarf gezielt weitere Skills laden: unabhängige Abnahme, Visual QA, Datenbank oder Release. Wiederverwendbare Workflows sind keine Freigabe für produktive Aktionen.
-5. Nach der Arbeit Status und Nachweise im zuständigen Issue/PR sowie aktiver Übergabe dokumentieren; Roadmap nur bei relevanter Prioritäts-/Statusänderung. Bei parallel geänderten Übergaben konfliktfrei koordinieren, nicht überschreiben. Fehlender GitHub-Zugriff: konkrete verifizierte Fakten, Blocker und übertragbaren Übergabetext liefern.
+5. Nach der Arbeit das Dokumentations-/Übergabegate in AGENTS.md ausführen: führendes Issue/PR und aktiven Handoff aktualisieren, überholten Status ersetzen, Roadmap nur bei relevanter Prioritäts-/Statusänderung. Bei parallel geänderten Übergaben konfliktfrei koordinieren, nicht überschreiben. Fehlender GitHub-Zugriff: konkrete verifizierte Fakten, Blocker und übertragbaren Übergabetext liefern.
 
 ## Ergebnis
 

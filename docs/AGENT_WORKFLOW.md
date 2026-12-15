@@ -1,6 +1,6 @@
 # Agenten-Workflow, Modellwahl und Kontingenteffizienz
 
-Stand 15.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite enthält veränderliche Empfehlungen, keine zweite Roadmap und keine neuen Freigaberechte.
+Stand 15.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
 
 ## 1. Umgebung nach Aufgabe
 
@@ -13,6 +13,8 @@ Stand 15.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe en
 Keine starre Aufteilung nach Größe. Wenn derselbe Auftrag in Work mit vorhandenen Werkzeugen besser durchführbar ist, Work wählen; bei einem laufenden Codex-Auftrag im bestehenden Branch und Chat bleiben, solange Kontext/Ergebnis dies rechtfertigen. Neue Sitzung bei unübersichtlichem oder veraltetem Kontext mit aktuellem Git-Handoff statt Wiederholung der gesamten Historie. Kein gleichzeitiges Editieren derselben Dateien durch mehrere Agenten. Work und Codex folgen laut OpenAI derselben Nutzungsstruktur; gemeinsame ChatGPT-/Codex-Allowance wird ab Dezember ausgerollt. Tatsächliche Kontostände und Resetfenster prüfen, kein Kontingent-Umgehungsversprechen. Instant und etwaige separate Limits gemäß aktueller Produktdokumentation behandeln.
 
 ## 2. Vorläufige Modellwahl (keine gemessene Projekt-Rangliste)
+
+**Nutzerpriorität:** Erst gleichwertiges, zuverlässig abgenommenes Ergebnis; dann möglichst wenig Gesamtkontingent. Zeit ist nachrangig (30, 45 oder 60 Minuten sind bei delegierten Aufgaben kein Problem), außer bei echten Fristen. Eine niedrigere Stufe darf mehr Zeit oder einzelne zusätzliche Versuche benötigen, wenn sie insgesamt weniger Kontingent verbraucht und alle Gates erfüllt. Nicht allein wegen höherer Laufzeit eskalieren; bei wiederholtem Stillstand, fehlender Sicherheit oder ineffizienten Schleifen begründet eskalieren. Keine pauschale Gleichwertigkeit schwächerer Modelle behaupten.
 
 | Aufwand/Risiko | Startempfehlung am 15.12.2026 |
 | --- | --- |
@@ -40,7 +42,17 @@ Jeder Übergabeprompt beginnt/endet mit einer kurzen Startempfehlung außerhalb 
 Product Design: neue/grundlegend geänderte Nutzerflüsse, Prototypen und UX-Audits; vor teurer Implementierung konkrete Richtung mit Nutzer klären. Keine Pflicht bei jedem CSS-Fix.
 Context7: versionierte externe Bibliotheken/APIs, wenn aktuelle Dokumentation fehlt oder Unsicherheit besteht; vorhandene Projektverträge und Tests bleiben maßgeblich. Kein pauschales Laden von Dokumentation bei einfachen JS-/CSS-Änderungen.
 Superpowers: gezielt strukturierte Fehlersuche, Test-first, Planung oder schwieriges Review; keine doppelte Plan-/Review-Schleife neben unseren Repo-Skills ohne Nutzen. Verbindliche Vorgaben der tatsächlich verwendeten Skills respektieren.
-Repo-Skills: siehe [PROJECT_SKILLS.md](PROJECT_SKILLS.md). Nur den passenden Workflow laden, Referenzen bedarfsweise. Bei fehlender Auto-Erkennung aus Repository lesen, Erkennung/Umgebung/Branch/Startpfad später in neuer geeigneter Sitzung überprüfen. Keine zusätzlichen Skills allein für mehr Anleitung, keine nachgewiesene Ersparnis behaupten. Plugins sind in ChatGPT installiert, Verfügbarkeit in anderen Oberflächen/Sessions muss separat geprüft werden.
+Die fünf repo-lokalen Skills unter `.agents/skills/`:
+
+| Skill | Einsatz |
+| --- | --- |
+| [cwl-project-review](../.agents/skills/cwl-project-review/SKILL.md) | Projektabgleich, Scope und kompakte Übergabe |
+| [cwl-independent-review](../.agents/skills/cwl-independent-review/SKILL.md) | Unabhängige Prüfung von Anforderungen, PR, Tests und Agentenergebnissen |
+| [cwl-visual-qa](../.agents/skills/cwl-visual-qa/SKILL.md) | Echte Browserbilder, responsive Darstellung, Interaktionen und Barrierefreiheit |
+| [cwl-database-safety](../.agents/skills/cwl-database-safety/SKILL.md) | Datenqualität, Migration, RLS, Backup und isolierter Restore |
+| [cwl-release](../.agents/skills/cwl-release/SKILL.md) | SemVer, Cache, Hilfe, Update-Verlauf, CI, Release- und Live-Gates |
+
+Nur den passenden Workflow laden, z. B. `$cwl-independent-review`, Referenzen bedarfsweise. Automatische Erkennung und GitHub-/CI-/Supabase-Zugriff nicht voraussetzen. Bei fehlender Erkennung direkt im Repository lesen. Erkennung/Umgebung/Branch/Startpfad bei der nächsten geeigneten Sitzung prüfen; Manifest und Links bei Bedarf kontrollieren. Pflege nur bei geänderten Verträgen, defekten Verweisen oder beobachteten Qualitäts-/Effizienzproblemen. Keine aktuellen Spielerdaten, Versionsstände oder Ergebnisse im Skill speichern. Keine zusätzlichen Skills allein für mehr Anleitung, keine nachgewiesene Ersparnis behaupten, keine zusätzlichen Freigaberechte ableiten. Kein App-Release für Skill-/Dokupflege. Product Design, Context7 und Superpowers sind in ChatGPT als installiert bestätigt; Verfügbarkeit in anderen Oberflächen/Sessions separat prüfen. Keine neuen Plugins/Hosting/Abhängigkeiten ohne konkreten Nutzen.
 
 ## 5. Abnahme und Nutzerfeedback
 
@@ -48,12 +60,14 @@ Bei wesentlicher sichtbarer UX-/Produktänderung möglichst früh Design/Prototy
 
 ## 6. Leichtgewichtige Messung
 
-Nicht jede Aufgabe künstlich doppelt ausführen. Vergleichbare kleine, risikoarme Arbeitspakete im realen Backlog mit wechselnden Modellen/Umgebungen bearbeiten. Für aussagekräftige Stichproben im vorhandenen PR oder in #488 notieren: Scope/Komplexität, Umgebung, Modell/Stufe/Speed, grober Verbrauch vorher/nachher im selben Resetfenster sofern vom Nutzer verfügbar, Laufzeit sofern bekannt, CI/Abnahme, notwendige Nacharbeit und Nutzerfeedback. Parallelverbrauch/Reset, unterschiedliche Aufgaben und fehlende Telemetrie kennzeichnen. Keine Kontostände, Secrets oder personenbezogene Daten unnötig veröffentlichen. Erfolg = brauchbare, abgenommene Änderung inklusive Nacharbeit pro Kontingent, nicht bloß mehr Commits oder Tests. Nach mehreren vergleichbaren Aufgaben Empfehlungen nachziehen. Separate Telemetrie/Personal Analytics nur bei tatsächlich verfügbarer Kontofunktion; kein kostenpflichtiges Monitoring.
+Nicht jede Aufgabe künstlich doppelt ausführen. Vergleichbare kleine, risikoarme Arbeitspakete im realen Backlog mit wechselnden Modellen/Umgebungen bearbeiten. Für aussagekräftige Stichproben im vorhandenen PR oder in #488 notieren: Scope/Komplexität, Umgebung, Modell/Stufe/Speed, grober Verbrauch vorher/nachher im selben Resetfenster sofern vom Nutzer verfügbar, Laufzeit sofern bekannt, CI/Abnahme, notwendige Nacharbeit und Nutzerfeedback. Parallelverbrauch/Reset, unterschiedliche Aufgaben und fehlende Telemetrie kennzeichnen. Keine Kontostände, Secrets oder personenbezogene Daten unnötig veröffentlichen. Erfolg = gleichwertige, abgenommene Änderung mit möglichst geringem Gesamtkontingent einschließlich Nacharbeit, nicht kürzeste Laufzeit oder bloß mehr Commits/Tests. Nach mehreren vergleichbaren Aufgaben Empfehlungen nachziehen. Separate Telemetrie/Personal Analytics nur bei tatsächlich verfügbarer Kontofunktion; kein kostenpflichtiges Monitoring.
 
-Erste Beobachtung #490 (15.12.2026): Nutzer berichtet rund 70 Prozentpunkte Verbrauch für das erste UI-Paket mit Astra 6.3 Medium; 19 Dateien, 10 Commits, 1427/1427 Tests, 176 Screenshots, unabhängiger Review fand Ranked-Live-Datenlücke. Keine isolierte Messung einzelner Schritte, kein fairer Modellvergleich. Fünf Repo-Skills laut Codex nicht automatisch erkannt, manuell gelesen; keine belegte Ersparnis. Nachtrag wurde bereits mit Astra 6.3 Medium und rund 30% Rest gestartet; nicht laufend wechseln, Sol-Test erst bei geeignetem zukünftigen Auftrag. Ergebnis des Nachtrags noch nicht abgenommen.
+Erste Beobachtung #490 (15.12.2026): Nutzer berichtet rund 70 Prozentpunkte Verbrauch für das erste UI-Paket mit Astra 6.3 Medium; 19 Dateien, 10 Commits, 1427/1427 Tests, 176 Screenshots, unabhängiger Review fand Ranked-Live-Datenlücke. Keine isolierte Messung einzelner Schritte, kein fairer Modellvergleich. Fünf Repo-Skills laut Codex nicht automatisch erkannt, manuell gelesen; keine belegte Ersparnis. Nachtrag wurde bereits mit Astra 6.3 Medium und rund 30% Rest gestartet; nicht laufend wechseln, Sol-Test erst bei geeignetem zukünftigen Auftrag. Nachtrag auf 7f8a386 bereit zur unabhängigen Delta-Abnahme; alle neun Workflows bestätigt grün. Verbrauch des Nachtrags unbekannt. Kein weiterer Modellvergleich/Meta-Auftrag nötig; Messung bei passenden realen Planer-Aufgaben nebenbei fortführen.
 
 ## Quellen (15.12.2026)
 
+- [OpenAI – Skill-Aufbau](https://developers.openai.com/plugins/build/skills)
+- [OpenAI – projektlokale Codex-Verzeichnisse](https://developers.openai.com/api/reference/cli)
 - [OpenAI – Modellwahl](https://developers.openai.com/api/docs/guides/model-selection)
 - [OpenAI – Work und Codex](https://help.openai.com/en/articles/20001275-chatgpt-work-and-codex)
 - [OpenAI – gemeinsame Nutzungslimits](https://help.openai.com/en/articles/20001625-understanding-chatgpt-and-codex-usage-limits)

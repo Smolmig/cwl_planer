@@ -15,4 +15,4 @@ Nutze cwl-project-review für den Projektabgleich. Ein Agentenbericht ist eine H
 
 ## Ergebnis
 
-Je wesentlichem Befund: Schwere, Datei/Funktion oder PR-Bezug, erwartetes vs. tatsächliches Verhalten, Beleg, konkrete Korrektur bzw. fehlende Prüfung. Zusammenfassend: freigabefähig, mit offenen Gates oder blockiert. Merge, Release und praktische Abnahme bleiben getrennte Status. PR/Issue und Übergabe gemäß AGENTS.md aktualisieren.
+Je wesentlichem Befund: Schwere, Datei/Funktion oder PR-Bezug, erwartetes vs. tatsächliches Verhalten, Beleg, konkrete Korrektur bzw. fehlende Prüfung. Zusammenfassend: freigabefähig, mit offenen Gates oder blockiert. Merge, Release und praktische Abnahme bleiben getrennte Status. Dokumentations-/Übergabegate gemäß AGENTS.md ausführen: Urteil und offene Befunde im führenden PR/Issue, aktuellen Ist-Stand im Handoff fortschreiben; älteren aktiven Reviewstatus ersetzen.
