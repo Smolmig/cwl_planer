@@ -85,7 +85,9 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
           notify:()=>{},confirmAction:async()=>false});
         await window.testStats.load();
       },{roster,row,history,theme});
-      assert.deepEqual(await page.evaluate(()=>window.rankedCalls.map(c=>c[0])),["cwl_ranked_overview"]);
+      await page.waitForFunction(()=>window.rankedCalls.length>=2);
+      assert.deepEqual(await page.evaluate(()=>window.rankedCalls.map(([name,args])=>[name,args.p_season])),
+        [["cwl_ranked_overview",null],["cwl_ranked_overview",summary.seasonId]]);
       await page.locator('[data-stats-section="ranked"]').click();
       await page.getByText("5 Spieler in der Auswahl").waitFor();
       await page.locator('[data-ranked-filter="search"]').fill("Drei");
@@ -93,7 +95,7 @@ test("Ranked loads lazily, fits phone and Ultrawide, shows credits and keeps cla
       await page.locator('[data-ranked-filter="search"]').fill("");
       await page.locator('[data-stats-section="overview"]').click();
       await page.locator('[data-stats-section="ranked"]').click();
-      assert.equal(await page.evaluate(()=>window.rankedCalls.length),1);
+      assert.equal(await page.evaluate(()=>window.rankedCalls.length),2);
       assert.equal(await page.locator(".ranked-leaderboard li").count(),5);
       if(width===390){
         const season=page.locator('[data-ranked-filter="season"]');

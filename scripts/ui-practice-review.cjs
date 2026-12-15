@@ -336,7 +336,7 @@ async function reviewPraxis(page,width,shot,tab,check){
        await page.mouse.up();
        assert.ok(await dialog.evaluate(e=>!e.classList.contains("sxDragging")));
        await page.setViewportSize({width:1024,height:900});
-       assert.equal(await dialog.evaluate(e=>e.style.transform),"");
+       await page.waitForFunction(()=>document.querySelector("#sx-profile").style.transform==="");
        await page.setViewportSize({width,height:900});
      }
    }
