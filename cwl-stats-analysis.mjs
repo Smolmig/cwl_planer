@@ -447,7 +447,7 @@ export function currentRanked(rows, data, now=Date.now()) {
   const members=data.members, candidates=[];
   for(const row of rows||[]){
     const s=row.summary, tag=cleanTag(row.player_tag);
-    if(!members.has(tag) || !row.active || !s?.groupTag || s.phase!=="active" ||
+    if(!members.has(tag) || row.active!==true || !s?.groupTag || s.phase!=="active" ||
        (row.state && row.state!=="ok"))continue;
     const id=String(s.seasonId);
     const start=/^\d{10}$/.test(id)?Number(id)*1000:/^\d{4}-\d\d-\d\d$/.test(id)?Date.parse(id):NaN;
@@ -483,7 +483,7 @@ export function currentRanked(rows, data, now=Date.now()) {
   if(highest && distribution.reduce((n,t)=>n+t.rows.length,0)===active.length){
     const group=groups.find(g=>g.players.length===highest.rows.length &&
       g.players.every(p=>highest.rows.includes(p.row.summary)));
-    if(group && group.players.every(p=>Number.isFinite(p.row.summary.totalTrophies))){
+    if(group && group.players.some(p=>p.attacks>0) && group.players.every(p=>Number.isFinite(p.row.summary.totalTrophies))){
       const best=Math.max(...highest.rows.map(s=>s.totalTrophies));
       const first=group.players.filter(p=>p.row.summary.totalTrophies===best);
       if(first.length===1)leader=first[0].row;

@@ -488,7 +488,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       <small>${attacking} mit Angriff · ${data.members.size} Mitglieder im Clan</small>
       ${total<data.members.size?"<small>Erfassung noch unvollständig</small>":""}
       <ul>${spread}</ul></div>
-      <div>${g ? (groups.length>1?choose("group","Liga und Regeln",g.key,groups.map(x=>[x.key,x.league+" · "+x.rules])):"")+
+      <div>${g ? (groups.length>1?choose("group","Liga und Regeln",g.key,groups.map(x=>[x.key,groups.some(y=>y!==x&&y.league===x.league)?x.league+" · "+x.rules:x.league])):"")+
         `<small>${esc(g.league)} · ${g.players.length} Spieler · ${esc(g.rules)}</small>
         <div class="sxSamples">${stats("attack")}${stats("defense")}</div>` :
         "Für einen Clanvergleich fehlen noch mehrere Spieler derselben Liga mit gleichen Regeln und bestätigten Limits."}</div></div>
@@ -612,7 +612,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
      : ""
  }
  <div class="sxKpi">${form ? kpi("Ø Formwert", main.length ? fmt(main.reduce((n, p) => n + p.formIndex, 0) / main.length) : "–") + kpi("Mit Rang", main.length + " / " + rows.length) + kpi("Gute Basis", main.filter((p) => p.attacks >= good).length) : kpi("Angriffe", count) + kpi("Dreierquote", count ? pct(Math.round((100 * triples) / count)) : "–") + kpi("Ø Sterne", count ? stars(total / count) : "–")}</div>
- <div class="sxControls sxSearch"><input type="search" aria-label="Spieler suchen" placeholder="Name oder Tag" data-field="search" value="${esc(q.search)}">${choose("sort", "Sortieren", q.sort, criteria)}<button aria-label="Sortierrichtung ändern" data-action="asc">${q.asc ? "↑" : "↓"}</button></div>
+ <div class="sxControls sxSearch"><input type="search" aria-label="Spieler suchen" placeholder="Suche" data-field="search" value="${esc(q.search)}">${choose("sort", "Sortieren", q.sort, criteria)}<button aria-label="Sortierrichtung ändern" data-action="asc">${q.asc ? "↑" : "↓"}</button></div>
  ${pager(page, main.length)}<div class="sxList ${form ? "sxForm" : ""}"><div class="sxRow sxHead"><span>Spieler / RH</span>${form ? "<span>Relevante AG</span><span>Form</span><span>Trend</span>" : '<span>AG</span><span class="sxWide">Dreier</span><span>3★</span><span>Ø ★</span><span class="sxWide">Ø %</span><span>Verpasst</span>'}</div>
  ${
    page.rows
@@ -920,6 +920,8 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     depth = 0;
     stack = [];
     profile = null;
+    if (returnFocus?.dataset?.rankedAction==="player" && !returnFocus.isConnected)
+      returnFocus=[...root.querySelectorAll('[data-ranked-action="player"]')].find(el=>el.dataset.key===returnFocus.dataset.key);
     if (returnFocus?.isConnected) returnFocus.focus({ preventScroll: true });
     if (data && win.scrollY !== scroll) win.scrollTo(0, scroll);
   });
@@ -1008,7 +1010,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         openRanked(row,()=>{
           navigate("overview");
           win.scrollTo(0,y);
-          host("overview").querySelector('[data-action="leader"],[data-go="ranked"]')?.focus({preventScroll:true});
+          (host("overview").querySelector('[data-action="leader"]') || host("overview").querySelector('[data-go="ranked"]'))?.focus({preventScroll:true});
         });
       }
       return;
