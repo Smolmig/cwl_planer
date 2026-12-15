@@ -504,20 +504,16 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if(!rankRows)return status || (request?"Ranked wird geladen …":"Keine Ranked-Daten verfügbar.");
     if(!model)return status+"Noch keine aktuelle Turnierwoche bestätigt. Frühere Ergebnisse findest du im Ranked-Tab.";
     const {start,observed,total,attacking,attackUnknown,distribution}=model;
-    const spread=distribution.map(t=>`<li><span>${esc(t.name)}</span><b>${t.rows.length}</b></li>`).join("");
+    const spread=tiers=>tiers.map(t=>`<li><span>${esc(t.name)}</span><b>${t.rows.length}</b><span aria-hidden="true">${bar(t.rows.length / total * 100)}</span></li>`).join("");
     const stats=side=>{
       const m=views.rankedSamples(g.players,side), off=side==="attack";
-      const line=(label,metric,format)=>{
-        const unit=off?(metric.n===1?"Angriff":"Angriffen"):(metric.n===1?"Verteidigung":"Verteidigungen");
-        return `<span>${label}<b>${format(metric.value)}</b></span>`+
-          (metric.n && metric.n!==common?`<small>aus ${metric.n} ${unit}</small>`:"");
-      };
-      const common=m.rate.n===m.stars.n && m.stars.n===m.destruction.n ? m.rate.n : 0;
-      const noun=off?(common===1?"Angriff":"Angriffe"):(common===1?"Verteidigung":"Verteidigungen");
-      return `<div><b>${off?"Angriffe":"Verteidigungen · erhalten"}</b>
-        ${common?`<small>${common} ${noun} ausgewertet</small>`:""}
-        ${line(off?"Dreierquote":"Dreier erhalten",m.rate,n=>n==null?"–":pct(n*100))}
-        ${line("Ø Sterne",m.stars,stars)}${line("Ø Zerstörung",m.destruction,pct)}</div>`;
+      const sample=n=>n ? off ? n+" "+(n===1?"Angriff":"Angriffe") : n+" "+(n===1?"Verteidigung":"Verteidigungen") : "";
+      const metric=(label,entry,format)=>`<div><dt>${label}</dt><dd>${format(entry.value)}${entry.n && entry.n!==m.rate.n ? ` <small>Basis: ${sample(entry.n)}</small>` : ""}</dd></div>`;
+      return `<div class="sxRankMetric"><b>${off?"Dreierquote Angriff":"Dreierquote erhalten"}</b>
+        <strong>${m.rate.value==null?"–":pct(m.rate.value*100)}</strong>
+        ${m.rate.n?`<small>${sample(m.rate.n)} ausgewertet</small>`:"<small>Keine belegte Dreierquote</small>"}
+        ${m.rate.value==null?"":bar(m.rate.value*100)}
+        <dl>${metric("Ø Sterne",m.stars,stars)}${metric("Ø Zerstörung",m.destruction,pct)}</dl></div>`;
     };
     const performance=past || model;
     const top=leaders.map(row=>{
@@ -528,21 +524,26 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const title=performance.leaders.length?"Spitze der höchsten belegten Liga":"Bestes Ergebnis der Auswahl";
     const currentLabel=total===1?"bestätigter Teilnehmer":"bestätigte Teilnehmer";
     const week=past?"Abgeschlossen · Woche ab "+date(past.start):"Laufend · Woche ab "+date(start);
+    const overflow=distribution.slice(4);
     return status+`<div class="sxClanRank"><div><b>Aktuelle Woche ab ${date(start)}</b>
-      <small>Letzte Meldung ${date(observed)} · vorläufig</small>
-      <strong>${total}</strong> ${currentLabel} · <strong>${distribution.length||"–"}</strong> ${distribution.length===1?"Liga":"Ligen"}
-      <small>${attacking} mit belegtem Angriff${attackUnknown?" · "+attackUnknown+" offen":""} · ${data.members.size} Mitglieder im Clan</small>
+      <div class="sxRankCount"><strong>${total}</strong> ${currentLabel} · ${data.members.size} Clanmitglieder</div>
+      <div aria-hidden="true">${bar(total / data.members.size * 100)}</div>
+      <small>${attacking} mit belegtem Angriff${attackUnknown?" · "+attackUnknown+" offen":""} · Letzte Meldung ${date(observed)} · vorläufig</small>
       ${total<data.members.size?"<small>Erfassung noch unvollständig · weitere Anmeldungen unbekannt</small>":""}
-      <ul>${spread}</ul>
-      ${model.highest?"<small>Höchste belegte Liga · "+esc(model.highest)+"</small>":""}</div>
-      <div>${past?"<small>Aktuell keine vergleichbare Gruppe.</small>":""}
-      <b>${week}</b>
-      ${g ? (groups.length>1?choose("group","Liga und Regeln",g.key,groups.map(x=>[x.key,groups.some(y=>y!==x&&y.league===x.league)?x.league+" · "+x.rules:x.league])):"")+
-        `<small>${esc(g.league)} · ${g.players.length} Spieler · ${esc(g.rules)}</small>
-        ${past?"<small>Heutige Clanmitglieder mit bestätigtem Endstand</small>":""}
-        <div class="sxSamples">${stats("attack")}${stats("defense")}</div>` :
+      <p class="sxTierHeading"><b>${distribution.length||"–"} ${distribution.length===1?"Liga":"Ligen"}</b>${model.highest?" · Höchste belegte Liga: "+esc(model.highest):""}</p>
+      <ul class="sxTierBars">${spread(distribution.slice(0,4))}</ul>
+      ${overflow.length?`<details data-ranked-details="tiers"><summary data-ranked-toggle="tiers">${overflow.length} weitere ${overflow.length===1?"Liga":"Ligen"}</summary><ul class="sxTierBars">${spread(overflow)}</ul></details>`:""}</div>
+      <div><b>${week}</b>
+      ${past?"<small>Aktuell keine vergleichbare Gruppe.</small>":""}
+      ${g ? `<small class="sxRankBasis">${esc(g.league)} · ${g.players.length} Spieler${past?" · heutige Clanmitglieder mit bestätigtem Endstand":""}</small>
+        <div class="sxSamples">${stats("attack")}${stats("defense")}</div>
+        <details data-ranked-details="performance"><summary data-ranked-toggle="performance">Vergleichsdetails</summary>
+          <small>${esc(g.rules)}</small>
+          ${groups.length>1?choose("group","Liga und Regeln",g.key,groups.map(x=>[x.key,groups.some(y=>y!==x&&y.league===x.league)?x.league+" · "+x.rules:x.league])):""}
+        </details>` :
         `<p>${request?"Vergleich wird geladen …":"Keine vergleichbare Gruppe mit bestätigten Limits."}</p>`}</div></div>
-      ${top?`<div class="sxLeader">${title}${leaders.length>1?" · Gleichstand":""} · ${week} ${top}</div>`:""}`;
+      ${top?`<div class="sxLeader"><small>${title}${leaders.length>1?" · Gleichstand":""} · ${week}</small>${top}</div>`:""}`;
+
   }
   function overview() {
     ranked();
@@ -693,8 +694,8 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
              .filter(Boolean)
              .join(" ");
        return (
-         `<div class="sxRecord">` +
-         `<button class="sxRow" data-tag="${esc(p.tag)}" title="${esc(note)}"><span>${form && !thin ? n + 1 + ". " : ""}${Number.isInteger(p.th) ? `<img class="stats-th-icon" src="https://assets.clashk.ing/buildings/home-village/town_hall/level_${p.th}.webp" width="26" height="26" loading="lazy" decoding="async" alt="" onerror="this.remove()">` : ""}${esc(p.name)}<small>${p.th ? "RH " + esc(p.th) : "RH –"}${p.former ? " · ehem." : ""}${!form && p.th && !data.current.get(p.tag)?.townHall ? " · hist." : ""}</small></span>${form ? `<span>${p.attacks}</span><b>${fmt(p.formIndex)}${p.formProvisional ? "*" : ""}${bar(p.formIndex)}</b><span class="${p.delta > 0 ? "sxUp" : p.delta < 0 ? "sxDown" : "sxNeutral"}">${delta(p.delta)}</span>` : `<span>${p.attacks}</span><span class="sxWide">${p.threes}</span><b>${pct(p.hitRate)}${bar(p.hitRate)}</b><span>${stars(p.averageStars)}</span><span class="sxWide">${fmt(p.destruction)}</span><span>${miss(p)}</span>`}</button>${note ? hint("Daten zu " + p.name, note) : "<span></span>"}${form ? `<button data-curve="${esc(p.tag)}" aria-expanded="${q.curve === p.tag}" aria-label="Formverlauf">⌁</button>` : ""}</div>${form && q.curve === p.tag ? formPlot(data, q, p.tag) : ""}`
+         `<div class="sxRecord stats-action-row">` +
+         `<button class="sxRow" data-tag="${esc(p.tag)}" title="${esc(note)}"><span class="sxPlayerLabel">${form && !thin ? n + 1 + ". " : ""}${Number.isInteger(p.th) ? `<img class="stats-th-icon" src="https://assets.clashk.ing/buildings/home-village/town_hall/level_${p.th}.webp" width="26" height="26" loading="lazy" decoding="async" alt="" onerror="this.remove()">` : ""}${esc(p.name)}<small>${p.th ? "RH " + esc(p.th) : "RH –"}${p.former ? " · ehem." : ""}${!form && p.th && !data.current.get(p.tag)?.townHall ? " · hist." : ""}</small></span>${form ? `<span>${p.attacks}</span><b>${fmt(p.formIndex)}${p.formProvisional ? "*" : ""}${bar(p.formIndex)}</b><span class="${p.delta > 0 ? "sxUp" : p.delta < 0 ? "sxDown" : "sxNeutral"}">${delta(p.delta)}</span>` : `<span>${p.attacks}</span><span class="sxWide">${p.threes}</span><b>${pct(p.hitRate)}${bar(p.hitRate)}</b><span>${stars(p.averageStars)}</span><span class="sxWide">${fmt(p.destruction)}</span><span>${miss(p)}</span>`}</button>${note ? hint("Daten zu " + p.name, note) : "<span></span>"}${form ? `<button data-curve="${esc(p.tag)}" aria-expanded="${q.curve === p.tag}" aria-label="Formverlauf">⌁</button>` : ""}</div>${form && q.curve === p.tag ? formPlot(data, q, p.tag) : ""}`
        );
      })
      .join("") ||
@@ -819,14 +820,17 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
             ? archive.history(data, states.history, views.timeline)
             : list(states[section], section === "form");
     if (el._markup !== markup || !el.firstChild) {
-      const expanded = el.querySelector("details")?.open;
+      const expanded = el.querySelector("details:not([data-ranked-details])")?.open;
       const focused = el.contains(active) && active.matches("button,summary") ? active : null;
       const row = el.querySelector(".sxScroll"),
         left = row?.scrollLeft;
 
+      const openRankedDetails = new Set([...el.querySelectorAll("details[data-ranked-details][open]")].map(d=>d.dataset.rankedDetails));
       el.innerHTML = markup;
+      for(const details of el.querySelectorAll("details[data-ranked-details]"))
+        details.open=openRankedDetails.has(details.dataset.rankedDetails);
       el._markup = markup;
-      if (expanded && el.querySelector("details")) el.querySelector("details").open = true;
+      if (expanded && el.querySelector("details:not([data-ranked-details])")) el.querySelector("details:not([data-ranked-details])").open = true;
       if (left && el.querySelector(".sxScroll")) el.querySelector(".sxScroll").scrollLeft = left;
       if (focused) {
         const match = [...el.querySelectorAll(focused.localName)].find(
@@ -855,7 +859,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       e.pointerType !== "mouse" ||
       e.button !== 0 ||
       !e.target.closest("header") ||
-      e.target.closest("button") ||
+      e.target.closest("button,a,input,select,textarea,summary,[contenteditable]") ||
       win.innerWidth <= 620
     )
       return;
@@ -865,12 +869,19 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       r.y + (r.height - win.innerHeight) / 2 - e.clientY,
     ];
     dialog.setPointerCapture(e.pointerId);
+    dialog.classList.add("sxDragging");
   });
   dialog.addEventListener("pointermove", (e) => {
     if (drag) place(drag[0] + e.clientX, drag[1] + e.clientY);
   });
-  dialog.addEventListener("lostpointercapture", () => (drag = null));
+  function endDrag(){
+    drag=null;
+    dialog.classList.remove("sxDragging");
+  }
+  for(const event of ["pointerup","pointercancel","lostpointercapture","close"])
+    dialog.addEventListener(event,endDrag);
   win.addEventListener("resize", () => {
+    endDrag();
     dialog.style.transform = "";
     if (data && !profile) update();
   });
