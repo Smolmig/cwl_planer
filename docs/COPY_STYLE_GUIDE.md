@@ -10,6 +10,10 @@
 4. **Was ist noch unklar?** „Noch kein Angriff erfasst“ ist **nicht** dasselbe wie „Angriff verpasst“; Datenlücken dürfen nicht zu 0 % / 0 Angriffen werden.
 5. **Wie wird es berechnet?** Methodik, Grenzen und Datenherkunft in bestehende `details`-Bereiche oder Hilfe verschieben, nicht durch neue Karten verdoppeln.
 
+## Statushinweise nach Lebenszyklus (Nutzerentscheidung 15.12.2026)
+
+Laufende CW/CWL-/Ranked-Wochen und andere noch nicht abgeschlossene Ereignisse: Datum bzw. laufenden Zeitraum und tatsächlich beobachtete Werte zeigen. Keine routinemäßigen Hinweise „vorläufig“, „noch unvollständig“ oder „weitere Meldungen unbekannt“, nur weil das Ereignis läuft; keine mehrfachen Zeitstempel im selben Überblick. Methodik/Abdeckung bei Bedarf in Details/Hilfe. Unbekannte Kennzahl neutral „–“, keine erfundene Null. Bei abgeschlossenen Ereignissen konkret erkannte fehlende Enddaten und historische Importlücken verständlich kennzeichnen. Reale Abruf-/Freshness-/Berechtigungsfehler, Sicherheitswarnungen und handlungsrelevante offene Angriffe nicht verstecken. Keine pauschale Entfernung wichtiger Warnungen. Ranked-Leistungsübersicht: „Angriff“ und „Verteidigung“, Dreierquote je Seite (Verteidigung = gegnerische Dreier gegen eigene Spieler, niedriger besser); Detailmethodik nicht in Hauptkachel. Gilt als dauerhafte Copy-Regel, gezielte Umsetzung #491, übrige appweite Prüfung im bestehenden #226/#46.
+
 ## Einheitliche Begriffe
 
 | Anwendungsfall | Kurztext im UI | Erläuterung |
