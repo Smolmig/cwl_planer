@@ -53,12 +53,12 @@ function playerPager(state){
 export function createGoldpassPreview({root,getProfile,getContext,api=null,listSeasons=null,confirmDraw=async()=>false}){
  let scope=null,season="",rules={...RAFFLE_PRESETS.fair},eligibility=Object.create(null),seasons=[];
  const listState={query:'',filter:'all',page:0};
- let server=null,serverSeasons=[],organizerConfirmed=false,dirty=false,busy=false,serial=0,message="",animateNextDraw=false,customOpen=false;
+ let server=null,serverSeasons=[],organizerConfirmed=false,dirty=false,reading=false,busy=false,serial=0,message="",animateNextDraw=false,customOpen=false;
  const allowed=()=>{const c=getContext();return c?.owner&&c?.clanId&&c?.clanTag?c:null};
  const scopeOf=c=>c?c.clanId+"|"+c.clanTag+"|"+String(c.session??""):null;
  const matches=(token,target,context)=>token===serial&&season===target&&scope===scopeOf(context)&&scope===scopeOf(allowed());
  const resetDraft=()=>{Object.assign(listState,{query:'',filter:'all',page:0});animateNextDraw=false;customOpen=false;rules={...RAFFLE_PRESETS.fair};eligibility=Object.create(null);server=null;organizerConfirmed=false;dirty=false;message=""};
- const reset=()=>{serial++;busy=false;season="";serverSeasons=[];seasons=[];resetDraft();root.replaceChildren()};
+ const reset=()=>{reading=false;root.removeAttribute("aria-busy");serial++;busy=false;season="";serverSeasons=[];seasons=[];resetDraft();root.replaceChildren()};
  function rebuildSeasons(){
   const c=allowed();if(!c)return;
   const map=new Map(raffleSeasons(getProfile(),c.clanTag).map(e=>[e.season,e]));
@@ -83,7 +83,9 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  }
  async function loadServer({includeList=false}={}){
   const c=allowed();if(!api||!c||scope!==scopeOf(c)||busy)return;
-  const token=++serial;busy=true;message="Serverstand wird geladen …";render();
+  const restore=root.querySelector(".goldpass-controls button")===root.ownerDocument.activeElement;
+  reading=true;
+  const token=++serial;busy=true;message="Verlosungen werden geladen …";render();
   try{
    if(includeList&&listSeasons){
     const incoming=await listSeasons(c);
@@ -91,14 +93,18 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
     if(Array.isArray(incoming))serverSeasons=incoming.filter(validSeason);
     rebuildSeasons();
    }
-   message="CWL-Saison und gespeicherte Losregeln abrufen …";render();
+
    const target=season;
    if(!target){message="Noch keine CWL-Saison vorhanden.";return}
    const result=await api({context:c,season:target,action:"read"});
    if(!matches(token,target,c))return;
    adopt(result);message="";
   }catch(error){if(token===serial&&scope===scopeOf(allowed())){server=null;message=failure(error)}}
-  finally{if(token===serial&&scope===scopeOf(allowed())){busy=false;render()}}
+  finally{if(token===serial&&scope===scopeOf(allowed())){
+   reading=false;busy=false;render();
+   if(restore && root.ownerDocument.activeElement===root.ownerDocument.body)
+    root.querySelector(".goldpass-controls button")?.focus({preventScroll:true});
+  }}
  }
  async function run(action){
   const c=allowed(),target=season;
@@ -148,6 +154,10 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
  }
  function render(){
   root.replaceChildren();
+  root.setAttribute("aria-busy",String(busy));
+  if(reading && !server){
+   const status=el("p","Verlosungen werden geladen …","cwl-read-start");status.setAttribute("role","status");root.append(status);return;
+  }
   if(!seasons.length){
    const info=el("p",busy?(message||"Serverstand wird geladen …"):message||"Noch keine belegten CWL-Daten dieses Clans gespeichert.","season-empty");
    info.setAttribute("role","status");if(busy)info.dataset.cwlLoading="true";root.append(info);
@@ -167,9 +177,10 @@ export function createGoldpassPreview({root,getProfile,getContext,api=null,listS
   const top=el("div","","goldpass-controls");top.append(field("CWL-Saison",select));
   const refreshButton=el("button",dirty?"Neu laden (Entwurf verwerfen)":"Gespeicherte Daten aktualisieren","btn small");
   refreshButton.type="button";refreshButton.disabled=busy;
-  refreshButton.onclick=()=>{if(api){resetDraft();refresh();loadServer({includeList:true})}else refresh()};
+  refreshButton.onclick=()=>{if(api){if(dirty)resetDraft();loadServer({includeList:true})}else refresh()};
+  if(reading)refreshButton.setAttribute("aria-busy","true");
   top.append(refreshButton);root.append(top);
-  if(message){const msg=el("p",message,"statusline");msg.setAttribute("role","status");if(busy)msg.dataset.cwlLoading="true";root.append(msg)}
+  if(message){const msg=el("p",message,"statusline");msg.setAttribute("role","status");if(reading)msg.classList.add("cwl-read-caption");else if(busy)msg.dataset.cwlLoading="true";root.append(msg)}
   if(server?.official){renderOfficial(server);return}
   // Final server data is authoritative; partial local live evidence is just a
   // provisional preview and never enables a draw.
