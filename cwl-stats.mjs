@@ -94,24 +94,31 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   function getMemberForm(tag){return scope===context().clanId?cachedMemberForms.get(cleanTag(tag))||null:null}
   function getMemberFormV2(tag){return scope===context().clanId?cachedMemberFormsV2.get(cleanTag(tag))||null:null}
   window.CWLCloudStats={getPlayerStats,getRecentPlayerStats,getComparablePlayerStats,getMemberForm,getMemberFormV2,compareMemberFormV2,onUpdate:()=>window.CWLRefreshMembers?.()};
-  let rankedView,rankedImport,overviewMemo,rankSnapshot;
-  function readRanked(){
+  let rankedView,rankedImport,overviewMemo;
+  const rankSnapshots=new Map();
+  function readRanked(season=null){
     const clan=context().clanId;
-    if(rankSnapshot?.clan===clan&&Date.now()-rankSnapshot.at<300000)return rankSnapshot.pending;
-    const pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:clan,p_season:null}))
+    const cached=rankSnapshots.get(season);
+    const previous=cached?.clan===clan ? cached : null;
+    if(previous && (previous.busy || Date.now()-previous.at<300000))return previous.pending;
+    const entry={clan,at:Date.now(),busy:true,rows:previous?.rows};
+    rankSnapshots.set(season,entry);
+    entry.pending=Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:clan,p_season:season}))
       .then(result=>{
         const rows=result?.data?.rows;
-        if(!Array.isArray(rows) || rows.some(row=>!row?.summary || !row.player_tag))
-          throw Error("ranked_overview_unavailable");
+        if(result?.error || !Array.isArray(rows) || rows.some(row=>!row?.summary || !row.player_tag ||
+          (season && row.summary.seasonId!==season)))throw Error("ranked_overview_unavailable");
+        const old=new Map(entry.rows?.map(r=>[r.player_tag,r]));
+        for(const row of rows){
+          const prior=old.get(row.player_tag);
+          if(prior && prior.summary.seasonId===row.summary.seasonId &&
+            prior.summary.groupTag===row.summary.groupTag && Date.parse(prior.observed_at)>Date.parse(row.observed_at))
+            throw Error("ranked_stale_overview");
+        }
+        entry.rows=rows;
         return result;
-      });
-    const entry=rankSnapshot={clan,at:Date.now(),pending,busy:true};
-    const done=result=>{
-      entry.busy=false;
-      if(rankSnapshot===entry && (!result?.data || result.error)) rankSnapshot=null;
-    };
-    pending.then(done,()=>done(null));
-    return pending;
+      }).catch(error=>{entry.at=0;throw error}).finally(()=>{entry.busy=false});
+    return entry.pending;
   }
   const workspace=$("sx-profile")&&mountStatistics({root:$("view-stats"),sb,readRanked,context,
     navigate:next=>{setStatsSection(next);if(next!=="ranked")render()},
@@ -119,7 +126,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const clan=context().clanId;
       rankedImport?.then(()=>{if(section==="ranked" && context().active && context().clanId===clan)rankedView?.openPlayer(row,back)});
     }});
-  function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=rankSnapshot=null;for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
+  function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=null;rankSnapshots.clear();for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
 
   function showRanked(){
     const root=$("statsRanked");
@@ -734,14 +741,15 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const run=manual={clanId,epoch:version+1,errors:new Set(),details:[]};
       const history=load();
       const epoch=version;
-      if(!rankSnapshot?.busy) rankSnapshot=null;
+      for(const entry of rankSnapshots.values())if(!entry.busy)entry.at=0;
       const ranked=readRanked();
-      workspace?.refreshRanked();
+      const projection=workspace?.refreshRanked();
       const current=()=>epoch===version && context().active && context().clanId===clanId;
       try{
-        const results=await Promise.allSettled([history,ranked,rankedView?.refresh(ranked)]);
+        const results=await Promise.allSettled([history,ranked,rankedView?.refresh(ranked),projection]);
         if(!current())return;
-        const [warsRead,latest,view]=results;
+        const [warsRead,latest,view,overview]=results;
+        if(overview.status==="rejected" || overview.value===false)run.errors.add("Ranked-Überblick");
         if(warsRead.status==="rejected")run.errors.add("Kriegshistorie");
         if(latest.value?.error || !Array.isArray(latest.value?.data?.rows))run.errors.add("Ranked");
         if(view.status==="rejected" || view.value===false)run.errors.add("Ranked-Auswahl");

@@ -236,7 +236,7 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
       highlight("Angriffe",count(s.attack)),highlight("Defense",count(s.defense))
     ].join("");
     root.querySelector(".ranked-detail-tabs").innerHTML=buttons(detailLabels,view,"detail");
-    const status=playerError ? "Spielerdetails konnten nicht geladen werden."
+    const status=playerError ? "Spielerdetails konnten nicht geladen werden."+(playerData?" Gespeicherter Stand wird angezeigt.":"")
       : !playerData ? "Spielerdetails werden geladen …" : "";
     root.querySelector(".ranked-detail-status").textContent=status;
     if (view==="history") {
@@ -265,7 +265,7 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
     if (!selected) visibleRows=renderList();
     if (!force && overview.has(key)) return;
     if (overviewRequests.has(key) && !force) return;
-    const pending=overviewRequests.get(key) ?? (!key&&readRanked?readRanked():Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null})));
+    const pending=overviewRequests.get(key) ?? (readRanked?readRanked(key||null):Promise.resolve().then(()=>sb.rpc("cwl_ranked_overview",{p_clan:scope,p_season:key||null})));
     overviewRequests.set(key,pending);
     try {
       const {data,error}=await pending;

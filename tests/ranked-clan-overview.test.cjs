@@ -4,7 +4,7 @@ const member=i=>"#PYL"+"0289PYLQGRJCUV"[Math.floor(i/14)]+"0289PYLQGRJCUV"[i%14]
 const data={members:new Set(Array.from({length:54},(_,i)=>member(i))),current:new Map()};
 const entry=(i,patch={})=>({player_tag:member(i),active:true,observed_at:"2026-12-15T09:00Z",state:"ok",
  summary:{seasonId:"2026-12-14",groupTag:"#PYL",tierId:105000034,mode:"legend_modified",phase:"active",
- totalTrophies:i,attack:{count:i,limit:24},defense:{count:0,limit:24},...patch}});
+ totalTrophies:i,attack:{count:Math.min(i,24),limit:24},defense:{count:0,limit:24},...patch}});
 const lib=()=>import("../cwl-stats-analysis.mjs");
 test("Current cohort requires active API evidence, unique current members and an unexpired season",async()=>{
  const {currentRanked}=await lib();
@@ -34,4 +34,37 @@ test("No cross-mode ranking, invented tier order, tied winner or credit as a def
  assert.deepEqual(rankedSamples(players,"attack").rate,{n:10,value:0.4});
  assert.equal(rankedSamples(players,"attack").stars.n,2);
  assert.equal(rankedSamples(players,"defense").destruction.value,null);
+});
+test("One advertised completed week, separate roster and evidence, no guessed limits",async()=>{
+ const {currentRanked,completedRanked,priorSeason,rankedSamples}=await lib();
+ const current=currentRanked([entry(0,{attack:{count:0,limit:null}}),entry(1,{tierId:105000030,mode:"ranked"})],data,now);
+ const key="2026-12-07";
+ assert.equal(current.highest,"Legenden-Liga III");
+ assert.equal(current.groups.length,0);
+ assert.equal(priorSeason(current,["2026-12-14","2026-12-15","2026-11-30",key,"bad"]),key);
+ assert.equal(priorSeason(currentRanked([entry(1),entry(2)],data,now),[key]),null);
+ const side=count=>({count,limit:24,averageStars:2,starSamples:count});
+ const end=i=>({...entry(i,{phase:"finished",seasonId:key,attack:side(i?23:24),defense:side(i<3?21:22)}),active:false});
+ const rows=Array.from({length:10},(_,i)=>end(i));
+ const previous=completedRanked([...rows,end(1),end(55),{...end(10),active:true},
+   {...end(11),observed_at:"2026-12-12T00:00Z"}],data,key,now);
+ assert.equal(previous.total,10);
+ assert.equal(previous.leader.player_tag,member(9));
+ const players=previous.groups[0].players;
+ assert.equal(rankedSamples(players,"attack").stars.n,231);
+ assert.equal(rankedSamples(players,"defense").stars.n,217);
+ assert.equal(completedRanked([],data,key,now),null);
+ assert.equal(completedRanked(rows,data,"2026-11-30",now),null);
+ assert.equal(completedRanked(rows,data,key,now-7*86400000),null);
+ rows[0].summary.attack.limit=23;
+ assert.equal(completedRanked(rows,data,key,now).leader,null);
+});
+test("Regular tiers have no implicit ordering. Ties remain candidates within one cohort",async()=>{
+ const {currentRanked,bestResults}=await lib();
+ const regular={mode:"ranked",tierId:105000030};
+ const model=currentRanked([entry(1,regular),entry(2,{...regular,totalTrophies:1}),
+  entry(3,{...regular,tierId:105000033})],data,now);
+ assert.equal(model.highest,undefined);
+ assert.equal(model.leader,null);
+ assert.equal(bestResults(model.groups[0]).length,2);
 });
