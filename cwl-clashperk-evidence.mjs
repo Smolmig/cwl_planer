@@ -1,0 +1,223 @@
+// Verified column signatures. The two trailing War Stats headers are dynamic clan name and tag.
+const headers={
+ league:"Name|Tag|Town Hall|Wars Participated|Number of Attacks|Attack Percentage|Total Stars|Avg. Stars|True Stars|Avg. True Stars|Total Dest|Avg Dest|Three Stars|Two Stars|One Stars|Zero Stars|Missed|Total Defenses|Defensive Stars|Avg. Defensive Stars|Total Defensive Destruction|Avg Defensive Destruction|Lower TH Hits (Dips)|Upper TH Hits (Reaches)|Avg. Target Position|Avg. Target Distance".split("|"),
+ ranking:"Rank|Clan|Tag|Attacks|Stars|Destruction".split("|"),
+ rounds:"Round|Clan|Clan Tag|Attacks|Stars|Destruction|Opponent|Opponent Tag|Opponent Attacks|Opponent Stars|Opponent Destruction".split("|"),
+ round:"Clan|Opponent|Attacker|Attacker Tag|Stars|True Stars|Gained|Destruction|Defender|Defender Tag|Attacker Map|Attacker TH|Defender Map|Defender TH|Defensive Stars|Defensive Destruction".split("|"),
+ raid:"Name|Tag|Total Loot|Attack Limit|Bonus Attack Limit|Attacks Used|Attacks Missed|Participation|Weekends".split("|"),
+ capital:"Weekend|League|Total Loot|Avg. Loot|Total Attacks|Raids Completed|Offensive Reward|Defensive Reward|Trophy Gained|Remark".split("|"),
+ last:"Name|Tag|Clan|Total Wars|Last War Date|Duration".split("|"),
+ season:"Name|Tag|Discord|Username|ID|Current Clan|Town Hall|Total Donated|Total Received|Total Attacks|Versus Attacks|Trophies Gained|Season-End Trophies|Versus-Trophies Gained|War-Stars Gained|CWL-Stars Gained|Gold Looted|Elixir Looted|Dark Elixir Looted|Clan Games|Capital Gold Looted|Capital Gold Contributed|Activity Score".split("|"),
+ war:"Name|Tag|Town Hall|Wars Participated|Number of Attacks|Total Stars|Avg. Stars|True Stars|Avg. True Stars|Total Dest|Avg. Dest|Three Stars|Two Stars|One Stars|Zero Stars|Missed|Total Defenses|Total Def Stars|Avg. Def Stars|Total Def Dest|Avg. Def Dest|Avg. Target Position|Avg. Target Distance|Avg. TH Distance".split("|"),
+ member:"NAME|TAG|Discord|Username|ID|CLAN|ROLE|Trophies|League Tier|War Preference|Town-Hall|Rushed %|Lab Upgrades Done|Hero Upgrades Done".split("|"),
+ units:"NAME|TAG|Town-Hall|Rushed %".split("|"),
+ equipment:"NAME|TAG|Town-Hall".split("|"),
+};
+const labels={war:"War Stats",league:"CWL Stats",member:"Mitglieder",last:"Letzte Kriege",
+ capital:"Clankapital",raid:"Raids",season:"Saison",log:"Angriffe",miss:"Verpasste Angriffe"};
+const DAY=86400000;
+function check(ok,message="ClashPerk-Werte widersprechen sich oder fehlen. Bitte Export prüfen."){
+ if(!ok)throw Error(message);
+}
+function player(t){
+ check(/^#[0289PYLQGRJCUV]{3,15}$/.test(t),"Ungültiges Clash-Kürzel.");
+ return t;
+}
+function num(n,max=1e12,min=0,decimal=false){
+ check(Number.isFinite(n)&&n>=min&&n<=max&&(decimal||Number.isInteger(n)));
+ return n;
+}
+function day(s,now){
+ check(/^20\d\d-\d\d-\d\d$/.test(s)&&Date.parse(s)<=now&&new Date(s).toISOString().slice(0,10)===s,
+   "Bitte ein gültiges, belegtes Datum im Format JJJJ-MM-TT angeben.");
+ return s;
+}
+function season(name,now){
+ const m=/^(\d\d?) ([A-Z][a-z]{2}) [–-] (\d\d?) ([A-Z][a-z]{2}) (20\d\d)$/.exec(name);
+ check(m,"Saisonzeitraum fehlt oder ist unklar.");
+ const date=(d,month,y)=>day(y+"-"+String(1+"Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split(" ").indexOf(month)).padStart(2,"0")+"-"+d.padStart(2,"0"),now);
+ const end=date(m[3],m[4],m[5]),start=date(m[1],m[2],m[2]==="Dec"&&m[4]==="Jan"?+m[5]-1:m[5]);
+ check(start<end&&Date.parse(end)-Date.parse(start)<=42*DAY);
+ return start+"/"+end;
+}
+function verify(sheet,kind,clan){
+ const [head,...rows]=sheet.rows,cols=headers[kind];
+ check(cols.every((s,i)=>s===head[i]),"Unbekannte ClashPerk-Spalten.");
+ if(["war","league"].includes(kind))check(head.length===cols.length+2&&head.at(-1)===clan);
+ else if(!["member","units","equipment"].includes(kind))check(head.length===cols.length);
+ check(rows.every(r=>r.slice(head.length).every(x=>x==null)));
+ return rows;
+}
+function values(row,fields){
+ const out={};
+ for(const [key,i] of Object.entries(fields)){
+  if(row[i]!=null&&row[i]!=="")out[key]=num(row[i],1e12,["trophies","versus","change"].includes(key)?-1e6:0);
+ }
+ return out;
+}
+function sum(rows,key){return rows.reduce((a,r)=>a+r[key],0)}
+export function clashPerkScore(events,team){
+ const targets=new Map();
+ for(const event of events){
+  const best=targets.get(event.defender_tag);
+  if(!best||best.stars<event.stars||best.stars===event.stars&&best.reportedDestruction<event.reportedDestruction)
+   targets.set(event.defender_tag,event);
+ }
+ check(targets.size<=team);
+ if(!events.length)return null;
+ return {attacks:events.length,stars:sum([...targets.values()],"stars"),
+  destruction:Math.round(100*sum([...targets.values()],"reportedDestruction")/team)/100};
+}
+const fingerprint=rows=>JSON.stringify(rows.map(r=>JSON.stringify(r)).sort());
+function leagueFacts(book,clan,parsed,put){
+ check(book.length===10,"Für CWL fehlen Runden. Bitte vollständigen Export wählen.");
+ const [summary,rank,rounds,...detail]=book;
+ const matches=[],used=new Set();
+ for(const r of verify(rounds,"rounds",clan)){
+  const n=num(r[0],7,1);
+  check(r[2]===clan&&detail[n-1].name.startsWith("Round "+n+" ")&&!matches[n-1]);
+  const rows=verify(detail[n-1],"round",clan);
+  const own=fingerprint(rows.filter(x=>x[9]).map(x=>[player(x[3]),player(x[9]),x[4],x[7]]));
+  const candidates=parsed.wars.filter(w=>w.war_type==="cwl"&&w.opponent_tag===player(r[7])&&w.team_size===rows.length)
+   .filter(w=>own===fingerprint(parsed.events.filter(e=>e.war_key===w.war_key&&e.home)
+    .map(e=>[e.attacker_tag,e.defender_tag,e.stars,e.reportedDestruction])));
+  check(candidates.length===1,"CWL-Runde nicht eindeutig. Bitte den zugehörigen CWL Attack Log mit auswählen.");
+  const w=candidates[0],key=w.war_key;
+  check(!used.has(key));used.add(key);
+  const events=parsed.events.filter(e=>e.war_key===key);
+  for(const [home,i] of [[true,3],[false,8]]){
+   const side=events.filter(e=>e.home===home),score=clashPerkScore(side,w.team_size);
+   check(score&&score.attacks===r[i]&&score.stars===r[i+1]&&score.destruction===r[i+2]&&
+    side.every(e=>e.gained!=null)&&sum(side,"gained")===score.stars,"CWL-Rundenergebnis passt nicht zum Angriffslog.");
+  }
+  matches[n-1]={key,w,r,rows};
+ }
+ check(used.size===7);
+ const scope=matches[0].key;
+ for(const {key,w,r,rows} of matches){
+  check(Math.abs(Date.parse(w.started_at)-Date.parse(matches[0].w.started_at))<10*DAY);
+  put("round",key,clan,{anchor:scope,round:r[0],attacks:r[3],stars:r[4],destruction:r[5],
+   enemyAttacks:r[8],enemyStars:r[9],enemyDestruction:r[10]});
+  for(const x of rows)put("defense",key,player(x[3]),values(x,{trueStars:5,defStars:14,defDamage:15}));
+ }
+ for(const r of verify(rank,"ranking",clan))
+  put("ranking",scope,player(r[2]),values(r,{rank:0,attacks:3,bonusInclusiveStars:4,damage:5}));
+ warStats(verify(summary,"league",clan),scope,true,put);
+}
+function warStats(rows,scope,league,put){
+ for(const r of rows){
+  const v=values(r,league?{th:2,wars:3,attacks:4,stars:6,trueStars:8,damage:10,three:12,two:13,one:14,zero:15,
+   missed:16,defenses:17,defStars:18,defDamage:20,dips:22,reaches:23}:
+   {th:2,wars:3,attacks:4,stars:5,trueStars:7,damage:9,three:11,two:12,one:13,zero:14,missed:15,defenses:16,defStars:17,defDamage:19});
+  check(v.attacks===v.three+v.two+v.one+v.zero&&v.stars===3*v.three+2*v.two+v.one);
+  put(league?"league":"war",scope,player(r[1]),v);
+ }
+}
+function members(book,clan,scope,put){
+ check(book.length===3);
+ const byTag=new Map();
+ for(const [i,kind] of ["member","units","equipment"].entries()){
+  const sheet=book[i],head=sheet.rows[0],seen=new Set();
+  for(const row of verify(sheet,kind,clan)){
+   const t=player(row[1]);
+   check(!seen.has(t));seen.add(t);
+   if(!i)byTag.set(t,{th:num(row[10],30,1),trophies:num(row[7]),role:row[6],preference:row[9],tier:row[8]});
+   const v=byTag.get(t);
+   check(v&&(!i||v.th===row[2]));
+   for(let j=headers[kind].length;j<head.length;j++){
+    if(row[j]==null)continue;
+    const field=(i===0&&j>=32?"achievement:":"level:")+head[j];
+    check(/^(level|achievement):[A-Za-z][A-Za-z0-9 .’'()-]{0,59}$/.test(field)&&
+      !/discord|username|^level:id$/i.test(field)&&(!Object.hasOwn(v,field)||v[field]===row[j]),"Widersprüchliche Einheiten oder Ausrüstung.");
+    v[field]=num(row[j],field.startsWith("level:")?300:1e12);
+   }
+  }
+  check(seen.size===byTag.size);
+ }
+ for(const [t,v] of byTag)put("member",scope,t,v);
+}
+// Workbook boundaries matter for multi-sheet CWL and member exports.
+export function classifyBooks(books,clan){
+ const history=[],extra=[];
+ for(const {workbook:book,index} of books){
+  const first=book[0],head=first.rows[0];
+  const kind=head[4]==="War ID"?(head[5]==="Attack Order"?"log":"miss"):
+   Object.keys(headers).find(k=>headers[k].every((v,i)=>head[i]===v));
+  check(labels[kind],"Unbekanntes ClashPerk-Tabellenformat.");
+  for(const s of book){
+   const match=/#([A-Z0-9]+)\)/.exec(s.name);
+   if(match)check("#"+match[1]===clan,"Excel-Datei gehört zu einem anderen Clan.");
+  }
+  if(kind==="log"||kind==="miss"){history.push(...book);continue}
+  if(["capital","raid","war","league"].includes(kind))check(first.name.endsWith("("+clan+")"),"Clan-Kürzel fehlt oder weicht ab.");
+  check(book.length===1||kind==="member"||kind==="league");
+  const rows=verify(first,kind,clan);
+  extra.push({index,kind,book,rows,label:labels[kind]});
+ }
+ return {history,extra};
+}
+export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>null}={}){
+ const byKey=new Map(),notes=[],weekends=new Map();
+ function put(kind,scope,subject,data){
+  const key=[kind,scope,subject].join("|"),old=byKey.get(key);
+  const fields=Object.fromEntries(Object.entries(data).filter(([,v])=>v!=null));
+  check(Object.keys(fields).length);
+  if(old)check(Object.entries(fields).every(([k,v])=>!Object.hasOwn(old.data,k)||old.data[k]===v),"Abweichende Werte für denselben Beleg.");
+  byKey.set(key,{kind,scope,subject,data:{...old?.data,...fields}});
+ }
+ for(const e of parsed.events||[]){
+  put("hit",e.war_key,String(e.globalOrder),{home:e.home,attacker:e.attacker_tag,defender:e.defender_tag,
+   th:e.attacker_th,targetTh:e.defender_th,position:e.position,target:e.target,gained:e.gained,
+   stars:e.stars,destruction:e.reportedDestruction,league:e.clanLeague,enemyLeague:e.opponentLeague});
+ }
+ for(const item of [...extra].sort((a,b)=>Number(b.kind==="capital")-Number(a.kind==="capital"))){
+  const {kind,book,rows,label}=item;
+  let scope="";
+  if(!rows.length){notes.push(label+" · leer");continue}
+  if(kind==="season"){
+   scope=season(book[0].name,now);
+   for(const r of rows)put(kind,scope,player(r[1]),values(r,{th:6,donated:7,received:8,versusAttacks:10,trophies:11,
+    endTrophies:12,versus:13,warStars:14,cwlStars:15,gold:16,elixir:17,dark:18,games:19,loot:20,contributed:21}));
+  }else if(kind==="capital"){
+   for(const r of rows){
+    const date=day(r[0],now);
+    check(new Date(date).getUTCDay()===5&&Date.parse(date)+4*DAY<=now,"Raid-Wochenende noch nicht sicher abgeschlossen.");
+    const v={...values(r,{loot:2,attacks:4,raids:5,offense:6,defense:7,change:8}),tier:r[1]};
+    put(kind,date,clan,v);weekends.set(date,v);
+   }
+   scope=[...weekends.keys()].sort().filter((_,i,a)=>!i||i===a.length-1).join(" – ");
+  }else if(kind==="raid"){
+   const count=num(rows[0][8],52,1);
+   check(new Set(rows.map(r=>r[1])).size===rows.length);
+   for(const r of rows)check(r[8]===count&&num(r[3]) + num(r[4])===num(r[5])+num(r[6])&&
+    num(r[7],count)<=count&&num(r[2])>=0);
+   const match=[...weekends].filter(([,w])=>w.loot===sum(rows,2)&&w.attacks===sum(rows,5));
+   if(count===1){
+    check(match.length===1,"Für einzelne Raids den abgeschlossenen, eindeutig passenden Clankapital-Export mit auswählen.");
+    scope=match[0][0];
+   }else scope=day(scopeFor(item,"Exportdatum (JJJJ-MM-TT), Zeitraum unbekannt"),now)+"/"+count;
+   for(const r of rows)put(kind,scope,player(r[1]),values(r,{loot:2,limit:3,bonus:4,attacks:5,missed:6,participation:7,weekends:8}));
+  }else if(kind==="member"){
+   scope=day(scopeFor(item,"Belegtes Exportdatum (JJJJ-MM-TT)"),now);
+   members(book,clan,scope,put);
+  }else if(kind==="league"){
+   leagueFacts(book,clan,parsed,put);scope="7 abgeglichene Runden";
+  }else{
+   const input=scopeFor(item,"Belegter Zeitraum und Modus (JJJJ-MM-TT/JJJJ-MM-TT/cw oder /alle)");
+   check(/^\d{4}-\d\d-\d\d\/\d{4}-\d\d-\d\d\/(cw|alle)$/.test(input),"Zeitraum oder Kriegsart fehlt.");
+   const [start,end]=input.split("/");
+   check(day(start,now)<=day(end,now));scope=input;
+   if(kind==="war")warStats(rows,scope,false,put);
+   else for(const r of rows){
+    const v={wars:num(r[3])};
+    if(r[4]!=null){
+     v.lastDay=new Date(Date.UTC(1899,11,30)+num(r[4],100000,35000,true)*DAY).toISOString().slice(0,10);
+     check(v.wars>0&&v.lastDay>=start&&v.lastDay<=end,"Letzter Krieg liegt außerhalb des angegebenen Zeitraums.");
+    }
+    put(kind,scope,player(r[1]),v);
+   }
+  }
+  notes.push(label+" · "+rows.length+(rows.length===1?" Zeile · ":" Zeilen · ")+scope);
+ }
+ return {facts:[...byKey.values()],notes};
+}

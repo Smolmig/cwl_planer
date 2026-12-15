@@ -147,6 +147,17 @@ export async function readAllStatWars(sb,clanId){
  }
  throw Error("Sehr große Historie: Import derzeit gesperrt, damit keine alten Kriege übersehen werden.");
 }
+export async function previewClashPerkEvidence(sb,clanId,clanTag,facts){
+ const {data,error}=await sb.rpc("cwl_clashperk_batch",{
+  p_clan:clanId,p_payload:{clanTag,wars:[],attacks:[],missed:[],facts},p_revision:null
+ });
+ if(error||!data||!data.revision||!["added","enriched","identical","conflicts"].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||
+    data.added+data.enriched+data.identical+data.conflicts!==facts.length)
+  throw Error(error?.code==="PGRST202"?"Der aktualisierte Import ist noch nicht auf dem Server verfügbar.":
+    "Die Belege konnten nicht bestätigt werden. Bitte Clan, Zeitraum und Werte prüfen.");
+ return data;
+}
+
 export async function commitClashPerkMerge(sb,plan,{
  clanId,clanTag,assertCurrent,onProgress=()=>{}
 }){
@@ -166,7 +177,8 @@ export async function commitClashPerkMerge(sb,plan,{
   attacks:plan.attacks,
   missed:plan.missed
  };
- if(!payload.wars.length)return {
+ if(plan.review)payload.facts=plan.facts;
+ if(!payload.wars.length&&!plan.review)return {
   inserted:0,extended:0,skippedApi:plan.skip.length,attacks:0,missed:0,
   completeWars:0
  };
@@ -176,12 +188,16 @@ export async function commitClashPerkMerge(sb,plan,{
   throw Error("Zu viele Daten für einen sicheren Import. Bitte kleinere Clan-/Zeiträume einzeln exportieren.");
  onProgress("Alle geprüften Kriege werden gemeinsam gespeichert …");
  if(!assertCurrent())throw Error("Clan gewechselt oder Berechtigung geändert. Bitte Import neu starten.");
- const {data,error}=await sb.rpc("cwl_import_clashperk_enriched_atomic",{
+ const {data,error}=plan.review?await sb.rpc("cwl_clashperk_batch",{
+  p_clan:clanId,p_payload:payload,p_revision:plan.review.revision
+ }):await sb.rpc("cwl_import_clashperk_enriched_atomic",{
   p_clan:clanId,p_payload:payload
  });
  if(error){
   if(error.code==="PGRST202"||error.code==="42883")
    throw Error("Der aktualisierte ClashPerk-Import ist noch nicht auf dem Server verfügbar. Es wurden keine Daten übernommen.");
+  if(plan.review)throw Error(error.code==="40001"?"Die Daten haben sich geändert. Bitte Vorschau neu öffnen.":
+   "Import nicht bestätigt. Bitte Daten neu laden und Zuordnung, Abdeckung und Rechte prüfen.");
   const details=String(error.message||"Datenbankfehler").slice(0,230);
   if(details.includes("Stored ClashPerk attack evidence differs")||
      details.includes("Cannot prove complete legacy attack mapping"))
@@ -193,6 +209,8 @@ export async function commitClashPerkMerge(sb,plan,{
     !Number.isInteger(data.extended)||!Number.isInteger(data.attacks)||
     !Number.isInteger(data.missed)||!Number.isInteger(data.skippedApi))
   throw Error("Der Server hat keinen bestätigten Importstatus geliefert. Bitte Statistik neu laden.");
+ if(plan.review&&(data.evidence?.added!==plan.review.added||data.evidence?.enriched!==plan.review.enriched))
+  throw Error("Belegstatus unklar. Bitte Daten neu laden.");
  if(data.inserted!==plan.insert.length||data.extended!==plan.extend.length||data.skippedApi!==0)
   throw Error("Der Server hat nicht alle geprüften Quellbelege übernommen. "+
     "Bitte die Statistik neu laden und den Importstatus prüfen.");

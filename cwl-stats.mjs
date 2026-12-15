@@ -3,7 +3,8 @@ import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemb
 import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.74.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
 import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.74.0";
-import {readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.74.0";
+import {classifyBooks,collectEvidence} from "./cwl-clashperk-evidence.mjs?v=1.74.0";
+import {previewClashPerkEvidence,readAllStatWars,planClashPerkMerge,commitClashPerkMerge} from "./cwl-clashperk-import-db.mjs?v=1.74.0";
 import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.74.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
 import {computeComparableForm} from "./cwl-comparable-form.mjs?v=1.16.3";
@@ -465,9 +466,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       throw Error("Nur Besitzer und Vize können die gemeinsame Statistik ergänzen.");
     if(!ctx.clanTag)throw Error("Bitte einen mit Clash verbundenen Clan auswählen.");
     if(importing)throw Error("Ein Import ist bereits aktiv.");
-    if(!files.length||files.length>12||files.some(f=>f.size>7500000)||
+    if(!files.length||files.length>20||files.some(f=>f.size>7500000)||
        files.reduce((sum,f)=>sum+f.size,0)>25000000)
-      throw Error("Bitte höchstens 12 XLSX-Dateien mit insgesamt maximal 25 MB auswählen.");
+      throw Error("Bitte höchstens 20 XLSX-Dateien mit insgesamt maximal 25 MB auswählen.");
     importing=true;$("statsImportButton").disabled=true;
     const stillCurrent=()=>{
       const now=context();
@@ -475,16 +476,25 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         ["owner","editor"].includes(now.role)&&cleanTag(now.clanTag)===cleanTag(ctx.clanTag);
     };
     try{
-      const {sheets,reports}=await inspectClashPerkFiles(files,{onFile:i=>{
+      const {books,reports}=await inspectClashPerkFiles(files,{onFile:i=>{
         if(!stillCurrent())throw Error("Clan gewechselt. Bitte Import neu starten.");
         importNotice("ClashPerk-Datei "+(i+1)+" / "+files.length+" prüfen …");
       }});
       if(!stillCurrent())throw Error("Clan gewechselt. Bitte Import neu starten.");
       importNotice("Vorhandene Kriege abgleichen …");
       const old=await readAllStatWars(sb,clanId);
-      const parsed=hasClashPerkAttackSheets(sheets)?
+      const {history:sheets,extra}=classifyBooks(books,cleanTag(ctx.clanTag));
+      const empty={wars:[],attacks:[],missed:[],warnings:[],enemyAttacks:0,completeWars:0,missingWars:0};
+      const parsed=!sheets.some(s=>s.rows.length>1)?empty:hasClashPerkAttackSheets(sheets)?
         parseClashPerkSheets(sheets,ctx.clanTag,{existingWars:old}):
         parseClashPerkMissedOnly(sheets,ctx.clanTag,old);
+      const evidence=collectEvidence(parsed,extra,cleanTag(ctx.clanTag),{scopeFor:(item,hint)=>{
+        if(!stillCurrent())throw Error("Clan gewechselt.");
+        const answer=window.prompt(reports[item.index].name+"\n"+hint+"\nNur bestätigte Angaben verwenden. Abbrechen beendet den Import.");
+        if(answer===null)throw Error("Import abgebrochen.");
+        return answer.trim();
+      }});
+      if(!stillCurrent())throw Error("Clan gewechselt.");
       const importedKeys=new Set(parsed.wars.map(w=>w.war_key));
       const overlaps=old.filter(w=>importedKeys.has(w.war_key)||
         (!parsed.missedOnly&&w.source==="api"&&(!w.source_clash_tag||w.source_clash_tag===ctx.clanTag)&&
@@ -517,13 +527,33 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         classifyClashPerkApiCandidates(parsed,overlaps,knownAttacks,knownMisses);
       const mergeOptions={verifiedApiPairs:verified.verified,unverifiedCandidates:verified.conflicts,
         knownEvidence:{attacks:knownAttacks,missed:knownMisses}};
-      let plan=planClashPerkMerge(parsed,old,mergeOptions);
+      let plan;
+      if(parsed.wars.length)plan=planClashPerkMerge(parsed,old,mergeOptions);
+      else plan=
+        {insert:[],extend:[],skip:[],identical:[],conflicts:[],apiMatched:[],partial:[],attacks:[],missed:[],logicalNew:0};
+      const prepare=async candidate=>{
+        const excluded=new Set([...candidate.conflicts,...candidate.skip]);
+        const allowed=new Set([...candidate.identical,...candidate.insert.map(w=>w.war_key),...candidate.extend.map(w=>w.war_key)]);
+        const facts=evidence.facts.filter(f=>!f.scope.startsWith("cp:")||allowed.has(f.scope)&&!excluded.has(f.scope));
+        if(facts.length!==evidence.facts.length&&extra.some(x=>x.kind==="league"))
+          throw Error("CWL-Abgleich erfordert alle zugehörigen Kriege. Bitte Konflikte klären oder CWL Stats separat prüfen.");
+        if(!stillCurrent())throw Error("Clan gewechselt.");
+        const review=await previewClashPerkEvidence(sb,clanId,cleanTag(ctx.clanTag),facts);
+        if(!stillCurrent())throw Error("Clan gewechselt.");
+        if(review.conflicts)throw Error(review.conflicts+" widersprüchliche Belege. Bitte die Exporte getrennt prüfen.");
+        return {...candidate,facts,review};
+      };
+      if(parsed===empty&&!evidence.facts.length){importNotice("Der Export enthält keine Datenzeilen.");return}
+      plan=await prepare(plan);
       const conflicts=new Set(plan.conflicts);
-      const reportedFiles=reports.map(file=>{
+      const reportedFiles=reports.map((file,index)=>{
         const kinds=file.kinds.map(kind=>kind==="normal"?"CW":"CWL").join("/");
         const source=file.hasAttacks?"Angriffe":file.hasMissed?"Verpasste Angriffe":"Zusammenfassung";
         const dateRange=file.from?" · "+formatDate(file.from)+" – "+formatDate(file.to):"";
         if(file.duplicateOf!==undefined)return file.name+" · Duplikat von Datei "+(file.duplicateOf+1);
+        const other=extra.find(x=>x.index===index);
+        if(other)return file.name+" · "+other.label;
+        if(!file.wars)return file.name+" · "+source+" · leer";
         return file.name+" · "+source+(kinds?" "+kinds:"")+" · "+file.wars+
           " Kriege"+dateRange+(file.clans.length?" · "+file.clans.join(", "):"");
       }).join("\n");
@@ -562,6 +592,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         .filter(w=>conflicts.has(w.war_key)).slice(0,8)
         .map(w=>formatDate(w.started_at)+" · "+w.opponent_name+" · "+
           (verified.conflicts.some(x=>x.importKey===w.war_key)?"Angriffe, Aufstellung oder Fehlangriffe nicht eindeutig":"Abweichende gespeicherte Daten oder Kriegskennung")).join("\n")+"\n";
+      summary+="Zusätzliche Belege · "+plan.review.added+" neu · "+plan.review.enriched+" ergänzbar · "+plan.review.identical+" identisch\n";
+      if(extra.length)summary+="\n"+evidence.notes.join("\n")+"\nQuelle prüfen · "+ctx.clanTag+
+        ". Auch Blätter ohne Kürzel gehören zu diesem Clan? Zeiträume bleiben getrennt.\n";
       summary+="\nGeprüfte Dateien\n"+reportedFiles;
       const importantWarnings=parsed.warnings.filter(w=>!w.includes("Kriege ohne vollständigen Angriffsnachweis"));
       if(importantWarnings.length)summary+="\n\nHinweis: "+importantWarnings.join(" ");
@@ -575,7 +608,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
           buttons:[{value:"cancel",text:"Schließen",primary:true}]});
         throw Error(conflicts.size+" Kriege lassen sich nicht eindeutig zuordnen. Nichts wurde importiert.");
       }
-      if(!plan.insert.length&&!plan.extend.length){
+      if(!plan.insert.length&&!plan.extend.length&&!plan.review.added&&!plan.review.enriched){
         if(askAction)await askAction({title:"ClashPerk-Historie prüfen",message:summary,
           buttons:[{value:"cancel",text:"Schließen",primary:true}]});
         importNotice("Alle passenden Kriege sind bereits gespeichert.");
@@ -592,9 +625,13 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
           {value:"cancel",text:"Abbrechen"}
         ]});
         accepted=choice?.value==="complete"||choice?.value==="all";
-        if(choice?.value==="complete")plan=complete;
+        if(choice?.value==="complete"){
+          const selected=await prepare(complete);
+          if(selected.review.revision!==plan.review.revision)throw Error("Daten geändert. Bitte erneut prüfen.");
+          plan=selected;
+        }
       }else accepted=await confirmAction(summary,{title,
-        confirmText:parsed.missedOnly?"Fehlangriffe ergänzen":"Geprüfte Kriege übernehmen"});
+        confirmText:extra.length?"Geprüfte Belege übernehmen":parsed.missedOnly?"Fehlangriffe ergänzen":"Geprüfte Kriege übernehmen"});
       if(!accepted){
         importNotice("Import abgebrochen. Es wurden keine Daten verändert.");return;
       }
@@ -607,7 +644,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       // A pending pre-upload load may still return old rows. Force a fresh
       // post-commit query; the monotonic version fences its stale response.
       await load(true);
-      importNotice(parsed.missedOnly?
+      importNotice(extra.length||!plan.insert.length&&!plan.extend.length?
+        "✓ "+(plan.review.added+plan.review.enriched)+" Belege und "+(result.inserted+result.extended)+" Kriege übernommen.":
+        parsed.missedOnly?
         "✓ "+result.extended+" vorhandene Kriege abgeglichen, "+totalMissed+
         " nachgewiesene verpasste Angriffe geprüft. Fehlende Angaben bleiben unbekannt.":
         "✓ "+plan.logicalNew+" neue Kriege, "+result.attacks+

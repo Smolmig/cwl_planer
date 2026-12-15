@@ -2,6 +2,7 @@ name: ClashPerk atomic XLSX history SQL regression
 on:
   pull_request:
     paths:
+      - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
@@ -13,6 +14,7 @@ on:
   push:
     branches: [main]
     paths:
+      - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
@@ -92,3 +94,7 @@ jobs:
           test "$after" = PASS || { echo "::error::Failed to restore synthetic preflight: $after"; exit 1; }
       - name: Verify atomic RLS, rollback, duplicate, partial and API cases
         run: psql -v ON_ERROR_STOP=1 -f tests/sql/clashperk-atomic-import-check.sql
+      - name: Verify tenant-bound evidence and rollback after canonical import
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215220000_clashperk_evidence.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-atomic-import-evidence.sql
