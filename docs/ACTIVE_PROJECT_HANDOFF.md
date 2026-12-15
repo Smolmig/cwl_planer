@@ -2,6 +2,10 @@
 
 Vor und nach jeder Aufgabe gelten AGENTS.md und docs/START_HERE.md. Prioritäten: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachdetails in den zuständigen Issues. Historische Nachweise im [bisherigen Handoff auf a647baf](https://github.com/Smolmig/cwl_planer/blob/a647bafe10717adf5c02c7bd2de8ec099431f4ca/docs/ACTIVE_PROJECT_HANDOFF.md), nicht erneut als offene Arbeiten behandeln.
 
+## UI-Praxisrunde zur unabhängigen Abnahme
+
+Branch `feat/110-ranked-praxis` ab 5fd017a, UI-Stand 695b9ce und Browservergleich 73bfd0b. [Prüfbericht, Bildindex und offene Grenzen](UI_PRACTICE_REVIEW.md). #110 Ranked und Statistik, #226 mobile Bedienung, #489 Pause, #118/#424 private Ladeanzeigen, #46 nur Konzept, #213 Regression. Laufende Ranked-Limits sind im Collector regulär unbekannt. Kein Vergleich ohne belegte Basis. Maßgeblich bleiben Draft-Head und zugehörige CI. Vor Freigabe echte Safari/PWA, unabhängige Prüfung und Release-Checkliste offen. Keine Veröffentlichung oder Produktionsänderung.
+
 ## Aktuell: Cloud v1.72.0 veröffentlicht und Backend verifiziert
 
 - Integrations-PR [#486](https://github.com/Smolmig/cwl_planer/pull/486), Head f6a8bd6, 11/11 Workflows, [1423/1423 Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49393265558), keine Skips; [Goldpass SQL/Chromium/WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/49393265706) vollständig grün. WebKit-Installationsverzögerung ohne Testfehler beendet. Merge a647baf; #480/#483/#484/#485 als Vorfahren gemergt/geschlossen. MINOR wegen neuer rückwärtskompatibler Funktionen.
