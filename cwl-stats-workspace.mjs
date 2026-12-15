@@ -539,7 +539,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const samples=g?stats("attack")+stats("defense"):"";
     const endPending=past && key && previousWeek?.rows?.some(r=>
       data.members.has(cleanTag(r.player_tag)) && r.summary?.seasonId===key && r.summary?.phase!=="finished");
-    return status+(freshness?`<p role="status">${freshness}</p>`:"")+`<div class="sxClanRank"><div><b>Teilnahme${model?" · "+date(start):""}</b>
+    return status+(freshness?`<p role="status">${freshness}</p>`:"")+`<div class="sxClanRank"><div><b>Aktuelle Teilnahme${model?" · "+date(start):""}</b>
       ${model?`<div class="sxRankCount"><strong>${total}</strong> ${currentLabel} · ${data.members.size} Clanmitglieder</div>
       <div aria-hidden="true">${bar(total / data.members.size * 100)}</div>
       <p class="sxTierHeading"><b>${distribution.length||"–"} ${distribution.length===1?"Liga":"Ligen"}</b></p>

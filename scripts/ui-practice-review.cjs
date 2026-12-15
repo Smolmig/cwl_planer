@@ -365,6 +365,10 @@ async function reviewPraxis(page,width,shot,tab,check){
    const info=row.locator("[data-note]");
    await info.hover();
    if(section==="form"){
+     assert.ok(await panel.locator("select").first().evaluate(e=>{
+       const css=getComputedStyle(e);
+       return css.appearance==="none" && css.colorScheme==="dark";
+     }));
      assert.ok(await info.evaluate(e=>e.matches(":hover") && getComputedStyle(e).textDecorationLine.includes("underline")));
      await shot("form-info-hover");
    }
