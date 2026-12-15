@@ -14,6 +14,8 @@ AGENTS.md ist die gemeinsame verbindliche Regelbasis. Diese fünf Skills beschre
 
 Codex unterstützt repo-lokale Skills im Projektverzeichnis `.agents/skills/`. In einer neuen Sitzung kann z. B. `$cwl-independent-review` gezielt angefordert werden; passende Skills können auch automatisch erkannt werden. Die ChatGPT-Projektschnittstelle bleibt unverändert. Normale Chats können dieselben Dateien via GitHub lesen; automatische Erkennung und Zugang zu GitHub-Issues/CI/Supabase nicht in jeder Umgebung voraussetzen. Work/Codex erhalten weiterhin hier vorbereitete, klar begrenzte Aufträge.
 
+Die aufgabengerechte Wahl von Umgebung, Modell, Denkstufe und Plugins sowie das schlanke Prüf-/Messverfahren stehen in [AGENT_WORKFLOW.md](AGENT_WORKFLOW.md). Keine zusätzliche Pflicht zum Laden aller Skills.
+
 ## Pflege und Validierung
 
 - Nur betroffenen Skill lesen, keine doppelte Vollrecherche; bestehende Tests, CI und Fachverträge nutzen.
