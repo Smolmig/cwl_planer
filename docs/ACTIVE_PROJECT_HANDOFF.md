@@ -1,4 +1,4 @@
-# Aktiver Projektstand – 14.12.2026
+# Aktiver Projektstand – 15.12.2026
 
 Vor und nach jeder Aufgabe gelten AGENTS.md und docs/START_HERE.md. Prioritäten: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachdetails in den zuständigen Issues. Historische Nachweise im [bisherigen Handoff auf a647baf](https://github.com/Smolmig/cwl_planer/blob/a647bafe10717adf5c02c7bd2de8ec099431f4ca/docs/ACTIVE_PROJECT_HANDOFF.md), nicht erneut als offene Arbeiten behandeln.
 
@@ -15,11 +15,19 @@ Vor und nach jeder Aufgabe gelten AGENTS.md und docs/START_HERE.md. Prioritäten
 - Postflight: Projektion e4bd47c4da406e6d5a12c72fc9844494, Manager d7540a07e83c9696b13ad7c86d5012bb, Reader e85c46b00289129ee2e8d5808f3b5e73, jeweils exakt erwartet. Handover nur authenticated plus Owner-/Revision-/Receipt-Guard; private Projektion kein Execute für anon/authenticated/service_role. Advisor-Warnung zu bewusst exponiertem SECURITY DEFINER RPC dokumentiert, keine ungezielte Rechteänderung. Ursprüngliche Hashes und geprüfter Rückfallweg in [#486 Freigabe](https://github.com/Smolmig/cwl_planer/pull/486#issuecomment-7715513992); Originaldefinitionen im wiederherstellbaren Backup.
 - Lesende Vorschau der neuen Projektion: 51/51 Eventteilnehmer, 0 Ersatznamen, 6 belegte Abwesenheiten, keine Gewinnübergaben. Persistierter öffentlicher Stand nach regulärem Refresh 22:12:01 UTC verifiziert: 51 Teilnehmer, 0 Ersatznamen, 6 bestätigte Abwesenheiten, keine Ziehung/Übergabe. Keine echte Ziehung, keine Qualifikations-/Los-/Regelmutation, keine Retention oder Löschung.
 
+## Nutzerabnahme 15.12.2026 – neue offene Befunde
+
+- Main vor dieser Doku-Pflege `389901096b8656761140469c08418a17f243247d`, [Main-Regression 49407292378](https://github.com/Smolmig/cwl_planer/actions/runs/49407292378) erfolgreich; vorheriger Doku-Merge-Run 49407236717 abgebrochen, nicht als grün zählen. Offizieller Release weiterhin v1.72.0. Offene Drafts #445/#404/#400/#365 nicht berührt.
+- [#110](https://github.com/Smolmig/cwl_planer/issues/110#issuecomment-7726252767): Ranked-Zeile direkt Turnierdetails, Name separat Profil; Clan-Überblick statt Einzelspielerauswahl, aktuelle Saison/Ligaverteilung/Abdeckung/vergleichbare AG/DEF und verständliche Stichproben, Spitzenreiter-Definition als Entwurf. Code bestätigt bisheriges onProfile und bewusst isolierte Einzelstände bei unbekannten Limits. Weitere iPhone-Screenshots angekündigt: kleinere Selects trotz vorhandener 44px-Regel; Ursachenprüfung/echte Geräteabnahme offen.
+- [#489](https://github.com/Smolmig/cwl_planer/issues/489): Nutzer-Testmeldung tatsächlich angekommen; Planstatus in bestätigter CWL-Pause ausblenden, mit #407 koordinieren, keine Solveränderung. [#46](https://github.com/Smolmig/cwl_planer/issues/46#issuecomment-7726254502): allgemeinen GitHub-Fehlermelde-Workflow gesondert UX-/Datenschutz-prüfen; nicht mit privatem Grind-Posteingang verwechseln.
+- [#118](https://github.com/Smolmig/cwl_planer/issues/118#issuecomment-7726253935) / #424: Goldpass-Verwaltung Ladeanimation und doppelte Meldung verbessern, gemeinsames Loading bevorzugen. #213 mit neuen Praxisbefunden aktualisiert.
+- Status: Analyse/Feedback dokumentiert; kein Laufzeitcode, keine Tests neuer Änderungen, kein DB-Write oder Release. Nächste Aufgabe: iPhone-Feedback ergänzen, Ranked-Überblick/Loader-Entwurf abstimmen und kleine UI-Fixes bündeln, #407 vor Januar-CWL und regulären Eventabschluss nicht verzögern.
+
 ## Nächste Schritte
 
 1. Release, Main-CI und öffentlicher Snapshot verifiziert; direkte Browser-/Geräteabnahme weiterhin offen.
 2. #213 praktische UAT: iPhone Safari/PWA, Desktop/Ultrawide, Grind-Identität und Zahlen, Statistikfilter/Refresh/Ranked, Archiv. Echte Eventabschluss-/Ziehungsaktionen nur beim regulären Eventende; keine Testziehung. Nächste CWL separat.
-3. Projekt-Skills #488: fünf schlanke `.agents/skills/`-Workflows und Querverweise zum Obsidian-Design; auf main gemergt als 7d44ceb nach [1423/1423 Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49405575232), ohne Skips. Docs-only, kein Cloud-App-Release. Tatsächliche Codex-Erkennung und Nutzen mit neuem Auftrag verifizieren. Main-CI des Doku-Merges separat prüfen.
+3. Projekt-Skills #488: fünf schlanke `.agents/skills/`-Workflows und Querverweise zum Obsidian-Design; auf main gemergt als 7d44ceb nach [1423/1423 Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49405575232), ohne Skips. Docs-only, kein Cloud-App-Release. Tatsächliche Codex-Erkennung und Nutzen mit neuem Auftrag verifizieren. Main-CI: siehe Nutzerabnahme oben.
 4. Danach Roadmap #121: insbesondere Planer #407 vor Januar-CWL und Eventabschluss #436/#430; Clan-Hub #469 erst nach dem Event. Aufbewahrung #428/#445 separat, nicht vor gesicherter Gewinnübergabe.
 
 Weitere historische Details sind über Git, Issue-Kommentare und archivierte Dokumentation erhalten. Offene Arbeit nicht anhand alter Versionsstände ableiten.
