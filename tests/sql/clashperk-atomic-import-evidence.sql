@@ -45,20 +45,45 @@ begin
  "attacks":[{"war_key":"cp:990001","attacker_tag":"#QGL","defender_tag":"#GGL","attack_order":1,"stars":2,"destruction":80}],
  "facts":[{"kind":"hit","scope":"cp:990001","subject":"1","data":{"attacker":"#QGL","defender":"#GGL","home":true,"stars":2,"destruction":80}}]}'::jsonb;
  begin
-  perform public.cwl_clashperk_batch(c,jsonb_set(q,'{facts,0,data,stars}','3'),rev);
+  perform public.cwl_clashperk_batch(c,jsonb_set(q,'{facts,0,data,stars}','1'),rev);
   raise exception 'Forged own hit accepted' using errcode='ZX001';
  exception when raise_exception then if sqlerrm<>'Unverified war evidence' then raise; end if;end;
  if exists(select from public.cwl_stat_wars where war_key='cp:990001') then raise exception 'Partial write';end if;
  perform public.cwl_clashperk_batch(c,q,rev);
+ if not exists(select from private.cwl_clashperk_war_observations where scope='cp:990001'
+     and enemy_attacks is null and enemy_stars is null and source_result is null and damage=16)
+ then raise exception 'Missing enemy treated as zero';end if;
  -- Add only the opposing attack without touching the saved own attack.
  q:=jsonb_set(p,'{facts}','[{"kind":"hit","scope":"cp:990001","subject":"2","data":{"attacker":"#GGL","defender":"#QGL","home":false,"stars":3,"destruction":100}}]');
  perform public.cwl_clashperk_batch(c,q,public.cwl_clashperk_batch(c,q)->>'revision');
  if (select count(*) from public.cwl_stat_attacks where war_key='cp:990001')<>1
   or (select count(*) from private.cwl_clashperk_evidence where scope='cp:990001')<>2 then raise exception 'Direction';end if;
+ if not exists(select from private.cwl_clashperk_war_observations where scope='cp:990001'
+    and enemy_attacks=1 and enemy_stars=3 and source_result is null and enemy_damage=20)
+ then raise exception 'Incomplete war treated as final';end if;
  perform set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
  if exists(select from private.cwl_clashperk_evidence) then raise exception 'Viewer read';end if;
  begin perform public.cwl_clashperk_batch(c,p);raise exception 'Viewer preview';exception when insufficient_privilege then null;end;
  perform set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
  begin perform public.cwl_clashperk_batch(c,p,rev);raise exception 'Foreign tenant';exception when insufficient_privilege then null;end;
+end $$;
+rollback;
+
+-- Complete synthetic CWL capacity on both sides, best destruction breaks the tie.
+begin;
+set local role authenticated;
+set local request.jwt.claim.sub='11111111-1111-4111-8111-111111111111';
+do $$
+declare c uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';p jsonb;
+begin
+ p:='{"wars":[{"war_key":"cp:990002","war_type":"cwl","started_at":"2024-03-03T10:00:00Z","team_size":1,"opponent_tag":"#QQL","opponent_name":"Synthetic"}],
+ "attacks":[{"war_key":"cp:990002","attacker_tag":"#QGL","defender_tag":"#GGL","attack_order":1,"stars":2,"destruction":80}],"missed":[],
+ "facts":[{"kind":"hit","scope":"cp:990002","subject":"1","data":{"attacker":"#QGL","defender":"#GGL","home":true,"stars":2,"gained":2,"destruction":80}},
+ {"kind":"hit","scope":"cp:990002","subject":"2","data":{"attacker":"#GGL","defender":"#QGL","home":false,"stars":2,"gained":2,"destruction":70}}]}'::jsonb
+  ||jsonb_build_object('clanTag',(select clash_tag from public.cwl_clans where id=c));
+ perform public.cwl_clashperk_batch(c,p,public.cwl_clashperk_batch(c,p)->>'revision');
+ if not exists(select from private.cwl_clashperk_war_observations where scope='cp:990002'
+   and source_result='win' and basis='reconstructed' and complete_slots)
+ then raise exception 'Unverified tiebreaker';end if;
 end $$;
 rollback;

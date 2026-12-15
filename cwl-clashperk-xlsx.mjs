@@ -56,7 +56,7 @@ export async function readClashPerkXlsx(file){
     throw Error("Unsichere Excel-Dateistruktur.");
   totalInflated+=expanded;
   if(totalInflated>58000000)throw Error("Excel-Datei ist entpackt zu groß.");
-  if(/(?:^|\/)(?:vbaProject\.bin|externalLinks|connections\.xml|embeddings)(?:\/|$)/i.test(name))
+  if(/(?:^|\/)(?:vbaProject\.bin|externalLinks|connections\.xml|embeddings|activeX|macrosheets)(?:\/|$)/i.test(name))
     throw Error("Excel-Datei enthält externe oder aktive Inhalte.");
   entries.set(name,{compressed,expanded,offset,method});
   cursor+=46+nameLength+extra+comment;
@@ -98,10 +98,14 @@ export async function readClashPerkXlsx(file){
   if(result.length!==ent.expanded)throw Error("Excel-ZIP-Eintrag hat eine ungültige Größe.");
   return decoder.decode(result);
  };
+ if(/macroEnabled|vbaProject|activeX/i.test(await get("[Content_Types].xml",false)||""))
+  throw Error("Aktive Excel-Inhalte sind nicht erlaubt.");
  const workbook=xmlDoc(await get("xl/workbook.xml"));
  if(localElements(workbook,"workbookPr").some(e=>["1","true"].includes(e.getAttribute("date1904"))))
   throw Error("Excel-Datei verwendet ein nicht unterstütztes Datumsformat.");
  const relationships=xmlDoc(await get("xl/_rels/workbook.xml.rels"));
+ if(localElements(relationships,"Relationship").some(r=>r.getAttribute("TargetMode")==="External"))
+  throw Error("Externe Excel-Verweise sind nicht erlaubt.");
  const rels=new Map(localElements(relationships,"Relationship").map(e=>[
   e.getAttribute("Id"),{target:e.getAttribute("Target"),external:e.getAttribute("TargetMode")==="External"}
  ]));
@@ -136,7 +140,7 @@ export async function readClashPerkXlsx(file){
     const letters=/^([A-Z]{1,2})\d+$/.exec(ref);
     if(!letters)throw Error("Fehlerhafte Excel-Zellenadresse.");
     let col=0;for(const char of letters[1])col=col*26+char.charCodeAt(0)-64;
-    if(++cells>350000||col>160||Object.hasOwn(data,col-1))throw Error("Zu viele Excel-Spalten.");
+    if(++cells>350000||col>160||Object.hasOwn(data,col-1))throw Error("Zu viele oder doppelte Excel-Zellen.");
     const kind=c.getAttribute("t"),v=single(c,"v");
     if(kind&&!["inlineStr","s","str","e","n"].includes(kind))throw Error("Unbekannter Zelltyp.");
     let value=null;
@@ -149,6 +153,7 @@ export async function readClashPerkXlsx(file){
     }else if(kind==="str")value=v?.textContent??null;
     else if(kind==="e")throw Error("Excel-Zelle enthält einen Fehler.");
     else if(v?.textContent!==null&&v?.textContent!==undefined&&v.textContent!==""){
+     if(!v.textContent.trim())throw Error("Leere Zahl in Excel.");
      const n=Number(v.textContent);
      if(!Number.isFinite(n))throw Error("Excel-Zahlenformat ungültig.");
      value=n;
@@ -170,7 +175,7 @@ const ATTACK_HEADERS=["Tag","Name","Position","Town Hall","War ID","Attack Order
  "Clan Name","Clan League/Level","Enemy Clan Tag","Enemy Clan Name",
  "Enemy Clan League/Level","War Start Time","Team Size","War Type"];
 const MISSED_HEADERS=["Name","Tag","Clan","Enemy Clan","War ID","Ended","War Type","Team Size","Missed"];
-const sameHeaders=(raw,expected)=>expected.every((n,i)=>raw[i]===n);
+const sameHeaders=(raw,expected)=>raw.length===expected.length&&expected.every((n,i)=>raw[i]===n);
 const keyFor=id=>"cp:"+id;
 const string=value=>String(value||"").trim().slice(0,80);
 const normalizedName=value=>string(value).toLowerCase();
@@ -180,7 +185,7 @@ const isMissedSheet=head=>sameHeaders(head,MISSED_HEADERS);
 function missedRecord(r){
  const id=r[4],type=ownWarType(r[6]),playerTag=tag(r[1]);
  const count=r[8],size=r[7];
- if(!integer(id,1,999999999999999)||!type||!validTag(playerTag)||
+ if(r.slice(9).some(v=>v!=null)||!integer(id,1,999999999999999)||!type||!validTag(playerTag)||
     !integer(size,1,50)||!integer(count,1,type==="cwl"?1:2)||
     !string(r[2])||!string(r[3]))
   throw Error("Ungültiger ClashPerk-Missed-Eintrag.");
@@ -204,8 +209,9 @@ export async function inspectClashPerkFiles(files,{onFile=()=>{}}={}){
   count+=workbook.reduce((sum,s)=>sum+s.rows.reduce((n,r)=>n+r.length,0),0);
   if(count>750000)throw Error("Zu viele Excel-Zellen. Bitte weniger Dateien wählen.");
   const relevant=workbook.filter(({rows:[head]})=>sameHeaders(head,ATTACK_HEADERS)||isMissedSheet(head));
+  if(workbook.some(s=>s.rows[0][4]==="War ID"&&!relevant.includes(s)))throw Error("Unbekanntes Kriegsformat.");
   const fingerprint=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",
-   new TextEncoder().encode(JSON.stringify(workbook.map(sheet=>sheet.rows))))),
+   new TextEncoder().encode(JSON.stringify(workbook)))),
    byte=>byte.toString(16).padStart(2,"0")).join("");
   const duplicateOf=seen.get(fingerprint);
   if(duplicateOf===undefined){
@@ -252,7 +258,7 @@ export function parseClashPerkSheets(sheets,expectedClanTag,{now=Date.now(),exis
     const attacker=tag(r[6]),defender=tag(r[7]);
     const team=Number(r[23]),home=Number(r[15]),stars=Number(r[8]),dest=Number(r[10]);
     if(clanTag!==tag(expectedClanTag)||!validTag(opponentTag)||!validTag(attacker)||
-       !validTag(defender)||attacker===defender||opponentTag===clanTag||
+       r.slice(25).some(v=>v!=null)||!validTag(defender)||attacker===defender||opponentTag===clanTag||
        tag(r[0])!==attacker||tag(r[11])!==defender||
        (r[2]!=null&&!integer(r[2],1,team))||(r[13]!=null&&!integer(r[13],1,team))||
        (r[9]!=null&&!integer(r[9],0,stars))||!type||!integer(r[4],1,999999999999999)||

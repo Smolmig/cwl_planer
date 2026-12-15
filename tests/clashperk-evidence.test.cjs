@@ -1,0 +1,91 @@
+const {test,before}=require("node:test");
+const assert=require("node:assert/strict");
+const clan="#GYY2LGQ",team="Test ("+clan+")",p="#GQL";
+let classifyBooks,collectEvidence,clashPerkScore;
+before(async()=>({classifyBooks,collectEvidence,clashPerkScore}=await import("../cwl-clashperk-evidence.mjs")));
+const sheet=(head,rows,name=team)=>({name,rows:[head.split("|"),...rows]});
+const collect=(books,scope,parsed={})=>collectEvidence(parsed,
+ classifyBooks(books.map((workbook,index)=>({workbook,index})),clan).extra,clan,
+ {now:Date.UTC(2025,0,1),scopeFor:()=>scope}).facts;
+const season=(value=0,name="1 Jan – 29 Jan 2024")=>sheet(
+ "Name|Tag|Discord|Username|ID|Current Clan|Town Hall|Total Donated|Total Received|Total Attacks|Versus Attacks|Trophies Gained|Season-End Trophies|Versus-Trophies Gained|War-Stars Gained|CWL-Stars Gained|Gold Looted|Elixir Looted|Dark Elixir Looted|Clan Games|Capital Gold Looted|Capital Gold Contributed|Activity Score",
+ [["Name",p,"private","private",999,"private",15,value,null,100,2,-7,1200,0,9,7,0,1,2,500,40,20,999]],name);
+test("season scope, unknown vs zero, ignored Discord and uncertain metrics, conflicting overlap",()=>{
+ const facts=collect([[season()],[season()],[season(10,"1 Feb – 29 Feb 2024")]]);
+ assert.equal(facts.length,2);
+ assert.equal(facts[0].data.donated,0);
+ assert.equal(facts[0].data.trophies,-7);
+ assert.ok(!("received" in facts[0].data));
+ assert.doesNotMatch(JSON.stringify(facts),/private|999|totalAttacks|activity/i);
+ assert.throws(()=>collect([[season()],[season(10)]]),/Abweichende/);
+ assert.throws(()=>collect([[season(1,"31 Feb – 3 Mar 2024")]]));
+ assert.throws(()=>collect([[season(-1)]]));
+ assert.throws(()=>collect([[sheet("Name|Discord",[])]]));
+});
+const capital=date=>sheet("Weekend|League|Total Loot|Avg. Loot|Total Attacks|Raids Completed|Offensive Reward|Defensive Reward|Trophy Gained|Remark",
+ [[date,"Gold",1200,200,6,2,100,50,-2,"Stayed"]]);
+const raid=(count,used=6)=>sheet("Name|Tag|Total Loot|Attack Limit|Bonus Attack Limit|Attacks Used|Attacks Missed|Participation|Weekends",
+ [["A",p,1200,5,1,used,0,1,count]]);
+test("one weekend needs unique completed totals, 52 stays a separate observation",()=>{
+ const books=[[raid(1)],[capital("2024-01-05")],[raid(52)]];
+ const facts=collect(books,"2024-01-15");
+ assert.deepEqual(facts.map(f=>f.scope),["2024-01-05","2024-01-05","2024-01-15/52"]);
+ assert.throws(()=>collect([[raid(1)]]),/eindeutig/);
+ assert.throws(()=>collect([[raid(52,5)]],"2024-01-15"));
+ assert.throws(()=>collect([...books,[capital("2024-01-12")]],"2024-01-15"),/eindeutig/);
+ assert.throws(()=>collect([[capital("2025-01-03")]]));
+ const other=raid(1);other.name="Test (#QGL)";
+ assert.throws(()=>collect([[other]]),/anderen Clan/);
+});
+test("members deduplicate levels by tag and reject inconsistent equipment",()=>{
+ const book=[sheet("NAME|TAG|Discord|Username|ID|CLAN|ROLE|Trophies|League Tier|War Preference|Town-Hall|Rushed %|Lab Upgrades Done|Hero Upgrades Done|King|Gold Grab",
+  [["A",p,"private","private",999,"Test","Mem",1200,"Gold","out",15,0,90,80,40,1234]],"All Members"),
+  sheet("NAME|TAG|Town-Hall|Rushed %|King|Orb",[["B",p,15,0,40,8]],"Units"),
+  sheet("NAME|TAG|Town-Hall|Orb",[["C",p,15,8]],"Equipment")];
+ const [f]=collect([book],"2024-01-05");
+ assert.equal(f.data["level:Orb"],8);assert.equal(f.data["achievement:Gold Grab"],1234);
+ assert.doesNotMatch(JSON.stringify(f),/private|999/);
+ assert.throws(()=>collect([book]));
+ book[2].rows[1][3]=7;
+ assert.throws(()=>collect([book],"2024-01-05"),/Ausrüstung/);
+});
+test("war participation cannot silently take dates from the filename",()=>{
+ const last=sheet("Name|Tag|Clan|Total Wars|Last War Date|Duration",[["A",p,"Test",5,45292,"days"]],"All Clans");
+ assert.throws(()=>collect([[last]],"2023-01-01/2023-12-01/cw"),/außerhalb/);
+ assert.equal(collect([[last]],"2024-01-01/2024-02-01/cw")[0].data.lastDay,"2024-01-01");
+ const stats=sheet("Name|Tag|Town Hall|Wars Participated|Number of Attacks|Total Stars|Avg. Stars|True Stars|Avg. True Stars|Total Dest|Avg. Dest|Three Stars|Two Stars|One Stars|Zero Stars|Missed|Total Defenses|Total Def Stars|Avg. Def Stars|Total Def Dest|Avg. Def Dest|Avg. Target Position|Avg. Target Distance|Avg. TH Distance|Test|"+clan,
+  [["A",p,14,1,1,3,3,3,3,100,100,1,0,0,0,0,1,3,3,100,100,1,-1,0]]);
+ assert.throws(()=>collect([[stats]]));
+ assert.equal(collect([[stats]],"2024-01-01/2024-02-01/alle")[0].data.avgDistance,-1);
+});
+test("observed score prefers stars, then damage per target and uses whole team",()=>{
+ const event=(stars,reportedDestruction)=>({defender_tag:p,stars,reportedDestruction});
+ assert.deepEqual(clashPerkScore([event(1,95),event(2,60),event(2,80)],5),{attacks:3,stars:2,destruction:16});
+ assert.equal(clashPerkScore([],5),null);
+});
+test("seven distinct CWL matches require both sides and keep league bonus separate",()=>{
+ const parsed={wars:[],events:[]},opponents=[..."PYLQGRJ"].map(v=>"#GG"+v);
+ const league=sheet("Name|Tag|Town Hall|Wars Participated|Number of Attacks|Attack Percentage|Total Stars|Avg. Stars|True Stars|Avg. True Stars|Total Dest|Avg Dest|Three Stars|Two Stars|One Stars|Zero Stars|Missed|Total Defenses|Defensive Stars|Avg. Defensive Stars|Total Defensive Destruction|Avg Defensive Destruction|Lower TH Hits (Dips)|Upper TH Hits (Reaches)|Avg. Target Position|Avg. Target Distance|Test|"+clan,
+  [["A",p,15,7,7,100,21,3,21,3,700,100,7,0,0,0,0,7,14,2,560,80,0,0,1,0]]);
+ const ranking=sheet("Rank|Clan|Tag|Attacks|Stars|Destruction",[clan,...opponents].map((t,i)=>[i+1,"Test",t,7,i?14:91,700]));
+ const rounds=sheet("Round|Clan|Clan Tag|Attacks|Stars|Destruction|Opponent|Opponent Tag|Opponent Attacks|Opponent Stars|Opponent Destruction",
+  opponents.map((t,i)=>[i+1,"Test",clan,1,3,100,"Other",t,1,2,80]));
+ const days=opponents.map((tag,i)=>{
+  const war_key="cp:"+(i+1);
+  parsed.wars.push({war_key,opponent_tag:tag,team_size:1,war_type:"cwl",started_at:"2024-06-0"+(i+1)});
+  for(const home of [true,false])parsed.events.push({war_key,home,globalOrder:home?1:2,
+   attacker_tag:home?p:"#LYQ",defender_tag:home?"#LYQ":p,stars:home?3:2,gained:home?3:2,
+   reportedDestruction:home?100:80,position:1,target:1,attacker_th:15,defender_th:15});
+  return sheet("Clan|Opponent|Attacker|Attacker Tag|Stars|True Stars|Gained|Destruction|Defender|Defender Tag|Attacker Map|Attacker TH|Defender Map|Defender TH|Defensive Stars|Defensive Destruction",
+   [["Test","Other","A",p,3,3,0,100,"B","#LYQ",1,15,1,15,2,80]],"Round "+(i+1)+" - Test");
+ });
+ const parse=()=>collect([[league,ranking,rounds,...days]],null,parsed);
+ assert.equal(parse().filter(f=>f.kind==="round").length,7);
+ assert.equal(parse().find(f=>f.kind==="ranking").data.bonusInclusiveStars,91);
+ parsed.wars.push({...parsed.wars[0],war_key:"cp:88",started_at:"2024-06-20"});
+ parsed.events.push({...parsed.events[0],war_key:"cp:88"});
+ assert.throws(parse,/eindeutig/);
+ parsed.wars.pop();parsed.events.pop();
+ rounds.rows[1][10]=81;
+ assert.throws(parse,/Rundenergebnis/);
+});
