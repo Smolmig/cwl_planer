@@ -171,6 +171,8 @@ Weitere Fachreferenzen:
 
 ### Aktions-Typografie und Touch-Flächen (05.11.2026)
 
+- **Statistik-Zeilen (Nutzerentscheidung 15.12.2026):** Dezente gemeinsame Zeilenhervorhebung, einzelne Namen und Aktionen (Info, Verlauf, Turnierpfeil) bei direktem Maus-Hover durch Akzentfarbe hervorheben. Keine zusätzlichen Unterstriche oder unteren Zierlinien in diesen Zeilen. Eindeutige Fokusumrandung bei Tastatur, erkennbarer Aktivzustand und semantische Button-/Touch-Bedienung bleiben. Keine pauschale Entfernung der Unterstreichung echter Textlinks in anderen Bereichen.
+
 - Lesbare **Textschaltflächen** als Standard: mobile wichtige Aktionen ungefähr **13–14 CSS-px**, Hauptnavigation möglichst **11–12 CSS-px** statt unter 10 px; Desktop-Sekundäraktionen mindestens 13 px, sofern Platz vorhanden.
 - Nicht einzelne Buttons auf 9–10 px schrumpfen, nur damit ein langer Text in eine Zeile passt: natürliche Mehrzeiligkeit, flexible Breite und `min-width:0` verwenden. Bei Bedarf zwei Reihen statt gequetschten Labels.
 - Primäre Touch-Targets in Hauptabläufen ca. **44 CSS-px** hoch; bewusst kompakte Badge-/Info-/Icon-Elemente und kurze Querformat-Ansichten nicht pauschal aufblasen.

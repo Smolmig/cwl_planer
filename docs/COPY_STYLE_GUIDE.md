@@ -14,6 +14,8 @@
 
 Laufende CW/CWL-/Ranked-Wochen und andere noch nicht abgeschlossene Ereignisse: Datum bzw. laufenden Zeitraum und tatsächlich beobachtete Werte zeigen. Keine routinemäßigen Hinweise „vorläufig“, „noch unvollständig“ oder „weitere Meldungen unbekannt“, nur weil das Ereignis läuft; keine mehrfachen Zeitstempel im selben Überblick. Methodik/Abdeckung bei Bedarf in Details/Hilfe. Unbekannte Kennzahl neutral „–“, keine erfundene Null. Bei abgeschlossenen Ereignissen konkret erkannte fehlende Enddaten und historische Importlücken verständlich kennzeichnen. Reale Abruf-/Freshness-/Berechtigungsfehler, Sicherheitswarnungen und handlungsrelevante offene Angriffe nicht verstecken. Keine pauschale Entfernung wichtiger Warnungen. Ranked-Leistungsübersicht: „Angriff“ und „Verteidigung“, Dreierquote je Seite (Verteidigung = gegnerische Dreier gegen eigene Spieler, niedriger besser); Detailmethodik nicht in Hauptkachel. Gilt als dauerhafte Copy-Regel, gezielte Umsetzung #491, übrige appweite Prüfung im bestehenden #226/#46.
 
+**Ranked-Auszeichnung:** Im UI „Bester Spieler“ mit tatsächlichem Wochenbeginn statt umgangssprachlich „Ehrenplatz“. Nur belegtes Endergebnis der höchsten nachweisbaren Liga auszeichnen; Datumsbezug bei verspäteten Endbelegen erhalten. Keine ungeprüfte Siegerbehauptung.
+
 ## Einheitliche Begriffe
 
 | Anwendungsfall | Kurztext im UI | Erläuterung |

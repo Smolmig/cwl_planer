@@ -1,5 +1,5 @@
 {
-  "version": "v1.73.0",
+  "version": "v1.74.0",
   "released": "2026-12-15",
-  "summary": "Ranked zeigt bestätigte Teilnehmer und bei fehlenden laufenden Kampflimits einen datierten Wochenrückblick. Turnierdetails, mobile Statistik, CWL-Pause und Goldpass-Aktualisierung sind leichter zu bedienen."
+  "summary": "Ranked zeigt die laufende Leistung, sobald Kampfwerte vorliegen. Wochenpfeile öffnen die abgeschlossene Woche; der beste Spieler der letzten belegten Woche bleibt sichtbar. Spielerzeilen und Profilfenster sind einheitlicher bedienbar."
 }
