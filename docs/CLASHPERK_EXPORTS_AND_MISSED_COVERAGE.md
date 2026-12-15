@@ -1,5 +1,7 @@
 # ClashPerk-Exporte: Welche helfen unseren CWL-Statistiken?
 
+> **Aktueller Scope 15.12.2026:** Die maßgebliche Importerweiterung einschließlich Exporttypen und Sicherheits-/Abnahmegates steht in [#269](https://github.com/Smolmig/cwl_planer/issues/269), historische Gegner-/Endergebnisse in [#468](https://github.com/Smolmig/cwl_planer/issues/468), spätere Aktivitätsdarstellung in [#96](https://github.com/Smolmig/cwl_planer/issues/96). Die folgenden älteren Quellenprüfungen bleiben Nachweise; sie sind keine abschließende Liste aller relevanten Exporte. Neue Schemas zuerst an Originaldateien verifizieren.
+
 **Stand: 05.11.2026 · Datenprüfung read-only · keine Nutzer-/Spielerdaten aktualisiert.**
 
 ## 1. Der bereits importierte Datenbestand
