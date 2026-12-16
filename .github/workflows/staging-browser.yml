@@ -5,6 +5,7 @@ on:
     paths:
       - '.github/workflows/staging-browser.yml'
       - 'scripts/staging/browser.cjs'
+      - 'scripts/staging/verify-files.cjs'
 permissions:
   contents: read
 jobs:

@@ -12,6 +12,22 @@ const origin="https://cwl-planer-staging.aurallilac1.chatgpt.site";
   const build=await response.json();
   assert.match(build.app,/^[a-f0-9]{40}$/);
   console.log("App",build.app,"Schema",build.stagingSchema);
+  const sync=await context.request.get(origin+"/cloud-sync.mjs",{maxRedirects:0});
+  assert.equal(sync.status(),200);
+  const apikey=(await sync.text()).match(/sb_publishable_[a-zA-Z0-9_-]+/)[0];
+  const base="https://pstthfgrkoklqstyftnx.supabase.co";
+  const api=async(path,data)=>context.request.fetch(base+path,{method:data?"POST":"GET",headers:{apikey},data,maxRedirects:0,timeout:10000});
+  const settings=await api("/auth/v1/settings");
+  assert.equal(settings.status(),200);
+  const config=await settings.json();
+  assert.ok(config.external.email);
+  console.log("Email enabled. GoTrue disable_signup:",config.disable_signup);
+  const profiles=await api("/rest/v1/cwl_cloud_profiles?select=clan_id&limit=1");
+  assert.ok([401,403].includes(profiles.status())||profiles.status()===200&&(await profiles.json()).length===0);
+  if(build.app==="227fb78fdee202693110126c32bfe2614220676a"){
+   const denied=await api("/rest/v1/rpc/cwl_clashperk_batch",{p_clan:"00000000-0000-4000-8000-000000000001",p_payload:{},p_revision:null});
+   assert.ok([401,403,404].includes(denied.status()));
+  }
   const page=await context.newPage();
   const unexpected=new Set(),errors=[];
   page.on("pageerror",e=>errors.push(e.name));
@@ -32,6 +48,7 @@ const origin="https://cwl-planer-staging.aurallilac1.chatgpt.site";
   }
   await page.reload({waitUntil:"load"});
   assert.equal(await page.evaluate(async()=> (await caches.keys()).length),0);
+  if(build.app==="227fb78fdee202693110126c32bfe2614220676a")await require("./verify-files.cjs")(page);
   assert.deepEqual([...unexpected],[]);
   assert.deepEqual(errors,[]);
   console.log("Guest, six widths, service worker and reload passed");
