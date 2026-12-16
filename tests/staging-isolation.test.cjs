@@ -1,0 +1,25 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+const {execFileSync}=require("node:child_process");
+test("private staging confines auth, network, PWA and storage",t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"private-cwl-"));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const out=path.join(dir,"dist");
+ const key="sb_publishable_synthetic_test_1234567890";
+ execFileSync(process.execPath,["scripts/staging/build.cjs",out],{env:{...process.env,CWL_STAGING_PUBLISHABLE_KEY:key}});
+ const read=name=>fs.readFileSync(path.join(out,name),"utf8");
+ const html=read("cloud-app.html"),sync=read("cloud-sync.mjs");
+ const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
+ assert.ok(html.indexOf(csp)<html.indexOf("<script"));
+ assert.match(csp,/default-src 'none'/);
+ const urls=csp.split("connect-src 'self' ")[1].split(" ").map(x=>new URL(x));
+ assert.deepEqual(urls.map(u=>u.pathname),["/rest/v1/","/auth/v1/token","/auth/v1/user","/auth/v1/logout","/realtime/v1/"]);
+ assert.ok(urls.every(u=>u.hostname==="pstthfgrkoklqstyftnx.supabase.co"&&["https:","wss:"].includes(u.protocol)));
+ assert.match(sync,/storageKey:'cwl-staging-auth-v1'/);
+ assert.match(sync,/detectSessionInUrl:false/);
+ assert.match(sync,/if\(location.origin!=="https:\/\/cwl-planer-staging\.aurallilac1\.chatgpt\.site"\)throw/);
+ assert.match(read("service-worker.js"),/no-store/);
+ assert.doesNotMatch(read("service-worker.js"),/caches\.|showNotification/);
+ assert.equal(JSON.parse(read("cloud-manifest.webmanifest")).short_name,"CWL TEST");
+});

@@ -1,0 +1,31 @@
+name: Prepare private CWL staging deployment
+on:
+  workflow_dispatch:
+    inputs:
+      source:
+        description: main or reviewed PR number
+        required: true
+        default: main
+      sha:
+        description: Reviewed full head SHA
+        required: true
+permissions:
+  contents: read
+jobs:
+  prepare:
+    if: github.ref == 'refs/heads/main' && github.repository == 'Smolmig/cwl_planer'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Validate exact source and build without executing PR scripts
+        env:
+          SOURCE: ${{ inputs.source }}
+          SHA: ${{ inputs.sha }}
+          CWL_STAGING_PUBLISHABLE_KEY: sb_publishable_synthetic_test_1234567890
+        run: |
+          set -euo pipefail
+          bash scripts/staging/candidate.sh "$SOURCE" "$SHA" "$RUNNER_TEMP/dist" | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "Source $SOURCE at $SHA. Compare digest before private Sites promotion." >> "$GITHUB_STEP_SUMMARY"
