@@ -13,7 +13,7 @@ mkdir -p "$tmp/src/scripts/staging"
 while IFS= read -r -d '' entry; do
   name=${entry#*$'\t'}
   [[ $entry == '100644 blob '* || $entry == '100755 blob '* ]] || continue
-  [[ $name =~ ^[a-zA-Z0-9_-]+\.(mjs|js|png|svg|webmanifest)$ || $name == cloud-app.html || $name == cloud-version.json ]] || continue
+  [[ $name =~ ^[a-zA-Z0-9_-]+\.(mjs|js|css|png|svg|webmanifest)$ || $name == cloud-app.html || $name == cloud-version.json ]] || continue
   git cat-file blob "$2:$name" > "$tmp/src/$name"
 done < <(git ls-tree -z "$2")
 cp scripts/build_clashperk_staging_preview.cjs "$tmp/src/scripts/"

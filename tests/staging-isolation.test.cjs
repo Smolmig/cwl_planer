@@ -10,6 +10,7 @@ test("private staging confines auth, network, PWA and storage",t=>{
  execFileSync(process.execPath,["scripts/staging/build.cjs",out],{env:{...process.env,CWL_STAGING_PUBLISHABLE_KEY:key}});
  const read=name=>fs.readFileSync(path.join(out,name),"utf8");
  const html=read("cloud-app.html"),sync=read("cloud-sync.mjs");
+ assert.ok(read("cwl-ranked.css").length>0);
  const csp=html.match(/http-equiv="Content-Security-Policy" content="([^"]+)"/)[1];
  assert.ok(html.indexOf(csp)<html.indexOf("<script"));
  assert.match(csp,/default-src 'none'/);
