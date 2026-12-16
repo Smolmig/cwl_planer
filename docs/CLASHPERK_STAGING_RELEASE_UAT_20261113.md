@@ -1,4 +1,39 @@
-# ClashPerk-Import: isolierte Staging-Vorschau und iPhone-Abnahme
+# Dauerhaftes CWL-Staging und ClashPerk-Abnahme
+
+## Betriebsstand 16.12.2026 · Produktionsfreigabe gesperrt
+
+[Staging-PR #493](https://github.com/Smolmig/cwl_planer/pull/493) für #213/#269/#468. Private ChatGPT Site „CWL Planer – TEST“, eigener HTTPS-Origin, nur für den Site-Inhaber. Die Adresse steht in der privaten Übergabe. App-Basis `c4767fb4a1e2354cbe874abf4f068c20d5d1d730` (v1.74.0), Build-Werkzeuge `9a2db81`, Site-Commit `44921aae5a6e949eb1fa834d896446042e321aa2`. Hosting meldet Erfolg. Endgerät, HTTPS-Abruf und GoTrue-Login offen. Cloud-Egress blockiert die Zielhosts mit 403. Keine Veröffentlichung von #492, keine Produktionsaktion.
+
+### Zugang, Reset und Prüfung
+
+1. Im Supabase-Dashboard ausschließlich **cwl-planer-staging** (Paris, Free, Ref `pstthfgrkoklqstyftnx`) öffnen. Im privaten SQL-Editor als Administrator bei der ersten Nutzung die Funktion `rotate_logins()` im Schema `cwl_staging_pstthfgrkoklqstyftnx` per SELECT aufrufen. Das Ergebnis enthält vier neue Passwortpaare. Nur im Passwortmanager sichern. Jede Wiederholung rotiert alle vier und löscht Refresh-Sitzungen. Bereits ausgestellte JWTs können bis zum Ablauf gültig bleiben. Keine Ergebnisse in Logs, Tickets oder Screenshots.
+2. Owner, Vize (editor) und Beobachter (viewer) gehören zu TEST Aurora. Owner B gehört ausschließlich zu TEST Borealis. Im privaten Site-Kontext getrennte Browserprofile nutzen. Keine Produktivkonten, Einladungen oder realen Exporte. Der App-Build sperrt Registrierung, Kontowechsel per Link, Passwortmails und Edge-Aufrufe. Die serverseitige Auth-Konfiguration für öffentliche Registrierung separat vor jeder Ausweitung des Zugriffs prüfen.
+3. Vor dem Reset Testarbeit beenden und alle Clients schließen. Im selben Staging-SQL-Editor [reset.sql](../scripts/staging/reset.sql) vollständig ausführen. Eine Transaktion ersetzt die beiden festen Testclans einschließlich abhängiger Daten. Fremde IDs und Konten bleiben bestehen. Bei geändertem Owner/Namen oder fehlendem privaten Marker bricht die Operation ab. Kein allgemeines DB-Reset. Danach [check.sql](../scripts/staging/check.sql) ausführen, Clients abmelden und bei Bedarf ausschließlich die Daten der Test-Origin löschen. [accounts.sql](../scripts/staging/accounts.sql) ist nur für eine leere Auth-Instanz mit vorhandenem Marker.
+4. Erwartet je Clan 18 Spieler, ein importierter CW und ein synthetischer API-CWL mit je einem Angriff, ein Ranked-Fakt und ein Grind ohne Ziehung. Lücken sind keine belegten Fehlangriffe. SQL-Proben prüfen eigene Profile, Statistikzugriff und -schreiben, fremde Clans, Ranked und Owner-Sicht. Zwei Resets, vier Rollen und vier Passwort-Hash-Prüfungen erfolgreich. Keine HTTP-Abnahme daraus ableiten.
+
+### Schema und Abweichungen
+
+Quelle ist der oben genannte main-Commit. Staging-Historie in Supabase, Nummern entsprechen den **ab 1** lexikografisch sortierten SQL-Dateien unter supabase/migrations an genau diesem Commit. Gruppen 1, 2–10, 11–42, 46–68, 69–80, 81, 83–97, 99–110 (ohne 107), danach synthetic_auth. Vor 69 zusätzlich die sechs scripts/cwl-*-release.sql in Reihenfolge atomic-rollover, goldpass-official, goldpass-fair-rules, activity-campaign, activity-member-marks, activity-person-pool. Äußere BEGIN/COMMIT bei Gruppierung entfernt. Kein pauschales db push oder automatisches Nachziehen der Produktionshistorie.
+
+- Ausgelassen sind Collector-HMAC, Cron, pg_net-Registrierung und Scheduler. Bei 103 nur Zeilen 4–8, bei 106 Zeilen 27–35 entfernt (reale Kampagne und Spieler). Keine Edge Functions, kein Collector, keine externen Notifier. NOLOGIN beibehalten.
+- Staging-spezifische CHECKs staging_no_draw erzwingen official IS NULL in cwl_goldpass_raffles und cwl_activity_campaigns sowie leere replacement_draws bei Kampagnen. Privates Schema für die Kontenfunktion ohne Clientrechte. Vor Änderungen zuerst Ziel, RLS, Rechte, Nebenwirkungen und Drift prüfen.
+- Bestandsprüfung public/private ergab 59 Tabellen, 206 Funktionen, keine öffentliche Tabelle ohne RLS. MD5 über sortierte Funktionsdefinitionen und ACLs `b2d37a253bb5bfc8d70fa962f5667b69`. Rollenlimits authenticated 8 s, anon 3 s. Kein vollständiger Paritätsnachweis mit Produktion. Free-Projekte können bei Inaktivität pausieren. Bei Bedarf im Dashboard kostenlos wiederherstellen und Proben wiederholen. Keine Keep-alive-Jobs.
+
+### Kontrollierte Bereitstellung
+
+Nach Integration von #493 unter Actions → Prepare private CWL staging deployment auf main die Quelle main oder PR-Nummer und den unabhängig geprüften vollständigen Head-SHA angeben. Der Workflow übernimmt nur reguläre Dateien aus dem Root und führt keinen PR-Code aus. Er baut mit künstlichem Schlüssel und protokolliert nur den Digest. Keine Secrets oder App-Artefakte im Workflow. Der zweite Schritt bleibt bewusst manuell, da Sites kurzlebige Schreibrechte benötigt.
+
+1. Diff einschließlich aller geladenen Module auf Ziele, Telemetrie, Daten und Auth prüfen. In einem vertrauenswürdigen Checkout desselben Workflow-Stands den Kontrollbuild wiederholen. Für den Kontrolllauf CWL_STAGING_PUBLISHABLE_KEY auf den synthetischen Testwert aus staging.yml setzen. Mit `bash scripts/staging/candidate.sh 492 227fb78fdee202693110126c32bfe2614220676a /tmp/cwl-check-492` entsteht nur eine lokale Kopie. Digest `476eaee392cbfda8b55b4f5940d410226866b2d4bd145a3297a120de5803ad9d` an 9a2db81. Bei Drift abbrechen.
+2. Erst nach Freigabe mit dem öffentlichen Publishable-Key aus genau dem Staging-Projekt in der Prozessumgebung in ein neues absolutes Ziel außerhalb des Repos bauen. Keine privaten Schlüssel. Diff zum Kontrollbuild darf nur den öffentlichen Key betreffen. Nur dist mit bestehender .openai/hosting.json in der privaten Sites-Quelle ersetzen, committen und mit Sites privat bereitstellen. Produktions-Pages und App-Repo bleiben unberührt. Keine Übernahme anderer Site-Origins. Rückfall über vorherige geprüfte private Site-Version, DB separat prüfen und nur synthetische Fixtures zurücksetzen.
+3. Netzprotokoll, Manifest, Worker, Testhinweis, Session-Neustart und Rollen am Ziel prüfen. CSP erlaubt lokale Assets, esm.sh für den Client und ausschließlich Staging-REST, Auth und Realtime als Backend. Kein Offline-Cache. Echte Gerätechecks gemäß #213.
+4. Für #492 vor einem gesonderten privaten Testlauf die Migrationen 20261215220000 und 20261215220100 am geprüften Head samt ACL/Timeouts prüfen und nur in Staging anwenden. Noch nicht angewendet. Neun Exporttypen nach [Fachvertrag](CLASHPERK_EXPORTS_AND_MISSED_COVERAGE.md), Duplikate, veraltete Vorschau, Konflikte, Mehrclan- und Restore-Fälle mit synthetischen Dateien durchspielen. Vor Produktionsfreigabe bleiben Backup, isolierter Restore des konkreten Artefakts, produktionsbezogene Prüfung und manuelle UAT gesperrte Gates.
+
+---
+
+## Historischer Prüfplan vom 13.11.2026 · #280
+
+Die folgenden Angaben zu Projektbestand, damaligen Freigaben und drei Dateien sind historisch. Für aktuelle Schritte gilt der Betriebsstand oben. Die Geräteprüfungen bleiben als Referenz erhalten.
+
 
 **Stand: 13.11.2026 · PR #280 · Freigabestatus: NO-GO.**
 Das ist eine technische Vorbereitung, **keine** bereits durchgeführte echte Staging-/iPhone-Abnahme. Produktive Cloud-App bleibt v1.18.1.
