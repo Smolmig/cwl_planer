@@ -113,44 +113,10 @@ begin
 end $$;
 revoke all on function private.cwl_cp_validate(text,text,text,jsonb,text) from public,anon,authenticated;
 
--- Kept outside PostgREST. Recheck the tenant even on a direct SQL call.
-create function private.cwl_cp_store(c uuid,ct text,items jsonb,expected text)
-returns jsonb language plpgsql security definer set search_path='' as $$
-declare
- rev text; item jsonb;
- added int:=0; enriched int:=0; same int:=0; clashes int:=0;
+-- Both import and signed restore check the complete resulting relationships.
+create function private.cwl_cp_check_links(c uuid,ct text,items jsonb)
+returns void language plpgsql set search_path='' as $$
 begin
- if auth.uid() is null or not coalesce(private.cwl_can_edit(c),false) or ct!~'^#[0289PYLQGRJCUV]{3,15}$'
-   or not exists(select from public.cwl_clans where id=c and upper(clash_tag)=ct for share)
- then raise exception 'Clan access denied' using errcode='42501'; end if;
- perform pg_advisory_xact_lock(hashtextextended(c::text,424242));
- if jsonb_typeof(items) is distinct from 'array' or jsonb_array_length(items)>20000 or octet_length(items::text)>9000000
-  or exists(select from jsonb_to_recordset(items) r(kind text,scope text,subject text) group by kind,scope,subject having count(*)>1)
- then raise exception 'Invalid batch'; end if;
- select encode(sha256(convert_to(coalesce(string_agg(md5(row(kind,scope,subject,data)::text),'' order by kind,scope,subject),''),'UTF8')),'hex')
- into rev from private.cwl_clashperk_evidence where clan_id=c and source_clash_tag=ct;
- if expected is not null and rev<>expected then raise exception 'Stale preview' using errcode='40001'; end if;
- for item in select value from jsonb_array_elements(items) loop
-  if jsonb_typeof(item->'kind') is distinct from 'string' or jsonb_typeof(item->'scope') is distinct from 'string'
-   or item-array['kind','scope','subject','data']<>'{}' or jsonb_typeof(item->'subject') is distinct from 'string' then raise exception 'Invalid keys'; end if;
-  perform private.cwl_cp_validate(item->>'kind',item->>'scope',item->>'subject',item->'data',ct);
- end loop;
- -- One comparison for the entire batch, including identical re-uploads.
- with incoming as (select * from jsonb_to_recordset(items) i(kind text,scope text,subject text,data jsonb)),
- changes as (
-  select case when e.data is null then 'new' when e.data @> i.data then 'same'
-    when e.data||i.data=i.data||e.data then 'extend' else 'conflict' end status
-   from incoming i left join private.cwl_clashperk_evidence e on e.clan_id=c and e.source_clash_tag=ct
-    and e.kind=i.kind and e.scope=i.scope and e.subject=i.subject)
- select count(*) filter(where status='new'),count(*) filter(where status='same'),
-   count(*) filter(where status='extend'),count(*) filter(where status='conflict')
- into added,same,enriched,clashes from changes;
- if expected is not null then
-  if clashes>0 then raise exception 'Conflicting evidence'; end if;
-  insert into private.cwl_clashperk_evidence as saved(clan_id,source_clash_tag,kind,scope,subject,data)
-    select c,ct,kind,scope,subject,data from jsonb_to_recordset(items) i(kind text,scope text,subject text,data jsonb)
-    on conflict(clan_id,source_clash_tag,kind,scope,subject)
-    do update set data=saved.data||excluded.data where not saved.data @> excluded.data;
   if exists(select from private.cwl_clashperk_evidence e join
    (select distinct scope from jsonb_to_recordset(items) i(scope text) where scope like 'cp:%') i using(scope)
    where e.clan_id=c and e.source_clash_tag<>ct) then raise exception 'Source clan changed';end if;
@@ -225,8 +191,52 @@ begin
      and e.kind='capital' and (e.data->>'loot')::numeric=t1.loot and (e.data->>'attacks')::numeric=t1.attacks
     group by t1.scope having count(e.scope)<>1 or min(e.scope)<>t1.scope
   ) then raise exception 'Ambiguous weekend'; end if;
+end $$;
+revoke all on function private.cwl_cp_check_links(uuid,text,jsonb) from public,anon,authenticated;
+
+-- Kept outside PostgREST. Recheck the tenant even on a direct SQL call.
+create function private.cwl_cp_store(c uuid,ct text,items jsonb,expected text)
+returns jsonb language plpgsql security definer set search_path='' as $$
+declare
+ rev text; item jsonb; stored text;
+ added int:=0; enriched int:=0; same int:=0; clashes int:=0;
+begin
+ if auth.uid() is null or not coalesce(private.cwl_can_edit(c),false) or ct!~'^#[0289PYLQGRJCUV]{3,15}$'
+   or not exists(select from public.cwl_clans where id=c and upper(clash_tag)=ct for share)
+ then raise exception 'Clan access denied' using errcode='42501'; end if;
+ perform pg_advisory_xact_lock(hashtextextended(c::text,424242));
+ if jsonb_typeof(items) is distinct from 'array' or jsonb_array_length(items)>20000 or octet_length(items::text)>9000000
+  or exists(select from jsonb_to_recordset(items) r(kind text,scope text,subject text) group by kind,scope,subject having count(*)>1)
+ then raise exception 'Invalid batch'; end if;
+ select encode(sha256(convert_to(coalesce(string_agg(md5(row(kind,scope,subject,data)::text),'' order by kind,scope,subject),''),'UTF8')),'hex')
+ into rev from private.cwl_clashperk_evidence where clan_id=c and source_clash_tag=ct;
+ stored:=rev;
+ rev:=encode(sha256(convert_to(jsonb_build_array(auth.uid(),c,ct,rev,items)::text,'UTF8')),'hex');
+ if expected is not null and rev<>expected then raise exception 'Stale preview' using errcode='40001'; end if;
+ for item in select value from jsonb_array_elements(items) loop
+  if jsonb_typeof(item->'kind') is distinct from 'string' or jsonb_typeof(item->'scope') is distinct from 'string'
+   or item-array['kind','scope','subject','data']<>'{}' or jsonb_typeof(item->'subject') is distinct from 'string' then raise exception 'Invalid keys'; end if;
+  perform private.cwl_cp_validate(item->>'kind',item->>'scope',item->>'subject',item->'data',ct);
+ end loop;
+ -- One comparison for the entire batch, including identical re-uploads.
+ with incoming as (select * from jsonb_to_recordset(items) i(kind text,scope text,subject text,data jsonb)),
+ changes as (
+  select case when e.data is null then 'new' when e.data @> i.data then 'same'
+    when e.data||i.data=i.data||e.data then 'extend' else 'conflict' end status
+   from incoming i left join private.cwl_clashperk_evidence e on e.clan_id=c and e.source_clash_tag=ct
+    and e.kind=i.kind and e.scope=i.scope and e.subject=i.subject)
+ select count(*) filter(where status='new'),count(*) filter(where status='same'),
+   count(*) filter(where status='extend'),count(*) filter(where status='conflict')
+ into added,same,enriched,clashes from changes;
+ if expected is not null then
+  if clashes>0 then raise exception 'Conflicting evidence'; end if;
+  insert into private.cwl_clashperk_evidence as saved(clan_id,source_clash_tag,kind,scope,subject,data)
+    select c,ct,kind,scope,subject,data from jsonb_to_recordset(items) i(kind text,scope text,subject text,data jsonb)
+    on conflict(clan_id,source_clash_tag,kind,scope,subject)
+    do update set data=saved.data||excluded.data where not saved.data @> excluded.data;
+  perform private.cwl_cp_check_links(c,ct,items);
  end if;
- return jsonb_build_object('revision',rev,'added',added,'enriched',enriched,'identical',same,'conflicts',clashes);
+ return jsonb_build_object('stored',stored,'revision',rev,'added',added,'enriched',enriched,'identical',same,'conflicts',clashes);
 end $$;
 revoke all on function private.cwl_cp_store(uuid,text,jsonb,text) from public,anon,authenticated;
 grant execute on function private.cwl_cp_store(uuid,text,jsonb,text) to authenticated;
@@ -235,7 +245,7 @@ grant execute on function private.cwl_cp_store(uuid,text,jsonb,text) to authenti
 create function public.cwl_clashperk_batch(p_clan uuid,p_payload jsonb,p_revision text default null)
 returns jsonb language plpgsql security invoker set search_path='' as $$
 declare
- ct text:=p_payload->>'clanTag'; new_keys text[]; result jsonb; review jsonb; state text;
+ ct text:=p_payload->>'clanTag'; new_keys text[]; result jsonb; review jsonb; state text; token text;
 begin
  if auth.uid() is null or not coalesce(private.cwl_can_edit(p_clan),false)
   or not exists(select from public.cwl_clans where id=p_clan and upper(clash_tag)=ct)
@@ -255,11 +265,15 @@ begin
    on w.clan_id=p_clan and w.war_key=i->>'war_key'
    where w.source_clash_tag is not null and upper(w.source_clash_tag)<>ct)
  then raise exception 'Different source clan'; end if;
+ -- JSONB normalizes object keys. Preserve array order and missing vs explicit values.
+ -- Check both state and the complete request before entering any writer.
+ review:=private.cwl_cp_store(p_clan,ct,p_payload->'facts',null);
+ state:=encode(sha256(convert_to(jsonb_build_array(auth.uid(),p_clan,ct,state,review->>'stored')::text,'UTF8')),'hex');
+ token:=encode(sha256(convert_to(jsonb_build_array(state,review->>'revision',p_payload)::text,'UTF8')),'hex');
  if p_revision is null then
-  review:=private.cwl_cp_store(p_clan,ct,p_payload->'facts',null);
-  return review||jsonb_build_object('revision',state||(review->>'revision'));
+  return (review-'stored')||jsonb_build_object('snapshot',state,'revision',token);
  end if;
- if left(p_revision,32)<>state then raise exception 'Stale preview' using errcode='40001'; end if;
+ if p_revision is distinct from token then raise exception 'Stale or changed preview' using errcode='40001'; end if;
  if jsonb_array_length(p_payload->'wars')>0 then
   if exists(select from jsonb_array_elements(p_payload->'wars') w where
        w-array['war_key','war_type','started_at','team_size','opponent_tag','opponent_name']<>'{}'
@@ -280,8 +294,8 @@ begin
  elsif p_payload->'attacks'='[]' and p_payload->'missed'='[]' then
   result:='{"inserted":0,"extended":0,"attacks":0,"missed":0,"skippedApi":0}'::jsonb;
  else raise exception 'War identity missing'; end if;
- review:=private.cwl_cp_store(p_clan,ct,p_payload->'facts',substr(p_revision,33));
- return result||jsonb_build_object('evidence',review);
+ review:=private.cwl_cp_store(p_clan,ct,p_payload->'facts',review->>'revision');
+ return result||jsonb_build_object('evidence',review-'stored'-'revision');
 end $$;
 revoke all on function public.cwl_clashperk_batch(uuid,jsonb,text) from public,anon,authenticated;
 grant execute on function public.cwl_clashperk_batch(uuid,jsonb,text) to authenticated;

@@ -147,9 +147,25 @@ export async function readAllStatWars(sb,clanId){
  }
  throw Error("Sehr große Historie: Import derzeit gesperrt, damit keine alten Kriege übersehen werden.");
 }
-export async function previewClashPerkEvidence(sb,clanId,clanTag,facts){
+function batchPayload(plan,clanTag){
+ const payload={
+  clanTag:String(clanTag).trim().toUpperCase(),
+  wars:[...plan.insert,...plan.extend].map(w=>({
+   war_key:w.war_key,war_type:w.war_type,started_at:w.started_at,
+   team_size:w.team_size,opponent_tag:w.opponent_tag,
+   opponent_name:w.opponent_name
+  })),
+  attacks:plan.attacks,
+  missed:plan.missed
+ };
+ if(plan.facts)payload.facts=plan.facts;
+ return payload;
+}
+
+export async function previewClashPerkEvidence(sb,clanId,clanTag,plan){
+ const {facts}=plan;
  const {data,error}=await sb.rpc("cwl_clashperk_batch",{
-  p_clan:clanId,p_payload:{clanTag,wars:[],attacks:[],missed:[],facts},p_revision:null
+  p_clan:clanId,p_payload:batchPayload(plan,clanTag),p_revision:null
  });
  if(error||!data||!data.revision||!["added","enriched","identical","conflicts"].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||
     data.added+data.enriched+data.identical+data.conflicts!==facts.length)
@@ -167,17 +183,7 @@ export async function commitClashPerkMerge(sb,plan,{
   throw Error("Kein gültiger Clash-Clan für den Import gewählt.");
  // ONE request, ONE PostgreSQL transaction. NEVER silently downgrade to
  // multiple client-side upserts if the database RPC is not yet installed.
- const payload={
-  clanTag:String(clanTag).trim().toUpperCase(),
-  wars:[...plan.insert,...plan.extend].map(w=>({
-   war_key:w.war_key,war_type:w.war_type,started_at:w.started_at,
-   team_size:w.team_size,opponent_tag:w.opponent_tag,
-   opponent_name:w.opponent_name
-  })),
-  attacks:plan.attacks,
-  missed:plan.missed
- };
- if(plan.review)payload.facts=plan.facts;
+ const payload=batchPayload(plan,clanTag);
  if(!payload.wars.length&&!plan.review)return {
   inserted:0,extended:0,skippedApi:plan.skip.length,attacks:0,missed:0,
   completeWars:0

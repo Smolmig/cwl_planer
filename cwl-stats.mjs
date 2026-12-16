@@ -538,7 +538,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         if(evidence.facts.some(f=>f.kind==="round"&&!allowed.has(f.scope)))
           throw Error("CWL-Abgleich erfordert alle zugehörigen Kriege. Bitte Konflikte klären oder CWL Stats separat prüfen.");
         if(!stillCurrent())throw Error("Clan gewechselt.");
-        const review=await previewClashPerkEvidence(sb,clanId,cleanTag(ctx.clanTag),facts);
+        const review=await previewClashPerkEvidence(sb,clanId,cleanTag(ctx.clanTag),{...candidate,facts});
         if(!stillCurrent())throw Error("Clan gewechselt.");
         if(review.conflicts)throw Error(review.conflicts+" widersprüchliche Belege. Bitte die Exporte getrennt prüfen.");
         return {...candidate,facts,review};
@@ -621,17 +621,15 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         const complete=planClashPerkMerge(parsed,old,{...mergeOptions,includePartial:false});
         const canImportComplete=complete.insert.length+complete.extend.length>0&&
           !evidence.facts.some(f=>f.kind==="round"&&plan.partial.includes(f.scope));
+        const selected=canImportComplete?await prepare(complete):null;
+        if(selected&&selected.review.snapshot!==plan.review.snapshot)throw Error("Daten geändert. Bitte erneut prüfen.");
         const choice=await askAction({title,message:summary,buttons:[
           ...(canImportComplete?[{value:"complete",text:"Ohne neue Teilkriege",primary:true}]:[]),
           {value:"all",text:"Mit Teilkriegen übernehmen",primary:!canImportComplete},
           {value:"cancel",text:"Abbrechen"}
         ]});
         accepted=choice?.value==="complete"||choice?.value==="all";
-        if(choice?.value==="complete"){
-          const selected=await prepare(complete);
-          if(selected.review.revision!==plan.review.revision)throw Error("Daten geändert. Bitte erneut prüfen.");
-          plan=selected;
-        }
+        if(choice?.value==="complete")plan=selected;
       }else accepted=await confirmAction(summary,{title,
         confirmText:extra.length?"Geprüfte Belege übernehmen":parsed.missedOnly?"Fehlangriffe ergänzen":"Geprüfte Kriege übernehmen"});
       if(!accepted){

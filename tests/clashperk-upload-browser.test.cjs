@@ -124,8 +124,9 @@ async function setup(page,base,role="owner",showDialog=false){
    async rpc(name,args){
     if(name==="cwl_ranked_overview")return {data:{rows:[]}};
     if(name==="cwl_clashperk_batch"&&!args.p_revision){
+     (window.previewBatches??=[]).push(JSON.stringify(args.p_payload));
      const n=args.p_payload.facts.length;
-     return {data:{revision:"synthetic",added:n,identical:0,enriched:0,conflicts:0}};
+     return {data:{revision:String(window.previewBatches.length),snapshot:"stable",added:n,identical:0,enriched:0,conflicts:0}};
     }
     window.testCalls.push({name,args});
     if(window.testRpcError)return {data:null,error:{
@@ -133,6 +134,7 @@ async function setup(page,base,role="owner",showDialog=false){
     }};
     if(name!=="cwl_clashperk_batch"||!args.p_revision)throw Error("Unexpected RPC "+name);
     const p=args.p_payload;
+    if(window.previewBatches[Number(args.p_revision)-1]!==JSON.stringify(p))throw Error("Changed preview payload");
     let inserted=0;
     for(const w of p.wars)if(!window.testWars.some(x=>x.war_key===w.war_key)){
       inserted++;

@@ -33,10 +33,21 @@ begin
   if array_length(string_to_array(def,anchor),1)<>2 then raise exception 'Unexpected restore postcondition'; end if;
   def:=replace(def,anchor,$new$
    if v_src ? 'clashperk_v1' then
+    if exists(select from pg_catalog.jsonb_to_recordset(v_src->'clashperk_v1') e(kind text,scope text,subject text)
+      group by kind,scope,subject having count(*)>1) then raise exception 'duplicate';end if;
+    for v_row in select value from pg_catalog.jsonb_array_elements(v_src->'clashperk_v1') loop
+     if v_row->>'source_clash_tag' is distinct from upper(v_target_tag)
+       or v_row->>'source_clash_tag' is distinct from upper(v_src_tag)
+       or pg_catalog.jsonb_typeof(v_row->'subject') is distinct from 'string'
+       or pg_catalog.jsonb_typeof(v_row->'scope') is distinct from 'string'
+      then raise exception 'Invalid restored source'; end if;
+     perform private.cwl_cp_validate(v_row->>'kind',v_row->>'scope',v_row->>'subject',v_row->'data',upper(v_target_tag));
+    end loop;
     insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data,recorded_at)
      select p_target_clan_id,upper(v_target_tag),kind,scope,subject,data,recorded_at
       from pg_catalog.jsonb_to_recordset(v_src->'clashperk_v1')
         as e(kind text,scope text,subject text,data jsonb,recorded_at timestamptz);
+    perform private.cwl_cp_check_links(p_target_clan_id,upper(v_target_tag),v_src->'clashperk_v1');
    end if;
    v_after:=public.cwl_export_owned_backup(ARRAY[p_target_clan_id]);
    if v_after->'clans'->0->'clashperk_v1' is distinct from v_src->'clashperk_v1'

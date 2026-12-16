@@ -16,6 +16,11 @@ begin
  then raise exception 'Unsafe grants'; end if;
  r:=public.cwl_clashperk_batch(c,p);rev:=r->>'revision';
  if r->>'added'<>'1' or exists(select from private.cwl_clashperk_evidence) then raise exception 'Preview wrote data';end if;
+ begin
+  perform public.cwl_clashperk_batch(c,jsonb_set(p,'{facts,0,data,games}','42'),rev);
+  raise exception 'Changed valid fact accepted';
+ exception when serialization_failure then null;end;
+ if exists(select from private.cwl_clashperk_evidence) then raise exception 'Changed preview wrote';end if;
  perform public.cwl_clashperk_batch(c,p,rev);
  begin
   perform public.cwl_clashperk_batch(c,p,rev); raise exception 'Stale write';
@@ -24,7 +29,7 @@ begin
  if r->>'identical'<>'1' then raise exception 'Retry'; end if;
  q:=jsonb_set(p,'{facts,0,data,loot}','12');
  if public.cwl_clashperk_batch(c,q)->>'enriched'<>'1' then raise exception 'Sparse metadata'; end if;
- perform public.cwl_clashperk_batch(c,q,r->>'revision');
+ perform public.cwl_clashperk_batch(c,q,public.cwl_clashperk_batch(c,q)->>'revision');
  rev:=public.cwl_clashperk_batch(c,p)->>'revision';
  foreach bad in array array[
   jsonb_set(p,'{clanTag}','"#GGP"'),
@@ -37,15 +42,27 @@ begin
   jsonb_set(p,'{facts}','[{"kind":"raid","scope":"2024-01-05","subject":"#QGL","data":{"limit":5,"bonus":1,"attacks":6,"missed":0,"weekends":1,"loot":12,"participation":1}}]')
  ] loop
   begin
-   perform public.cwl_clashperk_batch(c,bad,rev);
+   perform public.cwl_clashperk_batch(c,bad,public.cwl_clashperk_batch(c,bad)->>'revision');
    raise exception 'Invalid input accepted' using errcode='ZX001';
   exception when others then if sqlstate='ZX001' then raise;end if;end;
  end loop;
  q:=p||'{"wars":[{"war_key":"cp:990001","war_type":"normal","started_at":"2024-01-01T10:00:00Z","team_size":5,"opponent_tag":"#QQL","opponent_name":"Synthetic"}],
  "attacks":[{"war_key":"cp:990001","attacker_tag":"#QGL","defender_tag":"#GGL","attack_order":1,"stars":2,"destruction":80}],
  "facts":[{"kind":"hit","scope":"cp:990001","subject":"1","data":{"attacker":"#QGL","defender":"#GGL","home":true,"stars":2,"destruction":80}}]}'::jsonb;
+ rev:=public.cwl_clashperk_batch(c,q)->>'revision';
+ foreach bad in array array[
+  jsonb_set(q,'{wars,0,opponent_name}','"Changed"'),
+  jsonb_set(q,'{attacks,0,attacker_name}','"Changed"'),
+  jsonb_set(q,'{missed}','[{"war_key":"cp:990001","player_tag":"#GGY","missed_count":1}]')
+ ] loop
+  begin
+   perform public.cwl_clashperk_batch(c,bad,rev);
+   raise exception 'Batch substitution';
+  exception when serialization_failure then null;end;
+ end loop;
+ bad:=jsonb_set(q,'{facts,0,data,stars}','1');
  begin
-  perform public.cwl_clashperk_batch(c,jsonb_set(q,'{facts,0,data,stars}','1'),rev);
+  perform public.cwl_clashperk_batch(c,bad,public.cwl_clashperk_batch(c,bad)->>'revision');
   raise exception 'Forged own hit accepted' using errcode='ZX001';
  exception when raise_exception then if sqlerrm<>'Unverified war evidence' then raise; end if;end;
  if exists(select from public.cwl_stat_wars where war_key='cp:990001') then raise exception 'Partial write';end if;
