@@ -7,7 +7,7 @@ test("private staging confines auth, network, PWA and storage",t=>{
  t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const out=path.join(dir,"dist");
  const key="sb_publishable_synthetic_test_1234567890";
- execFileSync(process.execPath,["scripts/staging/build.cjs",out],{env:{...process.env,CWL_STAGING_PUBLISHABLE_KEY:key}});
+ execFileSync(process.execPath,["scripts/staging/build.cjs",out],{env:{...process.env,CWL_OFFLINE_TEST:"1",CWL_STAGING_PUBLISHABLE_KEY:key}});
  const read=name=>fs.readFileSync(path.join(out,name),"utf8");
  const html=read("cloud-app.html"),sync=read("cloud-sync.mjs");
  assert.ok(read("cwl-ranked.css").length>0);
@@ -23,4 +23,14 @@ test("private staging confines auth, network, PWA and storage",t=>{
  assert.match(read("service-worker.js"),/no-store/);
  assert.doesNotMatch(read("service-worker.js"),/caches\.|showNotification/);
  assert.equal(JSON.parse(read("cloud-manifest.webmanifest")).short_name,"CWL TEST");
+});
+test("wrong key, origin and backend are refused before output",t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"staging-guard-"));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const out=path.join(dir,"dist");
+ for(const bad of [{CWL_STAGING_ORIGIN:"https://example.invalid"},{CWL_STAGING_SUPABASE_URL:"https://wrong.supabase.co"},{CWL_STAGING_PUBLISHABLE_KEY:"sb_publishable_invalid_test_1234567890"}]){
+  assert.throws(()=>execFileSync(process.execPath,["scripts/staging/build.cjs",out],{stdio:"pipe",
+   env:{CWL_OFFLINE_TEST:"1",CWL_STAGING_PUBLISHABLE_KEY:"sb_publishable_synthetic_test_1234567890",...bad}}));
+  assert.equal(fs.existsSync(out),false);
+ }
 });

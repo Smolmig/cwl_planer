@@ -2,6 +2,9 @@
 const fs=require("node:fs"),path=require("node:path"),{execFileSync}=require("node:child_process");
 const target="https://pstthfgrkoklqstyftnx.supabase.co";
 const origin="https://cwl-planer-staging.aurallilac1.chatgpt.site";
+if(process.env.CWL_STAGING_SUPABASE_URL&&process.env.CWL_STAGING_SUPABASE_URL!==target)throw Error("Falsches Projekt");
+if(process.env.CWL_STAGING_ORIGIN&&process.env.CWL_STAGING_ORIGIN!==origin)throw Error("Falsche Origin");
+if(require("node:crypto").createHash("sha256").update(process.env.CWL_STAGING_PUBLISHABLE_KEY||"").digest("hex")!=="5acbe8d613076649159622943a615894ff80b7beaec1c5f67e85418fe725a575"&&!(process.env.CWL_OFFLINE_TEST==="1"&&process.env.CWL_STAGING_PUBLISHABLE_KEY==="sb_publishable_synthetic_test_1234567890"))throw Error("Unbekannter Projektschlüssel");
 const out=process.argv[2];
 execFileSync(process.execPath,[path.resolve(__dirname,"../build_clashperk_staging_preview.cjs"),out],
  {env:{...process.env,CWL_STAGING_SUPABASE_URL:target,CWL_STAGING_STRATEGIC:"false"}});
@@ -34,3 +37,6 @@ for(const file of fs.readdirSync(out)){
  [...src.matchAll(/sb_publishable_[\w-]+/g)].some(([k])=>k!==process.env.CWL_STAGING_PUBLISHABLE_KEY))
  throw Error("Unexpected production or key reference: "+file);
 }
+for(const file of ["check.html","check.mjs","Aurora.zip"])
+ fs.copyFileSync(path.join(__dirname,file),path.join(out,file));
+edit("check.mjs","__KEY__",process.env.CWL_STAGING_PUBLISHABLE_KEY);

@@ -17,7 +17,7 @@ begin
      (select count(*) from public.cwl_cloud_profiles where clan_id=own and jsonb_array_length(profile_json->'members')=18)<>1 or
      (select count(*) from public.cwl_stat_wars)<>2 or
      exists(select from public.cwl_stat_wars where clan_id=other) or
-     (select count(*) from private.cwl_ranked_tournament_facts)<>1 or
+     (select count(*) from private.cwl_ranked_tournament_facts)<>2 or
      (select count(*) from public.cwl_activity_campaigns)<>(case when u.email like 'owner%' then 1 else 0 end)
   then raise exception 'Isolation failed %',u.email; end if;
   update public.cwl_stat_wars set opponent_name='probe' where clan_id=other;

@@ -1,16 +1,22 @@
-name: Prepare private CWL staging deployment
+name: CWL staging candidate
 on:
   workflow_dispatch:
     inputs:
       source:
-        description: main or reviewed PR number
+        description: main, PR number, branch:name or commit
         required: true
         default: main
       sha:
-        description: Reviewed full head SHA
+        description: Independently reviewed full head SHA
+        required: true
+      schema:
+        description: Verified latest staging migration version
         required: true
 permissions:
   contents: read
+concurrency:
+  group: cwl-staging-candidate
+  cancel-in-progress: false
 jobs:
   prepare:
     if: github.ref == 'refs/heads/main' && github.repository == 'Smolmig/cwl_planer'
@@ -20,12 +26,25 @@ jobs:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
         with:
           persist-credentials: false
-      - name: Validate exact source and build without executing PR scripts
+      - name: Build from regular Git blobs with trusted main tools
         env:
           SOURCE: ${{ inputs.source }}
           SHA: ${{ inputs.sha }}
-          CWL_STAGING_PUBLISHABLE_KEY: sb_publishable_synthetic_test_1234567890
+          STAGING_SCHEMA: ${{ inputs.schema }}
+          PUBLIC_KEY: ${{ vars.CWL_STAGING_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
-          bash scripts/staging/candidate.sh "$SOURCE" "$SHA" "$RUNNER_TEMP/dist" | tee -a "$GITHUB_STEP_SUMMARY"
-          echo "Source $SOURCE at $SHA. Compare digest before private Sites promotion." >> "$GITHUB_STEP_SUMMARY"
+          if [[ -z "$PUBLIC_KEY" ]]; then
+            PUBLIC_KEY=$(curl --fail --silent --show-error --max-time 20 https://cwl-planer-staging.aurallilac1.chatgpt.site/cloud-sync.mjs | grep -oE 'sb_publishable_[a-zA-Z0-9_-]+' | sort -u)
+          fi
+          export CWL_STAGING_PUBLISHABLE_KEY="$PUBLIC_KEY"
+          bash scripts/staging/candidate.sh "$SOURCE" "$SHA" "$RUNNER_TEMP/candidate" | tee -a "$GITHUB_STEP_SUMMARY"
+          cat "$RUNNER_TEMP/candidate/dist/stand.json" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: staging-${{ inputs.sha }}-${{ github.run_id }}-${{ github.run_attempt }}
+          path: |
+            ${{ runner.temp }}/candidate/staging.tar
+            ${{ runner.temp }}/candidate/staging.sha256
+          retention-days: 3
+          if-no-files-found: error
