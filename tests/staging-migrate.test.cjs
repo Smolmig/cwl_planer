@@ -1,0 +1,46 @@
+const {test}=require("node:test");const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+const {execFileSync}=require("node:child_process");
+const root=path.resolve(__dirname,"..");const g=require(path.join(root,"scripts/staging/migrate/guard.cjs"));
+const T="pstthfgrkoklqstyftnx",L="yjldnvfwposfwmzmcsow";
+test("Verbindungs-URL: nur Test-Projekt",()=>{
+ assert.equal(g.checkDbUrl(`postgres://postgres.${T}:x@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`).kind,"pooler");
+ assert.equal(g.checkDbUrl(`postgresql://postgres:x@db.${T}.supabase.co:5432/postgres`).kind,"direct");
+ for(const bad of [`postgres://postgres.${L}:x@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`,`postgres://postgres:x@db.${L}.supabase.co:5432/postgres`,
+  `postgres://postgres.${T}.${L}:x@h.pooler.supabase.com/postgres`,`postgres://postgres.${T}:x@evil.example/postgres`,`postgres://postgres:x@db.${T}.evil.example/postgres`,
+  `postgres://postgres.${T}:x@h.pooler.supabase.com/other`,`https://db.${T}.supabase.co/postgres`,"kaputt",`postgres://postgres.abcdefghijklmnopqrst:x@h.pooler.supabase.com/postgres`])
+  assert.throws(()=>g.checkDbUrl(bad),undefined,bad.replace(/:x@/,":***@"));
+});
+function pack(){const d=fs.mkdtempSync(path.join(os.tmpdir(),"mig-"));execFileSync(process.execPath,[path.join(root,"scripts/staging/migrate/package.cjs"),d]);return d;}
+test("Paket + Manifest gültig; Manipulation und Fremddateien werden abgelehnt",t=>{
+ const d=pack();t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+ assert.ok(g.loadManifest(d).length>=1);
+ const f=fs.readdirSync(d).find(x=>x.endsWith(".sql"));
+ fs.appendFileSync(path.join(d,f),"\n-- x");assert.throws(()=>g.loadManifest(d),/Prüfsumme weicht ab/);
+ fs.writeFileSync(path.join(d,f),fs.readFileSync(path.join(root,"scripts/staging/migrations",f)));g.loadManifest(d);
+ fs.writeFileSync(path.join(d,"0099_extra.sql"),"select 1");assert.throws(()=>g.loadManifest(d),/nicht im Manifest/);
+});
+test("Gefährliche/produktionsnahe Inhalte werden abgelehnt",t=>{
+ const d=fs.mkdtempSync(path.join(os.tmpdir(),"mig-"));t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+ const cases={"0001_a.sql":`select 'cwl_staging_pstthfgrkoklqstyftnx'; -- ${L}`,"0002_a.sql":"select 'cwl_staging_pstthfgrkoklqstyftnx'; alter role postgres with superuser","0003_a.sql":"drop schema public cascade -- cwl_staging_pstthfgrkoklqstyftnx","0004_a.sql":"select 1"};
+ for(const [n,c] of Object.entries(cases)){
+  for(const f of fs.readdirSync(d))fs.rmSync(path.join(d,f));
+  fs.writeFileSync(path.join(d,n),c);fs.writeFileSync(path.join(d,"manifest.json"),JSON.stringify({project:T,migrations:[{name:n,sha256:g.sha(Buffer.from(c))}]}));
+  assert.throws(()=>g.loadManifest(d),/abgelehnt|Staging-Marker/,n);
+ }
+ fs.writeFileSync(path.join(d,"manifest.json"),JSON.stringify({project:L,migrations:[]}));assert.throws(()=>g.loadManifest(d),/Test-Projekt/);
+});
+test("Runner bricht ohne gültige URL ab und gibt keine Verbindung aus",t=>{
+ const d=pack();t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
+ for(const url of [undefined,`postgres://postgres.${L}:geheim123@aws-0-eu-central-1.pooler.supabase.com:6543/postgres`]){
+  const r=require("node:child_process").spawnSync(process.execPath,[path.join(root,"scripts/staging/migrate/apply.cjs"),d,"apply"],{encoding:"utf8",env:{...process.env,TEST_DB_URL:url||""}});
+  assert.notEqual(r.status,0);assert.doesNotMatch(r.stdout+r.stderr,/geheim123/);
+ }
+});
+test("Workflow: nur manuell, nur main, geschützte Environment, kein Produktionsbezug",()=>{
+ const w=fs.readFileSync(path.join(root,"scripts/staging/migrate/test-repo/migrate.yml"),"utf8");
+ assert.match(w,/workflow_dispatch/);assert.doesNotMatch(w,/pull_request|push:|schedule:|pull_request_target/);
+ assert.match(w,/environment: staging-test/);assert.match(w,/github\.ref == 'refs\/heads\/main'/);
+ assert.match(w,/contents: read/);assert.doesNotMatch(w,new RegExp(L));
+ assert.match(w,/TEST_DB_URL: \$\{\{ secrets\.TEST_DB_URL \}\}/);
+});
