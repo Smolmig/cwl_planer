@@ -56,3 +56,12 @@ test("Clash-Sync: Edge-Funktion und SQL sind fail-closed und nur für Praxisclan
  assert.match(sql,/grant execute on function public\.cwl_lab_sync_finish\(uuid,boolean,jsonb\) to service_role/);
  assert.doesNotMatch(sql,/grant execute[^;]*cwl_lab_sync_finish[^;]*authenticated/);
 });
+test("install-pending.sql ist aktuell, atomar und nur für das Testprojekt",()=>{
+ const d=p=>fs.readFileSync(path.join(root,"scripts/staging/lab",p),"utf8");
+ const b=d("install-pending.sql");
+ assert.ok(b.includes(d("lab-sim.sql"))&&b.includes(d("probe-sim.sql")),"bundle-pending.sh erneut ausführen");
+ assert.match(b,/^[^\n]*\n[^\n]*\nbegin;/);assert.match(b.trim(),/commit;$/);
+ assert.match(b,/Missing staging marker/);
+ assert.doesNotMatch(b,/yjldnvfwposfwmzmcsow|service_role\s+key|sb_secret_/);
+ assert.match(b,/PROBE_OK/);
+});

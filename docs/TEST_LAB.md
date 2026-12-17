@@ -27,3 +27,17 @@ Edge Function `coc-lab-sync` (Quelle: `scripts/staging/lab/functions/coc-lab-syn
 
 ## Qualitätssicherung
 `tests/staging-lab*.test.cjs` (Quellpfad-Ausschluss, Bundle, SQL-Guards, Simulation, Browser), Workflow `staging-lab-browser.yml` (Chromium + WebKit, synthetisch, ohne Netz/Secrets). DB-Negativ-/Funktionsprobe mit Rollback: `scripts/staging/lab/probe.sql` (anon, vize/beobachter, service-only, synthetische Clans, Rate-Limit; am 17.12.2026 im Test-Supabase bestanden). **Nicht** abgedeckt: Anmeldung als Praxis-Konto in externer Browser-UAT (Kennwort bewusst kein CI-Secret), echte Geräte, PWA-Update.
+
+## Ausstehende Test-DB-Installation (eine Bestätigung)
+`scripts/staging/lab/install-pending.sql` (erzeugt via `bundle-pending.sh` aus `lab-sim.sql` + `probe-sim.sql`) enthält in **einer** Transaktion: Simulationsclan-Funktionen, `scope`-Spalte, CI-Testidentität `labci` und die Rollback-Probe (Sentinel `PROBE_OK`). Schlägt irgendetwas fehl, bleibt die DB unverändert. Nur Test-Supabase `pstthfgrkoklqstyftnx`; Fail-closed über den Staging-Marker. Danach einmalig im Test-SQL-Editor `select * from cwl_staging_pstthfgrkoklqstyftnx.rotate_ci_login();` und Kennwort als Secret `CWL_STAGING_UAT_LABCI` ablegen. **Status: vorbereitet, nicht installiert, lokal nicht gegen Postgres ausgeführt** (kein Supabase-Schema im Container).
+
+## Untersuchung: TEST-Migrationen ohne wiederholte Tool-Bestätigung
+Anforderung: nur Test-Projekt, Produktion unverändert, keine Umgehung der Freigaben.
+| Option | Zugang | Bewertung |
+|---|---|---|
+| A. Supabase-Access-Token (Management-API/CLI) im Workflow | Personal Access Token ist kontoweit, nicht projektgebunden | **Abgelehnt**: würde auch Produktion erreichbar machen |
+| B. Direkte Test-DB-Verbindung (Test-DB-Kennwort, Pooler-URL) als Secret in einer geschützten GitHub-Environment `staging-test` | projektgebunden, kein Zugriff auf Produktion | **Empfohlen, einfachste Variante**: Workflow nur `workflow_dispatch` auf `main`, führt ausschließlich Dateien aus `scripts/staging/migrations/` aus, prüft Marker `rotate_logins()` und Projekt-Ref, Prüfsummen-Tabelle, jede Migration in einer Transaktion, Environment mit Pflicht-Reviewer |
+| C. Edge Function `staging-migrate` im Test-Projekt, Authentisierung per GitHub-OIDC (Repo, Ref `main`, Environment, Audience), SQL aus dem Repo-Commit | kein dauerhaftes Secret | Sicherste Variante, aber mehr Code (JWKS-Prüfung, Allowlist, Hash); einmalige Installation wieder mit Tool-Bestätigung |
+| D. Weiter per MCP | Bestätigung je Schreibaufruf | Gewollte Schutzschranke, bleibt Standard für Produktion und für Neues |
+
+**Einmalige Schritte durch Oliver (nicht von mir ausführbar, GitHub-Secrets sind über den Proxy gesperrt):** Environment `staging-test` anlegen (Reviewer = Oliver, nur Branch `main`), Secret `TEST_DB_URL` mit der Pooler-Verbindung des Test-Projekts eintragen. Danach genügt eine Genehmigung in der GitHub-App (iPhone-tauglich) statt einer Tool-Bestätigung. Umsetzung (Workflow, Ordner, Prüfsummen) erst nach deiner Wahl B oder C; Produktions-Berechtigungen bleiben in jedem Fall unberührt. Neue Test-SQL-Änderungen laufen bis dahin gebündelt über eine Bestätigung.
