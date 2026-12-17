@@ -89,3 +89,29 @@ test("seven distinct CWL matches require both sides and keep league bonus separa
  rounds.rows[1][10]=81;
  assert.throws(parse,/Rundenergebnis/);
 });
+
+test("automatic import never requests metadata or fabricates a date; safe tagged rows survive",()=>{
+ const tagged=season(0,"1 Jan – 29 Jan 2024 ("+clan+")");
+ const books=[[raid(1)],[capital("2024-01-05")],[raid(52)],[season()],[tagged]];
+ const {extra}=classifyBooks(books.map((workbook,index)=>({workbook,index})),clan);
+ const result=collectEvidence({},extra,clan,{now:Date.UTC(2025,0,1),automatic:true,
+  scopeFor:()=>assert.fail("Metadata prompt must not be used")});
+ assert.deepEqual(result.facts.map(f=>[f.kind,f.scope]),[
+  ["capital","2024-01-05"],["raid","2024-01-05"],["season","2024-01-01/2024-01-29"]]);
+ assert.deepEqual(result.skipped.map(f=>f.index),[2,3]);
+ assert.equal(result.facts[2].data.donated,0);
+ assert.ok(!("received" in result.facts[2].data));
+});
+test("automatic import leaves ambiguous single-weekend raids untouched, keeps dated capital facts",()=>{
+ const books=[[raid(1)],[capital("2024-01-05")],[capital("2024-01-12")]];
+ const {extra}=classifyBooks(books.map((workbook,index)=>({workbook,index})),clan);
+ const result=collectEvidence({},extra,clan,{now:Date.UTC(2025,0,1),automatic:true});
+ assert.equal(result.facts.length,2);
+ assert.ok(result.facts.every(f=>f.kind==="capital"));
+ assert.equal(result.skipped.length,1);
+});
+test("automatic import keeps contradictory proven evidence fail-closed",()=>{
+ const a=season(1,"1 Jan – 29 Jan 2024 ("+clan+")"),b=season(2,a.name);
+ const {extra}=classifyBooks([[a],[b]].map((workbook,index)=>({workbook,index})),clan);
+ assert.throws(()=>collectEvidence({},extra,clan,{now:Date.UTC(2025,0,1),automatic:true}),/Abweichende/);
+});

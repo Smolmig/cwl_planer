@@ -4,6 +4,12 @@
 
 <a id="originalinventur-15122026--acht-relevante-exporttypen"></a>
 
+## Automatik ohne Metadatendialog – Nacharbeit #492 (17.12.2026)
+
+Teilkorrektur im Draft: Die App fordert keine Zeiträume, Modi oder Exportdaten mehr an. Der bisherige serverseitige Datums-/Scope-Vertrag und die revisionsgebundene Bestätigung bleiben unverändert. Ohne nachgewiesenen Clan/Scope werden War Stats, Last Played Wars, Members, mehrwöchige Raids und nicht eindeutig clanbezogene Season Stats mit Begründung ausgelassen; eindeutig abgeglichene Einzelwochenenden und CWL-Runden können weiter übernommen werden. Nicht auflösbare CWL-/Raid-Zuordnungen werden als ganze Zusatzbeleggruppe ausgelassen, Datenwidersprüche bleiben fail-closed. Eine ausdrücklich im Blatt belegte Clanbindung und ein gültiger Saisonzeitraum sind für datierte Saisonbelege erforderlich. Keine Annahme aus Dateiname, Uploadzeit oder Current Clan. Kein neues undatiertes SQL-Speicherformat in dieser Teilkorrektur.
+
+**Noch offen:** sichere Bestandszuordnung weiterer Scope-Belege, undatierte Evidenz mit geprüftem Daten-/Restore-Vertrag soweit tragfähig, gruppenweises Isolieren von Fremdclan-/Konfliktdateien, Test aller 19 privaten Originale, tatsächlicher Tabwechsel und Rollen-/HTTP-/Restore-Gates. Nicht als vollständigen Import oder produktive Freigabe behandeln. Die nachfolgende Originalinventur ist historischer Beleg, keine Anweisung zur manuellen Texteingabe.
+
 ## Originalinventur 15.12.2026 – neun relevante Exporttypen
 
 Privat bereitgestelltes ZIP mit 17 XLSX, 38 Tabellenblättern einschließlich Header-only-Blätter, ergänzt um zwei separate Capital-Raids-Originale (Limit 52 und Limit 1) (insgesamt 19 XLSX/40 Blätter). Keine Originaldateien, Tags/Namen/Discord-IDs oder personenbezogene Einzelzeilen im Repo. Analyse der tatsächlichen XLSX-Zellen, keine Produktionsabfrage oder Speicherung. Die frühere 100-CW-Messung unten/#468 ist ein älterer Export, nicht zusätzlich zu den neuen Zeilen zu addieren.

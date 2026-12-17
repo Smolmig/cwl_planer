@@ -16,6 +16,7 @@ const headers={
 const labels={war:"War Stats",league:"CWL Stats",member:"Mitglieder",last:"Letzte Kriege",
  capital:"Clankapital",raid:"Raids",season:"Saison",log:"Angriffe",miss:"Verpasste Angriffe"};
 const DAY=86400000;
+class UnresolvedScope extends Error {}
 function check(ok,message="ClashPerk-Werte widersprechen sich oder fehlen. Bitte Export prüfen."){
  if(!ok)throw Error(message);
 }
@@ -81,7 +82,7 @@ function leagueFacts(book,clan,parsed,put){
   const candidates=parsed.wars.filter(w=>w.war_type==="cwl"&&w.opponent_tag===player(r[7])&&w.team_size===rows.length)
    .filter(w=>own===fingerprint(parsed.events.filter(e=>e.war_key===w.war_key&&e.home)
     .map(e=>[e.attacker_tag,e.defender_tag,e.stars,e.reportedDestruction,e.position,e.attacker_th,e.target,e.defender_th])));
-  check(candidates.length===1,"CWL-Runde nicht eindeutig. Bitte den zugehörigen CWL Attack Log mit auswählen.");
+  if(candidates.length!==1)throw new UnresolvedScope("CWL-Runde nicht eindeutig. Den zugehörigen CWL Attack Log mit auswählen.");
   const w=candidates[0],key=w.war_key;
   check(!used.has(key));used.add(key);
   const events=parsed.events.filter(e=>e.war_key===key);
@@ -173,8 +174,8 @@ export function classifyBooks(books,clan){
  }
  return {history,extra};
 }
-export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>null}={}){
- const byKey=new Map(),notes=[],weekends=new Map();
+export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>null,automatic=false}={}){
+ const byKey=new Map(),notes=[],skipped=[],weekends=new Map();
  function put(kind,scope,subject,data){
   const key=[kind,scope,subject].join("|"),old=byKey.get(key);
   const fields=Object.fromEntries(Object.entries(data).filter(([,v])=>v!=null));
@@ -194,8 +195,21 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
    check(book.every(s=>s.rows.length===1),"Unvollständige Exportdatei.");
    notes.push(label+" · leer");continue;
   }
+  const omit=reason=>{skipped.push({index:item.index,label,reason});notes.push(label+" · nicht übernommen: "+reason);};
+  if(automatic){
+   // The existing server/restore contract requires a proven dated scope.
+   // Never substitute upload date, file name, or current clan membership.
+   if(["war","last"].includes(kind)){omit("Zeitraum oder Kriegsart nicht eindeutig belegt");continue;}
+   if(kind==="member"){omit("Exportdatum und Clanbindung nicht eindeutig belegt");continue;}
+   if(kind==="raid"&&rows[0][8]!==1){omit("Wochenenden nicht eindeutig datiert");continue;}
+   if(kind==="season"&&!book[0].name.endsWith("("+clan+")")){omit("Clan nicht eindeutig im Export belegt");continue;}
+  }
+  // CWL validation may discover a missing match after earlier rounds.
+  // Never leave partial evidence for a skipped workbook.
+  const before=automatic?new Map(byKey):null;
+  try{
   if(kind==="season"){
-   scope=season(book[0].name,now);
+   scope=season(automatic?book[0].name.slice(0,-("("+clan+")").length).trim():book[0].name,now);
    for(const r of rows)put(kind,scope,player(r[1]),values(r,{th:6,donated:7,received:8,versusAttacks:10,trophies:11,
     endTrophies:12,versus:13,warStars:14,cwlStars:15,gold:16,elixir:17,dark:18,games:19,loot:20,contributed:21}));
   }else if(kind==="capital"){
@@ -213,7 +227,7 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
     num(r[7],count)<=count&&num(r[2])>=0);
    const match=[...weekends].filter(([,w])=>w.loot===sum(rows,2)&&w.attacks===sum(rows,5));
    if(count===1){
-    check(match.length===1,"Für einzelne Raids den abgeschlossenen, eindeutig passenden Clankapital-Export mit auswählen.");
+    if(match.length!==1)throw new UnresolvedScope("Für einzelne Raids den abgeschlossenen, eindeutig passenden Clankapital-Export mit auswählen.");
     scope=match[0][0];
    }else scope=day(scopeFor(item,"Exportdatum (JJJJ-MM-TT), Zeitraum unbekannt"),now)+"/"+count;
    for(const r of rows)put(kind,scope,player(r[1]),values(r,{loot:2,limit:3,bonus:4,attacks:5,missed:6,participation:7,weekends:8}));
@@ -239,6 +253,11 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
   }
   if(kind==="raid"&&scope.includes("/"))scope="Stand "+scope.split("/")[0]+" · "+scope.split("/")[1]+" Wochenenden, Zeitraum offen";
   notes.push(label+" · "+rows.length+(rows.length===1?" Zeile · ":" Zeilen · ")+scope);
+  }catch(error){
+   if(!automatic||!(error instanceof UnresolvedScope))throw error;
+   byKey.clear();for(const [k,v] of before)byKey.set(k,v);
+   omit(error.message);
+  }
  }
- return {facts:[...byKey.values()],notes};
+ return {facts:[...byKey.values()],notes,skipped};
 }
