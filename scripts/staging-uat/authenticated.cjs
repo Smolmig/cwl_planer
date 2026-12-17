@@ -108,7 +108,10 @@ async function importAll(page,{confirm,set=files}){
     log(name,"Split 2 Vorschau:",JSON.stringify((b.preview||"").slice(0,900)));
     const c=await importAll(page,{confirm:true,set:[...files].reverse()});
     log(name,"Split 3 (alles, umgekehrt):",JSON.stringify(c.feedback.slice(0,200)));
-    assert.match(c.feedback,/Keine neuen|bereits/i,"full set after split must be identical");
+    assert.match(c.feedback,/übernommen/,"remaining supplementary data is added once the CWL attack log is selected together");
+    const d=await importAll(page,{confirm:true,set:files});
+    log(name,"Split 4 (alles erneut):",JSON.stringify(d.feedback.slice(0,200)));
+    assert.match(d.feedback,/Keine neuen|bereits/i,"converged state must be identical");
    }
    const aborted=await importAll(page,{confirm:false});
    log(name,"Abbruch:",JSON.stringify(aborted.feedback.slice(0,200)));
