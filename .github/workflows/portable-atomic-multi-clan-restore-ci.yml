@@ -4,6 +4,7 @@ on:
     paths:
       - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
       - 'supabase/migrations/20261217101500_clashperk_undated.sql'
+      - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
       - 'supabase/migrations/20261215220100_clashperk_portable.sql'
       - 'tests/sql/clashperk-portable-*.sql'
       - '.github/workflows/portable-atomic-multi-clan-restore-ci.yml'
@@ -18,6 +19,7 @@ on:
     paths:
       - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
       - 'supabase/migrations/20261217101500_clashperk_undated.sql'
+      - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
       - 'supabase/migrations/20261215220100_clashperk_portable.sql'
       - 'tests/sql/clashperk-portable-*.sql'
       - '.github/workflows/portable-atomic-multi-clan-restore-ci.yml'
@@ -70,6 +72,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215220000_clashperk_evidence.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215220100_clashperk_portable.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217101500_clashperk_undated.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-portable-check.sql
           if psql -X -qAt -v ON_ERROR_STOP=1 -c "
             SET ROLE anon;
