@@ -7,7 +7,7 @@ const {chromium,webkit}=require("playwright");
 const assert=require("node:assert/strict");
 const ORIGIN="https://cwl-planer-test.github.io";
 const API="https://pstthfgrkoklqstyftnx.supabase.co";
-const logins=JSON.parse(process.env.CWL_UAT_LOGINS||"{}");
+const logins={owner:process.env.UAT_OWNER,vize:process.env.UAT_VIZE,beobachter:process.env.UAT_BEOBACHTER,"owner-b":process.env.UAT_OWNER_B};
 for(const v of Object.values(logins))if(v)console.log("::add-mask::"+v);
 const expected=process.env.EXPECTED_APP;
 assert.match(expected||"",/^[a-f0-9]{40}$/);
