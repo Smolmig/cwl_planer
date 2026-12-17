@@ -15,3 +15,9 @@ Synthetische Clans Aurora/Borealis gehören CI (`scripts/staging/reset.sql`) und
 
 ## Rückfall
 Testrepo-Commit `0f58efd` (#492-Kandidat `4c2fec6`) per Revert/Neu-Deployment wiederherstellen. Lab-Tabellen sind rein additiv.
+
+## Simulation (Etappe C, Engine)
+`scripts/staging/lab/sim/cwl-lab-sim.mjs`: deterministische Szenarien (Seed, Start/Pause/Schritt/Reset/Restore), Quelle immer gekennzeichnet (`synthetic`/`recorded`/`live`, nie vermischt). Antworten sind Clash-förmig und laufen durch die echte `buildWarSnapshot`-Fachlogik; laufender Krieg wird nie final, Missed-Log nur bei vollständigem Endstand, unvollständige Daten werden abgewiesen, API-Fehler (401/403/429/5xx/Timeout/404) erzeugen keine Daten. Szenarien: `cw-lifecycle`, `api-errors`, `partial-roster`, `late-and-repeat`. Tests: `tests/staging-lab-sim.test.cjs`. **Noch offen:** UI-Anbindung/Schreiben in einen Simulationsclan, CWL-7-Tage, Raid, Ranked, Beitritt/Austritt, Grind.
+
+## Clash-API (Etappe B) – Stand
+Nicht umgesetzt: benötigt `COC_API_KEY` als Secret im Test-Supabase (Edge Functions → Secrets), IP-Freigabe laut `API_PROXY_TEST.md`. Kein Produktionstoken, kein Prod-Cron.
