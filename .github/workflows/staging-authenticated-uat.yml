@@ -1,0 +1,35 @@
+name: CWL external staging authenticated UAT
+# Manual only. Targets the single GitHub TEST site and the isolated Test-Supabase.
+# Logins are synthetic, rotated by an administrator before AND invalidated after each run.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Required exact deployed app SHA
+        required: true
+        type: string
+      logins:
+        description: JSON {"owner":"..","vize":"..","beobachter":"..","owner-b":".."} (synthetic test accounts only)
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  uat:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Authenticated role/import/dedupe/abort checks
+        env:
+          EXPECTED_APP: ${{ inputs.expected_sha }}
+          CWL_UAT_LOGINS: ${{ inputs.logins }}
+        run: node scripts/staging-uat/authenticated.cjs

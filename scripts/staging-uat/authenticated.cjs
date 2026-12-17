@@ -1,0 +1,102 @@
+"use strict";
+// External authenticated UAT against the single GitHub TEST site only.
+// Synthetic Aurora export set, isolated Test-Supabase. Never run against LIVE.
+const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
+const {execFileSync}=require("node:child_process");
+const {chromium,webkit}=require("playwright");
+const assert=require("node:assert/strict");
+const ORIGIN="https://cwl-planer-test.github.io";
+const API="https://pstthfgrkoklqstyftnx.supabase.co";
+const logins=JSON.parse(process.env.CWL_UAT_LOGINS||"{}");
+const expected=process.env.EXPECTED_APP;
+assert.match(expected||"",/^[a-f0-9]{40}$/);
+for(const l of ["owner","vize","beobachter","owner-b"])assert.ok(logins[l],"Missing login "+l);
+const dir=fs.mkdtempSync(path.join(os.tmpdir(),"aurora-"));
+execFileSync("unzip",["-q",path.join(__dirname,"Aurora.zip"),"-d",dir]);
+const files=fs.readdirSync(dir).filter(f=>f.endsWith(".xlsx")).sort().map(f=>path.join(dir,f));
+assert.equal(files.length,11);
+const report=[];
+const log=(...a)=>{console.log(...a);report.push(a.join(" "))};
+
+async function session(request,key,login){
+ const r=await request.post(API+"/auth/v1/token?grant_type=password",{
+  headers:{apikey:key,"Content-Type":"application/json"},
+  data:{email:login+"@cwl.example.invalid",password:logins[login]}});
+ assert.equal(r.status(),200,"Login "+login);
+ const s=await r.json();
+ s.expires_at=Math.floor(Date.now()/1000)+s.expires_in;
+ return s;
+}
+async function open(browser,request,key,login){
+ const context=await browser.newContext({viewport:{width:390,height:844}});
+ const s=await session(request,key,login);
+ await context.addInitScript(([k,v])=>{if(location.origin==="https://cwl-planer-test.github.io")localStorage.setItem(k,v)},["cwl-staging-auth-v1",JSON.stringify(s)]);
+ const page=await context.newPage();
+ const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ await page.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
+ await page.locator("#statsNav:not([hidden])").waitFor({timeout:30000});
+ await page.locator("#statsNav").click();
+ await page.locator("#statsImportEntry").waitFor({state:"attached",timeout:15000});
+ return {context,page,errors};
+}
+const feedback=p=>p.locator("#statsFeedback").innerText();
+async function settle(page){
+ await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled,null,{timeout:90000});
+}
+async function importAll(page,{confirm}){
+ await page.locator("#statsImportFile").setInputFiles(files);
+ const button=page.getByRole("button",{name:/übernehmen|ergänzen|Importieren/}).first();
+ const appeared=await button.waitFor({timeout:60000}).then(()=>true,()=>false);
+ let preview=null;
+ if(appeared){
+  preview=await page.locator("[role=dialog],.inline-action,.modal").first().innerText().catch(()=>"(Dialogtext nicht lesbar)");
+  if(confirm)await button.click();
+  else await page.getByRole("button",{name:/Abbrechen/}).first().click();
+ }
+ await settle(page);
+ return {preview,feedback:await feedback(page)};
+}
+(async()=>{
+ const sync=await (await fetch(ORIGIN+"/cloud-sync.mjs")).text();
+ const key=sync.match(/sb_publishable_[A-Za-z0-9_-]+/)[0];
+ const build=await (await fetch(ORIGIN+"/stand.json")).json();
+ assert.equal(build.app,expected,"Deployed app SHA");
+ log("App",build.app,"Schema",build.stagingSchema);
+ for(const [name,type] of [["chromium",chromium],["webkit",webkit]]){
+  const browser=await type.launch();
+  try{
+   const request=(await browser.newContext()).request;
+   // 1 Roles
+   for(const [login,canImport] of [["owner",true],["vize",true],["beobachter",false],["owner-b",true]]){
+    const {context,page,errors}=await open(browser,request,key,login);
+    const visible=await page.locator("#statsImportButton").isVisible();
+    assert.equal(visible,canImport,name+" "+login+" import button");
+    assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"no overflow");
+    assert.deepEqual(errors,[],name+" "+login+" page errors");
+    log(name,"Rolle",login,"Importknopf",visible?"sichtbar":"verborgen","OK");
+    await context.close();
+   }
+   // 2 Abort writes nothing, 3 import, 4 repeat = dedupe
+   const {context,page,errors}=await open(browser,request,key,"owner");
+   const aborted=await importAll(page,{confirm:false});
+   log(name,"Abbruch:",JSON.stringify(aborted.feedback.slice(0,200)));
+   assert.match(aborted.feedback,/abgebrochen|Keine Daten|keine Daten/i,"abort feedback");
+   const first=await importAll(page,{confirm:true});
+   log(name,"Vorschau:",JSON.stringify((first.preview||"").slice(0,600)));
+   log(name,"Import:",JSON.stringify(first.feedback.slice(0,300)));
+   const second=await importAll(page,{confirm:true});
+   log(name,"Wiederholung:",JSON.stringify(second.feedback.slice(0,300)));
+   assert.match(second.feedback,/bereits|keine neuen|Keine neuen|unverändert/i,"repeat must not add rows");
+   assert.deepEqual(errors,[],name+" owner page errors");
+   await context.close();
+   // 5 viewer upload attempt
+   const v=await open(browser,request,key,"beobachter");
+   await v.page.locator("#statsImportFile").setInputFiles(files).catch(()=>{});
+   await v.page.waitForTimeout(2000);
+   const vf=await feedback(v.page);
+   log(name,"Beobachter-Uploadversuch:",JSON.stringify(vf.slice(0,200)));
+   await v.context.close();
+  }finally{await browser.close()}
+ }
+ fs.writeFileSync(process.env.GITHUB_STEP_SUMMARY||"/dev/null","## Authenticated staging UAT\n```\n"+report.join("\n")+"\n```\n",{flag:"a"});
+})().catch(e=>{console.error("FAILED:",e.message);fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY||"/dev/null","\nFAILED: "+e.message+"\n```\n"+report.join("\n")+"\n```\n");process.exitCode=1});
