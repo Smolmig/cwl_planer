@@ -1,0 +1,109 @@
+# App-Shell und modulare Grundarchitektur (Etappen A–F)
+
+Stand: 18.12.2026 · Branch `claude/project-thread-mrqzje` · Draft-PR [#496](https://github.com/Smolmig/cwl_planer/pull/496) · Issues #46, #356, #226, #103, #178, #176 · Roadmap #121.
+Status: **umgesetzt und per Chromium geprüft, nicht gemergt, nicht veröffentlicht, nicht auf TEST deployt, nicht manuell abgenommen.**
+Entscheidungsgrundlage: Produktentscheidung vom 18.12. (Obsidian Gold V4.1 für die ganze App, Navigation Plan/Kader/Einsätze/Statistik + Clan-Tools, Zahnrad = Schnellmenü, Gastmodus ohne Cloud-Speicherung).
+
+## 1. Vorgehen und Schutz laufender Arbeiten
+
+Die Grundlage liegt vollständig in einem **neuen, isolierten Verzeichnis `planner-ui/`** mit eigener Vorschauseite `planner-ui/preview.html`. Geändert wurde **keine** Datei von `cloud-app.html`, `cloud-sync.mjs`, Service Worker, Manifesten, Version/Changelog oder bestehenden Modulen. Damit gibt es keine Überschneidung mit #492 (ClashPerk-Import), #493 (Staging), #495 (TEST-Labor) und dem vorhandenen Testkandidaten. Wiederverwendet (unverändert): `cwl-planning-core.js` (`planCwl`) und `cwl-stats-core.mjs`.
+
+Kein Netzwerk, kein Supabase, keine Secrets. Alle Daten der Vorschau sind synthetische Fixtures (`planner-ui/fixtures.mjs`, Tags `#0000…`/`#2PQ`).
+
+## 2. Modulgrenzen
+
+| Schicht | Dateien | Regel |
+|---|---|---|
+| Tokens/Stil | `tokens.css`, `components.css` | Nur `--pl-*`-Variablen, Obsidian Gold V4.1 (Hintergrund #090909, Fläche #111112, Linie #29292b, Gold #ffbf00, Radius 15 px). Dark/Light/System, Reduced Motion. |
+| Reine Logik (ohne DOM) | `theme.mjs`, `permissions.mjs`, `nav-config.mjs`, `data-status.mjs`, `legacy-migration.mjs`, `roster-source.mjs`, `plan-adapter.mjs`, `stats-adapter.mjs`, `help-content.mjs`, `store.mjs` | Unit-testbar, keine Speicher-/Netzzugriffe außer Lesen des alten Theme-Schlüssels. |
+| UI-Bausteine | `dom.mjs`, `components/ui.mjs` | Ein gemeinsamer Satz (Button, Zeile, Liste, Tabs, Feld, Check, Dialog, Popover, Lade-/Fehler-/Leer-/Sperrzustand, Banner). Kein `innerHTML` mit Daten. |
+| Shell | `shell.mjs` | Kopfzeile, Clan-Chip, Datenstand-Popover, Zahnrad-Menü, untere/obere Navigation, Clanwechsel. |
+| Ansichten | `views/*.mjs` | Je Route ein Modul, per dynamischem `import()` geladen. Ansichten kennen nur `ctx` (Aktionen) und `state`. |
+| Komposition | `app.mjs` | Einziger Ort, der Store, Theme, Routing und Aktionen verdrahtet; Fokus-/Scroll-/Eingabeschutz bei Neurendern. |
+
+Ein Test (`planner-ui-core`) erzwingt: keine Ansicht importiert eine andere Ansicht, kein `innerHTML` mit Daten, kein direkter Speicherzugriff außerhalb von `theme.mjs`.
+
+## 3. Navigationsvarianten (gerendert, bedienbar)
+
+Beide Varianten teilen **dieselbe Routentabelle**; die Wahl ist Konfiguration (`nav=A|B`), kein Umbau. Deep Links sind identisch (`#/clan-tools/goldpass` funktioniert in beiden).
+
+| Kriterium | A: Mehr + hervorgehobene Clan-Tools | B: eigener Bereich Clan-Tools, Admin getrennt |
+|---|---|---|
+| Hauptleiste mobil | Plan · Kader · Einsätze · Statistik · Mehr | Plan · Kader · Einsätze · Statistik · Clan-Tools |
+| Clan-Tools | Erste Gruppe in „Mehr“ (Handlungsbedarf zuerst) | Eigener Tab, Unterseiten als Tab-Leiste |
+| Konto/Hilfe/Einstellungen | In „Mehr“ | Kopfzeile (Konto, Hilfe, Zahnrad) |
+| Auffindbarkeit Clan-Tools | 2 Tipps (Mehr → Tool), aber im Mehr oben | 1 Tipp, immer sichtbar |
+| Ruhe für Beobachter/Gäste | Besser: Clan-Tools erscheinen nicht als Dauer-Tab | Tab bleibt sichtbar, Inhalt gesperrt/erklärt |
+| Erweiterbarkeit | Gut: neue Werkzeuge nur als Zeile in Mehr | Gut: neue Werkzeuge als Tab-Eintrag, Leiste scrollt |
+| Dichte mobil (390 px) | Kopfzeile 56 px, Leiste 5 Einträge | Kopfzeile +1 Symbol (Konto) |
+| Desktop | 4 Reiter + Mehr | 5 Reiter, Konto/Hilfe rechts |
+
+**Empfehlung (nicht entschieden, Entscheidung beim Nutzer):** Variante **B** für Clanleiter/Vizes (Clan-Tools sind dort täglicher Einstieg: Handlungsbedarf, Goldpass, Verwaltung), Variante **A** wäre ruhiger für Clans, die fast nur planen. Da die Rolle bekannt ist, ist auch ein rollenabhängiger Default denkbar (B für Owner/Editor, A für Beobachter/Gast); das wurde **nicht** gebaut, weil es eine Produktentscheidung ist.
+
+## 4. Gast-/Online-Konzept (Etappe C)
+
+Umgesetzt in der Vorschau, mit **Fixture-Adapter** für das Laden per Tag (`roster-source.mjs`: erfolgreich, nicht gefunden, ungültig, Limit, Netzfehler):
+- Onboarding ohne Clan: Tag-Eingabe, Fehlerzustände, Liste der gesperrten Funktionen mit Kurzgrund, Anmelden/Registrieren (verweist auf den bestehenden Login).
+- Gast: temporärer Plan nur im Speicher; Test belegt, dass keine Planungsdaten in `localStorage`/`sessionStorage` landen. Statistik, Clan-Tools, Teilen sind sichtbar, aber erklärt gesperrt. Provisorische Teilnehmerliste ohne offizielle Teamgröße (Teamgröße nur „laut Clash bestätigt“ oder „noch nicht bestätigt“, nie manuell).
+- Altdaten: `inspectLegacyBackup` liest ein altes Offline-Backup **nur lesend** und macht daraus einen temporären Gastentwurf (`persisted:false`). Nichts wird gelöscht, hochgeladen oder überschrieben.
+
+**Nicht umgesetzt (Gate):** Das echte Laden öffentlicher Clandaten braucht einen begrenzten serverseitigen Proxy (Rate Limit, nur öffentliche Felder, kein Schlüssel im Browser). Das ist Backend-Arbeit und liegt außerhalb dieses isolierten Pakets (#356). Der Cloud-Start/Login der echten App wurde nicht verändert.
+
+## 5. Datenstand und Hilfe (Etappe D)
+
+- `describeFreshness` erfindet **nie** Uhrzeit oder Rhythmus; ohne bekannten Abruf steht „–“. Stufen frisch/älter/veraltet/Fehler/unbekannt relativ zum bekannten Intervall (sonst 1 h/24 h). Ein dezenter Punkt in der Kopfzeile, Details im Popover (je Quelle: letzter Erfolg, Rhythmus nur falls bekannt, Herkunft).
+- Manueller Abruf nur dort, wo er wirkt: Datenbank neu laden nur wenn ein neuerer Stand bekannt ist; Clash-Abruf nur Editor/Owner mit Mindestabstand. **Der Abstand (5 min) ist ein Platzhalter**, die echten Limits der Edge-Funktionen sind nicht abgeglichen.
+- Hilfe: Bereiche, Themen mit Suche (akzentunabhängig), Kontexthilfe je Ansicht, Installation, FAQ-Ansatz. Jedes Thema mit Status „bestehend“ trägt `requires`-Marker, die ein Test gegen `cloud-app.html` prüft; Themen der neuen Shell sind als „new-shell“ markiert. Problem melden: privater Pfad, zeigt die exakt zu sendende JSON-Vorschau, optionale Angaben abwählbar; **in der Vorschau geht nichts raus** (Fixture-Senke). Der echte Meldeweg analog Grind (#448/#466) ist nicht angebunden.
+
+## 6. Konzept Clan-Übertragung und optionale Spielerprüfung (Etappe E, nur Dokumentation)
+
+Es wurde **kein** Auth-, RLS-, Backup- oder Datenbankcode angefasst. Bestand: `cwl_clan_memberships` (Rollen owner/editor/viewer), `cwl_clan_invites`, Edge Function `coc-player-profile` (Clash-Abruf über `cocproxy.royaleapi.dev`).
+
+### 6.1 Clan direkt zwischen zwei Planer-Konten übertragen (#103)
+Machbar als **Eigentümerwechsel des bestehenden App-Clans**, nicht als Export/Import: Der Clan (inkl. Statistik, Pläne, Historie) bleibt dieselbe Datenzeile, nur die Eigentümer-Mitgliedschaft wechselt. Das erhält erlaubte Daten und Historie ohne Kopie.
+Vorgeschlagener Ablauf (Entwurf, braucht Freigabe + SQL-Review über `cwl-database-safety`):
+1. Aktueller Eigentümer erzeugt eine zeitlich begrenzte, einmalige Übertragungseinladung für ein bestimmtes Zielkonto (keine offene Link-Übernahme).
+2. Zielkonto bestätigt; Eigentümer bestätigt erneut mit Zusammenfassung (Clanname, Tag, betroffene Rollen).
+3. Atomare Transaktion: Ziel wird owner, bisheriger Owner wird optional editor/viewer oder entfernt (Wahl), Ereignis im Audit-Log, Rückgängig-Frist (z. B. 7 Tage) für den bisherigen Owner.
+4. Private Owner-Notizen/Entscheidungen gehören zum Clan und gehen mit; Konto-Daten (E-Mail, Backups des Kontos) nicht.
+Offen/Risiken: Sicherstellen, dass kein Clan ohne Owner entsteht; Verhalten bei Mehrfachprofilen mit gleichem Clash-Tag (siehe #103: gleicher Tag ist **kein** Freibrief zum Zusammenführen); Collector/Cron-Rechte am Clan; Notfallweg über Support. Der „Clan übertragen“-Eintrag in der Vorschau ist deshalb bewusst deaktiviert („Noch nicht verfügbar“).
+
+### 6.2 Optionale Clash-Spielerprüfung (Token + aktuelle Rolle)
+Technisch voraussichtlich machbar (**nicht gegen die aktuelle offizielle API-Dokumentation geprüft, `developer.clashofclans.com` ist aus dieser Umgebung nicht erreichbar; vor Umsetzung verifizieren**): Die offizielle Clash-API bietet nach meinem Kenntnisstand `POST /players/{tag}/verifytoken` (Body: der persönliche API-Token aus den Spieleinstellungen) und `GET /players/{tag}` mit `clan.tag` und `role` (leader/coLeader/admin/member).
+Entwurf:
+- Prüfung **nur serverseitig** (Edge Function mit bestehendem API-Zugang), Token wird nicht gespeichert und nicht geloggt; gespeichert wird nur Ergebnis, Spieler-Tag, Clan-Tag, Rolle und Zeitpunkt.
+- Ergebnis ist ein **Hinweis-/Vertrauenssignal** („Leader laut Clash am …“), kein Ersatz für die App-Rolle. Die App-Rolle bleibt owner/editor/viewer; echte Anführer werden nie ausgesperrt, weil die Prüfung optional ist und ein Abweichen (Token fehlgeschlagen, Rolle zwischenzeitlich geändert) nur Hinweise erzeugt, keine Rechte entzieht.
+- Mögliche spätere Nutzung: Beschleunigter Eigentümerwechsel oder Wiederherstellung, wenn ein Owner nicht mehr erreichbar ist. Das setzt eine eigene Produktentscheidung voraus.
+- Datenschutz: Keine Veröffentlichung der Verknüpfung Konto ↔ Spieler-Tag; private Planerdaten bleiben RLS-geschützt; öffentliches Tag-Laden schaltet nie Rechte frei.
+Grenzen: Rolle ist Momentaufnahme; Clanwechsel/Kick ändern sie; API-Ausfall darf nichts blockieren; Rate-Limits; Token-Eingabe ist ein Phishing-Risikomuster und braucht klaren Hinweistext („nur hier, nur einmalig“). **Keine verpflichtende Verifizierung, keine Monetarisierung.**
+
+### 6.3 Spätere Erweiterungen (nur vermerkt)
+Excel-/PDF-Exporte der Statistik (#176) hängen am Statistikmodul (`stats-adapter.mjs` liefert bereits strukturierte Zeilen) und sollten clientseitig ohne neue Dienste entstehen. Kontoerweiterungen (E-Mail/Passwort/Google) sind in der Vorschau als „Später“ gekennzeichnet, keine Scheinfunktion.
+
+## 7. Migrationspfad der bestehenden Ansichten (Etappe F)
+
+Nicht begonnen, bewusst: `cloud-app.html` und `cloud-sync.mjs` werden von #492/#493/#495 verändert. Empfohlene Reihenfolge, **erst nach einer abgestimmten Integrationsbasis**:
+1. Shell als Hülle einbinden (Kopfzeile, Navigation, Tokens), bestehende Ansichten zunächst in einem Slot (Brückenmodus wie die „Bestehendes Modul“-Banner).
+2. Kader → Einsätze → Plan (reine Logik schon adaptiert, Datenanbindung über `ctx`).
+3. Statistik (4 Reiter) mit bestehendem Ranked-Modul belassen bis zur v1.74.0-UAT.
+4. Clan-Tools (Verwaltung, Goldpass, Archiv, Backup) einzeln.
+5. Clan & Konto, Einstellungen, Hilfe.
+6. Erst danach Altlasten (Offline-App, Pilot, Design-Labore, alte Themes) nach Abhängigkeits-/Link-/PWA-/Profil-Check und sicherer Präferenzmigration (`theme.mjs` liest `cwl_planer_ui_v1` nur lesend und schreibt `cwl_planer_ui_v2`).
+Jeder Schritt mit eigenem Regressionstest der bestehenden Suite.
+
+## 8. Nachweise (tatsächlich ausgeführt)
+
+- `node --test tests/planner-ui-core.test.cjs`: **11/11** grün.
+- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **12/12** grün, 0 übersprungen. Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
+- 200 %-Zoom (äquivalent 720/640 px Breite, 2 Varianten × 6 Routen): kein horizontaler Überlauf (Einmalprüfung per Skript, nicht Teil der Suite).
+- Screenshots: `node scripts/planner-ui-evidence.cjs <Ordner>` erzeugt 48 PNGs (Mobil 390, Tablet 768, Desktop 1440, Ultrawide 2560, 320; Dark/Light; Zustände: Gast, Fehler, Laden, Popover, Menü, Problemmeldung). Ausgewählte Bilder unter `docs/app-shell-screenshots/`. Visuell betrachtet: Mobil/Desktop/Light/Ultrawide beider Varianten, kein Clipping, lange Namen umbrechen ohne Zerlegen, Hierarchie lesbar.
+- Gesamtsuite `node --test tests/*.test.cjs` in dieser Umgebung: 1178 Tests, 59 Fehlschläge in **52 Testdateien**, davon identisch auf `main` (`f334b9b3`) ohne diese Änderungen (Umgebung blockiert `esm.sh`, `assets.clashk.ing`). Keine Regression durch dieses Paket erkennbar, aber die Cloud-App-Tests sind lokal **nicht** grün lauffähig; CI auf GitHub ist maßgeblich.
+
+## 9. Nicht geprüft / offen
+
+- **WebKit/Safari** lokal nicht lauffähig (nur Chromium installiert). Skripte und Browsertest unterstützen `CWL_TEST_BROWSER=webkit`; einen WebKit-Lauf bitte in CI oder durch die unabhängige Abnahme ausführen (ohne Infrastrukturänderung durch mich).
+- Echte Geräte (iPhone Safari/PWA, Android), 3440-px-Ultrawide, 200 %-Zoom auf echten Geräten.
+- Angemeldete Rollen gegen echtes Supabase, echtes Laden per Clan-Tag (Proxy fehlt), realer Cloud-Start, Startgewicht der integrierten Shell.
+- Light/Dark-Review der Ansichten Einsätze/Statistik/Clan-Tools nur teilweise visuell geprüft (Light: Plan, Statistik, Mehr, Kader).
+- Keine A/B-Entscheidung; keine TEST-Bereitstellung; kein Merge/Release.
+- Nutzer-Abnahme (#213) steht aus.
