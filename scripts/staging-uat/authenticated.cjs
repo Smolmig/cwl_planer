@@ -232,21 +232,33 @@ async function runEngine(name,type){
   log(name,"6 Getrennte Lieferung: Kriege zuerst,",short(second.feedback),"; danach alles = identisch OK");
   await h.context.close();
 
-  // 7. Single-weekend Raid against stored Clankapital: unique, mismatching, ambiguous, repeat.
+  // 7. Single-weekend Raid against stored Clankapital: unique, mismatching, repeat, server guard, ambiguous.
   h=await open(browser,request,"owner");
   await resetBaseline(request,ownerSession);
   await importAccepted(h.page,[byName("08-Capital")],/Clankapital · 1 Zeile · 2024-01-05/);
   const cap1=await snapshot(request,ownerSession,CLAN_A);assert.equal(cap1.capital,1);
-  const mism=await importNoChange(h.page,[raidMismatch],/nicht übernommen|Clankapital-Export/);
+  await importNoChange(h.page,[raidMismatch],/nicht übernommen|Clankapital-Export/);
   assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),cap1,"mismatching totals must not be stored");
   const uniq=await importAccepted(h.page,[byName("09-Raids-1")],/Raids · 1 Zeile · 2024-01-05/);
   assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),cap1,"raid does not create wars/capital");
   await importNoChange(h.page,[byName("09-Raids-1")],/identisch|bereits/i);
-  const cap2=await importAccepted(h.page,[capitalB],/Clankapital · 1 Zeile · 2024-01-12/);
-  assert.equal((await snapshot(request,ownerSession,CLAN_A)).capital,2,"second weekend stored");
-  const amb=await importNoChange(h.page,[raidOtherPlayer],/nicht übernommen|Clankapital-Export/);
-  assert.equal((await snapshot(request,ownerSession,CLAN_A)).capital,2);
-  log(name,"7 Einzel-Raid: abweichende Summen ausgelassen;",short(uniq.feedback),"; Wiederholung identisch; zwei gleiche Wochenenden → mehrdeutiger Raid ausgelassen",short(amb.feedback),"OK");
+  // Server guard: a second weekend with identical totals would make the STORED raid ambiguous -> rejected atomically.
+  const sel2=await select(h.page,[capitalB]);
+  assert.ok(sel2.panel&&sel2.buttons.some(t=>ACCEPT.test(t)),"capital B preview");
+  await press(h.page,ACCEPT);await settle(h.page);
+  const rejected=await feedbackOf(h.page);
+  assert.doesNotMatch(rejected,/✓/,"server must refuse the ambiguous weekend: "+short(rejected));
+  assert.match(rejected,/fehlgeschlagen|nicht bestätigt|geändert/,"refusal is shown: "+short(rejected));
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),cap1,"refused import changed nothing");
+  log(name,"7a Einzel-Raid: abweichende Summen ausgelassen;",short(uniq.feedback),"; Wiederholung identisch; Server lehnt zweites gleiches Wochenende atomar ab (",short(rejected),") OK");
+  await resetBaseline(request,ownerSession);
+  await importAccepted(h.page,[byName("08-Capital")],/2024-01-05/);
+  await importAccepted(h.page,[capitalB],/2024-01-12/);
+  const two=await snapshot(request,ownerSession,CLAN_A);assert.equal(two.capital,2);
+  await importNoChange(h.page,[byName("09-Raids-1")],/nicht übernommen|Clankapital-Export/);
+  await importNoChange(h.page,[raidOtherPlayer],/nicht übernommen|Clankapital-Export/);
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),two,"ambiguous raids must stay out");
+  log(name,"7b Zwei gleiche Wochenenden gespeichert: Einzel-Raid mehrdeutig, ausgelassen, Zustand unverändert OK");
   await h.context.close();
 
   // 8. Observer: UI hides the importer, upload attempt is rejected, server refuses direct calls, nothing written.
