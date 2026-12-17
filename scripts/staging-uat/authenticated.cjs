@@ -8,6 +8,7 @@ const assert=require("node:assert/strict");
 const ORIGIN="https://cwl-planer-test.github.io";
 const API="https://pstthfgrkoklqstyftnx.supabase.co";
 const logins=JSON.parse(process.env.CWL_UAT_LOGINS||"{}");
+for(const v of Object.values(logins))if(v)console.log("::add-mask::"+v);
 const expected=process.env.EXPECTED_APP;
 assert.match(expected||"",/^[a-f0-9]{40}$/);
 for(const l of ["owner","vize","beobachter","owner-b"])assert.ok(logins[l],"Missing login "+l);

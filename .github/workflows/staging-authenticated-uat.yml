@@ -1,6 +1,7 @@
 name: CWL external staging authenticated UAT
 # Manual only. Targets the single GitHub TEST site and the isolated Test-Supabase.
-# Logins are synthetic, rotated by an administrator before AND invalidated after each run.
+# Repo is PUBLIC: logins MUST come from the repository secret CWL_STAGING_UAT_LOGINS (never from workflow inputs,
+# which are shown in the run page). Rotate the synthetic accounts after every run.
 on:
   push:
     paths: ['.github/workflows/staging-authenticated-uat.yml']  # registers the workflow; job is skipped
@@ -8,10 +9,6 @@ on:
     inputs:
       expected_sha:
         description: Required exact deployed app SHA
-        required: true
-        type: string
-      logins:
-        description: JSON {"owner":"..","vize":"..","beobachter":"..","owner-b":".."} (synthetic test accounts only)
         required: true
         type: string
 permissions:
@@ -31,8 +28,14 @@ jobs:
       - run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium webkit
+      - name: Mask every credential before any output
+        env:
+          CWL_UAT_LOGINS: ${{ secrets.CWL_STAGING_UAT_LOGINS }}
+        run: |
+          test -n "$CWL_UAT_LOGINS" || { echo '::error::Secret CWL_STAGING_UAT_LOGINS missing'; exit 1; }
+          node -e 'for(const v of Object.values(JSON.parse(process.env.CWL_UAT_LOGINS)))console.log("::add-mask::"+v)'
       - name: Authenticated role/import/dedupe/abort checks
         env:
           EXPECTED_APP: ${{ inputs.expected_sha }}
-          CWL_UAT_LOGINS: ${{ inputs.logins }}
+          CWL_UAT_LOGINS: ${{ secrets.CWL_STAGING_UAT_LOGINS }}
         run: node scripts/staging-uat/authenticated.cjs
