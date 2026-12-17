@@ -2,6 +2,8 @@ name: CWL external staging authenticated UAT
 # Manual only. Targets the single GitHub TEST site and the isolated Test-Supabase.
 # Logins are synthetic, rotated by an administrator before AND invalidated after each run.
 on:
+  push:
+    paths: ['.github/workflows/staging-authenticated-uat.yml']  # registers the workflow; job is skipped
   workflow_dispatch:
     inputs:
       expected_sha:
@@ -16,6 +18,7 @@ permissions:
   contents: read
 jobs:
   uat:
+    if: github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-24.04
     timeout-minutes: 25
     steps:
