@@ -12,8 +12,8 @@ Ziel: geprüfte SQL-Änderungen am **Test-Supabase `pstthfgrkoklqstyftnx`** per 
 2. Runner lehnt jede URL ab, die nicht eindeutig das Test-Projekt ist (Pooler-User `postgres.pstthf…` oder Host `db.pstthf….supabase.co`) oder die Produktionsreferenz enthält; Datenbank muss `postgres` sein.
 3. Zusätzlich serverseitig: Staging-Marker `cwl_staging_pstthfgrkoklqstyftnx.rotate_logins()` muss existieren (Produktion hat ihn nicht), sonst Abbruch.
 4. Manifest: Projekt = Test, SHA-256 je Datei, aufsteigende Namen, keine Datei außerhalb des Manifests; Datei muss den Staging-Marker referenzieren; abgelehnt werden Produktionsreferenz, Rollen-DDL, `drop database/schema public`, Backend-Abbruch, Schlüsselmaterial, Server-Dateizugriff.
-5. Jede Migration läuft einzeln in **einer** Transaktion zusammen mit dem Eintrag in `applied_migrations` (Prüfsumme). Eine nach Anwendung veränderte Datei bricht ab. Fehler = Rollback.
-6. Standard ist **dry-run** (zeigt nur, was passieren würde).
+5. Alle offenen Migrationen laufen gebündelt in **einer** Transaktion zusammen mit den Einträgen in `applied_migrations` (Prüfsumme). Eine nach Anwendung veränderte Datei bricht ab. Fehler = Rollback.
+6. **Probelauf:** `dry-run` führt alle offenen Migrationen wirklich aus (als ein Bündel in **einer** Transaktion, spätere sehen die früheren) und endet mit `rollback`; danach prüft der Runner, dass nichts bestehen geblieben ist (auch nicht die Protokolltabelle). Standard ist dry-run. `apply` führt **immer zuerst den Probelauf** aus und wendet erst danach dasselbe Bündel atomar an (alles oder nichts).
 7. Das ersetzt keine Prüfung: Änderungen kommen vorher durch PR/CI; Freigaben werden **pro Entwicklungspaket** einmal erteilt.
 
 ## Deine einmaligen Schritte (alles auf github.com, iPhone-tauglich)
@@ -27,5 +27,8 @@ Ziel: geprüfte SQL-Änderungen am **Test-Supabase `pstthfgrkoklqstyftnx`** per 
 
 Der Workflow ist bereits im Testrepo (inert, bis Environment und Secret existieren). Die erste Migration `0001_lab_sim_ci.sql` ersetzt damit die ausstehende MCP-Bestätigung (`install-pending.sql` bleibt als Alternative).
 
+## Gebündelte Freigabe
+Eine Genehmigung der Environment gilt für einen Workflow-Lauf und damit für das **gesamte Paket** aller offenen Migrationen (Probelauf + Anwenden). Pro Entwicklungspaket genügt also eine Freigabe: neue `NNNN_*.sql` in `scripts/staging/migrations/`, `sync-to-testrepo.sh`, Testrepo pushen, Workflow `apply` starten und einmal genehmigen. Fehler im Probelauf verhindern das Anwenden.
+
 ## Grenzen / Status
-Implementiert und lokal getestet: URL-/Manifest-Schutz, Paketierung (5 Tests). **Nicht ausgeführt:** der Workflow selbst und jede echte DB-Verbindung (Secret fehlt; GitHub-Secrets sind aus der Entwicklungsumgebung gesperrt). SQL von `0001` wurde nicht gegen Postgres getestet; seine Probe im Paket macht den Lauf bei Fehlern wirkungslos (Rollback).
+Implementiert und getestet: URL-/Manifest-Schutz, Paketierung und Skripterzeugung (7 Node-Tests) sowie `selftest.sh` gegen ein **echtes lokales Postgres 16** (Dummy-Marker): dry-run hinterlässt nichts, ein Fehler in Migration 2 rollt auch Migration 1 zurück, apply committet beide. **Nicht ausgeführt:** der Workflow selbst und jede Verbindung zu Supabase (Secret fehlt; GitHub-Secrets sind aus der Entwicklungsumgebung gesperrt). Die SQL von `0001` selbst braucht das echte Supabase-Schema (`auth`, `public.cwl_*`) und wurde daher nicht lokal ausgeführt; der Probelauf im Workflow prüft sie als Erstes gegen die echte Test-DB, ohne etwas zu hinterlassen.

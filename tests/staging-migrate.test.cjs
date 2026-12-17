@@ -44,3 +44,18 @@ test("Workflow: nur manuell, nur main, geschützte Environment, kein Produktions
  assert.match(w,/contents: read/);assert.doesNotMatch(w,new RegExp(L));
  assert.match(w,/TEST_DB_URL: \$\{\{ secrets\.TEST_DB_URL \}\}/);
 });
+test("Bündel-Skript: eine Transaktion, dry-run endet mit rollback, apply mit commit",()=>{
+ const p=[{name:"0001_a.sql",sha256:"a".repeat(64)},{name:"0002_b.sql",sha256:"b".repeat(64)}];
+ const d=g.buildScript(p,"dry-run","/m"),a=g.buildScript(p,"apply","/m");
+ assert.match(d,/^\\set ON_ERROR_STOP on\nbegin;/);
+ assert.equal((d.match(/^begin;$/mg)||[]).length,1);assert.doesNotMatch(d,/commit;/);assert.match(d.trim(),/rollback;$/);
+ assert.match(a.trim(),/commit;$/);assert.doesNotMatch(a,/rollback;/);
+ assert.ok(d.indexOf("\\i /m/0001_a.sql")<d.indexOf("\\i /m/0002_b.sql"));
+ assert.throws(()=>g.buildScript([{name:"x;drop.sql",sha256:"a".repeat(64)}],"apply","/m"));
+ assert.throws(()=>g.buildScript(p,"foo","/m"));
+});
+test("Workflow: Probelauf läuft immer vor apply",()=>{
+ const w=fs.readFileSync(path.join(root,"scripts/staging/migrate/test-repo/migrate.yml"),"utf8");
+ assert.ok(w.indexOf("migrate/apply.cjs migrations dry-run")<w.indexOf("migrate/apply.cjs migrations apply"));
+ assert.match(w,/if: inputs\.mode == 'apply'/);
+});
