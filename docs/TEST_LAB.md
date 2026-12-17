@@ -1,0 +1,17 @@
+# TEST-Labor (#494) – Betriebsanleitung
+
+Nur GitHub-TEST (`cwl-planer-test.github.io`) und Test-Supabase `pstthfgrkoklqstyftnx`. Nie LIVE. Das Labor ist **nicht** im Quell-Root und in keiner Migration; `scripts/staging/build.cjs` fügt es nur dem Staging-Bundle hinzu (`tests/staging-lab.test.cjs` sichert das).
+
+## Installation (Test-DB, einmalig/idempotent)
+`scripts/staging/lab/lab.sql` + `practice-user.sql` per SQL-Editor/MCP im Test-Projekt. Jede Funktion bricht ohne Staging-Marker ab. Funktionsprobe mit Rollback: `scripts/staging/lab/probe.sql`.
+
+## Praxis-Zugang
+Testadmin ist ausschließlich `praxis@cwl.example.invalid` (nicht die synthetischen Owner). Kennwort setzen/rotieren im **Supabase-SQL-Editor des Testprojekts**: `select * from cwl_staging_pstthfgrkoklqstyftnx.rotate_practice_login();` – nie im Chat, in CI oder Repo. Die Ausgabe steht nur im Editor.
+
+## Nutzung
+Anmelden als Praxis-Zugang → Mehr → **TEST-Labor**. Praxisclan mit echtem Clan-Tag anlegen (max. 3), normal im Clanwechsel wählen, Originale im Backup-&-Import-Bereich importieren.
+Reset: Datensätze wählen (Import, Statistik/API, Planung, Grind/Event, Clanverwaltung) → Vorschau (Zeilen je Tabelle, Digest) → Clannamen eintippen → Zurücksetzen. Der Server prüft Berechtigung, Praxisclan-Zugehörigkeit, Digest (Daten seit Vorschau unverändert), Namen, Advisory-Lock, sichert vorher einen Snapshot (letzte 3) und verifiziert danach leer. Konten, Mitgliedschaften, Einladungen, Blockaden und die Clan-Zeile bleiben. Wiederherstellung aus Snapshot im selben Bereich. Rollen: `vize`/`beobachter` dem Praxisclan zuordnen, danach regulär einloggen.
+Synthetische Clans Aurora/Borealis gehören CI (`scripts/staging/reset.sql`) und sind für das Labor gesperrt; Praxisclans werden von `reset.sql` nie erfasst.
+
+## Rückfall
+Testrepo-Commit `0f58efd` (#492-Kandidat `4c2fec6`) per Revert/Neu-Deployment wiederherstellen. Lab-Tabellen sind rein additiv.
