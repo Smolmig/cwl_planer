@@ -1,0 +1,63 @@
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
+const {execFileSync}=require("node:child_process");
+const {chromium}=require("playwright");
+const ORIGIN="https://cwl-planer-test.github.io";
+const root=path.resolve(__dirname,"..");
+function bundle(t){
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"lab-ui-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const out=path.join(dir,"dist");
+ execFileSync(process.execPath,["scripts/staging/build.cjs",out],{cwd:root,env:{...process.env,CWL_OFFLINE_TEST:"1",CWL_STAGING_PUBLISHABLE_KEY:"sb_publishable_synthetic_test_1234567890"}});
+ return fs.readFileSync(path.join(out,"cwl-test-lab.mjs"),"utf8");
+}
+const page=admin=>`<!doctype html><meta charset=utf-8><body><main id="view-more"><button class="more-tile" data-more-action="help">Hilfe</button></main>
+<script>
+window.calls=[];const clan={id:"c1",name:"Praxis Eins",tag:"#2PP",createdAt:null,lastResetAt:null,snapshots:0,members:[]};
+window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthStateChange(){}},
+ functions:{invoke:async(n,o)=>{calls.push(["fn",n,o.body]);return{data:{ok:true,summary:{members:12,currentWar:"notInWar"}}}}},
+ rpc:async(n,a)=>{calls.push([n,a]);
+  if(n==="cwl_lab_whoami")return{data:{admin:${admin},schemaVersion:"20261217190000"}};
+  if(!${admin})return{error:{message:"keine Berechtigung"}};
+  if(n==="cwl_lab_list_clans")return{data:[clan]};
+  if(n==="cwl_lab_snapshots")return{data:[]};
+  if(n==="cwl_lab_sync_status")return{data:{}};
+  if(n==="cwl_lab_reset_preview")return{data:{rows:5,digest:"d1",keeps:"Konten bleiben",tables:[{table:"public.cwl_stat_wars",rows:5}]}};
+  if(n==="cwl_lab_reset_apply")return a.p_confirm_name==="Praxis Eins"?{data:{removedRows:5,afterRows:0}}:{error:{message:"Bestätigung: Clanname stimmt nicht"}};
+  return{data:null}}};
+</script><script type="module" src="/cwl-test-lab.mjs"></script>`;
+async function open(t,code,html){
+ const b=await chromium.launch();t.after(()=>b.close());
+ const ctx=await b.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
+ await p.route(ORIGIN+"/**",r=>{const u=new URL(r.request().url());
+  if(u.pathname==="/cwl-test-lab.mjs")return r.fulfill({contentType:"text/javascript",body:code});
+  if(u.pathname==="/stand.json")return r.fulfill({contentType:"application/json",body:'{"app":"abcdef0123456789"}'});
+  return r.fulfill({contentType:"text/html",body:html})});
+ await p.goto(ORIGIN+"/x.html");return p;
+}
+test("Admin sieht das TEST-Labor; Reset verlangt Vorschau und korrekte Namensbestätigung",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");
+ await p.waitForSelector("#cwl-lab-panel");
+ assert.match(await p.textContent("#cwl-lab-panel"),/TEST-LABOR · nur Testprojekt/);
+ await p.check('[data-set="import"]');await p.click("text=Vorschau");await p.waitForSelector("text=5 Zeilen würden gelöscht");
+ await p.fill('input[placeholder^="Zur Bestätigung"]',"falsch");await p.click("text=Endgültig zurücksetzen");
+ await p.waitForSelector("text=Clanname stimmt nicht");
+ assert.equal(await p.isChecked('[data-set="import"]'),true,"Auswahl bleibt nach Fehler erhalten");
+ await p.click("text=Vorschau");await p.waitForSelector("text=5 Zeilen würden gelöscht");
+ await p.fill('input[placeholder^="Zur Bestätigung"]',"Praxis Eins");await p.click("text=Endgültig zurücksetzen");
+ await p.waitForSelector("text=Zurückgesetzt: 5 Zeilen");
+ const apply=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_reset_apply");
+ assert.equal(apply.length,2);assert.equal(apply[1][1].p_digest,"d1");assert.equal(apply[1][1].p_snapshot,true);
+ await p.click("text=Jetzt synchronisieren");await p.waitForSelector("text=Sync erfolgreich: 12 Mitglieder");
+ assert.deepEqual((await p.evaluate(()=>calls)).find(c=>c[0]==="fn").slice(1),["coc-lab-sync",{clanId:"c1"}]);
+});
+test("Kein Testadmin: keine Kachel; Layout ohne Überlauf bei 390/820/1280/2560",async t=>{
+ const code=bundle(t);
+ const q=await open(t,code,page(false));await q.waitForTimeout(800);
+ assert.equal(await q.locator("#cwl-lab-tile").count(),0);
+ const p=await open(t,code,page(true));await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("#cwl-lab-panel");
+ for(const w of[320,390,820,1280,2560]){await p.setViewportSize({width:w,height:900});
+  const over=await p.evaluate(()=>{const e=document.getElementById("cwl-lab-panel");return e.scrollWidth-e.clientWidth});
+  assert.ok(over<=1,"Überlauf bei "+w);}
+});
