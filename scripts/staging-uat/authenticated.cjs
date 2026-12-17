@@ -49,7 +49,7 @@ const feedback=p=>p.locator("#statsFeedback").innerText();
 async function settle(page){
  await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled,null,{timeout:60000}).catch(async e=>{
   throw Error("settle: net="+JSON.stringify(page.net.slice(-25))+" pending="+JSON.stringify(page.pending())+" "+JSON.stringify(await page.evaluate(()=>({fb:document.getElementById("statsFeedback")?.textContent,
-   btns:[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(b).visibility!=="hidden"}).map(b=>b.textContent.trim()).filter(Boolean).slice(0,40),dlg:[...document.querySelectorAll("[role=dialog],[role=alertdialog],dialog,.inline-action,.inline-modal")].map(d=>d.innerText.slice(0,500))}))))});
+   btns:[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(b).visibility!=="hidden"}).map(b=>b.textContent.trim()).filter(Boolean).slice(0,40),lines:document.body.innerText.split("\n").filter(l=>/Beleg|übernehm|Abbrech|Datei|Vorschau|abgleich|Konflikt/i.test(l)).slice(0,30),fixed:[...document.querySelectorAll("body *")].filter(e=>getComputedStyle(e).position==="fixed"&&e.getBoundingClientRect().width>0&&e.innerText).map(e=>e.id+"."+e.className+": "+e.innerText.slice(0,200)).slice(0,10)}))))});
 }
 async function importAll(page,{confirm}){
  await page.locator("#statsImportFile").setInputFiles(files);
