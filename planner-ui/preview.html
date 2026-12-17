@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0b0c">
+<title>CWL Planer · App-Shell (Entwicklungsvorschau)</title>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./components.css">
+</head>
+<body class="pl-body">
+<div id="app" aria-live="off"><p style="padding:24px;color:#a3a3a8">Wird geladen …</p></div>
+<noscript>Bitte JavaScript aktivieren.</noscript>
+<!-- Existing, unchanged pure planning engine (window.CWLPlanningCore). Reused, not rewritten. -->
+<script src="../cwl-planning-core.js"></script>
+<script type="module">
+import { mountPlanner } from "./app.mjs";
+const q = new URLSearchParams(location.search);
+mountPlanner(document.getElementById("app"), {
+  variant: q.get("nav") || "A", role: q.get("role") || "owner", theme: q.get("theme") || undefined,
+  clan: q.get("clan") || "demo", size: q.get("size") || "confirmed", stats: q.get("stats") || "ready",
+  now: q.get("now") ? Number(q.get("now")) : undefined, dev: q.get("dev") !== "0", rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined,
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,351 @@
+"use strict";
+// Real-browser checks for the new app shell (planner-ui/preview.html). Synthetic data only, no network.
+// Browser: Chromium by default; CWL_TEST_BROWSER=webkit|firefox runs the same file (WebKit is not installed in every sandbox).
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const http=require("node:http");
+const pw=require("playwright");
+const engine=pw[process.env.CWL_TEST_BROWSER||"chromium"];
+const root=path.resolve(__dirname,"..");
+const shots=process.env.CWL_UX_SCREENSHOTS?path.resolve(process.env.CWL_UX_SCREENSHOTS):null;
+if(shots)fs.mkdirSync(shots,{recursive:true});
+const TYPES={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
+function serve(){
+  return new Promise(resolve=>{
+    const s=http.createServer((req,res)=>{
+      const name=decodeURIComponent((req.url||"/").split("?")[0]);
+      const file=path.join(root,name);
+      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-stats-core\.mjs)$/.test(name);
+      if(!allowed||!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
+      res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store"});
+      res.end(fs.readFileSync(file));
+    });
+    s.listen(0,"127.0.0.1",()=>resolve(s));
+  });
+}
+const ROUTES=["plan","kader","einsaetze","statistik","clan-tools","clan-tools/goldpass","clan-konto","einstellungen","hilfe","mehr"];
+const FIXED_NOW=Date.UTC(2026,11,17,20,0);
+const urlFor=(base,o={})=>`${base}/planner-ui/preview.html?${new URLSearchParams({nav:"A",role:"owner",dev:"0",now:String(FIXED_NOW),delay:"0",...o})}`;
+async function open(browser,base,o,{width=390,height=844,scheme,reducedMotion}={}){
+  const ctx=await browser.newContext({viewport:{width,height},colorScheme:scheme||"dark",reducedMotion:reducedMotion||"no-preference",hasTouch:width<900,isMobile:false});
+  const page=await ctx.newPage();
+  page.errors=[];page.external=[];
+  page.on("pageerror",e=>page.errors.push(e.message));
+  page.on("console",m=>{if(m.type()==="error")page.errors.push(m.text())});
+  page.on("request",r=>{const u=new URL(r.url());if(u.hostname!=="127.0.0.1")page.external.push(r.url())});
+  await page.goto(urlFor(base,o));
+  await page.waitForSelector(".pl-main .pl-page");
+  page.ctx=ctx;
+  return page;
+}
+const go=async(page,route)=>{await page.evaluate(r=>{location.hash="#/"+r},route);await page.waitForSelector(".pl-main .pl-page");await page.waitForTimeout(30)};
+const overflow=page=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+const smallTargets=page=>page.evaluate(()=>{
+  const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"};
+  const out=[];
+  for(const e of document.querySelectorAll("button,a[href],select,textarea,input:not([type=file]),[role=button]")){
+    if(!vis(e)||e.closest(".pl-devbar"))continue;
+    const target=e.matches('input[type=checkbox]')?e.closest("label"):e;
+    const r=target.getBoundingClientRect();
+    if(r.height<43.5||r.width<43.5)out.push((e.getAttribute("data-key")||e.className||e.tagName)+" "+Math.round(r.width)+"x"+Math.round(r.height));
+  }
+  return out;
+});
+
+test("shell renders every route in both navigation variants at 8 widths without overflow or errors",{timeout:300000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    for(const nav of ["A","B"])for(const width of [320,390,430,768,1024,1440,1920,2560]){
+      const page=await open(browser,base,{nav},{width,height:width<700?844:900});
+      for(const r of ROUTES){
+        await go(page,r);
+        assert.equal(await overflow(page),0,`${nav} ${width}px ${r}: horizontal overflow`);
+        assert.ok((await page.locator(".pl-main .pl-page").count())===1,`${nav} ${width}px ${r}: one page`);
+        assert.ok((await page.locator("h1").count())===1,`${nav} ${width}px ${r}: exactly one h1`);
+        if(width<=1024){const small=await smallTargets(page);assert.deepEqual(small,[],`${nav} ${width}px ${r}: touch targets under 44px`)}
+      }
+      assert.deepEqual(page.errors,[],`${nav} ${width}px console errors`);
+      assert.deepEqual(page.external,[],`${nav} ${width}px external requests`);
+      await page.ctx.close();
+    }
+  }finally{await browser.close();s.close()}
+});
+
+test("navigation: bottom bar on phones, top bar from 900px, current page marked, Variant A Mehr holds Clan-Tools first",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    let page=await open(browser,base,{nav:"A"},{width:390});
+    assert.equal(await page.locator(".pl-bottomnav").isVisible(),true);assert.equal(await page.locator(".pl-nav").isVisible(),false);
+    assert.equal(await page.locator(".pl-bottomnav .pl-navbtn").count(),5);
+    assert.equal(await page.locator('.pl-bottomnav [aria-current=page]').getAttribute("data-route"),"plan");
+    await page.locator('.pl-bottomnav [data-route=mehr]').click();await page.waitForSelector("h1:text('Mehr')");
+    assert.equal(await page.locator('.pl-bottomnav [aria-current=page]').getAttribute("data-route"),"mehr");
+    assert.equal(await page.locator(".pl-surface h2").first().textContent(),"Clan-Tools","Clan-Tools are the first group in Mehr");
+    await page.locator('[data-key="more:clan-tools/goldpass"]').click();await page.waitForSelector("h1:text('Goldpass')");
+    assert.equal(await page.locator('.pl-bottomnav [aria-current=page]').getAttribute("data-route"),"mehr","sub pages keep Mehr highlighted in A");
+    await page.ctx.close();
+    page=await open(browser,base,{nav:"B"},{width:390});
+    assert.equal(await page.locator('.pl-bottomnav [data-route=clan-tools]').count(),1);assert.equal(await page.locator('.pl-bottomnav [data-route=mehr]').count(),0);
+    await page.locator('.pl-bottomnav [data-route=clan-tools]').click();await page.waitForSelector("h1:text('Clan-Tools')");
+    await page.locator('[data-key="tool:goldpass"]').click();await page.waitForSelector("h1:text('Goldpass')");
+    assert.equal(await page.locator('[role=tablist][aria-label="Clan-Tools"]').count(),1,"B shows tool tabs");
+    await page.ctx.close();
+    page=await open(browser,base,{nav:"A"},{width:1280,height:800});
+    assert.equal(await page.locator(".pl-nav").isVisible(),true);assert.equal(await page.locator(".pl-bottomnav").isVisible(),false);
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("Kader changes recompute the plan and Einsätze through the existing solver",{timeout:60000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{},{width:390});
+    await go(page,"einsaetze");
+    assert.match(await page.locator(".pl-pagehead + .pl-surface .pl-chip").first().textContent(),/fair/);
+    const before=await page.locator(".pl-fair").count();assert.equal(before,28);
+    await go(page,"kader");
+    await page.locator('[data-key="in:m10"]').uncheck();
+    await page.waitForFunction(()=>/27 von 32/.test(document.querySelector(".pl-pagehead .pl-sub")?.textContent||""));
+    await go(page,"einsaetze");assert.equal(await page.locator(".pl-fair").count(),27);
+    await go(page,"plan");
+    assert.equal(await page.locator(".pl-lineup li").count(),15);
+    // Day 3 is selected in the fixture; save as played, then the day is locked and the next one selected.
+    await page.locator('[data-key="lock"]').click();
+    await page.waitForSelector('[data-key="day:3"] .pl-icon');
+    assert.equal(await page.locator('[data-key="day:4"]').getAttribute("aria-pressed"),"true");
+    await page.locator('[data-key="day:3"]').click();await page.waitForSelector('[data-key="unlock"]');
+    assert.deepEqual(page.errors,[]);
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("viewer: read-only Kader and Plan, no private edit controls, clear reasons",{timeout:60000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{role:"viewer"},{width:390});
+    await go(page,"kader");assert.equal(await page.locator('[data-key="in:m03"]').isDisabled(),true);
+    assert.match(await page.locator(".pl-banner").textContent(),/Nur lesen/);
+    await go(page,"plan");assert.equal(await page.locator('[data-key="lock"]').count(),0);assert.match(await page.locator(".pl-lockbox").first().textContent(),/Vize und Eigentümer/);
+    await go(page,"clan-tools");assert.match(await page.locator(".pl-lockbox").first().textContent(),/Vize und Eigentümer/);
+    await go(page,"clan-konto");assert.match(await page.locator(".pl-lockbox").first().textContent(),/Eigentümer/);
+    await page.ctx.close();
+    const editor=await open(browser,base,{role:"editor",nav:"B"},{width:390});
+    await go(editor,"clan-tools/backup");assert.match(await editor.locator(".pl-lockbox").first().textContent(),/Eigentümer/);
+    await go(editor,"clan-tools/verwaltung");assert.equal(await editor.locator(".pl-lockbox").count(),0);
+    await editor.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("guest flow: invalid, unknown, rate-limited and offline tags, then a temporary plan; advanced features locked, nothing stored",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{role:"guest",clan:"none"},{width:390});
+    assert.equal(await page.locator("h1").textContent(),"Plane deine CWL");
+    const tag=page.locator('[data-key="ob-tag"]');
+    for(const [value,expect] of [["###","ungültig"],["#LQ8","kein Clan gefunden"],["#8GG","zu viele Abfragen"],["#9VV","Keine Verbindung"]]){
+      await tag.fill(value);await page.locator('[data-key="ob-load"]').click();
+      await page.waitForFunction(re=>new RegExp(re).test(document.querySelector(".pl-hint.err")?.textContent||""),expect);
+      assert.match(await page.locator(".pl-hint.err").textContent(),new RegExp(expect),value);
+      assert.equal(await tag.inputValue(),value,"input is kept after an error");
+    }
+    assert.equal(await page.locator('[data-key="ob-retry"]').count(),1,"network errors offer retry");
+    await tag.fill("2pq");await page.locator('[data-key="ob-load"]').click();
+    await page.waitForSelector(".pl-lineup");
+    assert.match(await page.locator(".pl-banner").first().textContent(),/Gastmodus.*nicht in der Cloud/);
+    assert.equal(await page.locator(".pl-lineup li").count(),15);
+    // Locked, but visible and explained (no empty misleading tabs).
+    await go(page,"statistik");assert.match(await page.locator(".pl-lockbox").textContent(),/Konto und verbundenem Clan/);
+    await go(page,"clan-tools");assert.match(await page.locator(".pl-lockbox").first().textContent(),/Konto/);
+    await go(page,"clan-konto");assert.match(await page.locator(".pl-surface").first().textContent(),/Gäste haben keinen gespeicherten Clan/);
+    // A guest never writes plan data: only the UI theme key may be set.
+    const keys=await page.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)]);
+    assert.deepEqual(keys.filter(k=>!/^cwl_planer_ui_v2$/.test(k)),[],"guest session writes no planning data");
+    // Auth dialog explains the take-over, links to the existing login, closes with Escape and returns focus.
+    await go(page,"plan");
+    await page.locator('[data-key="guest-auth"]').click();
+    const dlg=page.locator("dialog[open]");assert.equal(await dlg.count(),1);
+    assert.match(await dlg.textContent(),/nie überschrieben/);assert.equal(await dlg.locator('[data-key="auth-go"]').getAttribute("href"),"./cloud-app.html");
+    await page.keyboard.press("Escape");assert.equal(await page.locator("dialog[open]").count(),0);
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-key")),"guest-auth","focus returns to the trigger");
+    assert.deepEqual(page.external,[]);assert.deepEqual(page.errors,[]);
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("legacy backup: read-only inspection, errors, adoption as temporary guest draft with unconfirmed size",{timeout:60000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const tmp=fs.mkdtempSync(path.join(require("os").tmpdir(),"pl-legacy-"));
+  try{
+    const members=Array.from({length:20},(_,i)=>({id:"p"+i,name:"Altspieler "+(i+1),townHall:18,participating:i<18,fixed:i<2,priority:0,threeStar:"unknown",statuses:Array(7).fill("auto")}));
+    const good=path.join(tmp,"backup.json");fs.writeFileSync(good,JSON.stringify({kind:"cwl-app-backup",version:9,dataVersion:9,app:{version:9,dataVersion:9,profiles:[{id:"x",name:"Alter Clan",members,archives:[{}]}]}}));
+    const bad=path.join(tmp,"bad.json");fs.writeFileSync(bad,"das ist kein json");
+    const page=await open(browser,base,{role:"guest",clan:"none"},{width:390});
+    await go(page,"clan-konto");
+    await page.setInputFiles("#legacy-file",bad);await page.waitForSelector(".pl-legacy .pl-hint.err");assert.match(await page.locator(".pl-legacy .pl-hint.err").textContent(),/kein JSON/);
+    await page.setInputFiles("#legacy-file",good);await page.waitForSelector('[data-key="legacy-open:0"]');
+    assert.match(await page.locator(".pl-legacy").textContent(),/Alter Clan.*18 von 20/);
+    const before=await page.evaluate(()=>Object.keys(localStorage).join());
+    await page.locator('[data-key="legacy-open:0"]').click();
+    await page.waitForSelector("h1:text('CWL-Plan')");
+    assert.match(await page.locator(".pl-main").textContent(),/Vorläufige Teilnehmerplanung/);
+    assert.match(await page.locator(".pl-main").textContent(),/18\s*Teilnehmer vorgemerkt/);
+    assert.equal(await page.locator(".pl-lineup").count(),0,"no invented team size, no lineup until Clash confirms the size");
+    assert.equal(await page.evaluate(()=>Object.keys(localStorage).join()),before,"adoption writes nothing");
+    await page.ctx.close();
+    // Signed-in owners can inspect but never overwrite a cloud clan with the old file.
+    const owner=await open(browser,base,{role:"owner"},{width:390});await go(owner,"clan-konto");
+    await owner.setInputFiles("#legacy-file",good);await owner.waitForSelector(".pl-legacy .pl-row");
+    assert.equal(await owner.locator('[data-key="legacy-open:0"]').count(),0);assert.match(await owner.locator(".pl-legacy").textContent(),/nie überschrieben/);
+    await owner.ctx.close();
+  }finally{fs.rmSync(tmp,{recursive:true,force:true});await browser.close();s.close()}
+});
+
+test("data status: honest popover, role-aware refresh, focus and scroll survive automatic refresh",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{role:"owner"},{width:390});
+    await page.locator('[data-key="sync"]').click();
+    const pop=page.locator(".pl-pop");assert.equal(await pop.count(),1);
+    assert.match(await pop.textContent(),/Mitgliederliste.*vor 6 Min\./);assert.match(await pop.textContent(),/Rhythmus nicht bekannt/);
+    assert.doesNotMatch(await pop.textContent(),/Nächster Abruf erwartet/,"no rhythm is invented");
+    assert.equal(await page.locator('[data-key="refresh-db"]').isDisabled(),true,"no newer data known: no useless refresh");
+    assert.equal(await page.locator('[data-key="refresh-api"]').isDisabled(),false);
+    await page.keyboard.press("Escape");assert.equal(await page.locator(".pl-pop").count(),0);
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-key")),"sync");
+    // viewer: no Clash call at all
+    const v=await open(browser,base,{role:"viewer"},{width:390});await v.locator('[data-key="sync"]').click();
+    assert.equal(await v.locator('[data-key="refresh-api"]').count(),0);
+    await v.ctx.close();
+    // Inline refresh in Statistik appears only when newer data is known.
+    await go(page,"statistik");assert.equal(await page.locator('[data-key="refresh-inline"]').count(),0);
+    await page.evaluate(()=>window.__planner.setNewerAvailable(true));await page.waitForSelector('[data-key="refresh-inline"]');
+    await page.locator('[data-key="refresh-inline"]').click();await page.waitForTimeout(50);assert.equal(await page.locator('[data-key="refresh-inline"]').count(),0,"gone after refreshing");
+    // Focus, caret and scroll survive an automatic background refresh while typing in Kader.
+    await go(page,"kader");
+    const q=page.locator('[data-key="kader-q"]');await q.fill("Wald");await q.evaluate(e=>e.setSelectionRange(2,3));
+    await page.evaluate(()=>scrollTo(0,200));const y0=await page.evaluate(()=>scrollY);
+    await page.evaluate(()=>window.__planner.simulateAutoRefresh());await page.waitForTimeout(80);
+    assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-key")),"kader-q","focus kept");
+    assert.deepEqual(await q.evaluate(e=>[e.value,e.selectionStart,e.selectionEnd]),["Wald",2,3],"typed text and caret kept");
+    assert.equal(await page.evaluate(()=>scrollY),y0,"scroll position kept");
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("themes: dark, light and system follow the device; legacy Arena preference maps to dark; reduced motion removes animation",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    for(const [mode,scheme,expected] of [["dark","light","dark"],["light","dark","light"],["system","dark","dark"],["system","light","light"]]){
+      const page=await open(browser,base,{theme:mode},{width:390,scheme});
+      assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),expected,`${mode} on ${scheme} device`);
+      const bg=await page.evaluate(()=>getComputedStyle(document.body).backgroundColor);
+      assert.notEqual(bg,"rgba(0, 0, 0, 0)");
+      await page.ctx.close();
+    }
+    // system follows a live OS change
+    const page=await open(browser,base,{theme:"system"},{width:390,scheme:"dark"});
+    await page.emulateMedia({colorScheme:"light"});await page.waitForFunction(()=>document.documentElement.dataset.theme==="light");
+    // gear menu switches and persists in the NEW key only
+    await page.locator('[data-key="gear"]').click();await page.locator('[data-key="gear-theme:dark"]').click();
+    assert.equal(await page.evaluate(()=>document.documentElement.dataset.theme),"dark");
+    assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem("cwl_planer_ui_v2")).mode),"dark");
+    assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_planer_ui_v1")),null,"old key never rewritten");
+    await page.ctx.close();
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(()=>localStorage.setItem("cwl_planer_ui_v1",JSON.stringify({theme:"cyberlight"})));
+    const legacy=await ctx.newPage();await legacy.goto(urlFor(base,{theme:""}).replace("&theme=",""));await legacy.waitForSelector(".pl-page");
+    assert.equal(await legacy.evaluate(()=>document.documentElement.dataset.theme),"light","old Cyber hell becomes Hell");
+    await ctx.close();
+    const rm=await open(browser,base,{},{width:390,reducedMotion:"reduce"});
+    const dur=await rm.evaluate(()=>getComputedStyle(document.querySelector(".pl-page")).animationDuration);
+    assert.ok(parseFloat(dur)<=0.002,"reduced motion: animation ~0 s, got "+dur);
+    await rm.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("help: search, context help per view, private report with exact preview and no external request",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{},{width:390});
+    await page.locator('[data-key="ctx-help"]').click();await page.waitForSelector("dialog[open] h3");
+    assert.match(await page.locator("dialog[open]").textContent(),/CWL-Plan lesen/);
+    await page.locator('[data-key="ctx-help-all"]').click();await page.waitForSelector("h1:text('Hilfe und Fragen')");
+    await page.locator('[data-key="help-q"]').fill("backup");
+    assert.ok(await page.locator('[data-key^="topic:"]').count()>=1);assert.equal(await page.locator('[data-key="topic:plan-read"]').count(),0);
+    await page.locator('[data-key="help-q"]').fill("qqqq");assert.match(await page.locator(".pl-helplayout").textContent(),/Keine Treffer/);
+    await page.locator('[data-key="help-report"]').click();
+    const dlg=page.locator("dialog[open]");
+    assert.equal(await dlg.locator('[data-key="report-send"]').isDisabled(),true,"cannot send an empty report");
+    await dlg.locator('[data-key="report-text"]').fill("Die Statistik lädt nicht.");
+    const preview=()=>dlg.locator("pre").textContent();
+    assert.match(await preview(),/"beschreibung": "Die Statistik lädt nicht\."/);assert.match(await preview(),/"ansicht": "hilfe"/);assert.doesNotMatch(await preview(),/geraeteklasse|userAgent|Demo Fighters/);
+    await dlg.locator('[data-key="rep-view"] input, label:has([data-key="rep-view"]) input').first().uncheck();
+    assert.doesNotMatch(await preview(),/ansicht/);
+    await dlg.locator('label:has([data-key="rep-dev"]) input').check();assert.match(await preview(),/geraeteklasse": "Smartphone"/);
+    await dlg.locator('[data-key="report-send"]').click();assert.match(await dlg.textContent(),/Danke/);
+    assert.deepEqual(page.external,[],"the prototype report sink sends nothing");
+    assert.equal(await page.evaluate(()=>window.__planner.ctx.lastReport.beschreibung),"Die Statistik lädt nicht.");
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("statistik states: loading, error with retry, empty (never zero), data tabs and duel",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    for(const [state,sel] of [["loading",'[aria-busy="true"]'],["error","[role=alert]"],["empty",".pl-state"]]){
+      const page=await open(browser,base,{stats:state,role:"owner"},{width:390});await go(page,"statistik");
+      assert.equal(await page.locator(sel).count()>=1,true,state);
+      if(state==="empty")assert.doesNotMatch(await page.locator(".pl-main").textContent(),/\b0 ?%/,"no 0 % for missing data");
+      if(state==="error"){await page.locator('[data-key="retry"]').click();await page.waitForSelector('[role=tablist][aria-label="Statistikbereich"]')}
+      await page.ctx.close();
+    }
+    const page=await open(browser,base,{role:"viewer"},{width:390});await go(page,"statistik");
+    assert.equal(await page.locator('[role=tablist] [role=tab]').count(),4,"four groups instead of six tabs");
+    await page.locator('[data-key="stat-tab:spieler"]').click();await page.waitForFunction(()=>document.querySelectorAll(".pl-main .pl-row").length>=15);
+    await page.locator('[data-key="stat-tab:vergleich"]').click();
+    await page.selectOption("#duel-b",{index:3});await page.waitForSelector(".pl-meter");
+    await page.locator('[data-key="stat-tab:verlauf"]').click();await page.waitForSelector("svg.pl-spark");
+    assert.deepEqual(page.errors,[]);await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("keyboard: tab order reaches navigation, dialogs trap focus, all icon buttons are named",{timeout:60000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{nav:"B"},{width:1440,height:900});
+    for(const r of ROUTES){
+      await go(page,r);
+      const unnamed=await page.evaluate(()=>[...document.querySelectorAll("button,a[href]")].filter(e=>e.offsetParent!==null&&!e.closest(".pl-devbar")&&!(e.textContent.trim()||e.getAttribute("aria-label")||e.getAttribute("title"))).map(e=>e.outerHTML.slice(0,80)));
+      assert.deepEqual(unnamed,[],r+": unnamed controls");
+    }
+    await page.locator('[data-key="gear"]').focus();await page.keyboard.press("Enter");assert.equal(await page.locator(".pl-pop").count(),1);
+    await page.keyboard.press("Escape");
+    await page.locator('[data-key="clanchip"]').click();
+    const dlg=page.locator("dialog[open]");assert.equal(await dlg.count(),1);
+    for(let i=0;i<8;i++)await page.keyboard.press("Tab");
+    assert.equal(await page.evaluate(()=>!!document.activeElement.closest("dialog")),true,"focus stays inside the modal dialog");
+    await page.keyboard.press("Escape");
+    // focus ring is visible on keyboard focus
+    await page.keyboard.press("Tab");
+    const outline=await page.evaluate(()=>getComputedStyle(document.activeElement).outlineStyle);
+    assert.notEqual(outline,"none");
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
+
+test("long names, 50 members and ultrawide do not break layout; evidence screenshots on request",{timeout:120000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const page=await open(browser,base,{},{width:320});
+    await page.evaluate(()=>{const st=window.__planner.store;st.set(x=>({members:x.members.map((m,i)=>i===2?{...m,name:"Sehr langer Clash-Spielername mit Sonderzeichen ★ und noch viel mehr Text"}:m)}))});
+    for(const r of ["plan","kader","einsaetze"]){await go(page,r);assert.equal(await overflow(page),0,r+" 320px long name")}
+    if(shots){await go(page,"kader");await page.screenshot({path:path.join(shots,"planner-ui-320-kader-long-name.png")})}
+    await page.setViewportSize({width:2560,height:1200});await go(page,"plan");
+    const w=await page.evaluate(()=>document.querySelector(".pl-main").getBoundingClientRect().width);
+    assert.ok(w<=2100,"content column is capped on ultrawide, got "+w);
+    if(shots)await page.screenshot({path:path.join(shots,"planner-ui-2560-plan.png")});
+    await page.ctx.close();
+  }finally{await browser.close();s.close()}
+});
