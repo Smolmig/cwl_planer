@@ -9,6 +9,7 @@ function check(r){
  if("finalized" in e)assert.equal(r.finalized,e.finalized,r.label);
  if("missed" in e)assert.equal(r.missedPlayers,e.missed,r.label);
  if("missedPlayers" in e){assert.equal(r.missedPlayers,e.missedPlayers,r.label);assert.equal(r.missedComplete,true)}
+ if("members" in e){assert.equal(r.members,e.members,r.label);if("unknownDonations" in e)assert.equal(r.unknownDonations,e.unknownDonations)}
  if("throws" in e)assert.equal(r.throws,e.throws,r.label);
  if("error" in e)assert.deepEqual(r.error,e.error,r.label);
 }
@@ -16,7 +17,9 @@ test("alle Szenarien erfüllen ihre erwarteten Ergebnisse über die echte Collec
  const {SCENARIOS,createSim}=await load();
  for(const name of Object.keys(SCENARIOS)){
   const sim=createSim(name);let prevKey=null;
+  const keys=new Set();
   for(let r;(r=sim.step());){check(r);
+   if(r.expect.distinctKey){assert.ok(!keys.has(r.key),"war_key je Tag eindeutig");keys.add(r.key)}
    if(r.expect.sameKeyAsPrevious)assert.equal(r.key,prevKey,"dedupe key");
    if(r.key)prevKey=r.key;
    assert.equal(r.source,"synthetic");}
@@ -38,4 +41,11 @@ test("laufender Krieg ist nie final; unbekannte Quellmodi werden abgewiesen; kei
  assert.throws(()=>evaluateStep({label:"x",atMs:0,http:429},"fake"),/unknown_source_mode/);
  assert.equal(classifyHttp(401).retry,false);assert.equal(classifyHttp(429).retry,true);assert.equal(classifyHttp(503).retry,true);
  const s=createSim("api-errors");for(let r;(r=s.step());)assert.equal(r.snapshot,undefined);
+});
+
+test("Beitritt/Austritt/Wiedereintritt: Mitgliederwechsel sichtbar, unbekannte Spenden nie als 0",async()=>{
+ const {createSim}=await load();const s=createSim("roster-join-leave");const log=[];for(let r;(r=s.step());)log.push(r);
+ const {pt}=await load();assert.ok(log[0].tags.includes(pt(3))&&!log[1].tags.includes(pt(3))&&!log[1].tags.includes(pt(4)));
+ assert.ok(log[2].tags.includes(pt(3))&&!log[2].tags.includes(pt(4))&&log[2].tags.includes(pt(20)),"Wiedereintritt/Neuer");
+ assert.equal(log[3].unknownDonations,12);assert.equal(log[4].members,undefined);
 });

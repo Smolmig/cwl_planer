@@ -2,11 +2,12 @@
 // Erzeugt Clash-API-förmige Antworten (Quelle "synthetic"), die durch die ECHTE Collector-Fachlogik
 // (buildWarSnapshot) laufen. Es werden nie Endwerte direkt in die UI/DB geschrieben.
 import {buildWarSnapshot,tag} from "../../../../supabase/functions/coc-stats-collector/collector-core.mjs";
+import {rosterEvidence} from "../../../../supabase/functions/coc-stats-collector/collector-roster.mjs";
 
 export const SOURCE_MODES=Object.freeze(["live","recorded","synthetic"]);
 const TAGCHARS="0289PYLQGRJCUV";
 export function prng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
-const pt=(n,p="2")=>"#"+p+"P".repeat(1)+TAGCHARS[n%14]+TAGCHARS[(n*7+3)%14]+TAGCHARS[(n*5+1)%14]+"0";
+export const pt=(n,p="2")=>"#"+p+"P"+TAGCHARS[Math.floor(n/14)%14]+TAGCHARS[n%14]+"0";
 const iso=ms=>new Date(ms).toISOString().replace(/[-:]/g,"").replace(/\.\d{3}Z$/,".000Z");
 
 /** Eine Kriegsantwort im Clash-Format. attackShare: Anteil der Angriffe, die schon gesetzt sind. */
@@ -28,6 +29,13 @@ export function makeWar({seed,clanTag,oppTag,size=10,startMs,state,attackSlots=2
    members:partialRoster?own.slice(0,size-1):own},
   opponent:{tag:oppTag,name:"Sim Gegner",clanLevel:9,stars:0,attacks:0,destructionPercentage:0,members:opp}};
 }
+/** Clash-förmige /members-Antwort. */
+export function makeRoster({seed,size=12,donations=true,leave=[],extra=[],paging=false}){
+ const rnd=prng(seed),items=[];
+ for(let i=0;i<size;i++)if(!leave.includes(i))items.push({tag:pt(i,"2"),name:"Sim "+(i+1),role:i===0?"leader":"member",...(donations?{donations:Math.floor(rnd()*500)}:{})});
+ for(const n of extra)items.push({tag:pt(n,"2"),name:"Neu "+n,role:"member",donations:0});
+ return {items,paging:paging?{cursors:{after:"abc"}}:{cursors:{}}};
+}
 /** Fehlerklassen laut Collector-Vertrag: nur 429/5xx/Timeout sind wiederholbar. */
 export function classifyHttp(status){
  if(status===401||status===403)return{kind:"auth",retry:false};
@@ -39,6 +47,9 @@ export function classifyHttp(status){
 }
 const HOUR=3600e3,T0=Date.UTC(2026,11,1,12,0,0);
 const OWN="#2PPP",OPP="#8PPP";
+const cwlStep=(p,day,state,extra={})=>({label:"CWL Tag "+day+(state==="inWar"?" (läuft)":""),atMs:T0+day*24*HOUR+(state==="warEnded"?10*60e3:0)-24*HOUR+24*HOUR,
+ warType:"cwl",warTag:"#8PP"+"0289PYLQGRJCUV"[day],response:makeWar({seed:p.seed+day,clanTag:OWN,oppTag:OPP,size:p.size,startMs:T0+(day-1)*24*HOUR,state,attackSlots:1,...extra}),
+ expect:state==="warEnded"?{finalized:true,...(extra.expectMissed!==undefined?{missedPlayers:extra.expectMissed}:{})}:{finalized:false}});
 /** Szenarien: Liste von Schritten {atMs, label, source, response|http, expect}. */
 export const SCENARIOS={
  "cw-lifecycle":{title:"Normaler Krieg: Vorbereitung → laufend → Ende, 2 vergessene Angriffe",description:"Prüft: laufender Krieg wird nie final; Missed-Log erst nach Kriegsende mit stimmiger Gesamtzahl.",params:{size:10,forget:[3,7],seed:11},
@@ -57,12 +68,23 @@ export const SCENARIOS={
    {label:"laufend (Wiederholung)",atMs:T0+10*HOUR+60e3,response:makeWar({seed:p.seed,clanTag:OWN,oppTag:OPP,size:p.size,startMs:T0,state:"inWar",attackShare:.4}),expect:{finalized:false,sameKeyAsPrevious:true}},
    {label:"final verspätet",atMs:T0+40*HOUR,response:makeWar({seed:p.seed,clanTag:OWN,oppTag:OPP,size:p.size,startMs:T0,state:"warEnded"}),expect:{finalized:true,sameKeyAsPrevious:true}}]}
 };
+SCENARIOS["cwl-7-days"]={title:"CWL über 7 Tage mit Ausfall",description:"Sieben Kriegstage (1 Angriff je Spieler), Tag 3 mit nicht gesetztem Angriff, Tag 7 läuft noch. Jeder Tag hat einen eigenen war_key; laufender Tag wird nie final.",params:{size:15,seed:100},
+ steps:p=>{const out=[];for(let d=1;d<=6;d++){const forget=d===3?[4]:[];const r=cwlStep(p,d,"warEnded",{forgetPlayers:forget});r.expect={finalized:true,missedPlayers:forget.length,distinctKey:true};out.push(r)}
+  const live=cwlStep(p,7,"inWar",{attackShare:.6});live.atMs=T0+6*24*HOUR+8*HOUR;out.push(live);return out}};
+SCENARIOS["roster-join-leave"]={title:"Clanbeitritt, Austritt, Wiedereintritt und Spenden",description:"Vollständige Mitgliederlisten werden akzeptiert; fehlende Spendenzähler bleiben unbekannt (null, nie 0); abgeschnittene Seite wird abgewiesen (niemand wird als abwesend gewertet).",params:{size:12,seed:7},
+ steps:p=>[
+  {label:"Start: 12 Mitglieder",atMs:T0,roster:makeRoster({seed:p.seed,size:p.size}),expect:{members:12}},
+  {label:"Austritt von 2 Spielern",atMs:T0+24*HOUR,roster:makeRoster({seed:p.seed,size:p.size,leave:[3,4]}),expect:{members:10}},
+  {label:"Wiedereintritt + 1 Neuer",atMs:T0+48*HOUR,roster:makeRoster({seed:p.seed,size:p.size,leave:[4],extra:[20]}),expect:{members:12}},
+  {label:"Spendenzähler fehlt (unbekannt)",atMs:T0+72*HOUR,roster:makeRoster({seed:p.seed,size:p.size,donations:false}),expect:{members:12,unknownDonations:12}},
+  {label:"Abgeschnittene Seite",atMs:T0+96*HOUR,roster:makeRoster({seed:p.seed,size:p.size,paging:true}),expect:{throws:"roster_incomplete"}}]};
 /** Auswertung eines Schritts über die echte Collector-Logik. */
 export function evaluateStep(step,source="synthetic"){
  if(!SOURCE_MODES.includes(source))throw Error("unknown_source_mode");
  const base={label:step.label,at:new Date(step.atMs).toISOString(),source};
+ if(step.roster){try{const ev=rosterEvidence(step.roster);return{...base,members:ev.length,unknownDonations:ev.filter(m=>m.donations===null).length,tags:ev.map(m=>m.tag)}}catch(e){return{...base,throws:e.message}}}
  if(step.http!==undefined)return{...base,error:classifyHttp(step.http)};
- try{const snap=buildWarSnapshot(step.response,OWN,{warType:"normal",now:step.atMs});
+ try{const snap=buildWarSnapshot(step.response,OWN,{warType:step.warType||"normal",warTag:step.warTag||"",now:step.atMs});
   return{...base,snapshot:snap,key:snap?.war.war_key??null,finalized:snap?.war.finalized??null,missedPlayers:snap?.missed.length??null,missedComplete:snap?.war.missed_log_complete??null}}
  catch(e){return{...base,throws:e.message}}
 }

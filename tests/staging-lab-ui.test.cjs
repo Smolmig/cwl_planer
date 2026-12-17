@@ -2,14 +2,15 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs"),path=require("node:path"),os=require("node:os");
 const {execFileSync}=require("node:child_process");
-const {chromium}=require("playwright");
+const {chromium,webkit}=require("playwright");
+const engine=process.env.LAB_BROWSER==="webkit"?webkit:chromium;
 const ORIGIN="https://cwl-planer-test.github.io";
 const root=path.resolve(__dirname,"..");
 function bundle(t){
  const dir=fs.mkdtempSync(path.join(os.tmpdir(),"lab-ui-"));t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
  const out=path.join(dir,"dist");
  execFileSync(process.execPath,["scripts/staging/build.cjs",out],{cwd:root,env:{...process.env,CWL_OFFLINE_TEST:"1",CWL_STAGING_PUBLISHABLE_KEY:"sb_publishable_synthetic_test_1234567890"}});
- return fs.readFileSync(path.join(out,"cwl-test-lab.mjs"),"utf8");
+ return out;
 }
 const page=admin=>`<!doctype html><meta charset=utf-8><body><main id="view-more"><button class="more-tile" data-more-action="help">Hilfe</button></main>
 <script>
@@ -27,10 +28,11 @@ window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthSta
   return{data:null}}};
 </script><script type="module" src="/cwl-test-lab.mjs"></script>`;
 async function open(t,code,html){
- const b=await chromium.launch();t.after(()=>b.close());
+ const b=await engine.launch();t.after(()=>b.close());
  const ctx=await b.newContext({viewport:{width:390,height:844}}),p=await ctx.newPage();
  await p.route(ORIGIN+"/**",r=>{const u=new URL(r.request().url());
-  if(u.pathname==="/cwl-test-lab.mjs")return r.fulfill({contentType:"text/javascript",body:code});
+  const f=path.join(code,path.basename(u.pathname));
+  if(u.pathname.endsWith(".mjs")&&fs.existsSync(f))return r.fulfill({contentType:"text/javascript",body:fs.readFileSync(f,"utf8")});
   if(u.pathname==="/stand.json")return r.fulfill({contentType:"application/json",body:'{"app":"abcdef0123456789"}'});
   return r.fulfill({contentType:"text/html",body:html})});
  await p.goto(ORIGIN+"/x.html");return p;
@@ -51,6 +53,16 @@ test("Admin sieht das TEST-Labor; Reset verlangt Vorschau und korrekte Namensbes
  assert.equal(apply.length,2);assert.equal(apply[1][1].p_digest,"d1");assert.equal(apply[1][1].p_snapshot,true);
  await p.click("text=Jetzt synchronisieren");await p.waitForSelector("text=Sync erfolgreich: 12 Mitglieder");
  assert.deepEqual((await p.evaluate(()=>calls)).find(c=>c[0]==="fn").slice(1),["coc-lab-sync",{clanId:"c1"}]);
+});
+test("Simulation im Labor: Szenario läuft schrittweise, Quelle synthetisch, nichts wird geschrieben",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("text=Simulation (nur Anzeige");
+ await p.selectOption('select[aria-label="Szenario"]',"cw-lifecycle");
+ await p.click("text=Alle Schritte");await p.waitForSelector("text=Ende bestätigt");
+ const text=await p.textContent("#cwl-lab-panel");
+ assert.match(text,/2 mit verpasstem Angriff/);assert.match(text,/synthetic/);
+ const writes=(await p.evaluate(()=>calls)).filter(c=>/reset_apply|restore|create_practice|set_member|delete/.test(c[0]));
+ assert.equal(writes.length,0);
 });
 test("Kein Testadmin: keine Kachel; Layout ohne Überlauf bei 390/820/1280/2560",async t=>{
  const code=bundle(t);

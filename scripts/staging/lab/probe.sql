@@ -42,3 +42,44 @@ begin
 end $$;
 select 'lab probe passed' as result;
 rollback;
+
+-- Negativtests (Rollback): anon, Nicht-Admins, Service-only-Funktion, fremder Clan für Admin.
+begin;
+do $$
+declare p uuid; v uuid; b uuid; cid uuid; f text; ok boolean;
+begin
+ select id into strict p from auth.users where email='praxis@cwl.example.invalid';
+ select id into strict v from auth.users where email='vize@cwl.example.invalid';
+ select id into strict b from auth.users where email='beobachter@cwl.example.invalid';
+ -- anon: kein Execute-Recht
+ set local role anon;
+ foreach f in array array['cwl_lab_whoami()','cwl_lab_list_clans()','cwl_lab_sync_status(uuid)'] loop
+  begin execute format('select public.%s',replace(replace(f,'(uuid)','(null::uuid)'),'()','()')); raise exception 'FAIL anon %',f;
+  exception when insufficient_privilege then null; end;
+ end loop;
+ reset role;
+ -- vize/beobachter sind keine Admins
+ foreach f in array array['vize','beobachter'] loop
+  perform set_config('request.jwt.claim.sub',(case f when 'vize' then v else b end)::text,true);
+  set local role authenticated;
+  if (public.cwl_lab_whoami()->>'admin')::boolean then raise exception 'FAIL % admin',f; end if;
+  begin perform public.cwl_lab_create_practice_clan('X','#2PPP'); raise exception 'FAIL % create',f; exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+  reset role;
+ end loop;
+ -- Admin darf service-only Funktion nicht aufrufen
+ perform set_config('request.jwt.claim.sub',p::text,true);
+ set local role authenticated;
+ begin perform public.cwl_lab_sync_finish('00000000-0000-4000-8000-000000000001',true,'{}'); raise exception 'FAIL finish'; exception when insufficient_privilege then null; end;
+ -- Admin kann Aurora/Borealis (synthetisch) weder zurücksetzen noch syncen noch löschen
+ begin perform public.cwl_lab_reset_apply('00000000-0000-4000-8000-000000000002',array['all'],'x','TEST Borealis',true); raise exception 'FAIL borealis reset'; exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+ begin perform public.cwl_lab_sync_begin('00000000-0000-4000-8000-000000000001'); raise exception 'FAIL aurora sync'; exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+ begin perform public.cwl_lab_delete_practice_clan('00000000-0000-4000-8000-000000000001','TEST Aurora'); raise exception 'FAIL aurora delete'; exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+ -- Rate-Limit: zweiter Sync binnen 60 s abgewiesen
+ cid:=public.cwl_lab_create_practice_clan('Lab Rate','#2PP2');
+ perform public.cwl_lab_sync_begin(cid);
+ begin perform public.cwl_lab_sync_begin(cid); raise exception 'FAIL rate'; exception when others then if sqlerrm like 'FAIL%' then raise; end if; end;
+ reset role;
+ if (select count(*) from public.cwl_stat_wars where clan_id='00000000-0000-4000-8000-000000000001')<>2 then raise exception 'FAIL aurora data changed'; end if;
+end $$;
+select 'lab negative probe passed' as result;
+rollback;
