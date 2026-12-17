@@ -79,9 +79,13 @@ begin
   ) then raise exception 'Unverified war evidence'; end if;
   -- A CWL round must belong to exactly ONE imported war. A second imported war of the same clan
   -- with the same opponent, team size and identical own attacks makes the match ambiguous. The client
-  -- already refuses to guess; repeat the rule here so a modified client or a stale preview cannot bypass it.
+  -- already refuses to guess; every STORED round scope is re-checked too, so a later hits-only twin
+  -- cannot make a stored round ambiguous (a full restore checks all rounds and would reject that state); repeat the rule here so a modified client or a stale preview cannot bypass it.
   if exists(
-   with touched as (select distinct scope from jsonb_to_recordset(items) i(kind text,scope text) where kind='round'),
+   with touched as (
+    select scope from jsonb_to_recordset(items) i(kind text,scope text) where kind='round'
+    union select e.scope from private.cwl_clashperk_evidence e
+     where e.clan_id=c and e.source_clash_tag=ct and e.kind='round'),
    fp as (select w.war_key,w.opponent_tag,w.team_size,
      md5(coalesce(string_agg(concat_ws('|',a.attacker_tag,a.defender_tag,a.stars,a.destruction,a.attacker_th,a.defender_th),',' order by a.attacker_tag,a.defender_tag,a.attack_order),'')) h
     from public.cwl_stat_wars w left join public.cwl_stat_attacks a on a.clan_id=w.clan_id and a.war_key=w.war_key

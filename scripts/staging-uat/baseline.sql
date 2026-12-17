@@ -6,7 +6,7 @@ returns void language plpgsql security definer set search_path='' as $$
 begin
  if to_regprocedure('cwl_staging_pstthfgrkoklqstyftnx.rotate_logins()') is null then
   raise exception 'Not the isolated test project' using errcode='42501'; end if;
- if auth.uid() is distinct from (select id from auth.users where email='owner@cwl.example.invalid') then
+ if auth.uid() is null or auth.uid() is distinct from (select id from auth.users where email='owner@cwl.example.invalid') then
   raise exception 'Only the synthetic test owner' using errcode='42501'; end if;
  delete from private.cwl_clashperk_evidence where clan_id='00000000-0000-4000-8000-000000000001';
  delete from public.cwl_stat_wars where clan_id='00000000-0000-4000-8000-000000000001' and war_key like 'cp:%';

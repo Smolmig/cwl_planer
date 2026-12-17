@@ -54,6 +54,16 @@ begin
   perform public.cwl_clashperk_batch(c,q,rev);
   raise exception 'Ambiguous CWL match accepted';
  exception when raise_exception then if sqlerrm<>'Ambiguous CWL match' then raise;end if;end;
+ -- 3. Import/restore consistency: a later HITS-ONLY batch (no round fact) must not leave a stored round
+ -- ambiguous either, because a full restore re-checks every stored round and would reject that state.
+ q:=jsonb_build_object('clanTag',ct,'wars','[]'::jsonb,'attacks','[]'::jsonb,'missed','[]'::jsonb,
+  'facts',jsonb_build_array(jsonb_build_object('kind','hit','scope','cp:9002','subject','1',
+   'data','{"home":true,"attacker":"#QGL","defender":"#LYQ","th":15,"targetTh":15,"position":1,"target":1,"gained":3,"stars":3,"destruction":100}'::jsonb)));
+ rev:=public.cwl_clashperk_batch(c,q)->>'revision';
+ begin
+  perform public.cwl_clashperk_batch(c,q,rev);
+  raise exception 'Hits-only batch accepted with ambiguous stored round';
+ exception when raise_exception then if sqlerrm<>'Ambiguous CWL match' then raise;end if;end;
 end $$;
 rollback;
 select 'cwl ambiguity: unique group accepted, ambiguous match rejected server-side' as result;
