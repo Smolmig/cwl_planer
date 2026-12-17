@@ -13,7 +13,7 @@ git fetch --no-tags origin "$ref"
 test "$(git rev-parse FETCH_HEAD)" = "$2"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/src/scripts/staging"
+mkdir -p "$tmp/src/scripts/staging/lab"
 git ls-tree -z "$2" > "$tmp/tree"
 while IFS= read -r -d '' entry; do
   name=${entry#*$'\t'}
@@ -24,9 +24,10 @@ done < "$tmp/tree"
 cp scripts/build_clashperk_staging_preview.cjs "$tmp/src/scripts/"
 cp scripts/staging/{build.cjs,origin.cjs} "$tmp/src/scripts/staging/"
 cp scripts/staging/{check.html,check.mjs,Aurora.zip} "$tmp/src/scripts/staging/"
+cp scripts/staging/lab/cwl-test-lab.mjs "$tmp/src/scripts/staging/lab/"
 node "$tmp/src/scripts/staging/build.cjs" "$tmp/dist"
 schema=$(git rev-parse "$2:supabase/migrations")
-control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,candidate.sh,check.html,check.mjs,Aurora.zip}} | sha256sum | cut -d' ' -f1)
+control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,candidate.sh,check.html,check.mjs,Aurora.zip,lab/cwl-test-lab.mjs}} | sha256sum | cut -d' ' -f1)
 origin=$(node -p 'require("./scripts/staging/origin.cjs").stagingOrigin()')
 printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s","origin":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" "$origin" > "$tmp/dist/stand.json"
 [[ $STAGING_SCHEMA =~ ^[a-zA-Z0-9_-]{1,100}$ ]]

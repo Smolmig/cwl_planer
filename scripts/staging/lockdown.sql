@@ -3,8 +3,8 @@ do $$
 declare f regprocedure;
 begin
  if to_regprocedure('cwl_staging_pstthfgrkoklqstyftnx.rotate_logins()') is null
- or (select count(*) from auth.users)<>4 or exists(select from auth.users where email not in
- ('owner@cwl.example.invalid','vize@cwl.example.invalid','beobachter@cwl.example.invalid','owner-b@cwl.example.invalid'))
+ or (select count(*) from auth.users where email<>'praxis@cwl.example.invalid')<>4 or exists(select from auth.users where email not in
+ ('praxis@cwl.example.invalid','owner@cwl.example.invalid','vize@cwl.example.invalid','beobachter@cwl.example.invalid','owner-b@cwl.example.invalid'))
  then raise exception 'Unexpected staging configuration';end if;
  for f in select p.oid::regprocedure from pg_proc p where pronamespace='public'::regnamespace
  and proname in ('cwl_preview_invite','cwl_grind_report_submit','cwl_grind_public_read')

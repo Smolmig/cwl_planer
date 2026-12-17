@@ -26,7 +26,8 @@ edit("cloud-app.html","<head>",`<head>
 edit("cloud-sync.mjs","const sb=createClient",`if(location.origin!=="${origin}")throw Error("Falsche Testadresse");
 const sb=createClient`);
 edit("cloud-sync.mjs","detectSessionInUrl:true","detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'");
-edit("cloud-sync.mjs",'const $=id=>',`for(const action of ["signUp","resetPasswordForEmail","updateUser"])
+edit("cloud-sync.mjs",'const $=id=>',`window.__cwlStagingSb=sb;
+for(const action of ["signUp","resetPasswordForEmail","updateUser"])
  sb.auth[action]=async()=>({data:{},error:new Error("In der Testumgebung gesperrt")});
 const $=id=>`);
 fs.writeFileSync(path.join(out,"index.html"),'<!doctype html><meta charset=utf-8><title>CWL TEST</title><meta http-equiv="refresh" content="0;url=./cloud-app.html"><a href="./cloud-app.html">CWL TEST öffnen</a>');
@@ -40,4 +41,7 @@ for(const file of fs.readdirSync(out)){
 for(const file of ["check.html","check.mjs","Aurora.zip"])
  fs.copyFileSync(path.join(__dirname,file),path.join(out,file));
 edit("check.mjs","__KEY__",process.env.CWL_STAGING_PUBLISHABLE_KEY);
+// TEST-Labor (#494): ausschließlich im Staging-Bundle, nie im Quell-Root/LIVE-Build.
+fs.copyFileSync(path.join(__dirname,"lab","cwl-test-lab.mjs"),path.join(out,"cwl-test-lab.mjs"));
+edit("cloud-app.html","</body>",'<script type="module" src="./cwl-test-lab.mjs"></script>\n</body>');
 fs.writeFileSync(path.join(out,".nojekyll"),"");
