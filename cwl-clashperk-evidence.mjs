@@ -123,6 +123,13 @@ function warStats(rows,scope,league,put){
   put(league?"league":"war",scope,player(r[1]),v);
  }
 }
+function validateRaidRows(rows){
+ const count=num(rows[0][8],52,1);
+ check(new Set(rows.map(r=>r[1])).size===rows.length);
+ for(const r of rows)check(r[8]===count&&num(r[3])+num(r[4])===num(r[5])+num(r[6])&&
+  num(r[7],count)<=count&&num(r[2])>=0&&r[3]<=5*r[7]&&r[4]<=r[7]);
+ return count;
+}
 function members(book,clan,scope,put){
  check(book.length===3&&book.every((s,i)=>s.name===["All Members","Units","Equipment"][i]));
  const byTag=new Map();
@@ -243,10 +250,7 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
    }
    scope=[...weekends.keys()].sort().filter((_,i,a)=>!i||i===a.length-1).join(" – ");
   }else if(kind==="raid"){
-   const count=num(rows[0][8],52,1);
-   check(new Set(rows.map(r=>r[1])).size===rows.length);
-   for(const r of rows)check(r[8]===count&&num(r[3]) + num(r[4])===num(r[5])+num(r[6])&&
-    num(r[7],count)<=count&&num(r[2])>=0);
+   const count=validateRaidRows(rows);
    const match=[...weekends].filter(([,w])=>w.loot===sum(rows,2)&&w.attacks===sum(rows,5));
    if(count===1){
     if(match.length!==1)throw new UnresolvedScope("Für einzelne Raids den abgeschlossenen, eindeutig passenden Clankapital-Export mit auswählen.");
@@ -288,7 +292,34 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
 // Never pick a winner among contradictory copies; capital and raid depend
 // on each other and must remain in the same group. Canonical hits are
 // validated separately and are never discarded by this helper.
-export function collectAutomaticEvidence(parsed,extra,clan,{now=Date.now(),skipped=[]}={}){
+// Undated snapshot keys cover the entire normalized export, not file name,
+// upload time or row order. Numbers are represented as exact decimal strings
+// with at most six fractional digits, mirrored by the server.
+const lex=(a,b)=>a<b?-1:a>b?1:0;
+const canonicalNumber=n=>{
+ check(Number.isFinite(n)&&Math.abs(n)<=1e12&&Number(n.toFixed(6))===n,"Unbekannte Zahlenpräzision.");
+ return n.toFixed(6).replace(/\.?0+$/,"")||"0";
+};
+async function undatedSnapshot(item,clan){
+ const {kind,book,rows}=item;
+ check(["war","raid"].includes(kind)&&book[0].name.endsWith("("+clan+")"));
+ const facts=[];
+ const put=(kind,scope,subject,data)=>{
+  check(!facts.some(f=>f.subject===subject),"Doppelter Spieler im Zusatzexport.");
+  facts.push({kind,subject,data});
+ };
+ if(kind==="war")warStats(rows,"",false,put);
+ else{
+  check(validateRaidRows(rows)>1);
+  for(const r of rows)put(kind,"",player(r[1]),values(r,{loot:2,limit:3,bonus:4,attacks:5,missed:6,participation:7,weekends:8}));
+ }
+ const canonical=JSON.stringify([kind,facts.slice().sort((a,b)=>lex(a.subject,b.subject))
+  .map(f=>[f.subject,Object.entries(f.data).sort(([a],[b])=>lex(a,b)).map(([key,n])=>[key,canonicalNumber(n)])])]);
+ const hash=Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256",new TextEncoder().encode(canonical))),
+  b=>b.toString(16).padStart(2,"0")).join("");
+ return facts.map(f=>({...f,scope:"u:"+hash}));
+}
+export async function collectAutomaticEvidence(parsed,extra,clan,{now=Date.now(),skipped=[]}={}){
  const base=collectEvidence(parsed,[],clan,{now,automatic:true});
  const result={facts:[...base.facts],notes:[],skipped:[...skipped]};
  for(const item of skipped)result.notes.push(item.label+" · nicht übernommen: "+item.reason);
@@ -300,9 +331,15 @@ export function collectAutomaticEvidence(parsed,extra,clan,{now=Date.now(),skipp
  }
  for(const items of families.values()){
   try{
-   const part=collectEvidence(parsed,items,clan,{now,automatic:true,includeHits:false});
-   result.facts.push(...part.facts);
-   result.notes.push(...part.notes);result.skipped.push(...part.skipped);
+   const undated=items.filter(item=>item.rows.length&&(item.kind==="war"||item.kind==="raid"&&item.rows[0][8]!==1));
+   const part=collectEvidence(parsed,items.filter(i=>!undated.includes(i)),clan,{now,automatic:true,includeHits:false});
+   const snapshots=await Promise.all(undated.map(i=>undatedSnapshot(i,clan)));
+   const unique=new Map();
+   for(const facts of snapshots)for(const fact of facts)
+    unique.set([fact.kind,fact.scope,fact.subject].join("|"),fact);
+   result.facts.push(...part.facts,...unique.values());
+   result.notes.push(...part.notes,...undated.map(i=>i.label+" · "+i.rows.length+" Zeilen · Zeitraum unbekannt (getrennte Speicherung)"));
+   result.skipped.push(...part.skipped);
   }catch(error){
    // A bad or contradictory family cannot contribute any partial facts.
    // Preserve the error, not the underlying workbook contents.

@@ -488,7 +488,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const parsed=!sheets.some(s=>s.rows.length>1)?empty:hasClashPerkAttackSheets(sheets.filter(s=>s.rows.length>1))?
         parseClashPerkSheets(sheets,ctx.clanTag,{existingWars:old}):
         parseClashPerkMissedOnly(sheets.filter(s=>s.rows.length>1),ctx.clanTag,old);
-      const evidence=collectAutomaticEvidence(parsed,extra,cleanTag(ctx.clanTag),{skipped});
+      const evidence=await collectAutomaticEvidence(parsed,extra,cleanTag(ctx.clanTag),{skipped});
       if(!stillCurrent())throw Error("Clan gewechselt.");
       const importedKeys=new Set(parsed.wars.map(w=>w.war_key));
       const overlaps=old.filter(w=>importedKeys.has(w.war_key)||

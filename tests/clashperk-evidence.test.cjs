@@ -129,7 +129,7 @@ test("automatic supplementary families exclude all contradictory copies; indepen
  const a=season(1,"1 Jan – 29 Jan 2024 ("+clan+")"),b=season(2,a.name);
  for(const books of [[[a],[b],[capital("2024-01-05")],[raid(1)]],[[b],[a],[capital("2024-01-05")],[raid(1)]]]){
   const {extra}=classifyBooks(books.map((workbook,index)=>({workbook,index})),clan);
-  const result=collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
+  const result=await collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
   assert.deepEqual(result.facts.map(f=>f.kind),["capital","raid"]);
   assert.deepEqual(result.skipped.map(f=>f.index),[0,1]);
  }
@@ -138,7 +138,7 @@ test("a conflicting capital family cannot leave dependent raid evidence behind",
  const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
  const a=capital("2024-01-05"),b=capital("2024-01-05");b.rows[1][2]=1300;
  const {extra}=classifyBooks([[a],[raid(1)],[b],[season(0,"1 Jan – 29 Jan 2024 ("+clan+")")]].map((workbook,index)=>({workbook,index})),clan);
- const result=collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
+ const result=await collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
  assert.deepEqual(result.facts.map(f=>f.kind),["season"]);
  assert.deepEqual(result.skipped.map(f=>f.index),[0,1,2]);
 });
@@ -146,7 +146,7 @@ test("an invalid supplementary header blocks its dependent family but not indepe
  const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
  const broken=capital("2024-01-05");broken.rows[0].push("Unknown");
  const {extra,skipped}=classifyBooks([[broken],[raid(1)],[season(0,"1 Jan – 29 Jan 2024 ("+clan+")")]].map((workbook,index)=>({workbook,index})),clan,{automatic:true});
- const result=collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1),skipped});
+ const result=await collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1),skipped});
  assert.deepEqual(result.facts.map(f=>f.kind),["season"]);
  assert.deepEqual(result.skipped.map(f=>f.index),[0,1]);
 });
@@ -164,4 +164,32 @@ test("an excluded CWL war removes the complete dependent group, not unrelated hi
  assert.equal(result.omittedLeagueGroups,1);
  assert.deepEqual(result.facts.map(f=>[f.kind,f.scope]),[
   ["hit","cp:1"],["round","cp:3"],["ranking","cp:3"],["capital","2024-01-05"]]);
+});
+test("clan-bound undated multiweek raids are content-addressed, not dated or additive",async()=>{
+ const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
+ const a=raid(52);a.rows.push(["B","#QGL",500,5,0,4,1,1,52]);
+ const b={...a,rows:[a.rows[0],...a.rows.slice(1).reverse()]};
+ const changed=raid(52);changed.rows[1][2]=1300;
+ const {extra}=classifyBooks([[a],[b],[changed]].map((workbook,index)=>({workbook,index})),clan);
+ const result=await collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
+ assert.equal(result.facts.length,3);
+ assert.equal(new Set(result.facts.map(f=>f.scope)).size,2);
+ assert.ok(result.facts.every(f=>/^u:[0-9a-f]{64}$/.test(f.scope)&&f.kind==="raid"));
+ assert.equal(result.skipped.length,0);
+ const single=await collectAutomaticEvidence({},classifyBooks([{workbook:[raid(52)],index:0}],clan).extra,clan);
+ assert.equal(single.facts[0].scope,"u:"+require("node:crypto").createHash("sha256").update(JSON.stringify([
+  "raid",[[p,[["attacks","6"],["bonus","1"],["limit","5"],["loot","1200"],["missed","0"],["participation","1"],["weekends","52"]]]]
+ ])).digest("hex"));
+});
+test("clan-bound War Stats preserve undated aggregates without creating attacks",async()=>{
+ const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
+ const stats=sheet("Name|Tag|Town Hall|Wars Participated|Number of Attacks|Total Stars|Avg. Stars|True Stars|Avg. True Stars|Total Dest|Avg. Dest|Three Stars|Two Stars|One Stars|Zero Stars|Missed|Total Defenses|Total Def Stars|Avg. Def Stars|Total Def Dest|Avg. Def Dest|Avg. Target Position|Avg. Target Distance|Avg. TH Distance|Test|"+clan,
+  [["A",p,14,1,1,3,3,3,3,100,100,1,0,0,0,0,1,3,3,100,100,1,-1.25,0]]);
+ const {extra}=classifyBooks([{workbook:[stats],index:0}],clan);
+ const result=await collectAutomaticEvidence({},extra,clan);
+ assert.equal(result.facts.length,1);
+ assert.equal(result.facts[0].kind,"war");
+ assert.match(result.facts[0].scope,/^u:[0-9a-f]{64}$/);
+ assert.equal(result.facts[0].data.avgDistance,-1.25);
+ assert.equal(result.facts[0].data.missed,0);
 });

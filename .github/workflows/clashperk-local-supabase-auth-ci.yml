@@ -3,6 +3,7 @@ on:
   pull_request:
     paths:
       - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
+      - 'supabase/migrations/20261217101500_clashperk_undated.sql'
       - 'cwl-clashperk-evidence.mjs'
       - 'tests/sql/clashperk-local-supabase-auth-fixture.sql'
       - 'tests/clashperk-local-gotrue-auth.test.cjs'
@@ -19,6 +20,7 @@ on:
     branches: [main]
     paths:
       - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
+      - 'supabase/migrations/20261217101500_clashperk_undated.sql'
       - 'cwl-clashperk-evidence.mjs'
       - 'tests/sql/clashperk-local-supabase-auth-fixture.sql'
       - 'tests/clashperk-local-gotrue-auth.test.cjs'
@@ -74,6 +76,7 @@ jobs:
           psql "${DB_URL}" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261212022721_cwl_clashperk_import_metadata.sql
           psql "${DB_URL}" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261212163000_provisional_import.sql
           psql "${DB_URL}" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215220000_clashperk_evidence.sql
+          psql "${DB_URL}" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217101500_clashperk_undated.sql
           psql "${DB_URL}" -X -v ON_ERROR_STOP=1 -c "NOTIFY pgrst, 'reload schema';"
           # Do not accidentally reuse a remote Supabase project's URL or keys.
           sleep 3

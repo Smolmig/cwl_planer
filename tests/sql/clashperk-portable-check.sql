@@ -22,6 +22,7 @@ begin
   ('hit','cp:999','1','{"home":false,"attacker":"#QGL","defender":"#GGY","stars":2,"destruction":80}','Unverified war evidence'),
   ('raid','2024-01-05','#QGL','{"limit":5,"bonus":1,"attacks":5,"missed":0,"weekends":1,"loot":12,"participation":1}','Invalid raid totals'),
   ('raid','2024-01-05','#QGL','{"limit":5,"bonus":1,"attacks":6,"missed":0,"weekends":1,"loot":12,"participation":1}','Ambiguous weekend'),
+  ('war','u:0000000000000000000000000000000000000000000000000000000000000000','#GQL','{"attacks":1,"stars":3,"three":1,"two":0,"one":0,"zero":0}','Invalid undated snapshot digest'),
   ('season','2024-01-01/2024-02-01','#QGL','{"games":0}','duplicate')
  ) f(k,s,t,d,reason) loop
   insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)
@@ -52,12 +53,18 @@ rollback;
 -- Only for disposable portable restore fixtures. One extended and one legacy clan.
 insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)
 values('11111111-1111-4111-8111-111111111111','#P8Y2','season','2024-01-01/2024-02-01','#QGL','{"games":0}');
+insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)
+values('11111111-1111-4111-8111-111111111111','#P8Y2','raid','u:1e4f483d0d1abca71b1d8527660f7a1c4989d61c076d26e0a8cc8d6da2aafac0','#GQL',
+ '{"attacks":6,"bonus":1,"limit":5,"loot":1200,"missed":0,"participation":1,"weekends":52}');
 \i tests/sql/portable-multi-clan-restore-check.sql
 reset role;
 do $$
 begin
  if not exists(select from private.cwl_clashperk_evidence where clan_id='88888888-8888-4888-8888-888888888888'
     and source_clash_tag='#P8Y2' and data='{"games":0}')
+ or not exists(select from private.cwl_clashperk_evidence where clan_id='88888888-8888-4888-8888-888888888888'
+    and source_clash_tag='#P8Y2' and kind='raid' and scope='u:1e4f483d0d1abca71b1d8527660f7a1c4989d61c076d26e0a8cc8d6da2aafac0'
+    and data->>'weekends'='52')
  or exists(select from private.cwl_clashperk_evidence where clan_id='abababab-abab-4bab-8bab-abababababab') then
   raise exception 'Missing or misplaced evidence';
  end if;
