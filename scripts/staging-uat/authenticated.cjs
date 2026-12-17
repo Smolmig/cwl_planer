@@ -33,6 +33,12 @@ async function open(browser,request,key,login){
  await context.addInitScript(([k,v])=>{if(location.origin==="https://cwl-planer-test.github.io")localStorage.setItem(k,v)},["cwl-staging-auth-v1",JSON.stringify(s)]);
  const page=await context.newPage();
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
+ page.net=[];const pend=new Map();
+ page.on("request",r=>{if(r.url().startsWith(API))pend.set(r,Date.now())});
+ page.on("requestfailed",r=>{pend.delete(r);if(r.url().startsWith(API))page.net.push("FAIL "+r.method()+" "+r.url().slice(API.length,API.length+80)+" "+r.failure()?.errorText)});
+ page.on("response",r=>{if(r.url().startsWith(API)){pend.delete(r.request());page.net.push(r.status()+" "+r.request().method()+" "+r.url().slice(API.length,API.length+80))}});
+ page.on("console",m=>{if(["error","warning"].includes(m.type()))page.net.push("console."+m.type()+" "+m.text().slice(0,200))});
+ page.pending=()=>[...pend.keys()].map(r=>r.method()+" "+r.url().slice(API.length,API.length+80));
  await page.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
  await page.locator("#statsNav:not([hidden])").waitFor({timeout:30000});
  await page.locator("#statsNav").click();
@@ -42,7 +48,7 @@ async function open(browser,request,key,login){
 const feedback=p=>p.locator("#statsFeedback").innerText();
 async function settle(page){
  await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled,null,{timeout:60000}).catch(async e=>{
-  throw Error("settle: "+JSON.stringify(await page.evaluate(()=>({fb:document.getElementById("statsFeedback")?.textContent,
+  throw Error("settle: net="+JSON.stringify(page.net.slice(-25))+" pending="+JSON.stringify(page.pending())+" "+JSON.stringify(await page.evaluate(()=>({fb:document.getElementById("statsFeedback")?.textContent,
    btns:[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(b).visibility!=="hidden"}).map(b=>b.textContent.trim()).filter(Boolean).slice(0,40),dlg:[...document.querySelectorAll("[role=dialog],[role=alertdialog],dialog,.inline-action,.inline-modal")].map(d=>d.innerText.slice(0,500))}))))});
 }
 async function importAll(page,{confirm}){
