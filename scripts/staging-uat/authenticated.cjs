@@ -63,7 +63,7 @@ async function importAll(page,{confirm}){
   const cancel=buttons.find(t=>/Abbrechen|Schließen|^OK$|Verstanden/.test(t));
   choice=(confirm&&accept)?accept:(cancel||buttons[0]);
   preview+=" || Schaltflächen: "+buttons.join(" | ")+" || gewählt: "+choice;
-  await panel.getByRole("button",{name:choice,exact:true}).click();
+  await panel.getByRole("button",{name:choice,exact:true}).last().click();
  }
  await settle(page);
  return {preview,feedback:await feedback(page)};
