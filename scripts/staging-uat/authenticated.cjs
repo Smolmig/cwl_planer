@@ -41,15 +41,17 @@ async function open(browser,request,key,login){
 }
 const feedback=p=>p.locator("#statsFeedback").innerText();
 async function settle(page){
- await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled,null,{timeout:90000});
+ await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled,null,{timeout:90000}).catch(async e=>{
+  throw Error("settle: "+JSON.stringify(await page.evaluate(()=>({fb:document.getElementById("statsFeedback")?.textContent,
+   btns:[...document.querySelectorAll("button")].filter(b=>b.offsetParent&&/Abbrechen|übernehmen|Importieren/.test(b.textContent)).map(b=>b.textContent.trim())}))))});
 }
 async function importAll(page,{confirm}){
  await page.locator("#statsImportFile").setInputFiles(files);
- const button=page.getByRole("button",{name:/übernehmen|ergänzen|Importieren/}).first();
+ const button=page.locator("button:visible",{hasText:/Belege übernehmen|Kriege übernehmen|Fehlangriffe ergänzen|^Importieren$/}).first();
  const appeared=await button.waitFor({timeout:60000}).then(()=>true,()=>false);
  let preview=null;
  if(appeared){
-  preview=await page.locator("[role=dialog],.inline-action,.modal").first().innerText().catch(()=>"(Dialogtext nicht lesbar)");
+  preview=await button.locator("xpath=../..").innerText().catch(()=>"(Dialogtext nicht lesbar)");
   if(confirm)await button.click();
   else await page.getByRole("button",{name:/Abbrechen/}).first().click();
  }
