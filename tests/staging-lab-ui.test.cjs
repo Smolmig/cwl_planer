@@ -40,7 +40,7 @@ async function open(t,code,html){
 test("Admin sieht das TEST-Labor; Reset verlangt Vorschau und korrekte Namensbestätigung",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
  await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");
- await p.waitForSelector("#cwl-lab-panel");
+ await p.waitForSelector("#cwl-lab-panel");await p.waitForSelector("text=TEST-LABOR · nur Testprojekt");
  assert.match(await p.textContent("#cwl-lab-panel"),/TEST-LABOR · nur Testprojekt/);
  await p.check('[data-set="import"]');await p.click("text=Vorschau");await p.waitForSelector("text=5 Zeilen würden gelöscht");
  await p.fill('input[placeholder^="Zur Bestätigung"]',"falsch");await p.click("text=Endgültig zurücksetzen");
