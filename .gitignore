@@ -7,3 +7,4 @@ supabase/.temp/
 
 # Local test dependencies (npm install --no-save)
 node_modules/
+ux-screenshots/
