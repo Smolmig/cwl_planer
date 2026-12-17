@@ -1,6 +1,6 @@
 ---
 name: cwl-independent-review
-description: Independently review CWL Planer agent results, PRs, changes, tests and claims against requirements, including Codex or Work handoffs.
+description: Independently review CWL Planer agent results, PRs, changes, tests and claims against requirements, including Claude Code, ChatGPT or Codex handoffs.
 ---
 
 # Unabhängige Abnahme
@@ -16,3 +16,5 @@ Nutze cwl-project-review für den Projektabgleich. Ein Agentenbericht ist eine H
 ## Ergebnis
 
 Je wesentlichem Befund: Schwere, Datei/Funktion oder PR-Bezug, erwartetes vs. tatsächliches Verhalten, Beleg, konkrete Korrektur bzw. fehlende Prüfung. Zusammenfassend: freigabefähig, mit offenen Gates oder blockiert. Merge, Release und praktische Abnahme bleiben getrennte Status. Dokumentations-/Übergabegate gemäß AGENTS.md ausführen: Urteil und offene Befunde im führenden PR/Issue, aktuellen Ist-Stand im Handoff fortschreiben; älteren aktiven Reviewstatus ersetzen.
+
+Claude-, GPT- und Codex-Ergebnisse gleich prüfen. Vor Freigabe tatsächliches Delta, unabhängige Evidenz und exakte CI des geprüften Heads belegen; offene Gates unterscheidbar halten.
