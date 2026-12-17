@@ -115,3 +115,53 @@ test("automatic import keeps contradictory proven evidence fail-closed",()=>{
  const {extra}=classifyBooks([[a],[b]].map((workbook,index)=>({workbook,index})),clan);
  assert.throws(()=>collectEvidence({},extra,clan,{now:Date.UTC(2025,0,1),automatic:true}),/Abweichende/);
 });
+
+test("automatic classification skips explicitly foreign files without accepting mixed sources",()=>{
+ const foreign=raid(1);foreign.name="Foreign (#QGL)";
+ const {extra,skipped}=classifyBooks([[foreign],[capital("2024-01-05")]].map((workbook,index)=>({workbook,index})),clan,{automatic:true});
+ assert.equal(extra.length,1);assert.equal(skipped.length,1);assert.equal(skipped[0].index,0);
+ const mixed=[{name:"Test ("+clan+")",rows:[["Tag","Name","Position","Town Hall","War ID","Attack Order"],Array.from({length:17},(_,i)=>i===16?"#QGL":null)]}];
+ // Contradictory row and sheet tags remain for the strict history parser.
+ assert.equal(classifyBooks([{workbook:mixed,index:0}],clan,{automatic:true}).history.length,1);
+});
+test("automatic supplementary families exclude all contradictory copies; independent data remains",async()=>{
+ const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
+ const a=season(1,"1 Jan – 29 Jan 2024 ("+clan+")"),b=season(2,a.name);
+ for(const books of [[[a],[b],[capital("2024-01-05")],[raid(1)]],[[b],[a],[capital("2024-01-05")],[raid(1)]]]){
+  const {extra}=classifyBooks(books.map((workbook,index)=>({workbook,index})),clan);
+  const result=collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
+  assert.deepEqual(result.facts.map(f=>f.kind),["capital","raid"]);
+  assert.deepEqual(result.skipped.map(f=>f.index),[0,1]);
+ }
+});
+test("a conflicting capital family cannot leave dependent raid evidence behind",async()=>{
+ const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
+ const a=capital("2024-01-05"),b=capital("2024-01-05");b.rows[1][2]=1300;
+ const {extra}=classifyBooks([[a],[raid(1)],[b],[season(0,"1 Jan – 29 Jan 2024 ("+clan+")")]].map((workbook,index)=>({workbook,index})),clan);
+ const result=collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1)});
+ assert.deepEqual(result.facts.map(f=>f.kind),["season"]);
+ assert.deepEqual(result.skipped.map(f=>f.index),[0,1,2]);
+});
+test("an invalid supplementary header blocks its dependent family but not independent data",async()=>{
+ const {collectAutomaticEvidence}=await import("../cwl-clashperk-evidence.mjs");
+ const broken=capital("2024-01-05");broken.rows[0].push("Unknown");
+ const {extra,skipped}=classifyBooks([[broken],[raid(1)],[season(0,"1 Jan – 29 Jan 2024 ("+clan+")")]].map((workbook,index)=>({workbook,index})),clan,{automatic:true});
+ const result=collectAutomaticEvidence({},extra,clan,{now:Date.UTC(2025,0,1),skipped});
+ assert.deepEqual(result.facts.map(f=>f.kind),["season"]);
+ assert.deepEqual(result.skipped.map(f=>f.index),[0,1]);
+});
+test("an excluded CWL war removes the complete dependent group, not unrelated hits or capital",async()=>{
+ const {evidenceForWars}=await import("../cwl-clashperk-evidence.mjs");
+ const facts=[
+  {kind:"round",scope:"cp:1",data:{anchor:"cp:1"}},
+  {kind:"round",scope:"cp:2",data:{anchor:"cp:1"}},
+  {kind:"ranking",scope:"cp:1"},{kind:"league",scope:"cp:1"},{kind:"defense",scope:"cp:1"},
+  {kind:"hit",scope:"cp:1"},{kind:"hit",scope:"cp:2"},
+  {kind:"round",scope:"cp:3",data:{anchor:"cp:3"}},{kind:"ranking",scope:"cp:3"},
+  {kind:"capital",scope:"2024-01-05"}
+ ];
+ const result=evidenceForWars(facts,new Set(["cp:1","cp:2","cp:3"]),new Set(["cp:2"]));
+ assert.equal(result.omittedLeagueGroups,1);
+ assert.deepEqual(result.facts.map(f=>[f.kind,f.scope]),[
+  ["hit","cp:1"],["round","cp:3"],["ranking","cp:3"],["capital","2024-01-05"]]);
+});
