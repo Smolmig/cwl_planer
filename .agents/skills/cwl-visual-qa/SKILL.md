@@ -16,3 +16,5 @@ Projektabgleich zuerst. Lies docs/UX_DESIGN_PRINCIPLES.md, docs/COPY_STYLE_GUIDE
 ## Ergebnis
 
 Wenige repräsentative Bilder und konkrete Befunde statt einer großen Menge redundanter Screenshots. Geräte-/Live-Abnahme im passenden Issue und #213 offen halten, wenn nicht tatsächlich durchgeführt.
+
+Für schreibende Testinteraktionen nur die kanonische GitHub-Testseite bzw. isolierte lokale Fixtures nutzen; niemals die Live-App als Testdatenbank verwenden.

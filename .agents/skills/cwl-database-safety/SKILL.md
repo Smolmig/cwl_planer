@@ -17,3 +17,5 @@ Projektabgleich, einschlägige Fachverträge und docs/CROSS_CLAN_PLAYER_DATA_ARC
 ## Ergebnis
 
 Dokumentiere exakte SQL-Datei/Migrations-ID, Head, Backup-/Restore-/Staging-Nachweise, Rechteprüfung, Rollback und Live-Status. Niemals einen ungeprüften Datenbestand als erfolgreich rekonstruiert darstellen.
+
+Vor jeder Aktion Test-/Produktions-Ref gegen AGENTS.md prüfen. Bei Importen Dedupe, atomare Vorschau/Bestätigung, Schema, Rollen, Clan-Grenzen, fehlende Werte und Restore prüfen. Kein Produktionswrite im Entwicklungsauftrag.

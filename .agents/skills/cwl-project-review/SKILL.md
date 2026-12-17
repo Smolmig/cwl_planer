@@ -16,3 +16,5 @@ AGENTS.md bleibt verbindlich. Arbeitsverzeichnis ist die Repository-Wurzel. Bei 
 ## Ergebnis
 
 Kurz: geprüfter Branch/Commit/Release, relevante Issues, aktueller Umfang, laufende Arbeiten, Entscheidungen, Tests/Nachweise und offene Gates. Keine veralteten Versionswerte in diesem Skill festhalten. Kein zusätzlicher Bericht, wenn bestehende PR-/Issue-Dokumentation genügt.
+
+Bei Agentenwechsel beide Repo-Rollen und den aktiven PR-Head prüfen; keine veralteten Chat-Anweisungen oder Testhost-Links reaktivieren.

@@ -1,16 +1,16 @@
 # Agenten-Workflow, Modellwahl und Kontingenteffizienz
 
-Stand 15.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
+Stand 17.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
 
 ## 1. Umgebung nach Aufgabe
 
 | Umgebung | Bevorzugte Aufgaben | Grenze |
 | --- | --- | --- |
-| Chat im Projekt | Planung, Feedback, Produktentscheidungen, kleine umsetzbare Korrekturen, unabhängige PR-/CI-/Datenprüfung, Organisation | Tatsächliche Tool-/Browser-/Testfähigkeit prüfen, keine fehlende Laufzeit vortäuschen |
-| Codex | Repository-zentrierte Entwicklung, terminalbasierte Tests, Fehlersuche, Refactorings, Branch/Diff/PR, wiederholbare Entwicklungsumgebung | Cloud-/Local-Verfügbarkeit und Rechte prüfen; Projektchat-Kontext nicht voraussetzen |
-| Work im Projekt | Umfangreiche Recherche/Analyse, Design- und Browserabnahme, datei-/appübergreifende Arbeit, geeignete Codepakete mit nachweisbarer Repo-/Testumgebung | Kein automatischer Qualitätsvorteil gegenüber Codex, kein Ersatz für fehlende Testwerkzeuge |
+| ChatGPT-Projektchat | Ideen, Feedback, Produktentscheidungen, Planung, unabhängige Abnahme, geeignete kleine Korrekturen | Werkzeug-/Testfähigkeit prüfen; kein fehlender Zugriff als Erfolg |
+| Claude Code | Bevorzugte Umsetzung im Quellrepo, Branch/Draft-PR, Tests und dokumentierte Nacharbeit | Initial ohne Produktionscredentials/Merge/Release; tatsächliche GitHub- und CI-Rechte prüfen |
+| Codex | Alternative Umsetzung, bestehende laufende Aufträge, gezielte Fehlersuche | Gleiche Gates, keine parallele Änderung desselben Branches |
 
-Keine starre Aufteilung nach Größe. Wenn derselbe Auftrag in Work mit vorhandenen Werkzeugen besser durchführbar ist, Work wählen; bei einem laufenden Codex-Auftrag im bestehenden Branch und Chat bleiben, solange Kontext/Ergebnis dies rechtfertigen. Neue Sitzung bei unübersichtlichem oder veraltetem Kontext mit aktuellem Git-Handoff statt Wiederholung der gesamten Historie. Kein gleichzeitiges Editieren derselben Dateien durch mehrere Agenten. Work und Codex folgen laut OpenAI derselben Nutzungsstruktur; gemeinsame ChatGPT-/Codex-Allowance wird ab Dezember ausgerollt. Tatsächliche Kontostände und Resetfenster prüfen, kein Kontingent-Umgehungsversprechen. Instant und etwaige separate Limits gemäß aktueller Produktdokumentation behandeln.
+GitHub ist das gemeinsame Gedächtnis. CLAUDE.md importiert AGENTS.md; .claude/skills enthält kleine Verweise auf .agents/skills. Keine doppelte Pflege. Beide Umgebungen lesen vor Arbeit main-Handoff, auch wenn der Arbeitsbranch älter ist. Im ersten Claude-Auftrag Erkennung, GitHub-Zugriff, Tests und PR-Übergabe praktisch prüfen. Eine Agentensitzung pro Branch, Review in unabhängiger Sitzung. Keine automatische Test- oder Live-Veröffentlichung. Einzige Testseite und DB siehe AGENTS.md.
 
 ## 2. Vorläufige Modellwahl (keine gemessene Projekt-Rangliste)
 
@@ -29,9 +29,11 @@ Standardgeschwindigkeit als sichere Basis; aktuelle offizielle Speed-/Abrechnung
 
 Jeder Übergabeprompt beginnt/endet mit einer kurzen Startempfehlung außerhalb des eigentlichen Prompts: Umgebung (ggf. bestehende Sitzung), Modell, Denkstufe, Speed (falls relevant), Scope, Begründung, Freigabegate. ZIP nur wenn Referenzen nicht bereits eindeutig im Repo/PR verfügbar oder private Nutzerbilder nötig sind. Verbindliche Repo-Regeln referenzieren statt den gesamten Inhalt in Prompt/ZIP zu duplizieren.
 
+Claude Code: Für den ersten Implementierungsauftrag ein zurzeit verfügbares ausgewogenes Modell mit normaler Denkstufe wählen. Bei Import-/SQL-/RLS-Arbeit bei Bedarf stärkeres Modell bzw. höheren Denkaufwand einsetzen; unabhängige Sicherheitsprüfung unverändert. Kein behaupteter Kosten- oder Qualitätsvorteil ohne Praxisnachweis. Aktuelle Modellnamen aus der tatsächlichen Umgebung übernehmen.
+
 ## 3. Aufwand reduzieren, ohne Qualität zu reduzieren
 
-**Nutzerentscheidung 16.12.2026 – praktischer Modellversuch:** #493 wurde laut Nutzer mit Astra Niedrig entwickelt; bisherige unabhängige Teilprüfung positiv, vollständige Abnahme offen, Verbrauch nicht quantifiziert. Für den noch nicht gestarteten gebündelten #493/#492-Abschlussauftrag zunächst Astra Niedrig/Standard verwenden, unabhängige Erstprüfung im Projektchat mit Sofort anhand tatsächlicher Diffs, CI, Daten und verfügbarer Laufzeit. Bei unzureichender Evidenz, komplexen Befunden oder Fehlern gezielt höhere Denkstufe einsetzen. Dies ist ein praktischer Versuch, keine bestätigte Gleichwertigkeit und keine Absenkung der Sicherheitsgates. Die allgemeine risikobasierte Tabelle bleibt Eskalationsreferenz.
+**Historischer Modellversuch 16.12.2026 (nicht aktuelle Auftragszuweisung):** #493 wurde laut Nutzer mit Astra Niedrig entwickelt; bisherige unabhängige Teilprüfung positiv, vollständige Abnahme offen, Verbrauch nicht quantifiziert. Damals war für den gebündelten #493/#492-Abschlussauftrag Astra Niedrig/Standard vorgesehen, unabhängige Erstprüfung im Projektchat mit Sofort anhand tatsächlicher Diffs, CI, Daten und verfügbarer Laufzeit. Bei unzureichender Evidenz, komplexen Befunden oder Fehlern gezielt höhere Denkstufe einsetzen. Dies ist ein praktischer Versuch, keine bestätigte Gleichwertigkeit und keine Absenkung der Sicherheitsgates. Die allgemeine risikobasierte Tabelle bleibt Eskalationsreferenz.
 
 **Nutzerfeedback 16.12.2026 – vereinheitlichte Chat-Oberfläche und Instant:** Instant für Koordination, dokumentierte Faktenabgleiche und risikoarme Aufgaben nutzen, sofern die tatsächlichen Werkzeuge und Nachweise ausreichen. Beobachtete Schwäche: zu viele Zwischenstopps, unvollständige Prüfungen und Verlust des Hauptziels bei unterstützenden Aufgaben. Vor jeder Arbeit Hauptziel aus #121 benennen, notwendige Teilaufgaben selbstständig bündeln und bis zur nächsten echten Freigabe-/Zugriffsgrenze bearbeiten. Keine wiederholten Weiter-Bestätigungen oder bloßen Ankündigungen. Bei komplexer Sicherheits-/Architekturprüfung oder fehlender Laufzeit gezielt einen zusammenhängenden Codex-Auftrag vorbereiten, bestehende Sitzung schützen und offene Gates exakt übergeben. Keine Gleichwertigkeit von Instant mit hoher Denkstufe voraussetzen; Dokumentationspflicht und unabhängige Abnahme bleiben unverändert. Unterstützende Infrastruktur nicht ohne fachliche Notwendigkeit zum Hauptprojekt machen.
 
@@ -56,7 +58,7 @@ Die fünf repo-lokalen Skills unter `.agents/skills/`:
 | [cwl-database-safety](../.agents/skills/cwl-database-safety/SKILL.md) | Datenqualität, Migration, RLS, Backup und isolierter Restore |
 | [cwl-release](../.agents/skills/cwl-release/SKILL.md) | SemVer, Cache, Hilfe, Update-Verlauf, CI, Release- und Live-Gates |
 
-Nur den passenden Workflow laden, z. B. `$cwl-independent-review`, Referenzen bedarfsweise. Automatische Erkennung und GitHub-/CI-/Supabase-Zugriff nicht voraussetzen. Bei fehlender Erkennung direkt im Repository lesen. Erkennung/Umgebung/Branch/Startpfad bei der nächsten geeigneten Sitzung prüfen; Manifest und Links bei Bedarf kontrollieren. Pflege nur bei geänderten Verträgen, defekten Verweisen oder beobachteten Qualitäts-/Effizienzproblemen. Keine aktuellen Spielerdaten, Versionsstände oder Ergebnisse im Skill speichern. Keine zusätzlichen Skills allein für mehr Anleitung, keine nachgewiesene Ersparnis behaupten, keine zusätzlichen Freigaberechte ableiten. Kein App-Release für Skill-/Dokupflege. Product Design, Context7 und Superpowers sind in ChatGPT als installiert bestätigt; Verfügbarkeit in anderen Oberflächen/Sessions separat prüfen. Keine neuen Plugins/Hosting/Abhängigkeiten ohne konkreten Nutzen.
+Nur den passenden Workflow laden, z. B. `$cwl-independent-review` (Codex) oder `/cwl-independent-review` (Claude Code), Referenzen bedarfsweise. Automatische Erkennung und GitHub-/CI-/Supabase-Zugriff nicht voraussetzen. Bei fehlender Erkennung direkt im Repository lesen. Erkennung/Umgebung/Branch/Startpfad bei der nächsten geeigneten Sitzung prüfen; Manifest und Links bei Bedarf kontrollieren. Pflege nur bei geänderten Verträgen, defekten Verweisen oder beobachteten Qualitäts-/Effizienzproblemen. Keine aktuellen Spielerdaten, Versionsstände oder Ergebnisse im Skill speichern. Keine zusätzlichen Skills allein für mehr Anleitung, keine nachgewiesene Ersparnis behaupten, keine zusätzlichen Freigaberechte ableiten. Kein App-Release für Skill-/Dokupflege. Product Design, Context7 und Superpowers sind in ChatGPT als installiert bestätigt; Verfügbarkeit in anderen Oberflächen/Sessions separat prüfen. Keine neuen Plugins/Hosting/Abhängigkeiten ohne konkreten Nutzen.
 
 ## 5. Abnahme und Nutzerfeedback
 
@@ -70,7 +72,10 @@ Erste Beobachtung #490 (15.12.2026): Nutzer berichtet rund 70 Prozentpunkte Verb
 
 Weitere Beobachtung #491 (15.12.2026): Nutzer meldet 29 Prozentpunkte Verbrauch für abgegrenztes Statistik-Polishing (9 Dateien, 4 Commits, 42 gezielte Bilder, 1430/1430, 6 Workflows/10 Jobs). Empfehlung Sol 6.2 Medium/Standard, tatsächliches Modell/Stufe und isolierte Laufzeit nicht bestätigt. Unabhängige technische/visuelle Stichproben ohne neue Blocker, Nutzerfreigabe/UAT noch offen. Keine belastbare prozentuale Modellersparnis oder Vergleichbarkeit mit #490; Nacharbeit ggf. ergänzen. [Review #491](https://github.com/Smolmig/cwl_planer/pull/491#issuecomment-7739035254).
 
-## Quellen (15.12.2026)
+## Quellen (15.–17.12.2026)
+
+- [Claude Code – Projektkontext](https://code.claude.com/docs/en/how-claude-code-works)
+- [Claude Code – Skills](https://code.claude.com/docs/en/skills)
 
 - [OpenAI – Skill-Aufbau](https://developers.openai.com/plugins/build/skills)
 - [OpenAI – projektlokale Codex-Verzeichnisse](https://developers.openai.com/api/reference/cli)

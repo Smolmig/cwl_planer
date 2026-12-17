@@ -17,3 +17,5 @@ Projektabgleich und unabhängige Prüfung zuerst. VERSIONING.md und aktuelle PR-
 ## Ergebnis
 
 Kurzer Bericht: Versionsklassifizierung, Merge-SHA, konkrete CI-/Release-/Deploy-Links, Backend- und Live-Prüfung, offene praktische UAT, Rückfallweg. Dokumentations-/Übergabegate aus AGENTS.md nach Merge/Release ausführen, führende Ablagen und tatsächliche Statuswerte auf main erneut prüfen, überholte aktive Einträge ersetzen. Keine Versionsnummer oder Testanzahl im Skill hardcodieren.
+
+Test-Promotion und produktive Veröffentlichung getrennt prüfen. Exakten Artefakt-Commit, Schema, Prüfsummen und Zielrepo dokumentieren. Keine automatische TEST→LIVE-Promotion.
