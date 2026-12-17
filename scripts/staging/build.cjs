@@ -45,12 +45,13 @@ edit("check.mjs","__KEY__",process.env.CWL_STAGING_PUBLISHABLE_KEY);
 fs.copyFileSync(path.join(__dirname,"lab","cwl-test-lab.mjs"),path.join(out,"cwl-test-lab.mjs"));
 // Simulations-Engine (#494 C): reine Funktionen; Importpfade auf gebündelte Kopien der Collector-Fachlogik umgeschrieben.
 {const coll=path.resolve(__dirname,"../../supabase/functions/coc-stats-collector");
- for(const [src,dst] of [["collector-core.mjs","cwl-lab-collector-core.mjs"],["collector-roster.mjs","cwl-lab-collector-roster.mjs"]]){
-  let t=fs.readFileSync(path.join(coll,src),"utf8").replace('from "./collector-core.mjs"','from "./cwl-lab-collector-core.mjs"');
-  fs.writeFileSync(path.join(out,dst),t);}
- let sim=fs.readFileSync(path.join(__dirname,"lab","sim","cwl-lab-sim.mjs"),"utf8")
-  .replace(/"\.\.\/\.\.\/\.\.\/\.\.\/supabase\/functions\/coc-stats-collector\/collector-core\.mjs"/,'"./cwl-lab-collector-core.mjs"')
-  .replace(/"\.\.\/\.\.\/\.\.\/\.\.\/supabase\/functions\/coc-stats-collector\/collector-roster\.mjs"/,'"./cwl-lab-collector-roster.mjs"');
+ const mods=["collector-core","collector-roster","collector-ranked-snapshot","collector-grind-activity-sources","collector-grind-battle-normalizer"];
+ for(const m of mods){
+  let t=fs.readFileSync(path.join(coll,m+".mjs"),"utf8").replace('from "./collector-core.mjs"','from "./cwl-lab-collector-core.mjs"');
+  if(/from "\.\//.test(t.replace('./cwl-lab-collector-core.mjs','')))throw Error("Unerwarteter Collector-Import: "+m);
+  fs.writeFileSync(path.join(out,"cwl-lab-"+m+".mjs"),t);}
+ let sim=fs.readFileSync(path.join(__dirname,"lab","sim","cwl-lab-sim.mjs"),"utf8");
+ for(const m of mods)sim=sim.replace('"../../../../supabase/functions/coc-stats-collector/'+m+'.mjs"','"./cwl-lab-'+m+'.mjs"');
  if(/supabase\/functions/.test(sim))throw Error("Sim-Importe nicht umgeschrieben");
  fs.writeFileSync(path.join(out,"cwl-lab-sim.mjs"),sim);}
 edit("cloud-app.html","</body>",'<script type="module" src="./cwl-test-lab.mjs"></script>\n</body>');

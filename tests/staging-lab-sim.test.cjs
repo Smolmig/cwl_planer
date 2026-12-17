@@ -9,6 +9,9 @@ function check(r){
  if("finalized" in e)assert.equal(r.finalized,e.finalized,r.label);
  if("missed" in e)assert.equal(r.missedPlayers,e.missed,r.label);
  if("missedPlayers" in e){assert.equal(r.missedPlayers,e.missedPlayers,r.label);assert.equal(r.missedComplete,true)}
+ if("observations" in e){assert.equal(r.observations,e.observations,r.label);assert.deepEqual(r.issues,e.issues,r.label)}
+ if("status" in e){assert.equal(r.status,e.status,r.label);if(e.choose)assert.equal(r.choose,e.choose,r.label);if(e.attackStatus)assert.equal(r.attackStatus,e.attackStatus,r.label)}
+ if("records" in e){assert.equal(r.records,e.records,r.label);if("ambiguous" in e)assert.equal(r.ambiguous,e.ambiguous);if("rejected" in e)assert.equal(r.rejected,e.rejected);if(e.coverage)assert.equal(r.coverage,e.coverage)}
  if("members" in e){assert.equal(r.members,e.members,r.label);if("unknownDonations" in e)assert.equal(r.unknownDonations,e.unknownDonations)}
  if("throws" in e)assert.equal(r.throws,e.throws,r.label);
  if("error" in e)assert.deepEqual(r.error,e.error,r.label);

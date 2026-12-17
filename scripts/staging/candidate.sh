@@ -14,7 +14,7 @@ test "$(git rev-parse FETCH_HEAD)" = "$2"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
 mkdir -p "$tmp/src/scripts/staging/lab/sim" "$tmp/src/supabase/functions/coc-stats-collector"
-for f in collector-core.mjs collector-roster.mjs; do git cat-file blob "$2:supabase/functions/coc-stats-collector/$f" > "$tmp/src/supabase/functions/coc-stats-collector/$f"; done
+for f in collector-core.mjs collector-roster.mjs collector-ranked-snapshot.mjs collector-grind-activity-sources.mjs collector-grind-battle-normalizer.mjs; do git cat-file blob "$2:supabase/functions/coc-stats-collector/$f" > "$tmp/src/supabase/functions/coc-stats-collector/$f"; done
 git ls-tree -z "$2" > "$tmp/tree"
 while IFS= read -r -d '' entry; do
   name=${entry#*$'\t'}

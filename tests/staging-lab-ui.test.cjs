@@ -12,15 +12,17 @@ function bundle(t){
  execFileSync(process.execPath,["scripts/staging/build.cjs",out],{cwd:root,env:{...process.env,CWL_OFFLINE_TEST:"1",CWL_STAGING_PUBLISHABLE_KEY:"sb_publishable_synthetic_test_1234567890"}});
  return out;
 }
-const page=admin=>`<!doctype html><meta charset=utf-8><body><main id="view-more"><button class="more-tile" data-more-action="help">Hilfe</button></main>
+const page=(admin,scope="practice")=>`<!doctype html><meta charset=utf-8><body><main id="view-more"><button class="more-tile" data-more-action="help">Hilfe</button></main>
 <script>
-window.calls=[];const clan={id:"c1",name:"Praxis Eins",tag:"#2PP",createdAt:null,lastResetAt:null,snapshots:0,members:[]};
+window.calls=[];const clan={id:"c1",name:"Praxis Eins",tag:"#2PP",kind:"practice",createdAt:null,lastResetAt:null,snapshots:0,members:[]};const simc={id:"s1",name:"SIM Labor",tag:"#2PP0",kind:"sim",createdAt:null,snapshots:0,members:[]};
 window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthStateChange(){}},
  functions:{invoke:async(n,o)=>{calls.push(["fn",n,o.body]);return{data:{ok:true,summary:{members:12,currentWar:"notInWar"}}}}},
  rpc:async(n,a)=>{calls.push([n,a]);
-  if(n==="cwl_lab_whoami")return{data:{admin:${admin},schemaVersion:"20261217190000"}};
+  if(n==="cwl_lab_whoami")return{data:{admin:${admin},scope:"${scope}",schemaVersion:"20261217190000"}};
   if(!${admin})return{error:{message:"keine Berechtigung"}};
-  if(n==="cwl_lab_list_clans")return{data:[clan]};
+  if(n==="cwl_lab_list_clans")return{data:window.simOnly?[simc]:(window.withSim?[clan,simc]:[clan])};
+  if(n==="cwl_lab_sim_state")return{data:{rows:window.simRows||0,tables:[]}};
+  if(n==="cwl_lab_sim_record"){window.simRows=(window.simRows||0)+1;return{data:"saved"}}
   if(n==="cwl_lab_snapshots")return{data:[]};
   if(n==="cwl_lab_sync_status")return{data:{}};
   if(n==="cwl_lab_reset_preview")return{data:{rows:5,digest:"d1",keeps:"Konten bleiben",tables:[{table:"public.cwl_stat_wars",rows:5}]}};
@@ -56,13 +58,33 @@ test("Admin sieht das TEST-Labor; Reset verlangt Vorschau und korrekte Namensbes
 });
 test("Simulation im Labor: Szenario läuft schrittweise, Quelle synthetisch, nichts wird geschrieben",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
- await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("text=Simulation (nur Anzeige");
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("text=Simulation");
  await p.selectOption('select[aria-label="Szenario"]',"cw-lifecycle");
  await p.click("text=Alle Schritte");await p.waitForSelector("text=Ende bestätigt");
  const text=await p.textContent("#cwl-lab-panel");
  assert.match(text,/2 mit verpasstem Angriff/);assert.match(text,/synthetic/);
  const writes=(await p.evaluate(()=>calls)).filter(c=>/reset_apply|restore|create_practice|set_member|delete/.test(c[0]));
  assert.equal(writes.length,0);
+});
+test("Simulationsclan: Schreibmodus nur mit Auswahl, schreibt über cwl_lab_sim_record in den eigenen Simulationsclan",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("#cwl-lab-simwrite");
+ await p.selectOption('select[aria-label="Szenario"]',"cw-lifecycle");
+ await p.click("text=Alle Schritte");await p.waitForSelector("text=Ende bestätigt");
+ assert.equal((await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record").length,0,"ohne Auswahl keine Schreibzugriffe");
+ await p.click("text=Zurücksetzen >> nth=0");
+ await p.check("#cwl-lab-simwrite");await p.click("text=Alle Schritte");await p.waitForSelector("text=→ saved");
+ const rec=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record");
+ assert.ok(rec.length>=2);assert.ok(rec.every(c=>c[1].p_clan==="s1"&&c[1].p_war.source_clash_tag==="#2PP0"),"nur Simulationsclan mit passendem Tag");
+ await p.waitForSelector("text=Zeilen: "+rec.length);
+});
+test("Roll-/Szenarien-Anzeige: Raid, Ranked, Grind, CWL laufen im Labor",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector('select[aria-label="Szenario"]');
+ for(const [sc,expect] of [["raid-weekend","conflicting_season"],["ranked-weeks","identity_or_scope_mismatch"],["grind-battlelog","mehrdeutig"],["cwl-7-days","6 mit verpasstem|1 mit verpasstem"]]){
+  await p.selectOption('select[aria-label="Szenario"]',sc);await p.click("text=Alle Schritte");
+  await p.waitForFunction(re=>new RegExp(re).test(document.getElementById("cwl-lab-panel").textContent),expect);
+ }
 });
 test("Kein Testadmin: keine Kachel; Layout ohne Überlauf bei 390/820/1280/2560",async t=>{
  const code=bundle(t);
