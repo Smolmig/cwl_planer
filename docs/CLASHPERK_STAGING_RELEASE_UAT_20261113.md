@@ -38,7 +38,7 @@ sha256sum -c staging.sha256
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-5. Nur geprüftes TAR mit identischem SHA verwenden. Reservierung und aktuellen Zielrepo-Head prüfen; ausschließlich statische Artefakte in den separaten GitHub-Pages-Checkout übernehmen, vorhandene README erhalten. Normaler Push ohne Force; Pages-CI, stand.json, alle SHA256SUMS, Gaststart und Rollen prüfen. Reservierung im PR dokumentieren. Keine automatische Produktion-Promotion.
+5. Nur geprüftes TAR mit identischem SHA verwenden. Reservierung und aktuellen Zielrepo-Head prüfen; ausschließlich statische Artefakte in den separaten GitHub-Pages-Checkout übernehmen, vorhandene README erhalten. Normaler Push ohne Force; Pages-CI, stand.json, alle SHA256SUMS, Gaststart und Rollen prüfen; externen Browserworkflow manuell mit exaktem tatsächlich veröffentlichtem App-SHA starten (kein automatischer PR-Lauf gegen nicht ausgerollten Kandidaten). Reservierung im PR dokumentieren. Keine automatische Produktion-Promotion.
 6. Rückfall durch neuen normalen Commit im Testrepo mit zuletzt geprüftem und schema-kompatiblem Artefakt. Keine DB-Rückmigration ohne gesonderte Prüfung. Bei Sicherheitsproblemen Testzugänge rotieren und Test-Pages deaktivieren. Rückfallübung bleibt offen.
 
 ### Testmatrix für Paket B

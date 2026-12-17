@@ -2,21 +2,10 @@ name: CWL external staging guest
 on:
   workflow_dispatch:
     inputs:
-      hosting:
-        description: Explicit staging host
-        type: choice
-        options: [sites, github]
-        default: sites
-        required: true
       expected_sha:
         description: Required exact deployed app SHA for GitHub staging
-        required: false
+        required: true
         type: string
-  pull_request:
-    paths:
-      - '.github/workflows/staging-browser.yml'
-      - 'scripts/staging/browser.cjs'
-      - 'scripts/staging/verify-files.cjs'
 permissions:
   contents: read
 jobs:
@@ -40,5 +29,4 @@ jobs:
       - run: node scripts/staging/browser.cjs
         env:
           ENGINE: ${{ matrix.engine }}
-          CWL_STAGING_HOST: ${{ inputs.hosting || 'sites' }}
           EXPECTED_APP: ${{ inputs.expected_sha }}
