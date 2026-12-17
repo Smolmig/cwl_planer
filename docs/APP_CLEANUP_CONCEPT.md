@@ -1,7 +1,7 @@
 # App-Cleanup-Konzept (Bestandsaufnahme und Empfehlungen)
 
 **Stand:** 17.12.2026 · Basis: main `f334b9b` (Cloud v1.74.0) · Auftrag: [#46](https://github.com/Smolmig/cwl_planer/issues/46) (Gesamtreview), [#226](https://github.com/Smolmig/cwl_planer/issues/226) (Verständlichkeit), [#356](https://github.com/Smolmig/cwl_planer/issues/356) (Gastmodus/Offline-Ablösung), [#213](https://github.com/Smolmig/cwl_planer/issues/213) (Abnahme).
-**Status: Analyse und Vorschlag. Nichts davon ist umgesetzt, entschieden oder freigegeben.** Keine Funktion wurde entfernt, keine Produktion/DB/Testseite berührt. Laufende Arbeiten #492 und #495 sind nicht angefasst; dieses Dokument ändert keinen App-Code (kein App-Release).
+**Status 18.12.2026: Bestandsaufnahme abgeschlossen; Produktziel und wesentliche Richtungen entschieden, Umsetzung noch nicht begonnen.** Keine Funktion wurde entfernt, keine Produktion/DB/Testseite berührt. Laufende Arbeiten #492 und #495 sind nicht angefasst; dieses Dokument ändert keinen App-Code (kein App-Release).
 
 Führend bleibt GitHub: Anforderungen und Entscheidungen stehen in #46/#226/#356/#213, Prioritäten in #121. Dieses Dokument ist die **Befund- und Entscheidungsgrundlage**, keine zweite Roadmap.
 
@@ -169,7 +169,9 @@ Alle Pakete ändern die Monolith-Datei `cloud-app.html` bzw. `cloud-sync.mjs`. *
 
 **Empfohlene Reihenfolge:** #492/#495 abschließen → C1 → C2 → C3 (zusammen mit Hilfe-Textanpassung) → C4/C5 → C6/C7 → C8 → C9. Große Navigationsumbauten (C3) nicht unmittelbar vor der Januar-CWL veröffentlichen; C1/C2 sind klein genug, um es zu können. Anschließend #407.
 
-## 7. Entscheidungen für dich (Produktentscheidung)
+## 7. Historische Entscheidungsfragen der Analyse (17.12.2026)
+
+**Aktualisierung 18.12.:** Die neuen verbindlichen Anforderungen stehen in [#46](https://github.com/Smolmig/cwl_planer/issues/46), [#356](https://github.com/Smolmig/cwl_planer/issues/356), [#103](https://github.com/Smolmig/cwl_planer/issues/103), [#178](https://github.com/Smolmig/cwl_planer/issues/178), [#226](https://github.com/Smolmig/cwl_planer/issues/226) und [#176](https://github.com/Smolmig/cwl_planer/issues/176); Prioritäten #121. Neue App-Grundarchitektur und Grind-Obsidian-Design statt bloßer Alt-Theme-Konsolidierung. Hauptnavigation A/B noch visuell zu vergleichen, Verifizierung/Claim/Transfer als Fachentwurf getrennt prüfen. Ältere Vorschläge unten sind historische Fragen, keine aktiven Aufträge.
 
 1. **Zahnrad als Schnellmenü** (Darstellung, Version, Clan & Konto) und **Backup/Profile/Grunddaten nur in Mehr** – wie in #46 bereits vorgesehen: bestätigen?
 2. **Benennung** des Tabs „Mitglieder“ (Kader / Mitgliederplanung / unverändert) und Vereinheitlichung „Einsätze/Übersicht“.
@@ -183,4 +185,4 @@ Alle Pakete ändern die Monolith-Datei `cloud-app.html` bzw. `cloud-sync.mjs`. *
 ## 8. Abgrenzung und Doku-Gate
 
 - Keine Produktions-/TEST-Änderung, keine Datenbankabfrage, keine Funktionsentfernung, kein Release. Screenshots/Skripte nutzen ausschließlich synthetische Daten; Messskripte liegen nicht im Repo (Ergebnisse stehen hier).
-- Status: **Analyse umgesetzt (Dokument), Vorschläge ungeprüft durch dich, nichts gemergt/veröffentlicht, nichts auf Gerät abgenommen.** Die Entscheidungen aus Abschnitt 7 gehören nach deiner Antwort in #46/#356; Prioritäten in #121 erst danach anpassen.
+- Status: **Analyse dokumentiert, Produktentscheidungen 18.12. in führenden Issues festgehalten; App-Implementierung, Integration, TEST und Geräteabnahme noch offen.** Navigation/Verifizierung wie oben offen; keine Produktionsänderung.
