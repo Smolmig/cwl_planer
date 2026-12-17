@@ -105,6 +105,7 @@ async function importAll(page,{confirm,set=files}){
     log(name,"Split 1 (CW, CWL, Missed):",JSON.stringify(a.feedback.slice(0,200)));
     const b=await importAll(page,{confirm:true,set:files.slice(3)});
     log(name,"Split 2 (War/CWL Stats, Season, Members, Capital, Raids, Last):",JSON.stringify(b.feedback.slice(0,200)));
+    assert.doesNotMatch(b.preview||"",/CWL-Runde nicht eindeutig/,"CWL Stats must resolve to the stored CWL group");
     log(name,"Split 2 Vorschau:",JSON.stringify((b.preview||"").slice(0,900)));
     const c=await importAll(page,{confirm:true,set:[...files].reverse()});
     log(name,"Split 3 (alles, umgekehrt):",JSON.stringify(c.feedback.slice(0,200)));

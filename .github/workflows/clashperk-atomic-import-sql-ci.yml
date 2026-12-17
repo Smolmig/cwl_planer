@@ -5,6 +5,8 @@ on:
       - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
       - 'supabase/migrations/20261217101500_clashperk_undated.sql'
       - 'tests/sql/clashperk-undated-check.sql'
+      - 'supabase/migrations/20261217180000_clashperk_stored_context.sql'
+      - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
@@ -19,6 +21,8 @@ on:
       - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
       - 'supabase/migrations/20261217101500_clashperk_undated.sql'
       - 'tests/sql/clashperk-undated-check.sql'
+      - 'supabase/migrations/20261217180000_clashperk_stored_context.sql'
+      - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
@@ -104,3 +108,5 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217101500_clashperk_undated.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-atomic-import-evidence.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-undated-check.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217180000_clashperk_stored_context.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-stored-context-check.sql

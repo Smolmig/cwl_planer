@@ -90,6 +90,57 @@ test("seven distinct CWL matches require both sides and keep league bonus separa
  assert.throws(parse,/Rundenergebnis/);
 });
 
+test("separately delivered CWL Stats resolve only to ONE stored war group; otherwise stay omitted",()=>{
+ const parsed={wars:[],events:[]},opponents=[..."PYLQGRJ"].map(v=>"#GG"+v);
+ const league=sheet("Name|Tag|Town Hall|Wars Participated|Number of Attacks|Attack Percentage|Total Stars|Avg. Stars|True Stars|Avg. True Stars|Total Dest|Avg Dest|Three Stars|Two Stars|One Stars|Zero Stars|Missed|Total Defenses|Defensive Stars|Avg. Defensive Stars|Total Defensive Destruction|Avg Defensive Destruction|Lower TH Hits (Dips)|Upper TH Hits (Reaches)|Avg. Target Position|Avg. Target Distance|Test|"+clan,
+  [["A",p,15,7,7,100,21,3,21,3,700,100,7,0,0,0,0,7,14,2,560,80,0,0,1,0]]);
+ const ranking=sheet("Rank|Clan|Tag|Attacks|Stars|Destruction",[clan,...opponents].map((t,i)=>[i+1,"Test",t,7,i?14:91,700]));
+ const rounds=sheet("Round|Clan|Clan Tag|Attacks|Stars|Destruction|Opponent|Opponent Tag|Opponent Attacks|Opponent Stars|Opponent Destruction",
+  opponents.map((t,i)=>[i+1,"Test",clan,1,3,100,"Other",t,1,2,80]));
+ const days=opponents.map((tag,i)=>{
+  const war_key="cp:"+(i+1);
+  parsed.wars.push({war_key,opponent_tag:tag,team_size:1,war_type:"cwl",started_at:"2024-06-0"+(i+1)});
+  for(const home of [true,false])parsed.events.push({war_key,home,globalOrder:home?1:2,
+   attacker_tag:home?p:"#LYQ",defender_tag:home?"#LYQ":p,stars:home?3:2,gained:home?3:2,
+   reportedDestruction:home?100:80,position:1,target:1,attacker_th:15,defender_th:15});
+  return sheet("Clan|Opponent|Attacker|Attacker Tag|Stars|True Stars|Gained|Destruction|Defender|Defender Tag|Attacker Map|Attacker TH|Defender Map|Defender TH|Defensive Stars|Defensive Destruction",
+   [["Test","Other","A",p,3,3,0,100,"B","#LYQ",1,15,1,15,2,80]],"Round "+(i+1)+" - Test");
+ });
+ const run=(batch,stored)=>collectEvidence(batch,classifyBooks([[league,ranking,rounds,...days]].map((workbook,index)=>({workbook,index})),clan).extra,
+  clan,{now:Date.UTC(2025,0,1),automatic:true,stored,scopeFor:()=>assert.fail("no prompt")});
+ const empty={wars:[],events:[]};
+ const none=run(empty,null);
+ assert.equal(none.facts.length,0);assert.match(none.skipped[0].reason,/CWL Attack Log/);
+ const stored={wars:parsed.wars,events:parsed.events,weekends:[]};
+ const hit=run(empty,stored);
+ assert.equal(hit.skipped.length,0);
+ assert.equal(hit.facts.filter(f=>f.kind==="round").length,7);
+ assert.equal(hit.facts.find(f=>f.kind==="ranking").data.bonusInclusiveStars,91);
+ // The stored context must not duplicate or override groups present in the same batch.
+ assert.equal(run(parsed,stored).facts.filter(f=>f.kind==="round").length,7);
+ // An ambiguous second stored group is never guessed.
+ const twin={wars:[...parsed.wars,{...parsed.wars[0],war_key:"cp:88",started_at:"2024-06-20"}],
+  events:[...parsed.events,{...parsed.events[0],war_key:"cp:88"}],weekends:[]};
+ assert.equal(run(empty,twin).facts.length,0);
+ // A changed result is rejected, not repaired from stored data.
+ rounds.rows[1][10]=81;
+ assert.throws(()=>run(empty,stored),/Rundenergebnis/);
+});
+
+test("stored context is read defensively and a missing or malformed RPC means no context",async()=>{
+ const {readStoredContext}=await import("../cwl-clashperk-import-db.mjs");
+ const ok={hits:[{war_key:"cp:1",order:"1",data:{home:true,attacker:"#QGL",defender:"#GGL",th:13,targetTh:13,position:1,target:1,gained:2,stars:2,destruction:80}}],
+  capital:[{scope:"2024-01-05",data:{loot:1000,attacks:30}}]};
+ const sb=data=>({rpc:async()=>data});
+ const wars=[{war_key:"cp:1",war_type:"cwl",source:"import"},{war_key:"cp:2",war_type:"cwl",source:"api"}];
+ const got=await readStoredContext(sb({data:ok,error:null}),"c",wars);
+ assert.equal(got.wars.length,1);assert.equal(got.events[0].attacker_tag,"#QGL");assert.deepEqual(got.weekends,[["2024-01-05",{loot:1000,attacks:30}]]);
+ assert.equal(await readStoredContext(sb({data:null,error:{code:"42883"}}),"c",wars),null);
+ assert.equal(await readStoredContext(sb({data:{...ok,hits:[{...ok.hits[0],war_key:"x"}]},error:null}),"c",wars),null);
+ assert.equal(await readStoredContext(sb({data:{...ok,capital:[{scope:"bad",data:{}}]},error:null}),"c",wars),null);
+ assert.equal(await readStoredContext({rpc:async()=>{throw Error("net")}},"c",wars),null);
+});
+
 test("automatic import never requests metadata or fabricates a date; safe tagged rows survive",()=>{
  const tagged=season(0,"1 Jan – 29 Jan 2024 ("+clan+")");
  const books=[[raid(1)],[capital("2024-01-05")],[raid(52)],[season()],[tagged]];
@@ -102,6 +153,16 @@ test("automatic import never requests metadata or fabricates a date; safe tagged
  assert.equal(result.facts[2].data.donated,0);
  assert.ok(!("received" in result.facts[2].data));
 });
+test("a single-weekend Raid resolves to ONE stored Clankapital weekend and never to two",()=>{
+ const {extra}=classifyBooks([[raid(1)]].map((workbook,index)=>({workbook,index})),clan);
+ const run=stored=>collectEvidence({wars:[],events:[]},extra,clan,{now:Date.UTC(2025,0,1),automatic:true,stored});
+ const one=run({wars:[],events:[],weekends:[["2024-01-05",{loot:1200,attacks:6}]]});
+ assert.deepEqual(one.facts.map(f=>[f.kind,f.scope]),[["raid","2024-01-05"]]);
+ const two=run({wars:[],events:[],weekends:[["2024-01-05",{loot:1200,attacks:6}],["2024-01-12",{loot:1200,attacks:6}]]});
+ assert.equal(two.facts.length,0);assert.equal(two.skipped.length,1);
+ assert.equal(run({wars:[],events:[],weekends:[["2024-01-05",{loot:1,attacks:6}]]}).facts.length,0);
+});
+
 test("automatic import leaves ambiguous single-weekend raids untouched, keeps dated capital facts",()=>{
  const books=[[raid(1)],[capital("2024-01-05")],[capital("2024-01-12")]];
  const {extra}=classifyBooks(books.map((workbook,index)=>({workbook,index})),clan);

@@ -48,7 +48,7 @@ test("The direct ClashPerk upload is explained in-app without requiring manual J
  const browser=read("cwl-stats.mjs");
  assert.match(browser,/inspectClashPerkFiles/);
  assert.doesNotMatch(browser,/window\.prompt\(/);
- assert.match(browser,/collectAutomaticEvidence\(parsed,extra,cleanTag\(ctx\.clanTag\),\{skipped\}\)/);
+ assert.match(browser,/collectAutomaticEvidence\(parsed,extra,cleanTag\(ctx\.clanTag\),\{skipped,stored\}\)/);
  assert.match(browser,/commitClashPerkMerge/);
  assert.match(browser,/await load\(true\)/);
 });
