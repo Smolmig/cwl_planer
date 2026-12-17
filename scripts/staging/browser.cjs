@@ -11,12 +11,9 @@ const origin=require("./origin.cjs").stagingOrigin();
   assert.equal(response.status(),200);
   const build=await response.json();
   assert.match(build.app,/^[a-f0-9]{40}$/);
-  if(build.origin)assert.equal(build.origin,origin);
-  if(process.env.CWL_STAGING_HOST==="github"){
-   assert.equal(build.origin,origin);
-   assert.match(process.env.EXPECTED_APP||"",/^[a-f0-9]{40}$/);
-  }
-  if(process.env.EXPECTED_APP)assert.equal(build.app,process.env.EXPECTED_APP);
+  assert.equal(build.origin,origin);
+  assert.match(process.env.EXPECTED_APP||"",/^[a-f0-9]{40}$/);
+  assert.equal(build.app,process.env.EXPECTED_APP);
   console.log("App",build.app,"Schema",build.stagingSchema);
   const sync=await context.request.get(origin+"/cloud-sync.mjs",{maxRedirects:0});
   assert.equal(sync.status(),200);

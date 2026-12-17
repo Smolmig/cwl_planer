@@ -19,7 +19,7 @@ test("private staging confines auth, network, PWA and storage",t=>{
  assert.ok(urls.every(u=>u.hostname==="pstthfgrkoklqstyftnx.supabase.co"&&["https:","wss:"].includes(u.protocol)));
  assert.match(sync,/storageKey:'cwl-staging-auth-v1'/);
  assert.match(sync,/detectSessionInUrl:false/);
- assert.match(sync,/if\(location.origin!=="https:\/\/cwl-planer-staging\.aurallilac1\.chatgpt\.site"\)throw/);
+ assert.match(sync,/if\(location.origin!=="https:\/\/cwl-planer-test\.github\.io"\)throw/);
  assert.match(read("service-worker.js"),/no-store/);
  assert.doesNotMatch(read("service-worker.js"),/caches\.|showNotification/);
  assert.equal(JSON.parse(read("cloud-manifest.webmanifest")).short_name,"CWL TEST");
@@ -46,10 +46,10 @@ test("GitHub candidate is restricted to the separate organisation origin, not li
  for(const file of ["cloud-app.html","cloud-sync.mjs","check.mjs"]){
   const src=fs.readFileSync(path.join(out,file),"utf8");
   assert.ok(src.includes(host),file);
-  assert.doesNotMatch(src,/smolmig\.github\.io|yjldnvfwposfwmzmcsow|cwl-planer-staging\.aurallilac1\.chatgpt\.site/);
+  assert.doesNotMatch(src,/smolmig\.github\.io|yjldnvfwposfwmzmcsow|chatgpt\.site/);
  }
  assert.equal(fs.existsSync(path.join(out,".nojekyll")),true);
- for(const bad of [{CWL_STAGING_ORIGIN:"https://smolmig.github.io"},{CWL_STAGING_HOST:"production"},{CWL_STAGING_ORIGIN:"https://cwl-planer-test.github.io/other"}]){
+ for(const bad of [{CWL_STAGING_ORIGIN:"https://smolmig.github.io"},{CWL_STAGING_HOST:"production"},{CWL_STAGING_HOST:"sites"},{CWL_STAGING_ORIGIN:"https://cwl-planer-test.github.io/other"}]){
   const rejected=path.join(dir,"rejected");
   assert.throws(()=>build(rejected,bad));assert.equal(fs.existsSync(rejected),false);
  }

@@ -1,19 +1,10 @@
 # Dauerhaftes CWL-Staging und ClashPerk-Abnahme
 
-## Hostingwechsel – Vorbereitung 17.12.2026 (nicht veröffentlicht)
+## Einziger aktiver Testhost
 
-Nutzer hat eine separate kostenlose GitHub-Organisation freigegeben. Vorgesehener, noch nicht bestätigter Name: `cwl-planer-test`, Ziel `https://cwl-planer-test.github.io` (eigenständige Origin, nicht zweites Projekt unter smolmig.github.io). Root-Repo `cwl-planer-test.github.io` in dieser Organisation enthält ausschließlich geprüfte statische Test-Artefakte, keine Produktionssecrets oder private Dateien. Bestehende Sites bleibt bis Ablösung aktiv.
+[GitHub-Testseite](https://cwl-planer-test.github.io/cloud-app.html) · [Teststand](https://cwl-planer-test.github.io/stand.json) · [#493](https://github.com/Smolmig/cwl_planer/pull/493). Quellrepo Smolmig/cwl_planer, Zielrepo cwl-planer-test/cwl-planer-test.github.io, isolierte DB pstthfgrkoklqstyftnx. Der frühere externe Host ist stillgelegt; kein Rückfallziel. Aktueller Stand ausschließlich main-Handoff, #492 und #493. Öffentliche Testartefakte nur synthetisch; reale Rohdaten bleiben privat/lokal. Build-Schlüssel ist die gepinnte Repository-Variable CWL_STAGING_PUBLISHABLE_KEY. Kein Produktionsschlüssel.
 
-- Build-Option `CWL_STAGING_HOST=github` über feste Origin-Allowlist (Sites bleibt Standard); App, Auth, Rollenprobe und Browser-UAT gebunden. GitHub-Variante benötigt den gepinnten öffentlichen Staging-Key als Repository-Variable `CWL_STAGING_PUBLISHABLE_KEY` und benötigt keine laufende Sites-Instanz. Kein privater Key. `.nojekyll` ist Teil des Prüfsummenpakets. GitHub-UAT verlangt den exakten erwarteten App-SHA.
-- Einrichtung noch offen: Organisation mit bestehendem Konto erstellen; ausschließlich dort leeres öffentliches Pages-Repository, Pages aktivieren; separate Zielberechtigungen (keine Produktivberechtigung). Manuell freigegebenes geprüftes TAR mit Commit, Schema, Builder und Prüfsummen in Zielrepository veröffentlichen, HTTP-Bytes und stand.json prüfen, Chromium/WebKit, echte Login-/Rollen-/PWA-Tests und Rückfall. Nicht automatisch per Push eines beliebigen PR deployen. Keine Workflow- oder Pages-Änderung im produktiven Repository für die Migration nötig.
-- Erst nach bestandener Abnahme die bestehende Site kontrolliert deaktivieren, alte Adresse nicht länger als aktive Testseite dokumentieren. Datenbank bleibt dieselbe isolierte Staging-DB; keine neuen Testkonten oder Passwörter erforderlich, getrennte Anmeldung auf neuer Origin. Claude Code zunächst ohne produktive Secrets und ohne Merge-/Release-Freigabe; CLAUDE.md verweist auf AGENTS.md.
-
-Nachfolgend bisherige Sites-Betriebsdokumentation als weiterhin gültige Rückfallgrundlage bis zur Ablösung.
-
-
-## Betriebsstand 16.12.2026 · Produktionsfreigabe gesperrt
-
-[Externe HTTPS-Testseite](https://cwl-planer-staging.aurallilac1.chatgpt.site/cloud-app.html) · [Teststand](https://cwl-planer-staging.aurallilac1.chatgpt.site/stand.json) · [#493](https://github.com/Smolmig/cwl_planer/pull/493). Oberfläche und künstliche Dateien öffentlich, Clan-Inhalte nur mit Anmeldung. [#492](https://github.com/Smolmig/cwl_planer/pull/492) `227fb78fdee202693110126c32bfe2614220676a`, Build-Werkzeuge `b2aeb20`, Site-Commit `98dd3b55d455b524853cdaf6d77da9d0ebf14c2a`, TAR-SHA256 `7b25cf1fe26704c17b6434fc3d1fca4e7ed7c6d87ba5e2d4fe7373277527b66b` zweimal identisch. [Externer Chromium-/WebKit-Gaststart](https://github.com/Smolmig/cwl_planer/actions/runs/49810157835) und [Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49810157554) bestanden. Die Codex-Cloud sperrt direkte HTTP-Aufrufe, der externe Test läuft auf GitHub. Kein echter Gerätetest.
+[Historischer Betriebsnachweis vor Stilllegung](https://github.com/Smolmig/cwl_planer/blob/408550bc/docs/CLASHPERK_STAGING_RELEASE_UAT_20261113.md).
 
 ### Zugang, Reset und Prüfung
 
@@ -34,9 +25,9 @@ Quelle ist der main-Commit `c4767fb`. Staging-Historie in Supabase, Nummern ents
 
 ### Wiederverwendbare Bereitstellung
 
-1. Im führenden PR die Abnahme reservieren, laufende Abnahmen beachten, bisherigen Sites-Head und Version, stand.json, Schema, Termin und Rückfall festhalten. Vor dem Überschreiben Zustimmung der laufenden Abnahme einholen. Freigegebenen Diff einschließlich aller geladenen Module auf Daten, fremde Requests und Auth prüfen. Ein Hash ersetzt diese Prüfung nicht. Nur quelloffene Kandidaten ohne private Assets auf diese öffentliche Site stellen.
+1. Im führenden PR die Abnahme reservieren, laufende Abnahmen beachten, bisherigen Zielrepo-Head und Version, stand.json, Schema, Termin und Rückfall festhalten. Vor dem Überschreiben Zustimmung der laufenden Abnahme einholen. Freigegebenen Diff einschließlich aller geladenen Module auf Daten, fremde Requests und Auth prüfen. Ein Hash ersetzt diese Prüfung nicht. Nur quelloffene Kandidaten ohne private Assets auf diese öffentliche Site stellen.
 2. Nach Integration des Workflows auf main unter Actions → CWL staging candidate die Quelle main, PR-Nummer, branch:NAME oder commit und den vollständigen geprüften SHA angeben. Neueste Staging-Migrationsversion in Supabase nach tatsächlicher Schema-/ACL-Prüfung ablesen. Eingabe ist eine Betreiberangabe. Der Migrationsbaum aus Git ist keine Bestätigung der installierten DB. Für neue Migrationen ausschließlich freigegebene Einzeldateien ohne Scheduler, Produktionsziele oder reale Datensätze anwenden.
-3. Der Job verwendet nur reguläre Dateien aus dem Root und vertrauenswürdige Build-Skripte von main. Öffentliches Projektkennzeichen aus der Variable CWL_STAGING_PUBLISHABLE_KEY oder der bestehenden Site, mit festem SHA-256 abgeglichen. Keinerlei private Schlüssel. Bei absichtlichem Keywechsel den Pin nach Prüfung im Build-Werkzeug erneuern. Die freigegebene externe Origin ist absichtlich fest gebunden. Wechsel nur per geprüftem Diff einschließlich CSP, PWA und Tests. Niemals eine frei eingebbare URL übernehmen.
+3. Der Job verwendet nur reguläre Dateien aus dem Root und vertrauenswürdige Build-Skripte von main. Öffentliches Projektkennzeichen aus der Variable CWL_STAGING_PUBLISHABLE_KEY, mit festem SHA-256 abgeglichen. Keinerlei private Schlüssel. Bei absichtlichem Keywechsel den Pin nach Prüfung im Build-Werkzeug erneuern. Die freigegebene externe Origin ist absichtlich fest gebunden. Wechsel nur per geprüftem Diff einschließlich CSP, PWA und Tests. Niemals eine frei eingebbare URL übernehmen.
 4. Vor Integration bzw. zur unabhängigen Kontrolle im sauberen Kontrollcheckout mit öffentlichem Staging-Key in der Prozessumgebung nachbauen. Zielordner neu und außerhalb des Repos.
 
 ```bash
@@ -47,12 +38,12 @@ sha256sum -c staging.sha256
 (cd dist && sha256sum -c SHA256SUMS)
 ```
 
-5. Actions liefert staging.tar und staging.sha256 für drei Tage. SHA mit dem unabhängig erzeugten TAR und der Actions-Zusammenfassung vergleichen, nur identische Pakete verwenden. Im frischen Checkout der bestehenden Sites-Quelle zuerst den reservierten Head gegen Remote und aktive Version prüfen. Bei Drift stoppen. Nur dist durch den validierten Inhalt ersetzen, .openai/hosting.json erhalten. Mit kurzlebigem Sites-Zugang normal ohne Force pushen. Vor Veröffentlichung Head erneut abgleichen. Genau diesen Sites-Commit samt Build-Archiv veröffentlichen, bestehende öffentliche Freigabe erhalten. Keine GitHub-Pages-Veröffentlichung. Actions serialisiert Builds. Die manuelle Promotion erfordert Reservierung und den Git-Abgleich. Anschließend stand.json, HTTPS-Gastprüfung, Login und Rollen verifizieren. Ergebnis und Ende der Reservierung im PR dokumentieren.
-6. Rückfall durch erneuten normalen Commit mit dist der zuletzt funktionierenden Version und erneute Sites-Veröffentlichung. Vor B war dies `44921aae5a6e949eb1fa834d896446042e321aa2` mit privater Freigabe und älteren Schutzregeln. Bevorzugt den Basisstand mit aktuellen Schutzregeln neu bauen. Keine unkontrollierte DB-Rückmigration. Bei Sicherheitsproblemen zuerst Site auf privaten Zugriff zurückstellen und Testzugänge rotieren. Die DB-Erweiterung ist additiv, bei Bedarf Baseline-Frontend mit bestehendem Schema testen. Tatsächlicher Wechsel zurück und wieder vor ist offen.
+5. Nur geprüftes TAR mit identischem SHA verwenden. Reservierung und aktuellen Zielrepo-Head prüfen; ausschließlich statische Artefakte in den separaten GitHub-Pages-Checkout übernehmen, vorhandene README erhalten. Normaler Push ohne Force; Pages-CI, stand.json, alle SHA256SUMS, Gaststart und Rollen prüfen. Reservierung im PR dokumentieren. Keine automatische Produktion-Promotion.
+6. Rückfall durch neuen normalen Commit im Testrepo mit zuletzt geprüftem und schema-kompatiblem Artefakt. Keine DB-Rückmigration ohne gesonderte Prüfung. Bei Sicherheitsproblemen Testzugänge rotieren und Test-Pages deaktivieren. Rückfallübung bleibt offen.
 
 ### Testmatrix für Paket B
 
-Die private Inventur mit 19 Dateien und 40 Blättern bleibt separat. [Aurora.zip](https://cwl-planer-staging.aurallilac1.chatgpt.site/Aurora.zip) enthält ausschließlich synthetische XLSX. Nachbau aus dem geprüften Git-Objekt mit Python und openpyxl über `python3 scripts/staging/fixtures.py /tmp/aurora-neu`. Für andere Funktionen bleiben die Importdateien optional.
+Die private Inventur mit 19 Dateien und 40 Blättern bleibt separat. [Aurora.zip](https://cwl-planer-test.github.io/Aurora.zip) enthält ausschließlich synthetische XLSX. Nachbau aus dem geprüften Git-Objekt mit Python und openpyxl über `python3 scripts/staging/fixtures.py /tmp/aurora-neu`. Für andere Funktionen bleiben die Importdateien optional.
 
 | Exporttyp | Datei | Erwartete Belege im gemeinsamen Test |
 |---|---|---|
@@ -70,8 +61,8 @@ Gemeinsamer Parserlauf und SQL-Vorschau/Bestätigung mit 45 Belegen bestanden. S
 
 ### Geräte- und Freigabecheck #213
 
-- ZIP in Dateien entpacken. Mit Owner in TEST Aurora anmelden. [Rollenprüfung](https://cwl-planer-staging.aurallilac1.chatgpt.site/check.html) im selben Browserkontext ausführen. Sie verwendet die aktuelle Sitzung. Nach Logout erneut prüfen. Vize darf für Aurora prüfen, Beobachter für keinen Clan, Owner B nur für Borealis.
-- Statistik → Excel-Dateien. Alle elf markieren. Bei 04 und 11 `2024-01-01/2024-02-01/alle` eingeben, bei 07 und 10 `2024-01-15`. Vorschau zuerst abbrechen, unveränderte Historie prüfen. Erneut wählen und bestätigen. Matrix prüfen und wiederholen. Keine doppelte Historie. 09 allein muss ohne eindeutiges Wochenende scheitern, 05 benötigt 02. Beim Wechsel des Kontos darf die alte Vorschau nicht mehr schreiben.
+- ZIP in Dateien entpacken. Mit Owner in TEST Aurora anmelden. [Rollenprüfung](https://cwl-planer-test.github.io/check.html) im selben Browserkontext ausführen. Sie verwendet die aktuelle Sitzung. Nach Logout erneut prüfen. Vize darf für Aurora prüfen, Beobachter für keinen Clan, Owner B nur für Borealis.
+- Statistik → Excel-Dateien. Alle elf markieren; keine Eingabe von Zeitraum, Modus oder Exportdatum zulässig. Sichere Vorschau, Abbruch, erneute Auswahl, atomare Bestätigung und Dedupe prüfen. Unklare Daten müssen begründet ausgelassen oder nach aktuellem Fachvertrag undatiert gespeichert werden. Keine erfundenen Zeiträume. Beim Konto-/Clanwechsel darf die alte Vorschau nicht mehr schreiben. Die obige historische Matrix ist kein neuer Bestanden-Nachweis; mit #492-Head abgleichen.
 - Safari direkt und vom Home-Bildschirm als „CWL TEST“, Android Chrome, Tablet quer/hoch, Desktop und Ultrawide. Lange Dateiliste, Tastatur, Zurück, Reload, schlechter Empfang, Fokus und Theme prüfen. Keine echten Dateien, Aktionen oder Gewinnziehungen. Nach Test zurücksetzen.
 - Vor Produktionsfreigabe fehlen reale angemeldete HTTP-Prüfung, Geräteabnahme, unabhängiger Review, aktueller lesender Produktionsvergleich und Freigabe. [Backup](https://github.com/Smolmig/cwl_planer/actions/runs/49808056799) und [automatischer isolierter Restore](https://github.com/Smolmig/cwl_planer/actions/runs/49808709567) am 16.12. erfolgreich. Vor dem echten Eingriff Frische und Artefaktbindung erneut prüfen. Dann nach gesonderter Freigabe Migration 20261215220000 vor 20261215220100, ACL und Timeouts prüfen, erst danach kompatibles Frontend mit MINOR-Prüfung, Hilfe, Versionsmanifest, Cache, Changelog und Update-Verlauf. Bei Problemen Import stoppen, kompatibles Frontend zurückstellen, keine Belege löschen. Historische Nachbefüllung separat genehmigen.
 

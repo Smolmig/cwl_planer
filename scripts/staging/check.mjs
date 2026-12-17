@@ -3,7 +3,7 @@ const base="https://pstthfgrkoklqstyftnx.supabase.co";
 document.querySelector("#run").onclick=async()=>{
  result.textContent="";
  try {
-  if(location.origin!=="https://cwl-planer-staging.aurallilac1.chatgpt.site")throw Error("Falsche Adresse");
+  if(location.origin!=="https://cwl-planer-test.github.io")throw Error("Falsche Adresse");
   const token=JSON.parse(localStorage.getItem("cwl-staging-auth-v1")||"null")?.access_token;
   if(!token)throw Error("Keine Sitzung. Bitte anmelden.");
   const call=async(path,body)=>{
