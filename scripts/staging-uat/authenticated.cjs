@@ -184,14 +184,20 @@ async function runEngine(name,type){
   assert.deepEqual(after,before,"cancel must not change the database");
   log(name,"1 Abbruch: Vorschau mit Übernehmen/Abbrechen, Zustand vorher=nachher",JSON.stringify({wars:after.wars.length,hits:after.hits}),"OK");
 
-  // 2. Tab switch while a preview is open: nothing is written.
+  // 2. Browser tab switch while a preview is open (visibility change): nothing is written, no auto-confirm.
   sel=await select(h.page,files);
   assert.ok(sel.panel&&sel.buttons.some(t=>ACCEPT.test(t)),"preview open before tab switch");
-  await h.page.locator(".bottomnav .navbtn[data-view=plan], .bottomnav .navbtn:not(#statsNav)").first().click();
+  const other=await h.context.newPage();
+  await other.goto("about:blank");await other.bringToFront();
+  await h.page.evaluate(()=>{window.dispatchEvent(new Event("blur"));document.dispatchEvent(new Event("visibilitychange"))});
   await h.page.waitForTimeout(4000);
-  after=await snapshot(request,ownerSession,CLAN_A);
-  assert.deepEqual(after,before,"tab switch must not write");
-  log(name,"2 Tabwechsel mit offener Vorschau: Zustand unverändert OK");
+  await h.page.bringToFront();await other.close();
+  await h.page.waitForTimeout(2000);
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),before,"tab switch must not write");
+  const stillOpen=await panelOf(h.page).isVisible().catch(()=>false);
+  if(stillOpen){await press(h.page,CANCEL);await settle(h.page)}
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),before,"state after closing the preview");
+  log(name,"2 Tabwechsel mit offener Vorschau (Vorschau danach",stillOpen?"weiter offen, abgebrochen":"geschlossen","): Zustand unverändert OK");
   await h.context.close();
 
   // 3. First import with fresh baseline, 4. repeat, 5. reversed order.
