@@ -22,14 +22,15 @@ while IFS= read -r -d '' entry; do
   git cat-file blob "$2:$name" > "$tmp/src/$name"
 done < "$tmp/tree"
 cp scripts/build_clashperk_staging_preview.cjs "$tmp/src/scripts/"
-cp scripts/staging/build.cjs "$tmp/src/scripts/staging/"
+cp scripts/staging/{build.cjs,origin.cjs} "$tmp/src/scripts/staging/"
 cp scripts/staging/{check.html,check.mjs,Aurora.zip} "$tmp/src/scripts/staging/"
 node "$tmp/src/scripts/staging/build.cjs" "$tmp/dist"
 schema=$(git rev-parse "$2:supabase/migrations")
-control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,candidate.sh,check.html,check.mjs,Aurora.zip}} | sha256sum | cut -d' ' -f1)
-printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" > "$tmp/dist/stand.json"
+control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,candidate.sh,check.html,check.mjs,Aurora.zip}} | sha256sum | cut -d' ' -f1)
+origin=$(node -p 'require("./scripts/staging/origin.cjs").stagingOrigin()')
+printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s","origin":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" "$origin" > "$tmp/dist/stand.json"
 [[ $STAGING_SCHEMA =~ ^[a-zA-Z0-9_-]{1,100}$ ]]
-(cd "$tmp/dist" && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
+(cd "$tmp/dist" && shopt -s dotglob && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
 mkdir "$3"
 cp -R "$tmp/dist" "$3/dist"
 (cd "$3" && tar --sort=name --mtime=@0 --owner=0 --group=0 --numeric-owner --mode='u=rwX,go=rX' -cf staging.tar dist && sha256sum staging.tar | tee staging.sha256)

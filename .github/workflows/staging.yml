@@ -9,6 +9,12 @@ on:
       sha:
         description: Independently reviewed full head SHA
         required: true
+      hosting:
+        description: Explicit staging host (Sites fallback or separate GitHub organisation)
+        type: choice
+        options: [sites, github]
+        default: sites
+        required: true
       schema:
         description: Verified latest staging migration version
         required: true
@@ -28,15 +34,17 @@ jobs:
           persist-credentials: false
       - name: Build from regular Git blobs with trusted main tools
         env:
+          CWL_STAGING_HOST: ${{ inputs.hosting }}
           SOURCE: ${{ inputs.source }}
           SHA: ${{ inputs.sha }}
           STAGING_SCHEMA: ${{ inputs.schema }}
           PUBLIC_KEY: ${{ vars.CWL_STAGING_PUBLISHABLE_KEY }}
         run: |
           set -euo pipefail
-          if [[ -z "$PUBLIC_KEY" ]]; then
+          if [[ -z "$PUBLIC_KEY" && "$CWL_STAGING_HOST" == "sites" ]]; then
             PUBLIC_KEY=$(curl --fail --silent --show-error --max-time 20 https://cwl-planer-staging.aurallilac1.chatgpt.site/cloud-sync.mjs | grep -oE 'sb_publishable_[a-zA-Z0-9_-]+' | sort -u)
           fi
+          [[ -n "$PUBLIC_KEY" ]] || { echo "Missing public staging key variable"; exit 1; }
           export CWL_STAGING_PUBLISHABLE_KEY="$PUBLIC_KEY"
           bash scripts/staging/candidate.sh "$SOURCE" "$SHA" "$RUNNER_TEMP/candidate" | tee -a "$GITHUB_STEP_SUMMARY"
           cat "$RUNNER_TEMP/candidate/dist/stand.json" >> "$GITHUB_STEP_SUMMARY"

@@ -1,5 +1,16 @@
 # Dauerhaftes CWL-Staging und ClashPerk-Abnahme
 
+## Hostingwechsel – Vorbereitung 17.12.2026 (nicht veröffentlicht)
+
+Nutzer hat eine separate kostenlose GitHub-Organisation freigegeben. Vorgesehener, noch nicht bestätigter Name: `cwl-planer-test`, Ziel `https://cwl-planer-test.github.io` (eigenständige Origin, nicht zweites Projekt unter smolmig.github.io). Root-Repo `cwl-planer-test.github.io` in dieser Organisation enthält ausschließlich geprüfte statische Test-Artefakte, keine Produktionssecrets oder private Dateien. Bestehende Sites bleibt bis Ablösung aktiv.
+
+- Build-Option `CWL_STAGING_HOST=github` über feste Origin-Allowlist (Sites bleibt Standard); App, Auth, Rollenprobe und Browser-UAT gebunden. GitHub-Variante benötigt den gepinnten öffentlichen Staging-Key als Repository-Variable `CWL_STAGING_PUBLISHABLE_KEY` und benötigt keine laufende Sites-Instanz. Kein privater Key. `.nojekyll` ist Teil des Prüfsummenpakets. GitHub-UAT verlangt den exakten erwarteten App-SHA.
+- Einrichtung noch offen: Organisation mit bestehendem Konto erstellen; ausschließlich dort leeres öffentliches Pages-Repository, Pages aktivieren; separate Zielberechtigungen (keine Produktivberechtigung). Manuell freigegebenes geprüftes TAR mit Commit, Schema, Builder und Prüfsummen in Zielrepository veröffentlichen, HTTP-Bytes und stand.json prüfen, Chromium/WebKit, echte Login-/Rollen-/PWA-Tests und Rückfall. Nicht automatisch per Push eines beliebigen PR deployen. Keine Workflow- oder Pages-Änderung im produktiven Repository für die Migration nötig.
+- Erst nach bestandener Abnahme die bestehende Site kontrolliert deaktivieren, alte Adresse nicht länger als aktive Testseite dokumentieren. Datenbank bleibt dieselbe isolierte Staging-DB; keine neuen Testkonten oder Passwörter erforderlich, getrennte Anmeldung auf neuer Origin. Claude Code zunächst ohne produktive Secrets und ohne Merge-/Release-Freigabe; CLAUDE.md verweist auf AGENTS.md.
+
+Nachfolgend bisherige Sites-Betriebsdokumentation als weiterhin gültige Rückfallgrundlage bis zur Ablösung.
+
+
 ## Betriebsstand 16.12.2026 · Produktionsfreigabe gesperrt
 
 [Externe HTTPS-Testseite](https://cwl-planer-staging.aurallilac1.chatgpt.site/cloud-app.html) · [Teststand](https://cwl-planer-staging.aurallilac1.chatgpt.site/stand.json) · [#493](https://github.com/Smolmig/cwl_planer/pull/493). Oberfläche und künstliche Dateien öffentlich, Clan-Inhalte nur mit Anmeldung. [#492](https://github.com/Smolmig/cwl_planer/pull/492) `227fb78fdee202693110126c32bfe2614220676a`, Build-Werkzeuge `b2aeb20`, Site-Commit `98dd3b55d455b524853cdaf6d77da9d0ebf14c2a`, TAR-SHA256 `7b25cf1fe26704c17b6434fc3d1fca4e7ed7c6d87ba5e2d4fe7373277527b66b` zweimal identisch. [Externer Chromium-/WebKit-Gaststart](https://github.com/Smolmig/cwl_planer/actions/runs/49810157835) und [Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49810157554) bestanden. Die Codex-Cloud sperrt direkte HTTP-Aufrufe, der externe Test läuft auf GitHub. Kein echter Gerätetest.

@@ -34,3 +34,23 @@ test("wrong key, origin and backend are refused before output",t=>{
   assert.equal(fs.existsSync(out),false);
  }
 });
+
+test("GitHub candidate is restricted to the separate organisation origin, not live",t=>{
+ const dir=fs.mkdtempSync(path.join(os.tmpdir(),"github-cwl-"));
+ t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
+ const out=path.join(dir,"dist"),key="sb_publishable_synthetic_test_1234567890";
+ const env={...process.env,CWL_OFFLINE_TEST:"1",CWL_STAGING_HOST:"github",CWL_STAGING_PUBLISHABLE_KEY:key};
+ const build=(dest,extra={})=>execFileSync(process.execPath,["scripts/staging/build.cjs",dest],{env:{...env,...extra},stdio:"pipe"});
+ build(out);
+ const host="https://cwl-planer-test.github.io";
+ for(const file of ["cloud-app.html","cloud-sync.mjs","check.mjs"]){
+  const src=fs.readFileSync(path.join(out,file),"utf8");
+  assert.ok(src.includes(host),file);
+  assert.doesNotMatch(src,/smolmig\.github\.io|yjldnvfwposfwmzmcsow|cwl-planer-staging\.aurallilac1\.chatgpt\.site/);
+ }
+ assert.equal(fs.existsSync(path.join(out,".nojekyll")),true);
+ for(const bad of [{CWL_STAGING_ORIGIN:"https://smolmig.github.io"},{CWL_STAGING_HOST:"production"},{CWL_STAGING_ORIGIN:"https://cwl-planer-test.github.io/other"}]){
+  const rejected=path.join(dir,"rejected");
+  assert.throws(()=>build(rejected,bad));assert.equal(fs.existsSync(rejected),false);
+ }
+});
