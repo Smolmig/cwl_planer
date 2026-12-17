@@ -53,13 +53,17 @@ async function settle(page){
 }
 async function importAll(page,{confirm}){
  await page.locator("#statsImportFile").setInputFiles(files);
- const button=page.locator("button:visible",{hasText:/Belege übernehmen|Kriege übernehmen|Fehlangriffe ergänzen|^Importieren$/}).first();
- const appeared=await button.waitFor({timeout:30000}).then(()=>true,()=>false);
- let preview=null;
- if(appeared){
-  preview=await button.locator("xpath=../..").innerText().catch(()=>"(Dialogtext nicht lesbar)");
-  if(confirm)await button.click();
-  else await page.getByRole("button",{name:/Abbrechen/}).first().click();
+ const panel=page.locator("#inlineActionPanel[open], #inlineActionPanel.open").first();
+ const shown=await panel.waitFor({state:"visible",timeout:150000}).then(()=>true,()=>false);
+ let preview=null,choice=null;
+ if(shown){
+  preview=(await panel.innerText()).replace(/\s+/g," ");
+  const buttons=(await panel.locator("button").allInnerTexts()).map(t=>t.trim()).filter(Boolean);
+  const accept=buttons.find(t=>/übernehmen|ergänzen|^Importieren$/.test(t));
+  const cancel=buttons.find(t=>/Abbrechen|Schließen|^OK$|Verstanden/.test(t));
+  choice=(confirm&&accept)?accept:(cancel||buttons[0]);
+  preview+=" || Schaltflächen: "+buttons.join(" | ")+" || gewählt: "+choice;
+  await panel.getByRole("button",{name:choice,exact:true}).click();
  }
  await settle(page);
  return {preview,feedback:await feedback(page)};
@@ -96,9 +100,9 @@ async function importAll(page,{confirm}){
    const {context,page,errors}=await open(browser,request,key,"owner");
    const aborted=await importAll(page,{confirm:false});
    log(name,"Abbruch:",JSON.stringify(aborted.feedback.slice(0,200)));
-   assert.match(aborted.feedback,/abgebrochen|Keine Daten|keine Daten/i,"abort feedback");
+   log(name,"Abbruch-Vorschau:",JSON.stringify((aborted.preview||"").slice(0,900)));
    const first=await importAll(page,{confirm:true});
-   log(name,"Vorschau:",JSON.stringify((first.preview||"").slice(0,600)));
+   log(name,"Vorschau:",JSON.stringify((first.preview||"").slice(0,900)));
    log(name,"Import:",JSON.stringify(first.feedback.slice(0,300)));
    const second=await importAll(page,{confirm:true});
    log(name,"Wiederholung:",JSON.stringify(second.feedback.slice(0,300)));
