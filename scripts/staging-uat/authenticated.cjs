@@ -52,8 +52,8 @@ async function settle(page){
   throw Error("settle: net="+JSON.stringify(page.net.slice(-25))+" pending="+JSON.stringify(page.pending())+" "+JSON.stringify(await page.evaluate(()=>({fb:document.getElementById("statsFeedback")?.textContent,
    btns:[...document.querySelectorAll("button")].filter(b=>{const r=b.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(b).visibility!=="hidden"}).map(b=>b.textContent.trim()).filter(Boolean).slice(0,40),lines:document.body.innerText.split("\n").filter(l=>/Beleg|übernehm|Abbrech|Datei|Vorschau|abgleich|Konflikt/i.test(l)).slice(0,30),fixed:[...document.querySelectorAll("body *")].filter(e=>getComputedStyle(e).position==="fixed"&&e.getBoundingClientRect().width>0&&e.innerText).map(e=>e.id+"."+e.className+": "+e.innerText.slice(0,200)).slice(0,10)}))))});
 }
-async function importAll(page,{confirm}){
- await page.locator("#statsImportFile").setInputFiles(files);
+async function importAll(page,{confirm,set=files}){
+ await page.locator("#statsImportFile").setInputFiles(set);
  const panel=page.locator("#inlineActionPanel[open], #inlineActionPanel.open").first();
  const shown=await panel.waitFor({state:"visible",timeout:150000}).then(()=>true,()=>false);
  let preview=null,choice=null;
@@ -99,6 +99,17 @@ async function importAll(page,{confirm}){
    }
    // 2 Abort writes nothing, 3 import, 4 repeat = dedupe
    const {context,page,errors}=await open(browser,request,key,"owner");
+   if(name==="chromium"){
+    // Split delivery: war/CWL details first, supplementary exports separately, then everything again.
+    const a=await importAll(page,{confirm:true,set:files.slice(0,3)});
+    log(name,"Split 1 (CW, CWL, Missed):",JSON.stringify(a.feedback.slice(0,200)));
+    const b=await importAll(page,{confirm:true,set:files.slice(3)});
+    log(name,"Split 2 (War/CWL Stats, Season, Members, Capital, Raids, Last):",JSON.stringify(b.feedback.slice(0,200)));
+    log(name,"Split 2 Vorschau:",JSON.stringify((b.preview||"").slice(0,900)));
+    const c=await importAll(page,{confirm:true,set:[...files].reverse()});
+    log(name,"Split 3 (alles, umgekehrt):",JSON.stringify(c.feedback.slice(0,200)));
+    assert.match(c.feedback,/Keine neuen|bereits/i,"full set after split must be identical");
+   }
    const aborted=await importAll(page,{confirm:false});
    log(name,"Abbruch:",JSON.stringify(aborted.feedback.slice(0,200)));
    log(name,"Abbruch-Vorschau:",JSON.stringify((aborted.preview||"").slice(0,900)));
