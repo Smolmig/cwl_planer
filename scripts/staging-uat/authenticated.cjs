@@ -69,7 +69,15 @@ async function importAll(page,{confirm}){
    // 1 Roles
    for(const [login,canImport] of [["owner",true],["vize",true],["beobachter",false],["owner-b",true]]){
     const {context,page,errors}=await open(browser,request,key,login);
+    if(canImport)await page.locator("#statsImportButton").waitFor({state:"visible",timeout:20000}).catch(()=>{});
+    else await page.waitForTimeout(4000);
     const visible=await page.locator("#statsImportButton").isVisible();
+    if(visible!==canImport)log("DIAG",login,JSON.stringify(await page.evaluate(()=>({
+     nav:document.getElementById("statsNav")?.hidden,fb:document.getElementById("statsFeedback")?.textContent,
+     clan:document.getElementById("cloudClanSelect")?.value,hdr:document.getElementById("statsHeaderDescription")?.textContent,
+     entryHidden:document.getElementById("statsImportEntry")?.hidden,btnHidden:document.getElementById("statsImportButton")?.hidden,
+     body:document.body.className,view:document.querySelector(".view.active")?.id,
+     text:document.getElementById("view-stats")?.innerText.slice(0,400)}))));
     assert.equal(visible,canImport,name+" "+login+" import button");
     assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true,"no overflow");
     assert.deepEqual(errors,[],name+" "+login+" page errors");
