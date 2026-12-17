@@ -21,3 +21,6 @@ Testrepo-Commit `0f58efd` (#492-Kandidat `4c2fec6`) per Revert/Neu-Deployment wi
 
 ## Clash-API (Etappe B) – Stand
 Nicht umgesetzt: benötigt `COC_API_KEY` als Secret im Test-Supabase (Edge Functions → Secrets), IP-Freigabe laut `API_PROXY_TEST.md`. Kein Produktionstoken, kein Prod-Cron.
+
+## Clash-API-Sync (Etappe B, manuell)
+Edge Function `coc-lab-sync` (Quelle: `scripts/staging/lab/functions/coc-lab-sync/`, nur Test-Supabase; die beiden `collector-*.mjs` werden beim Deployment aus `supabase/functions/coc-stats-collector` kopiert). SQL: `scripts/staging/lab/lab-sync.sql`. Ablauf: Mehr → TEST-Labor → „Jetzt synchronisieren“. Server prüft Nutzer-JWT (Testadmin), Praxisclan, Rate-Limit 60 s; liest über den RoyaleAPI-Proxy nur `members` und `currentwar` mit `COC_API_KEY` (Secret nur serverseitig), validiert mit der Collector-Logik (`rosterEvidence`, `buildWarSnapshot`) und schreibt über die bestehenden service-only RPCs. Laufender Krieg bleibt nicht final; Missed nur bei vollständigem Endstand. Nicht unterstützt und ausgewiesen: CWL-Gruppe, Raid, Ranked, Kriegslog. Scheduler: bewusst nicht aktiv (nur manuell). Abschalten/Rückfall: Funktion im Test-Dashboard löschen oder Secret entfernen.

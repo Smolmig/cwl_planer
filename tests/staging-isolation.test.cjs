@@ -15,7 +15,7 @@ test("private staging confines auth, network, PWA and storage",t=>{
  assert.ok(html.indexOf(csp)<html.indexOf("<script"));
  assert.match(csp,/default-src 'none'/);
  const urls=csp.split("connect-src 'self' ")[1].split(" ").map(x=>new URL(x));
- assert.deepEqual(urls.map(u=>u.pathname),["/rest/v1/","/auth/v1/token","/auth/v1/user","/auth/v1/logout","/realtime/v1/"]);
+ assert.deepEqual(urls.map(u=>u.pathname),["/rest/v1/","/auth/v1/token","/auth/v1/user","/auth/v1/logout","/functions/v1/coc-lab-sync","/realtime/v1/"]);
  assert.ok(urls.every(u=>u.hostname==="pstthfgrkoklqstyftnx.supabase.co"&&["https:","wss:"].includes(u.protocol)));
  assert.match(sync,/storageKey:'cwl-staging-auth-v1'/);
  assert.match(sync,/detectSessionInUrl:false/);

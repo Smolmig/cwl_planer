@@ -45,3 +45,14 @@ test("Lab-SQL: jede öffentliche Funktion fail-closed, nur authenticated, Regist
  assert.match(lab,/pg_advisory_xact_lock/);
  assert.match(lab,/Daten haben sich seit der Vorschau geändert/);
 });
+test("Clash-Sync: Edge-Funktion und SQL sind fail-closed und nur für Praxisclans",()=>{
+ const fn=fs.readFileSync(path.join(root,"scripts/staging/lab/functions/coc-lab-sync/index.ts"),"utf8");
+ const sql=fs.readFileSync(path.join(root,"scripts/staging/lab/lab-sync.sql"),"utf8");
+ assert.match(fn,/pstthfgrkoklqstyftnx\\\.supabase\\\.co/);
+ assert.match(fn,/cwl_lab_sync_begin/);
+ assert.doesNotMatch(fn,/yjldnvfwposfwmzmcsow|console\.log|sb_secret/);
+ assert.match(fn,/redirect:"error"/);
+ assert.match(sql,/lab_guard\(p_clan\)/);assert.match(sql,/60 seconds/);
+ assert.match(sql,/grant execute on function public\.cwl_lab_sync_finish\(uuid,boolean,jsonb\) to service_role/);
+ assert.doesNotMatch(sql,/grant execute[^;]*cwl_lab_sync_finish[^;]*authenticated/);
+});

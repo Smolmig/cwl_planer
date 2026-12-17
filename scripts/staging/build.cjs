@@ -17,7 +17,7 @@ const policy=["default-src 'none'","script-src 'self' 'unsafe-inline' https://es
  "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:",
  "manifest-src 'self'","worker-src 'self' blob:","form-action 'none'","base-uri 'none'",
  "connect-src 'self' "+target+"/rest/v1/ "+target+"/auth/v1/token "+target+"/auth/v1/user "+
- target+"/auth/v1/logout "+target.replace("https:","wss:")+"/realtime/v1/"].join("; ");
+ target+"/auth/v1/logout "+target+"/functions/v1/coc-lab-sync "+target.replace("https:","wss:")+"/realtime/v1/"].join("; ");
 edit("cloud-app.html","<head>",`<head>
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="referrer" content="no-referrer">
