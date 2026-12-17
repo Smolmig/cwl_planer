@@ -11,12 +11,12 @@ P=(psql -h /tmp -p 55433 -U "$U" -X -q -v ON_ERROR_STOP=1 postgres)
 "${P[@]}" -c "create schema cwl_staging_pstthfgrkoklqstyftnx; create role anon; create role authenticated; create role service_role;"
 echo "create table cwl_staging_pstthfgrkoklqstyftnx.t1(a int);" > "$M/0001_a.sql"; echo "insert into cwl_staging_pstthfgrkoklqstyftnx.t1 values(1);" > "$M/0002_b.sql"
 mk(){ node -e "const g=require('./scripts/staging/migrate/guard.cjs');process.stdout.write(g.buildScript([{name:'0001_a.sql',sha256:'a'.repeat(64)},{name:'0002_b.sql',sha256:'b'.repeat(64)}],'$1','$M'))"; }
-q(){ "${P[@]}" -Atc "$1"; }
+q(){ local r; r=$("${P[@]}" -Atc "$1") || { echo "FAIL Abfrage: $1" >&2; echo ERR; return 0; }; printf %s "$r"; }
 mk dry-run | "${P[@]}" -f - >/dev/null
-[ -z "$(q "select to_regclass('cwl_staging_pstthfgrkoklqstyftnx.t1')||to_regclass('cwl_staging_pstthfgrkoklqstyftnx.applied_migrations')")" ] || { echo "FAIL dry-run hinterlässt Änderungen"; exit 1; }
+[ -z "$(q "select coalesce(to_regclass('cwl_staging_pstthfgrkoklqstyftnx.t1')::text,'')||coalesce(to_regclass('cwl_staging_pstthfgrkoklqstyftnx.applied_migrations')::text,'')")" ] || { echo "FAIL dry-run hinterlässt Änderungen"; exit 1; }
 echo "select 1/0;" >> "$M/0002_b.sql"
 ! mk apply | "${P[@]}" -f - >/dev/null 2>&1 || { echo "FAIL Fehler wurde nicht erkannt"; exit 1; }
-[ -z "$(q "select to_regclass('cwl_staging_pstthfgrkoklqstyftnx.t1')")" ] || { echo "FAIL Teilanwendung nach Fehler"; exit 1; }
+[ -z "$(q "select coalesce(to_regclass('cwl_staging_pstthfgrkoklqstyftnx.t1')::text,'')")" ] || { echo "FAIL Teilanwendung nach Fehler"; exit 1; }
 sed -i '$d' "$M/0002_b.sql"; mk apply | "${P[@]}" -f - >/dev/null
 [ "$(q "select count(*) from cwl_staging_pstthfgrkoklqstyftnx.applied_migrations")" = 2 ] || { echo "FAIL apply"; exit 1; }
 echo "selftest ok"
