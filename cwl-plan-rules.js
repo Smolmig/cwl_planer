@@ -172,9 +172,163 @@ function removeMembers(profile,ids,env={}){
   return {blocked:null,toast:null,archived:nArchived,removed:nRemoved,members:cur,archivedMembers:arch};
 }
 
+/* ---- Einsätze / Rotation / Verfügbarkeit (cloud-app.html: effectiveStatus, futureEligibilityCount, fairnessCandidateScore,
+ * rotationStats, rotationWeightLabel, availabilityLabel, setFirstDay, setOutFromDay, displayMemberName, sortIdsByMemberOrder).
+ * The planning solver itself stays in cwl-planning-core.js; nothing here chooses a lineup. ---- */
+function effectiveStatus(m,d){const st=m&&m.statuses;return (Array.isArray(st)&&st[d])||"auto"}
+function futureEligibilityCount(profile,m,start){
+  let n=0;const days=profile&&profile.config&&profile.config.days;
+  for(let k=start;k<days;k++)if(m.participating&&String(m.name).trim()&&effectiveStatus(m,k)!=="out")n++;
+  return n;
+}
+function fairnessCandidateScore(profile,m,d,counts){
+  return {used:(counts&&counts[m.id])||0,remaining:futureEligibilityCount(profile,m,d+1),priority:m.priority};
+}
+/** Spread of planned deployments among rotating (non-fixed) participants; null without any. */
+function rotationStats(profile,counts){
+  const rows=own(profile.members).filter(m=>m.participating&&!m.fixed&&String(m.name).trim()).map(m=>(counts&&counts[m.id])||0);
+  if(!rows.length)return null;
+  const min=Math.min(...rows),max=Math.max(...rows);
+  return {min,max,spread:max-min};
+}
+function rotationWeightLabel(m){
+  if(m.rotationWeight==="preferred")return "Bevorzugt";
+  if(m.rotationWeight==="less")return "Seltener";
+  if(m.rotationWeight==="balanced"||!(m.priority>0))return "Ausgewogen";
+  return "Bisher Prio "+m.priority;
+}
+function availabilityLabel(profile,m){return m.targetDays&&!m.fixed?"Ziel: "+Math.min(m.targetDays,profile.config.days)+" Einsätze":""}
+const FIRST_DAY_ERROR="Erst-ab muss vor Raus-ab liegen",OUT_FROM_ERROR="Raus-ab muss nach Erst-ab liegen";
+/** Pure: returns {ok, error, member}. Days are 1-based as stored; clearing days before "first" resets forced statuses. */
+function setFirstDay(m,value){
+  if(value&&m.outFromDay&&value>=m.outFromDay)return {ok:false,error:FIRST_DAY_ERROR,member:m};
+  const statuses=[...own(m.statuses)];
+  if(value)for(let d=0;d<value-1;d++)statuses[d]="auto";
+  return {ok:true,error:null,member:{...m,firstDay:value,statuses}};
+}
+function setOutFromDay(m,value){
+  if(value&&m.firstDay&&value<=m.firstDay)return {ok:false,error:OUT_FROM_ERROR,member:m};
+  const statuses=[...own(m.statuses)];
+  if(value)for(let d=value-1;d<7;d++)statuses[d]="auto"; // the old app resets up to the CWL maximum of 7 days
+  return {ok:true,error:null,member:{...m,outFromDay:value,statuses}};
+}
+function duplicateNameKeys(profile){
+  const counts={};
+  for(const m of own(profile.members)){const k=String(m.name).trim().toLocaleLowerCase("de");if(k)counts[k]=(counts[k]||0)+1}
+  return new Set(Object.entries(counts).filter(([,n])=>n>1).map(([k])=>k));
+}
+/** Duplicate names among the CURRENT roster are told apart by their tag (also used for copy/export). */
+function displayMemberName(profile,m){
+  if(!m)return "Unbekannt";
+  if(duplicateNameKeys(profile).has(String(m.name).trim().toLocaleLowerCase("de"))&&m.playerTag)return m.name+" ("+m.playerTag+")";
+  return m.name;
+}
+/** Stable order: current roster order, then archived, unknown last; ties by display name (de). */
+function sortIdsByMemberOrder(profile,ids){
+  const members=own(profile.members),archived=own(profile.archivedMembers),order=new Map(members.map((m,i)=>[m.id,i]));
+  archived.forEach((m,i)=>order.set(m.id,members.length+i));
+  return [...ids].sort((a,b)=>(order.get(a)??9999)-(order.get(b)??9999)||displayMemberName(profile,memberById(profile,a)).localeCompare(displayMemberName(profile,memberById(profile,b)),"de"));
+}
+
+/* ---- Statistik-Darstellung (cloud-app.html: memberMetric, memberFormMode, memberMetricValue, currentCwlTripleRate,
+ * currentCwlDisplayProgress). Unknown is never 0: only documented attacks count; closed days without evidence stay "unknown". ---- */
+const METRICS=Object.freeze(["cw","cwl","combined","stars","triples","reliability"]);
+/** prefs: {metric, sort, configSort} as the old app reads them (member metric preference, member sort preference, profile config). */
+function memberMetric(prefs={}){
+  if(METRICS.includes(prefs.metric))return prefs.metric;
+  const old=prefs.sort||prefs.configSort;
+  return ({"form-cw":"cw","form-combined":"combined","recent-stars":"stars"})[old]||"cwl";
+}
+/** The old default argument (current metric preference) is the caller's job: pass memberMetric(prefs). */
+function memberFormMode(metric){return ["cw","cwl","combined"].includes(metric)?metric:"combined"}
+/** One metric value of a form bucket; null (never 0) when the evidence is missing, historical or of a low tier. */
+function memberMetricValue(b,metric){
+  if(!b)return null;
+  if(metric==="reliability")return Number.isFinite(b.currentReliability)?b.currentReliability:null;
+  if(!(b.attacks>0)||b.historical||b.tier>2)return null;
+  const n=metric==="stars"?b.averageStars:metric==="triples"?b.hitRate:(b.formIndex!=null?b.formIndex:b.performanceIndex);
+  return Number.isFinite(n)?(metric==="stars"?Math.round(n*100)/100:Math.round(n)):null;
+}
+/** results: {day: {tag: {missed, stars, state}}} of documented attacks (played days). */
+function currentCwlTripleRate(results,tag){
+  const normalized=normalizePlayerTag(tag);
+  const rows=Object.values(results||{}).map(day=>day&&day[normalized]).filter(r=>r&&!r.missed&&Number.isInteger(r.stars));
+  const triples=rows.filter(r=>r.stars===3).length,attacks=rows.length;
+  return {triples,attacks,label:attacks?"CWL aktuell · 3★-Quote: "+Math.round(100*triples/attacks)+" % ("+triples+"/"+attacks+" Dreier)":"CWL aktuell · 3★-Quote: noch keine belegten Angriffe"};
+}
+/**
+ * Per member: documented attacks of the current CWL vs planned days. Tags that are not unique in the roster are not
+ * identifiable (no attribution). Closed days without evidence count as "unknown", never as missed or as 0.
+ * plan: {dayPlans:[{day (1-based), lineup:[ids]}]}; env.cloudActive required, otherwise null like the old app.
+ */
+function currentCwlDisplayProgress(profile,plan,results,env={}){
+  if(env.cloudActive!==true||!plan)return null;
+  const days=Number(profile.config&&profile.config.days)||7,members=allKnownMembers(profile),res=results||{};
+  const tagOwners=new Map(),duplicates=new Set();
+  for(const m of members){const tag=normalizePlayerTag(m.playerTag);if(!tag)continue;if(tagOwners.has(tag))duplicates.add(tag);else tagOwners.set(tag,m.id)}
+  const byId=new Map(),closedDays=own(profile.locks);
+  const isClosed=day=>!!(closedDays[day-1]&&closedDays[day-1].locked);
+  for(const m of members){
+    const tag=normalizePlayerTag(m.playerTag),uniqueTag=tag&&!duplicates.has(tag)&&tagOwners.get(tag)===m.id;
+    const scheduled=new Set(own(plan.dayPlans).filter(dp=>own(dp.lineup).includes(m.id)).map(dp=>dp.day));
+    const executed=new Map(),missed=new Set();
+    if(uniqueTag)for(let day=1;day<=days;day++){
+      const r=res[day]&&res[day][tag];if(!r)continue;
+      if(r.missed===true&&r.state==="warEnded")missed.add(day);
+      else if(r.missed!==true&&Number.isInteger(r.stars)&&r.stars>=0&&r.stars<=3)executed.set(day,r);
+    }
+    const unknown=[...scheduled].filter(day=>isClosed(day)&&!executed.has(day)&&!missed.has(day)).length;
+    const open=[...scheduled].filter(day=>!isClosed(day)&&!executed.has(day)&&!missed.has(day)).length;
+    const total=new Set([...scheduled,...executed.keys()]).size,attacks=executed.size;
+    const stars=[...executed.values()].reduce((n,r)=>n+r.stars,0),threes=[...executed.values()].filter(r=>r.stars===3).length;
+    const running=[...executed.values()].filter(r=>r.state==="inWar").length,completed=[...scheduled].filter(isClosed).length;
+    byId.set(m.id,{identifiable:!!uniqueTag,executed:attacks,open,unknown,missed:missed.size,total,completed,threes,stars,running,
+      hitRate:attacks?Math.round(threes/attacks*100):null,averageStars:attacks?stars/attacks:null});
+  }
+  return byId;
+}
+
+/* ---- Clanverwaltung / Goldpass (cloud-app.html: managementOpenCases, managementRowSummary, goldpassContext, activityGoldpassContext).
+ * Promotion/loyalty evaluation lives in clan-management-core.js, the raffle in cwl-goldpass-core.mjs (both reused, not copied). ---- */
+function managementOpenCases(person){
+  return own(person&&person.reviewCases).filter(item=>item.state!=="acknowledged"&&item.state!=="exception");
+}
+/** [headline, detail] of a clan-management row; never invents a recommendation without evidence. */
+function managementRowSummary(person,openCases){
+  const kinds=new Set(openCases.map(item=>item.kind));
+  if(kinds.has("return_rank"))return ["Früheren Rang prüfen","Als Ältester vor einem beobachteten Austritt erfasst"];
+  if(kinds.has("performance")){
+    const evidence=String(person.promotionNote||"").match(/Belegte Clanzeit (\d+)\/(\d+) Tage · API-AG (\d+)\/(\d+) · (\d+)\/(\d+) 3★/);
+    return ["Beförderung prüfen",evidence?evidence[1]+"/"+evidence[2]+" Clantage · "+evidence[3]+"/"+evidence[4]+" Angriffe · "+evidence[5]+" von "+evidence[6]+" mit 3★":
+      "Belegte Clanzeit und Angriffsleistung erfüllen die gewählten Kriterien"];
+  }
+  if(kinds.has("loyalty"))return ["Beförderung prüfen","Belegte Clanzeit und Spendenentwicklung erfüllen die Kriterien"];
+  const cases=person.reviewCases||[];
+  if(cases.length&&cases.every(x=>x.state==="exception"))return ["Ausgeblendet","Diese Prüfung wurde für diesen Clan ausgenommen"];
+  if(cases.length&&cases.every(x=>x.state==="acknowledged"||x.state==="exception"))return ["Bereits geprüft","Ein Hinweis wurde bereits quittiert oder ausgeblendet"];
+  if(person.rank==="unknown")return ["Rang unklar","Der aktuelle Clash-Rang ist nicht bestätigt"];
+  const q=person.performanceQualification;
+  if(q&&person.promotionStatus==="Nachweise offen"){
+    const missing=[];
+    if(!q.timeOK)missing.push("Clanzeit");
+    if(!q.countOK)missing.push("Angriffsstichprobe");
+    else if(!q.quoteOK)missing.push("3★-Quote");
+    if(missing.length)return ["Kriterien noch nicht erreicht",missing.join(" · ")];
+  }
+  if(["Nachweise offen","Daten prüfen"].includes(person.promotionStatus))return ["Nachweise offen","Aktuelle Clanzeit oder Angriffsdaten nicht bestätigt"];
+  if(person.rank==="elder")return ["Keine Empfehlung","Aktuell als Ältester im Clan geführt"];
+  return ["Keine Empfehlung","Derzeit keine belegte Beförderungsempfehlung"];
+}
+/** Goldpass and activity draws are owner-only and need a linked API clan; `cloud` = {active,isOwner,hasApiClan,clanId,clanTag,session}. */
+function goldpassAccess(cloud,kind="goldpass"){
+  const c=cloud||{};
+  if(!(c.active===true&&c.isOwner===true&&c.hasApiClan===true))return null;
+  return {owner:true,clanId:c.clanId,clanTag:c.clanTag,session:kind==="activity"?c.activitySession:c.goldpassSession};
+}
+
 const api=Object.freeze({STRENGTH_KEYS,normalizePlayerTag,memberById,allKnownMembers,playerSnapshot,normalizeSnapshot,normalizeSnapshots,
   lineupPlayer,playedCount,playedPrefixLength,lastUnlockableDay,usedInLockedDay,reviewLockedForVize,canConfirmDay,buildLockEntry,
-  confirmDay,canUnlockDay,confirmedPlanningLocks,REVIEW_PAUSED_MESSAGE,reviewErrorMessage,approveGate,submitSuggestionGate,decideSuggestionGate,manualRosterRestricted,apiManagedRosterMember,manualStrengthAllowed,removeMembers,REMOVE_BLOCKED_API,REMOVE_BLOCKED_REVIEW});
+  confirmDay,canUnlockDay,confirmedPlanningLocks,REVIEW_PAUSED_MESSAGE,reviewErrorMessage,approveGate,submitSuggestionGate,decideSuggestionGate,manualRosterRestricted,apiManagedRosterMember,manualStrengthAllowed,removeMembers,REMOVE_BLOCKED_API,REMOVE_BLOCKED_REVIEW,effectiveStatus,futureEligibilityCount,fairnessCandidateScore,rotationStats,rotationWeightLabel,availabilityLabel,setFirstDay,setOutFromDay,displayMemberName,sortIdsByMemberOrder,FIRST_DAY_ERROR,OUT_FROM_ERROR,METRICS,memberMetric,memberFormMode,memberMetricValue,currentCwlTripleRate,currentCwlDisplayProgress,managementOpenCases,managementRowSummary,goldpassAccess});
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.CWLPlanRules=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
