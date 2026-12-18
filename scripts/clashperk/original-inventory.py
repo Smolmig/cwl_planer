@@ -1,0 +1,101 @@
+#!/usr/bin/env python3
+"""Independent inventory of ClashPerk XLSX exports (stdlib only, read-only, no upload, no network).
+
+Counts what is IN the files, with plain Python and without any app code, so imported results can be compared with
+numbers that do not come from the importer. Output contains ONLY counts (no names, tags, Discord IDs or file bytes);
+file names are replaced by the order they were given. Run it locally on private originals, never in public CI.
+
+  python3 scripts/clashperk/original-inventory.py /path/to/export1.xlsx /path/to/folder_or.zip ...
+"""
+import json, re, sys, zipfile, io
+import xml.etree.ElementTree as ET
+from pathlib import Path
+
+NS = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main",
+      "r": "http://schemas.openxmlformats.org/officeDocument/2006/relationships"}
+REL = "{http://schemas.openxmlformats.org/package/2006/relationships}"
+
+def col(ref):
+    n = 0
+    for ch in re.match(r"[A-Z]+", ref).group(0):
+        n = n * 26 + ord(ch) - 64
+    return n - 1
+
+def sheets_of(data):
+    z = zipfile.ZipFile(io.BytesIO(data))
+    shared = []
+    if "xl/sharedStrings.xml" in z.namelist():
+        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", NS):
+            shared.append("".join(t.text or "" for t in si.iter("{%s}t" % NS["m"])))
+    wb = ET.fromstring(z.read("xl/workbook.xml"))
+    rels = {r.get("Id"): r.get("Target") for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels")).iter(REL + "Relationship")}
+    out = []
+    for s in wb.find("m:sheets", NS):
+        target = rels[s.get("{%s}id" % NS["r"])].lstrip("/")
+        target = target if target.startswith("xl/") else "xl/" + target
+        rows = []
+        for row in ET.fromstring(z.read(target)).iter("{%s}row" % NS["m"]):
+            cells = {}
+            for c in row.findall("m:c", NS):
+                v = c.find("m:v", NS)
+                if c.get("t") == "inlineStr":
+                    val = "".join(t.text or "" for t in c.iter("{%s}t" % NS["m"]))
+                elif v is None or v.text is None:
+                    val = None
+                elif c.get("t") == "s":
+                    val = shared[int(v.text)]
+                elif c.get("t") in ("str", "e", "b"):
+                    val = v.text
+                else:
+                    val = float(v.text)
+                    val = int(val) if val == int(val) else val
+                cells[col(c.get("r"))] = val
+            rows.append([cells.get(i) for i in range(max(cells) + 1)] if cells else [])
+        out.append((s.get("name"), rows))
+    return out
+
+def inventory(sheets):
+    first_name, first = sheets[0]
+    head = first[0] if first else []
+    info = {}
+    info["sheetCount"] = len(sheets)
+    if len(head) > 5 and head[4] == "War ID" and head[5] == "Attack Order":
+        body = [r for r in first[1:] if r]
+        keys = {(r[4], r[5]) for r in body}
+        own = {(r[4], r[5]) for r in body if r[15] == 1}
+        info.update(kind="attack-log", rawRows=len(body), warIds=len({r[4] for r in body}), uniqueAttackKeys=len(keys),
+                    ownKeys=len(own), enemyKeys=len(keys - own),
+                    warTypes={t: len({r[4] for r in body if r[24] == t}) for t in sorted({str(r[24]) for r in body})})
+    elif len(head) > 8 and head[4] == "War ID" and head[8] == "Missed":
+        body = [r for r in first[1:] if r and r[4] is not None]
+        uniq = {}
+        for r in body:
+            uniq[(r[4], r[1], r[6])] = r[8]
+        info.update(kind="missed", rawRows=len(body), uniqueRecords=len(uniq), missedSum=sum(v or 0 for v in uniq.values()),
+                    warIds=len({k[0] for k in uniq}))
+    else:
+        info.update(kind="other", firstSheetRows=max(len(first) - 1, 0), firstHeader=" | ".join(str(h) for h in head[:3]))
+    return info
+
+def collect(paths):
+    blobs = []
+    for p in paths:
+        p = Path(p)
+        files = sorted(p.rglob("*")) if p.is_dir() else [p]
+        for f in files:
+            if f.suffix.lower() == ".zip":
+                z = zipfile.ZipFile(f)
+                blobs += [z.read(n) for n in sorted(z.namelist()) if n.lower().endswith(".xlsx") and not n.startswith("__MACOSX")]
+            elif f.suffix.lower() == ".xlsx":
+                blobs.append(f.read_bytes())
+    return blobs
+
+if __name__ == "__main__":
+    blobs = collect(sys.argv[1:])
+    if not blobs:
+        sys.exit("usage: original-inventory.py FILE_OR_FOLDER_OR_ZIP ...")
+    files = [inventory(sheets_of(b)) for b in blobs]
+    total = {"files": len(files), "sheets": sum(f["sheetCount"] for f in files),
+             "attackLogRawRows": sum(f.get("rawRows", 0) for f in files if f["kind"] == "attack-log"),
+             "missedRecords": sum(f.get("uniqueRecords", 0) for f in files if f["kind"] == "missed")}
+    print(json.dumps({"total": total, "files": files}, indent=1, ensure_ascii=False))

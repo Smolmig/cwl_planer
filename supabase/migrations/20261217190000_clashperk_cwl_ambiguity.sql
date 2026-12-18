@@ -78,7 +78,8 @@ begin
        and bool_or(r.data->>'round'='1' and r.scope=r.data->>'anchor'))
   ) then raise exception 'Unverified war evidence'; end if;
   -- A CWL round must belong to exactly ONE imported war. A second imported war of the same clan
-  -- with the same opponent, team size and identical own attacks makes the match ambiguous. The client
+  -- with the same opponent, team size and identical own attacks (tags, stars, destruction, TownHalls AND the
+  -- roster position/target from the stored attack log, exactly the client's fingerprint) makes the match ambiguous. The client
   -- already refuses to guess; every STORED round scope is re-checked too, so a later hits-only twin
   -- cannot make a stored round ambiguous (a full restore checks all rounds and would reject that state); repeat the rule here so a modified client or a stale preview cannot bypass it.
   if exists(
@@ -87,9 +88,15 @@ begin
     union select e.scope from private.cwl_clashperk_evidence e
      where e.clan_id=c and e.source_clash_tag=ct and e.kind='round'),
    fp as (select w.war_key,w.opponent_tag,w.team_size,
-     md5(coalesce(string_agg(concat_ws('|',a.attacker_tag,a.defender_tag,a.stars,a.destruction,a.attacker_th,a.defender_th),',' order by a.attacker_tag,a.defender_tag,a.attack_order),'')) h
+     md5(coalesce(string_agg(concat_ws('|',a.attacker_tag,a.defender_tag,a.stars,a.destruction,a.attacker_th,a.defender_th,
+       e.data->>'position',e.data->>'target'),',' order by a.attacker_tag,a.defender_tag,a.attack_order),'')) h
     from public.cwl_stat_wars w left join public.cwl_stat_attacks a on a.clan_id=w.clan_id and a.war_key=w.war_key
+    left join private.cwl_clashperk_evidence e on e.clan_id=w.clan_id and e.source_clash_tag=ct and e.kind='hit'
+     and e.scope=w.war_key and e.data->>'home'='true' and e.data->>'attacker'=a.attacker_tag and e.data->>'defender'=a.defender_tag
     where w.clan_id=c and w.war_type='cwl' and w.source='import' and w.war_key like 'cp:%'
+     -- Only wars that carry attack-log evidence can compete for a round (rounds are verified against hits).
+     and exists(select from private.cwl_clashperk_evidence z where z.clan_id=c and z.source_clash_tag=ct
+       and z.kind='hit' and z.scope=w.war_key)
     group by w.war_key,w.opponent_tag,w.team_size)
    select from fp x join touched t on t.scope=x.war_key
     join fp y on y.war_key<>x.war_key and y.opponent_tag is not distinct from x.opponent_tag and y.team_size=x.team_size and y.h=x.h

@@ -49,6 +49,52 @@ begin
   delete from private.cwl_clashperk_evidence where clan_id=src;
  end loop;
 end $$;
+-- End-to-end CWL ambiguity: a complete, individually valid 7-round group PLUS an indistinguishable imported twin
+-- war (same opponent, size and own attacks) can only exist in damaged/legacy storage, because the public import RPC
+-- refuses to create it (tests/sql/clashperk-cwl-ambiguity-check.sql). The signed restore replays every stored
+-- round and must refuse it atomically. The unique group alone passes the same check (sanity below).
+do $$
+declare
+ src uuid:='11111111-1111-4111-8111-111111111111';
+ dst uuid:='88888888-8888-4888-8888-888888888888';
+ ct text:='#P8Y2'; i int; opp text[]:=array['#GGP','#GGY','#GGL','#GGQ','#GGG','#GGR','#GGJ'];
+ witness jsonb; receipt uuid; payload jsonb; preview jsonb;
+begin
+ reset role;
+ for i in 1..7 loop
+  insert into public.cwl_stat_wars(clan_id,war_key,war_type,started_at,team_size,opponent_tag,source,source_clash_tag,finalized)
+   values(src,'cp:'||(9000+i),'cwl',now()-interval '30 days'+(i||' days')::interval,1,opp[i],'import',ct,true);
+  insert into public.cwl_stat_attacks(clan_id,war_key,attacker_tag,attack_order,attacker_name,attacker_th,defender_tag,defender_th,stars,destruction)
+   values(src,'cp:'||(9000+i),'#QGL',1,'A',15,'#LYQ',15,3,100);
+  insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data) values
+   (src,ct,'hit','cp:'||(9000+i),'1','{"home":true,"attacker":"#QGL","defender":"#LYQ","th":15,"targetTh":15,"position":1,"target":1,"gained":3,"stars":3,"destruction":100}'),
+   (src,ct,'hit','cp:'||(9000+i),'2','{"home":false,"attacker":"#LYQ","defender":"#QGL","th":15,"targetTh":15,"position":1,"target":1,"gained":2,"stars":2,"destruction":80}'),
+   (src,ct,'round','cp:'||(9000+i),ct,jsonb_build_object('anchor','cp:9001','round',i,'attacks',1,'stars',3,'destruction',100,'enemyAttacks',1,'enemyStars',2,'enemyDestruction',80));
+ end loop;
+ insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)
+  values(src,ct,'ranking','cp:9001',ct,'{"rank":1,"attacks":7,"bonusInclusiveStars":91,"damage":700}');
+ -- Sanity: the unique group alone is a valid, restorable signed snapshot of the evidence rules.
+ perform private.cwl_cp_check_links(src,ct,(select jsonb_agg(jsonb_build_object('kind',kind,'scope',scope)) from private.cwl_clashperk_evidence where clan_id=src));
+ insert into public.cwl_stat_wars(clan_id,war_key,war_type,started_at,team_size,opponent_tag,source,source_clash_tag,finalized)
+  values(src,'cp:9101','cwl',now()-interval '60 days',1,'#GGP','import',ct,true);
+ insert into public.cwl_stat_attacks(clan_id,war_key,attacker_tag,attack_order,attacker_name,attacker_th,defender_tag,defender_th,stars,destruction)
+  values(src,'cp:9101','#QGL',1,'A',15,'#LYQ',15,3,100);
+ insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)
+  values(src,ct,'hit','cp:9101','1','{"home":true,"attacker":"#QGL","defender":"#LYQ","th":15,"targetTh":15,"position":1,"target":1,"gained":3,"stars":3,"destruction":100}');
+ set local role authenticated;
+ witness:=public.cwl_issue_owned_backup_witness(array[src]);
+ receipt:=(witness#>>'{server_receipt,id}')::uuid; payload:=witness->'snapshot';
+ preview:=public.cwl_restore_witnessed_pristine_clan(receipt,payload,dst,1,null,false,null);
+ begin
+  perform public.cwl_restore_witnessed_pristine_clan(receipt,payload,dst,1,preview->>'target_fingerprint',true,'RESTORE_ORIGINAL_TO_EMPTY_CLAN');
+  raise exception 'Ambiguous CWL group restored';
+ exception when raise_exception then if sqlerrm<>'Ambiguous CWL match' then raise;end if;
+ end;
+ reset role;
+ if exists(select from private.cwl_clashperk_evidence where clan_id=dst) or exists(select from public.cwl_stat_wars where clan_id=dst)
+  or exists(select from private.cwl_portable_fresh_clan_recovery_checkpoints)
+ then raise exception 'Partial restore of ambiguous CWL group';end if;
+end $$;
 rollback;
 -- Only for disposable portable restore fixtures. One extended and one legacy clan.
 insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)

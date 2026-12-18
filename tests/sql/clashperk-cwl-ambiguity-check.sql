@@ -38,6 +38,10 @@ insert into public.cwl_stat_wars(clan_id,war_key,war_type,started_at,team_size,o
  select id,'cp:9101','cwl',now()-interval '60 days',1,'#GGP','import',upper(clash_tag),true from public.cwl_clans where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 insert into public.cwl_stat_attacks(clan_id,war_key,attacker_tag,attack_order,attacker_name,attacker_th,defender_tag,defender_th,stars,destruction)
  values('aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa','cp:9101','#QGL',1,'A',15,'#LYQ',15,3,100);
+-- The twin carries its own attack-log evidence with the SAME roster position/target: indistinguishable.
+insert into private.cwl_clashperk_evidence(clan_id,source_clash_tag,kind,scope,subject,data)
+ select id,upper(clash_tag),'hit','cp:9101','1','{"home":true,"attacker":"#QGL","defender":"#LYQ","th":15,"targetTh":15,"position":1,"target":1,"gained":3,"stars":3,"destruction":100}'
+ from public.cwl_clans where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 set local role authenticated;
 set local request.jwt.claim.sub='22222222-2222-4222-8222-222222222222';
 do $$
@@ -64,6 +68,21 @@ begin
   perform public.cwl_clashperk_batch(c,q,rev);
   raise exception 'Hits-only batch accepted with ambiguous stored round';
  exception when raise_exception then if sqlerrm<>'Ambiguous CWL match' then raise;end if;end;
+end $$;
+reset role;
+-- 4. Negative control (no unnecessary lock): the same war with a DIFFERENT roster position in its attack log
+-- is distinguishable by the client fingerprint, so the server must accept the unchanged group again.
+update private.cwl_clashperk_evidence set data=jsonb_set(data,'{position}','2') where scope='cp:9101' and kind='hit';
+set local role authenticated;
+set local request.jwt.claim.sub='22222222-2222-4222-8222-222222222222';
+do $$
+declare c uuid:='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'; ct text:=(select upper(clash_tag) from public.cwl_clans where id='aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa'); q jsonb; rev text;
+begin
+ q:=jsonb_build_object('clanTag',ct,'wars','[]'::jsonb,'attacks','[]'::jsonb,'missed','[]'::jsonb,
+  'facts',jsonb_build_array(jsonb_build_object('kind','round','scope','cp:9001','subject',ct,
+   'data','{"anchor":"cp:9001","round":1,"attacks":1,"stars":3,"destruction":100,"enemyAttacks":1,"enemyStars":2,"enemyDestruction":80}'::jsonb)));
+ rev:=public.cwl_clashperk_batch(c,q)->>'revision';
+ perform public.cwl_clashperk_batch(c,q,rev);
 end $$;
 rollback;
 select 'cwl ambiguity: unique group accepted, ambiguous match rejected server-side' as result;
