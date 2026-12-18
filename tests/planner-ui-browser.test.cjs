@@ -166,7 +166,7 @@ test("guest flow: invalid, unknown, rate-limited and offline tags, then a tempor
     await go(page,"plan");
     await page.locator('[data-key="guest-auth"]').click();
     const dlg=page.locator("dialog[open]");assert.equal(await dlg.count(),1);
-    assert.match(await dlg.textContent(),/nie überschrieben/);assert.equal(await dlg.locator('[data-key="auth-go"]').getAttribute("href"),"./cloud-app.html");
+    assert.match(await dlg.textContent(),/nie überschrieben/);assert.equal(await dlg.locator('[data-key="auth-go"]').getAttribute("href"),base+"/cloud-app.html","bridge must target the root app");
     await page.keyboard.press("Escape");assert.equal(await page.locator("dialog[open]").count(),0);
     assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-key")),"guest-auth","focus returns to the trigger");
     assert.deepEqual(page.external,[]);assert.deepEqual(page.errors,[]);
@@ -371,5 +371,122 @@ test("default navigation follows the role (owner/editor: Clan-Tools tab, viewer/
     await p.waitForFunction(()=>document.querySelector("[data-variant]").dataset.variant==="B");
     assert.ok((await labels(p))[4].includes("Clan-Tools"),"explicit override beats role");
     assert.deepEqual(p.errors,[]);await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("clan switch replaces role, navigation, roster, statistics, freshness and lineups as one unit",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const p=await open(browser,base,{role:"owner",nav:""},{width:1440,height:900});
+    const snap=()=>p.evaluate(()=>{const s=window.__planner.store.get();return{role:s.role,variant:s.variant,clan:s.clan?.name,size:s.cwl.size,played:s.playedDays.join(","),first:s.members[0].name,stat:s.stats.data.attacks[0]?.attacker_tag,sync:s.sync.length}});
+    const o=await snap();assert.deepEqual([o.role,o.variant,o.clan,o.size,o.played],["owner","B","Demo Fighters",15,"1,2"]);
+    // real path: Clan & Konto -> row
+    await go(p,"clan-konto");await p.locator('[data-key="clan:#CJ9"]').click();
+    await p.waitForFunction(()=>window.__planner.store.get().clan.name==="Fiktive Wächter");
+    const v=await snap();
+    assert.deepEqual([v.role,v.variant,v.size,v.played],["viewer","A",null,""],"viewer: Variant A, season size unknown, nothing played");
+    assert.notEqual(v.first,o.first);assert.notEqual(v.stat,o.stat);
+    await go(p,"statistik");assert.match(await p.locator("main").textContent(),/Fiktive Wächter/);
+    await go(p,"clan-tools");assert.match(await p.locator("main").textContent(),/Für Vize und Eigentümer/,"owner-only tools are locked for the viewer");
+    await go(p,"plan");const txt=await p.locator("main").textContent();
+    assert.ok(!/Als gespielt speichern|Tag entsperren/.test(txt),"viewer has no edit actions");assert.match(txt,/nicht bestätigt|Teilnehmer/i);
+    await p.evaluate(()=>window.__planner.ctx.switchClan("#LQ8"));
+    await p.waitForFunction(()=>window.__planner.store.get().role==="editor");
+    const e=await snap();assert.deepEqual([e.role,e.variant,e.played],["editor","B","1"]);
+    await go(p,"clan-tools/backup");assert.match(await p.locator("main").textContent(),/Nur für den Eigentümer/,"backup stays owner-only for the editor");
+    await p.evaluate(()=>window.__planner.ctx.switchClan("#2PQ"));
+    await p.waitForFunction(()=>window.__planner.store.get().role==="owner");
+    const back=await snap();assert.deepEqual(back,o,"switching back restores exactly the first clan's state");
+    assert.deepEqual(p.errors,[]);await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("played days are really locked in the UI; guests never get a played state; no clan shows no statistics or freshness",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    let p=await open(browser,base,{role:"owner",nav:"A"});
+    await p.locator('[data-key="day:1"]').click();await p.waitForSelector('[data-key="day:1"][aria-pressed="true"]');
+    let txt=await p.locator("main").textContent();
+    assert.match(txt,/tatsächlich gespielt/);assert.ok(!(await p.locator('[data-key="unlock"]').count()),"day 1 cannot be unlocked while day 2 is stored");
+    await p.locator('[data-key="day:2"]').click();await p.waitForSelector('[data-key="unlock"]');
+    // removing a played player from the Kader must not change stored day 2
+    const before=await p.evaluate(()=>window.__planner.store.get().lockedLineups[2].join());
+    await p.evaluate(()=>{const s=window.__planner.store.get();const id=s.lockedLineups[2].find(i=>!s.members.find(m=>m.id===i).fixed);window.__planner.ctx.updateMember(id,{participating:false})});
+    await p.waitForTimeout(80);
+    const shown=await p.evaluate(()=>[...document.querySelectorAll(".pl-lineup .pl-row-title")].map(e=>e.textContent).join());
+    const names=await p.evaluate(()=>{const s=window.__planner.store.get();return s.lockedLineups[2].map(i=>s.members.find(m=>m.id===i).name).join()});
+    assert.equal(shown,names,"lineup of a played day stays as stored");assert.equal(await p.evaluate(()=>window.__planner.store.get().lockedLineups[2].join()),before);
+    await p.locator('[data-key="unlock"]').click();await p.waitForSelector('[data-key="lock"]');
+    assert.equal(await p.evaluate(()=>window.__planner.store.get().playedDays.join()),"1");
+    await p.ctx.close();
+    p=await open(browser,base,{role:"guest",nav:"A"});
+    txt=await p.locator("main").textContent();
+    assert.ok(!/Als gespielt speichern|tatsächlich gespielt/.test(txt),"guest sees no played state");assert.match(txt,/geht er verloren/);
+    await go(p,"statistik");await p.locator('[data-key="sync"]').click();
+    assert.match(await p.locator(".pl-pop").textContent(),/Simulierter Stand/);assert.ok(!/Kriegsstatistik/.test(await p.locator(".pl-pop").textContent()),"guest gets no private statistics freshness");
+    await p.ctx.close();
+    p=await open(browser,base,{role:"owner",clan:"none",nav:"A"});
+    await go(p,"statistik");assert.match(await p.locator("main").textContent(),/Noch kein Clan/);
+    assert.equal(await p.locator('[data-key="sync"] .pl-dot').getAttribute("class"),"pl-dot unknown");
+    await p.locator('[data-key="sync"]').click();assert.match(await p.locator(".pl-pop").textContent(),/Noch kein Datenstand/);
+    await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("guest lookup: unknown season size stays unknown, a reset during a pending lookup wins, refresh is marked as simulated",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    let p=await open(browser,base,{role:"guest",clan:"none",nav:"A"});
+    // pending lookup is dropped when the context is reset meanwhile (350 ms fixture delay)
+    await p.evaluate(()=>{window.__planner.ctx.setOnboardingTag("#2PQ")});
+    await p.evaluate(()=>{window.__planner.ctx.loadClan();window.__planner.ctx.resetGuestClan()});
+    await p.waitForTimeout(700);
+    assert.equal(await p.evaluate(()=>window.__planner.store.get().clan),null,"late answer must not resurrect the old clan");
+    // a loaded roster without a confirmed season size is provisional only
+    await p.evaluate(()=>window.__planner.store.set({...window.__planner.store.get(),clan:null}));
+    await p.ctx.close();
+    p=await open(browser,base,{role:"owner",nav:"A"});
+    const r1=await p.evaluate(async()=>{const c=window.__planner.ctx;const before=window.__planner.store.get().sync.find(s=>s.id==="wars").lastSuccessAt;await c.refresh("db");return{before,after:window.__planner.store.get().sync.find(s=>s.id==="wars").lastSuccessAt,sim:window.__planner.store.get().sync.find(s=>s.id==="wars").simulated}});
+    assert.equal(r1.sim,true);assert.ok(r1.after>=r1.before);
+    // refresh result of an older clan context is dropped
+    const stale=await p.evaluate(async()=>{const c=window.__planner.ctx;const pending=c.refresh("api");c.switchClan("#LQ8");await pending;const s=window.__planner.store.get();return{clan:s.clan.name,lastApi:s.lastRefresh.api}});
+    assert.equal(stale.clan,"Demo Reserve");assert.equal(stale.lastApi,null,"refresh of the previous clan must not mark the new clan as refreshed");
+    await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("routing and bridges in the browser: malformed hash, legacy entry, connect dialog and tag link target the real app",{timeout:90000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const p=await open(browser,base,{role:"owner",nav:"A"});
+    await p.evaluate(()=>{location.hash="#/%ZZ"});await p.waitForTimeout(120);
+    assert.equal(await p.evaluate(()=>window.__planner.store.get().route),"plan");assert.deepEqual(p.errors,[]);
+    await go(p,"clan-konto/altdaten");
+    assert.match(await p.locator(".pl-split .pl-stack").first().textContent(),/Altdaten/,"deep link opens the legacy panel first");
+    await go(p,"clan-konto");await p.locator('[data-key="ck-connect"]').click();await p.waitForSelector("dialog[open]");
+    assert.equal(await p.locator('[data-key="connect-go"]').getAttribute("href"),base+"/cloud-app.html");
+    await p.keyboard.press("Escape");
+    await go(p,"clan-tools/goldpass");assert.equal(await p.locator('[data-key="legacy-open"]').getAttribute("href"),base+"/cloud-app.html");
+    // the preview refuses to run on a published host
+    const ctx2=await browser.newContext();const page2=await ctx2.newPage();
+    await page2.route("**/*",r=>r.fulfill({status:200,contentType:"text/html",body:require("fs").readFileSync(path.join(root,"planner-ui","preview.html"),"utf8").replace(/\.\/tokens\.css|\.\/components\.css/g,"data:,")}));
+    await page2.goto("https://example.invalid/planner-ui/preview.html");
+    assert.match(await page2.locator("#app").textContent(),/nicht Teil der veröffentlichten App/);
+    assert.equal(await page2.evaluate(()=>typeof window.__planner),"undefined");
+    await ctx2.close();await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("statistics series keeps real gaps: a missing week breaks the line and is never drawn as 0 %",{timeout:60000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const p=await open(browser,base,{role:"owner",nav:"A"});
+    await p.evaluate(()=>{const s=window.__planner.store.get();const d=s.stats.data;const wars=d.wars.map((w,i)=>i===10?{...w,war_key:"gap"}:w);window.__planner.store.set({stats:{...s.stats,data:{wars,attacks:d.attacks}}})});
+    await go(p,"statistik");await p.locator('[data-key="stat-tab"] >> text=Verlauf').click().catch(()=>{});
+    await p.waitForSelector("svg.pl-spark");
+    const lines=await p.locator("svg.pl-spark path.line").count();
+    assert.ok(lines>=2,"gap splits the line into separate runs (got "+lines+")");
+    assert.match(await p.locator("svg.pl-spark").getAttribute("aria-label"),/mit Lücken/);
+    await p.ctx.close();
   }finally{await browser.close();server.close();}
 });

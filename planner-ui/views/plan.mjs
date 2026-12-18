@@ -6,7 +6,7 @@ import { renderOnboarding } from "./onboarding.mjs";
 
 export const planModel = state => {
   const slots = state.cwl.sizeConfirmed ? state.cwl.size : null;
-  return computePlan({ members: participants(state.members), playedDays: state.playedDays, lockedLineups: state.lockedLineups, slots });
+  return computePlan({ members: participants(state.members), lockedLineups: state.lockedLineups, slots });
 };
 
 export function renderPlan(ctx) {
@@ -20,7 +20,7 @@ export function renderPlan(ctx) {
       h("p", { class: "pl-sub", text: `${state.clan.name} · ${state.playedDays.length}/7 gespielt` })),
     h("div", { class: "pl-actions" }, ctx.helpButton("plan"))));
   if (state.role === "guest") page.append(banner({ title: "Gastmodus · temporäre Planung", iconName: "info", tone: "info",
-    text: "Dein Plan bleibt nur in diesem Browser und wird nicht in der Cloud gespeichert. Zum Speichern und gemeinsamen Planen anmelden.",
+    text: "Dein Plan wird nirgends gespeichert, auch nicht in der Cloud. Beim Neuladen oder Wechseln des Clans geht er verloren. Zum Speichern und gemeinsamen Planen anmelden.",
     actions: [button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "guest-auth" })] }));
 
   if (plan.status === "provisional") {
@@ -28,7 +28,7 @@ export function renderPlan(ctx) {
       h("p", { class: "pl-muted", text: "Die offizielle CWL-Größe steht noch nicht fest. Lege schon jetzt fest, wer dabei sein soll. Die Aufstellung pro Tag erscheint, sobald Clash die Größe bestätigt." }),
       h("div", { class: "pl-kpis" },
         kpi(part.length, "Teilnehmer vorgemerkt"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.members.length - part.length, "Nicht dabei")),
-      h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Kader bearbeiten", { onClick: () => ctx.navigate("kader"), variant: "primary", key: "to-kader" }))));
+      h("div", { class: "pl-actions", style: "margin-top:10px" }, button(can(state.role, "kaderEdit") ? "Kader bearbeiten" : "Kader ansehen", { onClick: () => ctx.navigate("kader"), variant: "primary", key: "to-kader" }))));
     page.append(lockedPanel({ title: "Tagesaufstellung", reason: "Wird freigeschaltet, sobald die offizielle Größe bestätigt ist." }));
     return page;
   }
@@ -38,7 +38,8 @@ export function renderPlan(ctx) {
   const day = Math.min(Math.max(state.selectedDay, 1), 7);
   const d = plan.days.find(x => x.day === day);
   const byId = new Map(state.members.map(m => [m.id, m]));
-  const editable = can(state.role, "planEdit") || state.role === "guest";
+  const editable = can(state.role, "planEdit"); // guests never get a "played" state: that is a cloud-clan record
+  const lastPlayed = state.playedDays.length ? Math.max(...state.playedDays) : 0;
 
   const daybar = h("div", { class: "pl-daybar", role: "group", "aria-label": "Kriegstag wählen" });
   for (let i = 1; i <= 7; i++) daybar.append(h("button", { class: "pl-day", type: "button", "aria-pressed": String(i === day), "data-key": "day:" + i, onClick: () => ctx.set({ selectedDay: i }), "aria-label": `Tag ${i}${state.playedDays.includes(i) ? ", gespielt" : ""}` },
@@ -55,13 +56,14 @@ export function renderPlan(ctx) {
       h("div", { class: "in" }, h("h3", { text: "Rein" }), h("p", { class: "pl-muted", text: names(d.rein) })),
       h("div", { class: "out" }, h("h3", { text: "Raus" }), h("p", { class: "pl-muted", text: names(d.raus) }))) : null,
     h("div", { class: "pl-actions", style: "margin-top:14px" },
-      editable ? (played ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : button("Als gespielt speichern", { variant: "primary", onClick: () => ctx.lockDay(day, d.lineup), key: "lock", iconName: "check" }))
-               : lockedPanel({ title: "Nur lesen", reason: "Aufstellungen speichern Vize und Eigentümer." }),
+      editable ? (played ? (day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Gespielte Tage sind gespeichert. Nur der zuletzt gespielte Tag lässt sich wieder entsperren." }))
+                       : day === lastPlayed + 1 ? button("Als gespielt speichern", { variant: "primary", onClick: () => ctx.lockDay(day, d.lineup), key: "lock", iconName: "check" }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
+               : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : "Aufstellungen speichern Vize und Eigentümer." }),
       button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name)), iconName: "share", key: "copy" })));
 
   const side = surface({ title: "Überblick" },
     h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size), "Rotation")),
-    h("p", { class: "pl-hint", style: "margin-top:6px", text: "Größe laut Clash bestätigt. Sie lässt sich nicht manuell ändern." }));
+    h("p", { class: "pl-hint", style: "margin-top:6px", text: "Größe laut Clash-Saisondaten bestätigt (Vorschau: Fixture). Sie lässt sich nicht manuell ändern." }));
 
   page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, surface({}, daybar), dayCard), h("div", { class: "pl-stack" }, side, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
   return page;

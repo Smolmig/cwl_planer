@@ -3,13 +3,15 @@ import { h, icon } from "./dom.mjs";
 import { createStore } from "./store.mjs";
 import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
-import { parseHash, buildNavigation, NAV_MODES, resolveVariant } from "./nav-config.mjs";
+import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
 import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
 import { topicsForContext, topicById } from "./help-content.mjs";
-import { createFixtureRosterSource, RosterError } from "./roster-source.mjs";
+import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
 import { manualRefreshPolicy } from "./data-status.mjs";
-import { makeMembers, makeWarHistory, makeSyncSources, DEMO_CLANS } from "./fixtures.mjs";
-import { ROLES } from "./permissions.mjs";
+import { DEMO_CLANS } from "./fixtures.mjs";
+import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, seasonState } from "./workspace.mjs";
+import { playedDaysOf } from "./plan-adapter.mjs";
+import { ROLES, can } from "./permissions.mjs";
 
 const VIEW_LOADERS = {
   plan: () => import("./views/plan.mjs").then(m => m.renderPlan),
@@ -24,29 +26,29 @@ const VIEW_LOADERS = {
 };
 
 export function initialState(opts = {}) {
-  const connected = opts.clan !== "none";
   const now = opts.now ?? Date.now();
+  const asGuest = opts.role === "guest";
+  const stats = opts.stats || "ready";
+  let ws = opts.clan === "none" ? emptyWorkspace() : demoWorkspace("#2PQ", { now, statsState: stats });
+  if (ws.clan && asGuest) ws = guestWorkspace({ clan: ws.clan, members: ws.members, season: { size: 15, confirmed: true }, loadedAt: now - 6 * 60_000 });
+  if (ws.clan && opts.size === "unconfirmed") ws = { ...ws, cwl: seasonState(null), lockedLineups: {} };
   return {
-    navMode: NAV_MODES.includes(opts.variant) ? opts.variant : "auto", variant: "A", role: ROLES.includes(opts.role) ? opts.role : "owner",
-    route: "plan", sub: null, selectedDay: 3, themeMode: "dark",
-    clan: connected ? { tag: "#2PQ", name: "Demo Fighters" } : null, clans: DEMO_CLANS.map(c => ({ ...c })),
-    members: connected ? makeMembers(32) : [],
-    cwl: { sizeConfirmed: opts.size !== "unconfirmed", size: 15 },
-    playedDays: connected ? [1, 2] : [], lockedLineups: {},
-    kader: { query: "", filter: "all" }, einsaetze: { query: "" },
-    stats: { dataState: opts.stats || "ready", tab: "ueberblick", sort: "hitRate", duelA: null, duelB: null, data: makeWarHistory(makeMembers(32)) },
-    sync: makeSyncSources(now), lastRefresh: { db: null, api: null }, newerAvailable: false,
+    navMode: NAV_MODES.includes(opts.variant) ? opts.variant : "auto", variant: "A", playedDays: [],
+    ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || "owner"),
+    route: "plan", sub: null, themeMode: "dark", clans: DEMO_CLANS.map(c => ({ ...c })),
     onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
     help: { query: "", topic: null }, goldpassTab: "cwl",
   };
 }
 
 export async function mountPlanner(root, opts = {}) {
-  const store = createStore(initialState(opts), s => ({ variant: resolveVariant(s.navMode, s.role) }));
+  const store = createStore(initialState(opts), s => ({ variant: resolveVariant(s.navMode, s.role), playedDays: playedDaysOf(s.lockedLineups) }));
   const theme = createThemeController();
   if (opts.theme) theme.set(opts.theme);
   store.set({ themeMode: theme.mode });
   const roster = opts.rosterSource || createFixtureRosterSource({ delayMs: opts.rosterDelayMs ?? 350 });
+  const refresher = opts.refreshSource || createFixtureRefreshSource({ delayMs: opts.refreshDelayMs ?? 250 });
+  let epoch = 0; // bumped whenever the clan context is replaced; late answers of older contexts are dropped
   const clock = { offset: 0 };
   const now = () => (opts.now ?? Date.now()) + clock.offset;
   const toastHost = h("div", { class: "pl-toast", role: "status", "aria-live": "polite" });
@@ -66,18 +68,30 @@ export async function mountPlanner(root, opts = {}) {
       const pol = manualRefreshPolicy({ mode, role: s.role, lastRefreshAt: s.lastRefresh[mode], newerKnownAvailable: s.newerAvailable, now: now() });
       return pol.allowed ? button("Aktualisieren", { iconName: "refresh", key: "refresh-inline", onClick: () => ctx.refresh(mode) }) : null;
     },
-    refresh(mode) {
+    async refresh(mode) {
       const s = store.get();
       const pol = manualRefreshPolicy({ mode, role: s.role, lastRefreshAt: s.lastRefresh[mode], newerKnownAvailable: s.newerAvailable, now: now() });
       if (!pol.allowed) { ctx.toast(pol.reason); return; }
-      store.set({ sync: s.sync.map(x => mode === "api" || x.id !== "roster" ? { ...x, lastSuccessAt: now() } : x), lastRefresh: { ...s.lastRefresh, [mode]: now() }, newerAvailable: false });
-      ctx.toast(mode === "api" ? "Abruf bei Clash angestoßen (Prototyp)" : "Aus Datenbank neu geladen");
+      const my = epoch;
+      let r;
+      try { r = await refresher.run(mode); } catch { ctx.toast("Aktualisierung fehlgeschlagen. Der bisherige Stand bleibt."); return; }
+      if (my !== epoch) return; // clan was switched meanwhile
+      store.set(cur => ({ sync: cur.sync.map(x => r.ids.includes(x.id) ? { ...x, lastSuccessAt: r.at, simulated: Boolean(r.simulated) } : x), lastRefresh: { ...cur.lastRefresh, [mode]: r.at }, newerAvailable: false }));
+      ctx.toast(mode === "api" ? "Simulierter Abruf bei Clash (Vorschau)" : "Simuliert aus Datenbank neu geladen (Vorschau)");
     },
     openAuth() {
       const body = h("div", { class: "pl-stack" }, h("p", { text: "Mit Konto speicherst du Pläne, planst gemeinsam und nutzt private Statistik." }),
         h("ol", { class: "pl-steps" }, ...["Anmelden oder registrieren.", "Deinen Clan verbinden. Eine bewusste Übernahme deines Gast-Plans ist optional.", "Bestehende Cloud-Clans werden nie überschrieben."].map(t => h("li", {}, h("span", { text: t })))),
-        h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: "./cloud-app.html", "data-key": "auth-go" }, icon("user"), h("span", { text: "Zur Anmeldung" })), button("Später", { variant: "quiet", onClick: () => dlg.close(), key: "auth-later" })));
+        h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "auth-go" }, icon("user"), h("span", { text: "Zur Anmeldung" })), button("Später", { variant: "quiet", onClick: () => dlg.close(), key: "auth-later" })));
       const dlg = openDialog({ title: "Anmelden oder registrieren", body });
+    },
+    openConnectClan() {
+      const s = store.get();
+      if (s.role === "guest" || !s.clan) { ctx.navigate("plan"); if (s.clan) ctx.resetGuestClan(); return; } // lookup form lives in the onboarding
+      const dlg = openDialog({ title: "Weiteren Clan verbinden", body: h("div", { class: "pl-stack" },
+        h("p", { text: "Einen weiteren Clan verbindest du in der bestehenden App. Der Tag allein macht dich nicht zum Eigentümer; Größe und Saisondaten kommen aus Clash." }),
+        h("p", { class: "pl-hint", text: "Die Vorschau übergibt dabei keine Daten und ändert nichts an deinen Clans." }),
+        h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "connect-go" }, icon("link"), h("span", { text: "Bestehende App öffnen" })), button("Abbrechen", { variant: "quiet", onClick: () => dlg.close(), key: "connect-cancel" }))) });
     },
     async openHelpContext(route) {
       const { contextHelpBody } = await import("./views/hilfe.mjs");
@@ -92,24 +106,43 @@ export async function mountPlanner(root, opts = {}) {
     setOnboardingTag: tag => store.set(s => ({ onboarding: { ...s.onboarding, tag, error: s.onboarding.status === "error" ? s.onboarding.error : null } }), "silent"),
     async loadClan() {
       const tag = store.get().onboarding.tag;
+      const my = ++epoch;
       store.set(s => ({ onboarding: { ...s.onboarding, status: "loading", error: null } }));
       try {
         const r = await roster.load(tag);
-        store.set({ clan: r.clan, members: r.members, cwl: { sizeConfirmed: true, size: 15 }, playedDays: [], lockedLineups: {}, onboarding: { tag: r.clan.tag, status: "idle", error: null }, selectedDay: 1 });
+        if (my !== epoch) return; // reset/switch happened while the lookup was running
+        // A lookup by tag is always the public guest view: roster only, season size only if the source confirms one.
+        store.set({ ...guestWorkspace(r), onboarding: { tag: r.clan.tag, status: "idle", error: null } });
       } catch (e) {
+        if (my !== epoch) return;
         store.set(s => ({ onboarding: { ...s.onboarding, status: "error", error: { code: e.code || "network", message: e.message } } }));
       }
     },
-    resetGuestClan() { store.set({ clan: null, members: [], playedDays: [], lockedLineups: {}, onboarding: { tag: "", status: "idle", error: null } }); ctx.navigate("plan"); },
-    adoptLegacy(draft) { store.set({ clan: { tag: "—", name: draft.clanName }, members: draft.members, cwl: { sizeConfirmed: false, size: 15 }, playedDays: [], lockedLineups: {} }); ctx.toast("Entwurf geöffnet. Er wird nicht gespeichert."); ctx.navigate("plan"); },
+    resetGuestClan() { epoch++; store.set({ ...emptyWorkspace(), onboarding: { tag: "", status: "idle", error: null } }); ctx.navigate("plan"); },
+    adoptLegacy(draft) { epoch++; store.set(legacyDraftWorkspace(draft)); ctx.toast("Entwurf geöffnet. Er wird nicht gespeichert."); ctx.navigate("plan"); },
     switchClan(tag) {
-      const c = store.get().clans.find(x => x.tag === tag); if (!c) return;
-      store.set({ clan: { tag: c.tag, name: c.name }, members: makeMembers(Math.min(c.members, 40)), playedDays: tag === "#2PQ" ? [1, 2] : [], lockedLineups: {}, selectedDay: 1 });
+      const s = store.get();
+      if (s.role === "guest") return; // guests hold one public clan per session
+      const c = s.clans.find(x => x.tag === tag); if (!c) return;
+      epoch++;
+      // Role, roster, statistics, freshness, season size and stored lineups are replaced as ONE unit.
+      store.set({ ...demoWorkspace(tag, { now: now() }), onboarding: { tag: "", status: "idle", error: null } });
       ctx.toast("Clan gewechselt: " + c.name);
     },
     updateMember(id, patch) { store.set(s => ({ members: s.members.map(m => m.id === id ? { ...m, ...patch } : m) })); },
-    lockDay(day, lineup) { store.set(s => ({ playedDays: [...new Set([...s.playedDays, day])].sort(), lockedLineups: { ...s.lockedLineups, [day]: lineup }, selectedDay: Math.min(day + 1, 7) })); },
-    unlockDay(day) { store.set(s => { const l = { ...s.lockedLineups }; delete l[day]; return { playedDays: s.playedDays.filter(d => d !== day && d < day), lockedLineups: l }; }); },
+    lockDay(day, lineup) {
+      const s = store.get();
+      if (!can(s.role, "planEdit") || !Array.isArray(lineup) || !lineup.length) return;
+      const last = s.playedDays.length ? Math.max(...s.playedDays) : 0;
+      if (day !== last + 1) { ctx.toast("Spiele zuerst die davor liegenden Tage ab."); return; }
+      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...lineup] }, selectedDay: Math.min(day + 1, 7) });
+    },
+    unlockDay(day) {
+      const s = store.get();
+      if (!can(s.role, "planEdit")) return;
+      if (day !== Math.max(0, ...s.playedDays)) { ctx.toast("Nur der zuletzt gespielte Tag lässt sich entsperren."); return; }
+      const l = { ...s.lockedLineups }; delete l[day]; store.set({ lockedLineups: l });
+    },
   };
 
   const shell = createShell(root, ctx);

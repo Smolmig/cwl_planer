@@ -14,7 +14,7 @@ const MATRIX = Object.freeze({
   transferOwner:    ["owner"],
   backup:           ["owner"],
   manualApiRefresh: ["editor", "owner"],
-  cloudSave:        ["viewer", "editor", "owner"],
+  accountWorkspace: ["viewer", "editor", "owner"],  // has a signed-in account/cloud workspace; NOT a write right (see planEdit/kaderEdit)
 });
 
 export const can = (role, capability) => Boolean(MATRIX[capability]?.includes(role));

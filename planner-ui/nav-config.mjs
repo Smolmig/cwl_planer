@@ -60,10 +60,18 @@ export function buildNavigation(variant, role) {
 }
 
 /** "#/clan-tools/goldpass" -> {route:"clan-tools", sub:"goldpass"}; unknown routes fall back to plan. */
+/** Existing (unchanged) cloud app, resolved from this module so it works from any preview path. No data is handed over. */
+export const EXISTING_APP_URL = new URL("../cloud-app.html", import.meta.url).href;
+
+/** Allowed sub-routes per route (deep links). Everything else falls back to the route itself. */
+const SUBROUTES = Object.freeze({ "clan-tools": CLAN_TOOL_ENTRIES.map(e => e.id), "clan-konto": ["altdaten"] });
+
 export function parseHash(hash) {
-  const parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent);
+  let parts;
+  try { parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent); }
+  catch { return { route: "plan", sub: null }; } // malformed %-escape: safe fallback instead of an exception
   const route = Object.hasOwn(ROUTES, parts[0]) ? parts[0] : "plan";
-  const sub = route === "clan-tools" && CLAN_TOOL_ENTRIES.some(e => e.id === parts[1]) ? parts[1] : null;
+  const sub = SUBROUTES[route]?.includes(parts[1]) ? parts[1] : null;
   return { route, sub };
 }
 

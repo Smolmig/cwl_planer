@@ -17,12 +17,13 @@ export function renderStatistik(ctx) {
       surface({ title: "Das erwartet dich" }, h("p", { class: "pl-muted", text: "Dreierquote, Spielerform, Vergleiche und Verlauf deines Clans. Fehlende Daten zeigt der Planer als „–“, nie als 0." })));
     return page;
   }
+  if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", action: button("Clan wählen", { variant: "primary", onClick: () => ctx.navigate("plan"), key: "stat-clan" }), iconName: "statistik" })); return page; }
   const ds = state.stats.dataState;
   if (ds === "loading") { page.append(loadingState(5)); return page; }
   if (ds === "error") { page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => ctx.set(s => ({ stats: { ...s.stats, dataState: "ready" } })) })); return page; }
   if (ds === "empty") { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" })); return page; }
   const data = state.stats.data;
-  const ov = buildOverview(data);
+  const ov = buildOverview(data, { asOf: ctx.now() });
   page.append(segmented(STAT_TABS, state.stats.tab, v => ctx.set(s => ({ stats: { ...s.stats, tab: v } })), { label: "Statistikbereich", key: "stat-tab" }));
   if (ov.missingCoverage) page.append(banner({ title: "Datenlücken", text: "Einzelne Kriege haben unvollständige Nachweise. Betroffene Werte sind mit „–“ markiert.", iconName: "alert" }));
   const tab = state.stats.tab;
@@ -60,19 +61,24 @@ function versus(label, x, y, unit) { const max = Math.max(x ?? 0, y ?? 0, 1); re
 
 const NS = "http://www.w3.org/2000/svg";
 function spark(series, height = 120) {
-  const pts = series.filter(p => p.rate !== null);
+  // Missing values (rate === null) stay real gaps: the line breaks there, nothing is interpolated or drawn as 0.
+  const known = series.filter(p => p.rate !== null);
   const w = 600, pad = 14;
   const svg = document.createElementNS(NS, "svg");
   svg.setAttribute("viewBox", `0 0 ${w} ${height}`); svg.setAttribute("class", "pl-spark"); svg.setAttribute("role", "img");
-  svg.setAttribute("aria-label", pts.length ? `Dreierquote, letzter Wert ${pts.at(-1).rate} Prozent` : "Keine Daten");
+  svg.setAttribute("aria-label", known.length ? `Dreierquote, letzter Wert ${known.at(-1).rate} Prozent${known.length < series.length ? ", mit Lücken" : ""}` : "Keine Daten");
   svg.setAttribute("preserveAspectRatio", "none");
   const y = v => pad + (height - 2 * pad) * (1 - v / 100);
   svg.innerHTML = `<defs><linearGradient id="plSparkFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0" stop-color="var(--pl-gold)" stop-opacity=".28"/><stop offset="1" stop-color="var(--pl-gold)" stop-opacity="0"/></linearGradient></defs>` +
     [0, 50, 100].map(v => `<line class="grid" x1="0" x2="${w}" y1="${y(v)}" y2="${y(v)}"/>`).join("");
-  if (pts.length > 1) {
-    const x = i => pad + (w - 2 * pad) * i / (pts.length - 1);
-    const d = pts.map((p, i) => `${i ? "L" : "M"}${x(i).toFixed(1)} ${y(p.rate).toFixed(1)}`).join(" ");
-    svg.insertAdjacentHTML("beforeend", `<path class="area" d="${d} L${x(pts.length - 1)} ${height - pad} L${x(0)} ${height - pad}Z"/><path class="line" d="${d}"/>`);
+  const x = i => series.length > 1 ? pad + (w - 2 * pad) * i / (series.length - 1) : w / 2;
+  const runs = []; let cur = [];
+  series.forEach((p, i) => { if (p.rate === null) { if (cur.length) runs.push(cur); cur = []; } else cur.push({ i, rate: p.rate }); });
+  if (cur.length) runs.push(cur);
+  for (const run of runs) {
+    if (run.length === 1) { svg.insertAdjacentHTML("beforeend", `<circle class="dot" cx="${x(run[0].i).toFixed(1)}" cy="${y(run[0].rate).toFixed(1)}" r="3" fill="var(--pl-gold)"/>`); continue; }
+    const d = run.map((p, k) => `${k ? "L" : "M"}${x(p.i).toFixed(1)} ${y(p.rate).toFixed(1)}`).join(" ");
+    svg.insertAdjacentHTML("beforeend", `<path class="area" d="${d} L${x(run.at(-1).i).toFixed(1)} ${height - pad} L${x(run[0].i).toFixed(1)} ${height - pad}Z"/><path class="line" d="${d}"/>`);
   }
   return svg;
 }

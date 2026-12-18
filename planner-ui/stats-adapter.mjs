@@ -1,8 +1,10 @@
 // Thin adapter onto cwl-stats-core.mjs (existing, tested). Unknown stays unknown: no value is turned into 0 here.
 import { computeWarStats, computePlayerDuel } from "../cwl-stats-core.mjs";
 
-export function buildOverview({ wars, attacks }, { type = "all", last = 50 } = {}) {
-  const s = computeWarStats(wars, attacks, { type, last, asOf: Date.UTC(2026, 11, 17, 22, 0) });
+/** `asOf` (ms) is required: the caller owns the clock (fixed in tests/preview, real time in a live path). */
+export function buildOverview({ wars, attacks }, { type = "all", last = 50, asOf } = {}) {
+  if (!Number.isFinite(asOf)) throw new TypeError("buildOverview: asOf (Zeitpunkt der Auswertung) fehlt");
+  const s = computeWarStats(wars, attacks, { type, last, asOf });
   const rows = (s.rows || []).map(r => ({ tag: r.tag, name: r.name, th: r.th, attacks: r.attacks, hitRate: r.hitRate, averageStars: r.averageStars, threes: r.threes, missed: r.missedKnown ?? null }));
   return { wars: s.totalWars, attacks: s.attacks, hitRate: s.hitRate, averageStars: s.averageStars, complete: s.complete !== false, missingCoverage: Boolean(s.missingCoverage), rows, best: s.best || null };
 }

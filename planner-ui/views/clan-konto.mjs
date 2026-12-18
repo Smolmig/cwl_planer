@@ -17,7 +17,7 @@ export function renderClanKonto(ctx) {
     : list(state.clans.map(c => row({ title: c.name, sub: `${c.tag} · ${c.members} Mitglieder`, lead: "tools", trail: [chip(ROLE_LABEL[c.role], roleTone(c.role)), c.tag === state.clan?.tag ? chip("Aktiv", "good", "check") : null], onClick: () => ctx.switchClan(c.tag), key: "clan:" + c.tag, ariaLabel: `${c.name} wechseln` }))));
 
   const connect = surface({ title: "Weiteren Clan verbinden" }, h("p", { class: "pl-muted", text: "Größe und Saisondaten kommen aus Clash. Der Tag allein macht dich nicht zum Eigentümer." }),
-    state.role === "guest" ? lockedPanel({ title: "Dauerhaft verbinden", reason: lockReason("guest", "cloudSave") }) : h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Clan-Tag eingeben", { onClick: () => ctx.navigate("plan"), iconName: "link", key: "ck-connect" })));
+    state.role === "guest" ? lockedPanel({ title: "Dauerhaft verbinden", reason: lockReason("guest", "accountWorkspace") }) : h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Weiteren Clan verbinden", { onClick: ctx.openConnectClan, iconName: "link", key: "ck-connect" })));
 
   const access = surface({ title: "Zugriff teilen", flush: true }, can(state.role, "shareAccess")
     ? [list(DEMO_ACCESS.map(a => row({ title: a.you ? a.name + " (Eigentümer)" : a.name, sub: ROLE_LABEL[a.role], lead: "user", trail: chip(ROLE_LABEL[a.role], roleTone(a.role)) }))), h("div", { class: "pl-actions", style: "padding:14px" }, button("Einladung erstellen", { iconName: "share", key: "ck-invite", onClick: () => ctx.toast("Einladungen laufen über das bestehende Modul (Prototyp).") }))]
@@ -30,7 +30,7 @@ export function renderClanKonto(ctx) {
   const account = surface({ title: "Konto" }, list([
     row({ title: "E-Mail ändern", sub: "Später", lead: "mail", locked: true }), row({ title: "Passwort ändern", sub: "Später", lead: "lock", locked: true }), row({ title: "Mit Google anmelden", sub: "Später, keine OAuth-Umstellung jetzt", lead: "user", locked: true })]));
 
-  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, clans, connect, legacyPanel(ctx)), h("div", { class: "pl-stack" }, access, transfer, account)));
+  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, ...(state.sub === "altdaten" ? [legacyPanel(ctx), clans, connect] : [clans, connect, legacyPanel(ctx)])), h("div", { class: "pl-stack" }, access, transfer, account)));
   return page;
 }
 

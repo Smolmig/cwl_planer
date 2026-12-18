@@ -23,7 +23,19 @@ export function createFixtureRosterSource({ delayMs = 350, now = () => Date.now(
       if (tag === FIXTURE_TAGS.rateLimited) throw new RosterError("rate_limited", "Gerade zu viele Abfragen. Bitte in einer Minute erneut versuchen.");
       if (tag === FIXTURE_TAGS.network) throw new RosterError("network", "Keine Verbindung zum Datendienst. Deine Eingabe bleibt erhalten.");
       if (tag !== FIXTURE_TAGS.ok) throw new RosterError("not_found", "Zu diesem Tag wurde kein Clan gefunden.");
-      return { clan: { tag, name: DEMO_CLAN.name }, members: makeMembers(32), loadedAt: now() };
+      // The fixture may confirm a season size explicitly; real roster data alone never implies one (-> season: null).
+      return { clan: { tag, name: DEMO_CLAN.name }, members: makeMembers(32), season: { size: 15, confirmed: true, source: "Fixture" }, loadedAt: now() };
+    },
+  };
+}
+
+/** Simulated manual refresh for the preview: returns what was "fetched" and when, so state is only updated from a result. */
+export function createFixtureRefreshSource({ delayMs = 250, now = () => Date.now() } = {}) {
+  return {
+    kind: "fixture",
+    async run(mode) {
+      await new Promise(r => setTimeout(r, delayMs));
+      return { at: now(), simulated: true, ids: mode === "api" ? ["roster", "wars", "ranked"] : ["wars", "ranked"] };
     },
   };
 }

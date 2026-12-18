@@ -8,15 +8,17 @@ export function getEngine() {
 }
 
 /**
- * @param {{members:object[], playedDays:number[], lockedLineups:Object<number,string[]>, slots:(number|null), days?:number}} input
+ * A day counts as played ONLY if a stored lineup exists for it (`lockedLineups`): that snapshot is immutable and
+ * later roster edits only affect future days. `playedDays` is accepted for compatibility but never locks by itself.
+ * @param {{members:object[], lockedLineups:Object<number,string[]>, slots:(number|null), days?:number}} input
  * @returns {{status:'provisional'|'ok'|'error', days:Array, counts:Object, message?:string}}
  */
-export function computePlan({ members, playedDays = [], lockedLineups = {}, slots, days = 7 }, engine = getEngine()) {
+export function computePlan({ members, lockedLineups = {}, slots, days = 7 }, engine = getEngine()) {
   // No confirmed official size -> participants only; no invented team size (#46/#356).
   if (!Number.isInteger(slots)) return { status: "provisional", days: [], counts: {}, playedCounts: {} };
   const locks = Array.from({ length: days }, (_, i) => {
     const day = i + 1;
-    return playedDays.includes(day) && lockedLineups[day] ? { locked: true, lineup: lockedLineups[day], snapshots: {} } : { locked: false, lineup: [] };
+    return Array.isArray(lockedLineups[day]) && lockedLineups[day].length ? { locked: true, lineup: lockedLineups[day], snapshots: {} } : { locked: false, lineup: [] };
   });
   try {
     const r = engine.planCwl({ members, locks, slots, days });
@@ -26,6 +28,17 @@ export function computePlan({ members, playedDays = [], lockedLineups = {}, slot
     return { status: "error", days: [], counts: {}, playedCounts: {}, message: e.message };
   }
 }
+
+/** Stored lineups for the first `count` days as the solver would have produced them (fixtures only). */
+export function seedPlayedLineups(members, slots, count, engine = getEngine()) {
+  const plan = computePlan({ members: members.filter(m => m.participating), slots }, engine);
+  const out = {};
+  if (plan.status === "ok") for (const d of plan.days.slice(0, count)) out[d.day] = [...d.lineup];
+  return out;
+}
+
+/** Played days follow from the stored lineups (single source of truth). */
+export const playedDaysOf = lockedLineups => Object.keys(lockedLineups || {}).map(Number).filter(d => Array.isArray(lockedLineups[d]) && lockedLineups[d].length).sort((a, b) => a - b);
 
 export const participants = members => members.filter(m => m.participating);
 

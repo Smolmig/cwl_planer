@@ -15,7 +15,7 @@ Kein Netzwerk, kein Supabase, keine Secrets. Alle Daten der Vorschau sind synthe
 | Schicht | Dateien | Regel |
 |---|---|---|
 | Tokens/Stil | `tokens.css`, `components.css` | Nur `--pl-*`-Variablen, Obsidian Gold V4.1 (Hintergrund #090909, Fläche #111112, Linie #29292b, Gold #ffbf00, Radius 15 px). Dark/Light/System, Reduced Motion. |
-| Reine Logik (ohne DOM) | `theme.mjs`, `permissions.mjs`, `nav-config.mjs`, `data-status.mjs`, `legacy-migration.mjs`, `roster-source.mjs`, `plan-adapter.mjs`, `stats-adapter.mjs`, `help-content.mjs`, `store.mjs` | Unit-testbar, keine Speicher-/Netzzugriffe außer Lesen des alten Theme-Schlüssels. |
+| Reine Logik (ohne DOM) | `workspace.mjs` (clanbezogener Zustand als Einheit), `theme.mjs`, `permissions.mjs`, `nav-config.mjs`, `data-status.mjs`, `legacy-migration.mjs`, `roster-source.mjs`, `plan-adapter.mjs`, `stats-adapter.mjs`, `help-content.mjs`, `store.mjs` | Unit-testbar, keine Speicher-/Netzzugriffe außer Lesen des alten Theme-Schlüssels. |
 | UI-Bausteine | `dom.mjs`, `components/ui.mjs` | Ein gemeinsamer Satz (Button, Zeile, Liste, Tabs, Feld, Check, Dialog, Popover, Lade-/Fehler-/Leer-/Sperrzustand, Banner). Kein `innerHTML` mit Daten. |
 | Shell | `shell.mjs` | Kopfzeile, Clan-Chip, Datenstand-Popover, Zahnrad-Menü, untere/obere Navigation, Clanwechsel. |
 | Ansichten | `views/*.mjs` | Je Route ein Modul, per dynamischem `import()` geladen. Ansichten kennen nur `ctx` (Aktionen) und `state`. |
@@ -44,7 +44,7 @@ Beide Varianten teilen **dieselbe Routentabelle**; die Wahl ist Konfiguration (`
 
 Umgesetzt in der Vorschau, mit **Fixture-Adapter** für das Laden per Tag (`roster-source.mjs`: erfolgreich, nicht gefunden, ungültig, Limit, Netzfehler):
 - Onboarding ohne Clan: Tag-Eingabe, Fehlerzustände, Liste der gesperrten Funktionen mit Kurzgrund, Anmelden/Registrieren (verweist auf den bestehenden Login).
-- Gast: temporärer Plan nur im Speicher; Test belegt, dass keine Planungsdaten in `localStorage`/`sessionStorage` landen. Statistik, Clan-Tools, Teilen sind sichtbar, aber erklärt gesperrt. Provisorische Teilnehmerliste ohne offizielle Teamgröße (Teamgröße nur „laut Clash bestätigt“ oder „noch nicht bestätigt“, nie manuell).
+- Gast: temporärer Plan nur im Speicher (**offen mit #356:** Browser-lokale Persistenz oder reine Sitzung? Aktuell geht der Entwurf beim Neuladen/Clanwechsel verloren und die UI sagt das ausdrücklich). Gäste haben keinen „gespielt“-Zustand; Test belegt, dass keine Planungsdaten in `localStorage`/`sessionStorage` landen. Statistik, Clan-Tools, Teilen sind sichtbar, aber erklärt gesperrt. Provisorische Teilnehmerliste ohne offizielle Teamgröße (Teamgröße nur „laut Clash bestätigt“ oder „noch nicht bestätigt“, nie manuell).
 - Altdaten: `inspectLegacyBackup` liest ein altes Offline-Backup **nur lesend** und macht daraus einen temporären Gastentwurf (`persisted:false`). Nichts wird gelöscht, hochgeladen oder überschrieben.
 
 **Nicht umgesetzt (Gate):** Das echte Laden öffentlicher Clandaten braucht einen begrenzten serverseitigen Proxy (Rate Limit, nur öffentliche Felder, kein Schlüssel im Browser). Das ist Backend-Arbeit und liegt außerhalb dieses isolierten Pakets (#356). Der Cloud-Start/Login der echten App wurde nicht verändert.
@@ -52,7 +52,7 @@ Umgesetzt in der Vorschau, mit **Fixture-Adapter** für das Laden per Tag (`rost
 ## 5. Datenstand und Hilfe (Etappe D)
 
 - `describeFreshness` erfindet **nie** Uhrzeit oder Rhythmus; ohne bekannten Abruf steht „–“. Stufen frisch/älter/veraltet/Fehler/unbekannt relativ zum bekannten Intervall (sonst 1 h/24 h). Ein dezenter Punkt in der Kopfzeile, Details im Popover (je Quelle: letzter Erfolg, Rhythmus nur falls bekannt, Herkunft).
-- Manueller Abruf nur dort, wo er wirkt: Datenbank neu laden nur wenn ein neuerer Stand bekannt ist; Clash-Abruf nur Editor/Owner mit Mindestabstand. **Der Abstand (5 min) ist ein Platzhalter**, die echten Limits der Edge-Funktionen sind nicht abgeglichen.
+- Manueller Abruf nur dort, wo er wirkt: Datenbank neu laden nur wenn ein neuerer Stand bekannt ist; Clash-Abruf nur Editor/Owner mit Mindestabstand. **Der Abstand (5 min) ist ein Platzhalter**, die echten Limits der Edge-Funktionen sind nicht abgeglichen. Der Abruf in der Vorschau ist **simuliert** (Fixture-Quelle, in der Oberfläche als „Simulierter Stand“ markiert); Zeiten werden nur aus dem Ergebnis der Quelle übernommen, ohne Clan oder für Gäste gibt es keine Statistik-Frische.
 - Hilfe: Bereiche, Themen mit Suche (akzentunabhängig), Kontexthilfe je Ansicht, Installation, FAQ-Ansatz. Jedes Thema mit Status „bestehend“ trägt `requires`-Marker, die ein Test gegen `cloud-app.html` prüft; Themen der neuen Shell sind als „new-shell“ markiert. Problem melden: privater Pfad, zeigt die exakt zu sendende JSON-Vorschau, optionale Angaben abwählbar; **in der Vorschau geht nichts raus** (Fixture-Senke). Der echte Meldeweg analog Grind (#448/#466) ist nicht angebunden.
 
 ## 6. Konzept Clan-Übertragung und optionale Spielerprüfung (Etappe E, nur Dokumentation)
@@ -93,11 +93,20 @@ Jeder Schritt mit eigenem Regressionstest der bestehenden Suite.
 
 ## 8. Nachweise (tatsächlich ausgeführt)
 
-- `node --test tests/planner-ui-core.test.cjs`: **12/12** grün.
-- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **13/13** grün, 0 übersprungen (inkl. rollenabhängiger Navigation). Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
+- `node --test tests/planner-ui-core.test.cjs`: **16/16** grün.
+- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **18/18** grün, 0 übersprungen (inkl. rollenabhängiger Navigation, Clanwechsel, Sperre gespielter Tage, Brücken, Lücken). Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
 - 200 %-Zoom (äquivalent 720/640 px Breite, 2 Varianten × 6 Routen): kein horizontaler Überlauf (Einmalprüfung per Skript, nicht Teil der Suite).
 - Screenshots: `node scripts/planner-ui-evidence.cjs <Ordner>` erzeugt 48 PNGs (Mobil 390, Tablet 768, Desktop 1440, Ultrawide 2560, 320; Dark/Light; Zustände: Gast, Fehler, Laden, Popover, Menü, Problemmeldung). Ausgewählte Bilder unter `docs/app-shell-screenshots/`. Visuell betrachtet: Mobil/Desktop/Light/Ultrawide beider Varianten, kein Clipping, lange Namen umbrechen ohne Zerlegen, Hierarchie lesbar.
 - Gesamtsuite `node --test tests/*.test.cjs` in dieser Umgebung: 1178 Tests, 59 Fehlschläge in **52 Testdateien**, davon identisch auf `main` (`f334b9b3`) ohne diese Änderungen (Umgebung blockiert `esm.sh`, `assets.clashk.ing`). Keine Regression durch dieses Paket erkennbar, aber die Cloud-App-Tests sind lokal **nicht** grün lauffähig; CI auf GitHub ist maßgeblich.
+
+## 8a. Nacharbeit nach unabhängigem GPT-Review (18.12., Head `84ef948f`)
+
+Behoben im isolierten Paket (jeweils mit Negativtest; mutationsgeprüft für die Sperre der gespielten Tage):
+- **Clanwechsel (P1):** Rolle, Navigation, Mitglieder, Statistik, Datenstand, Saisongröße und gespeicherte Aufstellungen werden als **eine Einheit** (`workspace.mjs`) ersetzt; je Fixture-Clan eigene Daten und Rolle. Ohne Clan keine Statistik/Frische, Rückwechsel stellt den Ausgangszustand exakt her, späte Antworten älterer Clans werden verworfen.
+- **Gespielte Tage (P1):** Ein Tag gilt nur mit gespeicherter Aufstellung als gespielt (`lockedLineups` ist die einzige Quelle, `playedDays` abgeleitet). Spätere Kaderänderungen betreffen nur künftige Tage; „gespielt“ ohne Aufstellung sperrt nicht und wird nicht als offiziell ausgegeben; Gäste haben keinen gespielt-Zustand. **Prototyp-Regel, noch nicht gegen den Fachvertrag geprüft:** speichern nur der nächste Tag, entsperren nur der zuletzt gespielte.
+- **Gast/Teamgröße/Frische (P1):** Laden per Tag liefert nur Roster; Teamgröße bleibt unbekannt (vorläufige Teilnahme), außer die Quelle bestätigt eine Saison ausdrücklich (nur Fixture `#2PQ`). Abruf-Zeiten kommen aus dem Quellergebnis und sind als simuliert markiert; Race zwischen Wechsel/Reset und laufendem Abruf abgefangen. `cloudSave` heißt jetzt `accountWorkspace` (Konto, kein Schreibrecht; Schreibfähigkeiten bleiben `planEdit`/`kaderEdit`, deny-by-default).
+- **P2:** Brücken zeigen auf die Root-App (`../cloud-app.html`, im Test belegt), „Weiteren Clan verbinden“ öffnet einen ehrlichen Hinweis mit Link statt zum Plan zu springen, `parseHash` fällt bei fehlerhaftem %-Escape sicher auf den Plan zurück, `clan-konto/altdaten` ist eine echte Unterroute, die Verlaufslinie behält echte Lücken, `asOf` im Stats-Adapter ist Pflichtparameter (Aufrufer besitzt die Uhr). Die Vorschau **läuft nur lokal** (Host-Schutz in `preview.html`) und ist von der bestehenden App nicht referenziert (Test); **noch offen für die Integration:** Pages-/TEST-Build muss `planner-ui/` ausdrücklich ausschließen oder bewusst als isolierte Testvorschau freigeben.
+- **WebKit:** neuer, schmaler Workflow `.github/workflows/planner-ui-webkit.yml` (nach dem Muster von `statistics-webkit.yml`, nur bei Änderungen am Paket, ohne Secrets/Deployment). Das Ergebnis am Head wird im PR dokumentiert; lokal weiter nur Chromium.
 
 ## 9. Nicht geprüft / offen
 

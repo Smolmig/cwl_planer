@@ -16,7 +16,8 @@ function statusRow(f) {
     h("div", { style: "min-width:0" }, h("b", { text: f.label }),
       h("div", { class: "pl-hint", text: f.summary + (f.lastSuccessAt ? " · " + hhmm(f.lastSuccessAt) + " Uhr" : "") }),
       h("div", { class: "pl-hint", text: f.nextExpectedAt ? "Nächster Abruf erwartet: " + hhmm(f.nextExpectedAt) + " Uhr" : "Rhythmus nicht bekannt, kein nächster Abruf angezeigt." }),
-      f.source ? h("div", { class: "pl-hint", text: "Quelle: " + f.source }) : null));
+      f.source ? h("div", { class: "pl-hint", text: "Quelle: " + f.source }) : null,
+      f.simulated ? h("div", { class: "pl-hint", text: "Simulierter Stand der Vorschau, kein echter Abruf." }) : null));
 }
 
 export function createShell(root, ctx) {
@@ -56,7 +57,7 @@ export function createShell(root, ctx) {
   function openSyncPopover(anchor, freshness) {
     const state = ctx.state;
     const body = h("div", {}, h("div", { class: "pl-pop-title" }, h("b", { text: "Datenstand" }), h("div", { class: "pl-hint", text: "Letzter erfolgreicher Abruf je Datenart." })),
-      ...freshness.map(statusRow),  h("div", { class: "pl-pop-title", style: "display:grid;gap:8px" }, ...refreshActions(state, () => pop.close())));
+      ...(freshness.length ? freshness.map(statusRow) : [h("p", { class: "pl-hint", style: "padding:0 14px", text: "Noch kein Datenstand: Es ist kein Clan geladen." })]),  h("div", { class: "pl-pop-title", style: "display:grid;gap:8px" }, ...refreshActions(state, () => pop.close())));
     const pop = openPopover(anchor, body);
   }
   function refreshActions(state, close) {

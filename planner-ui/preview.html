@@ -15,13 +15,19 @@
 <!-- Existing, unchanged pure planning engine (window.CWLPlanningCore). Reused, not rewritten. -->
 <script src="../cwl-planning-core.js"></script>
 <script type="module">
-import { mountPlanner } from "./app.mjs";
+// Development preview only (fixtures, no real data). It must not run from a published site: noindex is no access control.
+const local = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname) || location.protocol === "file:";
+if (!local) {
+  document.getElementById("app").textContent = "Diese Entwicklungsvorschau läuft nur lokal und ist nicht Teil der veröffentlichten App.";
+} else {
+const { mountPlanner } = await import("./app.mjs");
 const q = new URLSearchParams(location.search);
 mountPlanner(document.getElementById("app"), {
   variant: q.get("nav") || "auto", role: q.get("role") || "owner", theme: q.get("theme") || undefined,
   clan: q.get("clan") || "demo", size: q.get("size") || "confirmed", stats: q.get("stats") || "ready",
-  now: q.get("now") ? Number(q.get("now")) : undefined, dev: q.get("dev") !== "0", rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined,
+  now: q.get("now") ? Number(q.get("now")) : undefined, dev: q.get("dev") !== "0", rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined, refreshDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined,
 });
+}
 </script>
 </body>
 </html>

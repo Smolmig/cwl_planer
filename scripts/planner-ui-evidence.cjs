@@ -28,6 +28,10 @@ const SHOTS=[
  ["d-light-plan",{nav:"B"},"plan",1440,900,"light"],["d-light-statistik",{nav:"B"},"statistik",1440,900,"light"],["d-onboarding",{role:"guest",clan:"none"},"plan",1440,900,"dark"],["d-einsaetze",{nav:"A"},"einsaetze",1440,900,"dark"],
  ["t-a-plan",{nav:"A"},"plan",768,1024,"dark"],["t-b-statistik",{nav:"B"},"statistik",768,1024,"dark"],["t-a-mehr",{nav:"A"},"mehr",768,1024,"light"],["t-konto",{nav:"A"},"clan-konto",768,1024,"dark"],
  ["u-plan",{nav:"B"},"plan",2560,1200,"dark"],["u-statistik",{nav:"B"},"statistik",2560,1200,"dark"],["u-hilfe",{nav:"A"},"hilfe",2560,1200,"dark"],["u-konto",{nav:"A"},"clan-konto",2560,1200,"dark"],
+ ["switch-viewer-plan",{nav:""},"plan",390,844,"dark",async p=>{await p.evaluate(()=>window.__planner.ctx.switchClan("#CJ9"))}],
+ ["switch-viewer-stats",{nav:""},"statistik",390,844,"dark",async p=>{await p.evaluate(()=>window.__planner.ctx.switchClan("#CJ9"))}],
+ ["d-switch-editor-tools",{nav:""},"clan-tools",1440,900,"dark",async p=>{await p.evaluate(()=>window.__planner.ctx.switchClan("#LQ8"))}],
+ ["d-played-lock",{nav:""},"plan",1440,900,"dark",async p=>{await p.locator('[data-key="day:2"]').click()}],
  ["w-plan",{nav:"A"},"plan",320,640,"dark"],["w-statistik",{nav:"B"},"statistik",320,640,"light"],
 ];
 (async()=>{const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});

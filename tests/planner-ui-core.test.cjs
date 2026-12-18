@@ -45,7 +45,7 @@ test("navigation: guests and viewers see features locked with a concrete reason,
 test("permissions: capability matrix and lock reasons",async()=>{
   const {can,lockReason,ROLES,capabilities}=await imp("permissions.mjs");
   assert.deepEqual(ROLES,["guest","viewer","editor","owner"]);
-  assert.equal(can("guest","cloudSave"),false);
+  assert.equal(can("guest","accountWorkspace"),false);
   assert.equal(can("guest","kaderEdit"),true);
   assert.equal(can("viewer","planEdit"),false);
   assert.equal(can("editor","clanTools"),true);assert.equal(can("editor","backup"),false);
@@ -142,7 +142,7 @@ test("plan adapter reuses the existing solver; unconfirmed size gives NO invente
   const per=members.filter(m=>!m.fixed).map(m=>counts[m.id]||0);
   assert.equal(counts.m01,7);assert.equal(counts.m02,7,"fixed players play every day");
   assert.ok(Math.max(...per)-Math.min(...per)<=1,"rotation stays fair for 28 participants / 15 slots: "+per.join(","));
-  const locked=computePlan({members,slots:15,playedDays:[1],lockedLineups:{1:p.days[0].lineup}},engine);
+  const locked=computePlan({members,slots:15,lockedLineups:{1:p.days[0].lineup}},engine);
   assert.equal(locked.days[0].locked,true);assert.deepEqual(locked.days[0].lineup,p.days[0].lineup);
   assert.match(planToText(p,members,"Demo"),/Tag 1: .*Morgenstern/);
   const few=computePlan({members:members.slice(0,10),slots:15},engine);
@@ -153,7 +153,8 @@ test("stats adapter: unknown stays unknown, series has no invented zeros",async(
   const {buildOverview,weeklyHitRate}=await imp("stats-adapter.mjs");
   const {makeMembers,makeWarHistory}=await imp("fixtures.mjs");
   const d=makeWarHistory(makeMembers(32));
-  const o=buildOverview(d);
+  assert.throws(()=>buildOverview(d),/asOf/,"the caller must own the clock");
+  const o=buildOverview(d,{asOf:Date.UTC(2026,11,17,22,0)});
   assert.equal(o.wars,24);assert.equal(o.rows.length,15);assert.ok(o.hitRate>0&&o.hitRate<=100);
   const wars=d.wars.map((w,i)=>i===0?{...w,war_key:"lonely"}:w);
   const s=weeklyHitRate({wars,attacks:d.attacks});
@@ -206,4 +207,68 @@ test("navigation default follows the role: B for owner/editor, A for viewer/gues
   assert.equal(st.get().variant,"B","derived on creation");
   st.set({role:"viewer"});assert.equal(st.get().variant,"A","follows role change");
   st.set({navMode:"B"});assert.equal(st.get().variant,"B","explicit mode wins");
+});
+
+test("played days are locked by their stored lineup: later roster edits cannot rewrite them",async()=>{
+  const engine=require(path.join(root,"cwl-planning-core.js"));
+  const {computePlan,seedPlayedLineups,playedDaysOf,participants}=await imp("plan-adapter.mjs");
+  const {makeMembers}=await imp("fixtures.mjs");
+  const members=makeMembers(32);const part=participants(members);
+  const stored=seedPlayedLineups(members,15,2,engine);
+  assert.deepEqual(playedDaysOf(stored),[1,2]);assert.equal(stored[1].length,15);
+  const base=computePlan({members:part,lockedLineups:stored,slots:15},engine);
+  assert.equal(base.days[0].locked,true);assert.equal(base.days[1].locked,true);assert.equal(base.days[2].locked,false);
+  // a player of day 2 leaves the Kader afterwards: day 1+2 stay exactly as stored, only future days change
+  const gone=stored[2].find(id=>!members.find(m=>m.id===id).fixed);
+  const after=computePlan({members:part.filter(m=>m.id!==gone),lockedLineups:stored,slots:15},engine);
+  assert.deepEqual(after.days[0].lineup,stored[1]);assert.deepEqual(after.days[1].lineup,stored[2],"day 2 must not change when someone is removed");
+  assert.ok(!after.days.slice(2).some(d=>d.lineup.includes(gone)),"retired player is not planned for future days");
+  // "played" without a stored lineup is NOT a lock (no invented history)
+  const none=computePlan({members:part,playedDays:[1,2],slots:15},engine);
+  assert.equal(none.days[0].locked,false);assert.equal(none.days[1].locked,false);
+  assert.deepEqual(playedDaysOf({1:[],2:null,3:["m01"]}),[3],"only non-empty stored lineups count as played");
+});
+
+test("workspace: role, roster, statistics, freshness, season size and lineups belong to one clan",async()=>{
+  const engine=require(path.join(root,"cwl-planning-core.js"));globalThis.CWLPlanningCore=engine;
+  const {demoWorkspace,emptyWorkspace,guestWorkspace,legacyDraftWorkspace,seasonState}=await imp("workspace.mjs");
+  const {worstLevel}=await imp("data-status.mjs");
+  const now=Date.UTC(2026,11,17,20,0);
+  const a=demoWorkspace("#2PQ",{now}),b=demoWorkspace("#LQ8",{now}),c=demoWorkspace("#CJ9",{now});
+  assert.deepEqual([a.role,b.role,c.role],["owner","editor","viewer"]);
+  assert.equal(a.clan.name,"Demo Fighters");assert.equal(c.clan.name,"Fiktive Wächter");
+  assert.notDeepEqual(a.members.map(m=>m.name),c.members.map(m=>m.name),"different clans have different rosters");
+  const tags=w=>new Set(w.stats.data.attacks.map(x=>x.attacker_tag));
+  for(const t of tags(a))assert.ok(!tags(c).has(t),"no player tag shared between fixture clans");
+  assert.equal(Object.keys(a.lockedLineups).length,2);assert.equal(Object.keys(b.lockedLineups).length,1);assert.deepEqual(c.lockedLineups,{});
+  assert.equal(c.cwl.sizeConfirmed,false);assert.equal(c.cwl.size,null,"unknown season size stays unknown");
+  const e=emptyWorkspace();
+  assert.equal(e.clan,null);assert.deepEqual(e.members,[]);assert.deepEqual(e.stats.data,{wars:[],attacks:[]});assert.deepEqual(e.sync,[]);
+  assert.equal(worstLevel(e.sync),"unknown","no clan = no freshness claim");
+  const g=guestWorkspace({clan:{tag:"#2PQ",name:"Demo Fighters"},members:a.members,loadedAt:now});
+  assert.equal(g.role,"guest");assert.equal(g.cwl.sizeConfirmed,false,"roster alone never implies a season size");assert.equal(g.cwl.size,null);
+  assert.deepEqual(g.stats.data,{wars:[],attacks:[]});assert.deepEqual(g.sync.map(s=>s.id),["roster"]);assert.equal(g.sync[0].simulated,true);
+  assert.deepEqual(seasonState({size:15,confirmed:true}),{sizeConfirmed:true,size:15});
+  assert.deepEqual(seasonState({size:15,confirmed:false}),{sizeConfirmed:false,size:null});
+  const l=legacyDraftWorkspace({clanName:"Alt",members:[]});assert.equal(l.role,"guest");assert.equal(l.cwl.sizeConfirmed,false);
+});
+
+test("routing: malformed hash falls back safely, legacy entry is a real sub-route, bridges point at the root app",async()=>{
+  const {parseHash,EXISTING_APP_URL}=await imp("nav-config.mjs");
+  assert.deepEqual(parseHash("#/%ZZ"),{route:"plan",sub:null});
+  assert.deepEqual(parseHash("#/clan-tools/%E0%A4%A"),{route:"plan",sub:null});
+  assert.deepEqual(parseHash("#/clan-konto/altdaten"),{route:"clan-konto",sub:"altdaten"});
+  assert.deepEqual(parseHash("#/clan-konto/unbekannt"),{route:"clan-konto",sub:null});
+  const u=new URL(EXISTING_APP_URL);
+  assert.ok(u.pathname.endsWith("/cloud-app.html")&&!u.pathname.includes("/planner-ui/"),"bridge target is the root app, not planner-ui/cloud-app.html");
+  assert.ok(fs.existsSync(path.join(root,"cloud-app.html")));
+});
+
+test("isolation: nothing in the existing app links to planner-ui and the preview refuses to run on a published host",()=>{
+  for(const f of ["cloud-app.html","index.html","cloud-sync.mjs","sw.js","manifest.json","cloud-manifest.json"]){
+    const p=path.join(root,f);if(!fs.existsSync(p))continue;
+    assert.ok(!fs.readFileSync(p,"utf8").includes("planner-ui"),f+" must not reference the preview package");
+  }
+  const html=fs.readFileSync(path.join(root,"planner-ui","preview.html"),"utf8");
+  assert.match(html,/noindex/);assert.match(html,/location\.hostname/);assert.match(html,/nicht Teil der veröffentlichten App/);
 });

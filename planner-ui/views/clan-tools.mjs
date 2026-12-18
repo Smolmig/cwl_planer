@@ -1,10 +1,10 @@
 import { h, icon } from "../dom.mjs";
 import { surface, list, row, chip, button, segmented, lockedPanel, banner } from "../components/ui.mjs";
 import { can, lockReason } from "../permissions.mjs";
-import { CLAN_TOOL_ENTRIES } from "../nav-config.mjs";
+import { CLAN_TOOL_ENTRIES, EXISTING_APP_URL } from "../nav-config.mjs";
 import { DEMO_ACTIONS } from "../fixtures.mjs";
 
-const LEGACY_LINK = "./cloud-app.html";
+const LEGACY_LINK = EXISTING_APP_URL;
 const levelTone = { warn: "warn", info: "" };
 
 /** Overview + sub-pages. In variant A this is reached from "Mehr", in B it is a primary tab (same content). */

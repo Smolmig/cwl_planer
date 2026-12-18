@@ -19,7 +19,7 @@ export function formatAge(ms) {
 export function describeFreshness(s, now = Date.now()) {
   const last = s.lastSuccessAt === null || s.lastSuccessAt === undefined ? NaN : new Date(s.lastSuccessAt).getTime();
   const interval = Number.isFinite(s.expectedIntervalMs) && s.expectedIntervalMs > 0 ? s.expectedIntervalMs : null;
-  const base = { label: s.label, source: s.source || null, lastSuccessAt: Number.isFinite(last) ? last : null, expectedIntervalMs: interval };
+  const base = { label: s.label, source: s.source || null, simulated: Boolean(s.simulated), lastSuccessAt: Number.isFinite(last) ? last : null, expectedIntervalMs: interval };
   if (!Number.isFinite(last)) {
     return { ...base, level: s.lastError ? "error" : "unknown", summary: s.lastError ? "Abruf fehlgeschlagen" : "Noch kein Stand bekannt",
       nextExpectedAt: null, error: s.lastError || null };
@@ -39,6 +39,7 @@ export function describeFreshness(s, now = Date.now()) {
 
 /** Overall badge for the header: the worst level of all sources. */
 export function worstLevel(items) {
+  if (!items.length) return "unknown"; // nothing loaded = no freshness claim
   const order = ["fresh", "aging", "unknown", "stale", "error"];
   return items.reduce((w, i) => order.indexOf(i.level) > order.indexOf(w) ? i.level : w, "fresh");
 }
