@@ -22,15 +22,23 @@ function normalizeSnapshot(m){
     townHall:Number(m.townHall)>=3&&Number(m.townHall)<=20?Number(m.townHall):null,
     threeStar:STRENGTH_KEYS.includes(m.threeStar)?m.threeStar:"unknown",fixed:!!m.fixed};
 }
+// Own, plain-object entries only: a key like "constructor" or "__proto__" must never resolve through the prototype chain.
+const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+const isPlain=v=>!!v&&typeof v==="object"&&!Array.isArray(v);
+function ownSnapshot(snapshots,id){return isPlain(snapshots)&&hasOwn(snapshots,id)&&isPlain(snapshots[id])?snapshots[id]:null}
 function normalizeSnapshots(raw){
   const result={};
-  if(raw&&typeof raw==="object")for(const [id,value] of Object.entries(raw)){const m=normalizeSnapshot(value);if(m)result[id]=m}
+  if(isPlain(raw))for(const [id,value] of Object.entries(raw)){
+    const m=normalizeSnapshot(value);
+    // defineProperty creates an OWN property even for "__proto__" (plain assignment would change the prototype)
+    if(m)Object.defineProperty(result,id,{value:m,enumerable:true,writable:true,configurable:true});
+  }
   return result;
 }
 
 /** A played day shows its frozen snapshot over the current member; members who left (archived) still resolve. */
 function lineupPlayer(profile,id,day){
-  const m=memberById(profile,id),past=profile.locks?.[day]?.locked?profile.locks[day].snapshots?.[id]:null;
+  const m=memberById(profile,id),past=profile.locks?.[day]?.locked?ownSnapshot(profile.locks[day].snapshots,id):null;
   return past?{...m,...past,id}:m;
 }
 const lockedDays=profile=>own(profile.locks).slice(0,profile.config.days);

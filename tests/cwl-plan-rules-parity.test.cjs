@@ -146,3 +146,29 @@ test("fail-closed: nothing is stored for unresolvable players, invalid team size
   assert.equal(R.canUnlockDay({...gone},0,{cloudActive:true,planReleased:true,isOwner:false}).reason,"vize_released");
   assert.equal(R.canUnlockDay(gone,0).ok,true);
 });
+
+test("fail-closed: inherited object properties are never players or snapshots (constructor, toString, __proto__, ...)",()=>{
+  const p={members:[{id:"a",name:"A"},{id:"b",name:"B"}],archivedMembers:[],locks:[{locked:true,lineup:["a","b"],snapshots:{}}],config:{slots:2,days:7}};
+  const evil=["constructor","toString","__proto__","hasOwnProperty","valueOf","__defineGetter__","isPrototypeOf"];
+  for(const id of evil){
+    assert.deepEqual(R.confirmDay(p,0,["a",id]),{ok:false,reason:"unknown_player"},"edit of a played day with id "+id);
+    assert.equal(R.lineupPlayer(p,id,0),undefined,"lineupPlayer("+id+")");
+    const open={...p,locks:[]};assert.deepEqual(R.confirmDay(open,0,["a",id]),{ok:false,reason:"unknown_player"},"new day with id "+id);
+  }
+  // normalising a snapshot map must not change prototypes nor lose a real entry whose key looks dangerous
+  const raw=JSON.parse('{"__proto__":{"id":"__proto__","name":"Trick"},"constructor":{"id":"constructor","name":"C"},"ok":{"id":"ok","name":"Echt"}}');
+  const norm=R.normalizeSnapshots(raw);
+  assert.equal(Object.getPrototypeOf(norm),Object.prototype,"prototype untouched");
+  assert.equal(norm.ok.name,"Echt");assert.equal(Object.keys(norm).sort().join(),"__proto__,constructor,ok");
+  assert.equal(({}).name,undefined,"global Object.prototype untouched");
+  // such own entries only resolve for exactly their own played day
+  const real={...p,locks:[{locked:true,lineup:["a","constructor"],snapshots:norm}]};
+  assert.equal(R.confirmDay(real,0,["a","constructor"]).ok,true,"a real own snapshot entry stays valid");
+  assert.equal(R.confirmDay(real,0,["a","constructor"]).entry.snapshots.constructor.name,"C");
+  // valid snapshot-only player and current/archived players remain valid
+  const gone={...p,archivedMembers:[{id:"g",name:"G"}],locks:[{locked:true,lineup:["a","x"],snapshots:{x:R.playerSnapshot({id:"x",name:"Nur Snapshot"})}}]};
+  assert.equal(R.confirmDay(gone,0,["a","x"]).ok,true);assert.equal(R.confirmDay(gone,0,["a","g"]).ok,true);
+  // snapshots that are not plain objects are not a source either
+  for(const bad of [null,[],"x",5,{x:null},{x:"str"},{x:[1]}])
+    assert.equal(R.confirmDay({...p,locks:[{locked:true,lineup:["a","b"],snapshots:bad}]},0,["a","x"]).ok,false,"snapshots "+JSON.stringify(bad));
+});
