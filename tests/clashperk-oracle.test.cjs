@@ -203,3 +203,11 @@ test("a file of another clan and unfinished wars never enter the clan",async()=>
  assert.ok(recent.parsed.ignoredRecentWars>=1,"the war that is still running / ended <3 days ago is reported as ignored");
  assert.ok(!recent.plan.insert.some(w=>w.war_type==="normal"),"it is not stored as finished history");
 });
+
+test("the oracle drives the same pipeline order as the app (no silent drift between test wiring and product code)",()=>{
+ const app=fs.readFileSync(path.join(__dirname,"../cwl-stats.mjs"),"utf8");
+ const order=["classifyBooks(books,","parseClashPerkSheets(sheets,","parseClashPerkMissedOnly(","readStoredContext(sb,","collectAutomaticEvidence(parsed,",
+  "planClashPerkMerge(parsed,old,","evidenceForWars(evidence.facts,","previewClashPerkEvidence(sb,"];
+ let at=app.indexOf("async function importClashPerkFiles");assert.ok(at>0);
+ for(const step of order){const next=app.indexOf(step,at);assert.ok(next>=at,"missing or reordered: "+step);at=next;}
+});
