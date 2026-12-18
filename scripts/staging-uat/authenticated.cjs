@@ -77,7 +77,8 @@ const canon=v=>Array.isArray(v)?"["+v.map(canon).join(",")+"]":v&&typeof v==="ob
  "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}":JSON.stringify(v);
 const digest=v=>crypto.createHash("sha256").update(canon(v)).digest("hex").slice(0,16);
 async function snapshot(request,s,clan,canReadEvidence=true){
- const all=(t,filter="")=>rest(request,s,t+"?select=*&clan_id=eq."+clan+filter+"&order=war_key,attack_order,attacker_tag,player_tag");
+ const ORDER={cwl_stat_wars:"war_key",cwl_stat_attacks:"war_key,attacker_tag,attack_order",cwl_stat_missed:"war_key,player_tag"};
+ const all=(t,filter="")=>rest(request,s,t+"?select=*&clan_id=eq."+clan+filter+"&order="+ORDER[t]);
  const warRows=await all("cwl_stat_wars","&war_key=like.cp:*"),attackRows=await all("cwl_stat_attacks","&war_key=like.cp:*"),
   missedRows=await all("cwl_stat_missed","&war_key=like.cp:*");
  // Everything that is NOT an imported cp: war (API/collector/live wars with their attacks and missed rows) must never move.
