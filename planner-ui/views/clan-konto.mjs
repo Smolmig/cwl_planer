@@ -13,7 +13,7 @@ export function renderClanKonto(ctx) {
     h("p", { class: "pl-sub", text: state.role === "guest" ? "Du bist als Gast unterwegs." : "Deine Clans, Zugriff und Kontoeinstellungen." })), h("div", { class: "pl-actions" }, ctx.helpButton("clan-konto"))));
 
   const clans = surface({ title: "Meine Clans", flush: true }, state.role === "guest"
-    ? h("div", { style: "padding:14px", class: "pl-stack" }, h("p", { class: "pl-muted", text: "Gäste haben keinen gespeicherten Clan. Melde dich an, um Clans zu verbinden und zu speichern." }), h("div", { class: "pl-actions" }, button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "ck-auth" })))
+    ? h("div", { style: "padding:14px", class: "pl-stack" }, h("p", { class: "pl-muted", text: "Als Gast bleibt dein Entwurf nur in diesem Browser. Er wird nicht in die Cloud gespeichert und nicht automatisch in ein Konto übernommen. Melde dich an, um Clans zu verbinden." }), h("div", { class: "pl-actions" }, button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "ck-auth" }), state.guest.source ? button("Entwurf zurücksetzen", { onClick: ctx.confirmResetGuest, key: "ck-guest-reset" }) : null))
     : list(state.clans.map(c => row({ title: c.name, sub: `${c.tag} · ${c.members} Mitglieder`, lead: "tools", trail: [chip(ROLE_LABEL[c.role], roleTone(c.role)), c.tag === state.clan?.tag ? chip("Aktiv", "good", "check") : null], onClick: () => ctx.switchClan(c.tag), key: "clan:" + c.tag, ariaLabel: `${c.name} wechseln` }))));
 
   const connect = surface({ title: "Weiteren Clan verbinden" }, h("p", { class: "pl-muted", text: "Größe und Saisondaten kommen aus Clash. Der Tag allein macht dich nicht zum Eigentümer." }),
@@ -48,6 +48,6 @@ function legacyPanel(ctx) {
   if (res && !res.ok) body.push(h("p", { class: "pl-hint err", role: "alert", style: "margin-top:10px", text: res.message }));
   if (res?.ok) body.push(h("div", { style: "margin-top:10px" }, list(res.profiles.map(p => row({ title: p.name, sub: `${p.participating} von ${p.memberCount} im Plan · ${p.archiveCount} Archive`, lead: "archive",
     trail: state.role === "guest" ? button("Als Entwurf öffnen", { key: "legacy-open:" + p.index, onClick: () => ctx.adoptLegacy(toGuestDraft(res.raw[p.index])) }) : chip("Nur Vorschau"), })))),
-    state.role !== "guest" ? h("p", { class: "pl-hint", text: "Bestehende Cloud-Clans werden nie überschrieben. Übernahme erfolgt als Gast-Entwurf und bewusst nach der Anmeldung." }) : null);
+    state.role !== "guest" ? h("p", { class: "pl-hint", text: "Bestehende Cloud-Clans werden nie überschrieben. Ein Altbackup lässt sich nur als Gast-Entwurf öffnen; in dein Konto wird nichts automatisch übernommen." }) : null);
   return surface({ title: "Altdaten übernehmen", cls: "pl-legacy" }, ...body);
 }

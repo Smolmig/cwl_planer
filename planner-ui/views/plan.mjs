@@ -3,6 +3,7 @@ import { surface, row, list, chip, button, segmented, banner, emptyState, errorS
 import { computePlan, participants, planToText } from "../plan-adapter.mjs";
 import { can } from "../permissions.mjs";
 import { renderOnboarding } from "./onboarding.mjs";
+import { guestBanner } from "../components/guest-notice.mjs";
 
 export const planModel = state => {
   const slots = state.cwl.sizeConfirmed ? state.cwl.size : null;
@@ -19,9 +20,7 @@ export function renderPlan(ctx) {
     h("div", {}, h("span", { class: "pl-eyebrow", text: "Planung" }), h("h1", { text: "CWL-Plan" }),
       h("p", { class: "pl-sub", text: `${state.clan.name} · ${state.playedDays.length}/7 gespielt` })),
     h("div", { class: "pl-actions" }, ctx.helpButton("plan"))));
-  if (state.role === "guest") page.append(banner({ title: "Gastmodus · temporäre Planung", iconName: "info", tone: "info",
-    text: "Dein Plan wird nirgends gespeichert, auch nicht in der Cloud. Beim Neuladen oder Wechseln des Clans geht er verloren. Zum Speichern und gemeinsamen Planen anmelden.",
-    actions: [button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "guest-auth" })] }));
+  page.append(...[guestBanner(ctx)].filter(Boolean));
 
   if (plan.status === "provisional") {
     page.append(surface({ title: "Vorläufige Teilnehmerplanung" },

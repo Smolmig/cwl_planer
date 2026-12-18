@@ -155,15 +155,15 @@ test("guest flow: invalid, unknown, rate-limited and offline tags, then a tempor
     assert.equal(await page.locator('[data-key="ob-retry"]').count(),1,"network errors offer retry");
     await tag.fill("2pq");await page.locator('[data-key="ob-load"]').click();
     await page.waitForSelector(".pl-lineup");
-    assert.match(await page.locator(".pl-banner").first().textContent(),/Gastmodus.*nicht in der Cloud/);
+    assert.match(await page.locator(".pl-banner").first().textContent(),/Gastmodus.*keine Cloud/);
     assert.equal(await page.locator(".pl-lineup li").count(),15);
     // Locked, but visible and explained (no empty misleading tabs).
     await go(page,"statistik");assert.match(await page.locator(".pl-lockbox").textContent(),/Konto und verbundenem Clan/);
     await go(page,"clan-tools");assert.match(await page.locator(".pl-lockbox").first().textContent(),/Konto/);
-    await go(page,"clan-konto");assert.match(await page.locator(".pl-surface").first().textContent(),/Gäste haben keinen gespeicherten Clan/);
-    // A guest never writes plan data: only the UI theme key may be set.
-    const keys=await page.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage)]);
-    assert.deepEqual(keys.filter(k=>!/^cwl_planer_ui_v2$/.test(k)),[],"guest session writes no planning data");
+    await go(page,"clan-konto");assert.match(await page.locator(".pl-surface").first().textContent(),/nur in diesem Browser/);
+    // A guest writes only the UI theme key and the own browser-local draft key; never old-planner or cloud keys, nothing in sessionStorage.
+    const keys=await page.evaluate(()=>[...Object.keys(localStorage),...Object.keys(sessionStorage).map(k=>"session:"+k)]);
+    assert.deepEqual(keys.filter(k=>!/^(cwl_planer_ui_v2|cwl_planer_guest_v1)$/.test(k)),[],"guest session writes only theme and own draft key");
     // Auth dialog explains the take-over, links to the existing login, closes with Escape and returns focus.
     await go(page,"plan");
     await page.locator('[data-key="guest-auth"]').click();
@@ -194,7 +194,7 @@ test("legacy backup: read-only inspection, errors, adoption as temporary guest d
     assert.match(await page.locator(".pl-main").textContent(),/Vorläufige Teilnehmerplanung/);
     assert.match(await page.locator(".pl-main").textContent(),/18\s*Teilnehmer vorgemerkt/);
     assert.equal(await page.locator(".pl-lineup").count(),0,"no invented team size, no lineup until Clash confirms the size");
-    assert.equal(await page.evaluate(()=>Object.keys(localStorage).join()),before,"adoption writes nothing");
+    assert.equal(await page.evaluate(()=>Object.keys(localStorage).filter(k=>k!=="cwl_planer_guest_v1").join()),before,"adoption writes only the own guest-draft key");
     await page.ctx.close();
     // Signed-in owners can inspect but never overwrite a cloud clan with the old file.
     const owner=await open(browser,base,{role:"owner"},{width:390});await go(owner,"clan-konto");
@@ -423,7 +423,7 @@ test("played days are really locked in the UI; guests never get a played state; 
     await p.ctx.close();
     p=await open(browser,base,{role:"guest",nav:"A"});
     txt=await p.locator("main").textContent();
-    assert.ok(!/Als gespielt speichern|tatsächlich gespielt/.test(txt),"guest sees no played state");assert.match(txt,/geht er verloren/);
+    assert.ok(!/Als gespielt speichern|tatsächlich gespielt/.test(txt),"guest sees no played state");assert.match(txt,/Vorschau/);
     await go(p,"statistik");await p.locator('[data-key="sync"]').click();
     assert.match(await p.locator(".pl-pop").textContent(),/Simulierter Stand/);assert.ok(!/Kriegsstatistik/.test(await p.locator(".pl-pop").textContent()),"guest gets no private statistics freshness");
     await p.ctx.close();
@@ -490,5 +490,134 @@ test("statistics series keeps real gaps: a missing week breaks the line and is n
     assert.ok(lines>=2,"gap splits the line into separate runs (got "+lines+")");
     assert.match(await p.locator("svg.pl-spark").getAttribute("aria-label"),/mit Lücken/);
     await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+const OLD_PLANNER_KEY="cwl_planer_mobile_v9";
+const OLD_PLANNER_DATA=JSON.stringify({profiles:[{id:"p1",name:"Alter Offline-Clan",members:[{id:"x",name:"Alt"}]}],note:"muss byte-identisch bleiben"});
+async function guestPage(browser,base,ctx,o={}){
+  const page=await ctx.newPage();page.errors=[];page.external=[];
+  page.on("pageerror",e=>page.errors.push(e.message));
+  page.on("request",r=>{if(new URL(r.url()).hostname!=="127.0.0.1")page.external.push(r.url())});
+  await page.goto(urlFor(base,{role:"guest",clan:"none",nav:"A",...o}));await page.waitForSelector(".pl-main .pl-page");return page;
+}
+async function loadGuestClan(page,tag="#2PQ"){
+  await page.locator('[data-key="ob-tag"]').fill(tag);await page.locator('[data-key="ob-load"]').click();
+  await page.waitForSelector(".pl-lineup");
+}
+
+test("guest draft persists in this browser across reloads: own key only, no cloud, old planner data untouched",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,v)},[OLD_PLANNER_KEY,OLD_PLANNER_DATA]);
+    let page=await guestPage(browser,base,ctx);
+    await loadGuestClan(page);
+    // edit the Kader: first non-fixed participant leaves the plan
+    const edited=await page.evaluate(()=>{const s=window.__planner.store.get();const m=s.members.find(x=>x.participating&&!x.fixed);window.__planner.ctx.updateMember(m.id,{participating:false});return m.id});
+    const raw=await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1"));
+    const saved=JSON.parse(raw);
+    assert.deepEqual(Object.keys(saved).sort(),["clan","cwl","loadedAt","members","savedAt","source","v"],"only whitelisted fields are stored");
+    assert.equal(saved.source,"tag");assert.equal(saved.members.find(m=>m.id===edited).participating,false);
+    assert.ok(!/stats|lockedLineups|role|attacks|wars/.test(raw),"no statistics, played days or role in the guest draft");
+    // reload: the draft comes back, banner says where it lives
+    await page.reload();await page.waitForSelector(".pl-lineup");
+    const st=await page.evaluate(()=>{const s=window.__planner.store.get();return{clan:s.clan.name,role:s.role,restored:s.guest.restored}});
+    assert.equal(st.clan,"Demo Fighters");assert.equal(st.role,"guest");assert.equal(st.restored,true);
+    assert.equal(await page.evaluate(id=>window.__planner.store.get().members.find(m=>m.id===id).participating,edited),false,"Kader edit survived the reload");
+    const txt=await page.locator("main").textContent();
+    assert.match(txt,/nur in diesem Browser gespeichert/);assert.match(txt,/keine Cloud, kein Backup, keine automatische Übernahme/);assert.match(txt,/Zuletzt gespeichert/);
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),OLD_PLANNER_KEY),OLD_PLANNER_DATA,"old offline planner data is byte-identical");
+    assert.deepEqual(await page.evaluate(()=>Object.keys(localStorage).filter(k=>!/^cwl_planer_(ui_v2|guest_v1|mobile_v9)$/.test(k))),[],"no other keys");
+    assert.equal(await page.evaluate(()=>Object.keys(sessionStorage).length),0);
+    assert.deepEqual(page.external,[],"no cloud or external request for the guest draft");
+    // a signed-in session in the same browser never reads or changes the guest draft
+    const owner=await ctx.newPage();await owner.goto(urlFor(base,{role:"owner",nav:"A"}));await owner.waitForSelector(".pl-main .pl-page");
+    assert.equal(await owner.evaluate(()=>window.__planner.store.get().role),"owner");
+    assert.equal(await owner.evaluate(k=>localStorage.getItem(k),"cwl_planer_guest_v1"),await page.evaluate(k=>localStorage.getItem(k),"cwl_planer_guest_v1"),"owner session leaves the guest draft alone");
+    assert.match(await owner.evaluate(()=>window.__planner.store.get().clan.name),/Demo Fighters/);assert.equal(await owner.evaluate(()=>window.__planner.store.get().guest.source),null);
+    await owner.close();
+    assert.deepEqual(page.errors,[]);await ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("guest draft: explicit confirmed reset deletes it; cancel keeps it; reload afterwards starts empty",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});
+    const page=await guestPage(browser,base,ctx);await loadGuestClan(page);
+    assert.ok(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")));
+    await page.locator('[data-key="guest-reset"]').click();await page.waitForSelector("dialog[open]");
+    assert.match(await page.locator("dialog[open]").textContent(),/aus diesem Browser gelöscht/);
+    await page.locator('[data-key="guest-reset-cancel"]').click();
+    assert.ok(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),"cancel keeps the draft");
+    await page.locator('[data-key="guest-reset"]').click();await page.locator('[data-key="guest-reset-confirm"]').click();
+    await page.waitForSelector('[data-key="ob-tag"]');
+    assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),null);
+    await page.reload();await page.waitForSelector('[data-key="ob-tag"]');
+    assert.equal(await page.evaluate(()=>window.__planner.store.get().clan),null,"nothing is restored after a reset");
+    // loading a different tag after the reset works and is stored again
+    await loadGuestClan(page);assert.ok(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")));
+    // switching the clan goes through the same confirmed reset
+    await page.locator('[data-key="clanchip"]').click();await page.locator('[data-key="sw-guest"]').click();
+    await page.waitForSelector('[data-key="guest-reset-confirm"]');await page.locator('[data-key="guest-reset-confirm"]').click();
+    await page.waitForSelector('[data-key="ob-tag"]');assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),null);
+    assert.deepEqual(page.errors,[]);await ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("guest draft: unreadable, newer-format and blocked storage are reported honestly and never destroy data",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    // unreadable entry: ignored with a notice, app still works
+    let ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(()=>localStorage.setItem("cwl_planer_guest_v1","{kaputt"));
+    let page=await guestPage(browser,base,ctx);
+    assert.match(await page.locator("main").textContent(),/nicht lesbar/);
+    await loadGuestClan(page);assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1"))).clan.name,"Demo Fighters","a new draft replaces the unreadable one");
+    await ctx.close();
+    // newer format: never overwritten
+    ctx=await browser.newContext({viewport:{width:390,height:844}});
+    const newer=JSON.stringify({v:2,future:"data"});
+    await ctx.addInitScript(v=>localStorage.setItem("cwl_planer_guest_v1",v),newer);
+    page=await guestPage(browser,base,ctx);
+    assert.match(await page.locator("main").textContent(),/neueren App-Version/);
+    await loadGuestClan(page);
+    assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),newer,"newer-format draft stays untouched");
+    assert.match(await page.locator("main").textContent(),/neueren App-Version/);
+    await ctx.close();
+    // storage full / unavailable: plan keeps working, user is told it will not survive a reload
+    ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(()=>{const set=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(k==="cwl_planer_guest_v1"){const e=new Error("full");e.name="QuotaExceededError";throw e}return set.call(this,k,v)}});
+    page=await guestPage(browser,base,ctx);await loadGuestClan(page);
+    assert.match(await page.locator("main").textContent(),/Speicher dieses Browsers ist voll/);
+    assert.equal(await page.locator(".pl-lineup").count(),1);assert.deepEqual(page.errors,[]);
+    await ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("legacy backup adoption is stored as the guest draft only, asks before replacing one, and leaves the old file and key alone",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,v)},[OLD_PLANNER_KEY,OLD_PLANNER_DATA]);
+    const page=await guestPage(browser,base,ctx);
+    const backup=JSON.stringify({kind:"cwl-app-backup",dataVersion:9,app:{profiles:[{id:"p1",name:"Alter Clan",members:Array.from({length:20},(_,i)=>({id:"a"+i,name:"Alt"+i,participating:i<18}))}]}});
+    await go(page,"clan-konto");
+    await page.setInputFiles("#legacy-file",{name:"backup.json",mimeType:"application/json",buffer:Buffer.from(backup)});
+    await page.waitForSelector('[data-key="legacy-open:0"]');await page.locator('[data-key="legacy-open:0"]').click();
+    await page.waitForSelector("h1:text('CWL-Plan')");
+    const saved=JSON.parse(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")));
+    assert.equal(saved.source,"legacy");assert.equal(saved.clan.name,"Alter Clan");assert.equal(saved.cwl.sizeConfirmed,false);assert.equal(saved.members.length,20);
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),OLD_PLANNER_KEY),OLD_PLANNER_DATA,"old planner key untouched");
+    await page.reload();await page.waitForSelector("h1:text('CWL-Plan')");
+    assert.equal(await page.evaluate(()=>window.__planner.store.get().clan.name),"Alter Clan","adopted draft survives a reload");
+    // adopting again while a draft exists asks first
+    await go(page,"clan-konto");
+    await page.setInputFiles("#legacy-file",{name:"backup.json",mimeType:"application/json",buffer:Buffer.from(backup)});
+    await page.waitForSelector('[data-key="legacy-open:0"]');await page.locator('[data-key="legacy-open:0"]').click();
+    await page.waitForSelector('[data-key="legacy-replace-cancel"]');await page.locator('[data-key="legacy-replace-cancel"]').click();
+    assert.equal(await page.evaluate(()=>window.__planner.store.get().clan.name),"Alter Clan");
+    assert.deepEqual(page.errors,[]);await ctx.close();
   }finally{await browser.close();server.close();}
 });

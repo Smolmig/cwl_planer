@@ -272,3 +272,35 @@ test("isolation: nothing in the existing app links to planner-ui and the preview
   const html=fs.readFileSync(path.join(root,"planner-ui","preview.html"),"utf8");
   assert.match(html,/noindex/);assert.match(html,/location\.hostname/);assert.match(html,/nicht Teil der veröffentlichten App/);
 });
+
+test("guest store: own key only, whitelisted fields, sanitising, honest failures, newer format is never overwritten",async()=>{
+  const {createGuestStore,toStoredDraft,GUEST_STORAGE_KEY,MAX_GUEST_BYTES}=await imp("guest-store.mjs");
+  const touched=new Set();const data=new Map();
+  const mem={getItem:k=>{touched.add(k);return data.has(k)?data.get(k):null},setItem:(k,v)=>{touched.add(k);data.set(k,v)},removeItem:k=>{touched.add(k);data.delete(k)}};
+  const gs=createGuestStore({storage:mem,now:()=>1234});
+  assert.equal(GUEST_STORAGE_KEY,"cwl_planer_guest_v1");assert.deepEqual(gs.read(),{status:"empty"});
+  const draft={clan:{tag:"#2PQ",name:"Demo"},members:[{id:"m1",name:"A".repeat(100),playerTag:"#X",townHall:99,participating:true,fixed:1,priority:99,threeStar:"zzz",statuses:["a"],role:"owner",stats:{x:1},clanRole:"leader"}],cwl:{sizeConfirmed:true,size:15},source:"tag",loadedAt:5,role:"owner",stats:{wars:[1]}};
+  assert.deepEqual(gs.write(draft),{ok:true,savedAt:1234});
+  const raw=JSON.parse(data.get(GUEST_STORAGE_KEY));
+  assert.deepEqual(Object.keys(raw).sort(),["clan","cwl","loadedAt","members","savedAt","source","v"]);
+  const m=raw.members[0];assert.equal(m.name.length,40);assert.equal(m.townHall,null);assert.equal(m.fixed,true);assert.equal(m.priority,10);assert.equal(m.threeStar,"unknown");assert.equal(m.statuses.length,7);assert.ok(!("role" in m)&&!("stats" in m));
+  const r=gs.read();assert.equal(r.status,"ok");assert.equal(r.savedAt,1234);assert.deepEqual(r.draft.cwl,{sizeConfirmed:true,size:15});
+  assert.deepEqual([...touched],[GUEST_STORAGE_KEY],"only its own key is ever touched (never the old planner or cloud keys)");
+  // season size is stored only when confirmed and plausible
+  assert.deepEqual(toStoredDraft({...draft,cwl:{sizeConfirmed:true,size:17}}).cwl,{sizeConfirmed:false,size:null});
+  assert.deepEqual(toStoredDraft({...draft,cwl:{sizeConfirmed:false,size:15}}).cwl,{sizeConfirmed:false,size:null});
+  // corrupt / wrong shape
+  data.set(GUEST_STORAGE_KEY,"{kaputt");assert.equal(gs.read().status,"corrupt");
+  data.set(GUEST_STORAGE_KEY,JSON.stringify({v:1,clan:{name:"x"},members:[]}));assert.equal(gs.read().status,"corrupt");
+  // newer format: reported and never overwritten, until an explicit clear
+  const newer=JSON.stringify({v:2,x:1});data.set(GUEST_STORAGE_KEY,newer);
+  assert.equal(gs.read().status,"newer");assert.deepEqual(gs.write(draft),{ok:false,reason:"newer_blocked"});assert.equal(data.get(GUEST_STORAGE_KEY),newer);
+  assert.deepEqual(gs.clear(),{ok:true});assert.equal(data.has(GUEST_STORAGE_KEY),false);assert.equal(gs.write(draft).ok,true);
+  // size cap, quota, unavailable
+  const big={...draft,members:Array.from({length:80},(_,i)=>({id:"m"+i,name:"N",statuses:Array(7).fill("x".repeat(12))}))};
+  assert.ok(JSON.stringify(toStoredDraft(big)).length<MAX_GUEST_BYTES);
+  const quota=createGuestStore({storage:{getItem:()=>null,setItem(){const e=new Error("full");e.name="QuotaExceededError";throw e},removeItem(){}}});
+  assert.deepEqual(quota.write(draft),{ok:false,reason:"quota"});
+  const off=createGuestStore({storage:{getItem(){throw new Error("denied")},setItem(){throw new Error("denied")},removeItem(){throw new Error("denied")}}});
+  assert.equal(off.read().status,"unavailable");assert.deepEqual(off.write(draft),{ok:false,reason:"unavailable"});assert.deepEqual(off.clear(),{ok:false,reason:"unavailable"});
+});

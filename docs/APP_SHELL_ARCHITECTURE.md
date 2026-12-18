@@ -44,7 +44,7 @@ Beide Varianten teilen **dieselbe Routentabelle**; die Wahl ist Konfiguration (`
 
 Umgesetzt in der Vorschau, mit **Fixture-Adapter** für das Laden per Tag (`roster-source.mjs`: erfolgreich, nicht gefunden, ungültig, Limit, Netzfehler):
 - Onboarding ohne Clan: Tag-Eingabe, Fehlerzustände, Liste der gesperrten Funktionen mit Kurzgrund, Anmelden/Registrieren (verweist auf den bestehenden Login).
-- Gast: temporärer Plan nur im Speicher (**offen mit #356:** Browser-lokale Persistenz oder reine Sitzung? Aktuell geht der Entwurf beim Neuladen/Clanwechsel verloren und die UI sagt das ausdrücklich). Gäste haben keinen „gespielt“-Zustand; Test belegt, dass keine Planungsdaten in `localStorage`/`sessionStorage` landen. Statistik, Clan-Tools, Teilen sind sichtbar, aber erklärt gesperrt. Provisorische Teilnehmerliste ohne offizielle Teamgröße (Teamgröße nur „laut Clash bestätigt“ oder „noch nicht bestätigt“, nie manuell).
+- Gast: Entwurf **browser-lokal über Sitzungen** (verbindlich seit 18.12., [GUEST_DRAFT_CONTRACT.md](GUEST_DRAFT_CONTRACT.md)): eigener Schlüssel, keine Cloud, kein Gastbackup, keine automatische Kontoübernahme, nur bewusstes Zurücksetzen. Gäste haben keinen „gespielt“-Zustand; Test belegt, dass nur der eigene Entwurfsschlüssel (und Theme) geschrieben wird, `cwl_planer_mobile_v9` byte-identisch bleibt und nichts nach außen geht. Statistik, Clan-Tools, Teilen sind sichtbar, aber erklärt gesperrt. Provisorische Teilnehmerliste ohne offizielle Teamgröße (Teamgröße nur „laut Clash bestätigt“ oder „noch nicht bestätigt“, nie manuell).
 - Altdaten: `inspectLegacyBackup` liest ein altes Offline-Backup **nur lesend** und macht daraus einen temporären Gastentwurf (`persisted:false`). Nichts wird gelöscht, hochgeladen oder überschrieben.
 
 **Nicht umgesetzt (Gate):** Das echte Laden öffentlicher Clandaten braucht einen begrenzten serverseitigen Proxy (Rate Limit, nur öffentliche Felder, kein Schlüssel im Browser). Das ist Backend-Arbeit und liegt außerhalb dieses isolierten Pakets (#356). Der Cloud-Start/Login der echten App wurde nicht verändert.
@@ -115,7 +115,7 @@ Die isolierte Shell ist als Architekturgrundlage abgenommen, **nicht** für Inte
 - Historische Aufstellungen behalten ihren Zustand bei Umbenennung, RH-Änderung und Austritt: echte Spieler-Snapshots (wie `lineupPlayer`), Quelle manuell/API, gültige Lineup-Größe, Rollen-/Schreibgrenzen; Anzeige und Export dürfen nicht auf aktuelle Mitglieder zurückfallen (der Adapter setzt bisher `snapshots: {}`). Regressionstests dazu.
 - Der Fixture-Clanwechsel ist kein Nachweis echter Draft-/Cloud-Persistenz: autoritativen Zustand je Clan laden, keine Verluste/Überschreibungen.
 - `planner-ui/` aus Pages-/TEST-Builds ausschließen (außer ausdrücklich freigegebene Testvorschau); vorhandene Testversionen #492/#493/#495 nicht überschreiben.
-- Gast-Persistenz ist eine getrennte Produktentscheidung in #356 (Empfehlung des Reviews: browser-lokal über Reload, keine Cloud, kein Gastbackup, bewusstes Löschen/Wechselverhalten).
+- Gast-Persistenz: **entschieden und umgesetzt** (siehe GUEST_DRAFT_CONTRACT.md); im echten Produkt zusätzlich mit echter iPhone-/PWA-Prüfung (Speicherbereinigung durch Safari).
 
 ## 9. Nicht geprüft / offen
 

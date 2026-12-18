@@ -9,7 +9,8 @@ import { topicsForContext, topicById } from "./help-content.mjs";
 import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
 import { manualRefreshPolicy } from "./data-status.mjs";
 import { DEMO_CLANS } from "./fixtures.mjs";
-import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, seasonState } from "./workspace.mjs";
+import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
+import { createGuestStore } from "./guest-store.mjs";
 import { playedDaysOf } from "./plan-adapter.mjs";
 import { ROLES, can } from "./permissions.mjs";
 
@@ -38,6 +39,8 @@ export function initialState(opts = {}) {
     route: "plan", sub: null, themeMode: "dark", clans: DEMO_CLANS.map(c => ({ ...c })),
     onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
     help: { query: "", topic: null }, goldpassTab: "cwl",
+    // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
+    guest: { source: null, savedAt: null, restored: false, storage: "ok" },
   };
 }
 
@@ -48,6 +51,14 @@ export async function mountPlanner(root, opts = {}) {
   store.set({ themeMode: theme.mode });
   const roster = opts.rosterSource || createFixtureRosterSource({ delayMs: opts.rosterDelayMs ?? 350 });
   const refresher = opts.refreshSource || createFixtureRefreshSource({ delayMs: opts.refreshDelayMs ?? 250 });
+  const guestStore = opts.guestStore || createGuestStore({ now: () => now() });
+  // Restore this browser's guest draft. Only for guests without a clan in this session (an explicit demo/preview clan wins),
+  // and never for signed-in roles: the guest draft is not account data and is never transferred automatically.
+  if (store.get().role === "guest" && !store.get().clan) {
+    const r = guestStore.read();
+    if (r.status === "ok") store.set({ ...restoredGuestWorkspace(r.draft), guest: { source: r.draft.source, savedAt: r.savedAt, restored: true, storage: "ok" } });
+    else if (r.status !== "empty") store.set(s => ({ guest: { ...s.guest, storage: r.status } }));
+  }
   let epoch = 0; // bumped whenever the clan context is replaced; late answers of older contexts are dropped
   const clock = { offset: 0 };
   const now = () => (opts.now ?? Date.now()) + clock.offset;
@@ -81,13 +92,13 @@ export async function mountPlanner(root, opts = {}) {
     },
     openAuth() {
       const body = h("div", { class: "pl-stack" }, h("p", { text: "Mit Konto speicherst du Pläne, planst gemeinsam und nutzt private Statistik." }),
-        h("ol", { class: "pl-steps" }, ...["Anmelden oder registrieren.", "Deinen Clan verbinden. Eine bewusste Übernahme deines Gast-Plans ist optional.", "Bestehende Cloud-Clans werden nie überschrieben."].map(t => h("li", {}, h("span", { text: t })))),
+        h("ol", { class: "pl-steps" }, ...["Anmelden oder registrieren.", "Deinen Clan verbinden.", "Dein Gast-Entwurf bleibt in diesem Browser. Er wird nicht automatisch in dein Konto übernommen.", "Bestehende Cloud-Clans werden nie überschrieben."].map(t => h("li", {}, h("span", { text: t })))),
         h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "auth-go" }, icon("user"), h("span", { text: "Zur Anmeldung" })), button("Später", { variant: "quiet", onClick: () => dlg.close(), key: "auth-later" })));
       const dlg = openDialog({ title: "Anmelden oder registrieren", body });
     },
     openConnectClan() {
       const s = store.get();
-      if (s.role === "guest" || !s.clan) { ctx.navigate("plan"); if (s.clan) ctx.resetGuestClan(); return; } // lookup form lives in the onboarding
+      if (s.role === "guest" || !s.clan) { ctx.navigate("plan"); if (s.clan) ctx.confirmResetGuest(); return; } // lookup form lives in the onboarding
       const dlg = openDialog({ title: "Weiteren Clan verbinden", body: h("div", { class: "pl-stack" },
         h("p", { text: "Einen weiteren Clan verbindest du in der bestehenden App. Der Tag allein macht dich nicht zum Eigentümer; Größe und Saisondaten kommen aus Clash." }),
         h("p", { class: "pl-hint", text: "Die Vorschau übergibt dabei keine Daten und ändert nichts an deinen Clans." }),
@@ -112,14 +123,29 @@ export async function mountPlanner(root, opts = {}) {
         const r = await roster.load(tag);
         if (my !== epoch) return; // reset/switch happened while the lookup was running
         // A lookup by tag is always the public guest view: roster only, season size only if the source confirms one.
-        store.set({ ...guestWorkspace(r), onboarding: { tag: r.clan.tag, status: "idle", error: null } });
+        store.set({ ...guestWorkspace(r), guest: { source: "tag", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" }, onboarding: { tag: r.clan.tag, status: "idle", error: null } });
       } catch (e) {
         if (my !== epoch) return;
         store.set(s => ({ onboarding: { ...s.onboarding, status: "error", error: { code: e.code || "network", message: e.message } } }));
       }
     },
-    resetGuestClan() { epoch++; store.set({ ...emptyWorkspace(), onboarding: { tag: "", status: "idle", error: null } }); ctx.navigate("plan"); },
-    adoptLegacy(draft) { epoch++; store.set(legacyDraftWorkspace(draft)); ctx.toast("Entwurf geöffnet. Er wird nicht gespeichert."); ctx.navigate("plan"); },
+    /** Immediate reset of the in-memory clan context (dev bar / signed-in roles). Guests use confirmResetGuest(). */
+    resetGuestClan() { epoch++; store.set({ ...emptyWorkspace(), guest: { source: null, savedAt: null, restored: false, storage: "ok" }, onboarding: { tag: "", status: "idle", error: null } }); lastSaved = null; ctx.navigate("plan"); },
+    /** Explicit, confirmed reset of the browser-local guest draft. */
+    confirmResetGuest() {
+      const dlg = openDialog({ title: "Entwurf zurücksetzen?", body: h("div", { class: "pl-stack" },
+        h("p", { text: "Dein Gast-Entwurf wird aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen." }),
+        h("p", { class: "pl-hint", text: "Dein altes Offline-Backup und Konten sind davon nicht betroffen." }),
+        h("div", { class: "pl-actions" }, button("Entwurf löschen", { variant: "primary", iconName: "check", key: "guest-reset-confirm", onClick: () => { dlg.close(); ctx.clearGuestDraft(); } }), button("Abbrechen", { variant: "quiet", key: "guest-reset-cancel", onClick: () => dlg.close() }))) });
+    },
+    clearGuestDraft() { guestStore.clear(); ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht"); },
+    adoptLegacy(draft) {
+      const apply = () => { epoch++; lastSaved = null; store.set({ ...legacyDraftWorkspace(draft), guest: { source: "legacy", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" } }); ctx.toast("Entwurf geöffnet und in diesem Browser gespeichert. Dein altes Backup bleibt unverändert."); ctx.navigate("plan"); };
+      const s = store.get();
+      if (!(s.role === "guest" && s.clan && s.guest.source)) return apply();
+      const dlg = openDialog({ title: "Gespeicherten Entwurf ersetzen?", body: h("div", { class: "pl-stack" }, h("p", { text: `Dein gespeicherter Entwurf „${s.clan.name}“ wird durch „${draft.clanName}“ ersetzt.` }),
+        h("div", { class: "pl-actions" }, button("Ersetzen", { variant: "primary", key: "legacy-replace-confirm", onClick: () => { dlg.close(); apply(); } }), button("Abbrechen", { variant: "quiet", key: "legacy-replace-cancel", onClick: () => dlg.close() }))) });
+    },
     switchClan(tag) {
       const s = store.get();
       if (s.role === "guest") return; // guests hold one public clan per session
@@ -163,6 +189,18 @@ export async function mountPlanner(root, opts = {}) {
   }
   const rerender = () => { shell.renderChrome(); return renderRoute(); };
   store.subscribe(() => { rerender(); });
+
+  // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).
+  let lastSaved = null;
+  store.subscribe(s => {
+    if (s.role !== "guest" || !s.clan || !s.guest.source) return;
+    const snapshot = JSON.stringify({ c: s.clan, m: s.members, z: s.cwl, o: s.guest.source });
+    if (snapshot === lastSaved) return;
+    lastSaved = snapshot;
+    const res = guestStore.write({ clan: s.clan, members: s.members, cwl: s.cwl, source: s.guest.source, loadedAt: s.sync[0]?.lastSuccessAt });
+    const next = res.ok ? { ...s.guest, savedAt: res.savedAt, storage: "ok" } : { ...s.guest, storage: res.reason };
+    if (next.storage !== s.guest.storage || next.savedAt !== s.guest.savedAt) store.set({ guest: next }, "silent");
+  });
 
   const applyHash = () => { const { route, sub } = parseHash(location.hash); store.set({ route, sub }); };
   window.addEventListener("hashchange", () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });

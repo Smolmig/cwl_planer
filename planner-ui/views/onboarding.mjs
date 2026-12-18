@@ -1,5 +1,6 @@
 import { h, icon } from "../dom.mjs";
 import { surface, field, button, banner, lockedPanel, row, list } from "../components/ui.mjs";
+import { guestStorageNote } from "../components/guest-notice.mjs";
 
 /** Entry for people without a connected clan: guest or freshly registered. */
 export function renderOnboarding(ctx) {
@@ -19,14 +20,15 @@ export function renderOnboarding(ctx) {
       ob.status === "error" && ob.error?.code !== "invalid_tag" && ob.error?.code !== "not_found" ? button("Erneut versuchen", { onClick: () => ctx.loadClan(), key: "ob-retry" }) : null));
   page.append(h("div", { class: "pl-split" },
     h("div", { class: "pl-stack" }, surface({ title: "Clan über Tag auswählen", spot: true }, form),
-      state.role === "guest" ? banner({ title: "Ohne Konto, ohne Speicherung", iconName: "info", tone: "info", text: "Der Plan bleibt temporär in diesem Browser. Für Speichern, Teilen und Statistik brauchst du ein Konto." }) : null),
+      state.role === "guest" ? banner({ title: "Ohne Konto, nur in diesem Browser", iconName: "info", tone: "info", text: "Dein Entwurf wird in diesem Browser gespeichert (keine Cloud, kein Backup) und bleibt nach dem Neuladen erhalten. Zum Teilen und für Statistik brauchst du ein Konto." }) : null,
+      guestStorageNote(state)),
     h("div", { class: "pl-stack" },
       surface({ title: "Mit Konto zusätzlich" }, list([
         row({ title: "Plan speichern und teilen", sub: "Mit Vize und Beobachtern gemeinsam planen", lead: "share", locked: state.role === "guest" }),
         row({ title: "Statistik und Spielerform", sub: "Private Auswertungen deines Clans", lead: "statistik", locked: state.role === "guest" }),
         row({ title: "Clan-Tools", sub: "Handlungsbedarf, Goldpass, Archiv, Backup", lead: "tools", locked: state.role === "guest" }),
       ]), state.role === "guest" ? h("div", { class: "pl-actions", style: "margin-top:12px" }, button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "ob-auth" })) : null),
-      surface({ title: "Altes Offline-Backup?" }, h("p", { class: "pl-muted", text: "Du kannst ein altes Backup einmalig als Entwurf öffnen. Nichts wird gelöscht oder hochgeladen." }),
+      surface({ title: "Altes Offline-Backup?" }, h("p", { class: "pl-muted", text: "Du kannst ein altes Backup einmalig als Gast-Entwurf öffnen. Das Backup bleibt unverändert, nichts wird hochgeladen." }),
         h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Backup prüfen", { onClick: () => ctx.navigate("clan-konto", "altdaten"), iconName: "upload", key: "ob-legacy" }))))));
   return page;
 }

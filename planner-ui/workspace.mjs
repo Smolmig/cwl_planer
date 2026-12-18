@@ -45,3 +45,13 @@ export function guestWorkspace(result) {
 export function legacyDraftWorkspace(draft) {
   return { clan: { tag: "—", name: draft.clanName }, role: "guest", members: draft.members, cwl: seasonState(null), lockedLineups: {}, stats: freshStats("empty", noStats()), sync: [], ...viewDefaults() };
 }
+
+/** Guest draft restored from this browser (guest-store.mjs). Same shape as a fresh guest lookup, never cloud data. */
+export function restoredGuestWorkspace(draft) {
+  return {
+    clan: { ...draft.clan }, role: "guest", members: draft.members.map(m => ({ ...m })), cwl: seasonState(draft.cwl.sizeConfirmed ? { size: draft.cwl.size, confirmed: true } : null),
+    lockedLineups: {}, stats: freshStats("empty", noStats()),
+    sync: draft.loadedAt ? [{ id: "roster", label: "Mitgliederliste", lastSuccessAt: draft.loadedAt, expectedIntervalMs: null, source: "Clash-Daten (zuletzt in diesem Browser geladen)" }] : [],
+    ...viewDefaults(),
+  };
+}
