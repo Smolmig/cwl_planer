@@ -7,8 +7,8 @@ export const DEMO_CLAN = Object.freeze({ tag: "#2PQ", name: "Demo Fighters", lev
 // confirms for the running season (null = not confirmed: the shell then shows provisional participants only);
 // `played` = number of already played CWL days with a stored, immutable lineup.
 export const DEMO_CLANS = Object.freeze([
-  { tag: "#2PQ", name: "Demo Fighters", role: "owner", members: 32, lastSeen: "heute", seed: 0, cwlSize: 15, played: 2 },
-  { tag: "#LQ8", name: "Demo Reserve", role: "editor", members: 24, lastSeen: "vor 2 Tagen", seed: 3, cwlSize: 15, played: 1, planLocked: true },
+  { tag: "#2PQ", name: "Demo Fighters", role: "owner", members: 32, lastSeen: "heute", seed: 0, cwlSize: 15, played: 2, archived: 3 },
+  { tag: "#LQ8", name: "Demo Reserve", role: "editor", members: 24, lastSeen: "vor 2 Tagen", seed: 3, cwlSize: 15, played: 1, planLocked: true, archived: 2 },
   { tag: "#CJ9", name: "Fiktive Wächter", role: "viewer", members: 41, lastSeen: "vor 5 Tagen", seed: 5, cwlSize: null, played: 0 },
 ]);
 
@@ -29,6 +29,16 @@ export function makeMembers(n = 32, seed = 0) {
     threeStar: ["high", "medium", "unknown", "low"][i % 4],
     statuses: Array(7).fill("auto"),
     clanRole: i === 0 ? "leader" : i < 3 ? "coLeader" : i < 9 ? "admin" : "member",
+  }));
+}
+
+/** Players who left the clan (kept as archived members like the existing app does; strengths cover all five values). */
+export function makeArchivedMembers(n = 0, seed = 0) {
+  const strengths = ["verylow", "high", "low", "medium", "unknown"];
+  return Array.from({ length: n }, (_, i) => ({
+    id: "x" + String(i + 1).padStart(2, "0"), name: ["Ehemalig Adler", "Ehemalig Birke", "Ehemalig Cobalt", "Ehemalig Dorn"][(i + seed) % 4],
+    playerTag: fakeTag(700 + seed * 400 + i), townHall: 16 - (i % 3), participating: false, fixed: false, priority: 0, threeStar: strengths[(i + seed) % 5],
+    statuses: Array(7).fill("auto"), clanRole: "member",
   }));
 }
 

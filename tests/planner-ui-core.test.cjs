@@ -378,3 +378,21 @@ test("motion: shell keyframes equal the accepted Grind Obsidian V4.1 motion (ent
   for(const [g,s] of [["enter","pl-enter"],["dialog-in","pl-dialog-in"],["fill","pl-fill"]])assert.equal(frames(shell,s),frames(grind,g),`${s} must equal Grind ${g}`);
   assert.match(shell,/prefers-reduced-motion:\s*reduce/);
 });
+
+test("lineup dialog candidates: same scope as the existing app's lineup list (all current incl. not registered, archived, snapshot-only), de-duplicated, searchable, selected first",async()=>{
+  const {lineupCandidates,statusLine,displayName,STRENGTH_SHORT}=await imp("components/lineup-picker.mjs");
+  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
+  const legacyShort=eval("("+html.match(/^const STRENGTH_SHORT=(\{[^}]*\});/m)[1]+")");
+  assert.deepEqual({...STRENGTH_SHORT},legacyShort,"strength labels equal the existing app");
+  const m=(id,o={})=>({id,name:"Spieler "+id,playerTag:"#"+id.toUpperCase(),townHall:15,threeStar:"medium",participating:true,fixed:false,...o});
+  const state={members:[m("a"),m("b",{participating:false}),m("c",{fixed:true,name:"Zeta"}),m("d",{name:"Spieler a",playerTag:"#D"})],archivedMembers:[m("g",{participating:false,name:"Gegangen"}),m("a",{name:"Doppelt archiviert"})],
+    lockedLineups:{1:["a","x"]},lockedSnapshots:{1:{x:{id:"x",name:"Nur Snapshot",playerTag:"#X",townHall:14,threeStar:"verylow",fixed:false}}},cwl:{sizeConfirmed:true,size:2},role:"owner"};
+  const ids=(chosen,day=1,q="")=>lineupCandidates(state,new Set(chosen),day,q).map(x=>x.id);
+  assert.deepEqual(ids([]).sort(),["a","b","c","d","g"],"non-participating and archived players are candidates; the archived duplicate of a current id appears once");
+  assert.deepEqual(ids(["g","a"]).slice(0,2),["g","a"],"selected first, by name among themselves (Gegangen < Spieler a)");assert.deepEqual(ids(["a"]).slice(0,1),["a"],"a selected player moves before an alphabetically earlier unselected one");
+  assert.ok(ids(["a","x"]).includes("x"),"a chosen snapshot-only player stays visible");assert.ok(!ids(["a"]).includes("x"),"... but is not offered by itself");
+  assert.deepEqual(ids([],1,"gegang"),["g"]);assert.deepEqual(ids([],1,"#d"),["d"],"search by tag");assert.deepEqual(ids([],1,"nix"),[]);
+  assert.equal(displayName(state,state.members[0]),"Spieler a (#A)","duplicate names are told apart by tag (like the existing displayMemberName)");assert.equal(displayName(state,state.members[2]),"Zeta");
+  assert.equal(statusLine(state,state.members[1]),"aktuell nicht dabei · RH15 · 3★ solide");assert.equal(statusLine(state,state.members[2]),"Fixspieler · CWL dabei · RH15 · 3★ solide");
+  assert.equal(statusLine(state,state.archivedMembers[0]),"nicht mehr im aktuellen Kader · RH15 · 3★ solide");
+});

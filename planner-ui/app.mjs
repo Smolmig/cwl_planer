@@ -13,6 +13,7 @@ import { DEMO_CLANS } from "./fixtures.mjs";
 import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
 import { createGuestStore } from "./guest-store.mjs";
 import { hasLegacyLocal, inspectLegacyLocal } from "./legacy-migration.mjs";
+import { lineupCandidates, displayName, statusLine } from "./components/lineup-picker.mjs";
 import { playedDaysOf, snapshotsFor, getRules, profileOf, rulesContext, lineupPlayer } from "./plan-adapter.mjs";
 import { ROLES, can, planEditable } from "./permissions.mjs";
 
@@ -179,14 +180,20 @@ export async function mountPlanner(root, opts = {}) {
       if (!planEditable(s)) { ctx.toast(s.planLocked ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich" : "Aufstellungen speichern Vize und Eigentümer."); return; }
       if (!s.cwl.sizeConfirmed) { ctx.toast("Die Teamgröße ist noch nicht bestätigt."); return; }
       if (!can.ok) { ctx.toast(can.reason === "previous_days_first" ? "Spiele zuerst die davor liegenden Tage ab." : "Dieser Tag kann gerade nicht bestätigt werden."); return; }
-      const slots = s.cwl.size, chosen = new Set(preset), shown = [...new Map([...s.members.filter(m => m.participating), ...[...chosen].map(id => lineupPlayer(s, id, day)).filter(Boolean)].map(m => [m.id, m])).values()];
+      const slots = s.cwl.size, chosen = new Set(preset);
       const count = h("p", { class: "pl-muted", role: "status", "aria-live": "polite" }), save = button("Speichern", { variant: "primary", iconName: "check", key: "lineup-save", onClick: () => { dlg.close(); ctx.lockDay(day, [...chosen]); } });
       const refresh = () => { count.textContent = `${chosen.size}/${slots} Spieler gewählt`; save.disabled = chosen.size !== slots; };
-      const list = h("ul", { class: "pl-lineup-pick" }, shown.map(m => h("li", {}, h("label", { class: "pl-pick" },
-        h("input", { type: "checkbox", "data-key": "lineup-pick:" + m.id, checked: chosen.has(m.id), onChange: e => { e.target.checked ? chosen.add(m.id) : chosen.delete(m.id); refresh(); } }),
-        h("span", { class: "pl-row-title", text: m.name }), h("span", { class: "pl-th", text: "RH" + (m.townHall ?? "?") })))));
-      const dlg = openDialog({ title: `Tag ${day} – eingesetzte Spieler`, body: h("div", { class: "pl-stack" }, count, list, h("div", { class: "pl-actions" }, save, button("Abbrechen", { variant: "quiet", key: "lineup-cancel", onClick: () => dlg.close() }))) });
-      refresh();
+      const query = h("input", { type: "search", class: "pl-input", placeholder: "Name oder Tag suchen", "aria-label": "Spieler suchen", "data-key": "lineup-search", onInput: () => renderList() });
+      const list = h("ul", { class: "pl-lineup-pick" });
+      // Same candidate scope as the existing app: all current + archived members (also not registered for CWL), with status.
+      const renderList = () => {
+        const cur = store.get(), items = lineupCandidates(cur, chosen, day, query.value);
+        list.replaceChildren(...(items.length ? items.map(m => h("li", {}, h("label", { class: "pl-pick" },
+          h("input", { type: "checkbox", "data-key": "lineup-pick:" + m.id, checked: chosen.has(m.id), onChange: e => { e.target.checked ? chosen.add(m.id) : chosen.delete(m.id); refresh(); } }),
+          h("span", {}, h("b", { class: "pl-row-title", text: displayName(cur, m) }), h("small", { class: "pl-th", text: statusLine(cur, m) }))))) : [h("li", { class: "pl-muted", text: "Keine Spieler gefunden." })]));
+      };
+      const dlg = openDialog({ title: `Tag ${day} – eingesetzte Spieler`, body: h("div", { class: "pl-stack" }, query, count, list, h("div", { class: "pl-actions" }, save, button("Abbrechen", { variant: "quiet", key: "lineup-cancel", onClick: () => dlg.close() }))) });
+      renderList(); refresh();
     },
     /** Confirm a day as played (shared rules): next playable day or an already played day (edit), full lineup; players are frozen as snapshots. */
     lockDay(day, lineup) {

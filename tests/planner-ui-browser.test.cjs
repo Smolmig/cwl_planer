@@ -748,3 +748,46 @@ test("old planner data in this browser is detected read-only and adopted only on
     assert.deepEqual(page.errors,[]);await ctx.close();
   }finally{await browser.close();server.close();}
 });
+
+test("lineup dialog offers the same candidates as the existing app: a non-registered and an archived player (not in the preset) can be confirmed; snapshots stay stable",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    const p=await open(browser,base,{role:"owner",nav:"A"});
+    await go(p,"plan");await p.waitForSelector('[data-key="lock"]');
+    const st=await p.evaluate(()=>{const s=window.__planner.store.get();return{day:s.selectedDay,archived:s.archivedMembers.map(m=>m.id),notRegistered:s.members.filter(m=>!m.participating).map(m=>m.id),size:s.cwl.size}});
+    assert.ok(st.archived.length>=2&&st.notRegistered.length>=1,"fixture has archived and non-registered players");
+    await p.locator('[data-key="lock"]').click();await p.waitForSelector('[data-key="lineup-save"]');
+    const preset=await p.locator('[data-key^="lineup-pick:"]:checked').evaluateAll(els=>els.map(e=>e.dataset.key.slice(12)));
+    const outsider=st.notRegistered.find(id=>!preset.includes(id)),archived=st.archived.find(id=>!preset.includes(id));
+    assert.ok(outsider&&archived,"neither candidate is in the preset");
+    // both are listed with their status, in the existing app's wording
+    assert.match(await p.locator(`[data-key="lineup-pick:${outsider}"]`).locator("xpath=ancestor::label").textContent(),/aktuell nicht dabei/);
+    assert.match(await p.locator(`[data-key="lineup-pick:${archived}"]`).locator("xpath=ancestor::label").textContent(),/nicht mehr im aktuellen Kader/);
+    // search by name narrows the list without losing the selection counter
+    await p.locator('[data-key="lineup-search"]').fill("Ehemalig");
+    assert.ok(await p.locator('[data-key^="lineup-pick:"]').count()>=2);assert.equal(await p.locator(`[data-key="lineup-pick:${outsider}"]`).count(),0);
+    await p.locator('[data-key="lineup-search"]').fill("");
+    // swap two preset players for the two outsiders and really save
+    const drop=preset.filter(id=>!st.notRegistered.includes(id)).slice(-2);
+    for(const id of drop)await p.locator(`[data-key="lineup-pick:${id}"]`).uncheck();
+    assert.equal(await p.locator('[data-key="lineup-save"]').isDisabled(),true);
+    await p.locator(`[data-key="lineup-pick:${outsider}"]`).check();await p.locator(`[data-key="lineup-pick:${archived}"]`).check();
+    assert.equal(await p.locator('[data-key="lineup-save"]').isDisabled(),false);
+    await p.locator('[data-key="lineup-save"]').click();await p.waitForFunction(d=>window.__planner.store.get().lockedLineups[d],st.day);
+    const saved=await p.evaluate(d=>{const s=window.__planner.store.get();return{ids:s.lockedLineups[d],snaps:s.lockedSnapshots[d]}},st.day);
+    assert.ok(saved.ids.includes(outsider)&&saved.ids.includes(archived)&&saved.ids.length===st.size,"the real lineup was stored");
+    for(const id of saved.ids)assert.ok(saved.snaps[id]?.name,"every stored player has a snapshot: "+id);
+    const before=JSON.stringify(saved.snaps[archived]);
+    // later changes of the roster do not rewrite the played day
+    await p.evaluate(id=>window.__planner.ctx.updateMember(id,{name:"Umbenannt",townHall:9}),outsider);await p.waitForTimeout(80);
+    const after=await p.evaluate(({d,o,a})=>{const s=window.__planner.store.get();return{o:s.lockedSnapshots[d][o],a:JSON.stringify(s.lockedSnapshots[d][a]),shown:[...document.querySelectorAll(".pl-lineup .pl-row-title")].map(e=>e.textContent)}},{d:st.day,o:outsider,a:archived});
+    assert.notEqual(after.o.name,"Umbenannt","snapshot of the non-registered player stays frozen");assert.equal(after.a,before);assert.ok(!after.shown.includes("Umbenannt"));
+    // editing the played day shows the archived player as selected (not dropped) and can be saved again unchanged
+    await p.locator(`[data-key="day:${st.day}"]`).click();await p.waitForSelector('[data-key="edit-day"]');
+    await p.locator('[data-key="edit-day"]').click();await p.waitForSelector('[data-key="lineup-save"]');
+    assert.equal(await p.locator(`[data-key="lineup-pick:${archived}"]`).isChecked(),true);assert.equal(await p.locator('[data-key="lineup-save"]').isDisabled(),false);
+    await p.locator('[data-key="lineup-save"]').click();
+    assert.equal(await p.evaluate(({d,a})=>JSON.stringify(window.__planner.store.get().lockedSnapshots[d][a]),{d:st.day,a:archived}),before,"re-saving keeps the frozen snapshot");
+    assert.deepEqual(p.errors,[]);await p.ctx.close();
+  }finally{await browser.close();server.close()}
+});

@@ -91,6 +91,8 @@ Gehört zu [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md). Zweck
 
 ## 8. Befunde (Stand Stufe 2 Plan/Sperren)
 
+**Delta-Review GPT 18.12. (Head `9cb2743f`) abgearbeitet:** (P1) Aufstellungs-Dialog bietet wieder den Kandidatenumfang der alten App (`renderModalList`): alle aktuellen Mitglieder auch ohne CWL-Anmeldung, archivierte Mitglieder (dedupliziert), bereits gewählte reine Snapshot-Spieler, Statuszeile und Suche; Browser-Regression mit nicht angemeldetem und archiviertem Spieler außerhalb des Presets inkl. Speichern, stabilen Snapshots und erneutem Speichern (gegen den alten Stand nachweislich rot). Die Solver-Auswahl blieb unverändert. (P2) `cwl-plan-rules.js` ist fail-closed: unbekannte/ungültige IDs, ungültige Teamgröße (nur 1–50), ungültige Tage/Tagesindex, leere Aufstellung, Entsperren eines nicht gespielten Tages werden abgelehnt; gültige Altregeln, archivierte und Snapshot-Only-Spieler des eigenen gespielten Tags bleiben zulässig; Eingabeprofil wird nie verändert (Negativtests rot gegen den alten Stand, dann grün).
+
 Behoben im Shell-Paket (jeweils mit Test): (1) Prototyp-Nachbildung der Sperrregeln ersetzt durch das gemeinsame Modul `cwl-plan-rules.js`, gegen die Originalfunktionen aus `cloud-app.html` charakterisiert (Mutationen werden erkannt). (2) Ausgetretene Spieler wurden in gespielten Aufstellungen nicht aufgelöst. (3) Aufstellungs-Dialog („genau `slots` Spieler“) und „Gespielte Aufstellung ändern“ fehlten. (4) Die Stärke `verylow` („Normal kein 3★“) wurde im Gast-Speicher und bei der Altbackup-Übernahme stillschweigend zu `unknown` — Datenverlust, behoben. (5) Dialog-/Füll-Animationen und Eintrittsbewegung auf die Grind-Obsidian-Werte angeglichen (Test).
 
 Offen / Gates:

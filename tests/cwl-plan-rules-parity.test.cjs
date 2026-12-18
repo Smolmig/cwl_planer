@@ -115,3 +115,34 @@ test("confirm/unlock decisions follow the day-card and dialog rules with indepen
   assert.equal(R.canUnlockDay(p,1,released).reason,"vize_released");
   assert.equal(R.canUnlockDay(profile(),0).reason,"only_last_day");
 });
+
+test("fail-closed: nothing is stored for unresolvable players, invalid team size, invalid days or an empty/odd lineup (independent expected values)",()=>{
+  const p={members:[{id:"a",name:"A"},{id:"b",name:"B"}],archivedMembers:[],locks:[],config:{slots:2,days:7}};
+  // unknown id: no lineup, no partial snapshot
+  assert.deepEqual(R.confirmDay(p,0,["a","missing"]),{ok:false,reason:"unknown_player"});
+  assert.deepEqual(R.confirmDay(p,0,["a",""]),{ok:false,reason:"unknown_player"});
+  assert.deepEqual(R.confirmDay(p,0,["a",7]),{ok:false,reason:"unknown_player"});
+  assert.equal(R.confirmDay(p,0,"ab").ok,false);assert.equal(R.confirmDay(p,0,null).ok,false);
+  // team size must be a real CWL size
+  for(const slots of [0,-1,1.5,51,NaN,null,undefined,"2"])assert.deepEqual(R.confirmDay({...p,config:{slots,days:7}},0,slots===0?[]:["a","b"]),{ok:false,reason:"invalid_slots"},"slots "+String(slots));
+  assert.equal(R.confirmDay({...p,config:{slots:0,days:7}},0,[]).ok,false,"an empty lineup is never accepted");
+  // invalid days
+  for(const days of [0,8,1.5,NaN,null,undefined])assert.equal(R.confirmDay({...p,config:{slots:2,days}},0,["a","b"]).ok,false,"days "+String(days));
+  for(const day of [-1,7,1.5,NaN,"0",null])assert.equal(R.confirmDay(p,day,["a","b"]).ok,false,"day "+String(day));
+  // unlock: only a day that is really played
+  assert.deepEqual(R.canUnlockDay(p,-1),{ok:false,reason:"only_last_day"});
+  assert.equal(R.canUnlockDay(p,0).ok,false,"nothing played yet");
+  for(const day of [1.5,NaN,"0",null,undefined,7])assert.equal(R.canUnlockDay({...p,locks:[{locked:true,lineup:["a","b"],snapshots:{}}]},day).ok,false,"unlock day "+String(day));
+  assert.equal(R.canUnlockDay({...p,config:{slots:2,days:0},locks:[{locked:true,lineup:["a","b"],snapshots:{}}]},0).ok,false);
+  // valid cases stay valid: normal save, archived player, snapshot-only player of an already played day (edit), owner/Vize, API lock untouched
+  assert.equal(R.confirmDay(p,0,["a","b"]).ok,true);
+  const arch={...p,archivedMembers:[{id:"g",name:"Gegangen"}]};assert.equal(R.confirmDay(arch,0,["a","g"]).ok,true);assert.equal(R.confirmDay(arch,0,["a","g"]).entry.snapshots.g.name,"Gegangen");
+  const gone={...p,locks:[{locked:true,lineup:["a","x"],snapshots:{x:R.playerSnapshot({id:"x",name:"Nur Snapshot"})}}]};
+  const keep=R.confirmDay(gone,0,["a","x"]);assert.equal(keep.ok,true,"a valid snapshot-only player of a played day can stay");assert.equal(keep.entry.snapshots.x.name,"Nur Snapshot");
+  assert.equal(R.confirmDay(gone,0,["a","y"]).reason,"unknown_player","a different unknown player is still rejected");
+  assert.equal(R.confirmDay(gone,1,["a","x"]).reason,"unknown_player","the snapshot only belongs to its own day");
+  // never rewrites historical data: input profile is not mutated
+  const frozen=JSON.stringify(gone);R.confirmDay(gone,0,["a","x"]);R.canUnlockDay(gone,0);assert.equal(JSON.stringify(gone),frozen);
+  assert.equal(R.canUnlockDay({...gone},0,{cloudActive:true,planReleased:true,isOwner:false}).reason,"vize_released");
+  assert.equal(R.canUnlockDay(gone,0).ok,true);
+});

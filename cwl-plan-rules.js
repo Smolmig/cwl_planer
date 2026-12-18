@@ -5,6 +5,10 @@
 (function(root){
 const STRENGTH_KEYS=Object.freeze(["unknown","high","medium","low","verylow"]);
 const own=v=>Array.isArray(v)?v:[];
+// Storage boundary: reject anything that is not a real CWL configuration instead of guessing (fail closed).
+const validDays=d=>Number.isInteger(d)&&d>=1&&d<=7;
+const validSlots=n=>Number.isInteger(n)&&n>=1&&n<=50;
+const validDay=(profile,day)=>validDays(profile.config?.days)&&Number.isInteger(day)&&day>=0&&day<profile.config.days;
 
 function normalizePlayerTag(v){const t=String(v||"").trim().replace(/\s+/g,"").toUpperCase();if(!t)return"";return t.startsWith("#")?t:"#"+t}
 function memberById(profile,id){return own(profile.members).find(m=>m.id===id)||own(profile.archivedMembers).find(m=>m.id===id)}
@@ -46,7 +50,7 @@ const reviewLockedForVize=ctx=>!!(ctx?.cloudActive&&ctx.planReleased&&!ctx.isOwn
  * a new day must be the next playable one; an already played day may always be edited.
  */
 function canConfirmDay(profile,day,ctx={}){
-  if(!Number.isInteger(day)||day<0||day>=profile.config.days)return{ok:false,reason:"invalid_day"};
+  if(!validDay(profile,day))return{ok:false,reason:"invalid_day"};
   if(reviewLockedForVize(ctx))return{ok:false,reason:"vize_released"};
   const played=!!profile.locks?.[day]?.locked;
   if(!played&&ctx.completionBlocked)return{ok:false,reason:"war_not_finished"};
@@ -63,13 +67,16 @@ function buildLockEntry(profile,day,ids){
 function confirmDay(profile,day,ids,ctx={}){
   const can=canConfirmDay(profile,day,ctx);
   if(!can.ok)return can;
+  if(!validSlots(profile.config?.slots))return{ok:false,reason:"invalid_slots"};
   if(!Array.isArray(ids)||new Set(ids).size!==ids.length||ids.length!==profile.config.slots)return{ok:false,reason:"lineup_size"};
+  // every player must resolve (current, archived, or the frozen snapshot of THIS played day); no partial snapshots
+  if(ids.some(id=>typeof id!=="string"||!id||!lineupPlayer(profile,id,day)))return{ok:false,reason:"unknown_player"};
   return{ok:true,edit:can.edit,entry:buildLockEntry(profile,day,ids)};
 }
 /** Unlocking: Vize-block first, then only the last confirmed day; the caller must ask for confirmation. */
 function canUnlockDay(profile,day,ctx={}){
   if(reviewLockedForVize(ctx))return{ok:false,reason:"vize_released"};
-  if(day!==lastUnlockableDay(profile))return{ok:false,reason:"only_last_day"};
+  if(!validDay(profile,day)||!profile.locks?.[day]?.locked||day!==lastUnlockableDay(profile))return{ok:false,reason:"only_last_day"};
   return{ok:true,needsConfirmation:true};
 }
 

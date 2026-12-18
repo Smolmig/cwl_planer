@@ -230,3 +230,11 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 /* Motion identical to the accepted Grind Obsidian V4.1 page (grind-obsidian.css: dialog-in, fill); guarded by a test. */
 @keyframes pl-dialog-in{from{opacity:0;transform:translateY(7px) scale(.98)}to{opacity:1;transform:none}}
 @keyframes pl-fill{from{transform:scaleX(0)}to{transform:scaleX(1)}}
+
+/* Lineup dialog (same candidate scope as the existing app's lineup list) */
+.pl-lineup-pick{list-style:none;margin:0;padding:0;max-height:min(52vh,420px);overflow:auto;display:grid;gap:2px}
+.pl-pick{display:grid;grid-template-columns:auto 1fr;gap:12px;align-items:center;min-height:44px;padding:8px 10px;border-radius:var(--pl-radius-ctl);cursor:pointer}
+.pl-pick:hover{background:var(--pl-hover)}
+.pl-pick input{width:20px;height:20px;accent-color:var(--pl-gold)}
+.pl-pick .pl-row-title{display:block;overflow-wrap:anywhere}
+.pl-pick small{display:block;color:var(--pl-muted);font-size:12px}
