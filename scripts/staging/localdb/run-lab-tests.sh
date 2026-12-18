@@ -16,4 +16,6 @@ for f in lab practice-user lab-sync lab-sim; do "${P[@]}" -f "$repo/scripts/stag
 node "$repo/scripts/staging/migrate/package.cjs" "$D/mig" >/dev/null
 for f in "$D"/mig/0002_*.sql; do "${P[@]}" -f "$f" >/dev/null; done
 for t in "$repo"/scripts/staging/lab/tests/*.sql; do "${P[@]}" -f "$t" | grep -q "passed" && echo "ok $(basename "$t")" || { echo "FAIL $(basename "$t")"; exit 1; }; done
+LAB_DB_PORT="$PORT" node --test "$repo/tests/staging-lab-db-e2e.test.cjs" 2>&1 | tee "$D/e2e.log" | grep -E "^# (pass|fail|skipped)"
+grep -q "^# fail 0" "$D/e2e.log" && grep -q "^# skipped 0" "$D/e2e.log"
 echo "lab-db tests ok"

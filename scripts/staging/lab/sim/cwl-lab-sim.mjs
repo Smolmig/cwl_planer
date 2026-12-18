@@ -18,13 +18,19 @@ export function makeWar({seed,clanTag,oppTag,size=10,startMs,state,attackSlots=2
  const rnd=prng(seed),own=[],opp=[];
  for(let i=0;i<size;i++){own.push({tag:pt(i,"2"),name:"Sim "+(i+1),townhallLevel:12+(i%6),mapPosition:i+1,attacks:[]});
   opp.push({tag:pt(i,"8"),name:"Gegner "+(i+1),townhallLevel:12+((i+2)%6),mapPosition:i+1,attacks:[]})}
- let order=0,stars=0,att=0,dest=0;
+ // Alle möglichen Angriffe in fester Reihenfolge ziehen (Zufall unabhängig von Filtern). Angriffe sind unveränderlich:
+ // ein früherer Zwischenstand ist immer ein Präfix des späteren; "vergessene" Angriffe existieren in keinem Stand.
+ const all=[];
  for(let i=0;i<size;i++)for(let a=0;a<attackSlots;a++){
+  const s=Math.floor(rnd()*4),dr=rnd(),dd=rnd(),d=s===3?100:Math.floor(dd*(s===0?50:99));
   if(forgetPlayers.includes(i)&&a===attackSlots-1)continue;
-  if(rnd()>attackShare)continue;
-  const s=Math.floor(rnd()*4),d=s===3?100:Math.floor(rnd()*(s===0?50:99));
-  own[i].attacks.push({attackerTag:own[i].tag,defenderTag:opp[Math.floor(rnd()*size)].tag,stars:s,destructionPercentage:d,order:++order});
-  stars+=s;att++;dest+=d;
+  all.push({i,s,d,def:Math.floor(dr*size)});
+ }
+ const shown=all.slice(0,Math.round(all.length*attackShare));
+ let order=0,stars=0,att=0,dest=0;
+ for(const x of shown){
+  own[x.i].attacks.push({attackerTag:own[x.i].tag,defenderTag:opp[x.def].tag,stars:x.s,destructionPercentage:x.d,order:++order});
+  stars+=x.s;att++;dest+=x.d;
  }
  const end=startMs+(attackSlots===2?24:24)*3600e3;
  return {state,teamSize:size,attacksPerMember:attackSlots,startTime:iso(startMs),endTime:iso(end),
@@ -58,7 +64,7 @@ export const SCENARIOS={
  "cw-lifecycle":{title:"Normaler Krieg: Vorbereitung → laufend → Ende, 2 vergessene Angriffe",description:"Prüft: laufender Krieg wird nie final; Missed-Log erst nach Kriegsende mit stimmiger Gesamtzahl.",params:{size:10,forget:[3,7],seed:11},
   steps:p=>[
    {label:"Vorbereitung",atMs:T0,response:{state:"preparation"},expect:{snapshot:null}},
-   {label:"laufend, halbe Angriffe",atMs:T0+12*HOUR,response:makeWar({seed:p.seed,clanTag:p.own,oppTag:OPP,size:p.size,startMs:T0,state:"inWar",attackShare:.5}),expect:{finalized:false,missed:0}},
+   {label:"laufend, halbe Angriffe",atMs:T0+12*HOUR,response:makeWar({seed:p.seed,clanTag:p.own,oppTag:OPP,size:p.size,startMs:T0,state:"inWar",attackShare:.5,forgetPlayers:p.forget}),expect:{finalized:false,missed:0}},
    {label:"Ende kurz davor (API setzt noch)",atMs:T0+24*HOUR+30e3,response:makeWar({seed:p.seed,clanTag:p.own,oppTag:OPP,size:p.size,startMs:T0,state:"warEnded",forgetPlayers:p.forget}),expect:{snapshot:null}},
    {label:"Ende bestätigt",atMs:T0+24*HOUR+5*60e3,response:makeWar({seed:p.seed,clanTag:p.own,oppTag:OPP,size:p.size,startMs:T0,state:"warEnded",forgetPlayers:p.forget}),expect:{finalized:true,missedPlayers:p.forget.length}}]},
  "api-errors":{title:"API-Fehler 401/403/429/5xx/Timeout",description:"Fehlerklassen und Wiederholbarkeit; kein Fehler erzeugt Daten oder Nullwerte.",params:{},
