@@ -65,3 +65,9 @@ test("install-pending.sql ist aktuell, atomar und nur für das Testprojekt",()=>
  assert.doesNotMatch(b,/yjldnvfwposfwmzmcsow|service_role\s+key|sb_secret_/);
  assert.match(b,/PROBE_OK/);
 });
+test("Migration 0001 entspricht lab-sim.sql + probe-sim.sql",()=>{
+ const d=p=>fs.readFileSync(path.join(root,p),"utf8");
+ const m=d("scripts/staging/migrations/0001_lab_sim_ci.sql");
+ assert.ok(m.includes(d("scripts/staging/lab/lab-sim.sql"))&&m.includes(d("scripts/staging/lab/probe-sim.sql")),"bundle-pending.sh erneut ausführen");
+ assert.doesNotMatch(m,/^begin;|^commit;/m);
+});
