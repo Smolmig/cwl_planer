@@ -22,7 +22,7 @@ window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthSta
   if(!${admin})return{error:{message:"keine Berechtigung"}};
   if(n==="cwl_lab_list_clans")return{data:window.simOnly?[simc]:(window.withSim?[clan,simc]:[clan])};
   if(n==="cwl_lab_sim_state")return{data:{rows:window.simRows||0,tables:[]}};
-  if(n==="cwl_lab_sim_record"){window.simRows=(window.simRows||0)+1;return{data:"saved"}}
+  if(n==="cwl_lab_sim_record"){window.recN=(window.recN||0)+1;if((window.failRec||[]).includes(window.recN))return{error:{message:"Netzwerkfehler"}};if((window.rejectRec||[]).includes(window.recN))return{data:"conflicting_attacks"};window.simRows=(window.simRows||0)+1;return{data:"saved"}}
   if(n==="cwl_lab_snapshots")return{data:[]};
   if(n==="cwl_lab_sync_status")return{data:{}};
   if(n==="cwl_lab_reset_preview")return{data:{rows:5,digest:"d1",keeps:"Konten bleiben",tables:[{table:"public.cwl_stat_wars",rows:5}]}};
@@ -96,6 +96,26 @@ test("Simulation: Mitten im CWL starten (Schritt 3), danach nächster Tag; Roste
  const ro=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_roster");assert.equal(ro.length,1);assert.ok(ro[0][1].p_members.length===12&&ro[0][1].p_clan==="s1"&&/^2026-12-01T/.test(ro[0][1].p_at));
  await p.selectOption('select[aria-label="Szenario"]',"raid-weekend");await p.click("role=button[name=\"Schritt\"]");await p.click("role=button[name=\"Schritt\"]");
  await p.waitForFunction(()=>calls.filter(c=>c[0]==="cwl_lab_sim_raid").length>=2);
+});
+test("Simulation: Speicherfehler stoppt den Fortschritt (Vorlauf und Einzelschritt), nichts läuft stillschweigend mit Lücke weiter",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;window.failRec=[2];"));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector("#cwl-lab-simwrite");
+ await p.selectOption('select[aria-label="Szenario"]',"cwl-7-days");await p.check("#cwl-lab-simwrite");
+ await p.click('summary:has-text("Erweitert")');await p.fill('input[aria-label="Mit Schritt beginnen"]',"3");await p.dispatchEvent('input[aria-label="Mit Schritt beginnen"]',"change");
+ await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=Vorlauf unvollständig bei Schritt 2");
+ let rec=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record");
+ assert.equal(rec.length,2,"Tag 1 gespeichert, Tag 2 Fehler, Tag 3 nie versucht");
+ // sauberer Neustart: derselbe Vorlauf läuft jetzt komplett (der Fehler war einmalig)
+ await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=Zeilen: 4");
+ rec=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record");assert.equal(rec.length,5,"2 + erneuter Lauf mit 3 Tagen");
+ // Einzelschritt: Fehler beim nächsten Tag lässt den Ablauf stehen; Wiederholen schreibt genau diesen Tag
+ await p.evaluate(()=>{window.failRec=[6]});
+ await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=konnte nicht gespeichert werden");
+ await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=Zeilen: 5");
+ const days=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record").map(c=>c[1].p_war.war_key);
+ assert.equal(days[days.length-1],days[days.length-2],"derselbe Tag wird wiederholt, kein Tag übersprungen");
+ // fachliche Ablehnung im Vorlauf stoppt ebenfalls
+ await p.evaluate(()=>{window.rejectRec=[8]});await p.click("text=Neu starten");await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=abgelehnt: conflicting_attacks");
 });
 test("Roll-/Szenarien-Anzeige: Raid, Ranked, Grind, CWL laufen im Labor",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));

@@ -133,12 +133,29 @@ function simSection(){
  const seed=el("input",{type:"text",inputmode:"numeric",value:String(state.simSeed??""),placeholder:"Startwert (leer = Standard)","aria-label":"Startwert für Zufall"});
  seed.addEventListener("change",()=>{state.simSeed=seed.value;sim=null;state.simLog=[]});
  const startIn=el("input",{type:"number",min:"1",max:"50",value:String(state.simStart??1),"aria-label":"Mit Schritt beginnen"});startIn.addEventListener("change",()=>{state.simStart=Math.max(1,Math.min(50,Number(startIn.value)||1));sim=null;state.simLog=[]});
+ const OKW=/^(saved|already_final)$/;   // Rückgaben der regulären Speicherfunktion, die „sauber gespeichert“ bedeuten; alles andere ist eine fachliche Ablehnung
+ const writeOf=async r=>{
+  if(!(state.simWrite&&sc))return{};
+  try{
+   if(r.snapshot){const x=await rpc("cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed});r.written=String(x);return OKW.test(String(x))?{}:{rejected:String(x)}}
+   if(r.evidence){const x=await rpc("cwl_lab_sim_roster",{p_clan:sc.id,p_at:r.at,p_members:r.evidence});r.written=`${x.observed} Mitglieder gespeichert (Zeitpunkt ${r.at.slice(0,10)})`}
+   if(r.seasons){const x=await rpc("cwl_lab_sim_raid",{p_clan:sc.id,p_seasons:r.seasons});r.written=`${x.inserted??0} neu, ${x.duplicates??0} schon vorhanden`+(x.skipped?` (${x.skipped})`:"")}
+  }catch(e){return{error:e.message}}
+  return{};
+ };
  const step=async all=>{const m=await ld();if(!sim)sim=m.createSim(state.simName,{seed:state.simSeed!==""&&state.simSeed!=null?Number(state.simSeed):undefined,own:sc?.tag});
-  state.simLog=state.simLog||[];let skip=!state.simLog.length?Math.max(0,Number(state.simStart||1)-1):0;   // „Mitten im Ablauf starten“: frühere Schritte werden zuerst in einem Zug geschrieben
-  for(let r;(r=sim.step());){
-   if(state.simWrite&&sc&&r.snapshot){try{r.written=await rpc("cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed})}catch(e){r.written="Fehler: "+e.message}}
-   if(state.simWrite&&sc&&r.evidence){try{const x=await rpc("cwl_lab_sim_roster",{p_clan:sc.id,p_at:r.at,p_members:r.evidence});r.written=`${x.observed} Mitglieder gespeichert (Zeitpunkt ${r.at.slice(0,10)})`}catch(e){r.written="Fehler: "+e.message}}
-   if(state.simWrite&&sc&&r.seasons){try{const x=await rpc("cwl_lab_sim_raid",{p_clan:sc.id,p_seasons:r.seasons});r.written=`${x.inserted??0} neu, ${x.duplicates??0} schon vorhanden`+(x.skipped?` (${x.skipped})`:"")}catch(e){r.written="Fehler: "+e.message}}
+  state.simLog=state.simLog||[];const fresh=!state.simLog.length;
+  // „Mitten im Ablauf starten“: frühere Schritte zuerst in einem Zug schreiben; Grenze = Szenariolänge
+  const want=Math.max(1,Number(state.simStart||1)),first=Math.min(want,sim.total);let skip=fresh?first-1:0;
+  if(fresh&&want>sim.total){state.simStart=first;state.msg=`Dieses Szenario hat nur ${sim.total} Schritte; Start bei Schritt ${first}.`;state.err=false}
+  for(;;){
+   const r=sim.step();if(!r)break;const n=state.simLog.length+1,w=await writeOf(r);
+   if(w.error||(skip>0&&w.rejected)){
+    const why=w.error?`Fehler: ${w.error}`:`abgelehnt: ${w.rejected}`;state.err=true;
+    if(skip>0){sim=null;state.simLog=[];state.msg=`Vorlauf unvollständig bei Schritt ${n} („${r.label}“, ${why}). Es wurde nichts weitergeführt. Für einen sauberen Neuaufbau zuerst „Gespeicherte Simulationsdaten löschen“, dann neu starten.`}
+    else{sim.restore({name:state.simName,index:state.simLog.length});state.msg=`Schritt ${n} („${r.label}“) konnte nicht gespeichert werden (${why}). Der Ablauf bleibt vor diesem Schritt stehen; „Schritt“ wiederholt ihn.`}
+    break}
+   if(w.rejected)r.written="abgelehnt: "+w.rejected;
    state.simLog.push(r);if(skip>0){skip--;continue}if(!all)break}
   if(sc)state.simState=await rpc("cwl_lab_sim_state",{p_clan:sc.id});render()};
  box.append(pick,el("p",{class:"lab-meta"},state.simDesc||""),el("details",{},el("summary",{},"Erweitert"),el("p",{class:"lab-meta"},"Der Startwert legt fest, wie die erfundenen Zahlen zufällig ausfallen. Gleicher Startwert = gleicher Ablauf."),seed,el("p",{class:"lab-meta"},"Mitten im Ablauf starten: Nummer des ersten sichtbaren Schritts (1 = von Anfang an). Frühere Schritte werden vorher in einem Zug geschrieben, danach geht es Schritt für Schritt weiter."),startIn),
