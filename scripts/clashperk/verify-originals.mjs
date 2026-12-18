@@ -10,10 +10,11 @@ import {readFileSync,readdirSync,statSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,basename,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
-import {judge,MESSAGE} from "./verify-judge.mjs";
+import {judge,digestsOf,MESSAGE} from "./verify-judge.mjs";
 
 const here=dirname(fileURLToPath(import.meta.url)),root=join(here,"../..");
 let args=process.argv.slice(2),nowIso=null;
+const details=args.includes("--details");args=args.filter(a=>a!=="--details");
 const ni=args.indexOf("--now");if(ni>=0){nowIso=args[ni+1];args.splice(ni,2);}
 const [clan,...inputs]=args;
 const now=nowIso?Date.parse(nowIso):Date.now();
@@ -64,7 +65,7 @@ const plan=parsed.wars.length?D.planClashPerkMerge(parsed,[]):{insert:[],extend:
 const allowed=new Set([...plan.insert,...plan.extend].map(w=>w.war_key));
 const {facts}=E.evidenceForWars(evidence.facts,allowed,new Set(plan.conflicts));
 const got={wars:plan.insert.length+plan.extend.length,ownAttacks:plan.attacks.length,hitFacts:facts.filter(f=>f.kind==="hit").length,
- missedRecords:plan.missed.length,missedSum:plan.missed.reduce((n,m)=>n+m.missed_count,0)};
+ missedRecords:plan.missed.length,missedSum:plan.missed.reduce((n,m)=>n+m.missed_count,0),digests:digestsOf(plan,facts)};
 const {rows,verdict,nothingToCheck}=judge(independent.eligible,got);
 const reasons={};
 for(const s of evidence.skipped||[])reasons[s.label+": "+s.reason]=(reasons[s.label+": "+s.reason]||0)+1;
@@ -87,5 +88,7 @@ process.exit(verdict==="PASS"?0:verdict==="FAIL"?1:3);
   console.log("Hinweis: keine geeigneten Daten für diesen Clan-Tag gefunden – Clan-Tag und Dateien prüfen.");
   console.log(MESSAGE.MANUELL);process.exit(3);
  }
- console.error("Prüfung abgebrochen: "+String(e?.message||"Datei nicht lesbar").slice(0,200));process.exit(2);
+ console.error("Prüfung abgebrochen: eine Datei oder ein Blatt konnte nicht gelesen oder zugeordnet werden. Die genaue Meldung kann Clan-Namen oder Tags enthalten und erscheint nur lokal mit --details.");
+ if(details)console.error("Detail (nur lokal ansehen, nicht weitergeben): "+String(e?.message||"").slice(0,300));
+ process.exit(2);
 }

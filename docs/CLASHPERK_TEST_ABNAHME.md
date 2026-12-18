@@ -22,13 +22,14 @@ mit dem Importergebnis verglichen. Private Originale bleiben lokal, sie gehören
    Das Skript zählt unabhängig in den Dateien (Python, kein App-Code) die **belegten Sollmengen für genau diesen Clan**
    (Kriege, eigene Angriffe, Angriffsbelege, Missed-Einträge/-Summe). Legitim ausgeschlossen sind nur Zeilen anderer Clans
    und Kriege, die jünger als 3 Tage sind; beides wird mit Anzahl ausgewiesen. Danach läuft die echte Importpipeline darüber.
+   Zusätzlich vergleicht das Skript **Werte**: unabhängig aus den Rohzellen berechnete Digests (eigene Angriffe mit Sternen, gerundeter Zerstörung, Ziel, Rathaus; Angriffsbelege beider Seiten mit exakter Zerstörung; Missed-Anzahl) mit dem, was die Importpipeline speichern würde. Gleiche Anzahl bei anderen Werten ist FAIL (Mutationstest: Sterne minus 1 und halbe Zerstörung).
    Bewertung je Zeile: **PASS** nur bei exakter Übereinstimmung, **FAIL** bei mehr als belegt oder bei 0 trotz geeigneter Daten,
    **MANUELL** bei weniger als belegt (ungeklärt, nie PASS). Ohne geeignete Daten (falscher Clan-Tag?) ebenfalls MANUELL.
-   Ausgabe nur Zahlen und Gründe, Exit-Code 0 = PASS, 1 = FAIL, 3 = MANUELL, 2 = nicht lesbar. Referenz der Inventur 15.12.2026:
+   Ausgabe nur Zahlen und Gründe (Fehlermeldungen sind generisch; Details mit Blatt-/Clannamen nur lokal mit `--details`), Exit-Code 0 = PASS, 1 = FAIL, 3 = MANUELL, 2 = nicht lesbar. Referenz der Inventur 15.12.2026:
    200 War-IDs, 8.033 eindeutige Angriffsschlüssel (4.161 eigene, 3.872 gegnerische), 296 Missed-Einträge, Summe 378.
 2. **Anmelden** als Owner auf der gemeinsamen TEST-Seite (Stand aus dem koordinierten Kandidaten), Clan wählen,
    **Statistik → Import**, **alle Dateien gemeinsam** wählen. Es gibt keine Frage nach Zeitraum, Modus oder Exportdatum.
-3. **Vorschau lesen** (die Zahlen entsprechen „Import nimmt“ aus dem Skript), **Übernehmen**. Abbrechen ändert nichts.
+3. **Vorschau lesen** (bei einem Clan ohne bereits vorhandene Importe entsprechen die Zahlen „Import nimmt“ aus dem Skript; sonst nennt die Vorschau zusätzlich „identisch/bereits vorhanden“), **Übernehmen**. Abbrechen ändert nichts.
 4. **Dieselben Dateien erneut wählen** → „keine neuen Daten“. Beobachter sehen keinen Import.
 5. Wenn eine Zeile FAIL zeigt oder die App andere Zahlen nennt als das Skript: Ausgabe von Schritt 1 und Vorschau-Meldung melden.
 
@@ -39,16 +40,16 @@ mit denselben Werten. Das ist nicht nötig für deine Abnahme.
 
 * Echte Geräte (iPhone/Safari/PWA mit Cache), Rückfall auf einem Gerät und private Originale im Browser sind nicht
   automatisierbar. Der Staging-Build cached bewusst nichts.
-* PASS beweist Mengen für Kriege, Angriffe, Angriffsbelege und Missed-Einträge. **Nicht bewiesen** sind Zusatzbelege (CWL Stats, Raids, Season, Capital, War Stats) und die richtige Zuordnung einzelner Zeilen; dafür gelten die synthetischen Soll-Wert-Tests und deine Sichtprüfung.
+* PASS beweist Mengen und Werte für Kriege, Angriffe, Angriffsbelege und Missed-Einträge. **Nicht bewiesen** sind Zusatzbelege (CWL Stats, Raids, Season, Capital, War Stats) und die daraus abgeleiteten Wertungen; dafür gelten die synthetischen Soll-Wert-Tests und deine Sichtprüfung.
 * Zuordnung gegen echte API-Daten ist mit synthetischen Fixtures bewiesen, mit Echtdaten erst in diesem Schritt.
 
 ## Koordinierte Integration mit #493, #495, #496
 
 **Technisch geprüfter Anwendungs- und Migrationsstand von #492:** Commit `84cb667` (UAT-Skriptfix `6edf7b2`; Nachweis-Delta zur lokalen Originalprüfung siehe PR) (Branch `feat/269-clashperk-b`),
-CI 27 grün/1 übersprungen, lokal 1460/1460 plus neue Tests. Spätere Commits ändern nur Dokumentation.
+CI 27 grün/1 übersprungen, lokal 1460/1460 plus neue Tests. Spätere Commits ändern Prüfskripte, Tests und Dokumentation, nicht Importlogik oder Migrationen (maßgeblich ist der PR-Head).
 Die TEST-Seite wurde von #492 nicht aktualisiert. Der koordinierte Kandidat `244927b` (von #495) ist bereitgestellt; die Import-UAT lief dagegen in Chromium und WebKit erfolgreich ([Lauf 50279004679](https://github.com/Smolmig/cwl_planer/actions/runs/50279004679), nach Sortierfix `6edf7b2`).
 
-**Noch ausstehende TEST-Datenbankänderungen (Test-Supabase `pstthfgrkoklqstyftnx`, nur nach Freigabe des Basiskandidaten):**
+**TEST-Datenbankänderungen (Test-Supabase `pstthfgrkoklqstyftnx`), Stand der Migrationen:**
 
 | Reihenfolge | Änderung | Stand in TEST |
 | --- | --- | --- |
@@ -67,8 +68,7 @@ Kandidaten vergleichen (gleiche md5 je Funktion).
 * Datenbankverträge (Restore mit Ambiguität, Fingerprint, Isolation, Integrität, Rollen, Wiederholung) laufen in der CI des
   gemeinsamen Branches auf einer Wegwerf-Datenbank: `clashperk-atomic-import-sql-ci.yml`, `portable-atomic-multi-clan-restore-ci.yml`.
 * Echte Testseite: `gh workflow run staging-authenticated-uat.yml --ref <Branch mit dem Workflow> -f expected_sha=<App-SHA laut stand.json>`
-  (Secrets `CWL_STAGING_UAT_*`, TEST-Origin und Projekt sind voreingestellt; `UAT_ORIGIN`/`UAT_API` nur für ein anderes
-  TEST-Hosting, die Allowlist verbietet Nicht-TEST-Ziele). Der Lauf setzt je Szenario den Baseline-Zustand zurück, braucht also die Reset-Funktion.
+  (Secrets `CWL_STAGING_UAT_*`; Origin `https://cwl-planer-test.github.io` und Test-Supabase sind fest verdrahtet, es gibt keinen Override). Der Lauf setzt je Szenario den Baseline-Zustand zurück, braucht also die Reset-Funktion.
 * Pipeline-Zusammenarbeit: Import-Orchestrierung unverändert in `importClashPerkFiles` (`cwl-stats.mjs`); Shell (#496) und
   Labor (#495) rufen sie auf, ohne Importcode zu ändern. `tests/clashperk-oracle.test.cjs` sichert die Reihenfolge.
 

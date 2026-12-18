@@ -24,8 +24,10 @@ test("exact synthetic case is PASS and states what it does NOT prove",()=>{
  const r=verify(["#000002","--now","2026-01-01T00:00:00Z",AURORA]);
  assert.equal(r.status,0,r.stdout+r.stderr);
  assert.match(r.stdout,/ERGEBNIS: PASS/);assert.match(r.stdout,/NICHT bewiesen: Zusatzbelege/);
- assert.deepEqual(jsonOf(r.stdout).vergleich.map(x=>[x.belegtInDenDateien,x.importNimmt,x.result]),
+ const rows=jsonOf(r.stdout).vergleich;
+ assert.deepEqual(rows.filter(x=>!x.name.startsWith("Werte")).map(x=>[x.belegtInDenDateien,x.importNimmt,x.result]),
   [[8,8,"PASS"],[8,8,"PASS"],[15,15,"PASS"],[2,2,"PASS"],[3,3,"PASS"]]);
+ assert.deepEqual(rows.filter(x=>x.name.startsWith("Werte")).map(x=>x.result),["PASS","PASS","PASS"]);
  assert.doesNotMatch(r.stdout,/#[0289PYLQGRJCUV]{4,}|\.xlsx|Aurora|firstHeader/,"counts and reasons only");
 });
 
@@ -34,7 +36,7 @@ test("legitimate omission is derived independently: a war younger than 3 days is
  assert.equal(r.status,0,r.stdout+r.stderr);
  const j=jsonOf(r.stdout);
  assert.equal(j.legitimAusgeschlossenLautUnabhaengigerZaehlung.zuJungeKriege,1);
- assert.deepEqual(j.vergleich.map(x=>[x.belegtInDenDateien,x.importNimmt]),[[7,7],[7,7],[14,14],[0,0],[0,0]]);
+ assert.deepEqual(j.vergleich.filter(x=>!x.name.startsWith("Werte")).map(x=>[x.belegtInDenDateien,x.importNimmt]),[[7,7],[7,7],[14,14],[0,0],[0,0]]);
 });
 
 test("a clan tag without eligible data is never PASS",()=>{
@@ -45,15 +47,17 @@ test("a clan tag without eligible data is never PASS",()=>{
 
 test("negative controls of the verdict: nothing imported, too few, too many",async()=>{
  const {judge}=await import("../scripts/clashperk/verify-judge.mjs");
- const exp={wars:8,ownKeys:8,enemyKeys:7,missedRecords:2,missedSum:3};
- const ok={wars:8,ownAttacks:8,hitFacts:15,missedRecords:2,missedSum:3};
+ const d={ownAttacks:"a",hits:"b",missed:"c"};
+ const exp={wars:8,ownKeys:8,enemyKeys:7,missedRecords:2,missedSum:3,digests:d};
+ const ok={wars:8,ownAttacks:8,hitFacts:15,missedRecords:2,missedSum:3,digests:d};
  assert.equal(judge(exp,ok).verdict,"PASS");
  const zero=judge(exp,{wars:0,ownAttacks:0,hitFacts:0,missedRecords:0,missedSum:0});
- assert.equal(zero.verdict,"FAIL");assert.ok(zero.rows.every(r=>r.result==="FAIL"),"0 with eligible data is conspicuous in every row");
+ assert.equal(zero.verdict,"FAIL");assert.ok(zero.rows.filter(r=>!r.name.startsWith("Werte")).every(r=>r.result==="FAIL"),"0 with eligible data is conspicuous in every count row");
  const fewer=judge(exp,{...ok,wars:7,ownAttacks:7});
  assert.equal(fewer.verdict,"MANUELL");assert.notEqual(fewer.verdict,"PASS");
  assert.equal(judge(exp,{...ok,ownAttacks:9}).verdict,"FAIL");
- assert.equal(judge({...exp,wars:0,ownKeys:0,enemyKeys:0,missedRecords:0,missedSum:0},{wars:0,ownAttacks:0,hitFacts:0,missedRecords:0,missedSum:0}).verdict,"MANUELL");
+ assert.equal(judge({...exp,wars:0,ownKeys:0,enemyKeys:0,missedRecords:0,missedSum:0},{wars:0,ownAttacks:0,hitFacts:0,missedRecords:0,missedSum:0,digests:d}).verdict,"MANUELL");
+ assert.equal(judge(exp,{...ok,digests:{...d,hits:"x"}}).verdict,"FAIL","equal counts, different values");
 });
 
 test("unreadable input fails with a generic message that leaks neither path nor content",()=>{
@@ -62,4 +66,64 @@ test("unreadable input fails with a generic message that leaks neither path nor 
  const r=verify(["#000002",dir]);
  assert.equal(r.status,2);
  assert.doesNotMatch(r.stdout+r.stderr,/secret-name|PRIVATE-CONTENT|\/tmp\//);
+});
+
+// ---- value comparison (P2): equal counts with different values must FAIL --------------------------------------
+const unzipTo=()=>{const dir=fs.mkdtempSync(path.join(os.tmpdir(),"aur-"));spawnSync("unzip",["-q",AURORA,"-d",dir]);return dir;};
+async function auroraPipeline(){
+ const {JSDOM}=require("jsdom");global.DOMParser=new JSDOM("").window.DOMParser;
+ const R=path.join(__dirname,"..")+"/",imp=f=>import(R+f),dir=unzipTo();
+ const X=await imp("cwl-clashperk-xlsx.mjs"),E=await imp("cwl-clashperk-evidence.mjs"),D=await imp("cwl-clashperk-import-db.mjs");
+ const files=fs.readdirSync(dir).sort().map(f=>new File([fs.readFileSync(path.join(dir,f))],f));
+ const {books}=await X.inspectClashPerkFiles(files);const {history,extra,skipped}=E.classifyBooks(books,"#000002",{automatic:true});
+ const now=Date.UTC(2026,0,1),parsed=X.parseClashPerkSheets(history,"#000002",{now,existingWars:[]});
+ const ev=await E.collectAutomaticEvidence(parsed,extra,"#000002",{now,skipped}),plan=D.planClashPerkMerge(parsed,[]);
+ const {facts}=E.evidenceForWars(ev.facts,new Set(plan.insert.map(w=>w.war_key)),new Set());
+ return {plan,facts};
+}
+const eligibleOf=extra=>JSON.parse(spawnSync("python3",["-I",path.join(__dirname,"../scripts/clashperk/original-inventory.py"),"--clan","#000002","--now","2026-01-01T00:00:00Z",...extra],{encoding:"utf8"}).stdout).eligible;
+
+test("mutation control: stars minus 1 and destruction halved keep every count but fail the value comparison",async()=>{
+ const {judge,digestsOf}=await import("../scripts/clashperk/verify-judge.mjs");
+ const {plan,facts}=await auroraPipeline(),expected=eligibleOf([AURORA]);
+ const counts=p=>({wars:8,ownAttacks:p.attacks.length,hitFacts:facts.filter(f=>f.kind==="hit").length,missedRecords:p.missed.length,
+  missedSum:p.missed.reduce((n,m)=>n+m.missed_count,0)});
+ const good=judge(expected,{...counts(plan),digests:digestsOf(plan,facts)});
+ assert.equal(good.verdict,"PASS",JSON.stringify(good.rows));
+ const bad=JSON.parse(JSON.stringify({plan,facts}));
+ for(const a of bad.plan.attacks){a.stars-=1;a.destruction=Math.round(a.destruction/2)}
+ for(const f of bad.facts.filter(x=>x.kind==="hit")){f.data.stars-=1;f.data.destruction=Math.round(f.data.destruction/2)}
+ const r=judge(expected,{...counts(bad.plan),digests:digestsOf(bad.plan,bad.facts)});
+ assert.equal(r.verdict,"FAIL");assert.ok(r.rows.filter(x=>x.name.startsWith("Werte")&&x.result==="FAIL").length>=2);
+ assert.ok(r.rows.filter(x=>!x.name.startsWith("Werte")).every(x=>x.result==="PASS"),"counts alone would have said PASS");
+ const one=JSON.parse(JSON.stringify({plan,facts}));one.plan.missed[0].missed_count+=1;
+ assert.equal(judge(expected,{...counts(one.plan),digests:digestsOf(one.plan,one.facts)}).rows.find(x=>x.name==="Werte der Missed-Einträge").result,"FAIL");
+});
+
+test("decimal destruction in the export is rounded identically by the pipeline and the independent computation",()=>{
+ const dir=unzipTo(),f=path.join(dir,"02-CWL.xlsx");
+ const py=`
+import sys,zipfile
+src=sys.argv[1];data={}
+z=zipfile.ZipFile(src)
+for i in z.infolist():data[i.filename]=(i,z.read(i.filename))
+z.close()
+t=data["xl/worksheets/sheet1.xml"][1].decode()
+for value in sys.argv[2:]:
+    assert "<v>100</v>" in t
+    t=t.replace("<v>100</v>","<v>"+value+"</v>",1)
+data["xl/worksheets/sheet1.xml"]=(data["xl/worksheets/sheet1.xml"][0],t.encode())
+out=zipfile.ZipFile(src,"w",zipfile.ZIP_DEFLATED)
+for n,(i,b) in data.items():out.writestr(i,b)
+out.close()`;
+ assert.equal(spawnSync("python3",["-I","-c",py,f,"87.5","12.49","99.5"],{encoding:"utf8"}).status,0);
+ const r=verify(["#000002","--now","2026-01-01T00:00:00Z",dir]);
+ assert.equal(r.status,0,r.stdout+r.stderr);
+ assert.ok(jsonOf(r.stdout).vergleich.filter(x=>x.name.startsWith("Werte")).every(x=>x.result==="PASS"));
+});
+
+test("error output stays generic by default (sheet names carry clan names/tags); detail is opt-in and local",()=>{
+ const src=fs.readFileSync(path.join(__dirname,"../scripts/clashperk/verify-originals.mjs"),"utf8");
+ assert.match(src,/--details/);
+ assert.doesNotMatch(src,/console\.error\("Prüfung abgebrochen: "\+String\(e\?\.message/);
 });

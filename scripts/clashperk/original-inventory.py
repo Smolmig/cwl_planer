@@ -138,15 +138,16 @@ if __name__ == "__main__":
         from datetime import datetime, timedelta, timezone
         now = datetime.fromisoformat(now_arg.replace("Z", "+00:00")) if now_arg else datetime.now(timezone.utc)
         limit = now - timedelta(days=3)
-        wars, ekeys, eown = {}, set(), set()
-        foreign = set()
-        recent = set()
+        import hashlib, math
+        wars, events = {}, {}
+        foreign, recent = set(), set()
         for sheets in parsed:
             head = sheets[0][1][0] if sheets[0][1] else []
             if len(head) > 5 and head[4] == "War ID" and head[5] == "Attack Order":
                 for r in sheets[0][1][1:]:
                     if not r:
                         continue
+                    r = r + [None] * (25 - len(r))
                     if r[16] != clan:
                         foreign.add(r[4])
                         continue
@@ -155,12 +156,37 @@ if __name__ == "__main__":
                         recent.add(r[4])
                         continue
                     wars[r[4]] = True
-                    ekeys.add((r[4], r[5]))
-                    if r[15] == 1:
-                        eown.add((r[4], r[5]))
+                    # The same attack may appear in several exports: merge, a later file only fills missing fields.
+                    cur = events.setdefault((r[4], r[5]), {})
+                    for name, value in (("home", r[15]), ("attacker", r[6]), ("defender", r[7]), ("stars", r[8]), ("gained", r[9]),
+                                        ("dest", r[10]), ("position", r[2]), ("target", r[13]), ("th", r[3]), ("targetTh", r[14])):
+                        if cur.get(name) is None:
+                            cur[name] = value
+        ekeys = set(events)
+        eown = {k for k, v in events.items() if v["home"] == 1}
+        def cell(v):
+            if v is None:
+                return ""
+            return str(int(v)) if float(v) == int(v) else str(v)
+        def rnd(v):
+            return str(int(math.floor(float(v) + 0.5)))
+        # Value digests over the eligible, independently normalised tuples (never printed, only hashed).
+        # Own attacks store the destruction ROUNDED (statistics), attack-log evidence stores it EXACTLY as exported.
+        own_lines, hit_lines, personal = [], [], {}
+        for (war, order) in sorted(events):
+            e = events[(war, order)]
+            hit_lines.append("|".join([cell(war), cell(order), cell(e["home"]), e["attacker"], e["defender"], cell(e["stars"]),
+                                       cell(e["dest"]), cell(e["gained"]), cell(e["position"]), cell(e["target"]), cell(e["th"]), cell(e["targetTh"])]))
+            if e["home"] == 1:
+                personal[(war, e["attacker"])] = personal.get((war, e["attacker"]), 0) + 1
+                own_lines.append("|".join([cell(war), e["attacker"], str(personal[(war, e["attacker"])]), e["defender"], cell(e["stars"]),
+                                           rnd(e["dest"]), cell(e["th"]), cell(e["targetTh"])]))
+        digest = lambda lines: hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()[:16]
         emissed = {k: v for k, v in missed.items() if k[0] in wars}
+        missed_lines = ["|".join([cell(k[0]), k[1], cell(v)]) for k, v in emissed.items()]
         eligible = {"wars": len(wars), "ownKeys": len(eown), "enemyKeys": len(ekeys - eown),
                     "missedRecords": len(emissed), "missedSum": sum(emissed.values()),
                     "excludedForeignClanWars": len(foreign - set(wars)), "excludedRecentWars": len(recent - set(wars)),
-                    "missedWithoutAttackLog": len(missed) - len(emissed)}
+                    "missedWithoutAttackLog": len(missed) - len(emissed),
+                    "digests": {"ownAttacks": digest(own_lines), "hits": digest(hit_lines), "missed": digest(missed_lines)}}
     print(json.dumps({"total": total, "union": union, "eligible": eligible, "files": files}, indent=1, ensure_ascii=False))
