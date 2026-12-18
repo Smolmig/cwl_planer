@@ -35,6 +35,7 @@ jobs:
       - name: Labor-UAT
         env:
           EXPECTED_APP: ${{ inputs.expected_sha || '' }}
+          API_ONLY: ${{ github.event_name == 'pull_request' && '1' || '' }}
           UAT_LABCI: ${{ secrets.CWL_STAGING_UAT_LABCI }}
           UAT_OWNER: ${{ secrets.CWL_STAGING_UAT_OWNER }}
           UAT_VIZE: ${{ secrets.CWL_STAGING_UAT_VIZE }}

@@ -49,6 +49,7 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
  const st=(await rpc(ctx,s,"cwl_lab_sim_state",{p_clan:sc.id})).body;assert.ok(st.rows>0);log("API-Teil ok: Simulationsclan",sc.tag,"Zeilen",st.rows);
  // Fremder Clan: CI darf nicht in Aurora schreiben.
  const bad=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:"00000000-0000-4000-8000-000000000001",p_war:{},p_attacks:[],p_missed:[]});assert.notEqual(bad.status,200);
+ if(process.env.API_ONLY==="1"){const m="\nNur API-Teil gegen die Test-DB ausgeführt (grün). Browserteil NICHT ausgeführt: der Kandidat ist (noch) nicht auf der Testseite bereitgestellt; er zählt nicht als bestanden. Vollständiger Lauf: Workflow manuell mit expected_sha.\n";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY||"/dev/null",m);console.log("::notice::"+m.trim());return}
  // Browser: Labor-Kachel für CI-Identität sichtbar, Praxisbereich nicht; Simulation schreibt in den Simulationsclan.
  for(const [name,type] of [["chromium",chromium],["webkit",webkit]]){
   const b=await type.launch();
