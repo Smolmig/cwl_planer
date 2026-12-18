@@ -67,19 +67,44 @@ async function rpc(request,s,name,body){
  const r=await request.post(API+"/rest/v1/rpc/"+name,{headers:authHeaders(s),data:body||{}});
  return {status:r.status(),body:await r.json().catch(()=>null)};
 }
-// Complete observable state of one clan: public statistics rows and (editor-only) stored evidence counts.
+// Complete observable state of one clan. Besides counts every row is covered by a content digest, so a changed value,
+// a swapped attack or a touched API/collector row fails even when all counts stay equal.
+const crypto=require("node:crypto");
+const canon=v=>Array.isArray(v)?"["+v.map(canon).join(",")+"]":v&&typeof v==="object"?
+ "{"+Object.keys(v).sort().map(k=>JSON.stringify(k)+":"+canon(v[k])).join(",")+"}":JSON.stringify(v);
+const digest=v=>crypto.createHash("sha256").update(canon(v)).digest("hex").slice(0,16);
 async function snapshot(request,s,clan,canReadEvidence=true){
- const q=t=>rest(request,s,t+"?select=war_key&clan_id=eq."+clan+"&war_key=like.cp:*&order=war_key");
- const wars=(await q("cwl_stat_wars")).map(x=>x.war_key);
- const attacks=(await q("cwl_stat_attacks")).length,missed=(await q("cwl_stat_missed")).length;
- const profiles=await rest(request,s,"cwl_cloud_profiles?select=revision&clan_id=eq."+clan);
- const stage=(await rest(request,s,"cwl_stat_wars?select=war_key&clan_id=eq."+clan+"&war_key=not.like.cp:*")).length;
- let hits=null,capital=null;
+ const all=(t,filter="")=>rest(request,s,t+"?select=*&clan_id=eq."+clan+filter+"&order=war_key,attack_order,attacker_tag,player_tag");
+ const warRows=await all("cwl_stat_wars","&war_key=like.cp:*"),attackRows=await all("cwl_stat_attacks","&war_key=like.cp:*"),
+  missedRows=await all("cwl_stat_missed","&war_key=like.cp:*");
+ // Everything that is NOT an imported cp: war (API/collector/live wars with their attacks and missed rows) must never move.
+ const otherWars=await all("cwl_stat_wars","&war_key=not.like.cp:*"),otherAttacks=await all("cwl_stat_attacks","&war_key=not.like.cp:*"),
+  otherMissed=await all("cwl_stat_missed","&war_key=not.like.cp:*");
+ const profiles=await rest(request,s,"cwl_cloud_profiles?select=*&clan_id=eq."+clan);
+ let hits=null,capital=null,evidence=null;
  if(canReadEvidence){
   const c=await rpc(request,s,"cwl_clashperk_stored_context",{p_clan:clan});
-  assert.equal(c.status,200,"stored context");hits=c.body.hits.length;capital=c.body.capital.length;
+  assert.equal(c.status,200,"stored context");hits=c.body.hits.length;capital=c.body.capital.length;evidence=digest(c.body);
  }
- return {wars,attacks,missed,hits,capital,stageWars:stage,profileRevision:profiles[0]?.revision??null};
+ return {wars:warRows.map(x=>x.war_key),attacks:attackRows.length,missed:missedRows.length,hits,capital,
+  stageWars:otherWars.length,profileRevision:profiles[0]?.revision??null,
+  digests:{wars:digest(warRows),attacks:digest(attackRows),missed:digest(missedRows),evidence,
+   otherWars:digest(otherWars),otherAttacks:digest(otherAttacks),otherMissed:digest(otherMissed),profiles:digest(profiles)},
+  rows:{warRows,attackRows,missedRows}};
+}
+// Values defined from the synthetic Aurora workbook generator (scripts/staging/fixtures.py), not from app output:
+// 1 regular war (#QQQ, 2 per member) + 7 CWL rounds vs #GGP #GGY #GGL #GGQ #GGG #GGR #GGJ; every own attack is
+// #00000200 -> #LYQ, 3 stars, 100 %; missed log of the regular war: #00000200 x1, #00000220 x2.
+function expectAurora(s){
+ const w=s.rows.warRows,byType=t=>w.filter(x=>x.war_type===t);
+ assert.equal(byType("normal").length,1);assert.equal(byType("cwl").length,7);
+ assert.deepEqual(byType("cwl").map(x=>x.opponent_tag).sort(),["#GGG","#GGJ","#GGL","#GGP","#GGQ","#GGR","#GGY"]);
+ assert.ok(byType("cwl").every(x=>x.team_size===1)&&byType("normal")[0].opponent_tag==="#QQQ"&&byType("normal")[0].team_size===2);
+ assert.ok(w.every(x=>x.source==="import"));
+ assert.equal(s.rows.attackRows.length,8);
+ assert.ok(s.rows.attackRows.every(a=>a.attacker_tag==="#00000200"&&a.defender_tag==="#LYQ"&&a.stars===3&&a.destruction===100),"own attacks");
+ assert.deepEqual(s.rows.missedRows.map(m=>[m.player_tag,m.missed_count]).sort(),[["#00000200",1],["#00000220",2]],"missed log");
+ assert.deepEqual(s.rows.attackRows.map(a=>a.war_key).sort(),w.map(x=>x.war_key).sort(),"exactly one own attack per war");
 }
 const EMPTY={wars:[],attacks:0,missed:0,hits:0,capital:0};
 async function resetBaseline(request,s){
@@ -206,6 +231,7 @@ async function runEngine(name,type){
   const first=await importAccepted(h.page,files,/Neue Kriege: 8/);
   const s1=await snapshot(request,ownerSession,CLAN_A);
   assert.equal(s1.wars.length,8,"8 wars stored");assert.ok(s1.hits>0&&s1.attacks>0,"attacks/evidence stored");
+  expectAurora(s1);
   assert.ok(s1.stageWars===before.stageWars&&s1.profileRevision===before.profileRevision,"unrelated rows and profile untouched");
   log(name,"3 Erstimport:",short(first.feedback),JSON.stringify({wars:s1.wars.length,attacks:s1.attacks,missed:s1.missed,hits:s1.hits,capital:s1.capital}));
   const again=await importNoChange(h.page,files,/identisch|bereits/i);
@@ -248,7 +274,7 @@ async function runEngine(name,type){
   await press(h.page,ACCEPT);await settle(h.page);
   const rejected=await feedbackOf(h.page);
   assert.doesNotMatch(rejected,/✓/,"server must refuse the ambiguous weekend: "+short(rejected));
-  assert.match(rejected,/fehlgeschlagen|nicht bestätigt|geändert/,"refusal is shown: "+short(rejected));
+  assert.match(rejected,/Raid-Wochenende passt zu mehreren gespeicherten Clankapital-Wochenenden.*Nichts wurde übernommen/s,"understandable refusal is shown: "+short(rejected));
   assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),cap1,"refused import changed nothing");
   log(name,"7a Einzel-Raid: abweichende Summen ausgelassen;",short(uniq.feedback),"; Wiederholung identisch; Server lehnt zweites gleiches Wochenende atomar ab (",short(rejected),") OK");
   await resetBaseline(request,ownerSession);

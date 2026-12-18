@@ -254,3 +254,17 @@ test("clan-bound War Stats preserve undated aggregates without creating attacks"
  assert.equal(result.facts[0].data.avgDistance,-1.25);
  assert.equal(result.facts[0].data.missed,0);
 });
+
+test("Server refusals become actionable German text without raw SQL", async()=>{
+ const {refusalText,commitClashPerkMerge}=await import("../cwl-clashperk-import-db.mjs");
+ assert.match(refusalText({message:"Ambiguous CWL match"}),/Nichts wurde übernommen.*CWL Attack Log/);
+ assert.match(refusalText({message:"Ambiguous weekend"}),/Nichts wurde übernommen.*Clankapital-Export/);
+ assert.match(refusalText({message:"Unverified CWL ranking"}),/sieben gespeicherten Runden/);
+ assert.equal(refusalText({message:"permission denied for table x"}),null);
+ const plan={conflicts:[],skip:[],insert:[],extend:[],review:{revision:"r",added:1,enriched:0},
+  facts:[],wars:[],attacks:[],missed:[]};
+ const sb={rpc:async()=>({data:null,error:{code:"P0001",message:"Ambiguous weekend"}})};
+ // The payload builder needs at least one fact or war to reach the RPC; keep the call minimal.
+ await assert.rejects(commitClashPerkMerge(sb,{...plan,facts:[{kind:"raid",scope:"2024-01-05",subject:"#QGL",data:{}}]},
+  {clanId:"c",clanTag:"#QGL",assertCurrent:()=>true}),/Clankapital-Export/);
+});

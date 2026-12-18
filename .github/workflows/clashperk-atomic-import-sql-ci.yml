@@ -9,6 +9,7 @@ on:
       - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
       - 'tests/sql/clashperk-cwl-ambiguity-check.sql'
+      - 'tests/sql/clashperk-isolation-check.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
@@ -27,6 +28,7 @@ on:
       - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
       - 'tests/sql/clashperk-cwl-ambiguity-check.sql'
+      - 'tests/sql/clashperk-isolation-check.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
       - 'supabase/migrations/20261114024500_cwl_clashperk_verified_api_war_alias.sql'
       - 'supabase/migrations/20261114223000_cwl_clashperk_legacy_attack_order_reconcile.sql'
@@ -116,3 +118,4 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-stored-context-check.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-cwl-ambiguity-check.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-isolation-check.sql
