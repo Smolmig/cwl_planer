@@ -94,7 +94,7 @@ async function run(workbooks,{existing=[],now=NOW,clan=CLAN,known=null}={}){
  const sheets=history.filter(s=>s.rows.length>1);
  const parsed=!sheets.length?{wars:[],attacks:[],missed:[],warnings:[]}:X.hasClashPerkAttackSheets(sheets)?
   X.parseClashPerkSheets(history,clan,{now,existingWars:existing}):X.parseClashPerkMissedOnly(sheets,clan,existing);
- const evidence=await E.collectAutomaticEvidence(parsed,extra,clan,{now,skipped});
+ const evidence=await E.collectAutomaticEvidence(parsed,extra,clan,{now,skipped,identity:{names:E.clanNamesFromBooks(list,clan),knownTags:new Set(),accepted:new Set()}});
  const plan=parsed.wars.length?D.planClashPerkMerge(parsed,existing,known?{knownEvidence:known}:{}):{insert:[],extend:[],skip:[],identical:[],conflicts:[],attacks:[],missed:[]};
  const allowed=new Set([...plan.identical,...plan.insert.map(w=>w.war_key),...plan.extend.map(w=>w.war_key)]);
  const {facts}=E.evidenceForWars(evidence.facts,allowed,new Set([...plan.conflicts,...plan.skip]));
@@ -142,7 +142,7 @@ test("the remaining export kinds keep exactly the defined values, unknown stays 
  assert.equal(by("hit").length,3+2+14,"every attack row of both sides becomes one hit fact");
  assert.equal(by("round").length,7);assert.equal(by("ranking").length,8);assert.equal(by("defense").length,7);
  // Exports without a provable period/mode/clan binding are omitted with a reason, never guessed (no manual input exists).
- assert.deepEqual(r.evidence.skipped.map(x=>x.label+": "+x.reason).sort(),["Letzte Kriege: Zeitraum oder Kriegsart nicht eindeutig belegt","Mitglieder: Exportdatum und Clanbindung nicht eindeutig belegt"]);
+ assert.deepEqual(r.evidence.skipped.map(x=>x.label+": "+x.reason).sort(),["Letzte Kriege: Zeitraum oder Kriegsart nicht eindeutig belegt","Mitglieder: Das Exportdatum fehlt im Export. Nichts übernommen, damit kein Datum erfunden wird."]);
  const war=by("war")[0],season=by("season")[0];
  assert.equal(war.data.attacks,2);assert.equal(war.data.stars,5);assert.equal(war.data.damage,180);
  assert.equal(season.data.donated,0,"a reported 0 stays 0");

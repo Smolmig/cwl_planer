@@ -6,11 +6,9 @@ const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const {execFileSync}=require("node:child_process");
 const {chromium,webkit}=require("playwright");
 const assert=require("node:assert/strict");
-// Defaults are the single TEST site/project. A later joint TEST candidate (same origin, same project) needs only EXPECTED_APP.
-// Overrides exist for a differently hosted TEST candidate; the allow-list below still refuses anything that is not a TEST target.
-const ORIGIN=process.env.UAT_ORIGIN||"https://cwl-planer-test.github.io";
-const API=process.env.UAT_API||"https://pstthfgrkoklqstyftnx.supabase.co";
-assert.ok(/^https:\/\/[a-z0-9-]+\.github\.io$/.test(ORIGIN)&&/^https:\/\/pstthfgrkoklqstyftnx\.supabase\.co$/.test(API),"TEST targets only (never LIVE)");
+// Exactly the single TEST site and the isolated Test-Supabase; no override exists. Only the synthetic clan ids can be set.
+const ORIGIN="https://cwl-planer-test.github.io";
+const API="https://pstthfgrkoklqstyftnx.supabase.co";
 const CLAN_A=process.env.UAT_CLAN_A||"00000000-0000-4000-8000-000000000001",CLAN_B=process.env.UAT_CLAN_B||"00000000-0000-4000-8000-000000000002";
 const logins={owner:process.env.UAT_OWNER,vize:process.env.UAT_VIZE,beobachter:process.env.UAT_BEOBACHTER,"owner-b":process.env.UAT_OWNER_B};
 for(const v of Object.values(logins))if(v)console.log("::add-mask::"+v);
@@ -48,10 +46,22 @@ const capitalB=craft(byName("08-Capital"),"capital-b.xlsx",[["<t>2024-01-05</t>"
 const raidMismatch=craft(byName("09-Raids-1"),"raid-mismatch.xlsx",[["<v>1200</v>","<v>1201</v>"]]);         // totals match no stored weekend
 const raidOtherPlayer=craft(byName("09-Raids-1"),"raid-other.xlsx",[["<t>#00000200</t>","<t>#00000300</t>"]]); // same totals, other subject
 
+// Season variants (synthetic): extra rows are appended to the first worksheet; the stranger tag belongs to nobody in the clan.
+const cell=(ref,text)=>`<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`,num=(ref,v)=>`<c r="${ref}" t="n"><v>${v}</v></c>`;
+const seasonRow=(n,tag,clanName)=>`<row r="${n}">${cell("A"+n,"B")}${cell("B"+n,tag)}${clanName?cell("F"+n,clanName):""}${num("G"+n,15)}${num("H"+n,5)}</row>`;
+const withName=`<c r="G2" t="n"><v>15</v></c>`;
+// name on one of two rows, the other row is a stranger: strong match (majority name, half known), stranger never stored
+const seasonStrong=craft(byName("06-Season"),"season-strong.xlsx",[[withName,cell("F2","Test")+withName],["</row></sheetData>","</row>"+seasonRow(3,"#00000999","Other Clan")+"</sheetData>"]]);
+// feeder export: one name hit of three, two known players (#00000200 attacker, #00000220 missed log): must be a WEAK match
+const seasonFeeder=craft(byName("06-Season"),"season-feeder.xlsx",[[withName,cell("F2","Test")+withName],["</row></sheetData>","</row>"+seasonRow(3,"#00000220","Other Clan")+seasonRow(4,"#00000999","Other Clan")+"</sheetData>"]]);
+// Independent export-day proof: the latest ZIP entry date of a file (python, not app code).
+const zipDay=f=>execFileSync("python3",["-I","-c","import sys,zipfile;print(max('%04d-%02d-%02d'%e.date_time[:3] for e in zipfile.ZipFile(sys.argv[1]).infolist()))",f]).toString().trim();
+const dayShift=(d,n)=>new Date(Date.parse(d+"T00:00:00Z")+n*86400000).toISOString().slice(0,10);
+
 // ---- reporting ---------------------------------------------------------------------------------
 const report=[];
 const log=(...a)=>{const line=a.join(" ");console.log(line);report.push(line)};
-const short=s=>String(s||"").replace(/\s+/g," ").slice(0,260);
+const short=s=>String(s||"").replace(/\s+/g," ").slice(0,260); // same helper as in import-dialogs.cjs
 
 // ---- API helpers (owner/other sessions via real HTTPS) ---------------------------------------------
 let KEY="";
@@ -132,53 +142,7 @@ async function open(browser,request,login){
  await page.locator("#statsImportEntry").waitFor({state:"attached",timeout:15000});
  return {context,page,errors,session:s};
 }
-const feedbackOf=p=>p.locator("#statsFeedback").innerText();
-async function settle(page,ms=120000){
- await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled,null,{timeout:ms});
-}
-const panelOf=page=>page.locator("#inlineActionPanel[open], #inlineActionPanel.open").first();
-async function buttonsOf(panel){return (await panel.locator("button").allInnerTexts()).map(t=>t.trim()).filter(Boolean)}
-const ACCEPT=/übernehmen|ergänzen|^Importieren$/,CANCEL=/^Abbrechen$/;
-
-// Select files; return the preview text and the exact buttons, or {panel:false} when the app shows no dialog.
-async function select(page,set){
- await page.locator("#statsImportFile").setInputFiles(set);
- const panel=panelOf(page);
- const shown=await panel.waitFor({state:"visible",timeout:90000}).then(()=>true,()=>false);
- if(!shown){await settle(page);return {panel:false,preview:"",buttons:[],feedback:await feedbackOf(page)}}
- return {panel:true,preview:(await panel.innerText()).replace(/\s+/g," "),buttons:await buttonsOf(panel),feedback:""};
-}
-async function press(page,pattern){
- const panel=panelOf(page);
- const label=(await buttonsOf(panel)).find(t=>pattern.test(t));
- assert.ok(label,"expected button "+pattern+" not found in "+JSON.stringify(await buttonsOf(panel)));
- await panel.getByRole("button",{name:label,exact:true}).last().click();
- return label;
-}
-// Full delivery that MUST be accepted: preview has a real accept button; the cancel path is never a fallback.
-async function importAccepted(page,set,expectPreview){
- const sel=await select(page,set);
- assert.ok(sel.panel,"no preview shown: "+sel.feedback);
- if(expectPreview)assert.match(sel.preview,expectPreview,"preview: "+short(sel.preview));
- const label=await press(page,ACCEPT);
- await settle(page);
- const fb=await feedbackOf(page);
- assert.match(fb,/✓/,"success feedback expected, got: "+short(fb));
- return {preview:sel.preview,accepted:label,feedback:fb};
-}
-// A delivery that must change nothing: either an info-only panel (no accept button) or no dialog at all.
-async function importNoChange(page,set,expectPreview){
- const sel=await select(page,set);
- if(sel.panel){
-  assert.equal(sel.buttons.some(t=>ACCEPT.test(t)),false,"unexpected accept button: "+JSON.stringify(sel.buttons));
-  if(expectPreview)assert.match(sel.preview,expectPreview,"preview: "+short(sel.preview));
-  const close=sel.buttons.find(t=>/Schließen|^OK$|Verstanden|Abbrechen/.test(t));
-  assert.ok(close,"no way to close the info panel");
-  await panelOf(page).getByRole("button",{name:close,exact:true}).last().click();
-  await settle(page);
- }
- return {preview:sel.preview,feedback:await feedbackOf(page)};
-}
+const {WEAK,DATE,ACCEPT,CANCEL,short:shortText,panelOf,buttonsOf,feedbackOf,settle,press,select,evidenceCounts,importAccepted,importNoChange}=require("./import-dialogs.cjs");
 
 // ---- scenarios ---------------------------------------------------------------------------------
 async function runEngine(name,type){
@@ -207,6 +171,7 @@ async function runEngine(name,type){
   let sel=await select(h.page,files);
   assert.ok(sel.panel&&sel.buttons.some(t=>ACCEPT.test(t))&&sel.buttons.some(t=>CANCEL.test(t)),"importable preview with accept and cancel expected: "+JSON.stringify(sel.buttons));
   assert.match(sel.preview,/Neue Kriege: [1-9]/,"preview offers new wars: "+short(sel.preview));
+  assert.deepEqual(sel.stages.map(x=>x.title),["Clan-Zuordnung unsicher","Exportdatum bestätigen"],"both decision dialogs come before the preview");
   const cancelled=await press(h.page,CANCEL);await settle(h.page);
   assert.equal(cancelled,"Abbrechen");
   let after=await snapshot(request,ownerSession,CLAN_A);
@@ -233,6 +198,8 @@ async function runEngine(name,type){
   h=await open(browser,request,"owner");
   before=await resetBaseline(request,ownerSession);
   const first=await importAccepted(h.page,files,/Neue Kriege: 8/);
+  assert.deepEqual(first.stages.map(x=>x.title),["Clan-Zuordnung unsicher","Exportdatum bestätigen"]);
+  assert.match(first.feedback,/Gespeichert und geprüft: 8 Kriege, 8 Angriffe, 2 Missed-Einträge/,"read-back of the real database: "+short(first.feedback));
   const s1=await snapshot(request,ownerSession,CLAN_A);
   assert.equal(s1.wars.length,8,"8 wars stored");assert.ok(s1.hits>0&&s1.attacks>0,"attacks/evidence stored");
   expectAurora(s1);
@@ -289,6 +256,86 @@ async function runEngine(name,type){
   await importNoChange(h.page,[raidOtherPlayer],/nicht übernommen|Clankapital-Export/);
   assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),two,"ambiguous raids must stay out");
   log(name,"7b Zwei gleiche Wochenenden gespeichert: Einzel-Raid mehrdeutig, ausgelassen, Zustand unverändert OK");
+  await h.context.close();
+
+  // 11. "Clan-Zuordnung unsicher" (Season carries only a clan NAME): Abbrechen / Ohne diese Dateien / Trotzdem übernehmen,
+  //     strong match without dialog, feeder export = weak. Evidence is read back through the server's own preview counts.
+  h=await open(browser,request,"owner");
+  await resetBaseline(request,ownerSession);
+  await importAccepted(h.page,files.slice(0,3),/Neue Kriege: 8/);
+  const W=await snapshot(request,ownerSession,CLAN_A);
+  const season=byName("06-Season");
+  let sw=await select(h.page,[season],{weak:"cancel"});
+  assert.equal(sw.stages.length,1);assert.equal(sw.stages[0].title,"Clan-Zuordnung unsicher");
+  assert.deepEqual(["Ohne diese Dateien","Trotzdem übernehmen","Abbrechen"].filter(t=>sw.stages[0].buttons.includes(t)),["Ohne diese Dateien","Trotzdem übernehmen","Abbrechen"]);
+  assert.match(sw.stages[0].text,/keinen Clan-Namen \(1 von 1 Spielern sind bekannt\)/,"weak reason: "+short(sw.stages[0].text));
+  assert.equal(sw.panel,false);assert.match(sw.feedback,/abgebrochen/);
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),W,"11a cancel: database unchanged");
+  assert.deepEqual(await evidenceCounts(h.page,[season]),{added:1,enriched:0,identical:0},"11a nothing stored after cancel");
+  const none=await importNoChange(h.page,[season],/Keine eindeutig zuordenbaren Daten/,{choice:{weak:"without"}});
+  assert.equal(none.stages[0].title,"Clan-Zuordnung unsicher");
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),W,"11b without: database unchanged");
+  assert.deepEqual(await evidenceCounts(h.page,[season]),{added:1,enriched:0,identical:0},"11b nothing stored without the file");
+  const took=await importAccepted(h.page,[season],/Zusätzliche Belege · 1 neu · 0 ergänzbar · 0 identisch/);
+  assert.equal(took.stages[0].title,"Clan-Zuordnung unsicher");
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),W,"11c season evidence does not touch wars, attacks or hits");
+  assert.deepEqual(await evidenceCounts(h.page,[season]),{added:0,enriched:0,identical:1},"11c stored exactly once");
+  // strong: name on one of two rows, half known -> no dialog; the stranger row is never stored.
+  // The CW file joins the selection because it pairs the clan tag with the clan NAME (the planner clan name is user-chosen).
+  const cw=byName("01-CW");
+  await resetBaseline(request,ownerSession);
+  await importAccepted(h.page,files.slice(0,3),/Neue Kriege: 8/);
+  const H=(await evidenceCounts(h.page,[cw])).identical;
+  assert.ok(H>0,"the stored CW war has hit evidence");
+  const strong=await importAccepted(h.page,[cw,seasonStrong],new RegExp("Zusätzliche Belege · 1 neu · 0 ergänzbar · "+H+" identisch"));
+  assert.equal(strong.stages.length,0,"11d strong match needs no dialog");
+  assert.deepEqual(await evidenceCounts(h.page,[cw,seasonStrong]),{added:0,enriched:0,identical:H+1},"11d only the known player is stored");
+  // feeder export: ONE name hit of three rows is no identity -> weak dialog; after a conscious yes the two known players are stored
+  await resetBaseline(request,ownerSession);
+  await importAccepted(h.page,files.slice(0,3),/Neue Kriege: 8/);
+  const feeder=await select(h.page,[cw,seasonFeeder],{weak:"cancel"});
+  assert.equal(feeder.stages.length,1);
+  assert.match(feeder.stages[0].text,/Nur 1 von 3 Einträgen tragen den Namen dieses Clans \(2 bekannt\)/,"11e feeder is weak: "+short(feeder.stages[0]?.text));
+  assert.equal(feeder.panel,false);
+  await importAccepted(h.page,[cw,seasonFeeder],new RegExp("Zusätzliche Belege · 2 neu · 0 ergänzbar · "+H+" identisch"));
+  assert.deepEqual(await evidenceCounts(h.page,[cw,seasonFeeder]),{added:0,enriched:0,identical:H+2},"11e two known players stored, the stranger is not");
+  log(name,"11 Clan-Zuordnung unsicher: Abbrechen/Ohne = nichts gespeichert, Trotzdem übernehmen = 1 Beleg, starke Zuordnung ohne Dialog (Fremdzeile nicht gespeichert), Feeder-Export (1 Namenstreffer von 3) schwach, 2 bekannte Spieler gespeichert OK");
+  await h.context.close();
+
+  // 12. "Exportdatum bestätigen" (Clan Members carry no date): date control, bounds, Abbrechen / Ohne diese Datei / Übernehmen.
+  h=await open(browser,request,"owner");
+  await resetBaseline(request,ownerSession);
+  await importAccepted(h.page,files.slice(0,3),/Neue Kriege: 8/);
+  const W2=await snapshot(request,ownerSession,CLAN_A);
+  const members=byName("07-Members"),proven=zipDay(members),oldest=(await rest(request,ownerSession,"cwl_stat_wars?select=started_at&clan_id=eq."+CLAN_A)).map(x=>String(x.started_at).slice(0,10)).filter(d=>/^20\d\d-\d\d-\d\d$/.test(d)).sort()[0],today=new Date().toISOString().slice(0,10);
+  await h.page.locator("#statsImportFile").setInputFiles([members]);
+  const dp=panelOf(h.page);await dp.waitFor({state:"visible",timeout:90000});
+  assert.equal((await dp.locator("#inlineActionTitle").innerText()).trim(),"Exportdatum bestätigen");
+  const input=dp.locator("#inlineActionDate"),hint=dp.locator("#inlineActionDateHint"),yes=dp.getByRole("button",{name:"Mit diesem Datum übernehmen",exact:true});
+  assert.equal(await input.getAttribute("type"),"date","a real date control, no text format");
+  assert.equal(await input.inputValue(),proven,"prefilled with the day proven by the file");
+  assert.match(await hint.innerText(),/Aus der Datei gelesen/,"origin is shown");
+  assert.equal(await input.getAttribute("min"),oldest,"lower bound = oldest war of the clan, imported or not");assert.equal(await input.getAttribute("max"),today,"upper bound = today (UTC)");
+  assert.equal(await yes.isDisabled(),false);
+  await input.fill("");assert.equal(await yes.isDisabled(),true,"no date, no import");
+  await input.fill(dayShift(today,1));assert.equal(await yes.isDisabled(),true);assert.match(await hint.innerText(),/Zukunft/);
+  assert.equal(await hint.evaluate(e=>e.classList.contains("bad")),true,"reason is visible, not only a disabled button");
+  await input.fill(dayShift(oldest,-1));assert.equal(await yes.isDisabled(),true);assert.match(await hint.innerText(),/ältesten belegten Datum/);
+  await input.fill(dayShift(proven,-1));assert.equal(await yes.isDisabled(),false);
+  await press(h.page,CANCEL);await settle(h.page);
+  assert.match(await feedbackOf(h.page),/abgebrochen/);
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),W2,"12a cancel: database unchanged");
+  assert.deepEqual(await evidenceCounts(h.page,[members]),{added:1,enriched:0,identical:0},"12a nothing stored");
+  const skip=await importNoChange(h.page,[members],/Keine eindeutig zuordenbaren Daten/,{choice:{date:"without"}});
+  assert.equal(skip.stages[0].title,"Exportdatum bestätigen");
+  assert.deepEqual(await evidenceCounts(h.page,[members]),{added:1,enriched:0,identical:0},"12b nothing stored without the file");
+  const chosen=dayShift(proven,-1);
+  const saved=await importAccepted(h.page,[members],/Zusätzliche Belege · 1 neu · 0 ergänzbar · 0 identisch/,{choice:{dateValue:chosen}});
+  assert.equal(saved.stages[0].dateValue,proven,"prefilled day before the user changed it");
+  assert.deepEqual(await snapshot(request,ownerSession,CLAN_A),W2,"12c members evidence does not touch wars, attacks or hits");
+  assert.deepEqual(await evidenceCounts(h.page,[members],{dateValue:chosen}),{added:0,enriched:0,identical:1},"12c stored with exactly the chosen date");
+  assert.deepEqual(await evidenceCounts(h.page,[members]),{added:1,enriched:0,identical:0},"12c another day is another snapshot");
+  log(name,"12 Exportdatum: echtes Datumsfeld, vorausgefüllt aus der Datei ("+proven+"), Grenzen",oldest,"bis",today,"sichtbar begründet; Abbrechen/Ohne = nichts gespeichert, Übernehmen mit gewähltem Datum = genau dieser Snapshot OK");
   await h.context.close();
 
   // 8. Observer: UI hides the importer, upload attempt is rejected, server refuses direct calls, nothing written.
