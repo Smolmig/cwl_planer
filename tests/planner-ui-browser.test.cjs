@@ -273,8 +273,10 @@ test("help: search, context help per view, private report with exact preview and
     assert.match(await page.locator("dialog[open]").textContent(),/CWL-Plan lesen/);
     await page.locator('[data-key="ctx-help-all"]').click();await page.waitForSelector("h1:text('Hilfe und Fragen')");
     await page.locator('[data-key="help-q"]').fill("backup");
-    assert.ok(await page.locator('[data-key^="topic:"]').count()>=1);assert.equal(await page.locator('[data-key="topic:plan-read"]').count(),0);
-    await page.locator('[data-key="help-q"]').fill("qqqq");assert.match(await page.locator(".pl-helplayout").textContent(),/Keine Treffer/);
+    await page.waitForFunction(()=>!document.querySelector('[data-key="topic:plan-read"]'));
+    assert.ok(await page.locator('[data-key^="topic:"]').count()>=1);
+    await page.locator('[data-key="help-q"]').fill("qqqq");
+    await page.waitForFunction(()=>/Keine Treffer/.test(document.querySelector(".pl-helplayout")?.textContent||""));
     await page.locator('[data-key="help-report"]').click();
     const dlg=page.locator("dialog[open]");
     assert.equal(await dlg.locator('[data-key="report-send"]').isDisabled(),true,"cannot send an empty report");
