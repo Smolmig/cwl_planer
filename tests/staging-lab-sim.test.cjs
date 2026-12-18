@@ -52,3 +52,27 @@ test("Beitritt/Austritt/Wiedereintritt: Mitgliederwechsel sichtbar, unbekannte S
  assert.ok(log[2].tags.includes(pt(3))&&!log[2].tags.includes(pt(4))&&log[2].tags.includes(pt(20)),"Wiedereintritt/Neuer");
  assert.equal(log[3].unknownDonations,12);assert.equal(log[4].members,undefined);
 });
+
+test("Ranked-Referenzstand ist je Simulationsinstanz isoliert (parallel, Reset, Restore, verworfene ältere Beobachtung)",async()=>{
+ const {createSim}=await load();
+ const run=s=>{const o=[];for(let r;(r=s.step());)o.push(r.choose??r.status);return o};
+ const solo=run(createSim("ranked-weeks"));                      // Referenz: Einzellauf mit den echten Collector-Funktionen
+ assert.equal(solo[2],"previous","verworfene ältere Wiederholung: bisheriger Stand bleibt");
+ // Parallel: eine andere Instanz wird dazwischen angelegt/zurückgesetzt/durchlaufen
+ const a=createSim("ranked-weeks"),b=createSim("ranked-weeks");const oa=[],ob=[];
+ oa.push(a.step().choose);ob.push(b.step().choose);oa.push(a.step().choose);ob.push(b.step().choose);
+ createSim("ranked-weeks");const c=createSim("ranked-weeks");c.step();c.reset();         // neue/zurückgesetzte Instanz darf nichts verfälschen
+ oa.push(a.step().choose);ob.push(b.step().choose);
+ assert.equal(oa[2],"previous");assert.equal(ob[2],"previous");
+ // Restore reproduziert den Verlauf
+ const d=createSim("ranked-weeks");d.step();d.step();const saved=d.state();const e=createSim("ranked-weeks");e.restore(saved);createSim("ranked-weeks");
+ assert.equal(e.step().choose,"previous");
+ // Nach einer verworfenen älteren Beobachtung bleibt der neuere Referenzstand erhalten (nicht durch den älteren ersetzt): erneut dieselbe ältere Wiederholung wird wieder verworfen
+ const f=createSim("ranked-weeks");f.step();f.step();assert.equal(f.step().choose,"previous");
+ const {SCENARIOS,evaluateStep,newEvalCtx}=await load();const steps=SCENARIOS["ranked-weeks"].steps({...SCENARIOS["ranked-weeks"].params,own:"#2PPPQ0"}).map(x=>({own:"#2PPPQ0",...x}));
+ const ctx=newEvalCtx();evaluateStep(steps[0],"synthetic",ctx);const w2=evaluateStep(steps[1],"synthetic",ctx);
+ const ref=ctx.rankedPrev;assert.ok(ref);
+ assert.equal(evaluateStep(steps[2],"synthetic",ctx).choose,"previous");assert.equal(ctx.rankedPrev,ref,"Referenzstand nach verworfener älterer Beobachtung unverändert");
+ assert.equal(evaluateStep(steps[2],"synthetic",ctx).choose,"previous","zweite identische ältere Wiederholung wird ebenfalls verworfen");assert.equal(ctx.rankedPrev,ref);
+ assert.equal(w2.choose,"next");
+});
