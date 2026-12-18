@@ -108,6 +108,15 @@ Behoben im isolierten Paket (jeweils mit Negativtest; mutationsgeprüft für die
 - **P2:** Brücken zeigen auf die Root-App (`../cloud-app.html`, im Test belegt), „Weiteren Clan verbinden“ öffnet einen ehrlichen Hinweis mit Link statt zum Plan zu springen, `parseHash` fällt bei fehlerhaftem %-Escape sicher auf den Plan zurück, `clan-konto/altdaten` ist eine echte Unterroute, die Verlaufslinie behält echte Lücken, `asOf` im Stats-Adapter ist Pflichtparameter (Aufrufer besitzt die Uhr). Die Vorschau **läuft nur lokal** (Host-Schutz in `preview.html`) und ist von der bestehenden App nicht referenziert (Test); **noch offen für die Integration:** Pages-/TEST-Build muss `planner-ui/` ausdrücklich ausschließen oder bewusst als isolierte Testvorschau freigeben.
 - **WebKit:** neuer, schmaler Workflow `.github/workflows/planner-ui-webkit.yml` (nach dem Muster von `statistics-webkit.yml`, nur bei Änderungen am Paket, ohne Secrets/Deployment). Ergebnis am Head `f0083e83`: **34/34 grün** ([Lauf](https://github.com/Smolmig/cwl_planer/actions/runs/50254173258)); der erste Lauf scheiterte, weil WebKit `--no-sandbox` ablehnt (Testcode, behoben). Das ist Playwright-WebKit unter Linux, **kein** echtes iPhone-Safari/PWA; lokal weiter nur Chromium.
 
+## 9a. Integrationsgates aus dem Delta-Review (18.12., Code-Head `f0083e83`)
+
+Die isolierte Shell ist als Architekturgrundlage abgenommen, **nicht** für Integration/TEST/Merge/Release. Vor der Integration:
+- Entsperren: bestehende Regel `lastUnlockableDay`/`unlockDay` übernehmen (nur zuletzt bestätigter Tag), dazu die bedingte Vize-Sperre `reviewLockedForVize` und die Bestätigung vor dem Entfernen eines tatsächlichen Lineups erhalten.
+- Historische Aufstellungen behalten ihren Zustand bei Umbenennung, RH-Änderung und Austritt: echte Spieler-Snapshots (wie `lineupPlayer`), Quelle manuell/API, gültige Lineup-Größe, Rollen-/Schreibgrenzen; Anzeige und Export dürfen nicht auf aktuelle Mitglieder zurückfallen (der Adapter setzt bisher `snapshots: {}`). Regressionstests dazu.
+- Der Fixture-Clanwechsel ist kein Nachweis echter Draft-/Cloud-Persistenz: autoritativen Zustand je Clan laden, keine Verluste/Überschreibungen.
+- `planner-ui/` aus Pages-/TEST-Builds ausschließen (außer ausdrücklich freigegebene Testvorschau); vorhandene Testversionen #492/#493/#495 nicht überschreiben.
+- Gast-Persistenz ist eine getrennte Produktentscheidung in #356 (Empfehlung des Reviews: browser-lokal über Reload, keine Cloud, kein Gastbackup, bewusstes Löschen/Wechselverhalten).
+
 ## 9. Nicht geprüft / offen
 
 - **WebKit/Safari** lokal nicht lauffähig (nur Chromium installiert); in CI läuft Playwright-WebKit (siehe 8a). Echtes iPhone-Safari/PWA bleibt offen.
