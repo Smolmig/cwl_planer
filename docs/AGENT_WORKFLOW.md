@@ -22,6 +22,23 @@ Nutzerentscheidung 18.12.2026 (aktualisiert nach dem Automatisierungspiloten): R
 
 **Rückmeldung an den Nutzer:** Kommentar verlinken; Status unterscheiden: veröffentlicht (Weiterarbeit nicht bestätigt), Weiterarbeit nachweislich begonnen, wartet auf Entscheidung/Freigabe, abgeschlossen. Neue Commits, relevante Agentenrückmeldung oder CI können Fortschritt belegen; ein Kommentar, grüner Alt-Run oder Zeitablauf allein nicht. Live-Threadstatus nur behaupten, wenn aktuell tatsächlich sichtbar. Angeben, ob ein manueller Prompt erforderlich, nicht erforderlich oder derzeit nicht entscheidbar ist, was der Nutzer als Nächstes tun soll und bei manueller Übergabe Umgebung, Modell und Denkstufe empfehlen. Bei fehlender Bestätigung nicht vorschnell doppelt beauftragen; gezielt nachsehen, bei Bedarf einmal manuell im zuständigen Thread übergeben. Keine Hintergrundüberwachung versprechen, wenn keine entsprechende Funktion aktiv ist.
 
+### Alternative Rollenverteilung (Claude-Koordination)
+
+Nutzerentscheidung 18.12.2026: Der Claude-Koordinator (Claude-Projekt-Chat) kann bei Bedarf die bisher von ChatGPT wahrgenommene Projektkoordination übernehmen, damit das Projekt auch bei erschöpftem GPT-Kontingent weiterläuft. GPT/Codex-Zusammenarbeit bleibt unverändert nutzbar; jeder Koordinator kann den anderen ersetzen. GitHub bleibt die einzige verbindliche Wissensbasis, sodass jeder Anbieter ohne Informationsverlust übernehmen kann.
+
+| Rolle | Aufgabe |
+|---|---|
+| Koordinator (Claude, alternativ ChatGPT) | Prüft Stand anhand AGENTS.md, START_HERE, ACTIVE_PROJECT_HANDOFF, #121, PRs, CI und Fachverträgen; erkennt offene Pakete, Abhängigkeiten und nächste Schritte; bereitet vollständige Aufträge samt Tests, Abnahmekriterien, Nicht-Zielen und Modell-/Denkstufenempfehlung vor. |
+| Entwicklungsthreads | Setzen abgegrenzte Pakete auf ihrem Branch um; Aufträge bevorzugt an bestehende zuständige Threads oder kontrolliert über GitHub (siehe oben). Ist die Weitergabe nicht zuverlässig möglich, erhält der Nutzer den vollständigen Prompt und die Angabe, welchen bestehenden oder neuen Thread er nutzen soll. |
+| Unabhängiger Reviewer | Separate Sitzung, nicht nur der Entwicklungsagent. Prüft Änderungen, Fachlogik, Tests, CI-Nachweise und Risiken selbst und übernimmt Agentenberichte nicht ungeprüft. Bei umfangreichen oder kritischen Reviews bevorzugt Opus mit hoher Denkstufe. Nacharbeiten gebündelt an den zuständigen Entwicklungsagenten zurück. |
+| Nutzer | Wesentliche Produktentscheidungen und Freigaben (Merge, Release, TEST-/LIVE-Deployment, Produktionsänderungen). |
+
+**Grenzen:** Keine eigenständigen wesentlichen Produktentscheidungen, keine ungefragten Deployments, Produktionsänderungen, Merges oder Releases; Trennung von Entwicklung, unabhängiger Abnahme und Nutzerfreigabe bleibt. Keine konkurrierenden Aufträge, keine Unterbrechung laufender Arbeit; zuerst prüfen, welche Schritte tatsächlich offen sind.
+
+**Kontingenteffizienz:** Größere, fachlich zusammenhängende Pakete; keine unnötigen Review-Schleifen, Vollprüfungen unveränderter Teile oder redundanten Prompts. Koordination und Reviews nur auf ausdrücklichen Nutzeranstoß, gebündelt, ohne Hintergrundprozesse oder Endlosschleifen. Qualität, Datenintegrität und notwendige unabhängige Prüfungen werden nicht aus Kontingentgründen reduziert.
+
+**Übernahme zwischen Anbietern:** Der zentrale Ist-Stand liegt nur in ACTIVE_PROJECT_HANDOFF, Issues und PRs; Chat- oder Projektgedächtnisse ergänzen nur.
+
 ## 2. Vorläufige Modellwahl (keine gemessene Projekt-Rangliste)
 
 **Nutzerpriorität:** Erst gleichwertiges, zuverlässig abgenommenes Ergebnis; dann möglichst wenig Gesamtkontingent. Zeit ist nachrangig (30, 45 oder 60 Minuten sind bei delegierten Aufgaben kein Problem), außer bei echten Fristen. Eine niedrigere Stufe darf mehr Zeit oder einzelne zusätzliche Versuche benötigen, wenn sie insgesamt weniger Kontingent verbraucht und alle Gates erfüllt. Nicht allein wegen höherer Laufzeit eskalieren; bei wiederholtem Stillstand, fehlender Sicherheit oder ineffizienten Schleifen begründet eskalieren. Keine pauschale Gleichwertigkeit schwächerer Modelle behaupten.
