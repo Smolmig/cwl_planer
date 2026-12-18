@@ -39,3 +39,7 @@ Eine Genehmigung der Environment gilt für einen Workflow-Lauf und damit für da
 
 ## Grenzen / Status
 Implementiert und getestet: URL-/Manifest-Schutz, Paketierung und Skripterzeugung (7 Node-Tests) sowie `selftest.sh` gegen ein **echtes lokales Postgres 16** (Dummy-Marker): dry-run hinterlässt nichts, ein Fehler in Migration 2 rollt auch Migration 1 zurück, apply committet beide. **Nicht ausgeführt:** der Workflow selbst und jede Verbindung zu Supabase (Secret fehlt; GitHub-Secrets sind aus der Entwicklungsumgebung gesperrt). Die SQL von `0001` selbst braucht das echte Supabase-Schema (`auth`, `public.cwl_*`) und wurde daher nicht lokal ausgeführt; der Probelauf im Workflow prüft sie als Erstes gegen die echte Test-DB, ohne etwas zu hinterlassen.
+
+## Arbeitsweise bei freigegebenen Paketen (18.12.)
+
+Für ein freigegebenes Paket direkt `mode=apply` starten: der Lauf führt zuerst den Rollback-Probelauf und nur bei Erfolg denselben Bündel-Commit im **selben** genehmigten Lauf aus. Ein separater, genehmigungspflichtiger Dry-Run ist nur bei konkret begründetem Zusatzbedarf sinnvoll (erste Inbetriebnahme, geänderte Schutzregeln). Der Nutzer genehmigt die Environment `staging-test`, nicht den Workflowstart; der Agent startet den Workflow, genehmigt aber nie selbst. Der Environment-Schutz bleibt unverändert. Erster Praxisfall: Paket `9104ed7` (0003–0005), Dry-Run 50272470002 grün.
