@@ -368,3 +368,21 @@ export function verificationText(v){
   ". Bitte den Import mit denselben Dateien erneut öffnen, die Vorschau zeigt, was abweicht.";
  return "Gespeichert. Die Rückprüfung konnte nicht gelesen werden (Verbindung oder Rechte). Das Ergebnis ist nicht bestätigt, bitte die Statistik neu laden.";
 }
+
+// Players known to this clan from its own stored statistics (tenant-bound reads, RLS applies): every own attacker and
+// every missed player, i.e. also former members. Independent of whether the statistics view has finished loading.
+// A failed read returns what was read so far; fewer known players only ever means fewer rows are taken over.
+export async function readKnownPlayerTags(sb,clanId){
+ const tags=new Set();
+ for(const [table,column] of [["cwl_stat_attacks","attacker_tag"],["cwl_stat_missed","player_tag"]]){
+  try{
+   for(let offset=0;offset<20000;offset+=1000){
+    const {data,error}=await sb.from(table).select(column).eq("clan_id",clanId).order("war_key").range(offset,offset+999);
+    if(error)break;
+    for(const row of data||[])if(row?.[column])tags.add(row[column]);
+    if(!data||data.length<1000)break;
+   }
+  }catch{/* fail closed: fewer known players */}
+ }
+ return tags;
+}

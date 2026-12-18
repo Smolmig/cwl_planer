@@ -4,7 +4,7 @@ import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-histor
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
 import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.74.0";
 import {classifyBooks,collectAutomaticEvidence,evidenceForWars,clanNamesFromBooks,exportDateBounds,validateExportDate} from "./cwl-clashperk-evidence.mjs?v=1.74.0";
-import {previewClashPerkEvidence,readAllStatWars,readStoredContext,planClashPerkMerge,commitClashPerkMerge,importOverview,verifyStoredImport,verificationText} from "./cwl-clashperk-import-db.mjs?v=1.74.0";
+import {previewClashPerkEvidence,readAllStatWars,readStoredContext,planClashPerkMerge,commitClashPerkMerge,importOverview,verifyStoredImport,verificationText,readKnownPlayerTags} from "./cwl-clashperk-import-db.mjs?v=1.74.0";
 import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.74.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
 import {computeComparableForm} from "./cwl-comparable-form.mjs?v=1.16.3";
@@ -492,8 +492,10 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       if(!stillCurrent())throw Error("Clan gewechselt. Bitte Import neu starten.");
       // Name-only exports (Season) are bound by clan name AND by overlap of player tags with current or former members.
       // Strangers are never stored. A weak match needs a conscious confirmation before anything is previewed.
+      const storedTags=extra.some(i=>["season","member"].includes(i.kind))?await readKnownPlayerTags(sb,clanId):new Set();
       const identity={names:[...clanNamesFromBooks(books,cleanTag(ctx.clanTag)),ctx.clanName].filter(Boolean),
         knownTags:new Set([...(ctx.memberTags||[]),
+          ...storedTags,
           ...(scope===clanId?[...attacks.map(a=>a.attacker_tag),...missedEvents.map(m=>m.player_tag)]:[])].filter(Boolean)),
         accepted:new Set(),dates:new Map(),
         fileDates:new Map(reports.map((r,i)=>[i,r.fileDate]).filter(([,d])=>d)),
@@ -521,10 +523,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         for(const item of needDate){
           const d=item.needsDate,range=identity.bounds;
           const answer=await askAction({title:"Exportdatum bestätigen",
-            message:item.label+": Der Export enthält kein Datum. "+(d.nameOnly?"Alle "+d.total+" Einträge tragen den Namen dieses Clans. ":"Der Clan passt zu "+d.known+" von "+d.total+" Spielern. ")+
-              "Das Datum bestimmt, für welchen Stand die Werte gelten.\n"+(d.warn?d.warn+" Mit der Übernahme bestätigst du, dass die Datei zu diesem Clan gehört.\n":"")+
+            message:item.label+": Der Export enthält kein Datum. "+
+              (d.warn?"\n"+d.warn+" Mit der Übernahme bestätigst du, dass die Datei zu diesem Clan gehört.":
+               d.nameOnly?"Alle "+d.total+" Einträge tragen den Namen dieses Clans.":"Der Clan passt zu "+d.known+" von "+d.total+" Spielern.")+
+              "\nDas Datum bestimmt, für welchen Stand die Werte gelten. "+
               (d.nameOnly?"Gespeichert werden alle Einträge dieser Datei.":"Gespeichert werden nur Spieler, die aktuelle oder frühere Mitglieder dieses Clans sind."),
-            dateField:{label:"Exportdatum",value:d.suggested||"",min:range.min,max:range.max,
+            dateField:{label:"Exportdatum",value:d.suggested||"",min:range.min,max:range.max,validate:value=>validateExportDate(value,range),
               hint:d.suggested?"Aus der Datei gelesen (Erstellungsdatum der Excel-Datei). Bitte prüfen.":
                 d.fileDate?"Kein Beleg in der Datei. Nur ein Hinweis: Das Änderungsdatum der Datei ist der "+formatDate(d.fileDate)+".":
                 "Kein Datum in der Datei. Bitte den Tag wählen, an dem du den Export erstellt hast."},

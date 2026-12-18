@@ -246,11 +246,17 @@ function bindByName(rows,identity){
  }
  const mine=rows.filter(r=>known.has(r[1]));
  if(!mine.length)return {refuse:"Keine Überschneidung mit aktuellen oder früheren Clan-Mitgliedern. Nichts übernommen."};
- const stats={known:mine.length,total:rows.length,nameRows:rows.filter(r=>names.has(normName(r[5]))).length};
- const strong=stats.nameRows>0&&mine.length*2>=rows.length;
- return {rows:mine,stats,warn:strong?null:
-  stats.nameRows?"Nur "+stats.known+" von "+stats.total+" Spielern sind aktuelle oder frühere Clan-Mitglieder.":
-  "Der Clan-Name im Export passt nicht zum gewählten Clan ("+stats.known+" von "+stats.total+" Spielern sind bekannt)."};
+ const stats={known:mine.length,total:rows.length,nameRows:rows.filter(r=>names.has(normName(r[5]))).length,
+  noNames:rows.filter(r=>String(r[5]??"").trim()==="").length};
+ // "Strong" needs BOTH: the clan name on the majority of the rows AND at least half of the players known.
+ // A single name hit (e.g. one former member of a sister clan) is no identity.
+ const nameMajority=stats.nameRows*2>=stats.total,knownMajority=mine.length*2>=rows.length;
+ let warn=null;
+ if(!nameMajority)warn=stats.noNames===stats.total?"Der Export nennt keinen Clan-Namen ("+mine.length+" von "+stats.total+" Spielern sind bekannt).":
+  stats.nameRows?"Nur "+stats.nameRows+" von "+stats.total+" Einträgen tragen den Namen dieses Clans ("+mine.length+" bekannt).":
+  "Der Clan-Name im Export passt nicht zum gewählten Clan ("+mine.length+" von "+stats.total+" Spielern sind bekannt).";
+ else if(!knownMajority)warn="Nur "+mine.length+" von "+stats.total+" Spielern sind aktuelle oder frühere Clan-Mitglieder.";
+ return {rows:mine,stats,warn};
 }
 export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>null,automatic=false,includeHits=true,stored=null,identity=null}={}){
  const byKey=new Map(),notes=[],skipped=[],weekends=new Map();

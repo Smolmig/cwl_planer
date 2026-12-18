@@ -67,7 +67,7 @@ test("no overlap with known members is refused and cannot be confirmed; with no 
 test("weak match (name differs, or fewer than half known) needs a conscious confirmation and still stores only known players",async()=>{
  const wrongName=[row(TAGS[0],"Totally Different"),row(TAGS[1],"Totally Different")];
  const few=[row(TAGS[0],"United Fighters"),row(TAGS[1],"x"),row(TAGS[2],"y"),row(TAGS[3],"z")];
- for(const [rows,pattern] of [[wrongName,/Clan-Name im Export passt nicht/],[few,/Nur 1 von 4 Spielern/]]){
+ for(const [rows,pattern] of [[wrongName,/Clan-Name im Export passt nicht/],[few,/Nur 1 von 4 Einträgen tragen den Namen dieses Clans \(1 bekannt\)/]]){
   const first=await run([season(rows)],id([TAGS[0]]));
   assert.equal(first.facts.length,0);
   assert.ok(first.skipped[0].confirm,"marked as confirmable");
@@ -113,4 +113,48 @@ test("browser flow builds the identity from the real selection and asks before a
  assert.ok(ident>0&&ident<collect&&collect<ask&&ask<preview);
  assert.match(src,/clanNamesFromBooks\(books,cleanTag\(ctx\.clanTag\)\)/);
  assert.match(src,/ctx\.memberTags/);
+});
+
+test("a single name hit is no identity: feeder export with 1 of 3 names but 2 known players is weak; name majority AND half known is strong",async()=>{
+ const feeder=[row(TAGS[0],"United Fighters"),row(TAGS[1],"Sister Clan"),row(TAGS[2],"Sister Clan")];
+ const weak=await run([season(feeder)],id([TAGS[0],TAGS[1]]));
+ assert.equal(weak.facts.length,0);
+ assert.deepEqual({known:weak.skipped[0].confirm.known,total:weak.skipped[0].confirm.total,nameRows:weak.skipped[0].confirm.nameRows},{known:2,total:3,nameRows:1});
+ assert.match(weak.skipped[0].reason,/Nur 1 von 3 Einträgen tragen den Namen dieses Clans \(2 bekannt\)/);
+ const accepted=await run([season(feeder)],id([TAGS[0],TAGS[1]],["United Fighters"],[0]));
+ assert.deepEqual(accepted.facts.map(f=>f.subject).sort(),[TAGS[0],TAGS[1]].sort(),"after a conscious yes only the known players");
+ // majority of names but fewer than half of the players known: weak for the other reason
+ const fewKnown=[row(TAGS[0],"United Fighters"),row(TAGS[1],"United Fighters"),row(TAGS[2],"United Fighters")];
+ const w2=await run([season(fewKnown)],id([TAGS[0]]));
+ assert.match(w2.skipped[0].reason,/Nur 1 von 3 Spielern sind aktuelle oder frühere Clan-Mitglieder/);
+ // both majorities: strong, no dialog
+ const strong=await run([season([row(TAGS[0],"United Fighters"),row(TAGS[1],"United Fighters"),row(TAGS[2],"Elsewhere")])],id([TAGS[0],TAGS[1]]));
+ assert.equal(strong.skipped.length,0);assert.equal(strong.facts.length,2);
+});
+
+test("no clan name at all in the export is said so instead of 'does not match'",async()=>{
+ const r=await run([season([row(TAGS[0],""),row(TAGS[1],"")])],id([TAGS[0],TAGS[1]]));
+ assert.match(r.skipped[0].reason,/Der Export nennt keinen Clan-Namen \(2 von 2 Spielern sind bekannt\)/);
+ assert.ok(r.skipped[0].confirm);
+});
+
+test("known players are read tenant-bound from the stored statistics, paged, and a failing read only means fewer players",async()=>{
+ const {readKnownPlayerTags}=await import("../cwl-clashperk-import-db.mjs");
+ const store={cwl_stat_attacks:[],cwl_stat_missed:[]};
+ for(let i=0;i<1500;i++)store.cwl_stat_attacks.push({clan_id:"mine",war_key:"w"+i,attacker_tag:"#A"+i});
+ store.cwl_stat_attacks.push({clan_id:"other",war_key:"w0",attacker_tag:"#FOREIGN"});
+ store.cwl_stat_missed.push({clan_id:"mine",war_key:"w1",player_tag:"#FORMER"},{clan_id:"other",war_key:"w1",player_tag:"#FOREIGN2"});
+ const calls=[];
+ const sb=(fail=null)=>({from(table){
+  let rows=store[table],lo=0,hi=0;
+  const q={select:()=>q,order:()=>q,eq:(c,v)=>{calls.push([table,c,v]);rows=rows.filter(r=>r[c]===v);return q},
+   range:(a,b)=>Promise.resolve(fail===table?{data:null,error:{message:"x"}}:{data:rows.slice(a,b+1),error:null})};
+  return q;}});
+ const tags=await readKnownPlayerTags(sb(),"mine");
+ assert.equal(tags.size,1501);assert.ok(tags.has("#FORMER")&&tags.has("#A1499"));
+ assert.ok(!tags.has("#FOREIGN")&&!tags.has("#FOREIGN2"),"foreign clan rows never count");
+ assert.ok(calls.length>=3&&calls.every(c=>c[1]==="clan_id"&&c[2]==="mine"));
+ assert.equal((await readKnownPlayerTags(sb("cwl_stat_attacks"),"mine")).size,1,"failed attack read: only the missed player");
+ const broken={from(){throw Error("offline")}};
+ assert.equal((await readKnownPlayerTags(broken,"mine")).size,0);
 });

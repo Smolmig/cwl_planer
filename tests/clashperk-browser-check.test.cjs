@@ -28,16 +28,19 @@ async function plan(){
 }
 // In-memory stand-in for the three tables, exactly as the commit would have stored the plan.
 function storage(p,{facts=null,previewAnswer}={}){
+ const own=rows=>rows.map(r=>({clan_id:"clan-id",...r}));
  const t={
-  cwl_stat_wars:p.insert.concat(p.extend).map(w=>({...w})),
-  cwl_stat_attacks:p.attacks.map(a=>({...a,destruction:Math.round(a.destruction)})),
-  cwl_stat_missed:p.missed.map(m=>({...m}))
+  cwl_stat_wars:own(p.insert.concat(p.extend).map(w=>({...w}))),
+  cwl_stat_attacks:own(p.attacks.map(a=>({...a,destruction:Math.round(a.destruction)}))),
+  cwl_stat_missed:own(p.missed.map(m=>({...m})))
  };
+ const filters=[];
  const sb={
   from(table){
    let rows=t[table],lo=0,hi=1e9;
    if(!rows)throw Error("unexpected table "+table);
-   const q={select:()=>q,eq:()=>q,order:()=>q,
+   const q={select:()=>q,order:()=>q,
+    eq:(c,v)=>{filters.push([table,c,v]);rows=rows.filter(r=>r[c]===v);return q},
     in:(_c,keys)=>{rows=rows.filter(r=>keys.includes(r.war_key));return q},
     range:(a,b)=>{lo=a;hi=b;return Promise.resolve({data:rows.slice(lo,hi+1),error:null})}};
    return q;
@@ -47,7 +50,7 @@ function storage(p,{facts=null,previewAnswer}={}){
    return Promise.resolve(previewAnswer?{data:previewAnswer,error:null}:{data:null,error:{message:"x"}});
   }
  };
- return {t,sb};
+ return {t,sb,filters};
 }
 
 test("overview shows counts per kind, grouped skip reasons, omissions and the 'unknown is never 0' rule without names",async()=>{
@@ -107,11 +110,11 @@ test("evidence is verified through the server preview: everything identical, not
  const {plan:p}=await plan();
  const withFacts={...p,facts:[{kind:"round"},{kind:"round"}],review:{revision:"r",added:2,enriched:0,identical:0}};
  const ok=storage(p,{previewAnswer:{revision:"r2",added:0,enriched:0,identical:2,conflicts:0}});
- assert.equal((await verifyStoredImport(ok.sb,"c",tag,withFacts)).status,"verified");
+ assert.equal((await verifyStoredImport(ok.sb,"clan-id",tag,withFacts)).status,"verified");
  for(const answer of [{added:1,enriched:0,identical:1,conflicts:0},{added:0,enriched:1,identical:1,conflicts:0},
   {added:0,enriched:0,identical:1,conflicts:1}]){
   const bad=storage(p,{previewAnswer:{revision:"r2",...answer}});
-  const v=await verifyStoredImport(bad.sb,"c",tag,withFacts);
+  const v=await verifyStoredImport(bad.sb,"clan-id",tag,withFacts);
   assert.equal(v.status,"mismatch");assert.match(v.problems[0],/Belege sind nicht wie bestätigt/);
  }
 });
@@ -126,7 +129,7 @@ test("unreadable read-back is never reported as verified and never throws",async
  assert.match(verificationText(v),/nicht bestätigt/);
  const rpcFail=storage(p);
  const withFacts={...p,facts:[{kind:"round"}],review:{revision:"r",added:1,enriched:0,identical:0}};
- assert.equal((await verifyStoredImport(rpcFail.sb,"c",tag,withFacts)).status,"unreadable");
+ assert.equal((await verifyStoredImport(rpcFail.sb,"clan-id",tag,withFacts)).status,"unreadable");
 });
 
 test("browser flow wires overview before the confirmation and the read-back after commit and reload",()=>{
@@ -137,4 +140,15 @@ test("browser flow wires overview before the confirmation and the read-back afte
  assert.ok(ov>0&&ov<confirm,"overview is part of the text the user confirms");
  assert.ok(commit<reload&&reload<verify,"read-back happens after the commit and the forced reload");
  assert.match(src,/verification\.status==="verified"\?"success":verification\.status==="mismatch"\?"error":"status"/);
+});
+
+test("read-back is bound to the clan: a matching row of ANOTHER clan cannot hide a missing own row",async()=>{
+ const {verifyStoredImport}=await db();
+ const {plan:p}=await plan();
+ const {t,sb,filters}=storage(p);
+ const removed=t.cwl_stat_attacks.pop();
+ t.cwl_stat_attacks.push({...removed,clan_id:"other-clan"});
+ const v=await verifyStoredImport(sb,"clan-id",tag,p);
+ assert.equal(v.status,"mismatch");assert.match(v.problems.join(";"),/1 eigene Angriffe/);
+ assert.ok(filters.length>=3&&filters.every(f=>f[1]==="clan_id"&&f[2]==="clan-id"),"every read filters by clan_id");
 });

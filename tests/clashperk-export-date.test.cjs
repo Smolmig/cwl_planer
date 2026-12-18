@@ -56,10 +56,24 @@ test("the export date is read from the ZIP entries only when every entry agrees;
 
 test("reports carry the proven date and, separately, the weak file date",async t=>{
  if(!needsStream)return t.skip("no DecompressionStream");
- const {reports}=await X.inspectClashPerkFiles([file(xlsx(dos(2026,12,15)),Date.UTC(2026,11,17,10))]).catch(()=>({reports:null}))
-  .then(r=>r&&r.reports?r:{reports:null});
- // the tiny sample is not a ClashPerk table, so the inspector may refuse it; the reader is covered above
- assert.ok(reports===null||reports[0].exportedAt==="2026-12-15");
+ const ATTACK=["Tag","Name","Position","Town Hall","War ID","Attack Order","Attacker Tag","Defender Tag","Stars","New Stars","Destruction","Defender Tag","Defender Name","Defender Position","Defender TH","Attacker Home Clan","Clan Tag","Clan Name","Clan League/Level","Enemy Clan Tag","Enemy Clan Name","Enemy Clan League/Level","War Start Time","Team Size","War Type"];
+ const hit=["#8PYL","E",1,18,1,1,"#8PYL","#2PYL",3,3,100,"#2PYL","Enemy",1,18,1,clan,"United Fighters","Master I","#2QPYL","Opponent","Master I",46001,2,"normal"];
+ const cells=(row,i)=>'<row r="'+(i+1)+'">'+row.map((v,j)=>{
+  let n=j+1,col="";while(n){col=String.fromCharCode(65+(n-1)%26)+col;n=Math.floor((n-1)/26)}
+  return typeof v==="number"?'<c r="'+col+(i+1)+'"><v>'+v+"</v></c>":'<c r="'+col+(i+1)+'" t="inlineStr"><is><t>'+v+"</t></is></c>";
+ }).join("")+"</row>";
+ const sheet='<?xml version="1.0"?><worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main"><sheetData>'+[ATTACK,hit].map(cells).join("")+"</sheetData></worksheet>";
+ const buffer=zip({
+  "xl/workbook.xml":'<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><sheets><sheet name="United Fighters (#99JP2RL2)" sheetId="1" r:id="rId1"/></sheets></workbook>',
+  "xl/_rels/workbook.xml.rels":'<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+  "xl/worksheets/sheet1.xml":sheet
+ },dos(2026,12,15));
+ const {reports,books}=await X.inspectClashPerkFiles([file(buffer,Date.UTC(2026,11,17,10))]);
+ assert.equal(reports[0].exportedAt,"2026-12-15","proven by the ZIP entries");
+ assert.equal(reports[0].fileDate,"2026-12-17","weak browser hint, kept apart");
+ assert.equal(books[0].workbook.exportedAt,"2026-12-15");
+ const unproven=await X.inspectClashPerkFiles([file(zip({...Object.fromEntries([["x","y"]])},dos(2026,12,15)),1)]).catch(()=>null);
+ assert.equal(unproven,null,"a non-workbook is refused, never given a date");
 });
 
 test("bounds: not in the future, not before the oldest proven date, real calendar days only",()=>{
