@@ -121,7 +121,7 @@ Die isolierte Shell ist als Architekturgrundlage abgenommen, **nicht** für Inte
 
 - Gast-Persistenz laut [GUEST_DRAFT_CONTRACT.md](GUEST_DRAFT_CONTRACT.md): browserlokal (`cwl_planer_guest_v1`), keine Cloud, kein Gastbackup, bewusstes Zurücksetzen mit Bestätigung, keine automatische Kontoübernahme. Altdaten des Offline-Planers (`cwl_planer_mobile_v9`) nur lesend erkannt, Übernahme nur per Klick, Originalschlüssel bleibt byte-identisch.
 - Spieler-Snapshots, Entsperren nur des letzten Tags mit Bestätigung, Vize-Freigabesperre im Prototyp umgesetzt; Shell läuft im Test unter der TEST-Kandidaten-CSP ohne Verstöße.
-- Tests lokal (Chromium): **19 Core + 25 Browser = 44/44 grün**. CI am jeweiligen Head im PR maßgeblich.
+- Tests lokal (Chromium): **20 Core + 3 Altcode-Parität + 25 Browser = 48/48 grün**. CI am jeweiligen Head im PR maßgeblich.
 - Integrationsplan: [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md).
 
 ## 9. Nicht geprüft / offen

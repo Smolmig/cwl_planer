@@ -14,7 +14,8 @@ Quelle der Entscheidung: Nutzerfreigabe vom 18.12.2026 im Projektthread zu [#356
 9. **Unbekannt bleibt unbekannt.** Eine Teamgröße wird nur gespeichert, wenn eine Quelle sie bestätigt hat; sonst bleibt die Planung vorläufig (Teilnehmerliste).
 10. **Ehrliche Fehlerzustände.** Speicher voll/nicht verfügbar (z. B. privater Modus): Planung funktioniert weiter, die Oberfläche sagt, dass der Entwurf das Neuladen nicht übersteht. Unlesbarer Eintrag: Hinweis, wird nicht still gelöscht (ein neuer Entwurf ersetzt ihn erst nach bewusstem Laden). Eintrag einer **neueren** Schema-Version: unverändert lassen und nie überschreiben, bis der Nutzer bewusst zurücksetzt.
 11. **Nur Gäste.** Angemeldete Rollen lesen und schreiben den Gast-Speicher nie. Berechtigungen bleiben Aufgabe von Auth/RLS, nicht dieses Speichers.
-12. **Sichtbare Transparenz.** Banner „Gastmodus · Entwurf in diesem Browser“ nennt Ort, fehlende Cloud/Backup/Auto-Übernahme und letzten Speicherzeitpunkt und bietet „Entwurf zurücksetzen“.
+12. **Wahrheitsgemäße Statusmeldungen (Nachtrag 18.12.).** „Entwurf gelöscht“ und „gespeichert“ werden nur gemeldet, wenn der Speicher es nach einem Rückleseversuch bestätigt: Ein fehlgeschlagenes oder wirkungsloses Löschen (`removeItem` wirft oder lässt den Eintrag bestehen) lässt den Entwurf sichtbar, zeigt den Hinweis „konnte nicht gelöscht werden … bleibt beim Neuladen erhalten“ und meldet nie Erfolg; ein still verworfener Schreibvorgang gilt als „Speichern nicht möglich“; die Übernahme eines Altbackups sagt nur „gespeichert“, wenn das Speichern gelang. Getestet in `planner-ui-core` und `planner-ui-browser`.
+13. **Sichtbare Transparenz.** Banner „Gastmodus · Entwurf in diesem Browser“ nennt Ort, fehlende Cloud/Backup/Auto-Übernahme und letzten Speicherzeitpunkt und bietet „Entwurf zurücksetzen“.
 
 ## Bekannte Grenzen (Stand 18.12.2026)
 - Mehrere Tabs desselben Browsers: letzter Schreibzugriff gewinnt, kein Live-Abgleich.
