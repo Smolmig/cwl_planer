@@ -596,6 +596,22 @@ test("guest draft: unreadable, newer-format and blocked storage are reported hon
     assert.match(await page.locator("main").textContent(),/Speicher dieses Browsers ist voll/);
     assert.equal(await page.locator(".pl-lineup").count(),1);assert.deepEqual(page.errors,[]);
     await ctx.close();
+    // delete fails (removeItem ignored): the draft stays on screen and in storage, the user is told the truth
+    ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(()=>{const rm=Storage.prototype.removeItem;Storage.prototype.removeItem=function(k){if(k==="cwl_planer_guest_v1"&&window.__blockRemove)return;return rm.call(this,k)}});
+    page=await guestPage(browser,base,ctx);await loadGuestClan(page);
+    await page.evaluate(()=>{window.__blockRemove=true});
+    await page.locator('[data-key="guest-reset"]').click();await page.locator('[data-key="guest-reset-confirm"]').click();
+    assert.match(await page.locator(".pl-toast").textContent(),/konnte nicht gelöscht werden/);
+    assert.ok(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),"entry really still stored");
+    assert.equal(await page.locator(".pl-lineup").count(),1,"draft stays visible, no false 'gelöscht'");
+    assert.match(await page.locator("main").textContent(),/nicht aus dem Browser-Speicher gelöscht/);
+    assert.doesNotMatch(await page.locator(".pl-toast").textContent(),/Entwurf gelöscht/);
+    await page.evaluate(()=>{window.__blockRemove=false});
+    await page.locator('[data-key="guest-reset"]').click();await page.locator('[data-key="guest-reset-confirm"]').click();
+    assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),null,"second attempt really deletes");
+    assert.deepEqual(page.errors,[]);
+    await ctx.close();
   }finally{await browser.close();server.close();}
 });
 

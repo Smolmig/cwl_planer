@@ -56,11 +56,16 @@ export function createGuestStore({ storage = globalThis.localStorage, now = () =
       const text = JSON.stringify({ ...draft, savedAt: now() });
       if (text.length > MAX_GUEST_BYTES) return fail("too_large");
       try { storage.setItem(GUEST_STORAGE_KEY, text); } catch (e) { return fail(/quota/i.test(String(e?.name) + String(e?.message)) ? "quota" : "unavailable"); }
+      // Report success only if the value is really readable afterwards (some browsers drop writes without an error).
+      let back; try { back = storage.getItem(GUEST_STORAGE_KEY); } catch { return fail("unavailable"); }
+      if (back !== text) return fail("unavailable");
       return { ok: true, savedAt: JSON.parse(text).savedAt };
     },
-    /** Explicit reset only (user action). Also clears a blocked/corrupt entry. */
+    /** Explicit reset only (user action). Also clears a blocked/corrupt entry. Success only if the entry is verifiably gone. */
     clear() {
-      try { storage.removeItem(GUEST_STORAGE_KEY); } catch { return fail("unavailable"); }
+      try { storage.removeItem(GUEST_STORAGE_KEY); } catch { return fail("clear_failed"); }
+      let left; try { left = storage.getItem(GUEST_STORAGE_KEY); } catch { return fail("clear_failed"); }
+      if (left !== null && left !== undefined) return fail("clear_failed");
       blockedByNewer = false;
       return { ok: true };
     },

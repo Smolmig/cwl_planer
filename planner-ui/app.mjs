@@ -5,6 +5,7 @@ import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
 import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
+import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicById } from "./help-content.mjs";
 import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
 import { manualRefreshPolicy } from "./data-status.mjs";
@@ -143,9 +144,17 @@ export async function mountPlanner(root, opts = {}) {
         h("p", { class: "pl-hint", text: "Dein altes Offline-Backup und Konten sind davon nicht betroffen." }),
         h("div", { class: "pl-actions" }, button("Entwurf löschen", { variant: "primary", iconName: "check", key: "guest-reset-confirm", onClick: () => { dlg.close(); ctx.clearGuestDraft(); } }), button("Abbrechen", { variant: "quiet", key: "guest-reset-cancel", onClick: () => dlg.close() }))) });
     },
-    clearGuestDraft() { guestStore.clear(); ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht"); },
+    clearGuestDraft() {
+      const r = guestStore.clear();
+      if (!r.ok) { // truthful: the draft is still stored, so keep it on screen and say so
+        store.set(s => ({ guest: { ...s.guest, storage: r.reason } }));
+        ctx.toast("Der Entwurf konnte nicht gelöscht werden und bleibt in diesem Browser gespeichert.");
+        return;
+      }
+      ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
+    },
     adoptLegacy(draft) {
-      const apply = () => { epoch++; lastSaved = null; store.set({ ...legacyDraftWorkspace(draft), guest: { source: "legacy", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" } }); ctx.toast("Entwurf geöffnet und in diesem Browser gespeichert. Dein altes Backup bleibt unverändert."); ctx.navigate("plan"); };
+      const apply = () => { epoch++; lastSaved = null; store.set({ ...legacyDraftWorkspace(draft), guest: { source: "legacy", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" } }); const st = store.get().guest.storage; ctx.toast(st === "ok" ? "Entwurf geöffnet und in diesem Browser gespeichert. Dein altes Backup bleibt unverändert." : "Entwurf geöffnet, aber nicht gespeichert: " + (STORAGE_NOTICE[st] || "Speichern nicht möglich.") + " Dein altes Backup bleibt unverändert."); ctx.navigate("plan"); };
       const s = store.get();
       if (!(s.role === "guest" && s.clan && s.guest.source)) return apply();
       const dlg = openDialog({ title: "Gespeicherten Entwurf ersetzen?", body: h("div", { class: "pl-stack" }, h("p", { text: `Dein gespeicherter Entwurf „${s.clan.name}“ wird durch „${draft.clanName}“ ersetzt.` }),

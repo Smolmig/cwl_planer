@@ -302,7 +302,16 @@ test("guest store: own key only, whitelisted fields, sanitising, honest failures
   const quota=createGuestStore({storage:{getItem:()=>null,setItem(){const e=new Error("full");e.name="QuotaExceededError";throw e},removeItem(){}}});
   assert.deepEqual(quota.write(draft),{ok:false,reason:"quota"});
   const off=createGuestStore({storage:{getItem(){throw new Error("denied")},setItem(){throw new Error("denied")},removeItem(){throw new Error("denied")}}});
-  assert.equal(off.read().status,"unavailable");assert.deepEqual(off.write(draft),{ok:false,reason:"unavailable"});assert.deepEqual(off.clear(),{ok:false,reason:"unavailable"});
+  assert.equal(off.read().status,"unavailable");assert.deepEqual(off.write(draft),{ok:false,reason:"unavailable"});assert.deepEqual(off.clear(),{ok:false,reason:"clear_failed"});
+  // a failed delete must never be reported as success: throwing remove, silently ignored remove, unreadable verification
+  const kept=new Map([[GUEST_STORAGE_KEY,JSON.stringify({v:1,x:1})]]);
+  const noop=createGuestStore({storage:{getItem:k=>kept.has(k)?kept.get(k):null,setItem(k,v){kept.set(k,v)},removeItem(){}}});
+  assert.deepEqual(noop.clear(),{ok:false,reason:"clear_failed"});assert.ok(kept.has(GUEST_STORAGE_KEY),"entry still there and reported as such");
+  let reads=0;const flaky=createGuestStore({storage:{getItem(){if(++reads>0)throw new Error("denied")},setItem(){},removeItem(){}}});
+  assert.deepEqual(flaky.clear(),{ok:false,reason:"clear_failed"});
+  // a write the browser silently drops is not a successful save
+  const drop=createGuestStore({storage:{getItem:()=>null,setItem(){},removeItem(){}}});
+  assert.deepEqual(drop.write(draft),{ok:false,reason:"unavailable"});
 });
 
 test("lineup snapshots and release gate: history is frozen, owner is never blocked",async()=>{

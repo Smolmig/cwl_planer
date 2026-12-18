@@ -6,6 +6,7 @@ export const STORAGE_NOTICE = Object.freeze({
   quota: "Der Speicher dieses Browsers ist voll. Der Entwurf geht beim Neuladen verloren.",
   unavailable: "Dieser Browser erlaubt kein Speichern (z. B. privater Modus). Der Entwurf geht beim Neuladen verloren.",
   too_large: "Der Entwurf ist zu groß zum Speichern. Er geht beim Neuladen verloren.",
+  clear_failed: "Der Entwurf konnte nicht aus dem Browser-Speicher gelöscht werden. Er bleibt beim Neuladen erhalten.",
   corrupt: "Ein früher gespeicherter Entwurf war nicht lesbar und wurde ignoriert.",
   newer: "Ein gespeicherter Entwurf stammt von einer neueren App-Version. Er bleibt unverändert und wird nicht überschrieben.",
   newer_blocked: "Ein gespeicherter Entwurf stammt von einer neueren App-Version. Er bleibt unverändert und wird nicht überschrieben.",
