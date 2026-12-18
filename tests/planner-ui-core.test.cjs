@@ -90,8 +90,9 @@ test("data status: never invents a time or rhythm, levels follow a known interva
   assert.equal(manualRefreshPolicy({mode:"api",role:"viewer",now}).allowed,false);
   assert.equal(manualRefreshPolicy({mode:"api",role:"guest",now}).allowed,false);
   assert.equal(manualRefreshPolicy({mode:"api",role:"owner",now}).allowed,true);
-  assert.equal(manualRefreshPolicy({mode:"api",role:"owner",lastRefreshAt:now-60000,now}).allowed,false);
-  assert.ok(manualRefreshPolicy({mode:"api",role:"owner",lastRefreshAt:now-60000,now}).retryInMs>0);
+  assert.equal(manualRefreshPolicy({mode:"api",role:"owner",lastRefreshAt:now-10000,now}).allowed,false);
+  assert.ok(manualRefreshPolicy({mode:"api",role:"owner",lastRefreshAt:now-10000,now}).retryInMs>0);
+  assert.equal(manualRefreshPolicy({mode:"api",role:"owner",lastRefreshAt:now-60000,now}).allowed,true,"the old app has no long client cooldown for the manual compare");
   assert.equal(manualRefreshPolicy({mode:"db",role:"viewer",newerKnownAvailable:false,now}).allowed,false,"db refresh without newer data brings nothing");
   assert.equal(manualRefreshPolicy({mode:"db",role:"viewer",newerKnownAvailable:true,now}).allowed,true);
 });
@@ -395,4 +396,30 @@ test("lineup dialog candidates: same scope as the existing app's lineup list (al
   assert.equal(displayName(state,state.members[0]),"Spieler a (#A)","duplicate names are told apart by tag (like the existing displayMemberName)");assert.equal(displayName(state,state.members[2]),"Zeta");
   assert.equal(statusLine(state,state.members[1]),"aktuell nicht dabei · RH15 · 3★ solide");assert.equal(statusLine(state,state.members[2]),"Fixspieler · CWL dabei · RH15 · 3★ solide");
   assert.equal(statusLine(state,state.archivedMembers[0]),"nicht mehr im aktuellen Kader · RH15 · 3★ solide");
+});
+
+test("auto roster policy follows the existing app (rules read from cloud-sync.mjs, not from memory)",async()=>{
+  const fs=require("fs"),path=require("path");
+  const src=fs.readFileSync(path.join(__dirname,"..","cloud-sync.mjs"),"utf8");
+  const {autoRosterPolicy,LEGACY_AUTO_ROSTER_INTERVAL_MS,AUTO_ROSTER_ROLES}=await imp("data-status.mjs");
+  const fn=src.slice(src.indexOf("async function maybeAutoRoster"),src.indexOf("async function getRoster"));
+  assert.ok(fn.includes("<"+LEGACY_AUTO_ROSTER_INTERVAL_MS),"throttle in the old app equals the shell constant");
+  assert.ok(src.includes("setInterval(()=>maybeAutoRoster().catch(console.warn),"+LEGACY_AUTO_ROSTER_INTERVAL_MS+")"),"timer interval equals the shell constant");
+  const roles=/\[("owner"),\s*("editor")\]\.includes\(role\)/.exec(fn)||/\["owner","editor"\]\.includes\(role\)/.exec(fn);
+  assert.ok(roles,"old app allows exactly owner/editor");assert.deepEqual([...AUTO_ROSTER_ROLES],["owner","editor"]);
+  for(const marker of ["cloud.hasApiClan","isAutoRosterEnabled()","navigator.onLine","document.hidden","rosterAutoBusy","blocked","changedSerial","saving","manualRosterPending()"]) assert.ok(fn.includes(marker),"old skip condition present: "+marker);
+  assert.ok(src.includes('localStorage.getItem("cwl_auto_roster_"+clanId)!=="off"'),"opt-out key semantics");
+  const now=10_000_000,base={role:"owner",linked:true,enabled:true,online:true,hidden:false,busy:false,lastCheckAt:0,now};
+  assert.deepEqual(autoRosterPolicy(base),{run:true,reason:null});
+  assert.equal(autoRosterPolicy({...base,role:"viewer"}).reason,"role");
+  assert.equal(autoRosterPolicy({...base,role:"guest"}).reason,"role");
+  assert.equal(autoRosterPolicy({...base,linked:false}).reason,"no_api_clan");
+  assert.equal(autoRosterPolicy({...base,enabled:false}).reason,"disabled_on_device");
+  assert.equal(autoRosterPolicy({...base,online:false}).reason,"offline");
+  assert.equal(autoRosterPolicy({...base,hidden:true}).reason,"hidden");
+  assert.equal(autoRosterPolicy({...base,busy:true}).reason,"busy");
+  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-899_999}).reason,"throttled");
+  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-900_000}).run,true);
+  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-1,force:true}).run,true,"force skips only the throttle");
+  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-1,force:true,role:"viewer"}).run,false,"force never bypasses the role");
 });

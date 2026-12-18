@@ -45,13 +45,39 @@ export function worstLevel(items) {
 }
 
 /**
+ * Evidence-based rules of the existing app (cloud-sync.mjs `maybeAutoRoster`, verified by
+ * tests/planner-ui-core.test.cjs against the source text, not copied from memory):
+ *  - automatic roster check: only owner/editor, only with a linked API clan, at most every 15 min per clan
+ *  - skipped when: switched off on this device, offline, tab hidden, busy/blocked/saving/unsaved changes
+ *  - the manual compare in the old app has NO client-side cooldown (the server decides)
+ * The two guards below are UI double-click protection only, not product rules (open decision, see
+ * docs/APP_SHELL_PARITY_MATRIX.md "Datenstand").
+ */
+export const LEGACY_AUTO_ROSTER_INTERVAL_MS = 900_000;
+export const AUTO_ROSTER_ROLES = Object.freeze(["owner", "editor"]);
+export const UI_API_REFRESH_GUARD_MS = 30_000;
+export const UI_DB_REFRESH_GUARD_MS = 10_000;
+
+/** Decision of the old automatic roster check. Returns {run, reason}; reason is the skip cause. */
+export function autoRosterPolicy({ role, linked = false, enabled = true, online = true, hidden = false, busy = false, lastCheckAt = 0, force = false, now = Date.now() } = {}) {
+  if (!linked) return { run: false, reason: "no_api_clan" };
+  if (!AUTO_ROSTER_ROLES.includes(role)) return { run: false, reason: "role" };
+  if (!enabled) return { run: false, reason: "disabled_on_device" };
+  if (!online) return { run: false, reason: "offline" };
+  if (hidden) return { run: false, reason: "hidden" };
+  if (busy) return { run: false, reason: "busy" };
+  if (!force && now - (lastCheckAt || 0) < LEGACY_AUTO_ROSTER_INTERVAL_MS) return { run: false, reason: "throttled" };
+  return { run: true, reason: null };
+}
+
+/**
  * Manual refresh only where it can really bring newer data:
  *  - "db": re-read from our database (any signed-in role, no rate limit beyond a few seconds)
  *  - "api": ask the server to sync from the Clash API (only editor/owner, rate limited)
  * Returns {allowed, reason, retryInMs}.
  */
 export function manualRefreshPolicy({ mode, role, lastRefreshAt = null, newerKnownAvailable = true, now = Date.now() }) {
-  const limit = mode === "api" ? 5 * MIN : 10_000;
+  const limit = mode === "api" ? UI_API_REFRESH_GUARD_MS : UI_DB_REFRESH_GUARD_MS;
   if (role === "guest") return { allowed: false, reason: "Im Gastmodus wird beim Laden des Clans der aktuelle öffentliche Stand abgerufen.", retryInMs: 0 };
   if (mode === "api" && !["editor", "owner"].includes(role)) return { allowed: false, reason: "Nur Vize und Eigentümer können einen Abruf bei Clash anstoßen.", retryInMs: 0 };
   if (mode === "db" && !newerKnownAvailable) return { allowed: false, reason: "Es liegt kein neuerer Stand vor.", retryInMs: 0 };
