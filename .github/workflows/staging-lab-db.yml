@@ -14,11 +14,13 @@ permissions:
 jobs:
   lab-db:
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -29,3 +31,7 @@ jobs:
           echo "PGBIN=$(dirname "$(ls /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")" >> "$GITHUB_ENV"
       - name: Fachproben
         run: scripts/staging/localdb/run-lab-tests.sh "$RUNNER_TEMP/pg" 55440
+      - name: Schema-Vergleich gegen LIVE v1.74.0 (Weihnachts-Grind-Schutz, Laufzeit-/Schemanachweis)
+        run: |
+          SCHEMA_DIFF_OUT="$RUNNER_TEMP/schema-diff.txt" scripts/staging/localdb/schema-diff.sh v1.74.0 "$RUNNER_TEMP/sd"
+          node scripts/staging/localdb/schema-diff-check.cjs "$RUNNER_TEMP/schema-diff.txt"
