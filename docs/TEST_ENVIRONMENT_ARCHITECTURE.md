@@ -31,7 +31,9 @@ Nicht in LIVE: Lab-RPCs/Schema liegen nur im Test-Supabase (Marker-Schutz, Test 
 | CWL-Tage | nein (Gruppe/Runden nicht angebunden) | Kriegssnapshots je Tag ja, Einstieg an Tag 3 = Vorspulen mit Schreibmodus | Gruppenstand/Aufstellung/Gegnerangriffe nicht über Produktpfad belegt |
 | Mitglieder/Roster/Spenden | ja (`members`) | **ja, über regulären Collector-Pfad mit simulierter Zeit (Migration 0002)** | lokal gegen Sollwerte bewiesen; UI-Anbindung und echte Test-DB offen |
 | Raid | nein | Anzeige **und** DB-Schreibweg (Migration 0005, reguläre Collector-Funktion, lokal mit Sollwerten bewiesen; Test-DB-Ausführung nach Freigabe) | Anwendung in Test-DB + Anzeige der Grind-Fortschrittswerte offen |
-| Ranked, Grind-Kampflog, Aktivität | nein | **nur Anzeige** (Normalizer laufen, DB-Schreibweg fehlt: Claim-/Token-Ablauf `cwl_grind_battle_*`) | offen |
+| Roster/Zeit | nein | Anzeige **und** DB-Schreibweg über Oberfläche (`cwl_lab_sim_roster`, Migration 0002) | Anwendung von 0006 + Oberfläche in TEST nach Freigabe |
+| Ranked | nein | **nur Anzeige**: der Collector enthält heute nur den Normalizer, **keinen** DB-Schreibaufruf (Befund 18.12.); es gibt nichts Reguläres zu simulieren | offen/entfällt bis ein regulärer Weg existiert |
+| Grind-Kampflog, Aktivität | nein | **nur Anzeige** (Claim-/Token-Ablauf `cwl_grind_battle_claim/scopes/record/finish` mit Kampagnenbezug; DB-Schreibweg noch nicht angebunden) | offen (geplant Migration 0007) |
 | Goldpass-/Grind-Auslosung | – | – | offen: isolierte Testziehung ohne externe Aktion |
 | Import (ClashPerk) | – | – | #492, mit API im Praxisclan quellenbewusst (Regeln dort) |
 
