@@ -43,16 +43,25 @@ test("name matching ignores case, spacing and Unicode form",async()=>{
  assert.equal(r.skipped.length,0);assert.equal(r.facts.length,1);
 });
 
-test("no overlap or no known members at all: refused, not confirmable, nothing stored",async()=>{
- for(const known of [[],[TAGS[5]]]){
-  const r=await run([season([row(TAGS[0],"United Fighters"),row(TAGS[1],"United Fighters")])],id(known));
-  assert.equal(r.facts.length,0);
-  assert.equal(r.skipped[0].confirm,undefined);
-  assert.match(r.skipped[0].reason,/Keine (bekannten|Überschneidung)/);
- }
- // even a conscious acceptance cannot override "no overlap"
- const r=await run([season([row(TAGS[0],"United Fighters")])],id([TAGS[5]],["United Fighters"],[0]));
+test("no overlap with known members is refused and cannot be confirmed; with no known members at all only an all-rows name match is confirmable",async()=>{
+ const r=await run([season([row(TAGS[0],"United Fighters"),row(TAGS[1],"United Fighters")])],id([TAGS[5]]));
  assert.equal(r.facts.length,0);
+ assert.equal(r.skipped[0].confirm,undefined);
+ assert.match(r.skipped[0].reason,/Keine Überschneidung/);
+ // even a conscious acceptance cannot override "no overlap"
+ const forced=await run([season([row(TAGS[0],"United Fighters")])],id([TAGS[5]],["United Fighters"],[0]));
+ assert.equal(forced.facts.length,0);
+ // nothing known at all and not every row carries the clan name (past members elsewhere): refused
+ const mixed=await run([season([row(TAGS[0],"United Fighters"),row(TAGS[1],"Elsewhere")])],id([]));
+ assert.equal(mixed.facts.length,0);assert.match(mixed.skipped[0].reason,/Keine bekannten/);
+ // nothing known at all but every row carries the clan name: confirmable, then all rows are stored
+ const rows=[row(TAGS[0],"United Fighters"),row(TAGS[1],"United Fighters")];
+ const ask=await run([season(rows)],id([]));
+ assert.equal(ask.facts.length,0);assert.equal(ask.skipped[0].confirm.nameOnly,true);
+ assert.match(ask.skipped[0].reason,/noch keine bekannten Clan-Mitglieder/);
+ const ok=await run([season(rows)],id([],["United Fighters"],[0]));
+ assert.deepEqual(ok.facts.map(f=>f.subject).sort(),[TAGS[0],TAGS[1]].sort());
+ assert.match(ok.notes.join("\n"),/nur per Name zugeordnet/);
 });
 
 test("weak match (name differs, or fewer than half known) needs a conscious confirmation and still stores only known players",async()=>{

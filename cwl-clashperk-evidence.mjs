@@ -236,7 +236,14 @@ export function validateExportDate(value,bounds){
 function bindByName(rows,identity){
  const names=new Set((identity.names||[]).map(normName).filter(Boolean));
  const known=identity.knownTags||new Set();
- if(!known.size)return {refuse:"Keine bekannten aktuellen oder früheren Clan-Mitglieder zum Abgleich vorhanden. Nichts übernommen."};
+ if(!known.size){
+  // First import into a clan without any known member (empty roster, no history): the player tags cannot be compared.
+  // Only if EVERY row carries this clan's name can the file be bound by name, and only after a conscious confirmation.
+  if(rows.length&&names.size&&rows.every(r=>names.has(normName(r[5]))))
+   return {rows,stats:{known:0,total:rows.length,nameRows:rows.length,nameOnly:true},
+    warn:"Es gibt noch keine bekannten Clan-Mitglieder zum Abgleich. Die Zuordnung beruht nur auf dem Clan-Namen."};
+  return {refuse:"Keine bekannten aktuellen oder früheren Clan-Mitglieder zum Abgleich vorhanden. Nichts übernommen."};
+ }
  const mine=rows.filter(r=>known.has(r[1]));
  if(!mine.length)return {refuse:"Keine Überschneidung mit aktuellen oder früheren Clan-Mitgliedern. Nichts übernommen."};
  const stats={known:mine.length,total:rows.length,nameRows:rows.filter(r=>names.has(normName(r[5]))).length};
@@ -288,7 +295,7 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
     if(!chosen){
      omit("Das Exportdatum fehlt im Export. Nichts übernommen, damit kein Datum erfunden wird.",
       {needsDate:{suggested:book.exportedAt||null,fileDate:identity.fileDates?.get(item.index)||null,bounds:identity.bounds||null,
-       known:bound.stats.known,total:bound.stats.total,warn:bound.warn}});
+       known:bound.stats.known,total:bound.stats.total,nameOnly:!!bound.stats.nameOnly,warn:bound.warn}});
      continue;
     }
     const bad=validateExportDate(chosen,identity.bounds||exportDateBounds({now}));
@@ -352,6 +359,7 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
   }
   if(kind==="raid"&&scope.includes("/"))scope="Stand "+scope.split("/")[0]+" · "+scope.split("/")[1]+" Wochenenden, Zeitraum offen";
   notes.push(label+" · "+rows.length+(rows.length===1?" Zeile · ":" Zeilen · ")+scope+(nameBound?
+   nameBound.nameOnly?" · Clan nur per Name zugeordnet (noch keine bekannten Mitglieder zum Abgleich)":
    " · Clan per Name zugeordnet, "+nameBound.known+" von "+nameBound.total+" Spielern bekannt, übrige bleiben unbekannt":""));
   }catch(error){
    if(!automatic||!(error instanceof UnresolvedScope))throw error;

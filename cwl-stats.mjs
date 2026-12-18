@@ -503,8 +503,10 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       if(weak.length&&askAction){
         const decision=await askAction({title:"Clan-Zuordnung unsicher",
           message:weak.map(item=>item.label+" · "+item.reason.replace(" Nur nach ausdrücklicher Bestätigung übernommen.","")).join("\n")+
-            "\n\nWenn du übernimmst, werden nur Spieler gespeichert, die aktuelle oder frühere Mitglieder dieses Clans sind. Alle anderen bleiben unbekannt. Prüfe, ob die Datei wirklich zu "+
-            (ctx.clanName||ctx.clanTag)+" gehört.",
+            "\n\nWenn du übernimmst, werden "+(weak.some(item=>item.confirm.nameOnly)?"alle Einträge der Datei":
+              "nur Spieler, die aktuelle oder frühere Mitglieder dieses Clans sind,")+" gespeichert"+
+              (weak.some(item=>item.confirm.nameOnly)?"":". Alle anderen bleiben unbekannt")+". Prüfe, ob die Datei wirklich zu "+
+              (ctx.clanName||ctx.clanTag)+" gehört.",
           buttons:[{value:"without",text:"Ohne diese Dateien",primary:true},{value:"accept",text:"Trotzdem übernehmen"},{value:"cancel",text:"Abbrechen"}]});
         if(!decision||decision.value==="cancel"){importNotice("Import abgebrochen. Es wurden keine Daten verändert.");return;}
         if(decision.value==="accept"){
@@ -519,9 +521,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         for(const item of needDate){
           const d=item.needsDate,range=identity.bounds;
           const answer=await askAction({title:"Exportdatum bestätigen",
-            message:item.label+": Der Export enthält kein Datum. Der Clan passt zu "+d.known+" von "+d.total+" Spielern. "+
+            message:item.label+": Der Export enthält kein Datum. "+(d.nameOnly?"Alle "+d.total+" Einträge tragen den Namen dieses Clans. ":"Der Clan passt zu "+d.known+" von "+d.total+" Spielern. ")+
               "Das Datum bestimmt, für welchen Stand die Werte gelten.\n"+(d.warn?d.warn+" Mit der Übernahme bestätigst du, dass die Datei zu diesem Clan gehört.\n":"")+
-              "Gespeichert werden nur Spieler, die aktuelle oder frühere Mitglieder dieses Clans sind.",
+              (d.nameOnly?"Gespeichert werden alle Einträge dieser Datei.":"Gespeichert werden nur Spieler, die aktuelle oder frühere Mitglieder dieses Clans sind."),
             dateField:{label:"Exportdatum",value:d.suggested||"",min:range.min,max:range.max,
               hint:d.suggested?"Aus der Datei gelesen (Erstellungsdatum der Excel-Datei). Bitte prüfen.":
                 d.fileDate?"Kein Beleg in der Datei. Nur ein Hinweis: Das Änderungsdatum der Datei ist der "+formatDate(d.fileDate)+".":
