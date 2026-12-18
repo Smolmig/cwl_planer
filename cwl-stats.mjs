@@ -3,7 +3,7 @@ import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemb
 import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.74.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
 import {inspectClashPerkFiles,parseClashPerkSheets,hasClashPerkAttackSheets,parseClashPerkMissedOnly} from "./cwl-clashperk-xlsx.mjs?v=1.74.0";
-import {classifyBooks,collectAutomaticEvidence,evidenceForWars,clanNamesFromBooks} from "./cwl-clashperk-evidence.mjs?v=1.74.0";
+import {classifyBooks,collectAutomaticEvidence,evidenceForWars,clanNamesFromBooks,exportDateBounds,validateExportDate} from "./cwl-clashperk-evidence.mjs?v=1.74.0";
 import {previewClashPerkEvidence,readAllStatWars,readStoredContext,planClashPerkMerge,commitClashPerkMerge,importOverview,verifyStoredImport,verificationText} from "./cwl-clashperk-import-db.mjs?v=1.74.0";
 import {reconcileClashPerkApiHistory,classifyClashPerkApiCandidates,isPotentialClashPerkApiOverlap} from "./cwl-stats-source-reconciliation.mjs?v=1.74.0";
 import {sanitizeSnapshot} from "./cwl-live-core.mjs?v=1.3.6";
@@ -495,7 +495,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const identity={names:[...clanNamesFromBooks(books,cleanTag(ctx.clanTag)),ctx.clanName].filter(Boolean),
         knownTags:new Set([...(ctx.memberTags||[]),
           ...(scope===clanId?[...attacks.map(a=>a.attacker_tag),...missedEvents.map(m=>m.player_tag)]:[])].filter(Boolean)),
-        accepted:new Set()};
+        accepted:new Set(),dates:new Map(),
+        fileDates:new Map(reports.map((r,i)=>[i,r.fileDate]).filter(([,d])=>d)),
+        bounds:exportDateBounds({now:Date.now(),wars:[...old,...parsed.wars]})};
       let evidence=await collectAutomaticEvidence(parsed,extra,cleanTag(ctx.clanTag),{skipped,stored,identity});
       const weak=evidence.skipped.filter(item=>item.confirm);
       if(weak.length&&askAction){
@@ -510,8 +512,32 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
           evidence=await collectAutomaticEvidence(parsed,extra,cleanTag(ctx.clanTag),{skipped,stored,identity});
         }
       }
+      // Undated snapshots (Clan Members): the date is never invented. A date proven by the file is pre-filled and labelled;
+      // otherwise the user picks one. Either way it only counts after a conscious confirmation, within plausible bounds.
+      const needDate=evidence.skipped.filter(item=>item.needsDate);
+      if(needDate.length&&askAction){
+        for(const item of needDate){
+          const d=item.needsDate,range=identity.bounds;
+          const answer=await askAction({title:"Exportdatum bestätigen",
+            message:item.label+": Der Export enthält kein Datum. Der Clan passt zu "+d.known+" von "+d.total+" Spielern. "+
+              "Das Datum bestimmt, für welchen Stand die Werte gelten.\n"+(d.warn?d.warn+" Mit der Übernahme bestätigst du, dass die Datei zu diesem Clan gehört.\n":"")+
+              "Gespeichert werden nur Spieler, die aktuelle oder frühere Mitglieder dieses Clans sind.",
+            dateField:{label:"Exportdatum",value:d.suggested||"",min:range.min,max:range.max,
+              hint:d.suggested?"Aus der Datei gelesen (Erstellungsdatum der Excel-Datei). Bitte prüfen.":
+                d.fileDate?"Kein Beleg in der Datei. Nur ein Hinweis: Das Änderungsdatum der Datei ist der "+formatDate(d.fileDate)+".":
+                "Kein Datum in der Datei. Bitte den Tag wählen, an dem du den Export erstellt hast."},
+            buttons:[{value:"accept",text:"Mit diesem Datum übernehmen",primary:true,requiresDate:true},
+              {value:"without",text:"Ohne diese Datei"},{value:"cancel",text:"Abbrechen"}]});
+          if(!answer||answer.value==="cancel"){importNotice("Import abgebrochen. Es wurden keine Daten verändert.");return;}
+          if(answer.value==="accept"){
+            const problem=validateExportDate(answer.date,range);
+            if(problem){importNotice(item.label+" · nicht übernommen: "+problem,"error");continue;}
+            identity.dates.set(item.index,answer.date);
+          }
+        }
+        if(identity.dates.size)evidence=await collectAutomaticEvidence(parsed,extra,cleanTag(ctx.clanTag),{skipped,stored,identity});
+      }
       if(!stillCurrent())throw Error("Clan gewechselt. Bitte Import neu starten.");
-      if(!stillCurrent())throw Error("Clan gewechselt.");
       const importedKeys=new Set(parsed.wars.map(w=>w.war_key));
       const overlaps=old.filter(w=>importedKeys.has(w.war_key)||
         (!parsed.missedOnly&&w.source==="api"&&(!w.source_clash_tag||w.source_clash_tag===ctx.clanTag)&&

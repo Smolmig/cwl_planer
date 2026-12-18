@@ -130,12 +130,12 @@ function validateRaidRows(rows){
   num(r[7],count)<=count&&num(r[2])>=0&&r[3]<=5*r[7]&&r[4]<=r[7]);
  return count;
 }
-function members(book,clan,scope,put){
+function members(book,clan,scope,put,keep=null){
  check(book.length===3&&book.every((s,i)=>s.name===["All Members","Units","Equipment"][i]));
  const byTag=new Map();
  for(const [i,kind] of ["member","units","equipment"].entries()){
   const sheet=book[i],head=sheet.rows[0],seen=new Set();
-  for(const row of verify(sheet,kind,clan)){
+  for(const row of verify(sheet,kind,clan).filter(r=>!keep||keep.has(r[1]))){
    const t=player(row[1]);
    check(!seen.has(t));seen.add(t);
    if(!i)byTag.set(t,{th:num(row[10],30,1),trophies:num(row[7]),role:row[6],preference:row[9],tier:row[8]});
@@ -219,6 +219,18 @@ export function clanNamesFromBooks(books,clan){
  }
  return [...names];
 }
+// Plausible export dates for undated snapshots: not in the future, not before the oldest proven date.
+export function exportDateBounds({now=Date.now(),wars=[]}={}){
+ const dates=wars.map(w=>String(w.started_at||"").slice(0,10)).filter(d=>/^20\d\d-\d\d-\d\d$/.test(d)).sort();
+ return {min:dates[0]||"2020-01-01",max:new Date(now).toISOString().slice(0,10),oldestProven:!!dates.length};
+}
+export function validateExportDate(value,bounds){
+ const time=/^20\d\d-\d\d-\d\d$/.test(value||"")?Date.parse(value+"T00:00:00Z"):NaN;
+ if(!Number.isFinite(time)||new Date(time).toISOString().slice(0,10)!==value)return "Bitte ein gültiges Datum wählen.";
+ if(value>bounds.max)return "Das Datum liegt in der Zukunft.";
+ if(value<bounds.min)return "Das Datum liegt vor dem ältesten belegten Datum dieses Clans ("+bounds.min+").";
+ return null;
+}
 // Name-only Season exports: clan identity = name pairing + overlap of the player tags with known (current or former)
 // clan members. Only rows of KNOWN players are ever taken over; strangers stay unknown, never 0.
 function bindByName(rows,identity){
@@ -257,7 +269,7 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
  }
  for(const item of [...extra].sort((a,b)=>Number(b.kind==="capital")-Number(a.kind==="capital"))){
   const {kind,book,label}=item;
-  let rows=item.rows,nameBound=null,scope="";
+  let rows=item.rows,nameBound=null,memberDate=null,scope="";
   if(!rows.length){
    check(book.every(s=>s.rows.length===1),"Unvollständige Exportdatei.");
    notes.push(label+" · leer");continue;
@@ -268,10 +280,20 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
    // Never substitute upload date, file name, or current clan membership.
    if(["war","last"].includes(kind)){omit("Zeitraum oder Kriegsart nicht eindeutig belegt");continue;}
    if(kind==="member"){
-    // The clan can be matched by name, but the file carries no export date and a date is never invented.
+    // Clan by name + tag overlap (as for Season); the export DATE is never invented: it comes from a proven file
+    // timestamp the user confirmed, or from a date the user chose. Only known players are stored.
     const bound=identity?bindByName(rows,identity):null;
-    omit(bound&&!bound.refuse?"Das Exportdatum fehlt im Export. Nichts übernommen, damit kein Datum erfunden wird.":
-     bound?.refuse||"Exportdatum und Clanbindung nicht eindeutig belegt");continue;
+    if(!bound||bound.refuse){omit(bound?.refuse||"Exportdatum und Clanbindung nicht eindeutig belegt");continue;}
+    const chosen=identity.dates?.get(item.index);
+    if(!chosen){
+     omit("Das Exportdatum fehlt im Export. Nichts übernommen, damit kein Datum erfunden wird.",
+      {needsDate:{suggested:book.exportedAt||null,fileDate:identity.fileDates?.get(item.index)||null,bounds:identity.bounds||null,
+       known:bound.stats.known,total:bound.stats.total,warn:bound.warn}});
+     continue;
+    }
+    const bad=validateExportDate(chosen,identity.bounds||exportDateBounds({now}));
+    if(bad){omit(bad);continue;}
+    rows=bound.rows;nameBound=bound.stats;memberDate=chosen;
    }
    if(kind==="raid"&&rows[0][8]!==1){omit("Wochenenden nicht eindeutig datiert");continue;}
    if(kind==="season"&&!book[0].name.endsWith("("+clan+")")){
@@ -309,8 +331,8 @@ export function collectEvidence(parsed,extra,clan,{now=Date.now(),scopeFor=()=>n
    }else scope=day(scopeFor(item,"Exportdatum (JJJJ-MM-TT), Zeitraum unbekannt"),now)+"/"+count;
    for(const r of rows)put(kind,scope,player(r[1]),values(r,{loot:2,limit:3,bonus:4,attacks:5,missed:6,participation:7,weekends:8}));
   }else if(kind==="member"){
-   scope=day(scopeFor(item,"Belegtes Exportdatum (JJJJ-MM-TT)"),now);
-   members(book,clan,scope,put);
+   scope=memberDate||day(scopeFor(item,"Belegtes Exportdatum (JJJJ-MM-TT)"),now);
+   members(book,clan,scope,put,memberDate?new Set(rows.map(r=>r[1])):null);
   }else if(kind==="league"){
    scope=leagueFacts(book,clan,resolvable,put)+" · 7 abgeglichene Runden";
   }else{
@@ -381,7 +403,7 @@ export async function collectAutomaticEvidence(parsed,extra,clan,{now=Date.now()
   for(const e of parsed.events||[])if(e.home)known.add(e.attacker_tag);
   for(const item of extra)if(["war","league"].includes(item.kind)&&item.book[0].name.endsWith("("+clan+")"))
    for(const r of item.rows)known.add(r[1]);
-  identity={...identity,knownTags:known};
+  identity={...identity,knownTags:known,bounds:identity.bounds||exportDateBounds({now,wars:parsed.wars})};
  }
  const result={facts:[...base.facts],notes:[],skipped:[...skipped]};
  for(const item of skipped)result.notes.push(item.label+" · nicht übernommen: "+item.reason);
