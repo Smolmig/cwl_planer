@@ -30,7 +30,8 @@ Nicht in LIVE: Lab-RPCs/Schema liegen nur im Test-Supabase (Marker-Schutz, Test 
 | Normaler Clankrieg | ja (`currentwar`) | **ja** (Schreibpfad `cwl_record_api_stat_war`) | umgesetzt; echter Lauf **offen** (Klick des Praxisnutzers) |
 | CWL-Tage | nein (Gruppe/Runden nicht angebunden) | Kriegssnapshots je Tag ja, Einstieg an Tag 3 = Vorspulen mit Schreibmodus | Gruppenstand/Aufstellung/Gegnerangriffe nicht über Produktpfad belegt |
 | Mitglieder/Roster/Spenden | ja (`members`) | **ja, über regulären Collector-Pfad mit simulierter Zeit (Migration 0002)** | lokal gegen Sollwerte bewiesen; UI-Anbindung und echte Test-DB offen |
-| Raid, Ranked, Grind, Aktivität | nein | **nur Anzeige** (Normalizer laufen, DB-Schreibweg fehlt) | offen |
+| Raid | nein | Anzeige **und** DB-Schreibweg (Migration 0005, reguläre Collector-Funktion, lokal mit Sollwerten bewiesen; Test-DB-Ausführung nach Freigabe) | Anwendung in Test-DB + Anzeige der Grind-Fortschrittswerte offen |
+| Ranked, Grind-Kampflog, Aktivität | nein | **nur Anzeige** (Normalizer laufen, DB-Schreibweg fehlt: Claim-/Token-Ablauf `cwl_grind_battle_*`) | offen |
 | Goldpass-/Grind-Auslosung | – | – | offen: isolierte Testziehung ohne externe Aktion |
 | Import (ClashPerk) | – | – | #492, mit API im Praxisclan quellenbewusst (Regeln dort) |
 
