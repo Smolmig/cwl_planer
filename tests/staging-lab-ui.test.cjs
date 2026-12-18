@@ -23,6 +23,7 @@ window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthSta
   if(n==="cwl_lab_list_clans")return{data:window.simOnly?[simc]:(window.withSim?[clan,simc]:[clan])};
   if(n==="cwl_lab_sim_state")return{data:{rows:window.simRows||0,tables:[]}};
   if(n==="cwl_lab_sim_record"){window.recN=(window.recN||0)+1;if((window.failRec||[]).includes(window.recN))return{error:{message:"Netzwerkfehler"}};if((window.rejectRec||[]).includes(window.recN))return{data:"conflicting_attacks"};window.simRows=(window.simRows||0)+1;return{data:"saved"}}
+  if(n==="cwl_lab_sim_cwl_archive"){if(window.failArch)return{error:{message:"Archiv gesperrt"}};return{data:{ok:true,season:a.p_season,day:a.p_day,state:a.p_lineup.state}}}
   if(n==="cwl_lab_snapshots")return{data:[]};
   if(n==="cwl_lab_sync_status")return{data:{}};
   if(n==="cwl_lab_reset_preview")return{data:{rows:5,digest:"d1",keeps:"Konten bleiben",tables:[{table:"public.cwl_stat_wars",rows:5}]}};
@@ -77,6 +78,19 @@ test("Simulationsclan: Schreibmodus nur mit Auswahl, schreibt über cwl_lab_sim_
  const rec=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record");
  assert.ok(rec.length>=2);assert.ok(rec.every(c=>c[1].p_clan==="s1"&&c[1].p_war.source_clash_tag==="#2PP0"),"nur Simulationsclan mit passendem Tag");
  await p.waitForSelector("text=Zeilen: "+rec.length);
+});
+test("Simulation: komplette CWL schreibt je Tag Krieg und Gruppen-/Aufstellungsarchiv in den eigenen Simulationsclan; Archivfehler stoppt den Schritt",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector("#cwl-lab-simwrite");
+ await p.selectOption('select[aria-label="Szenario"]',"cwl-complete");await p.check("#cwl-lab-simwrite");
+ await p.evaluate(()=>{window.failArch=true});await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=Archiv gesperrt");
+ assert.equal((await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_cwl_archive").length,1);
+ await p.evaluate(()=>{window.failArch=false});await p.click("text=Alle Schritte");await p.waitForSelector("text=CWL Tag 7 beendet");
+ const arch=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_cwl_archive");
+ assert.ok(arch.length>=8,"Archiv je Tag geschrieben: "+arch.length);
+ assert.ok(arch.every(c=>c[1].p_clan==="s1"&&c[1].p_group.clanTag==="#2PP0"&&c[1].p_season==="2026-12"),"nur eigener Simulationsclan");
+ assert.deepEqual(arch.slice(-3).map(c=>[c[1].p_day,c[1].p_lineup.state]),[[6,"warEnded"],[7,"inWar"],[7,"warEnded"]]);
+ await p.waitForSelector("text=Gruppe und Aufstellung Tag 7 archiviert");
 });
 test("Simulation: Mitten im CWL starten (Schritt 3), danach nächster Tag; Roster und Raid schreiben über die regulären Wege",async t=>{
  const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));

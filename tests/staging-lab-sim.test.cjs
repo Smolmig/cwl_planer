@@ -76,3 +76,29 @@ test("Ranked-Referenzstand ist je Simulationsinstanz isoliert (parallel, Reset, 
  assert.equal(evaluateStep(steps[2],"synthetic",ctx).choose,"previous","zweite identische ältere Wiederholung wird ebenfalls verworfen");assert.equal(ctx.rankedPrev,ref);
  assert.equal(w2.choose,"next");
 });
+
+test("cwl-complete: Gruppe und Aufstellung je Tag – sieben Runden, genau eine eigene Begegnung je Runde, verschiedene Gegner, Aufstellung = Kriegsstand, reproduzierbar",async()=>{
+ const {createSim}=await load();
+ const run=()=>{const s=createSim("cwl-complete",{own:"#2PPQ"}),o=[];for(let r;(r=s.step());)o.push(r);return o},a=run(),b=run();
+ assert.equal(digest(a.map(r=>r.archive)),digest(b.map(r=>r.archive)),"gleicher Startwert = gleiche Archive");
+ assert.equal(a.length,8);
+ const last=a[7].archive;assert.equal(last.group.clans.length,8);assert.equal(last.group.rounds.length,7);
+ const opp=new Set();
+ for(const [i,rd] of last.group.rounds.entries()){
+  const own=rd.matches.filter(m=>m.available&&[m.clan.tag,m.opponent.tag].includes("#2PPQ"));assert.equal(own.length,1,"Runde "+(i+1));
+  assert.equal(own[0].state,"warEnded");opp.add(own[0].opponent.tag);
+  // jeder der 8 Clans spielt je Runde genau einmal
+  const seen=rd.matches.filter(m=>m.available).flatMap(m=>[m.clan.tag,m.opponent.tag]);assert.equal(new Set(seen).size,8,"Runde "+(i+1)+" jeder Clan genau einmal");
+ }
+ assert.equal(opp.size,7,"sieben verschiedene Gegner");
+ // Zwischenstände: künftige Runden nicht verfügbar; laufender Tag 7 ist inWar
+ const d3=a[2].archive;assert.deepEqual(d3.group.rounds.map(r=>r.matches.filter(m=>m.available).length),[4,4,4,0,0,0,0]);
+ assert.equal(a[6].archive.lineup.state,"inWar");assert.equal(a[6].archive.group.rounds[6].matches.find(m=>m.clan.tag==="#2PPQ").state,"inWar");
+ // Aufstellung stimmt mit dem Kriegsstand überein (Angriffe und Sterne), Tag 3 mit einem fehlenden Angriff
+ for(const r of a.filter(x=>x.archive.state==="warEnded")){
+  const atk=r.snapshot.attacks.length,lin=r.archive.lineup.lineup.members.reduce((n,m)=>n+m.attacks.length,0);
+  assert.equal(lin,atk,"Tag "+r.archive.day);
+  const m=r.archive.group.rounds[r.archive.day-1].matches.find(x=>x.clan.tag==="#2PPQ");assert.equal(m.clan.attacks,atk);assert.equal(m.warTag,r.archive.lineup.warTag);
+ }
+ assert.equal(a[2].archive.lineup.lineup.members.reduce((n,m)=>n+m.attacks.length,0),14);
+});

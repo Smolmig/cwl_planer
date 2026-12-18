@@ -18,4 +18,8 @@ for f in $(ls "$src"/supabase/migrations/*.sql | sort); do
 done
 # Release-Skripte (in der echten DB manuell angewendet): erneut versuchen, bis keine neuen Erfolge mehr (Abhängigkeitsreihenfolge unbekannt).
 for pass in 1 2 3; do for r in cwl-goldpass-official-release cwl-goldpass-fair-rules-release cwl-atomic-rollover-release; do "${P[@]}" -f "$src/scripts/$r.sql" >/dev/null 2>"$D/err" || { [ $pass = 3 ] && echo "RELEASE-SKRIPT FEHLER $r: $(head -c 160 "$D/err"|tr '\n' ' ')"; }; done; done
+# Goldpass in Produktreihenfolge: Release-Skripte (öffentlicher Wrapper, faire Regeln), danach die Migration zur Fehlangriffsregel, die Vorschau/Prüfung ersetzt.
+# Ohne diese Reihenfolge überschreiben die Skripte die Migration; so entsprechen die fünf Funktionen der Test-Datenbank (Definitionsvergleich 18.12.).
+for r in cwl-goldpass-official-release cwl-goldpass-fair-rules-release; do "${P[@]}" -v ON_ERROR_STOP=0 -f "$src/scripts/$r.sql" >/dev/null 2>&1 || true; done
+"${P[@]}" -v ON_ERROR_STOP=0 -f "$src/supabase/migrations/20261209141454_goldpass_missed_attack_policy.sql" >/dev/null 2>&1 || true
 echo "bereit: psql -h /tmp -p $PORT -U $U cwl_local (fehlgeschlagene Migrationen: $fail)"
