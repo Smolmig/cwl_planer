@@ -28,3 +28,10 @@ export function lockReason(role, capability) {
   if (capability === "clanTools" || capability === "planEdit" || capability === "manualApiRefresh") return "Für Vize und Eigentümer.";
   return "Mit deiner Rolle nicht verfügbar.";
 }
+
+/**
+ * Released plan (existing app: planIsLocked / reviewLockedForVize): while the owner has released the plan, Vize cannot lock,
+ * edit or unlock played days, change the CWL size/days or delete members directly; roster/rule changes go through the existing
+ * proposal flow (NOT rebuilt in the shell, taken over unchanged at integration). The owner is never blocked.
+ */
+export const planEditable = state => can(state.role, "planEdit") && !(state.planLocked && state.role !== "owner");

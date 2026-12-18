@@ -8,7 +8,7 @@ export const DEMO_CLAN = Object.freeze({ tag: "#2PQ", name: "Demo Fighters", lev
 // `played` = number of already played CWL days with a stored, immutable lineup.
 export const DEMO_CLANS = Object.freeze([
   { tag: "#2PQ", name: "Demo Fighters", role: "owner", members: 32, lastSeen: "heute", seed: 0, cwlSize: 15, played: 2 },
-  { tag: "#LQ8", name: "Demo Reserve", role: "editor", members: 24, lastSeen: "vor 2 Tagen", seed: 3, cwlSize: 15, played: 1 },
+  { tag: "#LQ8", name: "Demo Reserve", role: "editor", members: 24, lastSeen: "vor 2 Tagen", seed: 3, cwlSize: 15, played: 1, planLocked: true },
   { tag: "#CJ9", name: "Fiktive Wächter", role: "viewer", members: 41, lastSeen: "vor 5 Tagen", seed: 5, cwlSize: null, played: 0 },
 ]);
 

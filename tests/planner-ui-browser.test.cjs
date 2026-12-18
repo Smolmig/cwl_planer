@@ -14,14 +14,14 @@ const launch=()=>engine.launch(engine===pw.chromium?{args:["--no-sandbox"]}:{});
 const shots=process.env.CWL_UX_SCREENSHOTS?path.resolve(process.env.CWL_UX_SCREENSHOTS):null;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 const TYPES={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
-function serve(){
+function serve(extraHeaders={}){
   return new Promise(resolve=>{
     const s=http.createServer((req,res)=>{
       const name=decodeURIComponent((req.url||"/").split("?")[0]);
       const file=path.join(root,name);
       const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-stats-core\.mjs)$/.test(name);
       if(!allowed||!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
-      res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store"});
+      res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store",...extraHeaders});
       res.end(fs.readFileSync(file));
     });
     s.unref();s.listen(0,"127.0.0.1",()=>resolve(s)); // unref: a failed browser launch must not keep the process alive
@@ -418,7 +418,10 @@ test("played days are really locked in the UI; guests never get a played state; 
     const shown=await p.evaluate(()=>[...document.querySelectorAll(".pl-lineup .pl-row-title")].map(e=>e.textContent).join());
     const names=await p.evaluate(()=>{const s=window.__planner.store.get();return s.lockedLineups[2].map(i=>s.members.find(m=>m.id===i).name).join()});
     assert.equal(shown,names,"lineup of a played day stays as stored");assert.equal(await p.evaluate(()=>window.__planner.store.get().lockedLineups[2].join()),before);
-    await p.locator('[data-key="unlock"]').click();await p.waitForSelector('[data-key="lock"]');
+    await p.locator('[data-key="unlock"]').click();await p.waitForSelector('[data-key="unlock-confirm"]');
+    await p.locator('[data-key="unlock-cancel"]').click();assert.equal(await p.evaluate(()=>window.__planner.store.get().playedDays.join()),"1,2","cancel keeps the stored lineup");
+    await p.locator('[data-key="unlock"]').click();assert.match(await p.locator("dialog[open]").textContent(),/Line-up wird entfernt/);
+    await p.locator('[data-key="unlock-confirm"]').click();await p.waitForSelector('[data-key="lock"]');
     assert.equal(await p.evaluate(()=>window.__planner.store.get().playedDays.join()),"1");
     await p.ctx.close();
     p=await open(browser,base,{role:"guest",nav:"A"});
@@ -619,5 +622,71 @@ test("legacy backup adoption is stored as the guest draft only, asks before repl
     await page.waitForSelector('[data-key="legacy-replace-cancel"]');await page.locator('[data-key="legacy-replace-cancel"]').click();
     assert.equal(await page.evaluate(()=>window.__planner.store.get().clan.name),"Alter Clan");
     assert.deepEqual(page.errors,[]);await ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+test("played lineups keep their snapshot (rename, RH change, leaving), full size is required, a released plan blocks Vize from locking/unlocking days",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    let p=await open(browser,base,{role:"owner",nav:"A"},{width:1440,height:900});
+    const info=await p.evaluate(()=>{const s=window.__planner.store.get();const id=s.lockedLineups[2].find(i=>!s.members.find(m=>m.id===i).fixed);const m=s.members.find(x=>x.id===id);return{id,name:m.name,th:m.townHall}});
+    await p.evaluate(i=>window.__planner.ctx.updateMember(i.id,{name:"Umbenannt",townHall:9}),info);
+    await p.locator('[data-key="day:2"]').click();await p.waitForSelector('[data-key="unlock"]');
+    const shown=await p.locator(".pl-lineup").textContent();
+    assert.ok(shown.includes(info.name)&&!shown.includes("Umbenannt"),"played day shows the frozen name");
+    assert.ok(shown.includes("RH"+info.th),"and the frozen town hall");
+    await go(p,"kader");assert.match(await p.locator("main").textContent(),/Umbenannt/,"the current roster shows the new name");
+    // incomplete lineups are rejected
+    const before=await p.evaluate(()=>window.__planner.store.get().playedDays.join());
+    await p.evaluate(()=>{const s=window.__planner.store.get();window.__planner.ctx.lockDay(3,s.lockedLineups[2].slice(0,10))});
+    assert.equal(await p.evaluate(()=>window.__planner.store.get().playedDays.join()),before,"a lineup with the wrong size is not accepted");
+    await p.ctx.close();
+    // Demo Reserve: the plan is released, the editor may not change roster or lock/unlock days
+    p=await open(browser,base,{role:"owner",nav:"A"},{width:1440,height:900});
+    await p.evaluate(()=>window.__planner.ctx.switchClan("#LQ8"));await p.waitForFunction(()=>window.__planner.store.get().role==="editor");
+    await go(p,"kader");assert.ok(await p.locator('[data-key^="in:"]:not([disabled])').count()>0,"roster stays editable for Vize (proposal flow of the existing app is not rebuilt in the shell)");
+    await go(p,"plan");await p.locator('[data-key="day:1"]').click();
+    assert.equal(await p.locator('[data-key="unlock"],[data-key="lock"]').count(),0);assert.match(await p.locator("main").textContent(),/nur für den Clanführer/);
+    await p.evaluate(()=>window.__planner.ctx.unlockDay(1));
+    assert.equal(await p.evaluate(()=>window.__planner.store.get().playedDays.join()),"1","Vize cannot unlock while the plan is released");
+    assert.deepEqual(p.errors,[]);await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
+
+// Content-Security-Policy of the isolated TEST candidate. COPIED from the staging builder (scripts/staging/build.cjs in #493/#495, 18.12.2026);
+// keep in sync when that control script changes. The shell must run unchanged under it before any integration.
+const STAGING_TARGET="https://pstthfgrkoklqstyftnx.supabase.co";
+const STAGING_CSP=["default-src 'none'","script-src 'self' 'unsafe-inline' https://esm.sh","style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:",
+  "manifest-src 'self'","worker-src 'self' blob:","form-action 'none'","base-uri 'none'",
+  "connect-src 'self' "+STAGING_TARGET+"/rest/v1/ "+STAGING_TARGET+"/auth/v1/token "+STAGING_TARGET+"/auth/v1/user "+STAGING_TARGET+"/auth/v1/logout "+STAGING_TARGET+"/functions/v1/coc-lab-sync "+STAGING_TARGET.replace("https:","wss:")+"/realtime/v1/"].join("; ");
+
+test("shell runs unchanged under the TEST candidate's Content-Security-Policy (no violations in any view, flow or dialog)",{timeout:180000},async()=>{
+  const server=await serve({"content-security-policy":STAGING_CSP}),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    const ctx=await browser.newContext({viewport:{width:390,height:844}});
+    await ctx.addInitScript(()=>{window.__csp=[];document.addEventListener("securitypolicyviolation",e=>window.__csp.push(e.violatedDirective+" "+e.blockedURI))});
+    const violations=[];
+    const run=async(o,fn)=>{const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));page.on("console",m=>{if(m.type()==="error")page.errors.push(m.text())});
+      await page.goto(urlFor(base,o));await page.waitForSelector(".pl-main .pl-page");
+      assert.equal(await page.evaluate(()=>typeof window.__planner),"object","the app mounted under CSP");
+      await fn(page);violations.push(...await page.evaluate(()=>window.__csp));assert.deepEqual(page.errors,[],JSON.stringify(o));await page.close()};
+    for(const nav of ["A","B"])await run({nav,role:"owner"},async p=>{
+      for(const r of ROUTES)await go(p,r);
+      await p.evaluate(()=>window.__planner.ctx.switchClan("#CJ9"));await go(p,"statistik");
+      await p.evaluate(()=>window.__planner.ctx.switchClan("#2PQ"));await go(p,"plan");
+      await p.locator('[data-key="sync"]').click();await p.keyboard.press("Escape");
+      await p.locator('[data-key="gear"]').click();await p.keyboard.press("Escape");
+      await p.locator('[data-key="ctx-help"]').click();await p.waitForSelector("dialog[open]");await p.keyboard.press("Escape");
+      await go(p,"hilfe");await p.locator('[data-key="help-report"]').click();await p.waitForSelector("dialog[open]");await p.keyboard.press("Escape");
+      await p.evaluate(()=>window.__planner.ctx.openAuth());await p.waitForSelector("dialog[open]");await p.keyboard.press("Escape");
+      await go(p,"plan");await p.locator('[data-key="day:2"]').click();await p.locator('[data-key="unlock"]').click();await p.waitForSelector("dialog[open]");await p.keyboard.press("Escape");
+      await p.evaluate(()=>window.__planner.ctx.refresh("api"));await p.waitForTimeout(400);
+    });
+    await run({role:"guest",clan:"none",nav:"A"},async p=>{
+      await loadGuestClan(p);await p.locator('[data-key="guest-reset"]').click();await p.waitForSelector("dialog[open]");await p.keyboard.press("Escape");
+      await go(p,"clan-konto");await go(p,"statistik");
+    });
+    assert.deepEqual(violations,[],"no CSP violation: "+violations.join(" | "));
+    await ctx.close();
   }finally{await browser.close();server.close();}
 });

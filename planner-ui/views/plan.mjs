@@ -1,13 +1,13 @@
 import { h, icon, fmtNum } from "../dom.mjs";
 import { surface, row, list, chip, button, segmented, banner, emptyState, errorState, lockedPanel } from "../components/ui.mjs";
-import { computePlan, participants, planToText } from "../plan-adapter.mjs";
-import { can } from "../permissions.mjs";
+import { computePlan, participants, planToText, lineupPlayer } from "../plan-adapter.mjs";
+import { can, planEditable } from "../permissions.mjs";
 import { renderOnboarding } from "./onboarding.mjs";
 import { guestBanner } from "../components/guest-notice.mjs";
 
 export const planModel = state => {
   const slots = state.cwl.sizeConfirmed ? state.cwl.size : null;
-  return computePlan({ members: participants(state.members), lockedLineups: state.lockedLineups, slots });
+  return computePlan({ members: participants(state.members), lockedLineups: state.lockedLineups, lockedSnapshots: state.lockedSnapshots, slots });
 };
 
 export function renderPlan(ctx) {
@@ -37,15 +37,15 @@ export function renderPlan(ctx) {
   const day = Math.min(Math.max(state.selectedDay, 1), 7);
   const d = plan.days.find(x => x.day === day);
   const byId = new Map(state.members.map(m => [m.id, m]));
-  const editable = can(state.role, "planEdit"); // guests never get a "played" state: that is a cloud-clan record
+  const editable = planEditable(state); // guests never get a "played" state: that is a cloud-clan record; a released plan locks Vize out
   const lastPlayed = state.playedDays.length ? Math.max(...state.playedDays) : 0;
 
   const daybar = h("div", { class: "pl-daybar", role: "group", "aria-label": "Kriegstag wählen" });
   for (let i = 1; i <= 7; i++) daybar.append(h("button", { class: "pl-day", type: "button", "aria-pressed": String(i === day), "data-key": "day:" + i, onClick: () => ctx.set({ selectedDay: i }), "aria-label": `Tag ${i}${state.playedDays.includes(i) ? ", gespielt" : ""}` },
     h("span", { text: "Tag" }), h("b", { text: String(i) }), state.playedDays.includes(i) ? icon("check", "pl-lockmark") : h("span", { text: "·" })));
 
-  const lineup = h("ul", { class: "pl-lineup" }, d.lineup.map(id => { const m = byId.get(id); return h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") })); }));
-  const names = ids => ids.length ? ids.map(id => byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
+  const lineup = h("ul", { class: "pl-lineup" }, d.lineup.map(id => { const m = lineupPlayer(state, id, day); return h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") })); }));
+  const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
   const played = state.playedDays.includes(day);
   const dayCard = surface({ title: `Tag ${day}`, actions: chip(played ? "Gespielt" : day === state.playedDays.length + 1 ? "Nächster" : "Geplant", played ? "good" : "gold") },
     h("p", { class: "pl-muted", style: "margin-bottom:8px", text: `${d.lineup.length}/${state.cwl.size} Spieler${played ? " · tatsächlich gespielt" : " · automatisch berechnet"}` }),
@@ -57,8 +57,8 @@ export function renderPlan(ctx) {
     h("div", { class: "pl-actions", style: "margin-top:14px" },
       editable ? (played ? (day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Gespielte Tage sind gespeichert. Nur der zuletzt gespielte Tag lässt sich wieder entsperren." }))
                        : day === lastPlayed + 1 ? button("Als gespielt speichern", { variant: "primary", onClick: () => ctx.lockDay(day, d.lineup), key: "lock", iconName: "check" }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
-               : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : "Aufstellungen speichern Vize und Eigentümer." }),
-      button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name)), iconName: "share", key: "copy" })));
+               : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : state.planLocked && can(state.role, "planEdit") ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich." : "Aufstellungen speichern Vize und Eigentümer." }),
+      button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name, state.lockedSnapshots)), iconName: "share", key: "copy" })));
 
   const side = surface({ title: "Überblick" },
     h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size), "Rotation")),

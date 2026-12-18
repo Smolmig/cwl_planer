@@ -11,8 +11,8 @@ import { manualRefreshPolicy } from "./data-status.mjs";
 import { DEMO_CLANS } from "./fixtures.mjs";
 import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
 import { createGuestStore } from "./guest-store.mjs";
-import { playedDaysOf } from "./plan-adapter.mjs";
-import { ROLES, can } from "./permissions.mjs";
+import { playedDaysOf, snapshotsFor } from "./plan-adapter.mjs";
+import { ROLES, can, planEditable } from "./permissions.mjs";
 
 const VIEW_LOADERS = {
   plan: () => import("./views/plan.mjs").then(m => m.renderPlan),
@@ -155,19 +155,33 @@ export async function mountPlanner(root, opts = {}) {
       store.set({ ...demoWorkspace(tag, { now: now() }), onboarding: { tag: "", status: "idle", error: null } });
       ctx.toast("Clan gewechselt: " + c.name);
     },
-    updateMember(id, patch) { store.set(s => ({ members: s.members.map(m => m.id === id ? { ...m, ...patch } : m) })); },
+    updateMember(id, patch) {
+      if (!can(store.get().role, "kaderEdit")) { ctx.toast("Den Kader ändern Vize und Eigentümer."); return; }
+      store.set(cur => ({ members: cur.members.map(m => m.id === id ? { ...m, ...patch } : m) }));
+    },
+    /** Confirm a day as played: only the next day of the played prefix, a full lineup, and the players are frozen as snapshots (like the existing app). */
     lockDay(day, lineup) {
       const s = store.get();
-      if (!can(s.role, "planEdit") || !Array.isArray(lineup) || !lineup.length) return;
+      if (!planEditable(s)) { ctx.toast(s.planLocked ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich" : "Aufstellungen speichern Vize und Eigentümer."); return; }
+      if (!Array.isArray(lineup) || !lineup.length || !s.cwl.sizeConfirmed || lineup.length !== s.cwl.size) { ctx.toast("Die Aufstellung muss genau " + (s.cwl.size ?? "?") + " Spieler enthalten."); return; }
       const last = s.playedDays.length ? Math.max(...s.playedDays) : 0;
       if (day !== last + 1) { ctx.toast("Spiele zuerst die davor liegenden Tage ab."); return; }
-      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...lineup] }, selectedDay: Math.min(day + 1, 7) });
+      const snaps = snapshotsFor(s.members, { [day]: lineup })[day];
+      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: snaps }, selectedDay: Math.min(day + 1, 7) });
     },
+    /** Same rules as the existing app: only the last confirmed day, never while the plan is released for Vize, always after a confirmation. */
     unlockDay(day) {
       const s = store.get();
-      if (!can(s.role, "planEdit")) return;
-      if (day !== Math.max(0, ...s.playedDays)) { ctx.toast("Nur der zuletzt gespielte Tag lässt sich entsperren."); return; }
-      const l = { ...s.lockedLineups }; delete l[day]; store.set({ lockedLineups: l });
+      if (!planEditable(s)) { ctx.toast(s.planLocked ? "Nur der Clanführer kann gespielte Tage entsperren" : "Aufstellungen speichern Vize und Eigentümer."); return; }
+      if (day !== Math.max(0, ...s.playedDays)) { ctx.toast("Nur der zuletzt bestätigte Tag kann entsperrt werden"); return; }
+      const dlg = openDialog({ title: `Tag ${day} wieder als ungeplant markieren?`, body: h("div", { class: "pl-stack" },
+        h("p", { text: `Das gespeicherte tatsächliche Line-up wird entfernt und Tag ${day} sowie spätere offene Tage werden neu berechnet.` }),
+        h("div", { class: "pl-actions" }, button("Tag entsperren", { variant: "primary", key: "unlock-confirm", onClick: () => {
+          dlg.close();
+          const cur = store.get(), l = { ...cur.lockedLineups }, sn = { ...cur.lockedSnapshots };
+          if (day !== Math.max(0, ...cur.playedDays)) return; // state moved while the dialog was open
+          delete l[day]; delete sn[day]; store.set({ lockedLineups: l, lockedSnapshots: sn, selectedDay: day });
+        } }), button("Abbrechen", { variant: "quiet", key: "unlock-cancel", onClick: () => dlg.close() }))) });
     },
   };
 

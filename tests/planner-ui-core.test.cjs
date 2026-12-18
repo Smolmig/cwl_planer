@@ -304,3 +304,26 @@ test("guest store: own key only, whitelisted fields, sanitising, honest failures
   const off=createGuestStore({storage:{getItem(){throw new Error("denied")},setItem(){throw new Error("denied")},removeItem(){throw new Error("denied")}}});
   assert.equal(off.read().status,"unavailable");assert.deepEqual(off.write(draft),{ok:false,reason:"unavailable"});assert.deepEqual(off.clear(),{ok:false,reason:"unavailable"});
 });
+
+test("lineup snapshots and release gate: history is frozen, owner is never blocked",async()=>{
+  const engine=require(path.join(root,"cwl-planning-core.js"));
+  const {computePlan,seedPlayedLineups,snapshotsFor,lineupPlayer,planToText,playerSnapshot,participants}=await imp("plan-adapter.mjs");
+  const {planEditable}=await imp("permissions.mjs");
+  const {makeMembers}=await imp("fixtures.mjs");
+  const members=makeMembers(32);
+  const lineups=seedPlayedLineups(members,15,2,engine);const snaps=snapshotsFor(members,lineups);
+  const id=lineups[1].find(i=>!members.find(m=>m.id===i).fixed);
+  assert.deepEqual(Object.keys(snaps[1][id]).sort(),["fixed","id","name","playerTag","threeStar","townHall"],"same fields as the existing app's playerSnapshot");
+  const renamed=members.map(m=>m.id===id?{...m,name:"Neu",townHall:8}:m);
+  const state={members:renamed,lockedSnapshots:snaps};
+  assert.equal(lineupPlayer(state,id,1).name,members.find(m=>m.id===id).name);assert.equal(lineupPlayer(state,id,1).townHall,members.find(m=>m.id===id).townHall);
+  assert.equal(lineupPlayer(state,id,5).name,"Neu","days without a snapshot use the current member");
+  assert.equal(lineupPlayer({members:renamed.filter(m=>m.id!==id),lockedSnapshots:snaps},id,1).name,members.find(m=>m.id===id).name,"a player who left still shows in the played lineup");
+  const plan=computePlan({members:participants(renamed),lockedLineups:lineups,lockedSnapshots:snaps,slots:15},engine);
+  assert.equal(plan.days[0].locked,true);
+  assert.ok(planToText(plan,renamed,"X",snaps).includes(members.find(m=>m.id===id).name),"copied plan text uses the frozen name");
+  assert.deepEqual(playerSnapshot({id:"a",name:"n"}),{id:"a",name:"n",playerTag:"",townHall:undefined,threeStar:undefined,fixed:false});
+  for(const role of ["owner","editor"]){assert.equal(planEditable({role,planLocked:false}),true);}
+  assert.equal(planEditable({role:"editor",planLocked:true}),false,"released plan: Vize blocked");assert.equal(planEditable({role:"owner",planLocked:true}),true,"owner never blocked");
+  assert.equal(planEditable({role:"viewer"}),false);assert.equal(planEditable({role:"guest"}),false);
+});
