@@ -93,8 +93,8 @@ Jeder Schritt mit eigenem Regressionstest der bestehenden Suite.
 
 ## 8. Nachweise (tatsächlich ausgeführt)
 
-- `node --test tests/planner-ui-core.test.cjs`: **16/16** grün.
-- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **18/18** grün, 0 übersprungen (inkl. rollenabhängiger Navigation, Clanwechsel, Sperre gespielter Tage, Brücken, Lücken). Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
+- `node --test tests/planner-ui-core.test.cjs`: **19/19** grün (Stand 18.12. nach Gast-Persistenz; frühere Zählung 16).
+- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **25/25** grün, 0 übersprungen (frühere Zählung 18) (inkl. rollenabhängiger Navigation, Clanwechsel, Sperre gespielter Tage, Brücken, Lücken). Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
 - 200 %-Zoom (äquivalent 720/640 px Breite, 2 Varianten × 6 Routen): kein horizontaler Überlauf (Einmalprüfung per Skript, nicht Teil der Suite).
 - Screenshots: `node scripts/planner-ui-evidence.cjs <Ordner>` erzeugt 48 PNGs (Mobil 390, Tablet 768, Desktop 1440, Ultrawide 2560, 320; Dark/Light; Zustände: Gast, Fehler, Laden, Popover, Menü, Problemmeldung). Ausgewählte Bilder unter `docs/app-shell-screenshots/`. Visuell betrachtet: Mobil/Desktop/Light/Ultrawide beider Varianten, kein Clipping, lange Namen umbrechen ohne Zerlegen, Hierarchie lesbar.
 - Gesamtsuite `node --test tests/*.test.cjs` in dieser Umgebung: 1178 Tests, 59 Fehlschläge in **52 Testdateien**, davon identisch auf `main` (`f334b9b3`) ohne diese Änderungen (Umgebung blockiert `esm.sh`, `assets.clashk.ing`). Keine Regression durch dieses Paket erkennbar, aber die Cloud-App-Tests sind lokal **nicht** grün lauffähig; CI auf GitHub ist maßgeblich.
@@ -116,6 +116,13 @@ Die isolierte Shell ist als Architekturgrundlage abgenommen, **nicht** für Inte
 - Der Fixture-Clanwechsel ist kein Nachweis echter Draft-/Cloud-Persistenz: autoritativen Zustand je Clan laden, keine Verluste/Überschreibungen.
 - `planner-ui/` aus Pages-/TEST-Builds ausschließen (außer ausdrücklich freigegebene Testvorschau); vorhandene Testversionen #492/#493/#495 nicht überschreiben.
 - Gast-Persistenz: **entschieden und umgesetzt** (siehe GUEST_DRAFT_CONTRACT.md); im echten Produkt zusätzlich mit echter iPhone-/PWA-Prüfung (Speicherbereinigung durch Safari).
+
+## 9b. Gast-Persistenz, Altdaten, Snapshots, CSP (18.12., nach Nutzerfreigabe)
+
+- Gast-Persistenz laut [GUEST_DRAFT_CONTRACT.md](GUEST_DRAFT_CONTRACT.md): browserlokal (`cwl_planer_guest_v1`), keine Cloud, kein Gastbackup, bewusstes Zurücksetzen mit Bestätigung, keine automatische Kontoübernahme. Altdaten des Offline-Planers (`cwl_planer_mobile_v9`) nur lesend erkannt, Übernahme nur per Klick, Originalschlüssel bleibt byte-identisch.
+- Spieler-Snapshots, Entsperren nur des letzten Tags mit Bestätigung, Vize-Freigabesperre im Prototyp umgesetzt; Shell läuft im Test unter der TEST-Kandidaten-CSP ohne Verstöße.
+- Tests lokal (Chromium): **19 Core + 25 Browser = 44/44 grün**. CI am jeweiligen Head im PR maßgeblich.
+- Integrationsplan: [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md).
 
 ## 9. Nicht geprüft / offen
 
