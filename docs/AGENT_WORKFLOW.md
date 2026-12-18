@@ -1,6 +1,6 @@
 # Agenten-Workflow, Modellwahl und Kontingenteffizienz
 
-Stand 17.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
+Stand 18.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
 
 ## 1. Umgebung nach Aufgabe
 
@@ -11,6 +11,16 @@ Stand 17.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe en
 | Codex | Alternative Umsetzung, bestehende laufende Aufträge, gezielte Fehlersuche | Gleiche Gates, keine parallele Änderung desselben Branches |
 
 GitHub ist das gemeinsame Gedächtnis. CLAUDE.md importiert AGENTS.md; .claude/skills enthält kleine Verweise auf .agents/skills. Keine doppelte Pflege. Beide Umgebungen lesen vor Arbeit main-Handoff, auch wenn der Arbeitsbranch älter ist. Im ersten Claude-Auftrag Erkennung, GitHub-Zugriff, Tests und PR-Übergabe praktisch prüfen. Eine Agentensitzung pro Branch, Review in unabhängiger Sitzung. Keine automatische Test- oder Live-Veröffentlichung. Einzige Testseite und DB siehe AGENTS.md.
+
+### Kontrollierte GitHub-Übergabe
+
+Nutzerentscheidung 18.12.2026: Die bestehende Entwicklungssitzung bevorzugt über GitHub fortführen, wenn die Übergabe dort zuverlässig möglich ist. Kein zusätzlicher Kopierprompt allein aus Gewohnheit.
+
+**Vor dem Kommentieren:** Aktuellen PR-Head, laufenden Scope, zuständigen Thread, Abhängigkeiten und bisherige Freigaben prüfen. Auch ein Review kann eine automatische Agentenreaktion auslösen. Nutzerentscheidungen zuerst abstimmen, konkurrierende Arbeit schützen. Bei mehreren PRs gemeinsame Kandidaten und Deployment-Verantwortung koordinieren.
+
+**Ausführbarer Kommentar:** Klar als ARBEITSAUFTRAG kennzeichnen, Ziel und betroffenen PR/Head, konkrete Befunde mit Evidenz, fachliche Anforderungen und Nutzerentscheidungen, Umfang/Nicht-Ziele, Abhängigkeiten, geeignete Tests und Abnahmekriterien, erlaubte Umgebung und Freigabegrenzen, Doku/Handoff sowie Endpunkt/erneute Review-Anforderung enthalten. Referenzen statt unnötig duplizierter Dateien nutzen. Technisch notwendige Nacharbeit innerhalb des freigegebenen Scopes selbstständig erledigen. Reine Information bzw. ausstehende Entscheidung ausdrücklich als nicht ausführbar kennzeichnen; keine versteckte Auftragserweiterung. Kommentare mit bereits abgeschlossenem Review ohne offene Nacharbeit lösen keine weitere Entwicklung aus.
+
+**Rückmeldung an den Nutzer:** Kommentar verlinken; Status unterscheiden: veröffentlicht (Weiterarbeit nicht bestätigt), Weiterarbeit nachweislich begonnen, wartet auf Entscheidung/Freigabe, abgeschlossen. Neue Commits, relevante Agentenrückmeldung oder CI können Fortschritt belegen; ein Kommentar, grüner Alt-Run oder Zeitablauf allein nicht. Live-Threadstatus nur behaupten, wenn aktuell tatsächlich sichtbar. Angeben, ob ein manueller Prompt erforderlich, nicht erforderlich oder derzeit nicht entscheidbar ist, was der Nutzer als Nächstes tun soll und bei manueller Übergabe Umgebung, Modell und Denkstufe empfehlen. Bei fehlender Bestätigung nicht vorschnell doppelt beauftragen; gezielt nachsehen, bei Bedarf einmal manuell im zuständigen Thread übergeben. Keine Hintergrundüberwachung versprechen, wenn keine entsprechende Funktion aktiv ist.
 
 ## 2. Vorläufige Modellwahl (keine gemessene Projekt-Rangliste)
 
