@@ -41,3 +41,6 @@ Anforderung: nur Test-Projekt, Produktion unverändert, keine Umgehung der Freig
 | D. Weiter per MCP | Bestätigung je Schreibaufruf | Gewollte Schutzschranke, bleibt Standard für Produktion und für Neues |
 
 **Entscheidung 17.12.: Option B**, umgesetzt über das Testrepo. Details, Schutzmechanismen und deine einmaligen Schritte: [TEST_MIGRATIONS.md](TEST_MIGRATIONS.md).
+
+## Architektur und Abnahmematrix
+Siehe [TEST_ENVIRONMENT_ARCHITECTURE.md](TEST_ENVIRONMENT_ARCHITECTURE.md) (Parity-Nachweis, Datenmodi, Abdeckungsmatrix, Zeitnaht-Befund, Live-Spiegel, offene Freigabekriterien).

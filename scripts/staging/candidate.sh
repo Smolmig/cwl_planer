@@ -28,8 +28,9 @@ cp scripts/staging/{check.html,check.mjs,Aurora.zip} "$tmp/src/scripts/staging/"
 cp scripts/staging/lab/cwl-test-lab.mjs "$tmp/src/scripts/staging/lab/"
 cp scripts/staging/lab/sim/cwl-lab-sim.mjs "$tmp/src/scripts/staging/lab/sim/"
 node "$tmp/src/scripts/staging/build.cjs" "$tmp/dist"
+node scripts/staging/parity.cjs "$tmp/dist" "$tmp/src"
 schema=$(git rev-parse "$2:supabase/migrations")
-control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,candidate.sh,check.html,check.mjs,Aurora.zip,lab/cwl-test-lab.mjs,lab/sim/cwl-lab-sim.mjs}} | sha256sum | cut -d' ' -f1)
+control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,parity.cjs,candidate.sh,check.html,check.mjs,Aurora.zip,lab/cwl-test-lab.mjs,lab/sim/cwl-lab-sim.mjs}} | sha256sum | cut -d' ' -f1)
 origin=$(node -p 'require("./scripts/staging/origin.cjs").stagingOrigin()')
 printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s","origin":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" "$origin" > "$tmp/dist/stand.json"
 [[ $STAGING_SCHEMA =~ ^[a-zA-Z0-9_-]{1,100}$ ]]
