@@ -60,7 +60,9 @@ const {history,extra,skipped}=E.classifyBooks(books,clan,{automatic:true});
 const sheets=history.filter(s=>s.rows.length>1);
 const parsed=!sheets.length?{wars:[],attacks:[],missed:[],events:[],warnings:[]}:X.hasClashPerkAttackSheets(sheets)?
  X.parseClashPerkSheets(history,clan,{now,existingWars:[]}):X.parseClashPerkMissedOnly(sheets,clan,[]);
-const evidence=await E.collectAutomaticEvidence(parsed,extra,clan,{now,skipped});
+// Name-only exports (Season) are bound like in the app; without the planner's roster only the tags proven by these files count as known.
+const identity={names:E.clanNamesFromBooks(books,clan),knownTags:new Set(),accepted:new Set()};
+const evidence=await E.collectAutomaticEvidence(parsed,extra,clan,{now,skipped,identity});
 const plan=parsed.wars.length?D.planClashPerkMerge(parsed,[]):{insert:[],extend:[],skip:[],conflicts:[],attacks:[],missed:[],partial:[],identical:[]};
 const allowed=new Set([...plan.insert,...plan.extend].map(w=>w.war_key));
 const {facts}=E.evidenceForWars(evidence.facts,allowed,new Set(plan.conflicts));

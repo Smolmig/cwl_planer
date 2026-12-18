@@ -42,6 +42,8 @@ mit denselben Werten. Das ist nicht nötig für deine Abnahme.
   automatisierbar. Der Staging-Build cached bewusst nichts.
 * PASS beweist Mengen und Werte für Kriege, Angriffe, Angriffsbelege und Missed-Einträge. **Nicht bewiesen** sind Zusatzbelege (CWL Stats, Raids, Season, Capital, War Stats) und die daraus abgeleiteten Wertungen; dafür gelten die synthetischen Soll-Wert-Tests und deine Sichtprüfung.
 * Zuordnung gegen echte API-Daten ist mit synthetischen Fixtures bewiesen, mit Echtdaten erst in diesem Schritt.
+* **Lokale Originalprüfung 18.12. (Olivers Exporte vom 15.12., 17 Dateien, ein Clan): PASS** für Kriege (199), eigene Angriffe (4.138), Angriffsbelege beider Seiten (7.988) und Missed-Einträge (185, Summe 234), jeweils Menge und Werte. Nicht übernommen, weil nicht aus dem Inhalt beweisbar: Letzte Kriege (2 Dateien, kein Zeitraum), Clan Members (1 Datei, kein Exportdatum); 111 Missed-Einträge ohne Attack-Log-Krieg, 1 zu neuer Krieg, 1 Fremdclan-Krieg. Season Stats (2 Dateien) werden seit der Namenszuordnung (siehe Fachvertrag) übernommen (40 und 35 bekannte Spieler, strenge Zuordnung), bleiben aber unabhängig unbewiesen.
+* Im Browser zeigt die Vorschau „Auf einen Blick“ und nach dem Speichern „Gespeichert und geprüft“ (Rückprüfung). Beides ist mit synthetischen Daten und simulierten Tabellen bewiesen, **nicht** an der echten Oberfläche und nicht auf einem Gerät.
 
 ## Koordinierte Integration mit #493, #495, #496
 
