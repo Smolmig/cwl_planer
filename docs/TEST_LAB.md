@@ -44,3 +44,11 @@ Anforderung: nur Test-Projekt, Produktion unverändert, keine Umgehung der Freig
 
 ## Architektur und Abnahmematrix
 Siehe [TEST_ENVIRONMENT_ARCHITECTURE.md](TEST_ENVIRONMENT_ARCHITECTURE.md) (Parity-Nachweis, Datenmodi, Abdeckungsmatrix, Zeitnaht-Befund, Live-Spiegel, offene Freigabekriterien).
+
+## Bekannte Grenzen und Gates (unabhängiges Review 18.12.)
+- **Vor jedem Collector-/Ranked-Deployment in TEST** Simulationsclans ausschließen: ihre Tags (`#2PP…`) und synthetische Spieler-Tags (z. B. `#LLLL…`) dürfen nicht im globalen Ranked-Claim oder in einem Scheduler landen. Heute läuft in TEST nur `coc-lab-sync` (manuell), kein pg_cron.
+- Die Szenario-Daten sind fest (T0 = 2026-12-01, Raid ab 2026-12-04); der Roster-Pfad lehnt Verschiebungen über 400 Tage ab, Raid-Schritte nach etwa April 2027 laufen aus dem 120-Tage-Fenster. Bei Bedarf neue Szenariodaten wählen.
+- Migration 0001 ist nicht wiederholbar (die Probe legt einen Simulationsclan an, `install-pending.sql` ist nicht idempotent); der Runner wendet jede Migration nur einmal an.
+- 0006 erweitert nur Kampagnen mit dem Titel „SIM Raid-Test“; andere Simulationskampagnen werden nicht verändert.
+- `scripts/staging/**` liegt im Quellrepo und würde nach einem späteren Merge auch unter der LIVE-Pages-Quelle öffentlich abrufbar sein, sofern diese nicht eingeschränkt wird (nur Quelltext, keine Secrets; vor dem Merge bewusst entscheiden).
+- Browser-Pfade für Ranked und Grind-Kampflog sind zurückgestellt (Entscheidung 18.12.); beide sind nur über lokale Tests mit den echten Collector-Funktionen abgedeckt.

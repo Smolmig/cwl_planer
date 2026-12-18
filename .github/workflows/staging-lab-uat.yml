@@ -16,6 +16,10 @@ on:
         type: string
 permissions:
   contents: read
+concurrency:
+  group: staging-lab-uat   # labci besitzt höchstens einen Simulationsclan: Läufe dürfen sich nicht überlappen
+  cancel-in-progress: false
+
 jobs:
   uat:
     if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository

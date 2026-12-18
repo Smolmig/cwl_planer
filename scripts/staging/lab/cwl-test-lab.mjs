@@ -115,7 +115,7 @@ function datenTab(root,c){
  for(const s of state.snaps){const conf=el("input",{type:"text",placeholder:"Clannamen zur Wiederherstellung eintippen"});
   root.append(el("div",{},el("b",{},s.label)," · ",s.rows," Zeilen · ",s.datasets.join(", ")),conf,
    el("div",{class:"row"},el("button",{onclick:()=>run(async()=>{const r=await rpc("cwl_lab_restore",{p_clan:c.id,p_snapshot:s.id,p_confirm_name:conf.value});
-    state.msg=`Wiederhergestellt: ${r.restoredRows} Zeilen.`;state.err=false;await reload()})},"Wiederherstellen")))}
+    const bad=Array.isArray(r.mismatches)?r.mismatches:[];state.msg=bad.length?`Wiederhergestellt: ${r.restoredRows} Zeilen, aber ${bad.length} Tabelle(n) weichen vom Snapshot ab: ${bad.map(m=>`${m.table} (${m.found} statt ${m.expected})`).join(", ")}.`:`Wiederhergestellt: ${r.restoredRows} Zeilen, Zeilenzahlen mit dem Snapshot verglichen.`;state.err=bad.length>0;await reload()})},"Wiederherstellen")))}
  const del=el("input",{type:"text",placeholder:"Clannamen zum Entfernen eintippen"});
  root.append(el("details",{class:"lab-danger"},el("summary",{},"Gefährlicher Bereich"),el("p",{class:"lab-meta"},"Entfernt den verbundenen Clan samt aller Daten dauerhaft aus dem Test."),del,el("div",{class:"row"},el("button",{class:"danger",onclick:()=>run(async()=>{
   await rpc("cwl_lab_delete_practice_clan",{p_clan:c.id,p_confirm_name:del.value});state.msg="Clan entfernt.";state.err=false;await reload()})},"Clan samt Daten entfernen"))))}
