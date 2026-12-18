@@ -128,11 +128,11 @@ export function evaluateStep(step,source="synthetic"){
  if(!SOURCE_MODES.includes(source))throw Error("unknown_source_mode");
  const base={label:step.label,at:new Date(step.atMs).toISOString(),source};
  if(step.battle){const n=normalizeBattleLog(step.battle.tag,step.battle.items);return{...base,records:n.records.length,ambiguous:n.ambiguous,rejected:n.rejected,coverage:n.coverage}}
- if(step.raid){const b=raidObservationBatch(step.own,step.raid);return{...base,observations:b.observations.length,issues:[...new Set(b.issues)],coverage:b.coverage}}
+ if(step.raid){const b=raidObservationBatch(step.own,step.raid);return{...base,observations:b.observations.length,issues:[...new Set(b.issues)],coverage:b.coverage,seasons:b.observations}}
  if(step.ranked){const n=normalizeRankedSnapshot({...step.ranked.ctx,profile:step.ranked.profile,response:step.ranked.response});const out={...base,status:n.status,attackStatus:n.attack?.status??null};
   if(step.ranked.previousOf&&evalState.rankedPrev){out.choose=chooseRankedSnapshot(evalState.rankedPrev,n)===evalState.rankedPrev?"previous":"next"}
   else if(n.status==="observed")out.choose="next";if(n.status==="observed")evalState.rankedPrev=n;return out}
- if(step.roster){try{const ev=rosterEvidence(step.roster);return{...base,members:ev.length,unknownDonations:ev.filter(m=>m.donations===null).length,tags:ev.map(m=>m.tag)}}catch(e){return{...base,throws:e.message}}}
+ if(step.roster){try{const ev=rosterEvidence(step.roster);return{...base,members:ev.length,unknownDonations:ev.filter(m=>m.donations===null).length,tags:ev.map(m=>m.tag),evidence:ev}}catch(e){return{...base,throws:e.message}}}
  if(step.http!==undefined)return{...base,error:classifyHttp(step.http)};
  try{const snap=buildWarSnapshot(step.response,step.own||OWN,{warType:step.warType||"normal",warTag:step.warTag||"",now:step.atMs});
   return{...base,snapshot:snap,key:snap?.war.war_key??null,finalized:snap?.war.finalized??null,missedPlayers:snap?.missed.length??null,missedComplete:snap?.war.missed_log_complete??null}}

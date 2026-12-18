@@ -135,6 +135,8 @@ function simSection(){
  const step=async all=>{const m=await ld();if(!sim)sim=m.createSim(state.simName,{seed:state.simSeed!==""&&state.simSeed!=null?Number(state.simSeed):undefined,own:sc?.tag});
   state.simLog=state.simLog||[];for(let r;(r=sim.step());){
    if(state.simWrite&&sc&&r.snapshot){try{r.written=await rpc("cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed})}catch(e){r.written="Fehler: "+e.message}}
+   if(state.simWrite&&sc&&r.evidence){try{const x=await rpc("cwl_lab_sim_roster",{p_clan:sc.id,p_at:r.at,p_members:r.evidence});r.written=`${x.observed} Mitglieder gespeichert (Zeitpunkt ${r.at.slice(0,10)})`}catch(e){r.written="Fehler: "+e.message}}
+   if(state.simWrite&&sc&&r.seasons){try{const x=await rpc("cwl_lab_sim_raid",{p_clan:sc.id,p_seasons:r.seasons});r.written=`${x.inserted??0} neu, ${x.duplicates??0} schon vorhanden`+(x.skipped?` (${x.skipped})`:"")}catch(e){r.written="Fehler: "+e.message}}
    state.simLog.push(r);if(!all)break}
   if(sc)state.simState=await rpc("cwl_lab_sim_state",{p_clan:sc.id});render()};
  box.append(pick,el("p",{class:"lab-meta"},state.simDesc||""),el("details",{},el("summary",{},"Erweitert"),el("p",{class:"lab-meta"},"Der Startwert legt fest, wie die erfundenen Zahlen zufällig ausfallen. Gleicher Startwert = gleicher Ablauf."),seed),

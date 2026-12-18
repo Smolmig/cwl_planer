@@ -16,8 +16,8 @@ begin
  -- 2) Wiederholung dedupliziert
  r:=public.cwl_lab_sim_raid(sc,jsonb_build_array(s));
  if r->>'inserted'<>'0' or r->>'duplicates'<>'1' then raise exception 'FAIL Wiederholung %',r; end if;
- -- 3) altes Wochenende (40 Tage) liegt außerhalb jeder Kampagne
- r:=public.cwl_lab_sim_raid(sc,jsonb_build_array(s||jsonb_build_object('start',to_char((d-40)::timestamp,f),'end',to_char((d-38)::timestamp,f))));
+ -- 3) Wochenende vor mehr als 120 Tagen liegt außerhalb der Kampagne
+ r:=public.cwl_lab_sim_raid(sc,jsonb_build_array(s||jsonb_build_object('start',to_char((d-200)::timestamp,f),'end',to_char((d-198)::timestamp,f))));
  if r->>'inserted'<>'0' then raise exception 'FAIL altes Wochenende gespeichert %',r; end if;
  -- 4) noch laufendes Wochenende (Ende in der Zukunft) wird abgewiesen
  begin

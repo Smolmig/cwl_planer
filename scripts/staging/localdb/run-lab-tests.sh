@@ -17,7 +17,7 @@ node "$repo/scripts/staging/migrate/package.cjs" "$D/mig" >/dev/null
 for f in "$D"/mig/0002_*.sql; do "${P[@]}" -f "$f" >/dev/null; done
 # 0003/0004 (Produkt-Migration #492 v2 + Import-Basislinie) wie im Runner: Dry-Run (Rollback) darf nichts hinterlassen, danach Apply, danach erneut (Idempotenz).
 node "$repo/scripts/staging/migrate/product-migration.cjs" --check
-bundle(){ node -e 'const g=require(process.argv[1]+"/scripts/staging/migrate/guard.cjs");const m=g.loadManifest(process.argv[2]);process.stdout.write(g.buildScript(m.filter(x=>/^000[345]_/.test(x.name)),process.argv[3],process.argv[2]))' "$repo" "$D/mig" "$1"; }
+bundle(){ node -e 'const g=require(process.argv[1]+"/scripts/staging/migrate/guard.cjs");const m=g.loadManifest(process.argv[2]);process.stdout.write(g.buildScript(m.filter(x=>/^000[3456]_/.test(x.name)),process.argv[3],process.argv[2]))' "$repo" "$D/mig" "$1"; }
 fp(){ "${P[@]}" -At -c "select md5(pg_get_functiondef('private.cwl_cp_check_links(uuid,text,jsonb)'::regprocedure))||coalesce(to_regprocedure('public.cwl_staging_reset_import_baseline()')::text,'-')"; }
 before="$(fp)"
 bundle dry-run | "${P[@]}" >/dev/null
