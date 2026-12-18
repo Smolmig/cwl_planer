@@ -34,7 +34,7 @@ const SHOTS=[
  ["d-played-lock",{nav:""},"plan",1440,900,"dark",async p=>{await p.locator('[data-key="day:2"]').click()}],
  ["w-plan",{nav:"A"},"plan",320,640,"dark"],["w-statistik",{nav:"B"},"statistik",320,640,"light"],
 ];
-(async()=>{const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+(async()=>{const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch(engine===pw.chromium?{args:["--no-sandbox"]}:{});
  console.log(engine.name(),browser.version());
  for(const [name,params,hash,w,h,theme,act] of SHOTS){
   const ctx=await browser.newContext({viewport:{width:w,height:h},colorScheme:theme,hasTouch:w<900,deviceScaleFactor:1});

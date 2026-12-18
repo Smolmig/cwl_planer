@@ -9,6 +9,8 @@ const http=require("node:http");
 const pw=require("playwright");
 const engine=pw[process.env.CWL_TEST_BROWSER||"chromium"];
 const root=path.resolve(__dirname,"..");
+// WebKit/Firefox reject Chromium-only flags such as --no-sandbox.
+const launch=()=>engine.launch(engine===pw.chromium?{args:["--no-sandbox"]}:{});
 const shots=process.env.CWL_UX_SCREENSHOTS?path.resolve(process.env.CWL_UX_SCREENSHOTS):null;
 if(shots)fs.mkdirSync(shots,{recursive:true});
 const TYPES={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
@@ -22,7 +24,7 @@ function serve(){
       res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store"});
       res.end(fs.readFileSync(file));
     });
-    s.listen(0,"127.0.0.1",()=>resolve(s));
+    s.unref();s.listen(0,"127.0.0.1",()=>resolve(s)); // unref: a failed browser launch must not keep the process alive
   });
 }
 const ROUTES=["plan","kader","einsaetze","statistik","clan-tools","clan-tools/goldpass","clan-konto","einstellungen","hilfe","mehr"];
@@ -55,7 +57,7 @@ const smallTargets=page=>page.evaluate(()=>{
 });
 
 test("shell renders every route in both navigation variants at 8 widths without overflow or errors",{timeout:300000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     for(const nav of ["A","B"])for(const width of [320,390,430,768,1024,1440,1920,2560]){
       const page=await open(browser,base,{nav},{width,height:width<700?844:900});
@@ -74,7 +76,7 @@ test("shell renders every route in both navigation variants at 8 widths without 
 });
 
 test("navigation: bottom bar on phones, top bar from 900px, current page marked, Variant A Mehr holds Clan-Tools first",{timeout:90000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     let page=await open(browser,base,{nav:"A"},{width:390});
     assert.equal(await page.locator(".pl-bottomnav").isVisible(),true);assert.equal(await page.locator(".pl-nav").isVisible(),false);
@@ -99,7 +101,7 @@ test("navigation: bottom bar on phones, top bar from 900px, current page marked,
 });
 
 test("Kader changes recompute the plan and Einsätze through the existing solver",{timeout:60000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{},{width:390});
     await go(page,"einsaetze");
@@ -122,7 +124,7 @@ test("Kader changes recompute the plan and Einsätze through the existing solver
 });
 
 test("viewer: read-only Kader and Plan, no private edit controls, clear reasons",{timeout:60000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{role:"viewer"},{width:390});
     await go(page,"kader");assert.equal(await page.locator('[data-key="in:m03"]').isDisabled(),true);
@@ -139,7 +141,7 @@ test("viewer: read-only Kader and Plan, no private edit controls, clear reasons"
 });
 
 test("guest flow: invalid, unknown, rate-limited and offline tags, then a temporary plan; advanced features locked, nothing stored",{timeout:90000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{role:"guest",clan:"none"},{width:390});
     assert.equal(await page.locator("h1").textContent(),"Plane deine CWL");
@@ -175,7 +177,7 @@ test("guest flow: invalid, unknown, rate-limited and offline tags, then a tempor
 });
 
 test("legacy backup: read-only inspection, errors, adoption as temporary guest draft with unconfirmed size",{timeout:60000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   const tmp=fs.mkdtempSync(path.join(require("os").tmpdir(),"pl-legacy-"));
   try{
     const members=Array.from({length:20},(_,i)=>({id:"p"+i,name:"Altspieler "+(i+1),townHall:18,participating:i<18,fixed:i<2,priority:0,threeStar:"unknown",statuses:Array(7).fill("auto")}));
@@ -203,7 +205,7 @@ test("legacy backup: read-only inspection, errors, adoption as temporary guest d
 });
 
 test("data status: honest popover, role-aware refresh, focus and scroll survive automatic refresh",{timeout:90000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{role:"owner"},{width:390});
     await page.locator('[data-key="sync"]').click();
@@ -235,7 +237,7 @@ test("data status: honest popover, role-aware refresh, focus and scroll survive 
 });
 
 test("themes: dark, light and system follow the device; legacy Arena preference maps to dark; reduced motion removes animation",{timeout:90000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     for(const [mode,scheme,expected] of [["dark","light","dark"],["light","dark","light"],["system","dark","dark"],["system","light","light"]]){
       const page=await open(browser,base,{theme:mode},{width:390,scheme});
@@ -266,7 +268,7 @@ test("themes: dark, light and system follow the device; legacy Arena preference 
 });
 
 test("help: search, context help per view, private report with exact preview and no external request",{timeout:90000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{},{width:390});
     await page.locator('[data-key="ctx-help"]').click();await page.waitForSelector("dialog[open] h3");
@@ -294,7 +296,7 @@ test("help: search, context help per view, private report with exact preview and
 });
 
 test("statistik states: loading, error with retry, empty (never zero), data tabs and duel",{timeout:90000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     for(const [state,sel] of [["loading",'[aria-busy="true"]'],["error","[role=alert]"],["empty",".pl-state"]]){
       const page=await open(browser,base,{stats:state,role:"owner"},{width:390});await go(page,"statistik");
@@ -314,7 +316,7 @@ test("statistik states: loading, error with retry, empty (never zero), data tabs
 });
 
 test("keyboard: tab order reaches navigation, dialogs trap focus, all icon buttons are named",{timeout:60000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{nav:"B"},{width:1440,height:900});
     for(const r of ROUTES){
@@ -338,7 +340,7 @@ test("keyboard: tab order reaches navigation, dialogs trap focus, all icon butto
 });
 
 test("long names, 50 members and ultrawide do not break layout; evidence screenshots on request",{timeout:120000},async()=>{
-  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     const page=await open(browser,base,{},{width:320});
     await page.evaluate(()=>{const st=window.__planner.store;st.set(x=>({members:x.members.map((m,i)=>i===2?{...m,name:"Sehr langer Clash-Spielername mit Sonderzeichen ★ und noch viel mehr Text"}:m)}))});
@@ -353,7 +355,7 @@ test("long names, 50 members and ultrawide do not break layout; evidence screens
 });
 
 test("default navigation follows the role (owner/editor: Clan-Tools tab, viewer/guest: Mehr) and switches live",{timeout:120000},async()=>{
-  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
   try{
     const labels=p=>p.evaluate(()=>[...document.querySelectorAll(".pl-bottomnav .pl-navbtn")].map(b=>b.textContent.trim()));
     for(const [role,expected] of [["owner","Clan-Tools"],["editor","Clan-Tools"],["viewer","Mehr"],["guest","Mehr"]]){
@@ -375,7 +377,7 @@ test("default navigation follows the role (owner/editor: Clan-Tools tab, viewer/
 });
 
 test("clan switch replaces role, navigation, roster, statistics, freshness and lineups as one unit",{timeout:120000},async()=>{
-  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
   try{
     const p=await open(browser,base,{role:"owner",nav:""},{width:1440,height:900});
     const snap=()=>p.evaluate(()=>{const s=window.__planner.store.get();return{role:s.role,variant:s.variant,clan:s.clan?.name,size:s.cwl.size,played:s.playedDays.join(","),first:s.members[0].name,stat:s.stats.data.attacks[0]?.attacker_tag,sync:s.sync.length}});
@@ -402,7 +404,7 @@ test("clan switch replaces role, navigation, roster, statistics, freshness and l
 });
 
 test("played days are really locked in the UI; guests never get a played state; no clan shows no statistics or freshness",{timeout:120000},async()=>{
-  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
   try{
     let p=await open(browser,base,{role:"owner",nav:"A"});
     await p.locator('[data-key="day:1"]').click();await p.waitForSelector('[data-key="day:1"][aria-pressed="true"]');
@@ -434,7 +436,7 @@ test("played days are really locked in the UI; guests never get a played state; 
 });
 
 test("guest lookup: unknown season size stays unknown, a reset during a pending lookup wins, refresh is marked as simulated",{timeout:120000},async()=>{
-  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
   try{
     let p=await open(browser,base,{role:"guest",clan:"none",nav:"A"});
     // pending lookup is dropped when the context is reset meanwhile (350 ms fixture delay)
@@ -456,7 +458,7 @@ test("guest lookup: unknown season size stays unknown, a reset during a pending 
 });
 
 test("routing and bridges in the browser: malformed hash, legacy entry, connect dialog and tag link target the real app",{timeout:90000},async()=>{
-  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
   try{
     const p=await open(browser,base,{role:"owner",nav:"A"});
     await p.evaluate(()=>{location.hash="#/%ZZ"});await p.waitForTimeout(120);
@@ -478,7 +480,7 @@ test("routing and bridges in the browser: malformed hash, legacy entry, connect 
 });
 
 test("statistics series keeps real gaps: a missing week breaks the line and is never drawn as 0 %",{timeout:60000},async()=>{
-  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
   try{
     const p=await open(browser,base,{role:"owner",nav:"A"});
     await p.evaluate(()=>{const s=window.__planner.store.get();const d=s.stats.data;const wars=d.wars.map((w,i)=>i===10?{...w,war_key:"gap"}:w);window.__planner.store.set({stats:{...s.stats,data:{wars,attacks:d.attacks}}})});
