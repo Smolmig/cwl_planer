@@ -193,3 +193,17 @@ test("module boundaries: views never import each other except via plan model, no
   const viewImports=f=>[...fs.readFileSync(path.join(dir,"views",f),"utf8").matchAll(/from "\.\/([a-z-]+\.mjs)"/g)].map(m=>m[1]);
   for(const f of fs.readdirSync(path.join(dir,"views")))for(const dep of viewImports(f))assert.ok(["plan.mjs","onboarding.mjs"].includes(dep)&&["einsaetze.mjs","plan.mjs"].includes(f),f+" imports sibling view "+dep);
 });
+
+test("navigation default follows the role: B for owner/editor, A for viewer/guest; explicit A/B overrides",async()=>{
+  const {variantForRole,resolveVariant,NAV_MODES}=await imp("nav-config.mjs");
+  assert.deepEqual(NAV_MODES,["auto","A","B"]);
+  assert.equal(variantForRole("owner"),"B");assert.equal(variantForRole("editor"),"B");
+  assert.equal(variantForRole("viewer"),"A");assert.equal(variantForRole("guest"),"A");assert.equal(variantForRole(undefined),"A");
+  assert.equal(resolveVariant("auto","owner"),"B");assert.equal(resolveVariant("auto","guest"),"A");
+  assert.equal(resolveVariant("A","owner"),"A");assert.equal(resolveVariant("B","viewer"),"B");
+  const {createStore}=await imp("store.mjs");
+  const st=createStore({navMode:"auto",role:"owner",variant:"A"},s=>({variant:resolveVariant(s.navMode,s.role)}));
+  assert.equal(st.get().variant,"B","derived on creation");
+  st.set({role:"viewer"});assert.equal(st.get().variant,"A","follows role change");
+  st.set({navMode:"B"});assert.equal(st.get().variant,"B","explicit mode wins");
+});

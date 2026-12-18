@@ -38,7 +38,7 @@ Beide Varianten teilen **dieselbe Routentabelle**; die Wahl ist Konfiguration (`
 | Dichte mobil (390 px) | Kopfzeile 56 px, Leiste 5 Einträge | Kopfzeile +1 Symbol (Konto) |
 | Desktop | 4 Reiter + Mehr | 5 Reiter, Konto/Hilfe rechts |
 
-**Empfehlung (nicht entschieden, Entscheidung beim Nutzer):** Variante **B** für Clanleiter/Vizes (Clan-Tools sind dort täglicher Einstieg: Handlungsbedarf, Goldpass, Verwaltung), Variante **A** wäre ruhiger für Clans, die fast nur planen. Da die Rolle bekannt ist, ist auch ein rollenabhängiger Default denkbar (B für Owner/Editor, A für Beobachter/Gast); das wurde **nicht** gebaut, weil es eine Produktentscheidung ist.
+**Entscheidung 18.12. (Nutzer, Entscheidungskarte): rollenabhängig.** Owner und Editor (Clanleitung) sehen Variante B, Beobachter und Gäste Variante A (`variantForRole` in `nav-config.mjs`). Der Standard der Vorschau ist `nav=auto`; `nav=A|B` erzwingt eine Variante zum Vergleich. Der Wechsel folgt live der Rolle (Store-Ableitung `variant = resolveVariant(navMode, role)`), Deep Links bleiben identisch. Ein Nutzer, der in mehreren Clans verschiedene Rollen hat, sieht beim Clanwechsel die zur jeweiligen Rolle passende Navigation; ob das als Sprung irritiert, ist **nicht per Nutzertest geprüft**.
 
 ## 4. Gast-/Online-Konzept (Etappe C)
 
@@ -93,8 +93,8 @@ Jeder Schritt mit eigenem Regressionstest der bestehenden Suite.
 
 ## 8. Nachweise (tatsächlich ausgeführt)
 
-- `node --test tests/planner-ui-core.test.cjs`: **11/11** grün.
-- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **12/12** grün, 0 übersprungen. Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
+- `node --test tests/planner-ui-core.test.cjs`: **12/12** grün.
+- `node --test tests/planner-ui-browser.test.cjs` (Chromium 158, Playwright 1.56.1): **13/13** grün, 0 übersprungen (inkl. rollenabhängiger Navigation). Deckt beide Varianten × 320/390/430/768/1024/1440/1920/2560 × 10 Routen (kein horizontaler Überlauf, ein h1, Touchziele ≥ 44 px bis 1024 px, keine Konsolenfehler/externen Anfragen), Rollen (Owner/Editor/Beobachter/Gast), Gastfluss, Altbackup, Datenstand mit Fokus-/Caret-/Scrollschutz bei Auto-Refresh, Themes inkl. Reduced Motion, Hilfe/Problemmeldung, Statistik-Zustände, Tastatur/Fokusfalle, lange Namen/Ultrawide.
 - 200 %-Zoom (äquivalent 720/640 px Breite, 2 Varianten × 6 Routen): kein horizontaler Überlauf (Einmalprüfung per Skript, nicht Teil der Suite).
 - Screenshots: `node scripts/planner-ui-evidence.cjs <Ordner>` erzeugt 48 PNGs (Mobil 390, Tablet 768, Desktop 1440, Ultrawide 2560, 320; Dark/Light; Zustände: Gast, Fehler, Laden, Popover, Menü, Problemmeldung). Ausgewählte Bilder unter `docs/app-shell-screenshots/`. Visuell betrachtet: Mobil/Desktop/Light/Ultrawide beider Varianten, kein Clipping, lange Namen umbrechen ohne Zerlegen, Hierarchie lesbar.
 - Gesamtsuite `node --test tests/*.test.cjs` in dieser Umgebung: 1178 Tests, 59 Fehlschläge in **52 Testdateien**, davon identisch auf `main` (`f334b9b3`) ohne diese Änderungen (Umgebung blockiert `esm.sh`, `assets.clashk.ing`). Keine Regression durch dieses Paket erkennbar, aber die Cloud-App-Tests sind lokal **nicht** grün lauffähig; CI auf GitHub ist maßgeblich.
@@ -105,5 +105,5 @@ Jeder Schritt mit eigenem Regressionstest der bestehenden Suite.
 - Echte Geräte (iPhone Safari/PWA, Android), 3440-px-Ultrawide, 200 %-Zoom auf echten Geräten.
 - Angemeldete Rollen gegen echtes Supabase, echtes Laden per Clan-Tag (Proxy fehlt), realer Cloud-Start, Startgewicht der integrierten Shell.
 - Light/Dark-Review der Ansichten Einsätze/Statistik/Clan-Tools nur teilweise visuell geprüft (Light: Plan, Statistik, Mehr, Kader).
-- Keine A/B-Entscheidung; keine TEST-Bereitstellung; kein Merge/Release.
+- A/B entschieden (rollenabhängig), Nutzerabnahme der Umsetzung offen; keine TEST-Bereitstellung; kein Merge/Release.
 - Nutzer-Abnahme (#213) steht aus.

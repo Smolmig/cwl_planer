@@ -349,3 +349,25 @@ test("long names, 50 members and ultrawide do not break layout; evidence screens
     await page.ctx.close();
   }finally{await browser.close();s.close()}
 });
+
+test("default navigation follows the role (owner/editor: Clan-Tools tab, viewer/guest: Mehr) and switches live",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await engine.launch({args:["--no-sandbox"]});
+  try{
+    const labels=p=>p.evaluate(()=>[...document.querySelectorAll(".pl-bottomnav .pl-navbtn")].map(b=>b.textContent.trim()));
+    for(const [role,expected] of [["owner","Clan-Tools"],["editor","Clan-Tools"],["viewer","Mehr"],["guest","Mehr"]]){
+      const p=await open(browser,base,{role,nav:""});
+      const l=await labels(p);
+      assert.equal(l.length,5,role);assert.ok(l[4].includes(expected),role+": "+l.join("|"));
+      assert.equal(await p.evaluate(()=>document.querySelector("[data-variant]").dataset.variant),role==="owner"||role==="editor"?"B":"A");
+      assert.equal(await overflow(p),0);assert.deepEqual(p.errors,[]);await p.ctx.close();
+    }
+    const p=await open(browser,base,{role:"owner",nav:""});
+    await p.evaluate(()=>window.__planner.store.set({role:"viewer"}));
+    await p.waitForFunction(()=>document.querySelector("[data-variant]").dataset.variant==="A");
+    assert.ok((await labels(p))[4].includes("Mehr"),"role change to viewer moves Clan-Tools back into Mehr");
+    await p.evaluate(()=>window.__planner.store.set({navMode:"B"}));
+    await p.waitForFunction(()=>document.querySelector("[data-variant]").dataset.variant==="B");
+    assert.ok((await labels(p))[4].includes("Clan-Tools"),"explicit override beats role");
+    assert.deepEqual(p.errors,[]);await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});

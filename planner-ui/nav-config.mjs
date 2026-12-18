@@ -22,6 +22,12 @@ export const CLAN_TOOL_ENTRIES = Object.freeze([
 ]);
 
 export const NAV_VARIANTS = Object.freeze(["A", "B"]);
+export const NAV_MODES = Object.freeze(["auto", "A", "B"]);
+
+/** Product decision 18.12.: B (own Clan-Tools tab) for people who manage the clan, A (Mehr) for everyone else. */
+export function variantForRole(role) { return role === "owner" || role === "editor" ? "B" : "A"; }
+/** `mode` is the configured choice ("auto" follows the role); the result is always a concrete variant. */
+export function resolveVariant(mode, role) { return mode === "A" || mode === "B" ? mode : variantForRole(role); }
 
 /** Placement per variant. `primary` is the bottom bar (mobile) and top bar (desktop). */
 export function buildNavigation(variant, role) {

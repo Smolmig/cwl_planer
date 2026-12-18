@@ -3,7 +3,7 @@ import { h, icon } from "./dom.mjs";
 import { createStore } from "./store.mjs";
 import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
-import { parseHash, buildNavigation } from "./nav-config.mjs";
+import { parseHash, buildNavigation, NAV_MODES, resolveVariant } from "./nav-config.mjs";
 import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
 import { topicsForContext, topicById } from "./help-content.mjs";
 import { createFixtureRosterSource, RosterError } from "./roster-source.mjs";
@@ -27,7 +27,7 @@ export function initialState(opts = {}) {
   const connected = opts.clan !== "none";
   const now = opts.now ?? Date.now();
   return {
-    variant: opts.variant === "B" ? "B" : "A", role: ROLES.includes(opts.role) ? opts.role : "owner",
+    navMode: NAV_MODES.includes(opts.variant) ? opts.variant : "auto", variant: "A", role: ROLES.includes(opts.role) ? opts.role : "owner",
     route: "plan", sub: null, selectedDay: 3, themeMode: "dark",
     clan: connected ? { tag: "#2PQ", name: "Demo Fighters" } : null, clans: DEMO_CLANS.map(c => ({ ...c })),
     members: connected ? makeMembers(32) : [],
@@ -42,7 +42,7 @@ export function initialState(opts = {}) {
 }
 
 export async function mountPlanner(root, opts = {}) {
-  const store = createStore(initialState(opts));
+  const store = createStore(initialState(opts), s => ({ variant: resolveVariant(s.navMode, s.role) }));
   const theme = createThemeController();
   if (opts.theme) theme.set(opts.theme);
   store.set({ themeMode: theme.mode });
@@ -164,7 +164,7 @@ function mountDevBar(ctx, store) {
   const bar = h("div", { class: "pl-devbar", "aria-label": "Prototyp-Steuerung" });
   const chipBtn = (label, fn) => h("button", { class: "pl-chip", type: "button", onClick: fn, "data-dev": label }, label);
   const q = (k, v) => { const u = new URL(location.href); u.searchParams.set(k, v); location.href = u.toString(); };
-  bar.append(chipBtn("Nav A", () => store.set({ variant: "A" })), chipBtn("Nav B", () => store.set({ variant: "B" })),
+  bar.append(chipBtn("Nav auto", () => store.set({ navMode: "auto" })), chipBtn("Nav A", () => store.set({ navMode: "A" })), chipBtn("Nav B", () => store.set({ navMode: "B" })),
     ...["owner", "editor", "viewer", "guest"].map(r => chipBtn(r, () => { store.set({ role: r }); })),
     chipBtn("Größe offen", () => store.set(s => ({ cwl: { ...s.cwl, sizeConfirmed: !s.cwl.sizeConfirmed } }))),
     chipBtn("Neuer Stand", () => store.set({ newerAvailable: true })),

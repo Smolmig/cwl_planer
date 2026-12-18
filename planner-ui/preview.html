@@ -18,7 +18,7 @@
 import { mountPlanner } from "./app.mjs";
 const q = new URLSearchParams(location.search);
 mountPlanner(document.getElementById("app"), {
-  variant: q.get("nav") || "A", role: q.get("role") || "owner", theme: q.get("theme") || undefined,
+  variant: q.get("nav") || "auto", role: q.get("role") || "owner", theme: q.get("theme") || undefined,
   clan: q.get("clan") || "demo", size: q.get("size") || "confirmed", stats: q.get("stats") || "ready",
   now: q.get("now") ? Number(q.get("now")) : undefined, dev: q.get("dev") !== "0", rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined,
 });
