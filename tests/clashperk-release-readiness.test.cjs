@@ -44,9 +44,11 @@ test("The direct ClashPerk upload is explained in-app without requiring manual J
  assert.match(html,/\/export attack-log/);
  assert.match(html,/\/export missed/);
  assert.match(html,/limit: 100/);
- assert.match(html,/alte[nr]? Kriege aus ClashPerk importieren/i);
+ assert.match(html,/ClashPerk-Exporte importieren/i);
  const browser=read("cwl-stats.mjs");
  assert.match(browser,/inspectClashPerkFiles/);
+ assert.doesNotMatch(browser,/window\.prompt\(/);
+ assert.match(browser,/collectAutomaticEvidence\(parsed,extra,cleanTag\(ctx\.clanTag\),\{skipped,stored,identity\}\)/);
  assert.match(browser,/commitClashPerkMerge/);
  assert.match(browser,/await load\(true\)/);
 });

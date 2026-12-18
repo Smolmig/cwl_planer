@@ -1,0 +1,49 @@
+name: CWL external staging authenticated UAT
+# Manual only. Targets the single GitHub TEST site and the isolated Test-Supabase.
+# Repo is PUBLIC: logins MUST come from the four repository secrets CWL_STAGING_UAT_OWNER/_VIZE/_BEOBACHTER/_OWNER_B (never from workflow inputs,
+# which are shown in the run page). Rotate the synthetic accounts after every run.
+on:
+  push:
+    paths: ['.github/workflows/staging-authenticated-uat.yml']  # registers the workflow; job is skipped
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Required exact deployed app SHA
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  uat:
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Mask every credential before any output
+        env:
+          UAT_OWNER: ${{ secrets.CWL_STAGING_UAT_OWNER }}
+          UAT_VIZE: ${{ secrets.CWL_STAGING_UAT_VIZE }}
+          UAT_BEOBACHTER: ${{ secrets.CWL_STAGING_UAT_BEOBACHTER }}
+          UAT_OWNER_B: ${{ secrets.CWL_STAGING_UAT_OWNER_B }}
+        run: |
+          for v in "$UAT_OWNER" "$UAT_VIZE" "$UAT_BEOBACHTER" "$UAT_OWNER_B"; do
+            test -n "$v" || { echo '::error::A CWL_STAGING_UAT_* secret is missing'; exit 1; }
+            echo "::add-mask::$v"
+          done
+      - name: Authenticated role/import/dedupe/abort checks
+        env:
+          EXPECTED_APP: ${{ inputs.expected_sha }}
+          UAT_OWNER: ${{ secrets.CWL_STAGING_UAT_OWNER }}
+          UAT_VIZE: ${{ secrets.CWL_STAGING_UAT_VIZE }}
+          UAT_BEOBACHTER: ${{ secrets.CWL_STAGING_UAT_BEOBACHTER }}
+          UAT_OWNER_B: ${{ secrets.CWL_STAGING_UAT_OWNER_B }}
+        run: node scripts/staging-uat/authenticated.cjs

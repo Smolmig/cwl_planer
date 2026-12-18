@@ -111,7 +111,7 @@ function normalizedRows(raw,spec,clanId){
  return sorted.map(x=>x.row);
 }
 function normalizedClan(source){
- requireKeys(source,["source_clan_id","name","clash_tag","tables"],"Clan");
+ requireKeys(source,["source_clan_id","name","clash_tag","tables","clashperk_v1"],"Clan");
  if(!uuidPattern.test(source.source_clan_id||""))reject("ungültige Quell-Clan-ID.");
  if(typeof source.name!=="string"||!source.name.trim()||source.name.length>100)
   reject("ungültiger Clanname.");
@@ -127,8 +127,23 @@ function normalizedClan(source){
  // A missing/empty cloud profile is never silently interpreted as a valid plan.
  if(tables.cwl_cloud_profiles.length!==1)
   reject("genau ein Cloud-Profil je Clan erforderlich.");
+ const extension={};
+ if(Object.hasOwn(source,"clashperk_v1")){
+  const rows=source.clashperk_v1,keys=new Set();
+  if(!Array.isArray(rows)||!rows.length||rows.length>PORTABLE_BACKUP_ROW_LIMIT)reject("Ungültige ClashPerk-Belege.");
+  for(const row of rows){
+   requireKeys(row,["source_clash_tag","kind","scope","subject","data","recorded_at"],"ClashPerk");
+   const key=JSON.stringify([row.kind,row.scope,row.subject]);
+   if(!source.clash_tag||row.source_clash_tag!==source.clash_tag||keys.has(key)||
+      !["hit","capital","raid","season","war","last","member","league","round","ranking","defense"].includes(row.kind)||
+      typeof row.scope!=="string"||!row.scope||typeof row.subject!=="string"||!row.subject||
+      !record(row.data)||!Number.isFinite(Date.parse(row.recorded_at)))reject("Ungültiger ClashPerk-Beleg.");
+   keys.add(key);
+  }
+  extension.clashperk_v1=safeJson(rows);
+ }
  return {source_clan_id:source.source_clan_id,name:source.name.trim(),
-  clash_tag:source.clash_tag,tables};
+  clash_tag:source.clash_tag,tables,...extension};
 }
 function checkRelations(clan){
  const wars=new Set(clan.tables.cwl_stat_wars.map(row=>row.war_key));
