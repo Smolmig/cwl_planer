@@ -6,6 +6,7 @@ export const GUEST_SCHEMA_VERSION = 1;
 export const MAX_GUEST_BYTES = 400 * 1024;
 const SIZES = [5, 10, 15, 20, 25, 30, 35, 40, 45, 50];
 
+import { getRules } from "./plan-adapter.mjs";
 const str = (v, n) => String(v ?? "").slice(0, n);
 function cleanMember(m) {
   if (!m || typeof m !== "object" || !m.id) return null;
@@ -14,7 +15,7 @@ function cleanMember(m) {
     townHall: Number.isInteger(m.townHall) && m.townHall >= 1 && m.townHall <= 30 ? m.townHall : null,
     participating: m.participating !== false, fixed: Boolean(m.fixed),
     priority: Number.isFinite(m.priority) ? Math.max(-10, Math.min(10, m.priority)) : 0,
-    threeStar: ["high", "medium", "low", "unknown"].includes(m.threeStar) ? m.threeStar : "unknown",
+    threeStar: getRules().STRENGTH_KEYS.includes(m.threeStar) ? m.threeStar : "unknown",
     statuses: Array.isArray(m.statuses) && m.statuses.length === 7 ? m.statuses.map(s => str(s, 12)) : Array(7).fill("auto"),
     clanRole: ["leader", "coLeader", "admin", "member"].includes(m.clanRole) ? m.clanRole : "member",
   };

@@ -55,8 +55,9 @@ export function renderPlan(ctx) {
       h("div", { class: "in" }, h("h3", { text: "Rein" }), h("p", { class: "pl-muted", text: names(d.rein) })),
       h("div", { class: "out" }, h("h3", { text: "Raus" }), h("p", { class: "pl-muted", text: names(d.raus) }))) : null,
     h("div", { class: "pl-actions", style: "margin-top:14px" },
-      editable ? (played ? (day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Gespielte Tage sind gespeichert. Nur der zuletzt gespielte Tag lässt sich wieder entsperren." }))
-                       : day === lastPlayed + 1 ? button("Als gespielt speichern", { variant: "primary", onClick: () => ctx.lockDay(day, d.lineup), key: "lock", iconName: "check" }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
+      editable ? (played ? [button("Gespielte Aufstellung ändern", { onClick: () => ctx.openLineupEditor(day, state.lockedLineups[day]), key: "edit-day" }),
+                            day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Nur der zuletzt gespielte Tag lässt sich wieder entsperren." })]
+                       : day === lastPlayed + 1 ? button("Manuell als gespielt bestätigen", { variant: "primary", onClick: () => ctx.openLineupEditor(day, d.lineup), key: "lock", iconName: "check" }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
                : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : state.planLocked && can(state.role, "planEdit") ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich." : "Aufstellungen speichern Vize und Eigentümer." }),
       button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name, state.lockedSnapshots)), iconName: "share", key: "copy" })));
 

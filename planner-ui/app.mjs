@@ -13,7 +13,7 @@ import { DEMO_CLANS } from "./fixtures.mjs";
 import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
 import { createGuestStore } from "./guest-store.mjs";
 import { hasLegacyLocal, inspectLegacyLocal } from "./legacy-migration.mjs";
-import { playedDaysOf, snapshotsFor } from "./plan-adapter.mjs";
+import { playedDaysOf, snapshotsFor, getRules, profileOf, rulesContext, lineupPlayer } from "./plan-adapter.mjs";
 import { ROLES, can, planEditable } from "./permissions.mjs";
 
 const VIEW_LOADERS = {
@@ -173,27 +173,42 @@ export async function mountPlanner(root, opts = {}) {
       if (!can(store.get().role, "kaderEdit")) { ctx.toast("Den Kader ändern Vize und Eigentümer."); return; }
       store.set(cur => ({ members: cur.members.map(m => m.id === id ? { ...m, ...patch } : m) }));
     },
-    /** Confirm a day as played: only the next day of the played prefix, a full lineup, and the players are frozen as snapshots (like the existing app). */
+    /** Lineup dialog of the existing app ("Manuell als gespielt bestätigen" / "Gespielte Aufstellung ändern"): pick exactly `slots` players. */
+    openLineupEditor(day, preset) {
+      const s = store.get(), rules = getRules(), prof = profileOf(s), can = rules.canConfirmDay(prof, day - 1, rulesContext(s));
+      if (!planEditable(s)) { ctx.toast(s.planLocked ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich" : "Aufstellungen speichern Vize und Eigentümer."); return; }
+      if (!s.cwl.sizeConfirmed) { ctx.toast("Die Teamgröße ist noch nicht bestätigt."); return; }
+      if (!can.ok) { ctx.toast(can.reason === "previous_days_first" ? "Spiele zuerst die davor liegenden Tage ab." : "Dieser Tag kann gerade nicht bestätigt werden."); return; }
+      const slots = s.cwl.size, chosen = new Set(preset), shown = [...new Map([...s.members.filter(m => m.participating), ...[...chosen].map(id => lineupPlayer(s, id, day)).filter(Boolean)].map(m => [m.id, m])).values()];
+      const count = h("p", { class: "pl-muted", role: "status", "aria-live": "polite" }), save = button("Speichern", { variant: "primary", iconName: "check", key: "lineup-save", onClick: () => { dlg.close(); ctx.lockDay(day, [...chosen]); } });
+      const refresh = () => { count.textContent = `${chosen.size}/${slots} Spieler gewählt`; save.disabled = chosen.size !== slots; };
+      const list = h("ul", { class: "pl-lineup-pick" }, shown.map(m => h("li", {}, h("label", { class: "pl-pick" },
+        h("input", { type: "checkbox", "data-key": "lineup-pick:" + m.id, checked: chosen.has(m.id), onChange: e => { e.target.checked ? chosen.add(m.id) : chosen.delete(m.id); refresh(); } }),
+        h("span", { class: "pl-row-title", text: m.name }), h("span", { class: "pl-th", text: "RH" + (m.townHall ?? "?") })))));
+      const dlg = openDialog({ title: `Tag ${day} – eingesetzte Spieler`, body: h("div", { class: "pl-stack" }, count, list, h("div", { class: "pl-actions" }, save, button("Abbrechen", { variant: "quiet", key: "lineup-cancel", onClick: () => dlg.close() }))) });
+      refresh();
+    },
+    /** Confirm a day as played (shared rules): next playable day or an already played day (edit), full lineup; players are frozen as snapshots. */
     lockDay(day, lineup) {
       const s = store.get();
       if (!planEditable(s)) { ctx.toast(s.planLocked ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich" : "Aufstellungen speichern Vize und Eigentümer."); return; }
-      if (!Array.isArray(lineup) || !lineup.length || !s.cwl.sizeConfirmed || lineup.length !== s.cwl.size) { ctx.toast("Die Aufstellung muss genau " + (s.cwl.size ?? "?") + " Spieler enthalten."); return; }
-      const last = s.playedDays.length ? Math.max(...s.playedDays) : 0;
-      if (day !== last + 1) { ctx.toast("Spiele zuerst die davor liegenden Tage ab."); return; }
-      const snaps = snapshotsFor(s.members, { [day]: lineup })[day];
-      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: snaps }, selectedDay: Math.min(day + 1, 7) });
+      if (!s.cwl.sizeConfirmed) { ctx.toast("Die Teamgröße ist noch nicht bestätigt."); return; }
+      const r = getRules().confirmDay(profileOf(s), day - 1, lineup, rulesContext(s));
+      if (!r.ok) { ctx.toast(r.reason === "lineup_size" ? "Die Aufstellung muss genau " + s.cwl.size + " Spieler enthalten." : r.reason === "previous_days_first" ? "Spiele zuerst die davor liegenden Tage ab." : "Dieser Tag kann gerade nicht bestätigt werden."); return; }
+      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, 7) });
+      ctx.toast(`Tag ${day} gespeichert`);
     },
     /** Same rules as the existing app: only the last confirmed day, never while the plan is released for Vize, always after a confirmation. */
     unlockDay(day) {
       const s = store.get();
       if (!planEditable(s)) { ctx.toast(s.planLocked ? "Nur der Clanführer kann gespielte Tage entsperren" : "Aufstellungen speichern Vize und Eigentümer."); return; }
-      if (day !== Math.max(0, ...s.playedDays)) { ctx.toast("Nur der zuletzt bestätigte Tag kann entsperrt werden"); return; }
+      if (!getRules().canUnlockDay(profileOf(s), day - 1, rulesContext(s)).ok) { ctx.toast("Nur der zuletzt bestätigte Tag kann entsperrt werden"); return; }
       const dlg = openDialog({ title: `Tag ${day} wieder als ungeplant markieren?`, body: h("div", { class: "pl-stack" },
         h("p", { text: `Das gespeicherte tatsächliche Line-up wird entfernt und Tag ${day} sowie spätere offene Tage werden neu berechnet.` }),
         h("div", { class: "pl-actions" }, button("Tag entsperren", { variant: "primary", key: "unlock-confirm", onClick: () => {
           dlg.close();
           const cur = store.get(), l = { ...cur.lockedLineups }, sn = { ...cur.lockedSnapshots };
-          if (day !== Math.max(0, ...cur.playedDays)) return; // state moved while the dialog was open
+          if (!getRules().canUnlockDay(profileOf(cur), day - 1, rulesContext(cur)).ok) return; // state moved while the dialog was open
           delete l[day]; delete sn[day]; store.set({ lockedLineups: l, lockedSnapshots: sn, selectedDay: day });
         } }), button("Abbrechen", { variant: "quiet", key: "unlock-cancel", onClick: () => dlg.close() }))) });
     },

@@ -11,7 +11,7 @@ fs.mkdirSync(out,{recursive:true});
 const TYPES={".html":"text/html",".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
 const NOW=Date.UTC(2026,11,17,20,0);
 function serve(){return new Promise(r=>{const s=http.createServer((q,res)=>{const n=decodeURIComponent((q.url||"/").split("?")[0]);const f=path.join(root,n);
-  if(!/^\/(planner-ui\/[a-z0-9\/-]+\.(mjs|css|html)|cwl-planning-core\.js|cwl-stats-core\.mjs)$/.test(n)||!fs.existsSync(f)){res.writeHead(404);return res.end()}
+  if(!/^\/(planner-ui\/[a-z0-9\/-]+\.(mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs)$/.test(n)||!fs.existsSync(f)){res.writeHead(404);return res.end()}
   res.writeHead(200,{"content-type":TYPES[path.extname(f)]+"; charset=utf-8"});res.end(fs.readFileSync(f))});s.listen(0,"127.0.0.1",()=>r(s))})}
 const SHOTS=[
  // [file, params, hash, width, height, theme, action]

@@ -1,6 +1,13 @@
 // Bridge between shell state and the EXISTING pure planning engine (cwl-planning-core.js: planCwl).
 // The solver is reused unchanged. In the browser the classic script exposes window.CWLPlanningCore;
 // in Node tests the caller injects the module.
+/** The shared lock rules (cwl-plan-rules.js, one implementation for the existing app and the shell), loaded as classic script. */
+export function getRules() {
+  const rules = globalThis.CWLPlanRules;
+  if (!rules?.confirmDay) throw new Error("Plan-Regeln nicht geladen (cwl-plan-rules.js).");
+  return rules;
+}
+
 export function getEngine() {
   const core = globalThis.CWLPlanningCore;
   if (!core?.planCwl) throw new Error("Planungs-Engine nicht geladen (cwl-planning-core.js).");
@@ -40,8 +47,8 @@ export function seedPlayedLineups(members, slots, count, engine = getEngine()) {
 /** Played days follow from the stored lineups (single source of truth). */
 export const playedDaysOf = lockedLineups => Object.keys(lockedLineups || {}).map(Number).filter(d => Array.isArray(lockedLineups[d]) && lockedLineups[d].length).sort((a, b) => a - b);
 
-/** Same fields as the existing app's playerSnapshot (cloud-app.html): what a played lineup freezes about a player. */
-export const playerSnapshot = m => ({ id: m.id, name: m.name, playerTag: m.playerTag || "", townHall: m.townHall, threeStar: m.threeStar, fixed: Boolean(m.fixed) });
+/** Same fields as the existing app's playerSnapshot (shared rule module). */
+export const playerSnapshot = m => getRules().playerSnapshot(m);
 
 /** Snapshots for stored lineups, taken from the members as they are NOW (used when a day is confirmed as played). */
 export function snapshotsFor(members, lineups) {
@@ -49,13 +56,23 @@ export function snapshotsFor(members, lineups) {
   return Object.fromEntries(Object.entries(lineups).map(([day, ids]) => [day, Object.fromEntries(ids.map(id => [id, byId.get(id)]).filter(x => x[1]).map(([id, m]) => [id, playerSnapshot(m)]))]));
 }
 
-/** Like the existing app's lineupPlayer(): a played day shows the frozen snapshot over the current member (rename/RH change/leaving must not rewrite history). */
-export function lineupPlayer(state, id, day) {
-  // Like the legacy memberById(): members who left (archived) still resolve, history must not lose them.
-  const current = state.members.find(m => m.id === id) || state.archivedMembers?.find(m => m.id === id) || null;
-  const past = state.lockedSnapshots?.[day]?.[id];
-  return past ? { ...(current || {}), ...past, id } : current;
+/**
+ * Shell state -> profile shape of the shared rules. Shell days are 1-based and stored per day, the rules use the
+ * existing app's 0-based `locks` array. `slots` is the confirmed season size (never guessed).
+ */
+export function profileOf(state) {
+  const days = 7, locks = [];
+  for (let d = 1; d <= days; d++) {
+    const ids = state.lockedLineups?.[d];
+    locks.push(Array.isArray(ids) && ids.length ? { locked: true, lineup: [...ids], snapshots: state.lockedSnapshots?.[d] || {} } : { locked: false, lineup: [] });
+  }
+  return { members: state.members || [], archivedMembers: state.archivedMembers || [], locks, config: { slots: state.cwl?.sizeConfirmed ? state.cwl.size : 0, days } };
 }
+/** Context for the release/Vize rule: guests have no cloud clan, hence no release. */
+export const rulesContext = state => ({ cloudActive: state.role !== "guest", planReleased: Boolean(state.planLocked), isOwner: state.role === "owner", completionBlocked: false });
+
+/** Like the existing app's lineupPlayer(): a played day shows the frozen snapshot over the current member (rename/RH change/leaving must not rewrite history). */
+export function lineupPlayer(state, id, day) { return getRules().lineupPlayer(profileOf(state), id, day - 1) ?? null; }
 
 export const participants = members => members.filter(m => m.participating);
 

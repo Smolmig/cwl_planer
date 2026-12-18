@@ -4,6 +4,7 @@
 export const MAX_BACKUP_BYTES = 5 * 1024 * 1024;
 export const SUPPORTED_DATA_VERSION = 9;
 
+import { getRules } from "./plan-adapter.mjs";
 const fail = (code, message) => ({ ok: false, code, message });
 
 export function inspectLegacyBackup(text) {
@@ -33,7 +34,7 @@ export function toGuestDraft(profile) {
     townHall: Number.isInteger(m.townHall) ? m.townHall : null,
     participating: m.participating !== false, fixed: Boolean(m.fixed),
     priority: Number.isFinite(m.priority) ? m.priority : 0,
-    threeStar: ["high", "medium", "low", "unknown"].includes(m.threeStar) ? m.threeStar : "unknown",
+    threeStar: getRules().STRENGTH_KEYS.includes(m.threeStar) ? m.threeStar : "unknown", // all five strengths of the existing app (incl. "verylow")
     statuses: Array.isArray(m.statuses) && m.statuses.length === 7 ? m.statuses.map(String) : Array(7).fill("auto"),
   }));
   return { clanName: String(profile?.name ?? "Importierter Clan").slice(0, 80), members, source: "legacy-backup", persisted: false };

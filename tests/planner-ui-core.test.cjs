@@ -6,6 +6,7 @@ const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const imp=name=>import(path.join(root,"planner-ui",name));
+globalThis.CWLPlanRules=require(path.join(root,"cwl-plan-rules.js")); // classic script in the browser (preview.html), injected here
 
 test("navigation: both variants share routes, A puts Clan-Tools first inside Mehr, B has them as primary tab",async()=>{
   const {buildNavigation,parseHash,activePrimary,ROUTES,CLAN_TOOL_ENTRIES}=await imp("nav-config.mjs");
@@ -324,10 +325,10 @@ test("lineup snapshots and release gate: history is frozen, owner is never block
   const id=lineups[1].find(i=>!members.find(m=>m.id===i).fixed);
   assert.deepEqual(Object.keys(snaps[1][id]).sort(),["fixed","id","name","playerTag","threeStar","townHall"],"same fields as the existing app's playerSnapshot");
   const renamed=members.map(m=>m.id===id?{...m,name:"Neu",townHall:8}:m);
-  const state={members:renamed,lockedSnapshots:snaps};
+  const cwl={sizeConfirmed:true,size:15},state={members:renamed,cwl,lockedLineups:lineups,lockedSnapshots:snaps};
   assert.equal(lineupPlayer(state,id,1).name,members.find(m=>m.id===id).name);assert.equal(lineupPlayer(state,id,1).townHall,members.find(m=>m.id===id).townHall);
   assert.equal(lineupPlayer(state,id,5).name,"Neu","days without a snapshot use the current member");
-  assert.equal(lineupPlayer({members:renamed.filter(m=>m.id!==id),lockedSnapshots:snaps},id,1).name,members.find(m=>m.id===id).name,"a player who left still shows in the played lineup");
+  assert.equal(lineupPlayer({members:renamed.filter(m=>m.id!==id),cwl,lockedLineups:lineups,lockedSnapshots:snaps},id,1).name,members.find(m=>m.id===id).name,"a player who left still shows in the played lineup");
   const plan=computePlan({members:participants(renamed),lockedLineups:lineups,lockedSnapshots:snaps,slots:15},engine);
   assert.equal(plan.days[0].locked,true);
   assert.ok(planToText(plan,renamed,"X",snaps).includes(members.find(m=>m.id===id).name),"copied plan text uses the frozen name");
@@ -358,4 +359,14 @@ test("design tokens: shell dark tokens stay equal to the accepted Grind Obsidian
   const s=name=>{const m=sRoot.match(new RegExp("--pl-"+name+":\\s*([^;}]+)"));assert.ok(m,"shell token --pl-"+name+" missing");return m[1].trim().toLowerCase()};
   for(const [gn,sn] of [["bg","bg"],["panel","panel"],["panel2","panel-2"],["line","line"],["muted","muted"],["text","text"],["gold","gold"],["good","good"],["radius","radius"]])
     assert.equal(s(sn),g(gn),`--pl-${sn} must equal Grind --${gn}`);
+});
+
+test("all five 3-star strengths of the existing app survive guest storage and legacy adoption (incl. 'verylow')",async()=>{
+  const {createGuestStore}=await imp("guest-store.mjs"),{toGuestDraft}=await imp("legacy-migration.mjs");
+  const R=globalThis.CWLPlanRules;assert.deepEqual([...R.STRENGTH_KEYS].sort(),["high","low","medium","unknown","verylow"]);
+  const members=R.STRENGTH_KEYS.map((threeStar,i)=>({id:"m"+i,name:"S"+i,townHall:15,threeStar,participating:true}));
+  assert.deepEqual(toGuestDraft({name:"Alt",members}).members.map(m=>m.threeStar),[...R.STRENGTH_KEYS]);
+  const data=new Map(),gs=createGuestStore({storage:{getItem:k=>data.has(k)?data.get(k):null,setItem:(k,v)=>data.set(k,v),removeItem:k=>data.delete(k)}});
+  assert.equal(gs.write({clan:{tag:"#X",name:"X"},members,cwl:{},source:"tag",loadedAt:1}).ok,true);
+  assert.deepEqual(gs.read().draft.members.map(m=>m.threeStar),[...R.STRENGTH_KEYS],"nothing is silently downgraded to unknown");
 });

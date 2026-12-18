@@ -19,7 +19,7 @@ function serve(extraHeaders={}){
     const s=http.createServer((req,res)=>{
       const name=decodeURIComponent((req.url||"/").split("?")[0]);
       const file=path.join(root,name);
-      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-stats-core\.mjs)$/.test(name);
+      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs)$/.test(name);
       if(!allowed||!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
       res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store",...extraHeaders});
       res.end(fs.readFileSync(file));
@@ -115,7 +115,19 @@ test("Kader changes recompute the plan and Einsätze through the existing solver
     assert.equal(await page.locator(".pl-lineup li").count(),15);
     // Day 3 is selected in the fixture; save as played, then the day is locked and the next one selected.
     await page.locator('[data-key="lock"]').click();
+    // The existing app's lineup dialog: preselected with the plan lineup, save only with exactly `slots` players.
+    await page.waitForSelector('[data-key="lineup-save"]');
+    assert.equal(await page.locator('[data-key^="lineup-pick:"]:checked').count(),15);
+    assert.equal(await page.locator('[data-key="lineup-save"]').isDisabled(),false);
+    await page.locator('[data-key^="lineup-pick:"]:checked').first().uncheck();
+    assert.equal(await page.locator('[data-key="lineup-save"]').isDisabled(),true,"14 of 15 cannot be saved");
+    assert.match(await page.locator("dialog[open]").textContent(),/14\/15 Spieler gewählt/);
+    await page.locator('[data-key^="lineup-pick:"]:not(:checked)').first().check();
+    assert.equal(await page.locator('[data-key="lineup-save"]').isDisabled(),false);
+    const chosen=await page.locator('[data-key^="lineup-pick:"]:checked').evaluateAll(els=>els.map(e=>e.dataset.key.slice(12)).sort().join());
+    await page.locator('[data-key="lineup-save"]').click();
     await page.waitForSelector('[data-key="day:3"] .pl-icon');
+    assert.equal(await page.evaluate(()=>window.__planner.store.get().lockedLineups[3].slice().sort().join()),chosen,"the picked lineup is what is stored");
     assert.equal(await page.locator('[data-key="day:4"]').getAttribute("aria-pressed"),"true");
     await page.locator('[data-key="day:3"]').click();await page.waitForSelector('[data-key="unlock"]');
     assert.deepEqual(page.errors,[]);
@@ -391,7 +403,7 @@ test("clan switch replaces role, navigation, roster, statistics, freshness and l
     await go(p,"statistik");assert.match(await p.locator("main").textContent(),/Fiktive Wächter/);
     await go(p,"clan-tools");assert.match(await p.locator("main").textContent(),/Für Vize und Eigentümer/,"owner-only tools are locked for the viewer");
     await go(p,"plan");const txt=await p.locator("main").textContent();
-    assert.ok(!/Als gespielt speichern|Tag entsperren/.test(txt),"viewer has no edit actions");assert.match(txt,/nicht bestätigt|Teilnehmer/i);
+    assert.ok(!/Manuell als gespielt|Gespielte Aufstellung ändern|Tag entsperren/.test(txt),"viewer has no edit actions");assert.match(txt,/nicht bestätigt|Teilnehmer/i);
     await p.evaluate(()=>window.__planner.ctx.switchClan("#LQ8"));
     await p.waitForFunction(()=>window.__planner.store.get().role==="editor");
     const e=await snap();assert.deepEqual([e.role,e.variant,e.played],["editor","B","1"]);
@@ -418,6 +430,10 @@ test("played days are really locked in the UI; guests never get a played state; 
     const shown=await p.evaluate(()=>[...document.querySelectorAll(".pl-lineup .pl-row-title")].map(e=>e.textContent).join());
     const names=await p.evaluate(()=>{const s=window.__planner.store.get();return s.lockedLineups[2].map(i=>s.members.find(m=>m.id===i).name).join()});
     assert.equal(shown,names,"lineup of a played day stays as stored");assert.equal(await p.evaluate(()=>window.__planner.store.get().lockedLineups[2].join()),before);
+    // editing a played day is allowed for any played day ("Gespielte Aufstellung ändern") and freezes players like the existing app
+    await p.locator('[data-key="edit-day"]').click();await p.waitForSelector('[data-key="lineup-save"]');
+    assert.equal(await p.locator('[data-key^="lineup-pick:"]:checked').count(),await p.evaluate(()=>window.__planner.store.get().cwl.size));
+    await p.locator('[data-key="lineup-cancel"]').click();
     await p.locator('[data-key="unlock"]').click();await p.waitForSelector('[data-key="unlock-confirm"]');
     await p.locator('[data-key="unlock-cancel"]').click();assert.equal(await p.evaluate(()=>window.__planner.store.get().playedDays.join()),"1,2","cancel keeps the stored lineup");
     await p.locator('[data-key="unlock"]').click();assert.match(await p.locator("dialog[open]").textContent(),/Line-up wird entfernt/);
