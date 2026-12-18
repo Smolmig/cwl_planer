@@ -10,9 +10,14 @@ import {readFileSync,readdirSync,statSync,mkdtempSync,rmSync} from "node:fs";
 import {tmpdir} from "node:os";
 import {join,basename,dirname} from "node:path";
 import {fileURLToPath,pathToFileURL} from "node:url";
+import {judge,MESSAGE} from "./verify-judge.mjs";
 
 const here=dirname(fileURLToPath(import.meta.url)),root=join(here,"../..");
-const [clan,...inputs]=process.argv.slice(2);
+let args=process.argv.slice(2),nowIso=null;
+const ni=args.indexOf("--now");if(ni>=0){nowIso=args[ni+1];args.splice(ni,2);}
+const [clan,...inputs]=args;
+const now=nowIso?Date.parse(nowIso):Date.now();
+if(!Number.isFinite(now)){console.error("Ungültiges --now.");process.exit(2);}
 if(!clan||!/^#[0289PYLQGRJCUV]{3,15}$/.test(clan)||!inputs.length){
  console.error("Usage: node scripts/clashperk/verify-originals.mjs '#CLANTAG' <folder|file.xlsx|export.zip> ...");process.exit(2);
 }
@@ -34,8 +39,8 @@ const files=[];
 if(!files.length){console.error("Keine XLSX-Dateien gefunden.");process.exit(2);}
 
 // 1. Independent counts (plain Python).
-const inv=spawnSync("python3",["-I",join(here,"original-inventory.py"),...files],{encoding:"utf8",maxBuffer:64e6});
-if(inv.status!==0){console.error(inv.stderr);process.exit(2);}
+const inv=spawnSync("python3",["-I",join(here,"original-inventory.py"),"--clan",clan,"--now",new Date(now).toISOString(),...files],{encoding:"utf8",maxBuffer:64e6});
+if(inv.status!==0){console.error("Zählung nicht möglich: eine Datei ist keine lesbare ClashPerk-XLSX.");process.exit(2);}
 const independent=JSON.parse(inv.stdout);
 
 // The browser parser needs a DOMParser; Node has none. Install once next to the repo: npm install --no-save jsdom
@@ -48,39 +53,39 @@ if(typeof DOMParser==="undefined"){
 const load=f=>import(pathToFileURL(join(root,f)).href);
 const [X,E,D]=await Promise.all([load("cwl-clashperk-xlsx.mjs"),load("cwl-clashperk-evidence.mjs"),load("cwl-clashperk-import-db.mjs")]);
 const toFile=p=>new File([readFileSync(p)],basename(p));
+try{
 const {books}=await X.inspectClashPerkFiles(files.map(toFile));
 const {history,extra,skipped}=E.classifyBooks(books,clan,{automatic:true});
 const sheets=history.filter(s=>s.rows.length>1);
 const parsed=!sheets.length?{wars:[],attacks:[],missed:[],events:[],warnings:[]}:X.hasClashPerkAttackSheets(sheets)?
- X.parseClashPerkSheets(history,clan,{existingWars:[]}):X.parseClashPerkMissedOnly(sheets,clan,[]);
-const evidence=await E.collectAutomaticEvidence(parsed,extra,clan,{skipped});
-const plan=parsed.wars.length?D.planClashPerkMerge(parsed,[]):{insert:[],extend:[],skip:[],conflicts:[],attacks:[],missed:[],partial:[]};
+ X.parseClashPerkSheets(history,clan,{now,existingWars:[]}):X.parseClashPerkMissedOnly(sheets,clan,[]);
+const evidence=await E.collectAutomaticEvidence(parsed,extra,clan,{now,skipped});
+const plan=parsed.wars.length?D.planClashPerkMerge(parsed,[]):{insert:[],extend:[],skip:[],conflicts:[],attacks:[],missed:[],partial:[],identical:[]};
 const allowed=new Set([...plan.insert,...plan.extend].map(w=>w.war_key));
 const {facts}=E.evidenceForWars(evidence.facts,allowed,new Set(plan.conflicts));
-
-// 3. Compare. HARD rules never depend on the data: the import must never invent or exceed what the files contain.
-const u=independent.union,rows=[];
-const ignored=parsed.ignoredRecentWars||0;
-const check=(name,got,limit,{exact=false}={})=>{
- const hard=got<=limit,complete=got===limit;
- rows.push({name,fromFiles:limit,importWouldTake:got,
-  result:!hard?"FAIL (mehr als in den Dateien)":complete?"PASS":exact?"FAIL (unvollständig)":"PASS (weniger, siehe Hinweise)"});
-};
-check("Kriege (War-IDs)",plan.insert.length+plan.extend.length+plan.identical?.length||0,u.warIds);
-check("Eigene Angriffe",plan.attacks.length,u.ownKeys);
-check("Missed-Einträge",plan.missed.length,u.missedRecords);
-check("Missed-Summe",plan.missed.reduce((s,m)=>s+m.missed_count,0),u.missedSum);
+const got={wars:plan.insert.length+plan.extend.length,ownAttacks:plan.attacks.length,hitFacts:facts.filter(f=>f.kind==="hit").length,
+ missedRecords:plan.missed.length,missedSum:plan.missed.reduce((n,m)=>n+m.missed_count,0)};
+const {rows,verdict,nothingToCheck}=judge(independent.eligible,got);
 const reasons={};
 for(const s of evidence.skipped||[])reasons[s.label+": "+s.reason]=(reasons[s.label+": "+s.reason]||0)+1;
 const kinds={};for(const f of facts)kinds[f.kind]=(kinds[f.kind]||0)+1;
 console.log(JSON.stringify({
  dateien:files.length,
  vergleich:rows,
- hinweise:{zuJungeKriegeIgnoriert:ignored,konflikte:plan.conflicts.length,unvollstaendigeMissedLogs:plan.partial?.length||0,
+ legitimAusgeschlossenLautUnabhaengigerZaehlung:{fremderClan:independent.eligible.excludedForeignClanWars,
+  zuJungeKriege:independent.eligible.excludedRecentWars,missedOhneAngriffsprotokoll:independent.eligible.missedWithoutAttackLog},
+ hinweiseDerApp:{zuJungeKriegeIgnoriert:parsed.ignoredRecentWars||0,konflikte:plan.conflicts.length,
   uebersprungeneDateien:reasons,warnungen:(parsed.warnings||[]).length},
- belegeNachArt:kinds
+ zusatzbelegeNichtUnabhaengigBewiesen:Object.fromEntries(Object.entries(kinds).filter(([k])=>k!=="hit"))
 },null,1));
-const failed=rows.filter(r=>r.result.startsWith("FAIL"));
-console.log(failed.length?"ERGEBNIS: FAIL – bitte die Zeilen oben melden.":
- "ERGEBNIS: PASS – der Import nimmt höchstens und nur belegte Daten aus deinen Dateien; Auslassungen sind oben begründet.");
-process.exit(failed.length?1:0);
+if(nothingToCheck)console.log("Hinweis: keine geeigneten Daten für diesen Clan-Tag gefunden – Clan-Tag und Dateien prüfen.");
+console.log(MESSAGE[verdict]);
+process.exit(verdict==="PASS"?0:verdict==="FAIL"?1:3);
+}catch(e){
+ const q=independent.eligible;
+ if(q.wars===0&&q.ownKeys===0&&q.missedRecords===0){
+  console.log("Hinweis: keine geeigneten Daten für diesen Clan-Tag gefunden – Clan-Tag und Dateien prüfen.");
+  console.log(MESSAGE.MANUELL);process.exit(3);
+ }
+ console.error("Prüfung abgebrochen: "+String(e?.message||"Datei nicht lesbar").slice(0,200));process.exit(2);
+}

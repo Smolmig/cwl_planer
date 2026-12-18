@@ -74,7 +74,7 @@ def inventory(sheets):
         info.update(kind="missed", rawRows=len(body), uniqueRecords=len(uniq), missedSum=sum(v or 0 for v in uniq.values()),
                     warIds=len({k[0] for k in uniq}))
     else:
-        info.update(kind="other", firstSheetRows=max(len(first) - 1, 0), firstHeader=" | ".join(str(h) for h in head[:3]))
+        info.update(kind="other", firstSheetRows=max(len(first) - 1, 0))
     return info
 
 def collect(paths):
@@ -90,11 +90,24 @@ def collect(paths):
                 blobs.append(f.read_bytes())
     return blobs
 
+def _arg(name, default=None):
+    if name in sys.argv:
+        i = sys.argv.index(name)
+        value = sys.argv[i + 1]
+        del sys.argv[i:i + 2]
+        return value
+    return default
+
 if __name__ == "__main__":
+    clan = _arg("--clan")
+    now_arg = _arg("--now")
     blobs = collect(sys.argv[1:])
     if not blobs:
         sys.exit("usage: original-inventory.py FILE_OR_FOLDER_OR_ZIP ...")
-    parsed = [sheets_of(b) for b in blobs]
+    try:
+        parsed = [sheets_of(b) for b in blobs]
+    except Exception:
+        sys.exit("Eine Datei ist keine lesbare XLSX-Datei.")
     files = [inventory(x) for x in parsed]
     # Union over ALL attack-log files (several exports of the same period overlap): the number an import must not exceed.
     keys, own = set(), set()
@@ -118,4 +131,36 @@ if __name__ == "__main__":
     total = {"files": len(files), "sheets": sum(f["sheetCount"] for f in files),
              "attackLogRawRows": sum(f.get("rawRows", 0) for f in files if f["kind"] == "attack-log"),
              "missedRecords": sum(f.get("uniqueRecords", 0) for f in files if f["kind"] == "missed")}
-    print(json.dumps({"total": total, "union": union, "files": files}, indent=1, ensure_ascii=False))
+    # What an import of THESE files may and must take for ONE clan, defined only by the documented rules (no app code):
+    # rows of another clan are not ours; a war that started less than 3 days before "now" is not finished history yet.
+    eligible = None
+    if clan:
+        from datetime import datetime, timedelta, timezone
+        now = datetime.fromisoformat(now_arg.replace("Z", "+00:00")) if now_arg else datetime.now(timezone.utc)
+        limit = now - timedelta(days=3)
+        wars, ekeys, eown = {}, set(), set()
+        foreign = set()
+        recent = set()
+        for sheets in parsed:
+            head = sheets[0][1][0] if sheets[0][1] else []
+            if len(head) > 5 and head[4] == "War ID" and head[5] == "Attack Order":
+                for r in sheets[0][1][1:]:
+                    if not r:
+                        continue
+                    if r[16] != clan:
+                        foreign.add(r[4])
+                        continue
+                    started = datetime(1899, 12, 30, tzinfo=timezone.utc) + timedelta(days=float(r[22]))
+                    if started > limit:
+                        recent.add(r[4])
+                        continue
+                    wars[r[4]] = True
+                    ekeys.add((r[4], r[5]))
+                    if r[15] == 1:
+                        eown.add((r[4], r[5]))
+        emissed = {k: v for k, v in missed.items() if k[0] in wars}
+        eligible = {"wars": len(wars), "ownKeys": len(eown), "enemyKeys": len(ekeys - eown),
+                    "missedRecords": len(emissed), "missedSum": sum(emissed.values()),
+                    "excludedForeignClanWars": len(foreign - set(wars)), "excludedRecentWars": len(recent - set(wars)),
+                    "missedWithoutAttackLog": len(missed) - len(emissed)}
+    print(json.dumps({"total": total, "union": union, "eligible": eligible, "files": files}, indent=1, ensure_ascii=False))

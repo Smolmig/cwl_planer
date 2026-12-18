@@ -19,13 +19,16 @@ mit dem Importergebnis verglichen. Private Originale bleiben lokal, sie gehören
 
 1. **Lokal prüfen, nichts hochladen.** Einmalig im Repo-Ordner `npm install --no-save jsdom`, dann
    `node scripts/clashperk/verify-originals.mjs '#DEINCLANTAG' <Ordner-oder-ZIP-mit-deinen-Exporten>`
-   Das Skript zählt unabhängig in den Dateien (Python, kein App-Code), lässt die echte Importpipeline darüber laufen und
-   gibt **PASS/FAIL** aus: Der Import darf nie mehr nehmen, als in den Dateien steht, und jede Auslassung steht mit Grund da.
-   Die Ausgabe enthält nur Zahlen und Gründe. Referenz der Inventur 15.12.2026: 200 War-IDs, 8.033 eindeutige
-   Angriffsschlüssel (4.161 eigene, 3.872 gegnerische), 296 Missed-Einträge, Summe 378.
+   Das Skript zählt unabhängig in den Dateien (Python, kein App-Code) die **belegten Sollmengen für genau diesen Clan**
+   (Kriege, eigene Angriffe, Angriffsbelege, Missed-Einträge/-Summe). Legitim ausgeschlossen sind nur Zeilen anderer Clans
+   und Kriege, die jünger als 3 Tage sind; beides wird mit Anzahl ausgewiesen. Danach läuft die echte Importpipeline darüber.
+   Bewertung je Zeile: **PASS** nur bei exakter Übereinstimmung, **FAIL** bei mehr als belegt oder bei 0 trotz geeigneter Daten,
+   **MANUELL** bei weniger als belegt (ungeklärt, nie PASS). Ohne geeignete Daten (falscher Clan-Tag?) ebenfalls MANUELL.
+   Ausgabe nur Zahlen und Gründe, Exit-Code 0 = PASS, 1 = FAIL, 3 = MANUELL, 2 = nicht lesbar. Referenz der Inventur 15.12.2026:
+   200 War-IDs, 8.033 eindeutige Angriffsschlüssel (4.161 eigene, 3.872 gegnerische), 296 Missed-Einträge, Summe 378.
 2. **Anmelden** als Owner auf der gemeinsamen TEST-Seite (Stand aus dem koordinierten Kandidaten), Clan wählen,
    **Statistik → Import**, **alle Dateien gemeinsam** wählen. Es gibt keine Frage nach Zeitraum, Modus oder Exportdatum.
-3. **Vorschau lesen** (Zahlen entsprechen dem Skript-Ergebnis „Import würde nehmen“), **Übernehmen**. Abbrechen ändert nichts.
+3. **Vorschau lesen** (die Zahlen entsprechen „Import nimmt“ aus dem Skript), **Übernehmen**. Abbrechen ändert nichts.
 4. **Dieselben Dateien erneut wählen** → „keine neuen Daten“. Beobachter sehen keinen Import.
 5. Wenn eine Zeile FAIL zeigt oder die App andere Zahlen nennt als das Skript: Ausgabe von Schritt 1 und Vorschau-Meldung melden.
 
@@ -36,14 +39,14 @@ mit denselben Werten. Das ist nicht nötig für deine Abnahme.
 
 * Echte Geräte (iPhone/Safari/PWA mit Cache), Rückfall auf einem Gerät und private Originale im Browser sind nicht
   automatisierbar. Der Staging-Build cached bewusst nichts.
-* Die Zählskript-Zahlen prüfen Menge und Zuordnung, nicht jede einzelne Zeile gegen deine Spielerrealität.
+* PASS beweist Mengen für Kriege, Angriffe, Angriffsbelege und Missed-Einträge. **Nicht bewiesen** sind Zusatzbelege (CWL Stats, Raids, Season, Capital, War Stats) und die richtige Zuordnung einzelner Zeilen; dafür gelten die synthetischen Soll-Wert-Tests und deine Sichtprüfung.
 * Zuordnung gegen echte API-Daten ist mit synthetischen Fixtures bewiesen, mit Echtdaten erst in diesem Schritt.
 
 ## Koordinierte Integration mit #493, #495, #496
 
-**Technisch geprüfter Anwendungs- und Migrationsstand von #492:** Commit `84cb667` (Branch `feat/269-clashperk-b`),
+**Technisch geprüfter Anwendungs- und Migrationsstand von #492:** Commit `84cb667` (UAT-Skriptfix `6edf7b2`; Nachweis-Delta zur lokalen Originalprüfung siehe PR) (Branch `feat/269-clashperk-b`),
 CI 27 grün/1 übersprungen, lokal 1460/1460 plus neue Tests. Spätere Commits ändern nur Dokumentation.
-Die TEST-Seite wurde von #492 nicht aktualisiert (läuft laut Testrepo auf dem Stand von #495).
+Die TEST-Seite wurde von #492 nicht aktualisiert. Der koordinierte Kandidat `244927b` (von #495) ist bereitgestellt; die Import-UAT lief dagegen in Chromium und WebKit erfolgreich ([Lauf 50279004679](https://github.com/Smolmig/cwl_planer/actions/runs/50279004679), nach Sortierfix `6edf7b2`).
 
 **Noch ausstehende TEST-Datenbankänderungen (Test-Supabase `pstthfgrkoklqstyftnx`, nur nach Freigabe des Basiskandidaten):**
 
@@ -52,7 +55,7 @@ Die TEST-Seite wurde von #492 nicht aktualisiert (läuft laut Testrepo auf dem S
 | 1 | `20261217101500_clashperk_undated.sql` | angewendet |
 | 2 | `20261217180000_clashperk_stored_context.sql` | angewendet |
 | 3 | `20261217190000_clashperk_cwl_ambiguity.sql` (unverändert, so angewendet) | angewendet (Erstfassung) |
-| 4 | `20261218100000_clashperk_cwl_ambiguity_v2.sql` (`create or replace`, idempotent) | **ausstehend**; in TEST liegt außerdem eine manuell per SQL eingespielte Zwischenfassung (nur Funktion), v2 ersetzt sie |
+| 4 | `20261218100000_clashperk_cwl_ambiguity_v2.sql` (`create or replace`, idempotent) | **angewendet** im koordinierten Kandidaten `244927b` (Schema `20261218100000`, laut #495-Thread); ersetzt die zuvor manuell eingespielte Zwischenfassung |
 | 5 | `public.cwl_staging_reset_import_baseline()` (`scripts/staging-uat/baseline.sql`, testprojektlokal, keine Migration) | angewendet in gehärteter Fassung; #495 darf sie ersetzen |
 
 Die Migrationshistorie wird nicht umgeschrieben: Schritt 4 wird mit `apply_migration` als eigene Version eingetragen. Danach
