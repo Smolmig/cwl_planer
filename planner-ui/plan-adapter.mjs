@@ -51,7 +51,8 @@ export function snapshotsFor(members, lineups) {
 
 /** Like the existing app's lineupPlayer(): a played day shows the frozen snapshot over the current member (rename/RH change/leaving must not rewrite history). */
 export function lineupPlayer(state, id, day) {
-  const current = state.members.find(m => m.id === id) || null;
+  // Like the legacy memberById(): members who left (archived) still resolve, history must not lose them.
+  const current = state.members.find(m => m.id === id) || state.archivedMembers?.find(m => m.id === id) || null;
   const past = state.lockedSnapshots?.[day]?.[id];
   return past ? { ...(current || {}), ...past, id } : current;
 }

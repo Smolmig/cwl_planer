@@ -349,3 +349,13 @@ test("legacy local detection: read-only, same inspection as a backup file, hones
   assert.ok(calls.every(c=>c.startsWith("get:")),"only reads: "+calls.join());
   assert.equal(hasLegacyLocal({getItem(){throw new Error("denied")}}),false);assert.equal(inspectLegacyLocal({getItem(){throw new Error("denied")}}).code,"unavailable");
 });
+
+test("design tokens: shell dark tokens stay equal to the accepted Grind Obsidian V4.1 palette (no silent second design)",()=>{
+  const grind=fs.readFileSync(path.join(root,"grind-obsidian.css"),"utf8");
+  const shell=fs.readFileSync(path.join(root,"planner-ui","tokens.css"),"utf8");
+  const g=name=>{const m=grind.match(new RegExp("--"+name+":\\s*([^;}]+)"));assert.ok(m,"grind token --"+name+" missing");return m[1].trim().toLowerCase()};
+  const sRoot=shell.slice(shell.indexOf(":root"));
+  const s=name=>{const m=sRoot.match(new RegExp("--pl-"+name+":\\s*([^;}]+)"));assert.ok(m,"shell token --pl-"+name+" missing");return m[1].trim().toLowerCase()};
+  for(const [gn,sn] of [["bg","bg"],["panel","panel"],["panel2","panel-2"],["line","line"],["muted","muted"],["text","text"],["gold","gold"],["good","good"],["radius","radius"]])
+    assert.equal(s(sn),g(gn),`--pl-${sn} must equal Grind --${gn}`);
+});
