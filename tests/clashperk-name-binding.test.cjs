@@ -144,16 +144,18 @@ test("known players are read tenant-bound from the stored statistics, paged, and
  for(let i=0;i<1500;i++)store.cwl_stat_attacks.push({clan_id:"mine",war_key:"w"+i,attacker_tag:"#A"+i});
  store.cwl_stat_attacks.push({clan_id:"other",war_key:"w0",attacker_tag:"#FOREIGN"});
  store.cwl_stat_missed.push({clan_id:"mine",war_key:"w1",player_tag:"#FORMER"},{clan_id:"other",war_key:"w1",player_tag:"#FOREIGN2"});
- const calls=[];
+ const calls=[],orders=[];
  const sb=(fail=null)=>({from(table){
   let rows=store[table],lo=0,hi=0;
-  const q={select:()=>q,order:()=>q,eq:(c,v)=>{calls.push([table,c,v]);rows=rows.filter(r=>r[c]===v);return q},
+  const q={select:()=>q,order:c=>{orders.push([table,c]);return q},eq:(c,v)=>{calls.push([table,c,v]);rows=rows.filter(r=>r[c]===v);return q},
    range:(a,b)=>Promise.resolve(fail===table?{data:null,error:{message:"x"}}:{data:rows.slice(a,b+1),error:null})};
   return q;}});
  const tags=await readKnownPlayerTags(sb(),"mine");
  assert.equal(tags.size,1501);assert.ok(tags.has("#FORMER")&&tags.has("#A1499"));
  assert.ok(!tags.has("#FOREIGN")&&!tags.has("#FOREIGN2"),"foreign clan rows never count");
  assert.ok(calls.length>=3&&calls.every(c=>c[1]==="clan_id"&&c[2]==="mine"));
+ assert.deepEqual(orders.filter(o=>o[0]==="cwl_stat_attacks").slice(0,3).map(o=>o[1]),["war_key","attacker_tag","attack_order"],"deterministic paging");
+ assert.deepEqual(orders.filter(o=>o[0]==="cwl_stat_missed").slice(0,2).map(o=>o[1]),["war_key","player_tag"]);
  assert.equal((await readKnownPlayerTags(sb("cwl_stat_attacks"),"mine")).size,1,"failed attack read: only the missed player");
  const broken={from(){throw Error("offline")}};
  assert.equal((await readKnownPlayerTags(broken,"mine")).size,0);

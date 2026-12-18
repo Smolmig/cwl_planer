@@ -307,7 +307,7 @@ async function runEngine(name,type){
   await resetBaseline(request,ownerSession);
   await importAccepted(h.page,files.slice(0,3),/Neue Kriege: 8/);
   const W2=await snapshot(request,ownerSession,CLAN_A);
-  const members=byName("07-Members"),proven=zipDay(members),oldest=W2.rows.warRows.map(x=>String(x.started_at).slice(0,10)).sort()[0],today=new Date().toISOString().slice(0,10);
+  const members=byName("07-Members"),proven=zipDay(members),oldest=(await rest(request,ownerSession,"cwl_stat_wars?select=started_at&clan_id=eq."+CLAN_A)).map(x=>String(x.started_at).slice(0,10)).filter(d=>/^20\d\d-\d\d-\d\d$/.test(d)).sort()[0],today=new Date().toISOString().slice(0,10);
   await h.page.locator("#statsImportFile").setInputFiles([members]);
   const dp=panelOf(h.page);await dp.waitFor({state:"visible",timeout:90000});
   assert.equal((await dp.locator("#inlineActionTitle").innerText()).trim(),"Exportdatum bestätigen");
@@ -315,10 +315,10 @@ async function runEngine(name,type){
   assert.equal(await input.getAttribute("type"),"date","a real date control, no text format");
   assert.equal(await input.inputValue(),proven,"prefilled with the day proven by the file");
   assert.match(await hint.innerText(),/Aus der Datei gelesen/,"origin is shown");
-  assert.equal(await input.getAttribute("min"),oldest,"lower bound = oldest proven war");assert.equal(await input.getAttribute("max"),today,"upper bound = today (UTC)");
+  assert.equal(await input.getAttribute("min"),oldest,"lower bound = oldest war of the clan, imported or not");assert.equal(await input.getAttribute("max"),today,"upper bound = today (UTC)");
   assert.equal(await yes.isDisabled(),false);
   await input.fill("");assert.equal(await yes.isDisabled(),true,"no date, no import");
-  await input.fill("2999-01-01");assert.equal(await yes.isDisabled(),true);assert.match(await hint.innerText(),/Zukunft/);
+  await input.fill(dayShift(today,1));assert.equal(await yes.isDisabled(),true);assert.match(await hint.innerText(),/Zukunft/);
   assert.equal(await hint.evaluate(e=>e.classList.contains("bad")),true,"reason is visible, not only a disabled button");
   await input.fill(dayShift(oldest,-1));assert.equal(await yes.isDisabled(),true);assert.match(await hint.innerText(),/ältesten belegten Datum/);
   await input.fill(dayShift(proven,-1));assert.equal(await yes.isDisabled(),false);

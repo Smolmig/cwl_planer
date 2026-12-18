@@ -10,16 +10,21 @@ const {chromium}=require("playwright");
 const root=path.resolve(__dirname,"..");
 const D=require("../scripts/staging-uat/import-dialogs.cjs");
 const src=fs.readFileSync(path.join(root,"cwl-stats.mjs"),"utf8");
+let realValidate;
 
 let browser,page;
 before(async()=>{
+ // The stand-in uses the REAL validator of the product, never a re-implementation.
+ const {validateExportDate}=await import(require("node:url").pathToFileURL(path.join(root,"cwl-clashperk-evidence.mjs")).href);
+ realValidate=validateExportDate.toString();
  browser=await chromium.launch();
  const context=await browser.newContext({viewport:{width:390,height:844}});
  page=await context.newPage();
  await page.route(/^https?:\/\//,r=>r.abort());
  await page.goto("file://"+path.join(root,"cloud-app.html"),{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>typeof askInlineAction==="function");
- await page.evaluate(()=>{
+ await page.evaluate(src=>{
+  window.__validate=new Function("return "+src)();
   // Replace the real import wiring by a scripted flow with identical dialogs.
   const input=document.getElementById("statsImportFile"),clone=input.cloneNode(true);input.replaceWith(clone);
   const button=document.getElementById("statsImportButton");button.hidden=false;
@@ -41,7 +46,7 @@ before(async()=>{
     if(p.date){
      const r=await askInlineAction({title:"Exportdatum bestätigen",message:"Mitglieder: Der Export enthält kein Datum.",
       dateField:{label:"Exportdatum",value:"2026-12-16",min:"2024-06-01",max:"2026-12-18",hint:"Aus der Datei gelesen (Erstellungsdatum der Excel-Datei). Bitte prüfen.",
-       validate:v=>v<"2024-06-01"?"Das Datum liegt vor dem ältesten belegten Datum dieses Clans (2024-06-01).":v>"2026-12-18"?"Das Datum liegt in der Zukunft.":null},
+       validate:v=>window.__validate(v,{min:"2024-06-01",max:"2026-12-18"})},
       buttons:[{value:"accept",text:"Mit diesem Datum übernehmen",primary:true,requiresDate:true},{value:"without",text:"Ohne diese Datei"},{value:"cancel",text:"Abbrechen"}]});
      window.__chosen=r.date;
      if(r.value==="cancel"){feedback.textContent="Import abgebrochen. Es wurden keine Daten verändert.";return}
@@ -57,7 +62,7 @@ before(async()=>{
     feedback.textContent="✓ 1 Belege übernommen. Gespeichert und geprüft: 1 Belege wurden aus der Datenbank zurückgelesen und stimmen mit den bestätigten Daten überein.";
    }finally{button.disabled=false}
   });
- });
+ },realValidate);
 });
 after(async()=>{await browser?.close()});
 const FILE={name:"x.xlsx",mimeType:"application/octet-stream",buffer:Buffer.from("x")};
@@ -108,8 +113,10 @@ test("a chosen date is typed into the real date control; an invalid one keeps th
  await page.locator("#statsImportFile").setInputFiles(FILE);
  const panel=D.panelOf(page);await panel.waitFor({state:"visible"});
  const input=panel.locator("#inlineActionDate"),yes=panel.getByRole("button",{name:"Mit diesem Datum übernehmen",exact:true});
- for(const bad of ["","2999-01-01","2024-05-31"]){
+ const hint=panel.locator("#inlineActionDateHint");
+ for(const [bad,reason] of [["",/Aus der Datei gelesen/],["2026-12-19",/Zukunft/],["2999-01-01",/gültiges Datum/],["2024-05-31",/ältesten belegten Datum/]]){
   await input.fill(bad);assert.equal(await yes.isDisabled(),true,"disabled for '"+bad+"'");
+  assert.match(await hint.innerText(),reason,"the real validator's reason for '"+bad+"'");
  }
  assert.match(await panel.locator("#inlineActionDateHint").innerText(),/ältesten belegten Datum/);
  await input.fill("2026-12-17");assert.equal(await yes.isDisabled(),false);

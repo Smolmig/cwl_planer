@@ -374,10 +374,12 @@ export function verificationText(v){
 // A failed read returns what was read so far; fewer known players only ever means fewer rows are taken over.
 export async function readKnownPlayerTags(sb,clanId){
  const tags=new Set();
- for(const [table,column] of [["cwl_stat_attacks","attacker_tag"],["cwl_stat_missed","player_tag"]]){
+ for(const [table,column,orders] of [["cwl_stat_attacks","attacker_tag",["war_key","attacker_tag","attack_order"]],["cwl_stat_missed","player_tag",["war_key","player_tag"]]]){
   try{
    for(let offset=0;offset<20000;offset+=1000){
-    const {data,error}=await sb.from(table).select(column).eq("clan_id",clanId).order("war_key").range(offset,offset+999);
+    let q=sb.from(table).select(column).eq("clan_id",clanId);
+    for(const o of orders)q=q.order(o);
+    const {data,error}=await q.range(offset,offset+999);
     if(error)break;
     for(const row of data||[])if(row?.[column])tags.add(row[column]);
     if(!data||data.length<1000)break;
