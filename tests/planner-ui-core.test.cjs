@@ -370,3 +370,11 @@ test("all five 3-star strengths of the existing app survive guest storage and le
   assert.equal(gs.write({clan:{tag:"#X",name:"X"},members,cwl:{},source:"tag",loadedAt:1}).ok,true);
   assert.deepEqual(gs.read().draft.members.map(m=>m.threeStar),[...R.STRENGTH_KEYS],"nothing is silently downgraded to unknown");
 });
+
+test("motion: shell keyframes equal the accepted Grind Obsidian V4.1 motion (enter, dialog-in, fill), reduced motion switches animation off",()=>{
+  const grind=fs.readFileSync(path.join(root,"grind-obsidian.css"),"utf8");
+  const shell=fs.readFileSync(path.join(root,"planner-ui","components.css"),"utf8")+fs.readFileSync(path.join(root,"planner-ui","tokens.css"),"utf8");
+  const frames=(css,name)=>{const m=css.match(new RegExp("@keyframes "+name+"\\{(.*?\\})\\}","s"));assert.ok(m,"keyframes "+name+" missing");return m[1].replace(/\s+/g,"")};
+  for(const [g,s] of [["enter","pl-enter"],["dialog-in","pl-dialog-in"],["fill","pl-fill"]])assert.equal(frames(shell,s),frames(grind,g),`${s} must equal Grind ${g}`);
+  assert.match(shell,/prefers-reduced-motion:\s*reduce/);
+});

@@ -1,6 +1,6 @@
 # Paritätsmatrix und Fachregelinventar (Phase 0, Stand 18.12.2026)
 
-Gehört zu [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md). Zweck: Nichts aus dem Live-Planer (v1.74.0, `main` `f334b9b3`) geht bei der Ablösung der monolithischen Oberfläche verloren. **Status: Inventar Stufe 1, aus Quelltext, Modul-/Testnamen und Verträgen belegt. Keine Integration, keine Produktänderung.**
+Gehört zu [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md). Zweck: Nichts aus dem Live-Planer (v1.74.0, `main` `f334b9b3`) geht bei der Ablösung der monolithischen Oberfläche verloren. **Status: Stufe 1 (alle Bereiche, aus Quelltext/Modul-/Testnamen) und Stufe 2 für Planung/Sperren/Snapshots/API-Planungssperren (Regeltext gelesen, Sollwerte per Test). `cloud-app.html` ist unverändert; keine Integration, keine Produktänderung.**
 
 **Beleg-Legende:** `C` = Quelltext dieser Zeile gelesen und verifiziert; `N` = aus Modul-, RPC-, Tabellen- oder Testnamen abgeleitet, Regeltext **noch nicht** gelesen (Stufe 2 liest ihn vor der jeweiligen Phase und trägt Sollwerte ein); `T` = durch automatisierten Test in diesem Repo gesichert.
 **Shell heute:** `–` nicht vorhanden, `Proto` Prototyp mit Fixtures (kein echter Datenpfad), `Parität` durch Test gegen den Altcode gesichert.
@@ -17,14 +17,14 @@ Gehört zu [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md). Zweck
 | Funktion / Fachregel | Quelle | Beleg | Tests (Auswahl) | Shell heute | Weg / Gate |
 |---|---|---|---|---|---|
 | Planberechnung `planCwl` | `cwl-planning-core.js` | C | `cwl-planning-core`, `plan-regression`, `cwl-plan-whatif`, `cwl-tactical-rotation-compensation` | Parität (unverändert importiert) | direkt wiederverwenden; Ergebnisgleichheit je Fixture testen |
-| Spieler-Snapshot (`playerSnapshot`) | `cloud-app.html:5481` | C, T | `planner-ui-legacy-parity` | Parität | in gemeinsames Modul extrahieren |
-| Historische Anzeige (`lineupPlayer`, inkl. archivierter Spieler) | `cloud-app.html:5484` | C, T | `planner-ui-legacy-parity` (Abweichung gefunden und behoben: Shell fand ausgetretene Spieler nicht) | Parität | wie oben |
-| Gespielter Präfix, letzter entsperrbarer Tag, „in gesperrtem Tag benutzt“ | `5537–5539` | C, T | `planner-ui-legacy-parity` | Parität | wie oben |
-| Entsperren nur letzter Tag, Bestätigung, Vize-Sperre (`unlockDay`, `reviewLockedForVize`) | `6763`, `6225` | C | in Shell-Tests nachgebaut, **kein** Test gegen Altcode | Proto | Charakterisierungstest gegen Alt-Code vor Phase 3 |
-| Snapshot-Normalisierung (`normalizeSnapshot`: RH 3–20, Tag normalisiert, Dreisterne-Wert geprüft) | `cloud-app.html` (nahe 5482) | C | – | – (Shell übernimmt ungeprüft) | **Lücke**: bei Extraktion übernehmen |
+| Snapshot-Felder, Normalisierung (RH 3–20, Tag, Stärke inkl. `verylow`) | `playerSnapshot`, `normalizeSnapshot(s)` | C, T | `cwl-plan-rules-parity` gegen Originalfunktionen | **Eine Implementierung** in `cwl-plan-rules.js`; Shell nutzt sie | `cloud-app.html` ruft nach Basis-Pinning dieselben Funktionen auf (Phase 3) |
+| Historische Anzeige `lineupPlayer` (gesperrter Tag zeigt Snapshot; ausgetretene Spieler lösbar) | `cloud-app.html:5484` | C, T | `cwl-plan-rules-parity` | wie oben | wie oben |
+| Gespielter Präfix, letzter entsperrbarer Tag, „in gesperrtem Tag benutzt“, Anzahl | `5536–5539` | C, T | `cwl-plan-rules-parity` (18 Layouts × 2 Tagezahlen) | wie oben | wie oben |
+| Tag bestätigen: nur nächster spielbarer Tag, gespielte Tage bearbeitbar („Gespielte Aufstellung ändern“), genau `slots` Spieler, Snapshots bleiben beim Bearbeiten erhalten, laufender API-Krieg nicht manuell bestätigbar, Vize bei freigegebenem Plan gesperrt | Tageskarte `5822`, `openLineupModal 6621`, `modalSave 8036` | C, T | `cwl-plan-rules-parity` (unabhängige Sollwerte), Shell-Browsertest (Dialog 14/15 gesperrt, 15/15 speicherbar) | wie oben; **Fund behoben:** Shell hatte weder Aufstellungs-Dialog noch Bearbeiten gespielter Tage | Phase 3 |
+| Entsperren: nur letzter bestätigter Tag, Bestätigungsdialog (Line-up wird entfernt, spätere offene Tage neu berechnet), Vize-Sperre | `unlockDay 6763`, `reviewLockedForVize 6225` | C, T | `cwl-plan-rules-parity`, Shell-Browsertest | wie oben | Phase 3 |
+| API-bestätigte Aufstellung (laufender/beendeter Krieg, nur lesende Planungssperre, Saison-Fenster 0–1 Monat, Größe/Duplikate/unbekannte Tags) | `confirmedCwlPlanningLocks 5550` | C, T | `cwl-plan-rules-parity` (9 Fälle + Randfälle gegen Originalcode) | Regel im Modul; Shell zeigt den Zustand „in Clash fix“ **noch nicht** | Phase 3 (braucht `cwlLive` aus `CWLCloud`) |
 | Freigabe Plan (`planIsLocked`: `planReview.locked` und Saison aktuell) | `cloud-sync.mjs:128` | C | `cloud-plan-review*`, `cwl-plan-approval-validation` | Proto (Flag) | Quelle bleibt `CWLCloud`; Shell liest nur |
 | Plan-Review/Vorschläge (Vize schlägt vor, Owner entscheidet; Drei-Wege, Server-CAS, Offseason) | RPCs `cwl_*_plan_suggestion_checked`, `cwl_set_plan_lock_checked` | N | `cloud-plan-suggestion-three-way`, `cloud-plan-review-server-cycle-cas-v11672`, `cloud-plan-review-role-ux`, `cloud-plan-review-offseason-v11671` | – | Phase 3, Server-Verträge nicht anfassen |
-| Lineup speichern (volle Größe, API-bestätigte Aufstellung, Clash übernimmt nach Kriegsende) | `cloud-app.html` Lineup-Modal | C (Größenregel) | `cwl-preparation-lineup`, `cwl-own-lineup-archive`, `cwl-final-round-recovery` | Proto | Phase 3 |
 | Roster-Regeln (API-verwaltete Mitglieder, Rejoin, Austritt, Race, Upstream-Guard) | `apiManagedRosterMember`, `cloud-member-rule-*`, Edge `coc-member-rule-commit` | C/N | `cloud-roster-*`, `cloud-member-rule-*`, `cwl-planner-roster-integration` | Proto (Kader editierbar nur lokal) | Phase 3; Server-Merge/Retry unverändert |
 | Strategischer Plan / Pilot / Solver | `cwl-strategic-*.mjs`, Edge `coc-cwl-strategy-beta`, `coc-cwl-status` | N | ~25 Dateien `cwl-strategic-*`, `cloud-strategic-*` | – | **keine zweite Implementierung**; Anzeige nur über bestehende Views |
 | Einsätze/Vorbereitung/Zwei-Seiten-Krieg/Rotation/Tausch | `cwl-live*.mjs`, `cwl-current-war.mjs` | N | `cwl-preparation-*`, `cwl-two-sided-war-ui`, `cwl-plan-swap-popover-contract`, `cwl-live*` | Proto (Einsätze als Liste) | Phase 3 |
@@ -89,10 +89,15 @@ Gehört zu [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md). Zweck
 | Modul-Cache-Busting | `?v=1.74.0` an Importen (`cloud-app.html`, `cloud-sync.mjs`) | C | `versioning`, `cloud-semver-policy` | – | Shell-Module gleich behandeln |
 | TEST≠LIVE-Abweichungen | `scripts/staging/parity.cjs` (#495) | N | `staging-parity` | – | Shell-Dateien müssen byte-identisch in TEST/LIVE sein; keine Umgebungskonstanten |
 
-## 8. Offene Befunde dieser Stufe
+## 8. Befunde (Stand Stufe 2 Plan/Sperren)
 
-1. Prototyp-Nachbildung der Sperrregeln ist **doppelt** zum Altcode: Parität jetzt per Quelltext-Test gesichert, Ablösung durch gemeinsames Modul ist Gate für Phase 3.
-2. Snapshot-Normalisierung des Altcodes fehlt in der Shell (Gate Phase 3).
-3. `unlockDay`/Vize-Sperre: Regel im Altcode gelesen, aber (noch) kein Test gegen den Altcode.
-4. Regeltexte der Zeilen mit `N` sind **nicht** gelesen; vor jeder Phase wird die zugehörige Zeile auf `C` gehoben und um unabhängig definierte Sollwerte ergänzt.
-5. In TEST ersetzt `build.cjs` den Auth-Speicherschlüssel; die Start-Splash-Prüfung in `cloud-app.html` nutzt den projektbezogenen Schlüssel der Altlogik. Mögliche TEST≠LIVE-Abweichung beim Rückkehrer-Splash, in #495/#493 bestätigen.
+Behoben im Shell-Paket (jeweils mit Test): (1) Prototyp-Nachbildung der Sperrregeln ersetzt durch das gemeinsame Modul `cwl-plan-rules.js`, gegen die Originalfunktionen aus `cloud-app.html` charakterisiert (Mutationen werden erkannt). (2) Ausgetretene Spieler wurden in gespielten Aufstellungen nicht aufgelöst. (3) Aufstellungs-Dialog („genau `slots` Spieler“) und „Gespielte Aufstellung ändern“ fehlten. (4) Die Stärke `verylow` („Normal kein 3★“) wurde im Gast-Speicher und bei der Altbackup-Übernahme stillschweigend zu `unknown` — Datenverlust, behoben. (5) Dialog-/Füll-Animationen und Eintrittsbewegung auf die Grind-Obsidian-Werte angeglichen (Test).
+
+Offen / Gates:
+1. `cloud-app.html` ruft die Regeln noch **inline** auf; Umstellung auf `cwl-plan-rules.js` (mechanische Delegation) erfolgt nach Basis-Pinning, damit keine Konflikte mit #492/#445 entstehen. Bis dahin sichert der Parity-Test, dass beide Seiten identisch bleiben.
+2. Shell zeigt den Zustand „Aufstellung in Clash fix“ (API) noch nicht; Regel ist im Modul, Datenanschluss ist `cwlLive` aus `CWLCloud` (Phase 3).
+3. Die Altbackup-Übernahme der Shell übernimmt nur Mitglieder (keine gespielten Tage, keine archivierten Mitglieder, keine weiteren Profile); in der Oberfläche als bewusste Grenze zu kennzeichnen und vor Phase 8 zu klären.
+4. **Service-Worker-Befund (Test `cloud-sw-module-coverage`):** 15 vom Cloud-App geladene Dateien (u. a. `cwl-season-core.mjs`, `cwl-group-core.mjs`, `cwl-plan-whatif.js`, `clan-management-core.js`) fehlen in der Netzwerk-Regex des `service-worker.js`; mehrere Importe sind zudem auf alte Versionsparameter (`?v=1.18.1`) gepinnt. Das ist ein bestehendes Cache-Risiko (veraltete Dateien bei Änderung ohne neuen Parameter), kein Verhalten der Shell. Der Test hält die Liste fest, erlaubt keine neuen Lücken und verlangt `cwl-plan-rules.js` sowie künftige `shell-*`-Dateien in der Regex (beides jetzt umgesetzt). Eine Bereinigung der 15 Altfälle ist eine eigene Release-Entscheidung.
+5. **LIVE ohne TEST-Labor:** Test `live-source-has-no-test-lab` prüft, dass im Produkt-Quelltext (Root, `planner-ui`, `supabase`) weder Labor-Code noch -RPCs/Schema referenziert werden (Mutation erkannt). Der Build-seitige Ausschluss liegt bei #495 (`staging-lab.test.cjs`).
+6. Regeltexte der Zeilen mit `N` (Roster, Review/Vorschläge, Statistik, Clan-Tools, Goldpass/Grind, Backup) sind noch nicht auf `C` gehoben.
+7. In TEST ersetzt `build.cjs` den Auth-Speicherschlüssel; die Start-Splash-Prüfung in `cloud-app.html` nutzt den projektbezogenen Schlüssel der Altlogik. Mögliche TEST≠LIVE-Abweichung beim Rückkehrer-Splash, in #495/#493 bestätigen.
