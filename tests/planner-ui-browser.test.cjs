@@ -690,3 +690,28 @@ test("shell runs unchanged under the TEST candidate's Content-Security-Policy (n
     await ctx.close();
   }finally{await browser.close();server.close();}
 });
+
+test("old planner data in this browser is detected read-only and adopted only on an explicit click",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    let ctx=await browser.newContext({viewport:{width:390,height:844}});
+    let page=await guestPage(browser,base,ctx);
+    assert.doesNotMatch(await page.locator("main").textContent(),/In diesem Browser liegen Daten/,"no hint without old data");
+    await ctx.close();
+    ctx=await browser.newContext({viewport:{width:390,height:844}});
+    const old=JSON.stringify({dataVersion:9,profiles:[{id:"p1",name:"Mein alter Clan",members:Array.from({length:12},(_,i)=>({id:"o"+i,name:"Spieler"+i,participating:i<10}))},{id:"p2",name:"Zweitprofil",members:[{id:"z1",name:"Z"}]}]});
+    await ctx.addInitScript(([k,v])=>{if(!localStorage.getItem(k))localStorage.setItem(k,v)},[OLD_PLANNER_KEY,old]);
+    page=await guestPage(browser,base,ctx);
+    assert.match(await page.locator("main").textContent(),/In diesem Browser liegen Daten des Offline-Planers/);
+    assert.equal(await page.evaluate(()=>window.__planner.store.get().clan),null,"detection never adopts anything by itself");
+    assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),null,"and writes nothing");
+    await page.locator('[data-key="ob-legacy"]').click();await page.waitForSelector('[data-key="legacy-scan"]');
+    await page.locator('[data-key="legacy-scan"]').click();await page.waitForSelector('[data-key="legacy-open:0"]');
+    assert.match(await page.locator(".pl-legacy").textContent(),/Mein alter Clan.*10 von 12/);assert.match(await page.locator(".pl-legacy").textContent(),/Zweitprofil/);
+    await page.locator('[data-key="legacy-open:1"]').click();await page.waitForSelector("h1:text('CWL-Plan')");
+    assert.equal(await page.evaluate(()=>window.__planner.store.get().clan.name),"Zweitprofil");
+    assert.equal(JSON.parse(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1"))).source,"legacy");
+    assert.equal(await page.evaluate(k=>localStorage.getItem(k),OLD_PLANNER_KEY),old,"the old planner data stays byte-identical");
+    assert.deepEqual(page.errors,[]);await ctx.close();
+  }finally{await browser.close();server.close();}
+});

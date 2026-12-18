@@ -43,7 +43,8 @@ function legacyPanel(ctx) {
     const result = f.size > MAX_BACKUP_BYTES ? { ok: false, code: "too_large", message: "Die Datei ist zu groß für ein Planer-Backup." } : inspectLegacyBackup(await f.text());
     ctx.set(s => ({ legacy: { ...s.legacy, result, fileName: f.name } }));
   } });
-  const body = [h("p", { class: "pl-muted", text: "Einmaliger Übergang für deine alten Offline-Daten. Wähle dein Backup. Es wird nur gelesen. Nichts wird hochgeladen, gelöscht oder überschrieben." }),
+  const body = [h("p", { class: "pl-muted", text: "Einmaliger Übergang für deine alten Offline-Daten. Wähle dein Backup oder prüfe die Daten in diesem Browser. Es wird nur gelesen. Nichts wird hochgeladen, gelöscht oder überschrieben." }),
+    state.legacy.localFound ? h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Daten in diesem Browser prüfen", { onClick: ctx.scanLegacyLocal, iconName: "search", key: "legacy-scan" })) : null,
     h("div", { class: "pl-actions", style: "margin-top:10px" }, input, h("label", { class: "pl-btn", for: "legacy-file", tabindex: "0", role: "button", onKeydown: e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); input.click(); } } }, icon("upload"), h("span", { text: "Backup-Datei wählen" })))];
   if (res && !res.ok) body.push(h("p", { class: "pl-hint err", role: "alert", style: "margin-top:10px", text: res.message }));
   if (res?.ok) body.push(h("div", { style: "margin-top:10px" }, list(res.profiles.map(p => row({ title: p.name, sub: `${p.participating} von ${p.memberCount} im Plan · ${p.archiveCount} Archive`, lead: "archive",

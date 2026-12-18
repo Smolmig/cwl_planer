@@ -38,3 +38,19 @@ export function toGuestDraft(profile) {
   }));
   return { clanName: String(profile?.name ?? "Importierter Clan").slice(0, 80), members, source: "legacy-backup", persisted: false };
 }
+
+/** Key of the existing Offline-/Cloud-Gast planner (cloud-app.html STORAGE_KEY). READ-ONLY here: never written, moved or deleted. */
+export const LEGACY_LOCAL_KEY = "cwl_planer_mobile_v9";
+
+/** Is there old planner data in this browser? (existence check only, no parsing) */
+export function hasLegacyLocal(storage) {
+  try { const v = storage.getItem(LEGACY_LOCAL_KEY); return typeof v === "string" && v.length > 2; } catch { return false; }
+}
+
+/** Inspect the old planner's local data exactly like a chosen backup file. The stored JSON is the same `app` object a backup contains. */
+export function inspectLegacyLocal(storage) {
+  let text;
+  try { text = storage.getItem(LEGACY_LOCAL_KEY); } catch { return fail("unavailable", "Dieser Browser erlaubt keinen Zugriff auf gespeicherte Daten."); }
+  if (typeof text !== "string" || !text.trim()) return fail("none", "In diesem Browser wurden keine Daten des Offline-Planers gefunden.");
+  return inspectLegacyBackup(text);
+}

@@ -327,3 +327,16 @@ test("lineup snapshots and release gate: history is frozen, owner is never block
   assert.equal(planEditable({role:"editor",planLocked:true}),false,"released plan: Vize blocked");assert.equal(planEditable({role:"owner",planLocked:true}),true,"owner never blocked");
   assert.equal(planEditable({role:"viewer"}),false);assert.equal(planEditable({role:"guest"}),false);
 });
+
+test("legacy local detection: read-only, same inspection as a backup file, honest errors",async()=>{
+  const {hasLegacyLocal,inspectLegacyLocal,LEGACY_LOCAL_KEY}=await imp("legacy-migration.mjs");
+  const calls=[];const data=new Map();
+  const mem={getItem:k=>{calls.push("get:"+k);return data.has(k)?data.get(k):null},setItem:k=>{calls.push("SET:"+k)},removeItem:k=>{calls.push("DEL:"+k)}};
+  assert.equal(LEGACY_LOCAL_KEY,"cwl_planer_mobile_v9");assert.equal(hasLegacyLocal(mem),false);assert.equal(inspectLegacyLocal(mem).code,"none");
+  data.set(LEGACY_LOCAL_KEY,JSON.stringify({dataVersion:9,profiles:[{id:"a",name:"Alt",members:[{id:"m",name:"M"}]}]}));
+  assert.equal(hasLegacyLocal(mem),true);const r=inspectLegacyLocal(mem);assert.equal(r.ok,true);assert.equal(r.profiles[0].name,"Alt");
+  data.set(LEGACY_LOCAL_KEY,"{kaputt");assert.equal(inspectLegacyLocal(mem).code,"not_json");
+  data.set(LEGACY_LOCAL_KEY,JSON.stringify({dataVersion:99,profiles:[{id:"a"}]}));assert.equal(inspectLegacyLocal(mem).code,"newer");
+  assert.ok(calls.every(c=>c.startsWith("get:")),"only reads: "+calls.join());
+  assert.equal(hasLegacyLocal({getItem(){throw new Error("denied")}}),false);assert.equal(inspectLegacyLocal({getItem(){throw new Error("denied")}}).code,"unavailable");
+});

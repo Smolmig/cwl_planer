@@ -11,6 +11,7 @@ import { manualRefreshPolicy } from "./data-status.mjs";
 import { DEMO_CLANS } from "./fixtures.mjs";
 import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
 import { createGuestStore } from "./guest-store.mjs";
+import { hasLegacyLocal, inspectLegacyLocal } from "./legacy-migration.mjs";
 import { playedDaysOf, snapshotsFor } from "./plan-adapter.mjs";
 import { ROLES, can, planEditable } from "./permissions.mjs";
 
@@ -59,6 +60,9 @@ export async function mountPlanner(root, opts = {}) {
     if (r.status === "ok") store.set({ ...restoredGuestWorkspace(r.draft), guest: { source: r.draft.source, savedAt: r.savedAt, restored: true, storage: "ok" } });
     else if (r.status !== "empty") store.set(s => ({ guest: { ...s.guest, storage: r.status } }));
   }
+  // Old planner data in THIS browser (read-only detection; adopting always needs an explicit click, nothing is moved or deleted).
+  const legacyStorage = opts.legacyStorage || globalThis.localStorage;
+  store.set(s => ({ legacy: { ...s.legacy, localFound: hasLegacyLocal(legacyStorage) } }));
   let epoch = 0; // bumped whenever the clan context is replaced; late answers of older contexts are dropped
   const clock = { offset: 0 };
   const now = () => (opts.now ?? Date.now()) + clock.offset;
@@ -96,6 +100,7 @@ export async function mountPlanner(root, opts = {}) {
         h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "auth-go" }, icon("user"), h("span", { text: "Zur Anmeldung" })), button("Später", { variant: "quiet", onClick: () => dlg.close(), key: "auth-later" })));
       const dlg = openDialog({ title: "Anmelden oder registrieren", body });
     },
+    scanLegacyLocal() { store.set(s => ({ legacy: { ...s.legacy, result: inspectLegacyLocal(legacyStorage), fileName: "Dieser Browser" } })); },
     openConnectClan() {
       const s = store.get();
       if (s.role === "guest" || !s.clan) { ctx.navigate("plan"); if (s.clan) ctx.confirmResetGuest(); return; } // lookup form lives in the onboarding

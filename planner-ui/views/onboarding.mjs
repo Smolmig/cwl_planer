@@ -28,7 +28,7 @@ export function renderOnboarding(ctx) {
         row({ title: "Statistik und Spielerform", sub: "Private Auswertungen deines Clans", lead: "statistik", locked: state.role === "guest" }),
         row({ title: "Clan-Tools", sub: "Handlungsbedarf, Goldpass, Archiv, Backup", lead: "tools", locked: state.role === "guest" }),
       ]), state.role === "guest" ? h("div", { class: "pl-actions", style: "margin-top:12px" }, button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "ob-auth" })) : null),
-      surface({ title: "Altes Offline-Backup?" }, h("p", { class: "pl-muted", text: "Du kannst ein altes Backup einmalig als Gast-Entwurf öffnen. Das Backup bleibt unverändert, nichts wird hochgeladen." }),
-        h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Backup prüfen", { onClick: () => ctx.navigate("clan-konto", "altdaten"), iconName: "upload", key: "ob-legacy" }))))));
+      surface({ title: "Altes Offline-Backup?" }, h("p", { class: "pl-muted", text: state.legacy.localFound ? "In diesem Browser liegen Daten des Offline-Planers. Du kannst sie einmalig als Gast-Entwurf öffnen. Sie bleiben unverändert, nichts wird hochgeladen." : "Du kannst ein altes Backup einmalig als Gast-Entwurf öffnen. Das Backup bleibt unverändert, nichts wird hochgeladen." }),
+        h("div", { class: "pl-actions", style: "margin-top:10px" }, button(state.legacy.localFound ? "Altdaten prüfen" : "Backup prüfen", { onClick: () => ctx.navigate("clan-konto", "altdaten"), iconName: "upload", key: "ob-legacy" }))))));
   return page;
 }
