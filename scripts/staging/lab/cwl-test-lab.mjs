@@ -132,14 +132,16 @@ function simSection(){
  pick.addEventListener("change",()=>{state.simName=pick.value;state.simDesc=simMod.SCENARIOS[pick.value].description;sim=null;state.simLog=[];render()});
  const seed=el("input",{type:"text",inputmode:"numeric",value:String(state.simSeed??""),placeholder:"Startwert (leer = Standard)","aria-label":"Startwert für Zufall"});
  seed.addEventListener("change",()=>{state.simSeed=seed.value;sim=null;state.simLog=[]});
+ const startIn=el("input",{type:"number",min:"1",max:"50",value:String(state.simStart??1),"aria-label":"Mit Schritt beginnen"});startIn.addEventListener("change",()=>{state.simStart=Math.max(1,Math.min(50,Number(startIn.value)||1));sim=null;state.simLog=[]});
  const step=async all=>{const m=await ld();if(!sim)sim=m.createSim(state.simName,{seed:state.simSeed!==""&&state.simSeed!=null?Number(state.simSeed):undefined,own:sc?.tag});
-  state.simLog=state.simLog||[];for(let r;(r=sim.step());){
+  state.simLog=state.simLog||[];let skip=!state.simLog.length?Math.max(0,Number(state.simStart||1)-1):0;   // „Mitten im Ablauf starten“: frühere Schritte werden zuerst in einem Zug geschrieben
+  for(let r;(r=sim.step());){
    if(state.simWrite&&sc&&r.snapshot){try{r.written=await rpc("cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed})}catch(e){r.written="Fehler: "+e.message}}
    if(state.simWrite&&sc&&r.evidence){try{const x=await rpc("cwl_lab_sim_roster",{p_clan:sc.id,p_at:r.at,p_members:r.evidence});r.written=`${x.observed} Mitglieder gespeichert (Zeitpunkt ${r.at.slice(0,10)})`}catch(e){r.written="Fehler: "+e.message}}
    if(state.simWrite&&sc&&r.seasons){try{const x=await rpc("cwl_lab_sim_raid",{p_clan:sc.id,p_seasons:r.seasons});r.written=`${x.inserted??0} neu, ${x.duplicates??0} schon vorhanden`+(x.skipped?` (${x.skipped})`:"")}catch(e){r.written="Fehler: "+e.message}}
-   state.simLog.push(r);if(!all)break}
+   state.simLog.push(r);if(skip>0){skip--;continue}if(!all)break}
   if(sc)state.simState=await rpc("cwl_lab_sim_state",{p_clan:sc.id});render()};
- box.append(pick,el("p",{class:"lab-meta"},state.simDesc||""),el("details",{},el("summary",{},"Erweitert"),el("p",{class:"lab-meta"},"Der Startwert legt fest, wie die erfundenen Zahlen zufällig ausfallen. Gleicher Startwert = gleicher Ablauf."),seed),
+ box.append(pick,el("p",{class:"lab-meta"},state.simDesc||""),el("details",{},el("summary",{},"Erweitert"),el("p",{class:"lab-meta"},"Der Startwert legt fest, wie die erfundenen Zahlen zufällig ausfallen. Gleicher Startwert = gleicher Ablauf."),seed,el("p",{class:"lab-meta"},"Mitten im Ablauf starten: Nummer des ersten sichtbaren Schritts (1 = von Anfang an). Frühere Schritte werden vorher in einem Zug geschrieben, danach geht es Schritt für Schritt weiter."),startIn),
   el("div",{class:"row"},el("button",{onclick:()=>run(()=>step(false))},"Schritt"),el("button",{onclick:()=>run(()=>step(true))},"Alle Schritte"),
    el("button",{onclick:()=>{sim=null;state.simLog=[];render()}},"Neu starten"),
    sc?el("button",{class:"danger",onclick:()=>run(async()=>{const r=await rpc("cwl_lab_sim_reset",{p_clan:sc.id});state.msg=`Simulationsdaten gelöscht: ${r.removedRows} Zeilen.`;state.err=false;await reload()})},"Gespeicherte Simulationsdaten löschen"):null));

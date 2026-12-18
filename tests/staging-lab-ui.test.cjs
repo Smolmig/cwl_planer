@@ -78,6 +78,25 @@ test("Simulationsclan: Schreibmodus nur mit Auswahl, schreibt über cwl_lab_sim_
  assert.ok(rec.length>=2);assert.ok(rec.every(c=>c[1].p_clan==="s1"&&c[1].p_war.source_clash_tag==="#2PP0"),"nur Simulationsclan mit passendem Tag");
  await p.waitForSelector("text=Zeilen: "+rec.length);
 });
+test("Simulation: Mitten im CWL starten (Schritt 3), danach nächster Tag; Roster und Raid schreiben über die regulären Wege",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector("#cwl-lab-simwrite");
+ await p.selectOption('select[aria-label="Szenario"]',"cwl-7-days");await p.check("#cwl-lab-simwrite");
+ await p.click('summary:has-text("Erweitert")');await p.fill('input[aria-label="Mit Schritt beginnen"]',"3");await p.dispatchEvent('input[aria-label="Mit Schritt beginnen"]',"change");
+ await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=Zeilen: 3");
+ const n=async()=>(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record");
+ assert.equal((await n()).length,3,"Schritte 1 und 2 vorab, Schritt 3 sichtbar, alles geschrieben");
+ const keys=(await n()).map(c=>c[1].p_war.war_key);assert.equal(new Set(keys).size,3,"drei verschiedene Kriegstage");
+ await p.click("role=button[name=\"Schritt\"]");await p.waitForSelector("text=Zeilen: 4");assert.equal((await n()).length,4,"nächster Tag = genau ein weiterer Krieg");
+ await p.click("text=Neu starten");
+ if(!(await p.isVisible('input[aria-label="Mit Schritt beginnen"]')))await p.click('summary:has-text("Erweitert")');
+ await p.fill('input[aria-label="Mit Schritt beginnen"]',"1");await p.dispatchEvent('input[aria-label="Mit Schritt beginnen"]',"change");
+ await p.selectOption('select[aria-label="Szenario"]',"roster-join-leave");await p.click("role=button[name=\"Schritt\"]");
+ await p.waitForFunction(()=>calls.some(c=>c[0]==="cwl_lab_sim_roster"));
+ const ro=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_roster");assert.equal(ro.length,1);assert.ok(ro[0][1].p_members.length===12&&ro[0][1].p_clan==="s1"&&/^2026-12-01T/.test(ro[0][1].p_at));
+ await p.selectOption('select[aria-label="Szenario"]',"raid-weekend");await p.click("role=button[name=\"Schritt\"]");await p.click("role=button[name=\"Schritt\"]");
+ await p.waitForFunction(()=>calls.filter(c=>c[0]==="cwl_lab_sim_raid").length>=2);
+});
 test("Roll-/Szenarien-Anzeige: Raid, Ranked, Grind, CWL laufen im Labor",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
  await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector('select[aria-label="Szenario"]');
