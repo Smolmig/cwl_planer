@@ -2,6 +2,8 @@
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
+**Arbeitsweise – Nutzerentscheidung 18.12.2026:** Kontrollierte GitHub-Auftragsübergabe statt unnötiger manueller Prompt-Kopien; verbindliche Kennzeichnung, vollständige Aufträge und nachweisbasierte Statusrückmeldung sind in AGENTS.md und AGENT_WORKFLOW.md ergänzt. Keine Änderung der laufenden Entwicklungsaufträge oder Freigabegates; kein App-Release für diese Dokupflege.
+
 ## Produktiver Stand: v1.74.0
 
 - [v1.74.0](https://github.com/Smolmig/cwl_planer/releases/tag/v1.74.0) offizieller MINOR-Release am 15.12.2026, 22:12:52 MEZ. [#491](https://github.com/Smolmig/cwl_planer/pull/491), Merge/Tag `2e75bed`; [PR-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49617623418) und [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49647876972) jeweils 1433/1433, 0 Fehler/Skips; 9/9 PR-Workflows, 16/16 Jobs; [Main-WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/49647877225), [Pages](https://github.com/Smolmig/cwl_planer/actions/runs/49647872090), [Release-Workflow](https://github.com/Smolmig/cwl_planer/actions/runs/49648654474) erfolgreich. Öffentliches Manifest und 7 Live-Assets tatsächlich abgerufen und exakt gegen Merge geprüft.
