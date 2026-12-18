@@ -21,3 +21,17 @@ test("Unerlaubte Abweichungen werden erkannt (Produktlogik, Umgebungsdatei, neue
  r=compare(out);assert.ok(r.violations.some(v=>v.includes("cloud-sync.mjs")&&v.includes("hinzugefügt")));
  fs.writeFileSync(path.join(out,"evil.mjs"),"1");r=compare(out);assert.ok(r.violations.some(v=>v.includes("evil.mjs")));
 });
+test("PWA-Prüfmodus: reguläre Service-Worker-/Offline-Planer-Logik, Registrierung wie LIVE, nur Meta-Zeilen bereinigt",t=>{
+ const d=fs.mkdtempSync(path.join(os.tmpdir(),"parity-pwa-"));t.after(()=>fs.rmSync(d,{recursive:true,force:true}));const out=path.join(d,"dist");
+ execFileSync(process.execPath,["scripts/staging/build.cjs",out],{cwd:root,env:{...process.env,CWL_STAGING_PWA_MODE:"live-sw",CWL_OFFLINE_TEST:"1",CWL_STAGING_PUBLISHABLE_KEY:"sb_publishable_synthetic_test_1234567890"}});
+ const r=compare(out,root,{pwa:true});assert.deepEqual(r.violations,[]);
+ assert.ok(r.identical.includes("service-worker.js")&&r.identical.includes("CWL_Mitgliederliste_Vorlage.csv")&&r.identical.includes("manifest.webmanifest"));
+ assert.deepEqual(r.replaced,[]);
+ const html=fs.readFileSync(path.join(out,"cloud-app.html"),"utf8");
+ assert.ok(html.includes('if(location.pathname.endsWith("/cloud-app.html"))return;'),"Registrierungslogik wie LIVE");
+ assert.doesNotMatch(fs.readFileSync(path.join(out,"index.html"),"utf8"),/smolmig\.github\.io|yjldnvfwposfwmzmcsow/);
+ // Default-Modus bleibt unverändert strikt: TEST-eigener Service Worker wird als Risiko gemeldet
+ assert.ok(compare(build(t),root).replaced.some(x=>x.startsWith("service-worker.js")));
+ // Negativ: manipulierter Service Worker im PWA-Modus
+ fs.appendFileSync(path.join(out,"service-worker.js"),"\n//x");assert.ok(compare(out,root,{pwa:true}).violations.length>0);
+});

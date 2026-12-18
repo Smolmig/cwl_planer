@@ -19,7 +19,7 @@ git ls-tree -z "$2" > "$tmp/tree"
 while IFS= read -r -d '' entry; do
   name=${entry#*$'\t'}
   [[ $entry == '100644 blob '* || $entry == '100755 blob '* ]] || continue
-  [[ $name =~ ^[a-zA-Z0-9_-]+\.(mjs|js|css|png|svg|webmanifest)$ || $name == cloud-app.html || $name == cloud-version.json ]] || continue
+  [[ $name =~ ^[a-zA-Z0-9_-]+\.(mjs|js|css|png|svg|webmanifest)$ || $name == cloud-app.html || $name == cloud-version.json || $name == service-worker.js || $name == index.html || $name == CWL_Mitgliederliste_Vorlage.csv ]] || continue
   git cat-file blob "$2:$name" > "$tmp/src/$name"
 done < "$tmp/tree"
 cp scripts/build_clashperk_staging_preview.cjs "$tmp/src/scripts/"
@@ -28,11 +28,12 @@ cp scripts/staging/{check.html,check.mjs,Aurora.zip} "$tmp/src/scripts/staging/"
 cp scripts/staging/lab/cwl-test-lab.mjs "$tmp/src/scripts/staging/lab/"
 cp scripts/staging/lab/sim/cwl-lab-sim.mjs "$tmp/src/scripts/staging/lab/sim/"
 node "$tmp/src/scripts/staging/build.cjs" "$tmp/dist"
-node scripts/staging/parity.cjs "$tmp/dist" "$tmp/src"
+node scripts/staging/parity.cjs "$tmp/dist" "$tmp/src" ${CWL_STAGING_PWA_MODE:+--pwa}
 schema=$(git rev-parse "$2:supabase/migrations")
 control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,parity.cjs,candidate.sh,check.html,check.mjs,Aurora.zip,lab/cwl-test-lab.mjs,lab/sim/cwl-lab-sim.mjs}} | sha256sum | cut -d' ' -f1)
 origin=$(node -p 'require("./scripts/staging/origin.cjs").stagingOrigin()')
-printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s","origin":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" "$origin" > "$tmp/dist/stand.json"
+printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s","origin":"%s","pwaMode":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" "$origin" "${CWL_STAGING_PWA_MODE:-default}" > "$tmp/dist/stand.json"
+[[ ${CWL_STAGING_PWA_MODE:-default} =~ ^(default|live-sw)$ ]]
 [[ $STAGING_SCHEMA =~ ^[a-zA-Z0-9_-]{1,100}$ ]]
 (cd "$tmp/dist" && shopt -s dotglob && sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .)
 mkdir "$3"

@@ -27,6 +27,10 @@ Ziel: geprüfte SQL-Änderungen am **Test-Supabase `pstthfgrkoklqstyftnx`** per 
 
 Der Workflow ist bereits im Testrepo (inert, bis Environment und Secret existieren). Die erste Migration `0001_lab_sim_ci.sql` ersetzt damit die ausstehende MCP-Bestätigung (`install-pending.sql` bleibt als Alternative).
 
+## Enthaltene Migrationen
+- `0001_lab_sim_ci.sql`: Simulationsclan-Funktionen, `scope`, CI-Identität `labci`, Probe.
+- `0002_sim_roster_time.sql`: Simulations-Roster mit Nachdatierung (Variante A), Simulationsuhr. Lokal gegen echtes Produktschema geprüft; der Probelauf prüft sie erneut in der Test-DB (Rechte, Eigentümerwechsel des Helfers).
+
 ## Gebündelte Freigabe
 Eine Genehmigung der Environment gilt für einen Workflow-Lauf und damit für das **gesamte Paket** aller offenen Migrationen (Probelauf + Anwenden). Pro Entwicklungspaket genügt also eine Freigabe: neue `NNNN_*.sql` in `scripts/staging/migrations/`, `sync-to-testrepo.sh`, Testrepo pushen, Workflow `apply` starten und einmal genehmigen. Fehler im Probelauf verhindern das Anwenden.
 

@@ -25,7 +25,7 @@ const REPLACED={"index.html":"Weiterleitung statt Offline-Planer","service-worke
 const NEW_OK=[R("^(Aurora\\.zip|check\\.html|check\\.mjs|stand\\.json|SHA256SUMS|\\.nojekyll)$"),R("^cwl-lab-.*\\.mjs$"),R("^cwl-test-lab\\.mjs$")];
 const multiset=(a,b)=>{const c=new Map();for(const l of a)c.set(l,(c.get(l)||0)+1);const add=[];for(const l of b){if(c.get(l)>0)c.set(l,c.get(l)-1);else add.push(l)}
  const rem=[];for(const [l,n] of c)for(let i=0;i<n;i++)rem.push(l);return {rem,add};};
-function compare(distDir,srcDir=root){
+function compare(distDir,srcDir=root,{pwa=false}={}){
  const out={identical:[],allowedDiff:[],replaced:[],newOk:[],violations:[]};
  for(const f of fs.readdirSync(distDir)){
   const dp=path.join(distDir,f);if(!fs.statSync(dp).isFile())continue;
@@ -33,8 +33,11 @@ function compare(distDir,srcDir=root){
   if(!fs.existsSync(sp)){(NEW_OK.some(r=>r.test(f))?out.newOk:out.violations).push(NEW_OK.some(r=>r.test(f))?f:`unerlaubte neue Datei ${f}`);continue;}
   const a=fs.readFileSync(sp),b=fs.readFileSync(dp);
   if(a.equals(b)){out.identical.push(f);continue;}
-  if(REPLACED[f]){out.replaced.push(`${f}: ${REPLACED[f]}`);continue;}
-  const rule=LINE_RULES[f];if(!rule){out.violations.push(`unerlaubte Abweichung ${f}`);continue;}
+  if(REPLACED[f]&&!pwa){out.replaced.push(`${f}: ${REPLACED[f]}`);continue;}
+  if(f==="service-worker.js"&&pwa){out.violations.push("PWA-Modus: service-worker.js muss identisch zur Quelle sein");continue;}
+  let rule=LINE_RULES[f];
+  if(pwa&&f==="index.html")rule={removed:[R("<meta property=\"og:(url|image)\""),R("<meta name=\"twitter:image\"")],added:[]};
+  if(pwa&&f==="cloud-app.html"&&rule)rule={...rule,added:rule.added.filter(r=>!/serviceWorker/.test(r.source))};if(!rule){out.violations.push(`unerlaubte Abweichung ${f}`);continue;}
   const {rem,add}=multiset(a.toString().split("\n"),b.toString().split("\n"));
   const bad=[...rem.filter(l=>!rule.removed.some(r=>r.test(l.trim())||r.test(l))).map(l=>`${f} – entfernt: ${l.slice(0,100)}`),
    ...add.filter(l=>!rule.added.some(r=>r.test(l.trim())||r.test(l))).map(l=>`${f} – hinzugefügt: ${l.slice(0,100)}`)];
@@ -46,7 +49,7 @@ function compare(distDir,srcDir=root){
 }
 module.exports={compare};
 if(require.main===module){
- const r=compare(dist,process.argv[3]&&!process.argv[3].startsWith("--")?path.resolve(process.argv[3]):root);
+ const r=compare(dist,process.argv[3]&&!process.argv[3].startsWith("--")?path.resolve(process.argv[3]):root,{pwa:process.argv.includes("--pwa")});
  console.log(`identisch: ${r.identical.length}; erlaubte Umgebungsabweichung: ${r.allowedDiff.length}; ersetzt: ${r.replaced.length}; nur TEST: ${r.newOk.length}; im Bundle fehlend (Quelle→TEST): ${r.missingInDist.length}`);
  for(const l of r.allowedDiff)console.log("  ~",l);for(const l of r.replaced)console.log("  ⚠",l);
  for(const l of r.missingInDist)console.log("  –",l);

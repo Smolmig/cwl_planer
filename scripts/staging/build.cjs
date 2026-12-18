@@ -31,6 +31,15 @@ for(const action of ["signUp","resetPasswordForEmail","updateUser"])
  sb.auth[action]=async()=>({data:{},error:new Error("In der Testumgebung gesperrt")});
 const $=id=>`);
 fs.writeFileSync(path.join(out,"index.html"),'<!doctype html><meta charset=utf-8><title>CWL TEST</title><meta http-equiv="refresh" content="0;url=./cloud-app.html"><a href="./cloud-app.html">CWL TEST öffnen</a>');
+// PWA-Prüfmodus (#494): reguläre Service-Worker-/Offline-Planer-Logik unverändert, nur isolierte TEST-Konfiguration.
+// Nur für die abschließende Abnahme (Cache/Update-Verhalten); nicht für laufende Entwicklung (veraltete Caches).
+if(process.env.CWL_STAGING_PWA_MODE==="live-sw"){
+ const root=path.resolve(__dirname,"../..");
+ for(const f of ["service-worker.js","CWL_Mitgliederliste_Vorlage.csv"])fs.copyFileSync(path.join(root,f),path.join(out,f));
+ const idx=fs.readFileSync(path.join(root,"index.html"),"utf8").split("\n").filter(l=>!/<meta property="og:(url|image)"|<meta name="twitter:image"/.test(l)).join("\n");
+ fs.writeFileSync(path.join(out,"index.html"),idx);
+ edit("cloud-app.html",'if(location.pathname.endsWith("/cloud-app.html")){ swRegistration=await navigator.serviceWorker.register("./service-worker.js"); return; }','if(location.pathname.endsWith("/cloud-app.html"))return;');
+}
 for(const file of fs.readdirSync(out)){
  if(file.endsWith(".png"))continue;
  const src=fs.readFileSync(path.join(out,file),"utf8");
