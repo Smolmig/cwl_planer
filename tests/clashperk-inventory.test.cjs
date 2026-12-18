@@ -14,3 +14,12 @@ test("independent original inventory matches the synthetic fixture definition an
  assert.deepEqual(missed.map(f=>[f.uniqueRecords,f.missedSum]),[[2,3]]);
  assert.doesNotMatch(r.stdout,/#[0289PYLQGRJCUV]{3,}|Test|Aurora|\.xlsx/,"counts only");
 });
+
+test("local original check compares the real import pipeline with the independent counts and prints counts only",()=>{
+ const r=spawnSync("node",[path.join(__dirname,"../scripts/clashperk/verify-originals.mjs"),"#000002",
+  path.join(__dirname,"../scripts/staging-uat/Aurora.zip")],{encoding:"utf8",env:{...process.env,NODE_PATH:process.env.NODE_PATH||""}});
+ assert.equal(r.status,0,r.stdout+r.stderr);
+ assert.match(r.stdout,/ERGEBNIS: PASS/);
+ assert.deepEqual(JSON.parse(r.stdout.slice(0,r.stdout.lastIndexOf("}")+1)).vergleich.map(x=>[x.fromFiles,x.importWouldTake]),[[8,8],[8,8],[2,2],[3,3]]);
+ assert.doesNotMatch(r.stdout,/#[0289PYLQGRJCUV]{4,}|\.xlsx|Aurora/,"counts and reasons only");
+});

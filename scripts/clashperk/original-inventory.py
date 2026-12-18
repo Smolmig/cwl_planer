@@ -94,8 +94,28 @@ if __name__ == "__main__":
     blobs = collect(sys.argv[1:])
     if not blobs:
         sys.exit("usage: original-inventory.py FILE_OR_FOLDER_OR_ZIP ...")
-    files = [inventory(sheets_of(b)) for b in blobs]
+    parsed = [sheets_of(b) for b in blobs]
+    files = [inventory(x) for x in parsed]
+    # Union over ALL attack-log files (several exports of the same period overlap): the number an import must not exceed.
+    keys, own = set(), set()
+    for sheets in parsed:
+        head = sheets[0][1][0] if sheets[0][1] else []
+        if len(head) > 5 and head[4] == "War ID" and head[5] == "Attack Order":
+            for r in sheets[0][1][1:]:
+                if r:
+                    keys.add((r[4], r[5]))
+                    if r[15] == 1:
+                        own.add((r[4], r[5]))
+    union = {"warIds": len({k[0] for k in keys}), "uniqueAttackKeys": len(keys), "ownKeys": len(own), "enemyKeys": len(keys - own)}
+    missed = {}
+    for sheets in parsed:
+        head = sheets[0][1][0] if sheets[0][1] else []
+        if len(head) > 8 and head[4] == "War ID" and head[8] == "Missed":
+            for r in sheets[0][1][1:]:
+                if r and r[4] is not None:
+                    missed[(r[4], r[1], r[6])] = r[8] or 0
+    union.update(missedRecords=len(missed), missedSum=sum(missed.values()))
     total = {"files": len(files), "sheets": sum(f["sheetCount"] for f in files),
              "attackLogRawRows": sum(f.get("rawRows", 0) for f in files if f["kind"] == "attack-log"),
              "missedRecords": sum(f.get("uniqueRecords", 0) for f in files if f["kind"] == "missed")}
-    print(json.dumps({"total": total, "files": files}, indent=1, ensure_ascii=False))
+    print(json.dumps({"total": total, "union": union, "files": files}, indent=1, ensure_ascii=False))

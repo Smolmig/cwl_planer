@@ -6,9 +6,12 @@ const fs=require("node:fs"),os=require("node:os"),path=require("node:path");
 const {execFileSync}=require("node:child_process");
 const {chromium,webkit}=require("playwright");
 const assert=require("node:assert/strict");
-const ORIGIN="https://cwl-planer-test.github.io";
-const API="https://pstthfgrkoklqstyftnx.supabase.co";
-const CLAN_A="00000000-0000-4000-8000-000000000001",CLAN_B="00000000-0000-4000-8000-000000000002";
+// Defaults are the single TEST site/project. A later joint TEST candidate (same origin, same project) needs only EXPECTED_APP.
+// Overrides exist for a differently hosted TEST candidate; the allow-list below still refuses anything that is not a TEST target.
+const ORIGIN=process.env.UAT_ORIGIN||"https://cwl-planer-test.github.io";
+const API=process.env.UAT_API||"https://pstthfgrkoklqstyftnx.supabase.co";
+assert.ok(/^https:\/\/[a-z0-9-]+\.github\.io$/.test(ORIGIN)&&/^https:\/\/pstthfgrkoklqstyftnx\.supabase\.co$/.test(API),"TEST targets only (never LIVE)");
+const CLAN_A=process.env.UAT_CLAN_A||"00000000-0000-4000-8000-000000000001",CLAN_B=process.env.UAT_CLAN_B||"00000000-0000-4000-8000-000000000002";
 const logins={owner:process.env.UAT_OWNER,vize:process.env.UAT_VIZE,beobachter:process.env.UAT_BEOBACHTER,"owner-b":process.env.UAT_OWNER_B};
 for(const v of Object.values(logins))if(v)console.log("::add-mask::"+v);
 const expected=process.env.EXPECTED_APP;

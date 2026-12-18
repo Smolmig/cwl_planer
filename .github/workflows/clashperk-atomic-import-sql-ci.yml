@@ -8,6 +8,7 @@ on:
       - 'supabase/migrations/20261217180000_clashperk_stored_context.sql'
       - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
+      - 'supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql'
       - 'tests/sql/clashperk-cwl-ambiguity-check.sql'
       - 'tests/sql/clashperk-isolation-check.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
@@ -27,6 +28,7 @@ on:
       - 'supabase/migrations/20261217180000_clashperk_stored_context.sql'
       - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
+      - 'supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql'
       - 'tests/sql/clashperk-cwl-ambiguity-check.sql'
       - 'tests/sql/clashperk-isolation-check.sql'
       - 'supabase/migrations/20261113153000_cwl_clashperk_atomic_history_import.sql'
@@ -117,5 +119,9 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217180000_clashperk_stored_context.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-stored-context-check.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-cwl-ambiguity-check.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-isolation-check.sql
+      - name: Import schema fingerprint (compare with TEST via scripts/staging-uat/schema-fingerprint.sql)
+        run: |
+          { echo '### Import schema fingerprint (candidate migration tree)'; echo '```'; psql -X -v ON_ERROR_STOP=1 -f scripts/staging-uat/schema-fingerprint.sql; echo '```'; } >> "$GITHUB_STEP_SUMMARY"

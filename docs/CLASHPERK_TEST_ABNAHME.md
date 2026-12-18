@@ -15,33 +15,22 @@ mit dem Importergebnis verglichen. Private Originale bleiben lokal, sie gehören
 | Import ändert keine anderen Clans, API-Kriege oder Clan-Tabellen | `tests/sql/clashperk-isolation-check.sql` |
 | Mehrdeutige CWL-Gruppe: Import-RPC und signierter Restore lehnen atomar ab | `tests/sql/clashperk-cwl-ambiguity-check.sql`, `tests/sql/clashperk-portable-check.sql` |
 
-## Deine Schritte (ca. 15 Minuten)
+## Deine Schritte (ca. 10 Minuten, ohne SQL und ohne Rechnen)
 
-1. **Zählen (lokal, nichts hochladen).** Im Repo-Ordner:
-   `python3 scripts/clashperk/original-inventory.py <Ordner-oder-ZIP-mit-deinen-Exporten>`
-   Die Ausgabe enthält nur Zahlen. Notiere „Angriffslog: eindeutige Angriffsschlüssel / eigene / gegnerische / War-IDs“ und
-   „Missed: eindeutige Einträge / Summe“. Für die Inventur vom 15.12.2026 galten: 200 War-IDs, 8.033 eindeutige
+1. **Lokal prüfen, nichts hochladen.** Einmalig im Repo-Ordner `npm install --no-save jsdom`, dann
+   `node scripts/clashperk/verify-originals.mjs '#DEINCLANTAG' <Ordner-oder-ZIP-mit-deinen-Exporten>`
+   Das Skript zählt unabhängig in den Dateien (Python, kein App-Code), lässt die echte Importpipeline darüber laufen und
+   gibt **PASS/FAIL** aus: Der Import darf nie mehr nehmen, als in den Dateien steht, und jede Auslassung steht mit Grund da.
+   Die Ausgabe enthält nur Zahlen und Gründe. Referenz der Inventur 15.12.2026: 200 War-IDs, 8.033 eindeutige
    Angriffsschlüssel (4.161 eigene, 3.872 gegnerische), 296 Missed-Einträge, Summe 378.
-2. **Anmelden** als Owner auf der TEST-Seite, Clan wählen, **Statistik → Import**.
-3. **Alle Dateien gemeinsam auswählen** (alle neun Typen, auch mehrere Exporte je Typ). Es erscheint keine Frage nach
-   Zeitraum, Modus oder Exportdatum.
-4. **Vorschau lesen.** Erwartet: neue Kriege ≤ War-IDs aus Schritt 1; jede nicht übernommene Datei steht mit Grund da
-   (zum Beispiel zu junge Kriege, andere Clans, nicht eindeutig zuordenbar). Nichts wird als 0 erfunden. Ein Abbrechen ändert nichts.
-5. **Übernehmen.** Danach SQL-Editor des TEST-Projekts, Datei `scripts/staging-uat/reconcile.sql` einfügen und ausführen
-   (nur lesend). Vergleich:
+2. **Anmelden** als Owner auf der gemeinsamen TEST-Seite (Stand aus dem koordinierten Kandidaten), Clan wählen,
+   **Statistik → Import**, **alle Dateien gemeinsam** wählen. Es gibt keine Frage nach Zeitraum, Modus oder Exportdatum.
+3. **Vorschau lesen** (Zahlen entsprechen dem Skript-Ergebnis „Import würde nehmen“), **Übernehmen**. Abbrechen ändert nichts.
+4. **Dieselben Dateien erneut wählen** → „keine neuen Daten“. Beobachter sehen keinen Import.
+5. Wenn eine Zeile FAIL zeigt oder die App andere Zahlen nennt als das Skript: Ausgabe von Schritt 1 und Vorschau-Meldung melden.
 
-   | Prüfwert | Soll |
-   | --- | --- |
-   | `own_attacks` | eigene Angriffsschlüssel aus Schritt 1, abzüglich der in der Vorschau ausgelassenen Kriege |
-   | `regular_wars + cwl_wars` | „Neue Kriege“ der Vorschau |
-   | `missed_sum` | höchstens Summe aus Schritt 1 (nur zugeordnete Kriege) |
-   | `untouched_api_wars` | vor und nach dem Import gleich |
-6. **Wiederholen:** dieselben Dateien erneut wählen → „keine neuen Daten“, Zahlen aus Schritt 5 unverändert.
-7. **Teilen:** (nur nach Reset im TEST-Labor #495 oder an einem zweiten Testclan) erst Angriffslogs, dann CWL Stats und
-   Raids einzeln wählen → gleiche Endzahlen wie beim gemeinsamen Import.
-8. **Rollen:** als Beobachter ist kein Import sichtbar; Clanwechsel während offener Vorschau verwirft sie.
-
-Abweichung = Bug. Bitte mit Zahlen aus Schritt 1 und 5 und der Vorschau-Meldung melden.
+Optional für Prüfer mit DB-Zugriff: `scripts/staging-uat/reconcile.sql` (nur lesend) vergleicht die gespeicherten Zahlen
+mit denselben Werten. Das ist nicht nötig für deine Abnahme.
 
 ## Grenzen (ehrlich offen)
 
@@ -50,12 +39,33 @@ Abweichung = Bug. Bitte mit Zahlen aus Schritt 1 und 5 und der Vorschau-Meldung 
 * Die Zählskript-Zahlen prüfen Menge und Zuordnung, nicht jede einzelne Zeile gegen deine Spielerrealität.
 * Zuordnung gegen echte API-Daten ist mit synthetischen Fixtures bewiesen, mit Echtdaten erst in diesem Schritt.
 
-## Integration in #496 (App-Shell) und #495 (TEST-Labor)
+## Koordinierte Integration mit #493, #495, #496
 
-* Parser, Evidenz und Datenbankzugriff (`cwl-clashperk-xlsx.mjs`, `cwl-clashperk-evidence.mjs`, `cwl-clashperk-import-db.mjs`)
-  sind DOM-frei und ohne Shell-Abhängigkeit. Die Orchestrierung steckt in `importClashPerkFiles` (`cwl-stats.mjs`); eine
-  neue Oberfläche ruft dieselbe Reihenfolge auf (Test `clashperk-oracle.test.cjs` sichert sie gegen unbemerkte Änderung).
-* Eine spätere Extraktion der Orchestrierung in ein UI-freies Modul ist eine reine Verschiebung; sie ist **nicht** Teil
-  dieses Auftrags und würde die externe UAT erneut erfordern.
-* #495 darf `cwl_staging_reset_import_baseline()` (nur TEST) nutzen oder ersetzen; die Import-Schreibpfade (`cwl_clashperk_batch`)
-  bleiben unverändert.
+**Technisch geprüfter Anwendungs- und Migrationsstand von #492:** Commit `84cb667` (Branch `feat/269-clashperk-b`),
+CI 27 grün/1 übersprungen, lokal 1460/1460 plus neue Tests. Spätere Commits ändern nur Dokumentation.
+Die TEST-Seite wurde von #492 nicht aktualisiert (läuft laut Testrepo auf dem Stand von #495).
+
+**Noch ausstehende TEST-Datenbankänderungen (Test-Supabase `pstthfgrkoklqstyftnx`, nur nach Freigabe des Basiskandidaten):**
+
+| Reihenfolge | Änderung | Stand in TEST |
+| --- | --- | --- |
+| 1 | `20261217101500_clashperk_undated.sql` | angewendet |
+| 2 | `20261217180000_clashperk_stored_context.sql` | angewendet |
+| 3 | `20261217190000_clashperk_cwl_ambiguity.sql` (unverändert, so angewendet) | angewendet (Erstfassung) |
+| 4 | `20261218100000_clashperk_cwl_ambiguity_v2.sql` (`create or replace`, idempotent) | **ausstehend**; in TEST liegt außerdem eine manuell per SQL eingespielte Zwischenfassung (nur Funktion), v2 ersetzt sie |
+| 5 | `public.cwl_staging_reset_import_baseline()` (`scripts/staging-uat/baseline.sql`, testprojektlokal, keine Migration) | angewendet in gehärteter Fassung; #495 darf sie ersetzen |
+
+Die Migrationshistorie wird nicht umgeschrieben: Schritt 4 wird mit `apply_migration` als eigene Version eingetragen. Danach
+`scripts/staging-uat/schema-fingerprint.sql` in TEST ausführen und mit der CI-Zusammenfassung „Import schema fingerprint“ des
+Kandidaten vergleichen (gleiche md5 je Funktion).
+
+**UAT gegen den gemeinsamen Kandidaten:**
+
+* Datenbankverträge (Restore mit Ambiguität, Fingerprint, Isolation, Integrität, Rollen, Wiederholung) laufen in der CI des
+  gemeinsamen Branches auf einer Wegwerf-Datenbank: `clashperk-atomic-import-sql-ci.yml`, `portable-atomic-multi-clan-restore-ci.yml`.
+* Echte Testseite: `gh workflow run staging-authenticated-uat.yml --ref <Branch mit dem Workflow> -f expected_sha=<App-SHA laut stand.json>`
+  (Secrets `CWL_STAGING_UAT_*`, TEST-Origin und Projekt sind voreingestellt; `UAT_ORIGIN`/`UAT_API` nur für ein anderes
+  TEST-Hosting, die Allowlist verbietet Nicht-TEST-Ziele). Der Lauf setzt je Szenario den Baseline-Zustand zurück, braucht also die Reset-Funktion.
+* Pipeline-Zusammenarbeit: Import-Orchestrierung unverändert in `importClashPerkFiles` (`cwl-stats.mjs`); Shell (#496) und
+  Labor (#495) rufen sie auf, ohne Importcode zu ändern. `tests/clashperk-oracle.test.cjs` sichert die Reihenfolge.
+
