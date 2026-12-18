@@ -29,6 +29,6 @@ for f in "$D"/mig/0003_*.sql "$D"/mig/0004_*.sql; do "${P[@]}" -f "$f" >/dev/nul
 [ "$(fp)" = "$after" ] || { echo "0003/0004 nicht idempotent"; exit 1; }
 echo "ok 0003/0004 dry-run/apply/idempotent"
 for t in "$repo"/scripts/staging/lab/tests/*.sql; do "${P[@]}" -f "$t" | grep -q "passed" && echo "ok $(basename "$t")" || { echo "FAIL $(basename "$t")"; exit 1; }; done
-LAB_DB_PORT="$PORT" node --test "$repo/tests/staging-lab-db-e2e.test.cjs" "$repo/tests/staging-lab-db-isolation.test.cjs" 2>&1 | tee "$D/e2e.log" | grep -E "^# (pass|fail|skipped)"
+LAB_DB_PORT="$PORT" node --test --test-concurrency=1 "$repo/tests/staging-lab-db-e2e.test.cjs" "$repo/tests/staging-lab-db-isolation.test.cjs" "$repo/tests/staging-lab-db-ranked.test.cjs" 2>&1 | tee "$D/e2e.log" | grep -E "^# (pass|fail|skipped)"
 grep -q "^# fail 0" "$D/e2e.log" && grep -q "^# skipped 0" "$D/e2e.log"
 echo "lab-db tests ok"
