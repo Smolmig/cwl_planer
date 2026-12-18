@@ -22,7 +22,7 @@ test("Paket + Manifest gültig; Manipulation und Fremddateien werden abgelehnt",
 });
 test("Gefährliche/produktionsnahe Inhalte werden abgelehnt",t=>{
  const d=fs.mkdtempSync(path.join(os.tmpdir(),"mig-"));t.after(()=>fs.rmSync(d,{recursive:true,force:true}));
- const cases={"0001_a.sql":`select 'cwl_staging_pstthfgrkoklqstyftnx'; -- ${L}`,"0002_a.sql":"select 'cwl_staging_pstthfgrkoklqstyftnx'; alter role postgres with superuser","0003_a.sql":"drop schema public cascade -- cwl_staging_pstthfgrkoklqstyftnx","0004_a.sql":"select 1"};
+ const cases={"0001_a.sql":`select 'cwl_staging_pstthfgrkoklqstyftnx'; -- ${L}`,"0002_a.sql":"select 'cwl_staging_pstthfgrkoklqstyftnx'; alter role postgres with superuser","0003_a.sql":"drop schema public cascade -- cwl_staging_pstthfgrkoklqstyftnx","0004_a.sql":"select 1","0005_a.sql":"begin;\nselect 'cwl_staging_pstthfgrkoklqstyftnx';\ncommit;"};
  for(const [n,c] of Object.entries(cases)){
   for(const f of fs.readdirSync(d))fs.rmSync(path.join(d,f));
   fs.writeFileSync(path.join(d,n),c);fs.writeFileSync(path.join(d,"manifest.json"),JSON.stringify({project:T,migrations:[{name:n,sha256:g.sha(Buffer.from(c))}]}));
@@ -58,4 +58,14 @@ test("Workflow: Probelauf läuft immer vor apply",()=>{
  const w=fs.readFileSync(path.join(root,"scripts/staging/migrate/test-repo/migrate.yml"),"utf8");
  assert.ok(w.indexOf("migrate/apply.cjs migrations dry-run")<w.indexOf("migrate/apply.cjs migrations apply"));
  assert.match(w,/if: inputs\.mode == 'apply'/);
+});
+test("Aus Produkt-Migrationen erzeugte TEST-Migrationen sind aktuell, ohne Transaktionssteuerung und mit Marker-Schutz",()=>{
+ const r=require("node:child_process").spawnSync(process.execPath,[path.join(root,"scripts/staging/migrate/product-migration.cjs"),"--check"],{encoding:"utf8"});
+ assert.equal(r.status,0,r.stderr);
+ for(const f of ["0003_clashperk_cwl_ambiguity_v2.sql","0004_import_baseline.sql"]){
+  const t=fs.readFileSync(path.join(root,"scripts/staging/migrations",f),"utf8");
+  assert.doesNotMatch(t,/^\s*(begin|commit|rollback)\s*;/im,f);assert.match(t,/rotate_logins\(\)/,f);
+ }
+ const gen=fs.readFileSync(path.join(root,"scripts/staging/migrations/0003_clashperk_cwl_ambiguity_v2.sql"),"utf8");
+ assert.ok(gen.includes("create or replace function private.cwl_cp_check_links"),"Funktionskörper übernommen");
 });

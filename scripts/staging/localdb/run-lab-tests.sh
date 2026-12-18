@@ -15,6 +15,19 @@ for f in lab practice-user lab-sync lab-sim; do "${P[@]}" -f "$repo/scripts/stag
 "${P[@]}" -f "$repo/scripts/staging/lab/probe-sim.sql" | grep -q "lab sim probe passed"
 node "$repo/scripts/staging/migrate/package.cjs" "$D/mig" >/dev/null
 for f in "$D"/mig/0002_*.sql; do "${P[@]}" -f "$f" >/dev/null; done
+# 0003/0004 (Produkt-Migration #492 v2 + Import-Basislinie) wie im Runner: Dry-Run (Rollback) darf nichts hinterlassen, danach Apply, danach erneut (Idempotenz).
+node "$repo/scripts/staging/migrate/product-migration.cjs" --check
+bundle(){ node -e 'const g=require(process.argv[1]+"/scripts/staging/migrate/guard.cjs");const m=g.loadManifest(process.argv[2]);process.stdout.write(g.buildScript(m.filter(x=>/^000[34]_/.test(x.name)),process.argv[3],process.argv[2]))' "$repo" "$D/mig" "$1"; }
+fp(){ "${P[@]}" -At -c "select md5(pg_get_functiondef('private.cwl_cp_check_links(uuid,text,jsonb)'::regprocedure))||coalesce(to_regprocedure('public.cwl_staging_reset_import_baseline()')::text,'-')"; }
+before="$(fp)"
+bundle dry-run | "${P[@]}" >/dev/null
+[ "$(fp)" = "$before" ] || { echo "Dry-Run hat Zustand verändert"; exit 1; }
+"${P[@]}" -At -c "select to_regclass('cwl_staging_pstthfgrkoklqstyftnx.applied_migrations') is null" | grep -q t || { echo "Dry-Run hat Migration verbucht"; exit 1; }
+bundle apply | "${P[@]}" >/dev/null
+after="$(fp)"; [ "$after" != "$before" ] || echo "Hinweis: 0003 änderte die Funktion nicht (bereits identisch)"
+for f in "$D"/mig/0003_*.sql "$D"/mig/0004_*.sql; do "${P[@]}" -f "$f" >/dev/null; done
+[ "$(fp)" = "$after" ] || { echo "0003/0004 nicht idempotent"; exit 1; }
+echo "ok 0003/0004 dry-run/apply/idempotent"
 for t in "$repo"/scripts/staging/lab/tests/*.sql; do "${P[@]}" -f "$t" | grep -q "passed" && echo "ok $(basename "$t")" || { echo "FAIL $(basename "$t")"; exit 1; }; done
 LAB_DB_PORT="$PORT" node --test "$repo/tests/staging-lab-db-e2e.test.cjs" 2>&1 | tee "$D/e2e.log" | grep -E "^# (pass|fail|skipped)"
 grep -q "^# fail 0" "$D/e2e.log" && grep -q "^# skipped 0" "$D/e2e.log"
