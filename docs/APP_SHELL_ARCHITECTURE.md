@@ -110,7 +110,7 @@ Behoben im isolierten Paket (jeweils mit Negativtest; mutationsgeprüft für die
 
 ## 9. Nicht geprüft / offen
 
-- **WebKit/Safari** lokal nicht lauffähig (nur Chromium installiert). Skripte und Browsertest unterstützen `CWL_TEST_BROWSER=webkit`; einen WebKit-Lauf bitte in CI oder durch die unabhängige Abnahme ausführen (ohne Infrastrukturänderung durch mich).
+- **WebKit/Safari** lokal nicht lauffähig (nur Chromium installiert); in CI läuft Playwright-WebKit (siehe 8a). Echtes iPhone-Safari/PWA bleibt offen.
 - Echte Geräte (iPhone Safari/PWA, Android), 3440-px-Ultrawide, 200 %-Zoom auf echten Geräten.
 - Angemeldete Rollen gegen echtes Supabase, echtes Laden per Clan-Tag (Proxy fehlt), realer Cloud-Start, Startgewicht der integrierten Shell.
 - Light/Dark-Review der Ansichten Einsätze/Statistik/Clan-Tools nur teilweise visuell geprüft (Light: Plan, Statistik, Mehr, Kader).
