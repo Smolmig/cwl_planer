@@ -8,7 +8,7 @@ import { openDialog, button, enableSpotlight, iconButton } from "./components/ui
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicById } from "./help-content.mjs";
 import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
-import { manualRefreshPolicy } from "./data-status.mjs";
+import { manualRefreshPolicy, sameAutoRosterScope } from "./data-status.mjs";
 import { DEMO_CLANS } from "./fixtures.mjs";
 import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
 import { createGuestStore } from "./guest-store.mjs";
@@ -65,6 +65,8 @@ export async function mountPlanner(root, opts = {}) {
   // Old planner data in THIS browser (read-only detection; adopting always needs an explicit click, nothing is moved or deleted).
   const legacyStorage = opts.legacyStorage || globalThis.localStorage;
   store.set(s => ({ legacy: { ...s.legacy, localFound: hasLegacyLocal(legacyStorage) } }));
+  const inflight = new Map(); // mode -> {scope, promise}
+  const isCurrent = sc => sameAutoRosterScope(sc, { clanId: store.get().clan?.tag ?? null, epoch, role: store.get().role });
   let epoch = 0; // bumped whenever the clan context is replaced; late answers of older contexts are dropped
   const clock = { offset: 0 };
   const now = () => (opts.now ?? Date.now()) + clock.offset;
@@ -87,14 +89,22 @@ export async function mountPlanner(root, opts = {}) {
     },
     async refresh(mode) {
       const s = store.get();
+      // One running refresh per mode and clan context: a second tap while the first is still running joins it
+      // (the cooldown below is only written after the await, so it cannot prevent parallel calls).
+      const scope = { clanId: s.clan?.tag ?? null, epoch, role: s.role };
+      const running = inflight.get(mode);
+      if (running && sameAutoRosterScope(running.scope, scope)) { ctx.toast("Aktualisierung läuft bereits."); return running.promise; }
       const pol = manualRefreshPolicy({ mode, role: s.role, lastRefreshAt: s.lastRefresh[mode], newerKnownAvailable: s.newerAvailable, now: now() });
       if (!pol.allowed) { ctx.toast(pol.reason); return; }
-      const my = epoch;
-      let r;
-      try { r = await refresher.run(mode); } catch { ctx.toast("Aktualisierung fehlgeschlagen. Der bisherige Stand bleibt."); return; }
-      if (my !== epoch) return; // clan was switched meanwhile
-      store.set(cur => ({ sync: cur.sync.map(x => r.ids.includes(x.id) ? { ...x, lastSuccessAt: r.at, simulated: Boolean(r.simulated) } : x), lastRefresh: { ...cur.lastRefresh, [mode]: r.at }, newerAvailable: false }));
-      ctx.toast(mode === "api" ? "Simulierter Abruf bei Clash (Vorschau)" : "Simuliert aus Datenbank neu geladen (Vorschau)");
+      const promise = (async () => {
+        let r;
+        try { r = await refresher.run(mode); } catch { if (isCurrent(scope)) ctx.toast("Aktualisierung fehlgeschlagen. Der bisherige Stand bleibt."); return; }
+        if (!isCurrent(scope)) return; // clan, account context or role changed meanwhile: late answer is dropped
+        store.set(cur => ({ sync: cur.sync.map(x => r.ids.includes(x.id) ? { ...x, lastSuccessAt: r.at, simulated: Boolean(r.simulated) } : x), lastRefresh: { ...cur.lastRefresh, [mode]: r.at }, newerAvailable: false }));
+        ctx.toast(mode === "api" ? "Simulierter Abruf bei Clash (Vorschau)" : "Simuliert aus Datenbank neu geladen (Vorschau)");
+      })().finally(() => { if (inflight.get(mode)?.promise === promise) inflight.delete(mode); });
+      inflight.set(mode, { scope, promise });
+      return promise;
     },
     openAuth() {
       const body = h("div", { class: "pl-stack" }, h("p", { text: "Mit Konto speicherst du Pläne, planst gemeinsam und nutzt private Statistik." }),
@@ -259,7 +269,7 @@ export async function mountPlanner(root, opts = {}) {
   store.set({ route, sub });
   enableSpotlight(document.body);
   if (opts.dev) mountDevBar(ctx, store);
-  const api = { store, ctx, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
+  const api = { store, ctx, refresher, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
   window.__planner = api;
   return api;
 }

@@ -472,6 +472,15 @@ test("guest lookup: unknown season size stays unknown, a reset during a pending 
     // refresh result of an older clan context is dropped
     const stale=await p.evaluate(async()=>{const c=window.__planner.ctx;const pending=c.refresh("api");c.switchClan("#LQ8");await pending;const s=window.__planner.store.get();return{clan:s.clan.name,lastApi:s.lastRefresh.api}});
     assert.equal(stale.clan,"Demo Reserve");assert.equal(stale.lastApi,null,"refresh of the previous clan must not mark the new clan as refreshed");
+    // in-flight guard: a second tap while the first refresh runs joins it, the source is asked once
+    await p.ctx.close();
+    p=await open(browser,base,{role:"owner",nav:"A"});
+    const inflight=await p.evaluate(async()=>{const pl=window.__planner;let n=0;const orig=pl.refresher.run.bind(pl.refresher);pl.refresher.run=async m=>{n++;return orig(m)};const a=pl.ctx.refresh("api"),b=pl.ctx.refresh("api"),c=pl.ctx.refresh("api");await Promise.all([a,b,c]);const first=n;await pl.ctx.refresh("api");return{first,afterCooldown:n,lastApi:pl.store.get().lastRefresh.api}});
+    assert.equal(inflight.first,1,"three parallel taps start exactly one request");assert.ok(inflight.lastApi>0);
+    assert.equal(inflight.afterCooldown,1,"a later tap within the UI guard window does not start another request");
+    // role changing while a refresh runs drops the late answer
+    const roleSwitch=await p.evaluate(async()=>{const pl=window.__planner;const before=pl.store.get().lastRefresh.db;const pending=pl.ctx.refresh("db");pl.store.set({role:"viewer"});await pending;return{before,after:pl.store.get().lastRefresh.db}});
+    assert.equal(roleSwitch.after,roleSwitch.before,"answer that arrives after a role change is not applied");
     await p.ctx.close();
   }finally{await browser.close();server.close();}
 });

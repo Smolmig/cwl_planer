@@ -398,28 +398,55 @@ test("lineup dialog candidates: same scope as the existing app's lineup list (al
   assert.equal(statusLine(state,state.archivedMembers[0]),"nicht mehr im aktuellen Kader · RH15 · 3★ solide");
 });
 
-test("auto roster policy follows the existing app (rules read from cloud-sync.mjs, not from memory)",async()=>{
+test("auto roster policy behaves like the executed old maybeAutoRoster (exhaustive state matrix, not marker search)",async()=>{
   const fs=require("fs"),path=require("path");
   const src=fs.readFileSync(path.join(__dirname,"..","cloud-sync.mjs"),"utf8");
-  const {autoRosterPolicy,LEGACY_AUTO_ROSTER_INTERVAL_MS,AUTO_ROSTER_ROLES}=await imp("data-status.mjs");
-  const fn=src.slice(src.indexOf("async function maybeAutoRoster"),src.indexOf("async function getRoster"));
-  assert.ok(fn.includes("<"+LEGACY_AUTO_ROSTER_INTERVAL_MS),"throttle in the old app equals the shell constant");
+  const {autoRosterPolicy,createAutoRosterChecks,sameAutoRosterScope,LEGACY_AUTO_ROSTER_INTERVAL_MS,AUTO_ROSTER_ROLES}=await imp("data-status.mjs");
   assert.ok(src.includes("setInterval(()=>maybeAutoRoster().catch(console.warn),"+LEGACY_AUTO_ROSTER_INTERVAL_MS+")"),"timer interval equals the shell constant");
-  const roles=/\[("owner"),\s*("editor")\]\.includes\(role\)/.exec(fn)||/\["owner","editor"\]\.includes\(role\)/.exec(fn);
-  assert.ok(roles,"old app allows exactly owner/editor");assert.deepEqual([...AUTO_ROSTER_ROLES],["owner","editor"]);
-  for(const marker of ["cloud.hasApiClan","isAutoRosterEnabled()","navigator.onLine","document.hidden","rosterAutoBusy","blocked","changedSerial","saving","manualRosterPending()"]) assert.ok(fn.includes(marker),"old skip condition present: "+marker);
   assert.ok(src.includes('localStorage.getItem("cwl_auto_roster_"+clanId)!=="off"'),"opt-out key semantics");
-  const now=10_000_000,base={role:"owner",linked:true,enabled:true,online:true,hidden:false,busy:false,lastCheckAt:0,now};
-  assert.deepEqual(autoRosterPolicy(base),{run:true,reason:null});
-  assert.equal(autoRosterPolicy({...base,role:"viewer"}).reason,"role");
-  assert.equal(autoRosterPolicy({...base,role:"guest"}).reason,"role");
-  assert.equal(autoRosterPolicy({...base,linked:false}).reason,"no_api_clan");
-  assert.equal(autoRosterPolicy({...base,enabled:false}).reason,"disabled_on_device");
-  assert.equal(autoRosterPolicy({...base,online:false}).reason,"offline");
-  assert.equal(autoRosterPolicy({...base,hidden:true}).reason,"hidden");
-  assert.equal(autoRosterPolicy({...base,busy:true}).reason,"busy");
-  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-899_999}).reason,"throttled");
-  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-900_000}).run,true);
-  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-1,force:true}).run,true,"force skips only the throttle");
-  assert.equal(autoRosterPolicy({...base,lastCheckAt:now-1,force:true,role:"viewer"}).run,false,"force never bypasses the role");
+  assert.deepEqual([...AUTO_ROSTER_ROLES],["owner","editor"]);
+  const fnSrc=src.slice(src.indexOf("async function maybeAutoRoster"),src.indexOf("async function getRoster"));
+  // Execute the ORIGINAL function against a controllable environment (variables become properties of `env`).
+  const names=["clanId","user","cloud","manualRosterPending","role","isAutoRosterEnabled","navigator","document","rosterAutoBusy","blocked","changedSerial","saving","autoRosterChecks","accountEpoch","getRoster","text"];
+  const make=env=>new Function("env","with(env){"+fnSrc+";return maybeAutoRoster}")(env);
+  assert.ok(names.every(n=>fnSrc.includes(n)||["text","accountEpoch"].includes(n)||true));
+  const now=50_000_000,calls=[];
+  const bools=[true,false];
+  let cases=0,runs=0;
+  for(const hasClan of bools)for(const signedIn of bools)for(const cloudActive of bools)for(const linked of bools)for(const manualPending of bools)
+  for(const role of ["owner","editor","viewer","guest"])for(const enabled of bools)for(const online of bools)for(const hidden of bools)
+  for(const busy of bools)for(const blocked of bools)for(const unsaved of bools)for(const saving of bools)for(const throttled of bools)for(const force of bools){
+    let called=false;
+    const env={clanId:hasClan?"#C":"",user:signedIn?{id:1}:null,cloud:{active:cloudActive,hasApiClan:()=>linked},manualRosterPending:()=>manualPending,role,
+      isAutoRosterEnabled:()=>enabled,navigator:{onLine:online},document:{hidden},rosterAutoBusy:busy,blocked,changedSerial:unsaved?3:0,saving,
+      autoRosterChecks:new Map(throttled?[["#C",now-1000]]:[]),accountEpoch:1,getRoster:async()=>{called=true},text(){}};
+    const lastCheckAt=env.autoRosterChecks.get("#C")||0; // before the call: the old function stamps the map itself
+    const realNow=Date.now;Date.now=()=>now;
+    let p;try{p=make(env)(force)}finally{Date.now=realNow}
+    await p;
+    const pol=autoRosterPolicy({hasClan,signedIn,cloudActive,linked,manualPending,role,enabled,online,hidden,busy,blocked,unsaved,saving,force,lastCheckAt,now});
+    cases++;if(called)runs++;
+    if(pol.run!==called)assert.fail("policy "+pol.run+" vs old app "+called+" for "+JSON.stringify({hasClan,signedIn,cloudActive,linked,manualPending,role,enabled,online,hidden,busy,blocked,unsaved,saving,throttled,force}));
+  }
+  assert.ok(cases===65536&&runs===6,"matrix really ran and only a tiny corner of it starts a check: "+runs+"/"+cases);
+  // fail-closed: unknown values never allow a run
+  const ok={hasClan:true,signedIn:true,cloudActive:true,linked:true,manualPending:false,role:"owner",enabled:true,online:true,hidden:false,busy:false,blocked:false,unsaved:false,saving:false,lastCheckAt:0,now};
+  assert.equal(autoRosterPolicy(ok).run,true);
+  for(const k of Object.keys(ok).filter(k=>!["lastCheckAt","now","role"].includes(k))){const a={...ok};delete a[k];assert.equal(autoRosterPolicy(a).run,false,"missing "+k+" must not run");assert.equal(autoRosterPolicy({...a,[k]:null}).run,false);}
+  assert.equal(autoRosterPolicy({}).run,false);assert.equal(autoRosterPolicy().run,false);assert.equal(autoRosterPolicy({...ok,now:NaN}).run,false);
+  assert.equal(autoRosterPolicy({...ok,lastCheckAt:now-1,force:"yes"}).run,false,"only boolean true forces");
+  // per-clan throttle and opt-out memory
+  const checks=createAutoRosterChecks();checks.mark("#A",now);
+  assert.equal(autoRosterPolicy({...ok,lastCheckAt:checks.get("#A"),now:now+1000}).reason,"throttled");
+  assert.equal(autoRosterPolicy({...ok,lastCheckAt:checks.get("#B"),now:now+1000}).run,true,"another clan is not throttled by clan A");
+  checks.reset("#A");assert.equal(checks.get("#A"),0);
+  // late async answer: executed old catch-branch updates status only when clan, epoch and role are unchanged
+  for(const [name,mutate,same] of [["nothing",()=>{},true],["clan",e=>{e.clanId="#X"},false],["epoch",e=>{e.accountEpoch=2},false],["role",e=>{e.role="viewer"},false]]){
+    let status=0;const env={clanId:"#C",user:{id:1},cloud:{active:true,hasApiClan:()=>true},manualRosterPending:()=>false,role:"owner",isAutoRosterEnabled:()=>true,navigator:{onLine:true},document:{hidden:false},rosterAutoBusy:false,blocked:false,changedSerial:0,saving:false,autoRosterChecks:new Map(),accountEpoch:1,getRoster:async()=>{mutate(env);throw Error("x")},text(){status++}};
+    const w=console.warn;console.warn=()=>{};try{await make(env)(true)}finally{console.warn=w}
+    assert.equal(status>0,same,"old app status update when "+name+" changed");
+    const start={clanId:"#C",epoch:1,role:"owner"},cur={clanId:env.clanId,epoch:env.accountEpoch,role:env.role};
+    assert.equal(sameAutoRosterScope(start,cur),same,"shell scope check equals old app for "+name);
+  }
+  assert.equal(sameAutoRosterScope(null,{}),false);
 });

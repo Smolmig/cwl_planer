@@ -58,16 +58,38 @@ export const AUTO_ROSTER_ROLES = Object.freeze(["owner", "editor"]);
 export const UI_API_REFRESH_GUARD_MS = 30_000;
 export const UI_DB_REFRESH_GUARD_MS = 10_000;
 
-/** Decision of the old automatic roster check. Returns {run, reason}; reason is the skip cause. */
-export function autoRosterPolicy({ role, linked = false, enabled = true, online = true, hidden = false, busy = false, lastCheckAt = 0, force = false, now = Date.now() } = {}) {
-  if (!linked) return { run: false, reason: "no_api_clan" };
+/**
+ * Decision of the old automatic roster check (`maybeAutoRoster`), fail-closed: every prerequisite must be
+ * stated explicitly. A missing/unknown value never allows a run (the old function reads live variables;
+ * an adapter that cannot supply one of them must not call this with a guess).
+ * Required to be exactly `true`: hasClan, signedIn, cloudActive, linked, enabled, online.
+ * Required to be exactly `false`: manualPending, hidden, busy (auto roster running), blocked, unsaved, saving.
+ * Returns {run, reason}; reason is the first skip cause.
+ */
+export function autoRosterPolicy(a = {}) {
+  const { role, lastCheckAt = 0, force = false, now = Date.now() } = a;
+  const mustBeTrue = [["hasClan", "no_clan"], ["signedIn", "signed_out"], ["cloudActive", "cloud_inactive"], ["linked", "no_api_clan"]];
+  const mustBeFalse = [["manualPending", "manual_pending"]];
+  for (const [k, reason] of mustBeTrue) if (a[k] !== true) return { run: false, reason };
+  for (const [k, reason] of mustBeFalse) if (a[k] !== false) return { run: false, reason };
   if (!AUTO_ROSTER_ROLES.includes(role)) return { run: false, reason: "role" };
-  if (!enabled) return { run: false, reason: "disabled_on_device" };
-  if (!online) return { run: false, reason: "offline" };
-  if (hidden) return { run: false, reason: "hidden" };
-  if (busy) return { run: false, reason: "busy" };
-  if (!force && now - (lastCheckAt || 0) < LEGACY_AUTO_ROSTER_INTERVAL_MS) return { run: false, reason: "throttled" };
+  if (a.enabled !== true) return { run: false, reason: "disabled_on_device" };
+  if (a.online !== true) return { run: false, reason: "offline" };
+  if (a.hidden !== false) return { run: false, reason: "hidden" };
+  for (const [k, reason] of [["busy", "busy"], ["blocked", "blocked"], ["unsaved", "unsaved"], ["saving", "saving"]]) if (a[k] !== false) return { run: false, reason };
+  if (!(force === true) && !(Number.isFinite(lastCheckAt) && Number.isFinite(now) && now - lastCheckAt >= LEGACY_AUTO_ROSTER_INTERVAL_MS)) return { run: false, reason: "throttled" };
   return { run: true, reason: null };
+}
+
+/** Per-clan throttle memory (old app: `autoRosterChecks` Map keyed by clan id). */
+export function createAutoRosterChecks() {
+  const m = new Map();
+  return { get: clanId => m.get(clanId) || 0, mark: (clanId, at) => { m.set(clanId, at); }, reset: clanId => { m.delete(clanId); } };
+}
+
+/** A late answer may only change the status if clan, account epoch and role are still the same as at the start. */
+export function sameAutoRosterScope(start, current) {
+  return Boolean(start && current) && start.clanId === current.clanId && start.epoch === current.epoch && start.role === current.role;
 }
 
 /**

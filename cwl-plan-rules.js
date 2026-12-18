@@ -112,9 +112,69 @@ function confirmedPlanningLocks(profile,env={}){
   return locks;
 }
 
+/* ---- Plan review / approval gates (client side of cwl_*_plan_suggestion_checked, cwl_set_plan_lock_checked) ----
+ * The decisions themselves (merge of concurrent changes, revision checks, played-days guard) stay in the database RPCs and must not be
+ * re-implemented. Only the client gates before the RPC and the user-facing error texts live here. */
+const REVIEW_PAUSED_MESSAGE="Diese CWL ist beendet. Die Freigabe ist ab der nächsten bestätigten CWL-Vorbereitung wieder möglich.";
+function reviewErrorMessage(err){
+  const message=String(err&&err.message||err);
+  if(/suggestion_field_conflict/.test(message))return "Dieser Vorschlag und der aktuelle Plan ändern dieselbe Einstellung unterschiedlich. Bitte mit dem Vize abstimmen und neu einreichen.";
+  if(/suggestion_base_unavailable/.test(message))return "Der ursprüngliche Planstand ist nicht mehr verfügbar. Bitte den Vorschlag neu einreichen.";
+  if(/suggestion_preview_changed|suggestion_preview_required|stale_revision/.test(message))return "Der Plan wurde inzwischen geändert. Bitte aktualisieren und den Vorschlag erneut prüfen.";
+  if(/played_days_changed|suggestion_strategic_outdated/.test(message))return "Ein Kriegstag oder die strategische Aufstellung hat sich inzwischen geändert. Bitte den Vorschlag aktualisieren.";
+  if(/stale_plan_cycle|season_outdated|cwl_season_finished|new_season_not_confirmed/i.test(message))return "Die CWL-Planung hat sich geändert oder ist beendet. Bitte aktualisiere den gemeinsamen Plan.";
+  return null; // unmapped: the caller shows the original error
+}
+/** Owner approves/reopens the plan (togglePlanLock). Order of checks equals the old app. */
+function approveGate({clanId,role,paused}){
+  if(!clanId||role!=="owner")return {ok:false,error:"Nur der Clanführer kann den Plan freigeben."};
+  if(paused===true)return {ok:false,error:REVIEW_PAUSED_MESSAGE};
+  return paused===false?{ok:true,error:null}:{ok:false,error:REVIEW_PAUSED_MESSAGE};
+}
+/** Vize submits a proposal (submitPlanSuggestion). */
+function submitSuggestionGate({clanId,role,paused,planLocked,hasDraft}){
+  if(paused!==false)return {ok:false,error:REVIEW_PAUSED_MESSAGE};
+  if(!clanId||role!=="editor"||planLocked!==true||hasDraft!==true)return {ok:false,error:"Kein offener Änderungsvorschlag."};
+  return {ok:true,error:null};
+}
+/** Withdraw / accept / reject (decidePlanSuggestion): withdraw for owner+editor, accept/reject only owner. */
+function decideSuggestionGate({action,clanId,role,paused}){
+  if(paused!==false)return {ok:false,error:REVIEW_PAUSED_MESSAGE};
+  if(!clanId||!["owner","editor"].includes(role))return {ok:false,error:"Keine Berechtigung."};
+  if(!["withdraw","accept","reject"].includes(action))return {ok:false,error:"Unbekannte Aktion."};
+  if(action!=="withdraw"&&role!=="owner")return {ok:false,error:"Nur der Clanführer kann Vorschläge entscheiden."};
+  return {ok:true,error:null};
+}
+
+/* ---- Roster rules (cloud-app.html: manualRosterRestricted, apiManagedRosterMember, manualStrengthAllowed, removeMembers) ---- */
+/** With a linked API clan the roster is managed by Clash; only the explicit emergency editing lifts that. */
+function manualRosterRestricted(env={}){return env.cloudActive===true&&env.hasApiClan===true&&env.emergencyEditing!==true}
+function apiManagedRosterMember(m,env={}){return manualRosterRestricted(env)&&!!(m&&m.playerTag)&&Number.isInteger(m.cocOrder)&&m.cocSyncState!=="former"}
+/** 3-star strength is typed by hand only without a linked API clan (otherwise it comes from statistics). */
+function manualStrengthAllowed(env={}){return !(env.cloudActive===true&&env.hasApiClan===true)}
+const REMOVE_BLOCKED_API="Spieler aus dem Clash-Clan können nur über den Mitgliederabgleich entfernt werden";
+const REMOVE_BLOCKED_REVIEW="Plan freigegeben – Änderungen bitte als Vorschlag einreichen";
+/**
+ * Remove members from the current roster (pure, does not mutate). Whole batch is blocked when one is API-managed or the
+ * approved plan is locked for a Vize. Members used in a played day move to `archivedMembers` (participating=false),
+ * everyone else is deleted. env: {cloudActive, hasApiClan, emergencyEditing, reviewLocked}.
+ */
+function removeMembers(profile,ids,env={}){
+  const list=[...ids],members=own(profile.members),archived=own(profile.archivedMembers);
+  if(list.some(id=>apiManagedRosterMember(members.find(m=>m.id===id),env)))return {blocked:"api",toast:REMOVE_BLOCKED_API,archived:0,removed:0,members,archivedMembers:archived};
+  if(env.reviewLocked!==false)return {blocked:"review",toast:REMOVE_BLOCKED_REVIEW,archived:0,removed:0,members,archivedMembers:archived};
+  let nArchived=0,nRemoved=0,cur=members.slice(),arch=archived.slice();
+  for(const id of list){
+    const m=cur.find(x=>x.id===id);if(!m)continue;
+    if(usedInLockedDay(profile,id)){if(!arch.some(x=>x.id===id))arch.push({...m,statuses:[...own(m.statuses)],participating:false});nArchived++}else nRemoved++;
+    cur=cur.filter(x=>x.id!==id);
+  }
+  return {blocked:null,toast:null,archived:nArchived,removed:nRemoved,members:cur,archivedMembers:arch};
+}
+
 const api=Object.freeze({STRENGTH_KEYS,normalizePlayerTag,memberById,allKnownMembers,playerSnapshot,normalizeSnapshot,normalizeSnapshots,
   lineupPlayer,playedCount,playedPrefixLength,lastUnlockableDay,usedInLockedDay,reviewLockedForVize,canConfirmDay,buildLockEntry,
-  confirmDay,canUnlockDay,confirmedPlanningLocks});
+  confirmDay,canUnlockDay,confirmedPlanningLocks,REVIEW_PAUSED_MESSAGE,reviewErrorMessage,approveGate,submitSuggestionGate,decideSuggestionGate,manualRosterRestricted,apiManagedRosterMember,manualStrengthAllowed,removeMembers,REMOVE_BLOCKED_API,REMOVE_BLOCKED_REVIEW});
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.CWLPlanRules=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
