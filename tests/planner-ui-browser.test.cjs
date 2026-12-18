@@ -605,6 +605,7 @@ test("guest draft: unreadable, newer-format and blocked storage are reported hon
     assert.match(await page.locator(".pl-toast").textContent(),/konnte nicht gelöscht werden/);
     assert.ok(await page.evaluate(()=>localStorage.getItem("cwl_planer_guest_v1")),"entry really still stored");
     assert.equal(await page.locator(".pl-lineup").count(),1,"draft stays visible, no false 'gelöscht'");
+    await page.waitForFunction(()=>/nicht aus dem Browser-Speicher gelöscht/.test(document.querySelector("main")?.textContent||""),null,{timeout:5000});
     assert.match(await page.locator("main").textContent(),/nicht aus dem Browser-Speicher gelöscht/);
     assert.doesNotMatch(await page.locator(".pl-toast").textContent(),/Entwurf gelöscht/);
     await page.evaluate(()=>{window.__blockRemove=false});
