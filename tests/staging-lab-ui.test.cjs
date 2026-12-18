@@ -44,35 +44,35 @@ test("Admin sieht das TEST-Labor; Reset verlangt Vorschau und korrekte Namensbes
  await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");
  await p.waitForSelector("#cwl-lab-panel");await p.waitForSelector("text=TEST-LABOR · nur Testprojekt");
  assert.match(await p.textContent("#cwl-lab-panel"),/TEST-LABOR · nur Testprojekt/);
- await p.check('[data-set="import"]');await p.click("text=Vorschau");await p.waitForSelector("text=5 Zeilen würden gelöscht");
+ await p.click("role=tab[name=\"Zurücksetzen & Wiederherstellen\"]");await p.check('[data-set="import"]');await p.click("role=button[name=\"Vorschau\"]");await p.waitForSelector("text=5 Zeilen würden gelöscht");
  await p.fill('input[placeholder^="Zur Bestätigung"]',"falsch");await p.click("text=Endgültig zurücksetzen");
  await p.waitForSelector("text=Clanname stimmt nicht");
  assert.equal(await p.isChecked('[data-set="import"]'),true,"Auswahl bleibt nach Fehler erhalten");
- await p.click("text=Vorschau");await p.waitForSelector("text=5 Zeilen würden gelöscht");
+ await p.click("role=button[name=\"Vorschau\"]");await p.waitForSelector("text=5 Zeilen würden gelöscht");
  await p.fill('input[placeholder^="Zur Bestätigung"]',"Praxis Eins");await p.click("text=Endgültig zurücksetzen");
  await p.waitForSelector("text=Zurückgesetzt: 5 Zeilen");
  const apply=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_reset_apply");
  assert.equal(apply.length,2);assert.equal(apply[1][1].p_digest,"d1");assert.equal(apply[1][1].p_snapshot,true);
- await p.click("text=Jetzt synchronisieren");await p.waitForSelector("text=Sync erfolgreich: 12 Mitglieder");
+ await p.click("role=tab[name=\"Echter Clan\"]");await p.click("text=Jetzt synchronisieren");await p.waitForSelector("text=Sync erfolgreich: 12 Mitglieder");
  assert.deepEqual((await p.evaluate(()=>calls)).find(c=>c[0]==="fn").slice(1),["coc-lab-sync",{clanId:"c1"}]);
 });
 test("Simulation im Labor: Szenario läuft schrittweise, Quelle synthetisch, nichts wird geschrieben",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
- await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("text=Simulation");
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector("text=Hier läuft ein erfundenes Spielgeschehen");
  await p.selectOption('select[aria-label="Szenario"]',"cw-lifecycle");
  await p.click("text=Alle Schritte");await p.waitForSelector("text=Ende bestätigt");
  const text=await p.textContent("#cwl-lab-panel");
- assert.match(text,/2 mit verpasstem Angriff/);assert.match(text,/synthetic/);
+ assert.match(text,/2 mit verpasstem Angriff/);assert.match(text,/erfunden/);assert.equal(await p.locator('#cwl-lab-panel details[open]').count(),0,"technische Angaben und Erweitert sind eingeklappt");
  const writes=(await p.evaluate(()=>calls)).filter(c=>/reset_apply|restore|create_practice|set_member|delete/.test(c[0]));
  assert.equal(writes.length,0);
 });
 test("Simulationsclan: Schreibmodus nur mit Auswahl, schreibt über cwl_lab_sim_record in den eigenen Simulationsclan",async t=>{
  const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));
- await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("#cwl-lab-simwrite");
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector("#cwl-lab-simwrite");
  await p.selectOption('select[aria-label="Szenario"]',"cw-lifecycle");
  await p.click("text=Alle Schritte");await p.waitForSelector("text=Ende bestätigt");
  assert.equal((await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record").length,0,"ohne Auswahl keine Schreibzugriffe");
- await p.click("text=Zurücksetzen >> nth=0");
+ await p.click("text=Neu starten");
  await p.check("#cwl-lab-simwrite");await p.click("text=Alle Schritte");await p.waitForSelector("text=→ saved");
  const rec=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_record");
  assert.ok(rec.length>=2);assert.ok(rec.every(c=>c[1].p_clan==="s1"&&c[1].p_war.source_clash_tag==="#2PP0"),"nur Simulationsclan mit passendem Tag");
@@ -80,7 +80,7 @@ test("Simulationsclan: Schreibmodus nur mit Auswahl, schreibt über cwl_lab_sim_
 });
 test("Roll-/Szenarien-Anzeige: Raid, Ranked, Grind, CWL laufen im Labor",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
- await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector('select[aria-label="Szenario"]');
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.click("role=tab[name=\"Simulation\"]");await p.waitForSelector('select[aria-label="Szenario"]');
  for(const [sc,expect] of [["raid-weekend","conflicting_season"],["ranked-weeks","identity_or_scope_mismatch"],["grind-battlelog","mehrdeutig"],["cwl-7-days","6 mit verpasstem|1 mit verpasstem"]]){
   await p.selectOption('select[aria-label="Szenario"]',sc);await p.click("text=Alle Schritte");
   await p.waitForFunction(re=>new RegExp(re).test(document.getElementById("cwl-lab-panel").textContent),expect);
