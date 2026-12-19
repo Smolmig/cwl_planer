@@ -7,11 +7,10 @@ import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL
 import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicById } from "./help-content.mjs";
-import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
+import { createEmptySource, assertSource } from "./source.mjs";
 import { installRegistry, createExtensionHost } from "./extensions.mjs";
 import { manualRefreshPolicy, sameAutoRosterScope } from "./data-status.mjs";
-import { DEMO_CLANS } from "./fixtures.mjs";
-import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
+import { emptyWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace } from "./workspace.mjs";
 import { createGuestStore } from "./guest-store.mjs";
 import { hasLegacyLocal, inspectLegacyLocal } from "./legacy-migration.mjs";
 import { lineupCandidates, displayName, statusLine } from "./components/lineup-picker.mjs";
@@ -31,17 +30,13 @@ const VIEW_LOADERS = {
   mehr: () => Promise.resolve(renderMehr),
 };
 
-export function initialState(opts = {}) {
+export function initialState(opts = {}, source = createEmptySource()) {
   const now = opts.now ?? Date.now();
-  const asGuest = opts.role === "guest";
-  const stats = opts.stats || "ready";
-  let ws = opts.clan === "none" ? emptyWorkspace() : demoWorkspace("#2PQ", { now, statsState: stats });
-  if (ws.clan && asGuest) ws = guestWorkspace({ clan: ws.clan, members: ws.members, season: { size: 15, confirmed: true }, loadedAt: now - 6 * 60_000 });
-  if (ws.clan && opts.size === "unconfirmed") ws = { ...ws, cwl: seasonState(null), lockedLineups: {} };
+  const ws = source.initialWorkspace({ ...opts, now });
   return {
     navMode: NAV_MODES.includes(opts.variant) ? opts.variant : "auto", variant: "A", playedDays: [],
-    ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || "owner"),
-    route: "plan", sub: null, themeMode: "dark", clans: DEMO_CLANS.map(c => ({ ...c })),
+    ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || (ws.clan ? "owner" : "guest")),
+    route: "plan", sub: null, themeMode: "dark", clans: source.clans.map(c => ({ ...c })),
     onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
     help: { query: "", topic: null }, goldpassTab: "cwl",
     // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
@@ -50,12 +45,13 @@ export function initialState(opts = {}) {
 }
 
 export async function mountPlanner(root, opts = {}) {
-  const store = createStore(initialState(opts), s => ({ variant: resolveVariant(s.navMode, s.role), playedDays: playedDaysOf(s.lockedLineups) }));
+  const source = assertSource(opts.source || createEmptySource());
+  const store = createStore(initialState(opts, source), s => ({ variant: resolveVariant(s.navMode, s.role), playedDays: playedDaysOf(s.lockedLineups) }));
   const theme = createThemeController();
   if (opts.theme) theme.set(opts.theme);
   store.set({ themeMode: theme.mode });
-  const roster = opts.rosterSource || createFixtureRosterSource({ delayMs: opts.rosterDelayMs ?? 350 });
-  const refresher = opts.refreshSource || createFixtureRefreshSource({ delayMs: opts.refreshDelayMs ?? 250 });
+  const roster = opts.rosterSource || source.roster;
+  const refresher = opts.refreshSource || source.refresher;
   const guestStore = opts.guestStore || createGuestStore({ now: () => now() });
   // Restore this browser's guest draft. Only for guests without a clan in this session (an explicit demo/preview clan wins),
   // and never for signed-in roles: the guest draft is not account data and is never transferred automatically.
@@ -79,7 +75,7 @@ export async function mountPlanner(root, opts = {}) {
   const registry = installRegistry(window), extHost = createExtensionHost(document);
   const ctx = {
     get state() { return store.get(); },
-    theme, now,
+    theme, now, source,
     extensions: { registry, host: extHost, makeCtx: () => makeExtensionCtx() },
     set: patch => store.set(patch),
     navigate(route, sub = null) { location.hash = "#/" + [route, sub].filter(Boolean).join("/"); },
@@ -105,7 +101,7 @@ export async function mountPlanner(root, opts = {}) {
         try { r = await refresher.run(mode); } catch { if (isCurrent(scope)) ctx.toast("Aktualisierung fehlgeschlagen. Der bisherige Stand bleibt."); return; }
         if (!isCurrent(scope)) return; // clan, account context or role changed meanwhile: late answer is dropped
         store.set(cur => ({ sync: cur.sync.map(x => r.ids.includes(x.id) ? { ...x, lastSuccessAt: r.at, simulated: Boolean(r.simulated) } : x), lastRefresh: { ...cur.lastRefresh, [mode]: r.at }, newerAvailable: false }));
-        ctx.toast(mode === "api" ? "Simulierter Abruf bei Clash (Vorschau)" : "Simuliert aus Datenbank neu geladen (Vorschau)");
+        ctx.toast(r.simulated ? (mode === "api" ? "Simulierter Abruf bei Clash (Vorschau)" : "Simuliert aus Datenbank neu geladen (Vorschau)") : (mode === "api" ? "Von Clash abgerufen" : "Aus der Datenbank neu geladen"));
       })().finally(() => { if (inflight.get(mode)?.promise === promise) inflight.delete(mode); });
       inflight.set(mode, { scope, promise });
       return promise;
@@ -181,7 +177,7 @@ export async function mountPlanner(root, opts = {}) {
       const c = s.clans.find(x => x.tag === tag); if (!c) return;
       epoch++;
       // Role, roster, statistics, freshness, season size and stored lineups are replaced as ONE unit.
-      store.set({ ...demoWorkspace(tag, { now: now() }), onboarding: { tag: "", status: "idle", error: null } });
+      store.set({ ...source.switchWorkspace(tag, { now: now() }), onboarding: { tag: "", status: "idle", error: null } });
       ctx.toast("Clan gewechselt: " + c.name);
     },
     updateMember(id, patch) {

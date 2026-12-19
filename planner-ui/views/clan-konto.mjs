@@ -1,7 +1,6 @@
 import { h, icon } from "../dom.mjs";
 import { surface, list, row, chip, button, field, banner, lockedPanel } from "../components/ui.mjs";
 import { can, lockReason, ROLE_LABEL } from "../permissions.mjs";
-import { DEMO_ACCESS } from "../fixtures.mjs";
 import { inspectLegacyBackup, toGuestDraft, MAX_BACKUP_BYTES } from "../legacy-migration.mjs";
 
 const roleTone = r => r === "owner" ? "gold" : r === "editor" ? "good" : "";
@@ -20,7 +19,7 @@ export function renderClanKonto(ctx) {
     state.role === "guest" ? lockedPanel({ title: "Dauerhaft verbinden", reason: lockReason("guest", "accountWorkspace") }) : h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Weiteren Clan verbinden", { onClick: ctx.openConnectClan, iconName: "link", key: "ck-connect" })));
 
   const access = surface({ title: "Zugriff teilen", flush: true }, can(state.role, "shareAccess")
-    ? [list(DEMO_ACCESS.map(a => row({ title: a.you ? a.name + " (Eigentümer)" : a.name, sub: ROLE_LABEL[a.role], lead: "user", trail: chip(ROLE_LABEL[a.role], roleTone(a.role)) }))), h("div", { class: "pl-actions", style: "padding:14px" }, button("Einladung erstellen", { iconName: "share", key: "ck-invite", onClick: () => ctx.toast("Einladungen laufen über das bestehende Modul (Prototyp).") }))]
+    ? [list(ctx.source.access.map(a => row({ title: a.you ? a.name + " (Eigentümer)" : a.name, sub: ROLE_LABEL[a.role], lead: "user", trail: chip(ROLE_LABEL[a.role], roleTone(a.role)) }))), h("div", { class: "pl-actions", style: "padding:14px" }, button("Einladung erstellen", { iconName: "share", key: "ck-invite", onClick: () => ctx.toast("Einladungen laufen über das bestehende Modul (Prototyp).") }))]
     : h("div", { style: "padding:14px" }, lockedPanel({ title: "Zugriff und Rollen", reason: lockReason(state.role, "shareAccess") })));
 
   const transfer = surface({ title: "Clan übertragen" }, can(state.role, "transferOwner")

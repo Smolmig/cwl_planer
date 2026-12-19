@@ -23,6 +23,7 @@ if (!local) {
 } else {
 const { mountPlanner } = await import("./app.mjs");
 const { installRegistry } = await import("./extensions.mjs");
+const { createFixtureSource } = await import("./fixture-source.mjs");
 const q = new URLSearchParams(location.search);
 installRegistry(window);
 // ?ext=<relative path> loads an extension module (same origin only, local preview only). It registers itself.
@@ -30,6 +31,7 @@ for (const path of q.getAll("ext")) {
   try { const url = new URL(path, location.href); if (url.origin === location.origin || location.protocol === "file:") await import(url.href); } catch (e) { console.warn("Erweiterung nicht geladen:", e && e.message); }
 }
 mountPlanner(document.getElementById("app"), {
+  source: createFixtureSource({ rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined, refreshDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined }),
   variant: q.get("nav") || "auto", role: q.get("role") || "owner", theme: q.get("theme") || undefined,
   clan: q.get("clan") || "demo", size: q.get("size") || "confirmed", stats: q.get("stats") || "ready",
   now: q.get("now") ? Number(q.get("now")) : undefined, dev: q.get("dev") !== "0", rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined, refreshDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined,

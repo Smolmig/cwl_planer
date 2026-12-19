@@ -119,14 +119,14 @@ test("legacy migration: read-only inspection of a real offline export, clear err
 });
 
 test("guest roster adapter: tag validation and typed errors; no network in the fixture source",async()=>{
-  const {createFixtureRosterSource,FIXTURE_TAGS,RosterError}=await imp("roster-source.mjs");
+  const {RosterError}=await imp("roster-source.mjs");const {createFixtureRosterSource,FIXTURE_TAGS}=await imp("fixture-source.mjs");
   const src=createFixtureRosterSource({delayMs:0,now:()=>1});
   const code=async tag=>src.load(tag).then(()=>"ok",e=>{assert.ok(e instanceof RosterError);return e.code});
   assert.equal(await code(""),"invalid_tag");assert.equal(await code("#ZZZZ"),"invalid_tag");assert.equal(await code("#2P"+"Q".repeat(20)),"invalid_tag");
   assert.equal(await code("#LQ8"),"not_found");assert.equal(await code(FIXTURE_TAGS.rateLimited),"rate_limited");assert.equal(await code(FIXTURE_TAGS.network),"network");
   const ok=await src.load("2pq");
   assert.equal(ok.clan.tag,"#2PQ");assert.equal(ok.members.length,32);assert.equal(ok.loadedAt,1);
-  assert.doesNotMatch(fs.readFileSync(path.join(root,"planner-ui","roster-source.mjs"),"utf8"),/fetch\(|XMLHttpRequest|WebSocket/);
+  for(const f of ["roster-source.mjs","fixture-source.mjs"])assert.doesNotMatch(fs.readFileSync(path.join(root,"planner-ui",f),"utf8"),/fetch\(|XMLHttpRequest|WebSocket/);
 });
 
 test("plan adapter reuses the existing solver; unconfirmed size gives NO invented team size",async()=>{
@@ -233,7 +233,7 @@ test("played days are locked by their stored lineup: later roster edits cannot r
 
 test("workspace: role, roster, statistics, freshness, season size and lineups belong to one clan",async()=>{
   const engine=require(path.join(root,"cwl-planning-core.js"));globalThis.CWLPlanningCore=engine;
-  const {demoWorkspace,emptyWorkspace,guestWorkspace,legacyDraftWorkspace,seasonState}=await imp("workspace.mjs");
+  const {emptyWorkspace,guestWorkspace,legacyDraftWorkspace,seasonState}=await imp("workspace.mjs");const {demoWorkspace}=await imp("fixture-source.mjs");
   const {worstLevel}=await imp("data-status.mjs");
   const now=Date.UTC(2026,11,17,20,0);
   const a=demoWorkspace("#2PQ",{now}),b=demoWorkspace("#LQ8",{now}),c=demoWorkspace("#CJ9",{now});
@@ -247,7 +247,7 @@ test("workspace: role, roster, statistics, freshness, season size and lineups be
   const e=emptyWorkspace();
   assert.equal(e.clan,null);assert.deepEqual(e.members,[]);assert.deepEqual(e.stats.data,{wars:[],attacks:[]});assert.deepEqual(e.sync,[]);
   assert.equal(worstLevel(e.sync),"unknown","no clan = no freshness claim");
-  const g=guestWorkspace({clan:{tag:"#2PQ",name:"Demo Fighters"},members:a.members,loadedAt:now});
+  const g=guestWorkspace({clan:{tag:"#2PQ",name:"Demo Fighters"},members:a.members,loadedAt:now,simulated:true,sourceLabel:"Clash-Daten (Fixture)"});assert.equal(guestWorkspace({clan:{tag:"#2PQ",name:"X"},members:[],loadedAt:now}).sync[0].simulated,false,"real source results are never labelled simulated");
   assert.equal(g.role,"guest");assert.equal(g.cwl.sizeConfirmed,false,"roster alone never implies a season size");assert.equal(g.cwl.size,null);
   assert.deepEqual(g.stats.data,{wars:[],attacks:[]});assert.deepEqual(g.sync.map(s=>s.id),["roster"]);assert.equal(g.sync[0].simulated,true);
   assert.deepEqual(seasonState({size:15,confirmed:true}),{sizeConfirmed:true,size:15});
