@@ -5,11 +5,11 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
-const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
+const html=fs.readFileSync(path.join(root,"tests","fixtures","legacy-cloud-app-rules-v1.74.0.js"),"utf8");
 const R=require(path.join(root,"cwl-plan-rules.js"));
 function extract(name){
   const start=html.search(new RegExp("^function "+name+"\\(","m"));
-  assert.ok(start>=0,"legacy function "+name+" not found in cloud-app.html (renamed? update docs/APP_SHELL_PARITY_MATRIX.md)");
+  assert.ok(start>=0,"legacy function "+name+" not found in the frozen v1.74.0 fixture");
   let i=html.indexOf("){",start)+1,depth=0;
   for(let j=i;j<html.length;j++){const c=html[j];if(c==="{")depth++;else if(c==="}"&&--depth===0)return html.slice(start,j+1)}
   throw new Error("unbalanced "+name);

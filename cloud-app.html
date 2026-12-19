@@ -5362,6 +5362,7 @@ Spieler Charlie</div></div><textarea id="bulkNames" rows="10" placeholder="Spiel
 <script src="./clan-management-cw-view.js?v=1.74.0"></script>
 <script src="./cwl-deployment-filters.js?v=1.74.0"></script>
 <script src="./cwl-planning-core.js?v=1.74.0"></script>
+<script src="./cwl-plan-rules.js?v=1.74.0"></script>
 <script src="./cwl-plan-whatif.js?v=1.74.0"></script>
 <script>
 const APP_VERSION="v1.74.0";
@@ -5424,7 +5425,11 @@ function defaultApp(){const p=freshProfile();return{version:DATA_VERSION,dataVer
 function loadUiSettings(){try{const v=JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)||"{}");return{theme:["dark","light","system","cyber","cyberlight","arena"].includes(v.theme)?v.theme:"arena",compactPlan:!!v.compactPlan,dayViewMode:v.dayViewMode==="single"?"single":"all",lastBackupAt:v.lastBackupAt||null}}catch(e){return{theme:"arena",compactPlan:false,dayViewMode:"all",lastBackupAt:null}}}
 let uiSettings=loadUiSettings();
 function saveUiSettings(){try{localStorage.setItem(UI_SETTINGS_KEY,JSON.stringify(uiSettings))}catch(e){/* UI preferences are non-critical */}}
-function normalizePlayerTag(v){const t=String(v||"").trim().replace(/\s+/g,"").toUpperCase();if(!t)return"";return t.startsWith("#")?t:"#"+t}
+// Plan/roster/statistics display rules live in the shared module cwl-plan-rules.js (one implementation for this app and the new shell).
+const PlanRules=window.CWLPlanRules;
+if(!PlanRules)throw Error("cwl-plan-rules.js konnte nicht geladen werden. Bitte Seite neu laden.");
+const rulesCloudEnv=()=>({cloudActive:!!window.CWLCloud?.active,hasApiClan:!!window.CWLCloud?.hasApiClan?.(),emergencyEditing:!!window.CWLCloud?.isEmergencyEditing?.()});
+function normalizePlayerTag(v){return PlanRules.normalizePlayerTag(v)}
 function normalizeMember(m){m=m&&typeof m==="object"?m:freshMember();m.id||=uid();m.name=String(m.name||"").trim();m.playerTag=normalizePlayerTag(m.playerTag);m.participating=!!m.participating;m.fixed=!!m.fixed;m.priority=Math.max(0,Math.min(5,Number(m.priority)||0));m.rotationWeight=["preferred","balanced","less"].includes(m.rotationWeight)?m.rotationWeight:null;m.note=String(m.note??"").slice(0,200);m.threeStar=Object.prototype.hasOwnProperty.call(STRENGTH_LABELS,m.threeStar)?m.threeStar:"unknown";const th=Number(m.townHall);m.townHall=(Number.isFinite(th)&&th>=3&&th<=20)?th:null;m.statuses=Array.from({length:7},(_,i)=>["auto","must","out"].includes(m.statuses?.[i])?m.statuses[i]:"auto");m.firstDay=(Number(m.firstDay)>=1&&Number(m.firstDay)<=7)?Number(m.firstDay):null;m.outFromDay=(Number(m.outFromDay)>=1&&Number(m.outFromDay)<=7)?Number(m.outFromDay):null;
  // Preserve historical Erst-ab/Raus-ab availability as direct day statuses.
  for(let d=0;d<7;d++)if((m.firstDay&&d+1<m.firstDay)||(m.outFromDay&&d+1>=m.outFromDay))m.statuses[d]="out";
@@ -5480,12 +5485,12 @@ function loadApp(){
 }
 let app=loadApp();
 let state=app.profiles.find(p=>p.id===app.activeProfileId)||app.profiles[0];
-function memberById(id){return state.members.find(m=>m.id===id)||state.archivedMembers.find(m=>m.id===id)}
-function playerSnapshot(m){return{id:m.id,name:m.name,playerTag:m.playerTag||"",townHall:m.townHall,threeStar:m.threeStar,fixed:!!m.fixed}}
-function normalizeSnapshot(m){if(!m||typeof m!=="object")return null;return{id:String(m.id||""),name:String(m.name||"Unbekannt"),playerTag:normalizePlayerTag(m.playerTag),townHall:Number(m.townHall)>=3&&Number(m.townHall)<=20?Number(m.townHall):null,threeStar:Object.prototype.hasOwnProperty.call(STRENGTH_LABELS,m.threeStar)?m.threeStar:"unknown",fixed:!!m.fixed}}
-function normalizeSnapshots(raw){const result={};if(raw&&typeof raw==="object")for(const [id,value] of Object.entries(raw)){const m=normalizeSnapshot(value);if(m)result[id]=m}return result}
-function lineupPlayer(id,day){const m=memberById(id),past=state.locks[day]?.locked?state.locks[day]?.snapshots?.[id]:null;return past?{...m,...past,id}:m}
-function allKnownMembers(){return [...state.members,...state.archivedMembers]}
+function memberById(id){return PlanRules.memberById(state,id)}
+function playerSnapshot(m){return PlanRules.playerSnapshot(m)}
+function normalizeSnapshot(m){return PlanRules.normalizeSnapshot(m)}
+function normalizeSnapshots(raw){return PlanRules.normalizeSnapshots(raw)}
+function lineupPlayer(id,day){return PlanRules.lineupPlayer(state,id,day)}
+function allKnownMembers(){return PlanRules.allKnownMembers(state)}
 function profileNameExists(name,excludeId=null){const key=canonicalProfileName(name);return app.profiles.some(p=>p.id!==excludeId&&canonicalProfileName(p.name)===key)}
 function uniqueProfileName(base){let name=String(base||"Importiertes Profil").trim()||"Importiertes Profil",n=2;while(profileNameExists(name))name=`${base} (${n++})`;return name}
 function setActiveProfile(id){const p=app.profiles.find(x=>x.id===id);if(!p)return;app.activeProfileId=id;state=p;lastRenderedCloudClanId=null;mobileSelectedDay=null;openRulePanels.clear();openDuplicatePanels.clear();selectionMode=false;selectedMembers.clear();openMemberDetails.clear();summaryOpenMemberId=null;memberSearch="";memberFilter="all";summarySearch="";summaryFilter="all";resetSummaryAdvanced();document.getElementById("memberSearch").value="";document.getElementById("memberFilter").value="all";document.getElementById("summarySearch").value="";document.getElementById("summaryFilter").value="all";renderAll()}
@@ -5535,43 +5540,20 @@ async function confirmInline(message,{title="Bitte bestätigen",confirmText="Bes
 async function promptInline(title,inputLabel,inputValue="",maxLength=null){const r=await askInlineAction({title,inputLabel,inputValue,maxLength,message:"",buttons:[{value:"confirm",text:"Übernehmen",primary:true},{value:"cancel",text:"Abbrechen"}]});return r.value==="confirm"?r.input:null}
 
 function renderAll(message="",{keepMemberList=false}={}){lastPlan=calculatePlan();renderProfileUI();renderKpis();renderPlan();if(!keepMemberList)renderMembers();renderSummary();renderArchives();syncConfigInputs();renderRecoveryBanner();saveApp();window.CWLCloud?.afterRender?.();if(message){const draft=window.CWLCloud?.active&&window.CWLCloud?.isPlanLocked?.()&&!window.CWLCloud?.isOwner?.()&&!window.CWLCloud?.isViewer?.();setTimeout(()=>showToast(draft?"Entwurf geändert · noch nicht eingereicht":message),0)}}
-function effectiveStatus(m,d){return m.statuses[d]||"auto"}
-function playedCount(){return state.locks.slice(0,state.config.days).filter(l=>l.locked).length}
-function playedPrefixLength(){let n=0;for(let i=0;i<state.config.days&&state.locks[i]?.locked;i++)n++;return n}
-function lastUnlockableDay(){for(let i=state.config.days-1;i>=0;i--)if(state.locks[i]?.locked)return i;return-1}
-function usedInLockedDay(id){return state.locks.slice(0,state.config.days).some(l=>l.locked&&l.lineup.includes(id))}
-function duplicateNameKeys(){const counts={};for(const m of state.members){const k=m.name.trim().toLocaleLowerCase("de");if(k)counts[k]=(counts[k]||0)+1}return new Set(Object.entries(counts).filter(([,n])=>n>1).map(([k])=>k))}
+function effectiveStatus(m,d){return PlanRules.effectiveStatus(m,d)}
+function playedCount(){return PlanRules.playedCount(state)}
+function playedPrefixLength(){return PlanRules.playedPrefixLength(state)}
+function lastUnlockableDay(){return PlanRules.lastUnlockableDay(state)}
+function usedInLockedDay(id){return PlanRules.usedInLockedDay(state,id)}
+function duplicateNameKeys(){return PlanRules.duplicateNameKeys(state)}
 function isDuplicateMember(m){return duplicateNameKeys().has(m.name.trim().toLocaleLowerCase("de"))}
-function displayMemberName(m,forCopy=false){if(!m)return"Unbekannt";if(isDuplicateMember(m)&&m.playerTag)return`${m.name} (${m.playerTag})`;return m.name}
-function sortIdsByMemberOrder(ids){const order=new Map(state.members.map((m,i)=>[m.id,i]));state.archivedMembers.forEach((m,i)=>order.set(m.id,state.members.length+i));return [...ids].sort((a,b)=>(order.get(a)??9999)-(order.get(b)??9999)||displayMemberName(memberById(a)).localeCompare(displayMemberName(memberById(b)),"de"))}
-function futureEligibilityCount(m,start){let n=0;for(let k=start;k<state.config.days;k++)if(m.participating&&m.name.trim()&&effectiveStatus(m,k)!=="out")n++;return n}
-function fairnessCandidateScore(m,d,counts){
-  return {used:counts[m.id]||0,remaining:futureEligibilityCount(m,d+1),priority:m.priority};
-}
+function displayMemberName(m,forCopy=false){return PlanRules.displayMemberName(state,m)}
+function sortIdsByMemberOrder(ids){return PlanRules.sortIdsByMemberOrder(state,ids)}
+function futureEligibilityCount(m,start){return PlanRules.futureEligibilityCount(state,m,start)}
+function fairnessCandidateScore(m,d,counts){return PlanRules.fairnessCandidateScore(state,m,d,counts)}
 // Once a CWL battle starts its participant roster is immutable. This read-only
 // planning lock does NOT mark the day played or touch persisted Cloud data.
-function confirmedCwlPlanningLocks(){
-  const locks=[...state.locks];
-  const live=state.cwlLive;
-  if(!window.CWLCloud?.active||!window.CWLCloud.hasApiClan?.()||
-     !live||live.season===state.cwlLiveIgnoredSeason||!Array.isArray(live.rounds))return locks;
-  const date=new Date(),month=date.getUTCFullYear()*12+date.getUTCMonth()+1;
-  const season=/^(\d{4})-(\d{2})$/.exec(String(live.season||""));
-  const seasonMonth=season?Number(season[1])*12+Number(season[2]):0;
-  if(!seasonMonth||month-seasonMonth<0||month-seasonMonth>1)return locks;
-  const tags=new Map(allKnownMembers().filter(m=>m.playerTag).map(m=>[normalizePlayerTag(m.playerTag),m.id]));
-  for(let d=0;d<state.config.days;d++){
-    if(locks[d]?.locked)continue;
-    const round=live.rounds[d],players=round?.clan?.members;
-    if(round?.available!==true||!["inWar","warEnded"].includes(round.state)||
-       round.teamSize!==state.config.slots||!Array.isArray(players)||
-       players.length!==state.config.slots)continue;
-    const ids=players.map(m=>tags.get(normalizePlayerTag(m.tag)));
-    if(ids.some(id=>!id)||new Set(ids).size!==state.config.slots)continue;
-    locks[d]={locked:true,lineup:ids,source:"coc-roster-fixed-readonly"};
-  }
-  return locks;
-}
+function confirmedCwlPlanningLocks(){return PlanRules.confirmedPlanningLocks(state,{cloudActive:!!window.CWLCloud?.active,hasApiClan:!!window.CWLCloud?.hasApiClan?.(),now:new Date()})}
 // Estimated waiting progress, NOT measured solver completion. The normal
 // collector checks pending revisions each minute; allow another 10 s for
 // fetching/publishing and the foreground result poll. An estimate can expire.
@@ -5740,7 +5722,7 @@ function calculatePlan(){
   return{dayPlans,counts,playedCounts};
 }
 function renderProfileUI(){const sel=document.getElementById("profileSelect");sel.innerHTML=app.profiles.map(p=>`<option value="${p.id}" ${p.id===state.id?"selected":""}>${esc(p.name)}</option>`).join("")+`<option disabled>────────────</option><option value="__new__">＋ Neues Profil erstellen…</option>`;document.getElementById("activeProfileName").textContent=state.name;document.getElementById("profileCountBadge").textContent=`${app.profiles.length} Profil${app.profiles.length===1?"":"e"}`}
-function rotationStats(){const rows=state.members.filter(m=>m.participating&&!m.fixed&&m.name.trim()).map(m=>lastPlan.counts[m.id]||0);if(!rows.length)return null;return{min:Math.min(...rows),max:Math.max(...rows),spread:Math.max(...rows)-Math.min(...rows)}}
+function rotationStats(){return PlanRules.rotationStats(state,lastPlan.counts)}
 function renderKpis(){
  const participants=state.members.filter(m=>m.participating&&m.name.trim()).length,
   fixed=state.members.filter(m=>m.participating&&m.fixed&&m.name.trim()).length,
@@ -5877,16 +5859,9 @@ function syncMemberSortOptions(select){
  }
  select.value=memberViewSort();
 }
-function memberMetric(){
- const cloud=window.CWLCloud,raw=cloud?.getMemberMetricPreference?.();
- if(["cw","cwl","combined","stars","triples","reliability"].includes(raw))return raw;
- const old=cloud?.getMemberSortPreference?.()||state.config.memberSort;
- return ({"form-cw":"cw","form-combined":"combined","recent-stars":"stars"})[old]||"cwl";
-}
-function memberFormMode(metric=memberMetric()){
- return ["cw","cwl","combined"].includes(metric)?metric:"combined";
-}
-function manualStrengthAllowed(){return !(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.())}
+function memberMetric(){const cloud=window.CWLCloud;return PlanRules.memberMetric({metric:cloud?.getMemberMetricPreference?.(),sort:cloud?.getMemberSortPreference?.(),configSort:state.config.memberSort})}
+function memberFormMode(metric=memberMetric()){return PlanRules.memberFormMode(metric)}
+function manualStrengthAllowed(){return PlanRules.manualStrengthAllowed(rulesCloudEnv())}
 function memberStrengthStatus(m){
  if(!window.CWLCloud?.active)return null;
  const forms=m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag):null;
@@ -5899,13 +5874,7 @@ function memberSelectedForm(m,metric=memberMetric()){
  return m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.[memberFormMode(metric)]:null;
 }
 // Display metric only; historical and previous-RH fallback is details only.
-function memberMetricValue(b,metric=memberMetric()){
- if(!b)return null;
- if(metric==="reliability")return Number.isFinite(b.currentReliability)?b.currentReliability:null;
- if(!(b.attacks>0)||b.historical||b.tier>2)return null;
- const n=metric==="stars"?b.averageStars:metric==="triples"?b.hitRate:b.formIndex??b.performanceIndex;
- return Number.isFinite(n)?(metric==="stars"?Math.round(n*100)/100:Math.round(n)):null;
-}
+function memberMetricValue(b,metric=memberMetric()){return PlanRules.memberMetricValue(b,metric)}
 function getDisplayMembers(){
  const list=[...state.members],mode=memberViewSort();
  const byName=(a,b)=>a.name.localeCompare(b.name,"de",{sensitivity:"base"});
@@ -5927,7 +5896,7 @@ function getDisplayMembers(){
  if(mode==="participating")return list.sort((a,b)=>Number(b.participating)-Number(a.participating)||Number(b.fixed)-Number(a.fixed)||byName(a,b));
  return list;
 }
-function availabilityLabel(m){return m.targetDays&&!m.fixed?`Ziel: ${Math.min(m.targetDays,state.config.days)} Einsätze`:""}
+function availabilityLabel(m){return PlanRules.availabilityLabel(state,m)}
 function updateBulkBar(){const bar=document.getElementById("bulkBar"),count=selectedMembers.size;bar.classList.toggle("hidden",!selectionMode);bar.classList.toggle("no-selection",count===0);document.getElementById("selectedCount").textContent=count;const choose=document.getElementById("selectMembersBtn");
 choose.textContent=selectionMode?"☑ Auswahl aktiv":"☑ Mehrfachauswahl";
 choose.setAttribute("aria-pressed",String(selectionMode));
@@ -5938,12 +5907,8 @@ document.getElementById("selectAllBtn").textContent=memberSearch||memberFilter!=
 document.getElementById("memberFilter").classList.toggle("is-filtered",memberFilter!=="all");
 document.getElementById("memberSearch").classList.toggle("is-filtered",Boolean(memberSearch));document.getElementById("deleteAllBtn").disabled=!!memberSearch||memberFilter!=="all";document.getElementById("deleteAllBtn").title=memberSearch||memberFilter!=="all"?"Filter zurücksetzen, um den gesamten Kader löschen zu können":"";["bulkParticipatingOnBtn","bulkParticipatingOffBtn","bulkFixedOnBtn","bulkFixedOffBtn","bulkRotationSelect","bulkTownHallSelect","bulkTownHallPicker","bulkStrengthSelect","deleteSelectedBtn"].forEach(id=>{const el=document.getElementById(id);if(el)el.disabled=count===0})}
 // API-linked roster metadata is read-only outside an explicitly confirmed emergency.
-function manualRosterRestricted(){
- return !!(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()&&!window.CWLCloud?.isEmergencyEditing?.());
-}
-function apiManagedRosterMember(m){
- return manualRosterRestricted()&&!!m?.playerTag&&Number.isInteger(m.cocOrder)&&m.cocSyncState!=="former";
-}
+function manualRosterRestricted(){return PlanRules.manualRosterRestricted(rulesCloudEnv())}
+function apiManagedRosterMember(m){return PlanRules.apiManagedRosterMember(m,rulesCloudEnv())}
 function getVisibleMembers(){const q=memberSearch.trim().toLocaleLowerCase("de");return getDisplayMembers().filter(m=>(memberFilter==="all"||memberFilter==="participating"&&m.participating||memberFilter==="paused"&&!m.participating||memberFilter==="fixed"&&m.fixed)&&(!q||m.name.toLocaleLowerCase("de").includes(q)||(m.playerTag||"").toLocaleLowerCase("de").includes(q))).sort((a,b)=>window.CWLCloud?.active?Number(a.cocSyncState==='former')-Number(b.cocSyncState==='former'):0)}
 function memberTownHallMarkup(m){
  const th=Number(m?.townHall);
@@ -5951,65 +5916,12 @@ function memberTownHallMarkup(m){
  const icon=th<=19?"<img class='member-th-icon' width='24' height='24' loading='lazy' decoding='async' alt='' src='https://assets.clashk.ing/buildings/home-village/town_hall/level_"+th+".webp' onerror='this.remove()'>":"";
  return "<span class='member-townhall' title='Rathausstufe "+th+"' aria-label='Rathausstufe "+th+"'>"+icon+"<span>RH "+th+"</span></span>";
 }
-function rotationWeightLabel(m){
- if(m.rotationWeight==="preferred")return "Bevorzugt";
- if(m.rotationWeight==="less")return "Seltener";
- if(m.rotationWeight==="balanced"||!(m.priority>0))return "Ausgewogen";
- return "Bisher Prio "+m.priority;
-}
-function currentCwlTripleRate(tag){
- const normalized=normalizePlayerTag(tag);
- const results=Object.values(window.CWLCloud?.getPlayedAttackResults?.()||{})
-   .map(day=>day?.[normalized]).filter(r=>r&&!r.missed&&Number.isInteger(r.stars));
- const triples=results.filter(r=>r.stars===3).length;
- const attacks=results.length;
- return {triples,attacks,label:attacks?
-  "CWL aktuell · 3★-Quote: "+Math.round(100*triples/attacks)+" % ("+
-  triples+"/"+attacks+" Dreier)": "CWL aktuell · 3★-Quote: noch keine belegten Angriffe"};
-}
+function rotationWeightLabel(m){return PlanRules.rotationWeightLabel(m)}
+function currentCwlTripleRate(tag){return PlanRules.currentCwlTripleRate(window.CWLCloud?.getPlayedAttackResults?.()||{},tag)}
 // Read-only display projection. Never reclassify planning locks or alter the
 // solver's playedCounts. One verified CWL attack is one executed day; a closed
 // day with no attack evidence is unknown, NOT another documented attack.
-function currentCwlDisplayProgress(results=window.CWLCloud?.getObservedCwlAttackResults?.()||window.CWLCloud?.getPlayedAttackResults?.()||{}){
- if(!window.CWLCloud?.active||!lastPlan)return null;
- const days=Number(state.config.days)||7;
- const members=allKnownMembers();
- const tagOwners=new Map(),duplicates=new Set();
- for(const m of members){
-  const tag=normalizePlayerTag(m.playerTag);
-  if(!tag)continue;
-  if(tagOwners.has(tag))duplicates.add(tag);
-  else tagOwners.set(tag,m.id);
- }
- const byId=new Map();
- for(const m of members){
-  const tag=normalizePlayerTag(m.playerTag);
-  const uniqueTag=tag&&!duplicates.has(tag)&&tagOwners.get(tag)===m.id;
-  const scheduled=new Set(lastPlan.dayPlans.filter(dp=>dp.lineup.includes(m.id)).map(dp=>dp.day));
-  const executed=new Map(),missed=new Set();
-  if(uniqueTag)for(let day=1;day<=days;day++){
-   const r=results[day]?.[tag];
-   if(!r)continue;
-   if(r.missed===true&&r.state==="warEnded")missed.add(day);
-   else if(r.missed!==true&&Number.isInteger(r.stars)&&r.stars>=0&&r.stars<=3)
-    executed.set(day,r);
-  }
-  const isClosed=day=>!!state.locks[day-1]?.locked;
-  const unknown=[...scheduled].filter(day=>isClosed(day)&&!executed.has(day)&&!missed.has(day)).length;
-  const open=[...scheduled].filter(day=>!isClosed(day)&&!executed.has(day)&&!missed.has(day)).length;
-  const total=new Set([...scheduled,...executed.keys()]).size;
-  const attacks=executed.size;
-  const stars=[...executed.values()].reduce((n,r)=>n+r.stars,0);
-  const threes=[...executed.values()].filter(r=>r.stars===3).length;
-  const running=[...executed.values()].filter(r=>r.state==="inWar").length;
-  const completed=[...scheduled].filter(isClosed).length;
-  byId.set(m.id,{identifiable:!!uniqueTag,executed:attacks,open,unknown,missed:missed.size,total,
-   completed,threes,stars,running,
-   hitRate:attacks?Math.round(threes/attacks*100):null,
-   averageStars:attacks?stars/attacks:null});
- }
- return byId;
-}
+function currentCwlDisplayProgress(results=window.CWLCloud?.getObservedCwlAttackResults?.()||window.CWLCloud?.getPlayedAttackResults?.()||{}){return PlanRules.currentCwlDisplayProgress(state,lastPlan,results,{cloudActive:!!window.CWLCloud?.active})}
 function planMetric(){
  const raw=window.CWLCloud?.getPlanMetricPreference?.();
  return raw==="current-cwl"?"current-cwl":"combined";
@@ -6225,7 +6137,7 @@ function renderMembers(){if(memberSearchRenderTimer!==null){clearTimeout(memberS
 function moveMember(id,delta){const i=state.members.findIndex(m=>m.id===id),j=i+delta;if(i<0||j<0||j>=state.members.length)return;[state.members[i],state.members[j]]=[state.members[j],state.members[i]];renderAll("Reihenfolge gespeichert · Plan aktualisiert ✓")}
 function setFirstDay(m,value){if(value&&m.outFromDay&&value>=m.outFromDay){showToast("Erst-ab muss vor Raus-ab liegen");renderMembers();return}m.firstDay=value;if(value)for(let d=0;d<value-1;d++)m.statuses[d]="auto";renderAll("Verfügbarkeit gespeichert · Plan aktualisiert ✓")}
 function setOutFromDay(m,value){if(value&&m.firstDay&&value<=m.firstDay){showToast("Raus-ab muss nach Erst-ab liegen");renderMembers();return}m.outFromDay=value;if(value)for(let d=value-1;d<7;d++)m.statuses[d]="auto";renderAll("Verfügbarkeit gespeichert · Plan aktualisiert ✓")}
-function reviewLockedForVize(){return window.CWLCloud?.active&&window.CWLCloud?.isPlanLocked?.()&&!window.CWLCloud?.isOwner?.()}
+function reviewLockedForVize(){return PlanRules.reviewLockedForVize({cloudActive:!!window.CWLCloud?.active,planReleased:!!window.CWLCloud?.isPlanLocked?.(),isOwner:!!window.CWLCloud?.isOwner?.()})}
 function removeMembers(ids){if([...ids].some(id=>apiManagedRosterMember(state.members.find(m=>m.id===id)))){
  showToast("Spieler aus dem Clash-Clan können nur über den Mitgliederabgleich entfernt werden");
  return {archived:0,removed:0,blocked:true};
@@ -7195,43 +7107,8 @@ function renderClanManagementReviewAction(group,person,item){
 // must not be turned into a promotion, degradation or kick recommendation.
 let clanManagementFilter="open";
 const clanManagementExpandedTags=new Set();
-function managementOpenCases(person){
- return (person.reviewCases||[]).filter(item=>
-   item.state!=="acknowledged"&&item.state!=="exception");
-}
-function managementRowSummary(person,openCases){
- const kinds=new Set(openCases.map(item=>item.kind));
- if(kinds.has("return_rank"))
-  return ["Früheren Rang prüfen","Als Ältester vor einem beobachteten Austritt erfasst"];
- if(kinds.has("performance")){
-  const evidence=String(person.promotionNote||"").match(
-   /Belegte Clanzeit (\d+)\/(\d+) Tage · API-AG (\d+)\/(\d+) · (\d+)\/(\d+) 3★/);
-  return ["Beförderung prüfen",evidence?
-   evidence[1]+"/"+evidence[2]+" Clantage · "+evidence[3]+"/"+evidence[4]+
-   " Angriffe · "+evidence[5]+" von "+evidence[6]+" mit 3★":
-   "Belegte Clanzeit und Angriffsleistung erfüllen die gewählten Kriterien"];
- }
- if(kinds.has("loyalty"))
-  return ["Beförderung prüfen","Belegte Clanzeit und Spendenentwicklung erfüllen die Kriterien"];
- const cases=person.reviewCases||[];
- if(cases.length&&cases.every(x=>x.state==="exception"))
-  return ["Ausgeblendet","Diese Prüfung wurde für diesen Clan ausgenommen"];
- if(cases.length&&cases.every(x=>x.state==="acknowledged"||x.state==="exception"))
-  return ["Bereits geprüft","Ein Hinweis wurde bereits quittiert oder ausgeblendet"];
- if(person.rank==="unknown")return ["Rang unklar","Der aktuelle Clash-Rang ist nicht bestätigt"];
- const q=person.performanceQualification;
- if(q&&person.promotionStatus==="Nachweise offen"){
-  const missing=[];
-  if(!q.timeOK)missing.push("Clanzeit");
-  if(!q.countOK)missing.push("Angriffsstichprobe");
-  else if(!q.quoteOK)missing.push("3★-Quote");
-  if(missing.length)return ["Kriterien noch nicht erreicht",missing.join(" · ")];
- }
- if(["Nachweise offen","Daten prüfen"].includes(person.promotionStatus))
-  return ["Nachweise offen","Aktuelle Clanzeit oder Angriffsdaten nicht bestätigt"];
- if(person.rank==="elder")return ["Keine Empfehlung","Aktuell als Ältester im Clan geführt"];
- return ["Keine Empfehlung","Derzeit keine belegte Beförderungsempfehlung"];
-}
+function managementOpenCases(person){return PlanRules.managementOpenCases(person)}
+function managementRowSummary(person,openCases){return PlanRules.managementRowSummary(person,openCases)}
 function renderClanManagementProgress(progress){
  const info=document.createElement("div");info.className="clan-management-progress";
  info.setAttribute("role","listitem");
