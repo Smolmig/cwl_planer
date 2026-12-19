@@ -1,5 +1,6 @@
 import { h } from "../dom.mjs";
 import { surface, list, row, segmented, button, chip } from "../components/ui.mjs";
+import { extensionsSurface } from "../components/extension-list.mjs";
 
 export const THEME_OPTIONS = [{ value: "dark", label: "Dunkel" }, { value: "light", label: "Hell" }, { value: "system", label: "System" }];
 
@@ -20,6 +21,7 @@ export function renderEinstellungen(ctx) {
       row({ title: "Hilfe und Fragen", sub: "Anleitungen, FAQ, Installation", lead: "help", chevron: true, onClick: () => ctx.navigate("hilfe"), key: "set-help" }),
       row({ title: "Als App installieren", sub: "iPhone, Android und PC ohne App Store", lead: "install", chevron: true, onClick: () => ctx.openHelpTopic("install"), key: "set-install" }),
       row({ title: "Problem melden", sub: "Privat, mit Vorschau der Angaben", lead: "flag", chevron: true, onClick: ctx.openReport, key: "set-report" })])),
+    ...(state.variant === "B" ? [extensionsSurface(ctx)].filter(Boolean) : []), // variant A lists extensions under "Mehr"
     surface({ title: "Version" }, h("p", { class: "pl-muted", text: "Prototyp der neuen App-Shell. Die Versionsnotizen der Cloud-App bleiben im Update-Verlauf." })))));
   return page;
 }

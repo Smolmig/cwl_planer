@@ -11,6 +11,7 @@ export const ROUTES = Object.freeze({
   "clan-konto":  { id: "clan-konto",    title: "Clan & Konto",  icon: "user",      capability: "planDraft" },
   einstellungen: { id: "einstellungen", title: "Einstellungen", icon: "gear",      capability: "planDraft" },
   hilfe:         { id: "hilfe",         title: "Hilfe",         icon: "help",      capability: "planDraft" },
+  ext:           { id: "ext",           title: "Erweiterung",   icon: "more",      capability: "planDraft" },
   mehr:          { id: "mehr",          title: "Mehr",          icon: "more",      capability: "planDraft" },
 });
 
@@ -71,7 +72,7 @@ export function parseHash(hash) {
   try { parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent); }
   catch { return { route: "plan", sub: null }; } // malformed %-escape: safe fallback instead of an exception
   const route = Object.hasOwn(ROUTES, parts[0]) ? parts[0] : "plan";
-  const sub = SUBROUTES[route]?.includes(parts[1]) ? parts[1] : null;
+  const sub = route === "ext" ? (/^[a-z][a-z0-9-]{1,40}$/.test(parts[1] || "") ? parts[1] : null) : (SUBROUTES[route]?.includes(parts[1]) ? parts[1] : null);
   return { route, sub };
 }
 

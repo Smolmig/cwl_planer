@@ -8,6 +8,7 @@ import { openDialog, button, enableSpotlight, iconButton } from "./components/ui
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicById } from "./help-content.mjs";
 import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
+import { installRegistry, createExtensionHost } from "./extensions.mjs";
 import { manualRefreshPolicy, sameAutoRosterScope } from "./data-status.mjs";
 import { DEMO_CLANS } from "./fixtures.mjs";
 import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
@@ -26,6 +27,7 @@ const VIEW_LOADERS = {
   "clan-konto": () => import("./views/clan-konto.mjs").then(m => m.renderClanKonto),
   einstellungen: () => import("./views/einstellungen.mjs").then(m => m.renderEinstellungen),
   hilfe: () => import("./views/hilfe.mjs").then(m => m.renderHilfe),
+  ext: () => import("./views/ext.mjs").then(m => m.renderExtension),
   mehr: () => Promise.resolve(renderMehr),
 };
 
@@ -74,9 +76,11 @@ export async function mountPlanner(root, opts = {}) {
   document.body.append(toastHost);
   let toastTimer = null;
 
+  const registry = installRegistry(window), extHost = createExtensionHost(document);
   const ctx = {
     get state() { return store.get(); },
     theme, now,
+    extensions: { registry, host: extHost, makeCtx: () => makeExtensionCtx() },
     set: patch => store.set(patch),
     navigate(route, sub = null) { location.hash = "#/" + [route, sub].filter(Boolean).join("/"); },
     toast(text) { toastHost.textContent = text; toastHost.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastHost.style.display = "none"; }, 3200); },
@@ -234,6 +238,15 @@ export async function mountPlanner(root, opts = {}) {
   const shell = createShell(root, ctx);
   let lastRoute = null, renderToken = 0;
 
+  // Read-only live view for extensions; no clients, no write access.
+  function makeExtensionCtx() {
+    return Object.freeze({
+      get role() { return store.get().role; }, get clanId() { return null; }, get clanTag() { return store.get().clan?.tag ?? null; },
+      get user() { return store.get().role === "guest" ? null : { id: null }; },
+      get theme() { return { mode: theme.mode, resolved: theme.resolved }; },
+      toast: text => ctx.toast(String(text)), navigate: (route, sub) => ctx.navigate(route, sub), now,
+    });
+  }
   async function renderRoute() {
     const token = ++renderToken;
     const s = store.get();
@@ -244,6 +257,7 @@ export async function mountPlanner(root, opts = {}) {
     const sameRoute = lastRoute === s.route + "/" + s.sub;
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
+    if (s.route !== "ext") extHost.leave();
     restoreUi(shell.main, snap, !sameRoute);
     lastRoute = s.route + "/" + s.sub;
   }
@@ -265,6 +279,7 @@ export async function mountPlanner(root, opts = {}) {
   const applyHash = () => { const { route, sub } = parseHash(location.hash); store.set({ route, sub }); };
   window.addEventListener("hashchange", () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
   if (opts.route) location.hash = "#/" + opts.route;
+  registry.subscribe(() => store.set(s => ({ extRev: (s.extRev || 0) + 1 })));
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

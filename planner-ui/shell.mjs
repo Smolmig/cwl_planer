@@ -6,6 +6,7 @@ import { buildNavigation, activePrimary } from "./nav-config.mjs";
 import { describeFreshness, worstLevel, manualRefreshPolicy } from "./data-status.mjs";
 import { THEME_OPTIONS } from "./views/einstellungen.mjs";
 import { ROLE_LABEL } from "./permissions.mjs";
+import { extensionsSurface } from "./components/extension-list.mjs";
 
 const LEVEL_TEXT = { fresh: "Aktuell", aging: "Etwas älter", stale: "Veraltet", error: "Fehler beim Abruf", unknown: "Stand unbekannt" };
 
@@ -97,6 +98,7 @@ export function renderMehr(ctx) {
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Verwaltung" }), h("h1", { text: "Mehr" }), h("p", { class: "pl-sub", text: "Clan-Tools, Konto und Hilfe." }))));
   const groups = nav.more.map((g, gi) => surface({ title: g.title, flush: true, spot: gi === 0 }, list(g.entries.map(e => row({ title: e.title, sub: e.locked ? e.lockReason : (e.hint || null), lead: e.icon, locked: e.locked, chevron: !e.locked,
     onClick: e.route ? () => ctx.navigate(...e.route.split("/")) : () => ctx.navigate(e.id), key: "more:" + (e.route || e.id) })))));
-  page.append(h("div", { class: "pl-split" }, groups[0], h("div", { class: "pl-stack" }, ...groups.slice(1))));
+  const extList = extensionsSurface(ctx);
+  page.append(h("div", { class: "pl-split" }, groups[0], h("div", { class: "pl-stack" }, ...groups.slice(1), ...(extList ? [extList] : []))));
   return page;
 }

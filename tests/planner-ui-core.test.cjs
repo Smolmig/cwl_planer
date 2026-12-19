@@ -450,3 +450,52 @@ test("auto roster policy behaves like the executed old maybeAutoRoster (exhausti
   }
   assert.equal(sameAutoRosterScope(null,{}),false);
 });
+
+test("extension registry: neutral contract, validation, role filter, queue replay, no override",async()=>{
+  const {installRegistry,createExtensionHost}=await imp("extensions.mjs");
+  const win={CWLShellExtensionQueue:[{id:"early-ext",label:"Früh",mount(){}}]};
+  const warn=console.warn;console.warn=()=>{};
+  try{
+    const reg=installRegistry(win);
+    assert.equal(installRegistry(win),reg,"installed once");
+    assert.equal(reg.get("early-ext").label,"Früh","registrations made before the shell are replayed");
+    assert.equal(win.CWLShellExtensionQueue.length,0);
+    let changes=0;const off=reg.subscribe(()=>changes++);
+    const ok={id:"lab-x",label:" Labor X ",badge:"TEST",icon:"nonexistent-icon",roles:["owner"],mount(){}};
+    assert.equal(reg.register(ok),true);assert.equal(changes,1);
+    const e=reg.get("lab-x");assert.equal(e.label,"Labor X");assert.equal(e.icon,"more","unknown icon falls back");assert.equal(e.group,"more");assert.ok(Object.isFrozen(e));
+    assert.equal(reg.register({...ok,label:"Anderes"}),false,"duplicate id never overrides");assert.equal(reg.get("lab-x").label,"Labor X");
+    for(const bad of [null,{},{id:"X",label:"a",mount(){}},{id:"ok-id",label:"",mount(){}},{id:"ok-id",label:"a"},{id:"ok-id",label:"a",mount(){},group:"header"},{id:"ok-id",label:"a",mount(){},roles:[]},{id:"ok-id",label:"a",mount(){},roles:["admin"]},{id:"ok-id",label:"a",mount(){},badge:"zu-lang-fuer-badge"},{id:"__proto__",label:"a",mount(){}},{id:"a".repeat(60),label:"a",mount(){}}])
+      assert.equal(reg.register(bad),false,JSON.stringify(bad)+" rejected");
+    assert.equal(changes,1,"rejected registrations do not notify");
+    assert.deepEqual(reg.visibleFor("owner").map(x=>x.id).sort(),["early-ext","lab-x"]);
+    assert.deepEqual(reg.visibleFor("viewer").map(x=>x.id),["early-ext"],"default roles are owner/editor/viewer");
+    assert.deepEqual(reg.visibleFor("guest"),[],"guests never see extensions unless an extension asks for it");
+    reg.register({id:"guest-ok",label:"G",roles:["guest"],mount(){}});assert.deepEqual(reg.visibleFor("guest").map(x=>x.id),["guest-ok"]);
+    off();reg.register({id:"later-ext",label:"L",mount(){}});assert.equal(changes,2,"unsubscribed listener is not called");
+    reg.subscribe(()=>{throw new Error("listener bug")});assert.equal(reg.register({id:"safe-ext",label:"S",mount(){}}),true,"a throwing listener cannot break registration");
+  }finally{console.warn=warn}
+});
+
+test("extension host: mounts once per extension, runs cleanup on leave, isolates failures",async()=>{
+  const {createExtensionHost}=await imp("extensions.mjs");
+  const mk=()=>({className:"",attrs:{},children:[],setAttribute(k,v){this.attrs[k]=v},replaceChildren(...c){this.children=c},append(...c){this.children.push(...c)}});
+  const doc={createElement:()=>mk()};
+  const warn=console.warn;console.warn=()=>{};
+  try{
+    const host=createExtensionHost(doc);let mounted=0,cleaned=0;
+    const ext={id:"a-ext",mount(){mounted++;return()=>{cleaned++}}};
+    const el=host.show(ext,()=>({}));assert.equal(el.attrs["data-ext"],"a-ext");assert.equal(host.activeId,"a-ext");
+    assert.equal(host.show(ext,()=>({})),el,"re-render of the shell keeps the same container");assert.equal(mounted,1);
+    await Promise.resolve();host.leave();assert.equal(cleaned,1);assert.equal(host.activeId,null);host.leave();assert.equal(cleaned,1,"cleanup runs once");
+    host.show(ext,()=>({}));assert.equal(mounted,2,"entering again mounts again");
+    host.show({id:"b-ext",mount(){return Promise.resolve(()=>{cleaned+=10})}},()=>({}));await Promise.resolve();await Promise.resolve();
+    host.leave();assert.ok(cleaned>=12,"async cleanup is honoured");
+    const thrower=createExtensionHost(doc);const t=thrower.show({id:"bad-ext",mount(){throw new Error("boom")}},()=>({}));
+    assert.ok(t.children.length===1,"a throwing extension shows a neutral message and does not throw");
+    const rejecting=createExtensionHost(doc);const r=rejecting.show({id:"rej-ext",mount(){return Promise.reject(new Error("async boom"))}},()=>({}));
+    await new Promise(res=>setTimeout(res,5));assert.ok(r.children.length===1);
+    const late=createExtensionHost(doc);let lateCleaned=0;late.show({id:"late-ext",mount(){return new Promise(res=>setTimeout(()=>res(()=>{lateCleaned++}),5))}},()=>({}));
+    late.leave();await new Promise(res=>setTimeout(res,15));assert.equal(lateCleaned,1,"cleanup that arrives after leaving still runs");
+  }finally{console.warn=warn}
+});

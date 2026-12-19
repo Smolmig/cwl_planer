@@ -238,3 +238,6 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-pick input{width:20px;height:20px;accent-color:var(--pl-gold)}
 .pl-pick .pl-row-title{display:block;overflow-wrap:anywhere}
 .pl-pick small{display:block;color:var(--pl-muted);font-size:12px}
+
+/* Extension container: the extension renders inside, the shell only provides tokens and spacing. */
+.pl-ext-host{display:block;min-height:120px;padding:0;margin:0;contain:layout style}

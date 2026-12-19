@@ -182,6 +182,21 @@ Alle Pakete ändern die Monolith-Datei `cloud-app.html` bzw. `cloud-sync.mjs`. *
 7. **Problem melden:** datensparsame Vorschau bevorzugt oder privater In-App-Meldeweg (#46)?
 8. **Import-Ersetzung:** Soll der Backup-Import optional „als neues Profil“ anbieten?
 
+## 7a. Entscheidungsvorlage für Oliver (19.12.2026) – die acht Aufräum-Fragen in Kürze
+
+Jede Frage mit meiner Empfehlung und dem, was dann passiert. **Nichts davon wird ohne dein Ja umgesetzt oder entfernt.** Die neue Oberfläche auf der Testseite zeigt die Empfehlungen bereits so, damit du sie ansehen kannst; zurückbauen ist jederzeit möglich.
+
+1. **Zahnrad nur noch als Schnellmenü?** Empfehlung: **Ja.** Im Zahnrad bleiben Darstellung, Version/„Neu in…“ und Clan & Konto. Profile, CWL-Grunddaten und Backup liegen nur noch unter „Mehr“. Heute gibt es dieselben Karten auf zwei Wegen, das verwirrt. Kein Funktionsverlust.
+2. **Namen der Reiter.** Empfehlung: „Mitglieder“ heißt **Kader**, „Einsätze/Übersicht“ überall **Einsätze**. Die fünf Hauptpunkte sind dann Plan · Kader · Einsätze · Statistik · Clan-Tools (Mehr für Rest). Reine Beschriftung.
+3. **Statistik: 6 Reiter auf 4 bündeln?** Empfehlung: **Ja:** Überblick · Spieler · Vergleich · Verlauf (Ranked und Kriegsarchiv wandern dort hinein, nichts geht verloren). Im Gastmodus bleibt der Reiter sichtbar, sagt aber ehrlich „Keine Daten“, statt zu verschwinden, damit Gäste sehen, was ein Konto bringt.
+4. **Brauchst du echten Offline-Start?** Hier brauche ich deine Antwort. Wenn **nein**, kann die alte Offline-Seite (`index.html`) nach einer Übergangszeit durch einen Umzugshinweis ersetzt werden. Wenn **ja**, muss der Gastplaner der neuen App vorab zwischengespeichert werden (mehr Aufwand). Frühestens nach dem Eventende 28.12. und der Januar-CWL, nie ohne Backup-Anleitung.
+5. **Alte Seiten entfernen?** Empfehlung: `cloud-pilot.html` (unverlinkte Alpha-Seite gegen die echte Datenbank) und die öffentlichen Design-Labore **entfernen**, `README.txt` durch eine kurze README ersetzen (die Historie steht im Changelog). `cwl-demo.html` später als **Demo-Clan** im Gastmodus weiterverwenden statt als eigene Seite. Vorher prüfe ich die Anmelde-Rücksprungliste, damit nichts bricht.
+6. **Themes.** Empfehlung: **nur Dunkel, Hell und „System“** (Grind Obsidian), die vier alten Themes entfallen. Gespeicherte alte Themes werden automatisch auf Dunkel/Hell abgebildet. Das spart Pflege und Testaufwand.
+7. **Problem melden.** Empfehlung: **datensparsame Vorschau**: Du siehst genau, was gesendet würde, optionale Angaben (z. B. Gerät) lassen sich abwählen. Kein vollständiger Browser-String, keine Profilwerte. Ein privater Meldeweg in der App folgt später mit dem Backend.
+8. **Backup-Import „als neues Profil“?** Empfehlung: **Ja,** als Standard bei vorhandenem Profil: Import legt ein neues Profil an, das bestehende wird nur nach ausdrücklicher Bestätigung ersetzt. Das schließt das Risiko, versehentlich Daten zu überschreiben.
+
+**Nächster Schritt nach deinen Antworten:** Ich setze die bestätigten Punkte in der neuen Oberfläche um; Entfernen von Dateien oder Funktionen erst nach separatem Ja zum jeweiligen Punkt.
+
 ## 8. Abgrenzung und Doku-Gate
 
 - Keine Produktions-/TEST-Änderung, keine Datenbankabfrage, keine Funktionsentfernung, kein Release. Screenshots/Skripte nutzen ausschließlich synthetische Daten; Messskripte liegen nicht im Repo (Ergebnisse stehen hier).

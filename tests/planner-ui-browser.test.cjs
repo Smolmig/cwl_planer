@@ -800,3 +800,33 @@ test("lineup dialog offers the same candidates as the existing app: a non-regist
     assert.deepEqual(p.errors,[]);await p.ctx.close();
   }finally{await browser.close();server.close()}
 });
+
+test("extension slot: stays empty without extensions, lists a registered extension, mounts once, cleans up, respects roles",{timeout:120000},async()=>{
+  const server=await serve(),base="http://127.0.0.1:"+server.address().port,browser=await launch();
+  try{
+    // 1) no extension: no entry anywhere, deep link shows a neutral message
+    let p=await open(browser,base,{role:"owner",nav:"A"});
+    await go(p,"mehr");assert.equal(await p.locator("text=Erweiterungen").count(),0,"slot stays empty without an extension");
+    await go(p,"ext/demo-ext");assert.match(await p.locator(".pl-main").innerText(),/nicht installiert/);
+    assert.deepEqual(p.errors,[]);await p.ctx.close();
+    // 2) variant A: listed under Mehr
+    p=await open(browser,base,{role:"owner",nav:"A",ext:"./demo-extension.mjs"});
+    await go(p,"mehr");await p.locator('[data-key="ext:demo-ext"]').click();await p.waitForSelector('[data-key="demo-ext-toast"]');
+    assert.match(await p.locator('[data-key="demo-ext-info"]').innerText(),/Rolle: owner · Clan: #2PQ · Darstellung: dark/);
+    await p.locator('[data-key="demo-ext-toast"]').click();assert.match(await p.locator(".pl-toast").innerText(),/Hinweis der Erweiterung/);
+    // shell re-render (theme switch) keeps the same container, no second mount
+    await p.evaluate(()=>window.__planner.ctx.set({themeMode:"light"}));await p.waitForTimeout(80);
+    assert.equal(await p.evaluate(()=>window.__demoExtMounted),1,"mounted once");assert.equal(await p.evaluate(()=>window.__demoExtCleaned||0),0);
+    assert.equal(await overflow(p),0);assert.deepEqual(await smallTargets(p),[]);
+    await go(p,"plan");assert.equal(await p.evaluate(()=>window.__demoExtCleaned),1,"cleanup when the route is left");
+    assert.deepEqual(p.errors,[]);assert.deepEqual(p.external,[]);await p.ctx.close();
+    // 3) variant B: listed in Einstellungen
+    p=await open(browser,base,{role:"owner",nav:"B",ext:"./demo-extension.mjs"});
+    await go(p,"einstellungen");assert.equal(await p.locator('[data-key="ext:demo-ext"]').count(),1);await p.ctx.close();
+    // 4) guest never sees it, deep link says it is not released for the role
+    p=await open(browser,base,{role:"guest",nav:"A",ext:"./demo-extension.mjs"});
+    await go(p,"mehr");assert.equal(await p.locator('[data-key="ext:demo-ext"]').count(),0);
+    await go(p,"ext/demo-ext");assert.match(await p.locator(".pl-main").innerText(),/nicht freigegeben/);assert.equal(await p.evaluate(()=>window.__demoExtMounted||0),0,"never mounted for a forbidden role");
+    assert.deepEqual(p.errors,[]);await p.ctx.close();
+  }finally{await browser.close();server.close();}
+});
