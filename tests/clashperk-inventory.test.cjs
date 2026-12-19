@@ -118,12 +118,83 @@ for n,(i,b) in data.items():out.writestr(i,b)
 out.close()`;
  assert.equal(spawnSync("python3",["-I","-c",py,f,"87.5","12.49","99.5"],{encoding:"utf8"}).status,0);
  const r=verify(["#000002","--now","2026-01-01T00:00:00Z",dir]);
- assert.equal(r.status,0,r.stdout+r.stderr);
+ // Why status 0 OR 3 is accepted here: the edited destruction no longer agrees with the CWL Stats workbook of the same set
+ // ("CWL-Rundenergebnis passt nicht zum Angriffslog"), so the app refuses the whole CWL Stats family. The independent side
+ // deliberately does NOT re-implement that consistency rule (it matches rounds by opponent tag and attack set only), therefore
+ // it still expects the CWL rows and the verdict becomes MANUELL (3), never PASS and never FAIL. Status 0 is the case without
+ // such a workbook. What this test proves is the rounding of the war values, not the CWL Stats.
+ assert.ok([0,3].includes(r.status),r.stdout+r.stderr);
  assert.ok(jsonOf(r.stdout).vergleich.filter(x=>x.name.startsWith("Werte")).every(x=>x.result==="PASS"));
+ assert.ok(!jsonOf(r.stdout).zusatzvergleich.some(x=>x.result==="FAIL"),"inconsistent CWL Stats are refused, not mis-stored");
 });
 
 test("error output stays generic by default (sheet names carry clan names/tags); detail is opt-in and local",()=>{
  const src=fs.readFileSync(path.join(__dirname,"../scripts/clashperk/verify-originals.mjs"),"utf8");
  assert.match(src,/--details/);
  assert.doesNotMatch(src,/console\.error\("Prüfung abgebrochen: "\+String\(e\?\.message/);
+});
+
+test("additional evidence (Season decision/values, Members values, complete-missed wars): exact is PASS, any deviation is FAIL or MANUELL",async()=>{
+ const {judgeAdditional}=await import("../scripts/clashperk/verify-judge.mjs");
+ const exp={completeMissedWars:10,completeMissedWarsDigest:"w",
+  seasons:[{rows:5,nameRows:5,known:4,strong:true,digest:"s1"},{rows:5,nameRows:1,known:4,strong:false,digest:"s2"}],
+  members:[{rows:5,known:4,day:"2026-12-15",digest:"m"}]};
+ const ok={completeMissedWars:10,completeMissedWarsDigest:"w",seasonSheetsAuto:1,seasonDigestsAuto:["s1"],seasonRowsAccepted:8,
+  seasonDigestsAccepted:["s2","s1"],memberPlayers:4,memberDigest:"m"};
+ const res=g=>judgeAdditional(exp,{...ok,...g}).filter(r=>r.result!=="PASS").map(r=>r.result);
+ assert.deepEqual(res({}),[]);
+ assert.deepEqual(res({memberDigest:"x"}),["FAIL"],"one wrong member value");
+ assert.deepEqual(res({seasonDigestsAccepted:["s1","zz"]}),["FAIL"],"one wrong season value");
+ assert.deepEqual(res({seasonSheetsAuto:2,seasonDigestsAuto:["s1","s2"]}),["FAIL","FAIL"],"a weak sheet taken without the dialog");
+ assert.deepEqual(res({seasonRowsAccepted:9}),["FAIL"],"more players than known");
+ assert.deepEqual(res({memberPlayers:3,memberDigest:"x"}),["MANUELL","FAIL"]);
+ assert.deepEqual(res({completeMissedWars:11}),["FAIL"],"claims a complete missed log for too many wars");
+ assert.deepEqual(res({completeMissedWars:9}),["MANUELL"]);
+ assert.deepEqual(res({completeMissedWarsDigest:"other"}),["FAIL"],"same number, other wars");
+ assert.deepEqual(judgeAdditional({completeMissedWars:0,completeMissedWarsDigest:"e",seasons:[],members:[]},{completeMissedWars:0,completeMissedWarsDigest:"e"}).map(r=>r.result),["PASS","PASS"],"absent file types give no row");
+});
+
+test("Aurora synthetic set: additional comparison runs and nothing in it fails",()=>{
+ const r=verify(["#000002","--now","2026-01-01T00:00:00Z",AURORA]);
+ const more=jsonOf(r.stdout).zusatzvergleich;
+ assert.ok(more.length>=2);assert.ok(more.every(x=>x.result==="PASS"),JSON.stringify(more));
+});
+
+test("CWL Stats, War Stats and Clan Capital: exact is PASS; wrong value, missing or extra rows are never PASS",async()=>{
+ const {judgeAdditional}=await import("../scripts/clashperk/verify-judge.mjs");
+ const ev=()=>({round:{lines:56,digest:"r"},defense:{lines:305,digest:"d"},ranking:{lines:32,digest:"k"},league:{lines:342,digest:"l"},
+  capital:{lines:70,digest:"c"},"war@undated":{files:2,digests:["w1","w2"]}});
+ const exp={completeMissedWars:1,completeMissedWarsDigest:"x",evidence:ev()};
+ const run=g=>judgeAdditional(exp,{completeMissedWars:1,completeMissedWarsDigest:"x",evidence:{...ev(),...g}}).filter(r=>r.result!=="PASS").map(r=>r.name.split(":")[0]+":"+r.result);
+ assert.deepEqual(run({}),[]);
+ assert.deepEqual(run({ranking:{lines:32,digest:"other"}}),["CWL Stats:FAIL"],"swapped column in the ranking");
+ assert.deepEqual(run({capital:{lines:70,digest:"other"}}),["Clankapital:FAIL"]);
+ assert.deepEqual(run({"war@undated":{files:2,digests:["w1","zz"]}}),["War Stats:FAIL"]);
+ assert.deepEqual(run({"war@undated":{files:1,digests:["w1"]}}),["War Stats:MANUELL","War Stats:FAIL"],"one file dropped");
+ assert.deepEqual(run({league:{lines:343,digest:"l"}}),["CWL Stats:FAIL"],"more rows than the files hold");
+ const none=judgeAdditional(exp,{completeMissedWars:1,completeMissedWarsDigest:"x",evidence:{}}).filter(r=>r.result!=="PASS").map(r=>r.result);
+ assert.ok(none.length>=11&&none.every(r=>r==="MANUELL"),"nothing imported although the files hold data is never PASS, but not a FAIL either");
+ assert.deepEqual(judgeAdditional({completeMissedWars:0,completeMissedWarsDigest:"e"},{completeMissedWars:0,completeMissedWarsDigest:"e"}).map(r=>r.result),["PASS","PASS"],"file types that are absent give no row");
+});
+
+test("mutation: anything the app stores that the independent side cannot derive is FAIL (unknown kinds, Season/Members without file)",async()=>{
+ const {judgeAdditional}=await import("../scripts/clashperk/verify-judge.mjs");
+ const base={completeMissedWars:1,completeMissedWarsDigest:"x"};
+ const exp={...base,evidence:{ranking:{lines:3,digest:"k"}}};
+ const ok={...base,evidence:{ranking:{lines:3,digest:"k"}}};
+ const fails=(e,g)=>judgeAdditional(e,g).filter(r=>r.result==="FAIL").map(r=>r.name);
+ assert.deepEqual(fails(exp,ok),[]);
+ // a kind the checker has no label for (and one it does) that the files do not prove
+ assert.deepEqual(fails(exp,{...ok,evidence:{...ok.evidence,units:{lines:5,digest:"u"}}}),["Gespeicherte Belegart ohne Beleg in den Dateien: units"]);
+ assert.deepEqual(fails(exp,{...ok,evidence:{...ok.evidence,"raid@undated":{files:1,digests:["r"]}}}),["Gespeicherte Belegart ohne Beleg in den Dateien: raid@undated"]);
+ assert.deepEqual(fails(exp,{...ok,evidence:{...ok.evidence,capital:{lines:1,digest:"c"}}}),["Gespeicherte Belegart ohne Beleg in den Dateien: capital"]);
+ assert.deepEqual(fails(exp,{...ok,seasonRowsAccepted:2}),["Season: gespeichert, ohne Season-Datei"]);
+ assert.deepEqual(fails(exp,{...ok,memberPlayers:2}),["Members: gespeichert, ohne Members-Datei"]);
+ assert.ok(!JSON.stringify(judgeAdditional(exp,{...ok,evidence:{...ok.evidence,units:{lines:5,digest:"u"}}})).match(/#[0289PYLQGRJCUV]{3,}/),"kind names only");
+});
+
+test("Aurora: raids (one weekend dated through the capital totals, several weekends undated) are derived independently, not just tolerated",()=>{
+ const r=verify(["#000002","--now","2026-01-01T00:00:00Z",AURORA]);
+ const names=jsonOf(r.stdout).zusatzvergleich.map(x=>x.name).join("|");
+ assert.match(names,/Raids \(ein Wochenende, datiert\)/);assert.match(names,/Raids \(mehrere Wochenenden\)/);
 });
