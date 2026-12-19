@@ -326,9 +326,32 @@ function goldpassAccess(cloud,kind="goldpass"){
   return {owner:true,clanId:c.clanId,clanTag:c.clanTag,session:kind==="activity"?c.activitySession:c.goldpassSession};
 }
 
+/* ---- Einladungen / Zugang (cloud-sync.mjs: isInviteCode, createInvite, joinInvite, unblockAccessMember) ----
+ * Client gates only; membership, expiry and blocking are decided by the database RPCs. ---- */
+const isInviteCode=v=>/^(?:[a-zA-Z0-9_-]{12}|[a-zA-Z0-9_-]{24})$/.test(String(v||""));
+/** Owner and Vize may invite; single-use links are valid for 7 days, group links carry an optional label (max 60). */
+function createInviteGate({role,reusable,label}){
+  if(!["owner","editor"].includes(role))return {ok:false,error:"Nur Besitzer und Vize können einladen."};
+  const text=String(label==null?"":label).trim();
+  if(text.length>60)return {ok:false,error:"Die Bezeichnung darf maximal 60 Zeichen haben."};
+  return {ok:true,error:null,reusable:reusable===true,label:reusable===true?(text||null):null};
+}
+/** A 24-character code is a group link, a 12-character code a named single-use invitation. */
+function joinInviteGate({code,name}){
+  if(!isInviteCode(code))return {ok:false,error:"Bitte einen gültigen Einladungscode eingeben."};
+  const n=String(name==null?"":name).trim();
+  if(!n||n.length>60)return {ok:false,error:"Bitte zuerst deinen Ingame-Namen eingeben."};
+  return {ok:true,error:null,rpc:String(code).length===24?"cwl_redeem_reusable_invite":"cwl_redeem_named_invite",name:n};
+}
+/** Owner may lift any block, a Vize only the block he/she set on a viewer. */
+function unblockGate({role,member,userId}){
+  const m=member||{};
+  return role==="owner"||(role==="editor"&&m.blocked_role==="viewer"&&m.blocked_by===userId&&userId!=null)?{ok:true,error:null}:{ok:false,error:"Keine Berechtigung zum Entsperren."};
+}
+
 const api=Object.freeze({STRENGTH_KEYS,normalizePlayerTag,memberById,allKnownMembers,playerSnapshot,normalizeSnapshot,normalizeSnapshots,
   lineupPlayer,playedCount,playedPrefixLength,lastUnlockableDay,usedInLockedDay,reviewLockedForVize,canConfirmDay,buildLockEntry,
-  confirmDay,canUnlockDay,confirmedPlanningLocks,REVIEW_PAUSED_MESSAGE,reviewErrorMessage,approveGate,submitSuggestionGate,decideSuggestionGate,manualRosterRestricted,apiManagedRosterMember,manualStrengthAllowed,removeMembers,REMOVE_BLOCKED_API,REMOVE_BLOCKED_REVIEW,effectiveStatus,futureEligibilityCount,fairnessCandidateScore,rotationStats,rotationWeightLabel,availabilityLabel,setFirstDay,setOutFromDay,displayMemberName,sortIdsByMemberOrder,FIRST_DAY_ERROR,OUT_FROM_ERROR,METRICS,memberMetric,memberFormMode,memberMetricValue,currentCwlTripleRate,currentCwlDisplayProgress,managementOpenCases,managementRowSummary,goldpassAccess});
+  confirmDay,canUnlockDay,confirmedPlanningLocks,REVIEW_PAUSED_MESSAGE,reviewErrorMessage,approveGate,submitSuggestionGate,decideSuggestionGate,manualRosterRestricted,apiManagedRosterMember,manualStrengthAllowed,removeMembers,REMOVE_BLOCKED_API,REMOVE_BLOCKED_REVIEW,effectiveStatus,futureEligibilityCount,fairnessCandidateScore,rotationStats,rotationWeightLabel,availabilityLabel,setFirstDay,setOutFromDay,displayMemberName,sortIdsByMemberOrder,FIRST_DAY_ERROR,OUT_FROM_ERROR,METRICS,memberMetric,memberFormMode,memberMetricValue,currentCwlTripleRate,currentCwlDisplayProgress,managementOpenCases,managementRowSummary,goldpassAccess,isInviteCode,createInviteGate,joinInviteGate,unblockGate});
 if(typeof module!=="undefined"&&module.exports)module.exports=api;
 root.CWLPlanRules=api;
 })(typeof globalThis!=="undefined"?globalThis:this);
