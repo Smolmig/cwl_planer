@@ -21,18 +21,18 @@ Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein M
 **Koordination – Nutzerentscheidung 18.12.2026:** Der Claude-Koordinator kann bei Bedarf die Projektkoordination statt ChatGPT übernehmen (z. B. bei erschöpftem GPT-Kontingent); GPT/Codex bleiben gleichwertig. Rollen, Reviewregeln und Grenzen in [AGENT_WORKFLOW](AGENT_WORKFLOW.md#alternative-rollenverteilung-claude-koordination). Freigabegrenzen und laufende Threads (#492, #495, #496) unverändert; Koordination nur auf Nutzeranstoß.
 
 
-### ClashPerk-Zusatzdaten – Restgate #492 (Stand 19.12., aus Fachvertrag/Abnahmedoku von Head `b8bd3d06`)
+### ClashPerk-Zusatzdaten – Restgate #492 (fortgeschrieben 19.12., Head `bdd44051`, CI grün, 1 Check übersprungen)
 
-Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS (Menge und Wert). **Nicht unabhängig bewiesen** und deshalb offen (nie als bestanden werten):
+Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an deinen Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, ein Test, Doku; keine App-Datei, keine Migration, nicht im laufenden TEST-Deployment). Das ist ein **Selbstbericht des Entwicklungsthreads**; unabhängig geprüft ist es nicht.
 
-| Datenart | Ist (Branch) | Was fehlt für „abgeschlossen“ |
+| Datenart | Stand | Offen |
 | --- | --- | --- |
-| Season Stats (2 Blätter) | Übernahme über Namenszuordnung (Namensmehrheit UND Hälfte bekannt; 40/35 bekannte Spieler), Zeitraum aus Blattname | Unabhängiger Soll-Wert-Test an den Originalen (nur Mengen/Werte der Kern-Typen bewiesen); Clanname ist nicht API-synchron (`cwl_clans.name` nutzerändernbar) → Risiko Fehlzuordnung dokumentiert, Server prüft nur Spielerüberschneidung; Meldung „Clan-Name fehlt“ statt „passt nicht“ |
-| Clan Members (1 Blatt) | Datum aus Datei (15.12.) oder Datumsfeld, nur nach ausdrücklicher Bestätigung | Praxislauf Datumsdialog (iPhone/Safari offen); Soll-Wert-Nachweis der übernommenen Felder |
-| Letzte Kriege (2 Blätter) | Bewusst nicht übernommen (kein Zeitraum im Inhalt) | Entscheidung: dauerhaft auslassen oder als undatierte, clan-gebundene Evidenz speichern (Migration-Gate). Empfehlung: auslassen, bis ein konkreter Statistiknutzen belegt ist |
-| Missed-Einträge älter als die vom Export abgedeckten Kriege (Ziel: >100 Kriege; Limit im Repo nicht belegt, Quelle prüfen) | 111 Einträge ohne Attack-Log-Krieg werden ausgelassen, nie als 0 gewertet | Nenner sauber halten („k. A.“/Untergrenze); fehlende Historie nur über zusätzliche Quellen (CWL-Missed-/Lineup-Log, siehe `CLASHPERK_CWL_HISTORY_REQUEST.md`), nicht erraten |
+| Season Stats | Soll-Wert-Test an den Originalen PASS (Nov-Blatt automatisch; Jan–Feb-Blatt löst bewusst den Dialog aus, nur 21 von 51 tragen den Clan-Namen; nach Bestätigung 75 Zeilen identisch) | Praxisprüfung des Dialogs; Clanname nicht API-synchron (im Fachvertrag) |
+| Clan Members | 35 von 44 bekannt, übernommene Felder in Menge und Wert PASS, Datum 15.12. aus der Datei | iPhone-Datumsfeld |
+| Letzte Kriege | weiter ausgelassen; Entscheidungsvorlage, Empfehlung „auslassen“ | Entscheidung von Oliver nur, falls Speicherung gewünscht |
+| Missed ohne Attack-Log-Krieg | 111 bleiben unbekannt (nie 0); 194 von 200 Kriegen mit `missed_log_complete`, Menge identisch mit unabhängiger Berechnung; beide Attack-Logs haben genau 100 Kriege (Quell-Höchstlimit unbelegt) | Historie nur über zusätzliche Quellen |
 
-Zusätzlich offen: Import-UAT (Szenarien 11/12) gegen den tatsächlich bereitgestellten TEST-SHA in Chromium und WebKit, iPhone-Datumsfeld, Backup/Restore-Gate vor Produktion. Code-Nacharbeit nur auf dem Branch von #492; kein eigenes TEST-Deployment außerhalb des gemeinsamen Kandidaten (Labor-Thread).
+Weiter offen: CWL Stats, War Stats, Raids, Clankapital (nicht unabhängig bewiesen), UAT gegen den bereitgestellten TEST-SHA (Chromium/WebKit), unabhängige Prüfung des Deltas `b8bd3d06..bdd44051`, Praxisabnahme, #213. Neue #492-Commits gehören in einen späteren Kandidaten.
 
 ## Produktiver Stand: v1.74.0
 
