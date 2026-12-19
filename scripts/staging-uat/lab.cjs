@@ -109,7 +109,13 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
    await p.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
    await p.locator("#cwl-lab-tile").waitFor({state:"attached",timeout:45000});
    await p.evaluate(()=>document.getElementById("cwl-lab-tile").click());
-   await p.locator("text=Abnahme-Checkliste").waitFor({timeout:30000});await p.getByRole("tab",{name:"Simulation"}).click();
+   await p.locator("text=Abnahme-Checkliste").waitFor({timeout:30000});
+   // Übersicht: Szenario „CWL mitten drin“ per Klick aufbauen (echte Test-DB), danach Planerprofil des Simulationsclans lesen
+   await p.locator('[data-scn="cwl-mid"] button:has-text("Aufbauen")').click();
+   await p.waitForSelector("text=/Szenario „CWL mitten drin.*aufgebaut/",{timeout:90000});
+   const prd=await ctx.get(API+"/rest/v1/cwl_cloud_profiles?clan_id=eq."+sc.id+"&select=profile_json",{headers:H(s)});assert.equal(prd.status(),200);
+   const pj=(await prd.json())[0].profile_json;assert.equal(pj.members.length,20,"Aufbauen: 20 Mitglieder");assert.deepEqual(pj.locks.map(l=>l.locked),[true,true,true,false,false,false,false],"Aufbauen: Tag 1–3 gesperrt");
+   await p.getByRole("tab",{name:"Simulation"}).click();
    await p.locator("#cwl-lab-simwrite").waitFor({timeout:30000});
    assert.equal(await p.locator("text=Private Praxisclans").count(),0,"CI sieht keinen Praxisbereich");
    await p.selectOption('select[aria-label="Szenario"]',"cwl-7-days");await p.check("#cwl-lab-simwrite");await p.click("text=Alle Schritte");
