@@ -1,7 +1,7 @@
 // Guest roster loading. The shell talks ONLY to this interface:
 //   load(tag) -> Promise<{clan:{tag,name}, members:[{id,name,playerTag,townHall,...}], loadedAt}>
 // A rejected promise carries {code: invalid_tag|not_found|rate_limited|network, message}.
-// The fixture adapter lives in fixture-source.mjs (never shipped). The production adapter must call a bounded
+// The fixture adapter lives in the preview-only fixture module (never shipped). The production adapter must call a bounded
 // server-side proxy (rate limit, cache, no service key in the browser) - see #356.
 
 export class RosterError extends Error {

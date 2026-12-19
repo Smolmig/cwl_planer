@@ -1,0 +1,33 @@
+// GENERIERT aus planner-ui/source.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
+// Data source contract of the app shell. The shell reads and changes clan data ONLY through this object.
+// Implementations: the preview-only fixture module (preview/tests, never shipped), the empty product default below, and the
+// adapters of the existing app (added view by view, see docs/APP_SHELL_PARITY_MATRIX.md section 9).
+//
+//   kind                       "fixture" | "empty" | "cloud"
+//   clans                      [{tag,name,role,members,lastSeen}] clans the signed-in user can switch between
+//   access                     [{name,role,you?}] people with access to the active clan (Clan & Konto)
+//   actions                    [{id,title,detail,level}] open management cases (Clan-Tools)
+//   roster                     { load(tag) } public roster lookup (guest), see roster-source.mjs
+//   refresher                  { run(mode) -> {at, ids, simulated?} } manual data refresh, see data-status.mjs
+//   initialWorkspace(opts)     clan-scoped workspace for the first render (all clan data as ONE unit)
+//   switchWorkspace(tag, ctx)  workspace of another clan (replaced as one unit, never merged)
+import { emptyWorkspace } from "./shell-workspace.mjs";
+import { createUnavailableRosterSource, createUnavailableRefreshSource } from "./shell-roster-source.mjs";
+
+export function createEmptySource() {
+  return {
+    kind: "empty", clans: [], access: [], actions: [],
+    roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
+    initialWorkspace() { return emptyWorkspace(); },
+    switchWorkspace() { return emptyWorkspace(); },
+  };
+}
+
+const REQUIRED = ["kind", "clans", "access", "actions", "roster", "refresher", "initialWorkspace", "switchWorkspace"];
+/** Fails fast (with the missing member) instead of rendering half-connected data. */
+export function assertSource(src) {
+  if (!src || typeof src !== "object") throw new TypeError("Datenquelle fehlt");
+  for (const k of REQUIRED) if (!(k in src)) throw new TypeError("Datenquelle unvollständig: " + k);
+  if (typeof src.roster.load !== "function" || typeof src.refresher.run !== "function") throw new TypeError("Datenquelle unvollständig: roster/refresher");
+  return src;
+}

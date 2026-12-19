@@ -1,5 +1,5 @@
 // Data source contract of the app shell. The shell reads and changes clan data ONLY through this object.
-// Implementations: fixture-source.mjs (preview/tests, never shipped), the empty product default below, and the
+// Implementations: the preview-only fixture module (preview/tests, never shipped), the empty product default below, and the
 // adapters of the existing app (added view by view, see docs/APP_SHELL_PARITY_MATRIX.md section 9).
 //
 //   kind                       "fixture" | "empty" | "cloud"
