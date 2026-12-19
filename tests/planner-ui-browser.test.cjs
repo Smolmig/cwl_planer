@@ -238,7 +238,7 @@ test("data status: honest popover, role-aware refresh, focus and scroll survive 
     await page.locator('[data-key="refresh-inline"]').click();await page.waitForTimeout(50);assert.equal(await page.locator('[data-key="refresh-inline"]').count(),0,"gone after refreshing");
     // Focus, caret and scroll survive an automatic background refresh while typing in Kader.
     await go(page,"kader");
-    const q=page.locator('[data-key="kader-q"]');await q.fill("Wald");await q.evaluate(e=>e.setSelectionRange(2,3));
+    const q=page.locator('[data-key="kader-q"]');await q.fill("Wald");await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(60);await q.evaluate(e=>e.setSelectionRange(2,3));
     await page.evaluate(()=>scrollTo(0,200));const y0=await page.evaluate(()=>scrollY);
     await page.evaluate(()=>window.__planner.simulateAutoRefresh());await page.waitForTimeout(80);
     assert.equal(await page.evaluate(()=>document.activeElement?.getAttribute("data-key")),"kader-q","focus kept");
