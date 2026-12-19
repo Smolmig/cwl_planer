@@ -41,6 +41,11 @@ test("DB-E2E Goldpass: komplette CWL im Simulationsclan â†’ Gruppe/Aufstellung â
   `insert into out select 'lineup7',to_jsonb(state) from public.cwl_own_lineup_archives where clan_id=${cid} and day=7;`,
   `insert into out select 'match7',(select to_jsonb(m->>'state') from jsonb_array_elements(group_json->'rounds'->6->'matches') m where m->'clan'->>'tag'=clan_tag) from public.cwl_group_archives where clan_id=${cid};`,
   `insert into out select 'archives',jsonb_build_object('group',(select count(*) from public.cwl_group_archives where clan_id=${cid}),'lineups',(select count(*) from public.cwl_own_lineup_archives where clan_id=${cid}));`,
+  // Ziehungen bleiben auÃŸerhalb von Simulationsclans gesperrt (Staging-Sperre ab 0009 als Trigger): Praxisclan darf kein Ergebnis speichern
+  `do $$ declare c uuid; m text; l uuid; begin select id into strict l from auth.users where email='praxis@cwl.example.invalid'; perform set_config('request.jwt.claim.sub',l::text,true);
+   set local role authenticated; c:=public.cwl_lab_create_practice_clan('Ziehung gesperrt','#PQ0YL29'); reset role;
+   begin insert into public.cwl_goldpass_raffles(clan_id,season,clan_tag,rules,eligibility,organizer_confirmed,official) values(c,'2026-12','#PQ0YL29','{}','{}',true,'{"winnerTag":"#X"}'); m:='accepted'; exception when others then m:=sqlerrm; end;
+   insert into out values('realClanDraw',to_jsonb(m)); end $$;`,
   // Fremder Testadmin (Praxiskonto): weder lesen/ziehen noch archivieren
   as("praxis@cwl.example.invalid"),"set local role authenticated;",
   attempt("outsiderRead",man("read",null)),
@@ -80,5 +85,5 @@ test("DB-E2E Goldpass: komplette CWL im Simulationsclan â†’ Gruppe/Aufstellung â
  assert.match(o.saveAfterDraw,/goldpass_already_drawn/);
  // Archiv-Monotonie und Isolation
  assert.equal(o.lineup7,"warEnded");assert.equal(o.match7,"warEnded");assert.deepEqual(o.archives,{group:1,lineups:7});
- assert.match(o.outsiderRead,/goldpass_owner_only/);assert.match(o.outsiderArchive,/Simulationsclan/);
+ assert.match(o.realClanDraw,/nur in Simulationsclans/,"Ziehung im Praxisclan bleibt gesperrt");assert.match(o.outsiderRead,/goldpass_owner_only/);assert.match(o.outsiderArchive,/Simulationsclan/);
 });
