@@ -21,6 +21,19 @@ Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein M
 **Koordination – Nutzerentscheidung 18.12.2026:** Der Claude-Koordinator kann bei Bedarf die Projektkoordination statt ChatGPT übernehmen (z. B. bei erschöpftem GPT-Kontingent); GPT/Codex bleiben gleichwertig. Rollen, Reviewregeln und Grenzen in [AGENT_WORKFLOW](AGENT_WORKFLOW.md#alternative-rollenverteilung-claude-koordination). Freigabegrenzen und laufende Threads (#492, #495, #496) unverändert; Koordination nur auf Nutzeranstoß.
 
 
+### ClashPerk-Zusatzdaten – Restgate #492 (Stand 19.12., aus Fachvertrag/Abnahmedoku von Head `b8bd3d06`)
+
+Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS (Menge und Wert). **Nicht unabhängig bewiesen** und deshalb offen (nie als bestanden werten):
+
+| Datenart | Ist (Branch) | Was fehlt für „abgeschlossen“ |
+| --- | --- | --- |
+| Season Stats (2 Blätter) | Übernahme über Namenszuordnung (Namensmehrheit UND Hälfte bekannt; 40/35 bekannte Spieler), Zeitraum aus Blattname | Unabhängiger Soll-Wert-Test an den Originalen (nur Mengen/Werte der Kern-Typen bewiesen); Clanname ist nicht API-synchron (`cwl_clans.name` nutzerändernbar) → Risiko Fehlzuordnung dokumentiert, Server prüft nur Spielerüberschneidung; Meldung „Clan-Name fehlt“ statt „passt nicht“ |
+| Clan Members (1 Blatt) | Datum aus Datei (15.12.) oder Datumsfeld, nur nach ausdrücklicher Bestätigung | Praxislauf Datumsdialog (iPhone/Safari offen); Soll-Wert-Nachweis der übernommenen Felder |
+| Letzte Kriege (2 Blätter) | Bewusst nicht übernommen (kein Zeitraum im Inhalt) | Entscheidung: dauerhaft auslassen oder als undatierte, clan-gebundene Evidenz speichern (Migration-Gate). Empfehlung: auslassen, bis ein konkreter Statistiknutzen belegt ist |
+| Missed-Einträge älter als die vom Export abgedeckten Kriege (Ziel: >100 Kriege; Limit im Repo nicht belegt, Quelle prüfen) | 111 Einträge ohne Attack-Log-Krieg werden ausgelassen, nie als 0 gewertet | Nenner sauber halten („k. A.“/Untergrenze); fehlende Historie nur über zusätzliche Quellen (CWL-Missed-/Lineup-Log, siehe `CLASHPERK_CWL_HISTORY_REQUEST.md`), nicht erraten |
+
+Zusätzlich offen: Import-UAT (Szenarien 11/12) gegen den tatsächlich bereitgestellten TEST-SHA in Chromium und WebKit, iPhone-Datumsfeld, Backup/Restore-Gate vor Produktion. Code-Nacharbeit nur auf dem Branch von #492; kein eigenes TEST-Deployment außerhalb des gemeinsamen Kandidaten (Labor-Thread).
+
 ## Produktiver Stand: v1.74.0
 
 - [v1.74.0](https://github.com/Smolmig/cwl_planer/releases/tag/v1.74.0) offizieller MINOR-Release am 15.12.2026, 22:12:52 MEZ. [#491](https://github.com/Smolmig/cwl_planer/pull/491), Merge/Tag `2e75bed`; [PR-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49617623418) und [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49647876972) jeweils 1433/1433, 0 Fehler/Skips; 9/9 PR-Workflows, 16/16 Jobs; [Main-WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/49647877225), [Pages](https://github.com/Smolmig/cwl_planer/actions/runs/49647872090), [Release-Workflow](https://github.com/Smolmig/cwl_planer/actions/runs/49648654474) erfolgreich. Öffentliches Manifest und 7 Live-Assets tatsächlich abgerufen und exakt gegen Merge geprüft.
