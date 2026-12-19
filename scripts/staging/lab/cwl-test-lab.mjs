@@ -129,7 +129,7 @@ function render(){
  if(!panel)return;const c=sel();const root=el("div",{class:"lab-wrap"});
  if(!state.tab)state.tab="start";
  root.append(el("div",{class:"lab-banner"},"TEST-LABOR · nur Testprojekt · keine Produktivdaten"),
-  el("div",{class:"row"},el("h2",{},"TEST-Labor"),embedded?null:el("button",{onclick:()=>{panel.remove();panel=null}},"Schließen")),
+  embedded?null:el("div",{class:"row"},el("h2",{},"TEST-Labor"),el("button",{onclick:()=>{panel.remove();panel=null}},"Schließen")),   // eingebettet: Titel liefert die Oberfläche
   el("details",{class:"lab-meta"},el("summary",{},"Technische Angaben"),`Projekt pstthfgrkoklqstyftnx · Schema ${state.who?.schemaVersion||"?"} · App ${(state.stand?.app||"?").slice(0,8)}`));
  tabs(root);if(state.tab!=="start")sourceCard(root,c);
  if(state.msg)root.append(el("div",{class:"msg"+(state.err?" err":""),role:"status"},state.msg));
@@ -272,7 +272,8 @@ async function init(){
  const check=async()=>{try{const {data:{session}}=await sb.auth.getSession();if(!session)return;
   const w=await rpc("cwl_lab_whoami");if(!w?.admin)return;
   const reg=window.CWLShellExtensions;
-  if(reg&&typeof reg.register==="function"){if(!registered){registered=true;reg.register({id:"test-lab",label:"TEST-Labor",icon:"🧪",group:"more",badge:"TEST",mount:(c,ctx)=>mountTestLab(c,ctx)})}}
+  if(reg&&typeof reg.register==="function"){if(!registered){registered=true;reg.register({id:"test-lab",label:"TEST-Labor",group:"more",badge:"TEST",mount:(c,ctx)=>mountTestLab(c,ctx)})}}
+  else if(Array.isArray(window.CWLShellExtensionQueue)){if(!registered){registered=true;window.CWLShellExtensionQueue.push({id:"test-lab",label:"TEST-Labor",group:"more",badge:"TEST",mount:(c,ctx)=>mountTestLab(c,ctx)})}}   // Oberfläche kündigt sich früh über die Warteschlange an
   else{mount();new MutationObserver(mount).observe(document.body,{childList:true,subtree:true})}}catch{}};
  await check();sb.auth.onAuthStateChange((e)=>{if(e==="SIGNED_IN")check()})}
 let registered=false;
