@@ -24,7 +24,7 @@ test("Member badge follows selected metric, does not rank historical or missing 
  const model={cwl:{formIndex:80,performanceIndex:70,hitRate:95,attacks:12,tier:0,season:"2026-11",currentReliability:100},
   cw:{attacks:3,formIndex:55,tier:1,currentReliability:80,currentMissedKnown:1},combined:{attacks:15,formIndex:70,averageStars:2.7,hitRate:75,tier:0,currentReliability:90}};
  let metric="cwl";
- const window={CWLCloud:{active:true,getMemberMetricPreference:()=>metric},CWLCloudStats:{getMemberFormV2:()=>model}};
+ const window={CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:{active:true,getMemberMetricPreference:()=>metric},CWLCloudStats:{getMemberFormV2:()=>model}};
  const render=()=>vm.runInNewContext(helper+"\n"+renderer+"\nmemberPerformance({playerTag:'#PYYY'})",{window,esc:String,STRENGTH_SHORT:{},state:{config:{}}});
  assert.match(render(),/aria-label='CWL-Form 80\/100/);assert.match(render(),/2026-11/);
  metric="cw";assert.match(render(),/CW-Form ≈ 55\/100/);assert.match(render(),/Kleine Stichprobe/);
@@ -60,7 +60,7 @@ test("Member sort and displayed evidence use the same selected scope",async()=>{
  };
  const state={config:{memberSort:"strength"},members:["A","B","C","D"].map(x=>({id:x,name:x,playerTag:"#"+x}))};
  let mode="form-cw";
- const window={CWLCloud:{active:true,getMemberSortPreference:()=>mode},CWLCloudStats:{getMemberFormV2:tag=>samples[tag],compareMemberFormV2}};
+ const window={CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:{active:true,getMemberSortPreference:()=>mode},CWLCloudStats:{getMemberFormV2:tag=>samples[tag],compareMemberFormV2}};
  const sort=()=>Array.from(vm.runInNewContext(html.slice(start,end)+"\ngetDisplayMembers()",{state,window,STRENGTH_RANK:{}}),x=>x.name);
  assert.deepEqual(sort(),["B","C","A","D"]);mode="form-cwl";assert.deepEqual(sort(),["A","B","C","D"]);
  samples["#C"].cw.formIndex=95;mode="form-cw";assert.deepEqual(sort(),["C","B","A","D"],"visible current metric wins over sample tier");

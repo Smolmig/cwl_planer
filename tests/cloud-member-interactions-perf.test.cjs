@@ -67,6 +67,7 @@ test("member cards and rules change locally without rebuilding every row at desk
   const page=await browser.newPage({viewport:{width:1366,height:900}});
   try{
    await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
    await page.addScriptTag({content:code});
    assert.equal(await page.evaluate(()=>window.__setMembers(120,true)),120);
    const result=await page.evaluate(()=>{
@@ -120,6 +121,7 @@ test("mobile member accordion closes the previous card without recreating DOM",{
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try{
    await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
    await page.addScriptTag({content:code});
    await page.evaluate(()=>window.__setMembers(18));
    const result=await page.evaluate(()=>{
@@ -246,6 +248,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
    try{
     await page.route("https://assets.clashk.ing/**",route=>route.abort());
     await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+    await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
     await page.addScriptTag({content:fixture});
     const result=await page.evaluate(()=>{
      const ids=()=>Array.from(document.querySelectorAll("#memberList .member"),x=>x.dataset.id);
@@ -317,6 +320,7 @@ test("linked-clan identical names with unique valid tags are distinguished witho
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try{
    await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
    await page.addScriptTag({content:code});
    const result=await page.evaluate(()=>{
     window.__setMembers(4,true);
@@ -348,6 +352,7 @@ test("API member without recent comparable hits has no manual strength picker; o
   const page=await browser.newPage({viewport:{width:390,height:844}});
   try{
    await page.setContent(cleanHtml,{waitUntil:"domcontentloaded"});
+   await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
    await page.addScriptTag({content:code});
    await page.evaluate(()=>{window.CWLCloud={active:true,hasApiClan:()=>true};window.CWLCloudStats={getMemberFormV2:()=>({cw:{attacks:0,tier:4},cwl:{attacks:0,tier:4},combined:{attacks:0,tier:4}})};window.__setMembers(1)});
    assert.equal(await page.locator("#memberList .member-strength-picker,#memberList .member-strength").count(),0);

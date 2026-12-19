@@ -12,6 +12,7 @@ const planner=fs.readFileSync(path.join(root,"cwl-planning-core.js"),"utf8");
 const serve=()=>http.createServer((request,response)=>{
  const pathname=new URL(request.url,"http://127.0.0.1").pathname;
  if(pathname==="/cloud-app.html"){response.writeHead(200,{"content-type":"text/html"});response.end(html);return;}
+ if(pathname==="/cwl-plan-rules.js"){response.writeHead(200,{"content-type":"text/javascript"});response.end(require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8"));return;}
  if(pathname==="/cwl-planning-core.js"){response.writeHead(200,{"content-type":"text/javascript"});response.end(planner);return;}
  if(pathname==="/cloud-sync.mjs"){response.writeHead(200,{"content-type":"text/javascript"});response.end("export {};\n");return;}
  response.writeHead(404);response.end("");

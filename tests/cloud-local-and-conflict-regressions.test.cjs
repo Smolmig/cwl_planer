@@ -13,6 +13,7 @@ function makeServer(){
  return http.createServer((req,res)=>{
   const key=new URL(req.url||"/","http://localhost").pathname;
   if(key==="/cloud-app.html"){res.writeHead(200,{"content-type":"text/html"});res.end(html);return}
+  if(key==="/cwl-plan-rules.js"){res.writeHead(200,{"content-type":"text/javascript"});res.end(require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8"));return;}
   if(key==="/cwl-planning-core.js"){res.writeHead(200,{"content-type":"text/javascript"});res.end(core);return}
   if(key==="/cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
   res.writeHead(404);res.end("");

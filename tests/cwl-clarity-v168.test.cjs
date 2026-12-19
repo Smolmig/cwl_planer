@@ -11,7 +11,7 @@ test("CWL Hitrate explicitly counts three-star attacks, not simply all attacks",
  const start=html.indexOf("function currentCwlTripleRate(");
  const end=html.indexOf("function memberCompactPerformance(",start);
  assert.ok(start>=0&&end>start);
- const context={window:{CWLCloud:{getPlayedAttackResults:()=>({
+ const context={window:{CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:{getPlayedAttackResults:()=>({
   1:{"#PYL":{stars:3}},2:{"#PYL":{stars:2}},
   3:{"#QPYL":{stars:3}}
  })}},normalizePlayerTag:value=>String(value||"").toUpperCase()};

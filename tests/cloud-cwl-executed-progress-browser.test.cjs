@@ -26,6 +26,7 @@ test("Verified in-war attack updates plan tile, Einsatz counts/bars and current 
    try{
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.setContent(markup,{waitUntil:"domcontentloaded"});
+    await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
     await page.addScriptTag({content:setup});
     await page.evaluate(theme=>{
      document.documentElement.dataset.theme=theme;
@@ -118,7 +119,8 @@ test("Actual browser Einsatzliste: automatic Jamie and Pro_Gamer 3/4 appear unde
    const errors=[];page.on("pageerror",e=>errors.push(e.message));
    await page.setContent(markup,{waitUntil:"domcontentloaded"});
    await page.addScriptTag({content:fs.readFileSync(path.join(__dirname,"..","cwl-deployment-filters.js"),"utf8")});
-   await page.addScriptTag({content:setup});
+   await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
+    await page.addScriptTag({content:setup});
    const actual=await page.evaluate(()=>{
     document.body.classList.add("cloud-mode");
     document.querySelector("#view-plan").classList.remove("active");
