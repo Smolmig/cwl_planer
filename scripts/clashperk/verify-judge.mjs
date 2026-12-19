@@ -63,10 +63,28 @@ export function judgeAdditional(expected,got){
   count("Members: bekannte Spieler",m.known,got.memberPlayers);
   eq("Members: Werte der übernommenen Felder (Datum aus der Datei)",m.digest,got.memberDigest);
  }
+ const LABEL={round:"CWL Stats: Rundenergebnisse",defense:"CWL Stats: Angriffs-/Verteidigungswerte je Runde",ranking:"CWL Stats: Rangliste",
+  league:"CWL Stats: Spieleraggregate",capital:"Clankapital: Wochenenden"};
+ for(const [kind,label] of Object.entries(LABEL)){
+  const e=expected.evidence?.[kind];
+  if(!e)continue;
+  const have=got.evidence?.[kind];
+  count(label+" (Werte-Zeilen)",e.lines,have?.lines??0);
+  // Taken nothing at all is "not proven" (the app may refuse an inconsistent set on purpose); taken something different is FAIL.
+  if(!have)rows.push({name:label+" (Werte)",result:"MANUELL",hinweis:"nichts übernommen, Grund nicht unabhängig geklärt"});
+  else eq(label+" (Werte)",e.digest,have.digest);
+ }
+ const w=expected.evidence?.war;
+ if(w){
+  count("War Stats: Dateien",w.files,got.evidence?.war?.files??0);
+  if(!got.evidence?.war)rows.push({name:"War Stats: Werte je Datei",result:"MANUELL",hinweis:"nichts übernommen, Grund nicht unabhängig geklärt"});
+  else eq("War Stats: Werte je Datei",w.digests.slice().sort().join(),got.evidence.war.digests.slice().sort().join());
+ }
+ if(expected.cwlStatsUnmatchedRounds)eq("CWL Stats: Runden ohne eindeutigen Kriegsbezug werden nicht übernommen",String(0),String(got.evidence?.round?.lines??0),"Runden trotz fehlender eindeutiger Zuordnung gespeichert");
  return rows;
 }
 export const MESSAGE={
- PASS:"ERGEBNIS: PASS – Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge dieses Clans stimmen in Menge UND Werten (Sterne, Zerstörung, Ziel, Rathaus, Missed-Anzahl) mit der unabhängigen Berechnung überein. Season Stats und Clan Members stehen, soweit in den Dateien vorhanden, unter „zusatzvergleich“ und gehen in dieses Ergebnis ein. NICHT bewiesen: Zusatzbelege außer Season und Members (CWL Stats, War Stats, Raids, Clankapital) und die Wertungen daraus.",
+ PASS:"ERGEBNIS: PASS – Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge dieses Clans stimmen in Menge UND Werten (Sterne, Zerstörung, Ziel, Rathaus, Missed-Anzahl) mit der unabhängigen Berechnung überein. Season Stats und Clan Members stehen, soweit in den Dateien vorhanden, unter „zusatzvergleich“ und gehen in dieses Ergebnis ein. Ebenso CWL Stats, War Stats und Clankapital. NICHT bewiesen: Zusatzbelege außer Season, Members, CWL Stats, War Stats und Clankapital (Raids: keine Originale in diesem Satz) und die Wertungen daraus.",
  MANUELL:"ERGEBNIS: MANUELL ZU KLÄREN – nicht bewiesen, kein PASS. Bitte die Zeilen mit MANUELL oder die Meldung „keine geeigneten Daten“ (Clan-Tag?) prüfen.",
  FAIL:"ERGEBNIS: FAIL – bitte die Zeilen mit FAIL melden."
 };

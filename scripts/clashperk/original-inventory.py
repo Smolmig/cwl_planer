@@ -135,7 +135,7 @@ def additional(parsed, blobs, clan, wars, wmeta, events, eown, personal, emissed
         slots.setdefault(war, {})[tag] = slots.get(war, {}).get(tag, 0) + n
     complete = []
     for war in wars:
-        size, wtype, _started = wmeta[war]
+        size, wtype, _started, _opp = wmeta[war]
         cap = 1 if str(wtype).lower() == "cwl" else 2
         sl = slots.get(war, {})
         if size and len(sl) == size and all(c == cap for c in sl.values()):
@@ -213,6 +213,87 @@ def additional(parsed, blobs, clan, wars, wmeta, events, eown, personal, emissed
                 fields[key] = fields.get(key, 0) + 1
             members.append({"rows": len(body), "known": len(kept), "day": day, "usable": usable, "fields": len(fields), "conflicts": conflicts, "digest": digest(lines)})
     out.update(seasons=seasons, members=members)
+    out.update(other_evidence(parsed, clan, wmeta, events, digest, today))
+    return out
+
+LEAGUE_KEYS = {"Town Hall": "th", "Wars Participated": "wars", "Number of Attacks": "attacks", "Total Stars": "stars", "True Stars": "trueStars",
+               "Total Dest": "damage", "Three Stars": "three", "Two Stars": "two", "One Stars": "one", "Zero Stars": "zero", "Missed": "missed",
+               "Total Defenses": "defenses", "Defensive Stars": "defStars", "Total Defensive Destruction": "defDamage",
+               "Lower TH Hits (Dips)": "dips", "Upper TH Hits (Reaches)": "reaches",
+               "Avg. Target Position": "avgPosition", "Avg. Target Distance": "avgDistance"}
+WAR_KEYS = {"Town Hall": "th", "Wars Participated": "wars", "Number of Attacks": "attacks", "Total Stars": "stars", "True Stars": "trueStars",
+            "Total Dest": "damage", "Three Stars": "three", "Two Stars": "two", "One Stars": "one", "Zero Stars": "zero", "Missed": "missed",
+            "Total Defenses": "defenses", "Total Def Stars": "defStars", "Total Def Dest": "defDamage",
+            "Avg. Target Position": "avgPosition", "Avg. Target Distance": "avgDistance", "Avg. TH Distance": "avgThDistance"}
+RANK_KEYS = {"Rank": "rank", "Attacks": "attacks", "Stars": "bonusInclusiveStars", "Destruction": "damage"}
+ROUND_KEYS = {"Round": "round", "Attacks": "attacks", "Stars": "stars", "Destruction": "destruction", "Opponent Attacks": "enemyAttacks",
+              "Opponent Stars": "enemyStars", "Opponent Destruction": "enemyDestruction"}
+DEFENSE_KEYS = {"True Stars": "trueStars", "Defensive Stars": "defStars", "Defensive Destruction": "defDamage"}
+CAPITAL_KEYS = {"League": "tier", "Total Loot": "loot", "Total Attacks": "attacks", "Raids Completed": "raids",
+                "Offensive Reward": "offense", "Defensive Reward": "defense", "Trophy Gained": "change"}
+
+def _rows(rows):
+    return [r + [None] * (len(rows[0]) - len(r)) for r in rows[1:] if r and any(x is not None for x in r)]
+
+def _fields(head, row, keys):
+    return [(keys[h], _cell(row[i])) for i, h in enumerate(head) if h in keys and i < len(row) and row[i] is not None and row[i] != ""]
+
+def other_evidence(parsed, clan, wmeta, events, digest, today):
+    """Independent expectation for CWL Stats (summary, ranking, rounds, per-round sheets), War Stats and Clan Capital Stats.
+    Values are mapped by header NAME. A CWL round is matched to the clan's own CWL war by opponent tag AND the set of own
+    attacks (attacker, defender, stars); only a unique match counts. Output: counts and hashes only."""
+    from datetime import date, timedelta
+    own = {}
+    for (war, _order), e in events.items():
+        if e["home"] == 1:
+            own.setdefault(war, set()).add((e["attacker"], e["defender"], e["stars"]))
+    out, war_files = {}, []
+    lines = {"round": [], "defense": [], "ranking": [], "league": [], "capital": []}
+    for sheets in parsed:
+        name, rows = sheets[0]
+        head = rows[0] if rows else []
+        tagged = (re.search(r"\((#[A-Z0-9]+)\)$", name or "") or [None, None])[1] == clan
+        if len(sheets) == 10 and tagged and "Wars Participated" in head and sheets[1][1][0][:1] == ["Rank"]:
+            rounds = _rows(sheets[2][1]); rhead = sheets[2][1][0]
+            matched = {}
+            for r in rounds:
+                n = int(r[0]); opp = r[rhead.index("Opponent Tag")]
+                dhead = sheets[2 + n][1][0]; drows = _rows(sheets[2 + n][1])
+                mine = {(d[dhead.index("Attacker Tag")], d[dhead.index("Defender Tag")], d[dhead.index("Stars")]) for d in drows if d[dhead.index("Defender Tag")]}
+                cands = [w for w, m in wmeta.items() if str(m[1]).lower() == "cwl" and m[3] == opp and own.get(w) == mine]
+                if len(cands) == 1:
+                    matched[n] = cands[0]
+            if len(matched) != 7:
+                out["cwlStatsUnmatchedRounds"] = 7 - len(matched)
+                continue
+            anchor = _cell(matched[1])
+            for r in rounds:
+                n = int(r[0]); key = _cell(matched[n])
+                lines["round"] += ["|".join([key, clan, f, v]) for f, v in _fields(rhead, r, ROUND_KEYS)] + ["|".join([key, clan, "anchor", anchor])]
+                dhead = sheets[2 + n][1][0]
+                for d in _rows(sheets[2 + n][1]):
+                    if d[dhead.index("Defender Tag")]:
+                        lines["defense"] += ["|".join([key, d[dhead.index("Attacker Tag")], f, v]) for f, v in _fields(dhead, d, DEFENSE_KEYS)]
+            khead = sheets[1][1][0]
+            for r in _rows(sheets[1][1]):
+                lines["ranking"] += ["|".join([anchor, r[khead.index("Tag")], f, v]) for f, v in _fields(khead, r, RANK_KEYS)]
+            for r in _rows(rows):
+                lines["league"] += ["|".join([anchor, r[1], f, v]) for f, v in _fields(head, r, LEAGUE_KEYS)]
+        elif len(sheets) == 1 and tagged and head[:4] == ["Name", "Tag", "Town Hall", "Wars Participated"] and "Total Def Stars" in head:
+            war_files.append(digest(["|".join([r[1], f, v]) for r in _rows(rows) for f, v in _fields(head, r, WAR_KEYS)]))
+        elif len(sheets) == 1 and tagged and head[:3] == ["Weekend", "League", "Total Loot"]:
+            for r in _rows(rows):
+                d = r[0]
+                if not isinstance(d, str) or not re.match(r"^20\d\d-\d\d-\d\d$", d):
+                    continue
+                dd = date.fromisoformat(d)
+                if dd.weekday() == 4 and dd + timedelta(days=4) <= date.fromisoformat(today):
+                    lines["capital"] += ["|".join([d, clan, f, v]) for f, v in _fields(head, r, CAPITAL_KEYS)]
+    for k, v in lines.items():
+        if v:
+            out.setdefault("evidence", {})[k] = {"lines": len(v), "digest": digest(v)}
+    if war_files:
+        out.setdefault("evidence", {})["war"] = {"files": len(war_files), "digests": war_files}
     return out
 
 if __name__ == "__main__":
@@ -273,7 +354,7 @@ if __name__ == "__main__":
                         recent.add(r[4])
                         continue
                     wars[r[4]] = True
-                    wmeta[r[4]] = (r[23], r[24], started.date().isoformat())
+                    wmeta[r[4]] = (r[23], r[24], started.date().isoformat(), r[19])
                     # The same attack may appear in several exports: merge, a later file only fills missing fields.
                     cur = events.setdefault((r[4], r[5]), {})
                     for name, value in (("home", r[15]), ("attacker", r[6]), ("defender", r[7]), ("stars", r[8]), ("gained", r[9]),

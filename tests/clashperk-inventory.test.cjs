@@ -118,8 +118,11 @@ for n,(i,b) in data.items():out.writestr(i,b)
 out.close()`;
  assert.equal(spawnSync("python3",["-I","-c",py,f,"87.5","12.49","99.5"],{encoding:"utf8"}).status,0);
  const r=verify(["#000002","--now","2026-01-01T00:00:00Z",dir]);
- assert.equal(r.status,0,r.stdout+r.stderr);
+ // The edited destruction no longer agrees with the CWL Stats workbook of the same set: the app then (correctly) takes no
+ // CWL Stats at all (MANUELL, never FAIL). What this test proves is the rounding of the war values.
+ assert.ok([0,3].includes(r.status),r.stdout+r.stderr);
  assert.ok(jsonOf(r.stdout).vergleich.filter(x=>x.name.startsWith("Werte")).every(x=>x.result==="PASS"));
+ assert.ok(!jsonOf(r.stdout).zusatzvergleich.some(x=>x.result==="FAIL"),"inconsistent CWL Stats are refused, not mis-stored");
 });
 
 test("error output stays generic by default (sheet names carry clan names/tags); detail is opt-in and local",()=>{
@@ -152,4 +155,21 @@ test("Aurora synthetic set: additional comparison runs and nothing in it fails",
  const r=verify(["#000002","--now","2026-01-01T00:00:00Z",AURORA]);
  const more=jsonOf(r.stdout).zusatzvergleich;
  assert.ok(more.length>=2);assert.ok(more.every(x=>x.result==="PASS"),JSON.stringify(more));
+});
+
+test("CWL Stats, War Stats and Clan Capital: exact is PASS; wrong value, missing or extra rows are never PASS",async()=>{
+ const {judgeAdditional}=await import("../scripts/clashperk/verify-judge.mjs");
+ const ev=()=>({round:{lines:56,digest:"r"},defense:{lines:305,digest:"d"},ranking:{lines:32,digest:"k"},league:{lines:342,digest:"l"},
+  capital:{lines:70,digest:"c"},war:{files:2,digests:["w1","w2"]}});
+ const exp={completeMissedWars:1,completeMissedWarsDigest:"x",evidence:ev()};
+ const run=g=>judgeAdditional(exp,{completeMissedWars:1,completeMissedWarsDigest:"x",evidence:{...ev(),...g}}).filter(r=>r.result!=="PASS").map(r=>r.name.split(":")[0]+":"+r.result);
+ assert.deepEqual(run({}),[]);
+ assert.deepEqual(run({ranking:{lines:32,digest:"other"}}),["CWL Stats:FAIL"],"swapped column in the ranking");
+ assert.deepEqual(run({capital:{lines:70,digest:"other"}}),["Clankapital:FAIL"]);
+ assert.deepEqual(run({war:{files:2,digests:["w1","zz"]}}),["War Stats:FAIL"]);
+ assert.deepEqual(run({war:{files:1,digests:["w1"]}}),["War Stats:MANUELL","War Stats:FAIL"],"one file dropped");
+ assert.deepEqual(run({league:{lines:343,digest:"l"}}),["CWL Stats:FAIL"],"more rows than the files hold");
+ const none=judgeAdditional(exp,{completeMissedWars:1,completeMissedWarsDigest:"x",evidence:{}}).filter(r=>r.result!=="PASS").map(r=>r.result);
+ assert.ok(none.length>=11&&none.every(r=>r==="MANUELL"),"nothing imported although the files hold data is never PASS, but not a FAIL either");
+ assert.deepEqual(judgeAdditional({completeMissedWars:0,completeMissedWarsDigest:"e"},{completeMissedWars:0,completeMissedWarsDigest:"e"}).map(r=>r.result),["PASS","PASS"],"file types that are absent give no row");
 });

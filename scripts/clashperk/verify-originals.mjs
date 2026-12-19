@@ -77,11 +77,20 @@ const got={wars:plan.insert.length+plan.extend.length,ownAttacks:plan.attacks.le
 const lineOf=f=>Object.entries(f.data).map(([k,v])=>[f.scope,f.subject,k,String(v)].join("|"));
 const perScope=(list,kind)=>{const m=new Map();for(const f of list.filter(x=>x.kind===kind)){if(!m.has(f.scope))m.set(f.scope,[]);m.get(f.scope).push(...lineOf(f));}return [...m.values()].map(digest);};
 const complete=[...plan.insert,...plan.extend].filter(w=>w.missed_log_complete).map(w=>String(w.war_key).replace(/^cp:/,""));
+const evLines=f=>Object.entries(f.data).map(([k,v])=>[String(f.scope).replace(/^cp:/,""),f.subject,k,String(v).replace(/^cp:/,"")].join("|"));
+const evidenceGot={};
+for(const kind of ["round","defense","ranking","league","capital"]){
+ const lines=facts.filter(f=>f.kind===kind).flatMap(evLines);
+ if(lines.length)evidenceGot[kind]={lines:lines.length,digest:digest(lines)};
+}
+const warScopes=new Map();
+for(const f of facts.filter(x=>x.kind==="war")){if(!warScopes.has(f.scope))warScopes.set(f.scope,[]);warScopes.get(f.scope).push(...Object.entries(f.data).map(([k,v])=>[f.subject,k,String(v)].join("|")));}
+if(warScopes.size)evidenceGot.war={files:warScopes.size,digests:[...warScopes.values()].map(digest)};
 const memberFacts=accepted.facts.filter(f=>f.kind==="member");
 const gotMore={completeMissedWars:complete.length,completeMissedWarsDigest:digest(complete),
  seasonSheetsAuto:perScope(evidence.facts,"season").length,seasonDigestsAuto:perScope(evidence.facts,"season"),
  seasonRowsAccepted:accepted.facts.filter(f=>f.kind==="season").length,seasonDigestsAccepted:perScope(accepted.facts,"season"),
- memberPlayers:memberFacts.length,memberDigest:digest(memberFacts.flatMap(lineOf))};
+ evidence:evidenceGot,memberPlayers:memberFacts.length,memberDigest:digest(memberFacts.flatMap(lineOf))};
 const more=judgeAdditional(independent.eligible,gotMore);
 const base=judge(independent.eligible,got);
 const {rows,nothingToCheck}=base,allRows=[...rows,...more];
