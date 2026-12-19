@@ -47,6 +47,32 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
  const again=createSim("cw-lifecycle",{own:sc.tag});let last;for(let r;(r=again.step());)if(r.finalized){last=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed})}
  assert.equal(last.body,"already_final","Wiederholung dedupliziert");
  const st=(await rpc(ctx,s,"cwl_lab_sim_state",{p_clan:sc.id})).body;assert.ok(st.rows>0);log("API-Teil ok: Simulationsclan",sc.tag,"Zeilen",st.rows);
+ // CWL-Gesamtszenario + Goldpass-Testziehung (Migration 0008), nur Simulationsclan; Sollwerte aus den Rohdaten der Simulation.
+ {
+  assert.equal((await rpc(ctx,s,"cwl_lab_sim_reset",{p_clan:sc.id})).status,200);
+  const cs=createSim("cwl-complete",{own:sc.tag}),steps=[];for(let r;(r=cs.step());)steps.push(r);assert.equal(steps.length,8);
+  const gp=(a,extra={})=>rpc(ctx,s,"cwl_goldpass_manage",{p_clan:sc.id,p_season:"2026-12",p_action:a,...extra});
+  const put=async r=>{const w=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed});assert.equal(w.status,200);assert.match(String(w.body),/^(saved|already_final)$/);
+   const a=await rpc(ctx,s,"cwl_lab_sim_cwl_archive",{p_clan:sc.id,p_season:r.archive.season,p_day:r.archive.day,p_group:r.archive.group,p_lineup:r.archive.lineup});assert.equal(a.status,200,"Archiv Tag "+r.archive.day+": "+JSON.stringify(a.body))};
+  for(const r of steps.slice(0,6))await put(r);
+  const RULES={minimumType:"none",minimum:0,base:1,one:0,two:0,three:2,perStar:0,requireDiscord:false};
+  const r6=await gp("read");assert.equal(r6.status,200);assert.equal(r6.body.evidence.complete,false);assert.equal(r6.body.evidence.ended,6);
+  const sv=await gp("save",{p_expected_revision:0,p_rules:RULES,p_eligibility:{},p_organizer_confirmed:true});assert.equal(sv.status,200);
+  const early=await gp("draw",{p_expected_revision:1,p_expected_witness:sv.body.witness});assert.notEqual(early.status,200);assert.match(JSON.stringify(early.body),/goldpass_incomplete_results/,"Ziehung vor Tag-7-Ende abgelehnt");
+  for(const r of steps.slice(6))await put(r);
+  const r8=await gp("read");assert.equal(r8.body.evidence.complete,true);assert.equal(r8.body.evidence.players.length,15);
+  const per={};for(const r of steps.filter(x=>x.archive.state==="warEnded"))for(const m of r.archive.lineup.lineup.members){const p=per[m.tag]??={three:0,attacks:0};if(m.attacks.length){p.attacks++;if(m.attacks[0].stars===3)p.three++}}
+  assert.equal(Object.values(per).reduce((n,p)=>n+p.attacks,0),104);
+  const total=Object.values(per).reduce((n,p)=>n+1+2*p.three,0);assert.equal(r8.body.preview.total,total,"Lose gegen Rohdaten");
+  for(const row of r8.body.preview.rows)assert.equal(row.tickets,1+2*per[row.tag].three,row.tag);
+  const dr=await gp("draw",{p_expected_revision:1,p_expected_witness:r8.body.witness});assert.equal(dr.status,200);
+  assert.ok(per[dr.body.official.winnerTag],"Sieger im Pool");const again2=await gp("draw",{p_expected_revision:1,p_expected_witness:r8.body.witness});assert.deepEqual(again2.body.official,dr.body.official,"Wiederholung unverändert");
+  assert.notEqual((await gp("save",{p_expected_revision:2,p_rules:RULES,p_eligibility:{},p_organizer_confirmed:true})).status,200,"nach Ziehung nicht änderbar");
+  const o=await token(ctx,"owner");assert.notEqual((await rpc(ctx,o,"cwl_goldpass_manage",{p_clan:sc.id,p_season:"2026-12",p_action:"read"})).status,200,"fremder Konto kein Zugriff");
+  log("CWL-Gesamtszenario + Goldpass-Testziehung ok (Gewinner",dr.body.official.winnerTag+", Lose",total+")");
+  assert.equal((await rpc(ctx,s,"cwl_lab_sim_reset",{p_clan:sc.id})).status,200);
+  const gone=await rpc(ctx,s,"cwl_goldpass_manage",{p_clan:sc.id,p_season:"2026-12",p_action:"read"});assert.equal(gone.body?.revision,0,"Reset räumt Goldpass-Ergebnis ab");
+ }
  // Fremder Clan: CI darf nicht in Aurora schreiben.
  const bad=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:"00000000-0000-4000-8000-000000000001",p_war:{},p_attacks:[],p_missed:[]});assert.notEqual(bad.status,200);
  if(process.env.API_ONLY==="1"){const m="\nNur API-Teil gegen die Test-DB ausgeführt (grün). Browserteil NICHT ausgeführt: der Kandidat ist (noch) nicht auf der Testseite bereitgestellt; er zählt nicht als bestanden. Vollständiger Lauf: Workflow manuell mit expected_sha.\n";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY||"/dev/null",m);console.log("::notice::"+m.trim());return}
