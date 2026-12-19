@@ -57,6 +57,7 @@ const HINTS={
  "late-and-repeat":{writes:true,see:"Statistik → Kriege: 1 Krieg, final, kein Duplikat durch die Wiederholung."},
  "cwl-7-days":{writes:true,see:"Statistik → Kriege: 7 CWL-Tage (6 beendet, Tag 7 läuft), 98 Angriffe, 1 verpasster Angriff."},
  "cwl-complete":{writes:true,quick:true,see:"CWL-Archiv: Gruppe mit 8 Clans und 7 Tagen; Goldpass: 15 Spieler, 104 Angriffe. Die Ziehung geht erst nach dem Ende von Tag 7 (und nur im Simulationsclan)."},
+ "cwl-mid":{writes:true,quick:true,see:"Planer des Simulationsclans: 20 Mitglieder (15 im Krieg, 5 Reserve), Tag 1–3 gesperrt, Tag 4 läuft, Restplanung für Tag 5–7 mit nachrückender Reserve."},
  "roster-join-leave":{writes:true,see:"Mitglieder: Beitritt, Austritt und Rückkehr; fehlende Spenden bleiben leer statt 0."},
  "raid-weekend":{writes:true,see:"Grind/Kampagnen: SIM-Raid-Test, 6 von 6 Angriffen, nur einmal erfasst."},
  "api-errors":{writes:false,see:"Nur Anzeige im Labor: Fehlerklassen. Es wird nichts gespeichert."},
@@ -108,6 +109,7 @@ async function buildScenario(name){
  const sc=simClan();if(!sc)throw Error("Zuerst einen Simulationsclan anlegen");
  await ld();state.simName=name;state.simDesc=simMod.SCENARIOS[name].description;state.simWrite=true;sim=null;state.simLog=[];state.simStart=1;
  await rpc("cwl_lab_sim_reset",{p_clan:sc.id});
+ await rpc("cwl_lab_sim_profile",{p_clan:sc.id,p_profile:null});   // Planerprofil des Simulationsclans mit zurücksetzen, damit kein Rest eines früheren Szenarios stehen bleibt
  await step(true);
  if(!state.err){const bad=(state.simLog||[]).filter(r=>r.written&&/^abgelehnt/.test(r.written));
   state.msg=bad.length?`Szenario unvollständig: ${bad.length} Schritt(e) abgelehnt.`:`Szenario „${simMod.SCENARIOS[name].title}“ aufgebaut (${state.simLog.length} Schritte, ${state.simState?.rows??0} gespeicherte Zeilen).`;state.err=bad.length>0}
@@ -198,6 +200,7 @@ let sim=null,simMod=null;
   try{
    if(r.snapshot){const x=await rpc("cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed});r.written=String(x);if(!OKW.test(String(x)))return{rejected:String(x)};
     if(r.archive){const a=await rpc("cwl_lab_sim_cwl_archive",{p_clan:sc.id,p_season:r.archive.season,p_day:r.archive.day,p_group:r.archive.group,p_lineup:r.archive.lineup});r.written+=` · Gruppe und Aufstellung Tag ${a.day} archiviert`}
+    if(r.profile){const pr=await rpc("cwl_lab_sim_profile",{p_clan:sc.id,p_profile:r.profile});r.written+=` · Planerprofil (${pr.members} Mitglieder)`}
     return{}}
    if(r.evidence){const x=await rpc("cwl_lab_sim_roster",{p_clan:sc.id,p_at:r.at,p_members:r.evidence});r.written=`${x.observed} Mitglieder gespeichert (Zeitpunkt ${r.at.slice(0,10)})`}
    if(r.seasons){const x=await rpc("cwl_lab_sim_raid",{p_clan:sc.id,p_seasons:r.seasons});r.written=`${x.inserted??0} neu, ${x.duplicates??0} schon vorhanden`+(x.skipped?` (${x.skipped})`:"")}

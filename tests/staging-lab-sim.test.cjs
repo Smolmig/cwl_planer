@@ -102,3 +102,19 @@ test("cwl-complete: Gruppe und Aufstellung je Tag – sieben Runden, genau eine 
  }
  assert.equal(a[2].archive.lineup.lineup.members.reduce((n,m)=>n+m.attacks.length,0),14);
 });
+test("cwl-mid: Planerprofil je Schritt – 20 Mitglieder, gesperrte Tage = beendete Kriege mit deren Spielern, Reserve nie im Krieg, reproduzierbar",async()=>{
+ const {createSim}=await load();
+ const run=()=>{const s=createSim("cwl-mid",{own:"#2PPQ"}),o=[];for(let r;(r=s.step());)o.push(r);return o},a=run(),b=run();
+ assert.equal(a.length,4);assert.deepEqual(a.map(r=>r.profile),b.map(r=>r.profile),"reproduzierbar");
+ assert.deepEqual(a.map(r=>r.profile.locks.filter(l=>l.locked).length),[1,2,3,3],"Tag 4 läuft: noch nicht gesperrt");
+ const last=a[3].profile,tagOf=Object.fromEntries(last.members.map(m=>[m.id,m.playerTag]));
+ assert.equal(last.members.length,20);assert.equal(new Set(last.members.map(m=>m.id)).size,20);assert.equal(new Set(last.members.map(m=>m.playerTag)).size,20);
+ for(const d of[1,2,3]){const war=a[d-1].snapshot.attacks,lock=last.locks[d-1];
+  const inWar=new Set(a[d-1].archive.lineup.lineup.members.map(m=>m.tag));
+  assert.deepEqual(new Set(lock.lineup.map(i=>tagOf[i])),inWar,"Tag "+d+": Aufstellung = Spieler des Kriegs");
+  assert.equal(lock.warTag,a[d-1].archive.lineup.warTag);assert.equal(lock.source,"coc-api");assert.equal(Object.keys(lock.snapshots).length,15);
+  assert.ok(war.length<=15);
+ }
+ assert.ok(last.members.slice(15).every(m=>!last.locks.some(l=>l.lineup.includes(m.id))),"Reserve war nie im Krieg");
+ assert.ok(last.members.every(m=>m.statuses.length===7&&Number.isInteger(m.townHall)),"Mitgliederformat des Planers");
+});

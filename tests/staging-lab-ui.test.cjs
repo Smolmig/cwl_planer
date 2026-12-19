@@ -23,6 +23,7 @@ window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthSta
   if(n==="cwl_lab_list_clans")return{data:window.simOnly?[simc]:(window.withSim?[clan,simc]:[clan])};
   if(n==="cwl_lab_sim_state")return{data:{rows:window.simRows||0,tables:[]}};
   if(n==="cwl_lab_sim_record"){window.recN=(window.recN||0)+1;if((window.failRec||[]).includes(window.recN))return{error:{message:"Netzwerkfehler"}};if((window.rejectRec||[]).includes(window.recN))return{data:"conflicting_attacks"};window.simRows=(window.simRows||0)+1;return{data:"saved"}}
+  if(n==="cwl_lab_sim_profile"){if(window.failProf)return{error:{message:"Profil gesperrt"}};return{data:{ok:true,members:a.p_profile?a.p_profile.members.length:0,revision:1}}}
   if(n==="cwl_lab_sim_cwl_archive"){if(window.failArch)return{error:{message:"Archiv gesperrt"}};return{data:{ok:true,season:a.p_season,day:a.p_day,state:a.p_lineup.state}}}
   if(n==="cwl_lab_snapshots")return{data:[]};
   if(n==="cwl_lab_sync_status")return{data:{}};
@@ -162,7 +163,10 @@ test("Übersicht: Statuskarten, Szenario „Aufbauen“ ersetzt die Simulationsd
  const idx=n=>calls.findIndex(c=>c[0]===n);
  assert.ok(idx("cwl_lab_sim_reset")>=0&&idx("cwl_lab_sim_reset")<idx("cwl_lab_sim_record"),"erst zurücksetzen, dann schreiben");
  assert.equal(calls.filter(c=>c[0]==="cwl_lab_sim_record").length,8);assert.equal(calls.filter(c=>c[0]==="cwl_lab_sim_cwl_archive").length,8);
- assert.ok(calls.filter(c=>/sim_record|sim_cwl_archive|sim_reset/.test(c[0])).every(c=>c[1].p_clan==="s1"),"nur Simulationsclan");
+ const prof=calls.filter(c=>c[0]==="cwl_lab_sim_profile");assert.equal(prof.length,9,"1× Zurücksetzen (null) + 8 Profilstände");assert.equal(prof[0][1].p_profile,null);
+ assert.ok(idx("cwl_lab_sim_profile")>idx("cwl_lab_sim_reset"),"Profil erst nach dem Zurücksetzen");
+ assert.deepEqual(prof.slice(1).map(c=>c[1].p_profile.locks.filter(l=>l.locked).length),[1,2,3,4,5,6,6,7],"gesperrte Tage wachsen mit dem CWL-Stand");
+ assert.ok(calls.filter(c=>/sim_record|sim_cwl_archive|sim_reset|sim_profile/.test(c[0])).every(c=>c[1].p_clan==="s1"),"nur Simulationsclan");
  await p.click('role=tab[name="Übersicht"]');
  // Checkliste: abhaken, zählt, übersteht Neuladen der Ansicht (localStorage, an den Stand gebunden)
  await p.check('[data-accept="cwl"]');await p.waitForSelector("text=1 von 9 geprüft");
@@ -170,6 +174,18 @@ test("Übersicht: Statuskarten, Szenario „Aufbauen“ ersetzt die Simulationsd
  await p.click("text=Schließen");await p.click("#cwl-lab-tile");await p.waitForSelector("text=1 von 9 geprüft");
  assert.equal(await p.isChecked('[data-accept="cwl"]'),true);
  await p.click("text=Protokoll kopieren");await p.waitForSelector("text=/Zwischenablage kopiert|unten markieren/");
+});
+test("Mitten in der CWL: Szenario schreibt vier Kriegsstände samt Planerprofil (Tag 1–3 gesperrt, Reserve im Profil)",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("text=Abnahme-Checkliste");
+ await p.click('[data-scn="cwl-mid"] button:has-text("Aufbauen")');await p.waitForSelector("text=/Szenario „CWL mitten drin/");
+ const prof=(await p.evaluate(()=>calls)).filter(c=>c[0]==="cwl_lab_sim_profile");
+ assert.equal(prof.length,5);const last=prof[4][1].p_profile;
+ assert.equal(last.members.length,20);assert.deepEqual(last.locks.map(l=>l.locked),[true,true,true,false,false,false,false]);
+ assert.ok(await p.textContent("#cwl-lab-panel").then(x=>/Planerprofil \(20 Mitglieder\)/.test(x)),"Protokoll nennt das geschriebene Profil");
+ // Schlägt das Profil fehl, ist das Szenario sichtbar unvollständig statt stillschweigend „ok“
+ await p.evaluate(()=>{window.failProf=true});await p.click('role=tab[name="Übersicht"]');await p.click('[data-scn="cwl-mid"] button:has-text("Aufbauen")');
+ await p.waitForSelector("text=/Profil gesperrt|unvollständig|Fehler/");
 });
 test("Einbindung: mit Erweiterungsregister der neuen Oberfläche wird keine Kachel gesetzt; mountTestLab rendert nur in den Container und räumt auf",async t=>{
  const code=bundle(t),html=page(true).replace("window.calls=[];","window.calls=[];window.CWLShellExtensions={items:[],register(e){this.items.push(e)}};");

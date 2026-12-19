@@ -73,6 +73,25 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
   assert.equal((await rpc(ctx,s,"cwl_lab_sim_reset",{p_clan:sc.id})).status,200);
   const gone=await rpc(ctx,s,"cwl_goldpass_manage",{p_clan:sc.id,p_season:"2026-12",p_action:"read"});assert.equal(gone.body?.revision,0,"Reset räumt Goldpass-Ergebnis ab");
  }
+ // Mitten-in-der-CWL (Migration 0010): Planerprofil des Simulationsclans passt zu den archivierten Aufstellungen; Praxis-/Fremdkonto wird abgewiesen.
+ {
+  assert.equal((await rpc(ctx,s,"cwl_lab_sim_reset",{p_clan:sc.id})).status,200);
+  const z=await rpc(ctx,s,"cwl_lab_sim_profile",{p_clan:sc.id,p_profile:null});assert.equal(z.status,200,"Profil zurücksetzen: "+JSON.stringify(z.body));
+  const ms=createSim("cwl-mid",{own:sc.tag}),mst=[];for(let r;(r=ms.step());)mst.push(r);assert.equal(mst.length,4);
+  for(const r of mst){
+   const w=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:sc.id,p_war:r.snapshot.war,p_attacks:r.snapshot.attacks,p_missed:r.snapshot.missed});assert.equal(w.status,200,"Mid-Krieg: "+JSON.stringify(w.body));
+   const a=await rpc(ctx,s,"cwl_lab_sim_cwl_archive",{p_clan:sc.id,p_season:r.archive.season,p_day:r.archive.day,p_group:r.archive.group,p_lineup:r.archive.lineup});assert.equal(a.status,200,"Mid-Archiv: "+JSON.stringify(a.body));
+   const p=await rpc(ctx,s,"cwl_lab_sim_profile",{p_clan:sc.id,p_profile:r.profile});assert.equal(p.status,200,"Mid-Profil: "+JSON.stringify(p.body));assert.equal(p.body.members,20);
+  }
+  const rd=await ctx.get(API+"/rest/v1/cwl_cloud_profiles?clan_id=eq."+sc.id+"&select=profile_json,revision",{headers:H(s)});assert.equal(rd.status(),200);
+  const [row]=await rd.json(),pj=row.profile_json,tagOf=Object.fromEntries(pj.members.map(m=>[m.id,m.playerTag]));
+  assert.equal(pj.members.length,20);assert.deepEqual(pj.locks.map(l=>l.locked),[true,true,true,false,false,false,false]);
+  for(const d of[1,2,3]){const exp=mst[d-1].archive.lineup.lineup.members.map(m=>m.tag).sort();assert.deepEqual(pj.locks[d-1].lineup.map(i=>tagOf[i]).sort(),exp,"Tag "+d)}
+  assert.ok(row.revision>=5,"Revision läuft mit jedem Schreibvorgang");
+  const o=await token(ctx,"owner");const deny=await rpc(ctx,o,"cwl_lab_sim_profile",{p_clan:sc.id,p_profile:mst[3].profile});assert.notEqual(deny.status,200,"fremdes Konto darf kein Simulationsprofil schreiben");
+  log("Mitten-in-der-CWL ok (Profil mit 20 Mitgliedern, Tag 1–3 gesperrt, Revision",row.revision+")");
+  assert.equal((await rpc(ctx,s,"cwl_lab_sim_profile",{p_clan:sc.id,p_profile:null})).status,200);assert.equal((await rpc(ctx,s,"cwl_lab_sim_reset",{p_clan:sc.id})).status,200);
+ }
  // Fremder Clan: CI darf nicht in Aurora schreiben.
  const bad=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:"00000000-0000-4000-8000-000000000001",p_war:{},p_attacks:[],p_missed:[]});assert.notEqual(bad.status,200);
  if(process.env.API_ONLY==="1"){const m="\nNur API-Teil gegen die Test-DB ausgeführt (grün). Browserteil NICHT ausgeführt: der Kandidat ist (noch) nicht auf der Testseite bereitgestellt; er zählt nicht als bestanden. Vollständiger Lauf: Workflow manuell mit expected_sha.\n";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY||"/dev/null",m);console.log("::notice::"+m.trim());return}
