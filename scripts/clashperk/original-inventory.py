@@ -195,6 +195,8 @@ def additional(parsed, blobs, clan, wars, wmeta, events, eown, personal, emissed
                 cells[(tag, field)] = value
             for si, fixed in ((0, 14), (1, 4), (2, 3)):
                 shead = sheets[si][1][0]
+                if shead[:2] != ["NAME", "TAG"]:
+                    continue
                 for r in sheets[si][1][1:]:
                     if not r or r[1] not in kept:
                         continue
@@ -229,6 +231,8 @@ RANK_KEYS = {"Rank": "rank", "Attacks": "attacks", "Stars": "bonusInclusiveStars
 ROUND_KEYS = {"Round": "round", "Attacks": "attacks", "Stars": "stars", "Destruction": "destruction", "Opponent Attacks": "enemyAttacks",
               "Opponent Stars": "enemyStars", "Opponent Destruction": "enemyDestruction"}
 DEFENSE_KEYS = {"True Stars": "trueStars", "Defensive Stars": "defStars", "Defensive Destruction": "defDamage"}
+RAID_KEYS = {"Total Loot": "loot", "Attack Limit": "limit", "Bonus Attack Limit": "bonus", "Attacks Used": "attacks",
+             "Attacks Missed": "missed", "Participation": "participation", "Weekends": "weekends"}
 CAPITAL_KEYS = {"League": "tier", "Total Loot": "loot", "Total Attacks": "attacks", "Raids Completed": "raids",
                 "Offensive Reward": "offense", "Defensive Reward": "defense", "Trophy Gained": "change"}
 
@@ -247,13 +251,13 @@ def other_evidence(parsed, clan, wmeta, events, digest, today):
     for (war, _order), e in events.items():
         if e["home"] == 1:
             own.setdefault(war, set()).add((e["attacker"], e["defender"], e["stars"]))
-    out, war_files = {}, []
+    out, war_files, raid_files, weekends = {}, [], [], {}
     lines = {"round": [], "defense": [], "ranking": [], "league": [], "capital": []}
     for sheets in parsed:
         name, rows = sheets[0]
         head = rows[0] if rows else []
         tagged = (re.search(r"\((#[A-Z0-9]+)\)$", name or "") or [None, None])[1] == clan
-        if len(sheets) == 10 and tagged and "Wars Participated" in head and sheets[1][1][0][:1] == ["Rank"]:
+        if len(sheets) == 10 and tagged and head[:2] == ["Name", "Tag"] and "Wars Participated" in head and sheets[1][1][0][:1] == ["Rank"]:
             rounds = _rows(sheets[2][1]); rhead = sheets[2][1][0]
             matched = {}
             for r in rounds:
@@ -278,9 +282,11 @@ def other_evidence(parsed, clan, wmeta, events, digest, today):
             for r in _rows(sheets[1][1]):
                 lines["ranking"] += ["|".join([anchor, r[khead.index("Tag")], f, v]) for f, v in _fields(khead, r, RANK_KEYS)]
             for r in _rows(rows):
-                lines["league"] += ["|".join([anchor, r[1], f, v]) for f, v in _fields(head, r, LEAGUE_KEYS)]
+                lines["league"] += ["|".join([anchor, r[head.index("Tag")], f, v]) for f, v in _fields(head, r, LEAGUE_KEYS)]
         elif len(sheets) == 1 and tagged and head[:4] == ["Name", "Tag", "Town Hall", "Wars Participated"] and "Total Def Stars" in head:
-            war_files.append(digest(["|".join([r[1], f, v]) for r in _rows(rows) for f, v in _fields(head, r, WAR_KEYS)]))
+            war_files.append(digest(["|".join([r[head.index("Tag")], f, v]) for r in _rows(rows) for f, v in _fields(head, r, WAR_KEYS)]))
+        elif len(sheets) == 1 and tagged and head[:3] == ["Name", "Tag", "Total Loot"] and "Weekends" in head and "Attacks Used" in head:
+            raid_files.append((head, _rows(rows)))
         elif len(sheets) == 1 and tagged and head[:3] == ["Weekend", "League", "Total Loot"]:
             for r in _rows(rows):
                 d = r[0]
@@ -288,12 +294,28 @@ def other_evidence(parsed, clan, wmeta, events, digest, today):
                     continue
                 dd = date.fromisoformat(d)
                 if dd.weekday() == 4 and dd + timedelta(days=4) <= date.fromisoformat(today):
+                    weekends.setdefault(d, []).append((r[head.index("Total Loot")], r[head.index("Total Attacks")]))
                     lines["capital"] += ["|".join([d, clan, f, v]) for f, v in _fields(head, r, CAPITAL_KEYS)]
+    # Raids: ONE weekend is dated through the unique capital weekend with the same loot and attack totals; several weekends
+    # are an undated snapshot of their own (never dated, never added).
+    for head, rows in raid_files:
+        count = {r[head.index("Weekends")] for r in rows}
+        tag, loot_i, used_i = head.index("Tag"), head.index("Total Loot"), head.index("Attacks Used")
+        if count == {1}:
+            loot, used = sum(r[loot_i] for r in rows), sum(r[used_i] for r in rows)
+            hits = [d for d, v in weekends.items() if len(v) == 1 and v[0] == (loot, used)]
+            if len(hits) == 1:
+                lines.setdefault("raid", []).extend("|".join([hits[0], r[tag], f, v]) for r in rows for f, v in _fields(head, r, RAID_KEYS))
+        else:
+            war_files_raid = digest(["|".join([r[tag], f, v]) for r in rows for f, v in _fields(head, r, RAID_KEYS)])
+            out.setdefault("evidence", {}).setdefault("raid@undated", {"files": 0, "digests": []})
+            out["evidence"]["raid@undated"]["files"] += 1
+            out["evidence"]["raid@undated"]["digests"].append(war_files_raid)
     for k, v in lines.items():
         if v:
             out.setdefault("evidence", {})[k] = {"lines": len(v), "digest": digest(v)}
     if war_files:
-        out.setdefault("evidence", {})["war"] = {"files": len(war_files), "digests": war_files}
+        out.setdefault("evidence", {})["war@undated"] = {"files": len(war_files), "digests": war_files}
     return out
 
 if __name__ == "__main__":

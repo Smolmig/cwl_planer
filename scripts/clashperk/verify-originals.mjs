@@ -79,13 +79,19 @@ const perScope=(list,kind)=>{const m=new Map();for(const f of list.filter(x=>x.k
 const complete=[...plan.insert,...plan.extend].filter(w=>w.missed_log_complete).map(w=>String(w.war_key).replace(/^cp:/,""));
 const evLines=f=>Object.entries(f.data).map(([k,v])=>[String(f.scope).replace(/^cp:/,""),f.subject,k,String(v).replace(/^cp:/,"")].join("|"));
 const evidenceGot={};
-for(const kind of ["round","defense","ranking","league","capital"]){
- const lines=facts.filter(f=>f.kind===kind).flatMap(evLines);
+// EVERY stored kind other than hits, Season and Members is captured here, also kinds the independent side does not know
+// (e.g. raid): the judge treats a kind the files do not prove as FAIL ("more than the files hold").
+const allKinds=E.evidenceForWars(accepted.facts,allowed,new Set(plan.conflicts)).facts;
+for(const kind of new Set(allKinds.map(f=>f.kind))){
+ if(["hit","season","member"].includes(kind))continue;
+ const mine=allKinds.filter(f=>f.kind===kind),dated=mine.filter(f=>!String(f.scope).startsWith("u:")),undated=mine.filter(f=>String(f.scope).startsWith("u:"));
+ const lines=dated.flatMap(evLines);
  if(lines.length)evidenceGot[kind]={lines:lines.length,digest:digest(lines)};
+ // Undated snapshots (War Stats, Raids over several weekends): one opaque scope per file, compared by content only.
+ const byScope=new Map();
+ for(const f of undated){if(!byScope.has(f.scope))byScope.set(f.scope,[]);byScope.get(f.scope).push(...Object.entries(f.data).map(([k,v])=>[f.subject,k,String(v)].join("|")));}
+ if(byScope.size)evidenceGot[kind+"@undated"]={files:byScope.size,digests:[...byScope.values()].map(digest)};
 }
-const warScopes=new Map();
-for(const f of facts.filter(x=>x.kind==="war")){if(!warScopes.has(f.scope))warScopes.set(f.scope,[]);warScopes.get(f.scope).push(...Object.entries(f.data).map(([k,v])=>[f.subject,k,String(v)].join("|")));}
-if(warScopes.size)evidenceGot.war={files:warScopes.size,digests:[...warScopes.values()].map(digest)};
 const memberFacts=accepted.facts.filter(f=>f.kind==="member");
 const gotMore={completeMissedWars:complete.length,completeMissedWarsDigest:digest(complete),
  seasonSheetsAuto:perScope(evidence.facts,"season").length,seasonDigestsAuto:perScope(evidence.facts,"season"),

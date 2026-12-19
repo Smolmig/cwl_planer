@@ -64,7 +64,7 @@ export function judgeAdditional(expected,got){
   eq("Members: Werte der übernommenen Felder (Datum aus der Datei)",m.digest,got.memberDigest);
  }
  const LABEL={round:"CWL Stats: Rundenergebnisse",defense:"CWL Stats: Angriffs-/Verteidigungswerte je Runde",ranking:"CWL Stats: Rangliste",
-  league:"CWL Stats: Spieleraggregate",capital:"Clankapital: Wochenenden"};
+  league:"CWL Stats: Spieleraggregate",capital:"Clankapital: Wochenenden",raid:"Raids (ein Wochenende, datiert)"};
  for(const [kind,label] of Object.entries(LABEL)){
   const e=expected.evidence?.[kind];
   if(!e)continue;
@@ -74,12 +74,20 @@ export function judgeAdditional(expected,got){
   if(!have)rows.push({name:label+" (Werte)",result:"MANUELL",hinweis:"nichts übernommen, Grund nicht unabhängig geklärt"});
   else eq(label+" (Werte)",e.digest,have.digest);
  }
- const w=expected.evidence?.war;
- if(w){
-  count("War Stats: Dateien",w.files,got.evidence?.war?.files??0);
-  if(!got.evidence?.war)rows.push({name:"War Stats: Werte je Datei",result:"MANUELL",hinweis:"nichts übernommen, Grund nicht unabhängig geklärt"});
-  else eq("War Stats: Werte je Datei",w.digests.slice().sort().join(),got.evidence.war.digests.slice().sort().join());
+ for(const [kind,label] of [["war@undated","War Stats"],["raid@undated","Raids (mehrere Wochenenden)"]]){
+  const w=expected.evidence?.[kind];
+  if(!w)continue;
+  const have=got.evidence?.[kind];
+  count(label+": Dateien",w.files,have?.files??0);
+  if(!have)rows.push({name:label+": Werte je Datei",result:"MANUELL",hinweis:"nichts übernommen, Grund nicht unabhängig geklärt"});
+  else eq(label+": Werte je Datei",w.digests.slice().sort().join(),have.digests.slice().sort().join());
  }
+ // More than the files prove is a FAIL, also for kinds this check does not know (raid, units, ...): nothing the independent
+ // side cannot derive may be stored. Only kind names appear in the output, never data.
+ for(const kind of Object.keys(got.evidence||{}))
+  if(!expected.evidence?.[kind])rows.push({name:"Gespeicherte Belegart ohne Beleg in den Dateien: "+kind,result:"FAIL",hinweis:"mehr als in den Dateien unabhängig belegt"});
+ if(!expected.seasons?.length&&got.seasonRowsAccepted>0)rows.push({name:"Season: gespeichert, ohne Season-Datei",result:"FAIL",hinweis:"mehr als in den Dateien belegt"});
+ if(!expected.members?.length&&got.memberPlayers>0)rows.push({name:"Members: gespeichert, ohne Members-Datei",result:"FAIL",hinweis:"mehr als in den Dateien belegt"});
  if(expected.cwlStatsUnmatchedRounds)eq("CWL Stats: Runden ohne eindeutigen Kriegsbezug werden nicht übernommen",String(0),String(got.evidence?.round?.lines??0),"Runden trotz fehlender eindeutiger Zuordnung gespeichert");
  return rows;
 }
