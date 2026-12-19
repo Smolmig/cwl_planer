@@ -10,6 +10,8 @@
 //   refresher                  { run(mode) -> {at, ids, simulated?} } manual data refresh, see data-status.mjs
 //   initialWorkspace(opts)     clan-scoped workspace for the first render (all clan data as ONE unit)
 //   switchWorkspace(tag, ctx)  workspace of another clan (replaced as one unit, never merged)
+//   readWorkspace()            optional: current data fields only (no view state), for in-place refresh
+//   subscribe(cb)              optional: cb() after the data behind readWorkspace() changed; returns an unsubscribe function
 import { emptyWorkspace } from "./workspace.mjs";
 import { createUnavailableRosterSource, createUnavailableRefreshSource } from "./roster-source.mjs";
 

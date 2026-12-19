@@ -276,6 +276,15 @@ export async function mountPlanner(root, opts = {}) {
   window.addEventListener("hashchange", () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
   if (opts.route) location.hash = "#/" + opts.route;
   registry.subscribe(() => store.set(s => ({ extRev: (s.extRev || 0) + 1 })));
+  // Sources backed by a live app (existing app profile): take over its data changes in place. Only data fields are replaced,
+  // never filters, route or scroll; focus and caret survive through the normal re-render handling.
+  if (typeof source.subscribe === "function" && typeof source.readWorkspace === "function") {
+    let queued = false;
+    source.subscribe(() => {
+      if (queued) return; queued = true;
+      queueMicrotask(() => { queued = false; const d = source.readWorkspace(); if (d?.clan) store.set({ ...d, role: ROLES.includes(d.role) ? d.role : store.get().role }); });
+    });
+  }
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

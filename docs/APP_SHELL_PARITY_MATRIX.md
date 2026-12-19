@@ -130,13 +130,15 @@ Noch `N`: Postseason/Saisonwechsel (`cwl-season-lifecycle.mjs`), strategischer P
 
 ## 9. Ansichtsabdeckung: jede Altansicht muss in der Shell auf echten Daten landen (Gate, 19.12.2026)
 
-Olivers Vorgabe (19.12.): vollständige Funktionsgleichheit und tatsächliche Integration **aller** bestehenden Ansichten. Am Ende bleibt keine Ansicht nur auf Fixtures oder im Altpfad. `tests/shell-view-coverage.test.cjs` erzwingt, dass jede `#view-*` aus `cloud-app.html` in dieser Tabelle steht und einen gültigen Status hat. Status: `Keine Shell-Ansicht` (nur Listeneintrag oder noch nichts), `Fixture` (Shell-Ansicht nur mit Demodaten), `Adapter` (echte Daten, Parität noch nicht belegt), `Integriert` (echte Daten, Paritätstest gegen die Altansicht grün), `Abgenommen` (Praxisabnahme durch Oliver). **Abschlusskriterium Phase 8:** jede Zeile `Integriert` oder `Abgenommen`; Altpfad erst danach, nur auf Olivers Ja und ohne Löschen im selben Schritt.
+Olivers Vorgabe (19.12.): vollständige Funktionsgleichheit und tatsächliche Integration **aller** bestehenden Ansichten. Am Ende bleibt keine Ansicht nur auf Fixtures oder im Altpfad. `tests/shell-view-coverage.test.cjs` erzwingt, dass jede `#view-*` aus `cloud-app.html` in dieser Tabelle steht und einen gültigen Status hat. Status: `Keine Shell-Ansicht` (nur Listeneintrag oder noch nichts), `Fixture` (Shell-Ansicht nur mit Demodaten), `Adapter` (echte Daten, Parität noch nicht belegt), `Integriert` (echte Daten, Paritätstest gegen die Altansicht grün), `Abgenommen` (Praxisabnahme durch Oliver). ****Befund 19.12. (Offline-Profil):** Die bestehende App lässt das lokale Profil ohne Konto vollständig bearbeiten (Tage bestätigen, Kader ändern). Die Shell kennt diese Rechte bisher nur für Vize/Eigentümer (Gast: nur Entwurf). Der Datenanschluss bildet das lokale Profil deshalb als Rolle `Gast` mit `localProfile: true` ab; für Funktionsgleichheit braucht die Shell eine Rechte-Zeile „lokales Profil darf Plan und Kader bearbeiten“ (Produktentscheidung wird nicht vorweggenommen, Umsetzung in Schritt Aktionen).
+
+Abschlusskriterium Phase 8:** jede Zeile `Integriert` oder `Abgenommen`; Altpfad erst danach, nur auf Olivers Ja und ohne Löschen im selben Schritt.
 
 | Altansicht | Ziel in der Shell | Status | Nächster Schritt |
 |---|---|---|---|
-| `view-plan` | Plan | Fixture | Datenadapter Plan (Sperren, Vorschläge, Solver-Anzeige) gegen `CWLCloud` |
-| `view-members` | Kader | Fixture | Adapter Kader inkl. API-verwaltete Mitglieder, Reihenfolge, Regeln |
-| `view-summary` | Einsätze | Fixture | Adapter Einsätze/Rotation (Regeln im Modul belegt) |
+| `view-plan` | Plan | Adapter | Lesen belegt (geplante Aufstellungen je Tag identisch zur bestehenden App, echte Seite). Offen: Schreibaktionen (Tag bestätigen/entsperren über die bestehende Funktion), Vorschläge/Review, Anzeigevergleich |
+| `view-members` | Kader | Adapter | Lesen belegt (Mitglieder aus dem Profil, folgt Änderungen live). Offen: Bearbeiten über bestehende Funktionen, API-verwaltete Mitglieder, Reihenfolge, Regeln |
+| `view-summary` | Einsätze | Adapter | Zähler aus derselben Plan-Datenstrecke; Anzeigevergleich und Aktionen offen (Regeln im Modul belegt) |
 | `view-stats` | Statistik (4 Reiter) | Fixture | Adapter Statistik/Ranked/Raid/Aktivität, ClashPerk-Import (#492) |
 | `view-clan-management` | Clan-Tools → Clanverwaltung | Fixture | Adapter Clanverwaltung (Zeilenregeln im Modul belegt) |
 | `view-account` | Clan & Konto | Fixture | Adapter Konto, Einladungen, Rollen |

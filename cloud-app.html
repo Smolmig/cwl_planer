@@ -5537,7 +5537,7 @@ function askInlineAction({title="Bitte bestätigen",message="",inputLabel="",inp
 async function confirmInline(message,{title="Bitte bestätigen",confirmText="Bestätigen",danger=false}={}){const r=await askInlineAction({title,message,buttons:[{value:"confirm",text:confirmText,primary:!danger,danger},{value:"cancel",text:"Abbrechen"}]});return r.value==="confirm"}
 async function promptInline(title,inputLabel,inputValue="",maxLength=null){const r=await askInlineAction({title,inputLabel,inputValue,maxLength,message:"",buttons:[{value:"confirm",text:"Übernehmen",primary:true},{value:"cancel",text:"Abbrechen"}]});return r.value==="confirm"?r.input:null}
 
-function renderAll(message="",{keepMemberList=false}={}){lastPlan=calculatePlan();renderProfileUI();renderKpis();renderPlan();if(!keepMemberList)renderMembers();renderSummary();renderArchives();syncConfigInputs();renderRecoveryBanner();saveApp();window.CWLCloud?.afterRender?.();if(message){const draft=window.CWLCloud?.active&&window.CWLCloud?.isPlanLocked?.()&&!window.CWLCloud?.isOwner?.()&&!window.CWLCloud?.isViewer?.();setTimeout(()=>showToast(draft?"Entwurf geändert · noch nicht eingereicht":message),0)}}
+function renderAll(message="",{keepMemberList=false}={}){lastPlan=calculatePlan();renderProfileUI();renderKpis();renderPlan();if(!keepMemberList)renderMembers();renderSummary();renderArchives();syncConfigInputs();renderRecoveryBanner();saveApp();window.CWLCloud?.afterRender?.();window.CWLLegacy?.notify?.();if(message){const draft=window.CWLCloud?.active&&window.CWLCloud?.isPlanLocked?.()&&!window.CWLCloud?.isOwner?.()&&!window.CWLCloud?.isViewer?.();setTimeout(()=>showToast(draft?"Entwurf geändert · noch nicht eingereicht":message),0)}}
 function effectiveStatus(m,d){return window.CWLPlanRules.effectiveStatus(m,d)}
 function playedCount(){return window.CWLPlanRules.playedCount(state)}
 function playedPrefixLength(){return window.CWLPlanRules.playedPrefixLength(state)}
@@ -7974,8 +7974,12 @@ async function deleteArchivedCwl(id){
  renderAll("Archivierter Plan gelöscht ✓");
  return true;
 }
+const shellListeners=new Set();
 window.CWLLegacy={
  getProfile:()=>state,
+ // Read-only change feed for the new shell (see legacy-source module of the shell): called after every full render.
+ subscribe:fn=>{if(typeof fn!=="function")return()=>{};shellListeners.add(fn);return()=>{shellListeners.delete(fn)}},
+ notify:()=>{for(const fn of [...shellListeners]){try{fn()}catch(error){console.warn("Shell-Listener fehlgeschlagen",error)}}},
  deleteArchivedCwl:id=>deleteArchivedCwl(id),
  // Non-destructive, idempotent Cloud archive. Only seven previously persisted
  // API-war locks from this same season; no guessed completed days.
@@ -8082,7 +8086,7 @@ window.CWLLegacy={
 <script>
 /* Neue Oberfläche (App-Shell): nur auf ausdrücklichen Schalter, Standard bleibt diese bestehende Oberfläche.
    ?shell=1 schaltet sie in diesem Browser ein, ?shell=0 wieder aus. Rückfall: Schalter aus oder Laden schlägt fehl,
-   dann bleibt diese Oberfläche unverändert sichtbar. Daten liefert eine Quelle in window.CWLShellSource (Vertrag: docs/APP_SHELL_INTEGRATION_PLAN.md, Abschnitt 6b). */
+   dann bleibt diese Oberfläche unverändert sichtbar. Daten liefert window.CWLShellSource, sonst die Quelle aus dem bestehenden Profil (Vertrag: docs/APP_SHELL_INTEGRATION_PLAN.md, Abschnitt 6b). */
 (()=>{
  const KEY="cwl_shell_ui_v1";
  try{const p=new URLSearchParams(location.search).get("shell");if(p==="1")localStorage.setItem(KEY,"1");else if(p==="0")localStorage.removeItem(KEY)}catch{}
@@ -8099,7 +8103,8 @@ window.CWLLegacy={
    const m=await import("./shell-app.mjs?v=1.74.0");
    const legacy=[...document.body.children].filter(e=>e.tagName!=="SCRIPT"&&e.tagName!=="LINK");
    document.body.append(root);
-   await m.mountPlanner(root,{source:window.CWLShellSource});
+   const src=window.CWLShellSource||(await import("./shell-legacy-source.mjs?v=1.74.0")).createLegacySource(window);
+   await m.mountPlanner(root,{source:src});
    for(const e of legacy){e.dataset.shellPrevDisplay=e.style.display;e.style.display="none"}
    document.documentElement.dataset.shell="on";
   }catch(error){
