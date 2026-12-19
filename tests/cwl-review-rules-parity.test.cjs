@@ -22,7 +22,7 @@ function baseEnv(over={}){
   const rpc=()=>{throw Error(SENTINEL)};
   return {clanId:"#C",role:"owner",accountEpoch:1,revision:1,changedSerial:"{}",rawSavedProfile:null,planReview:{locked:true,season:"2026-12",cycle_id:"c1"},
     isConfirmedReviewPause:()=>false,currentSeason:()=>"2026-12",reviewCycleToken:()=>({p_expected_cycle:"c1",p_expected_season:"2026-12"}),
-    suggestionChanges:()=>[],sb:{rpc},storage:{confirmAction:async()=>{throw Error(SENTINEL)},getProfile:()=>({}),toast(){}},ensureSaved:async()=>{},assertPlanningReady:()=>({}),
+    suggestionChanges:()=>[],sb:{rpc},storage:{confirmAction:async()=>{throw Error(SENTINEL)},getProfile:()=>({}),toast(){}},buildSuggestionProposal:()=>JSON.parse(over.changedSerial??"{}"),ensureSaved:async()=>{},assertPlanningReady:()=>({}),
     assertReviewSeasonAvailable:()=>{if(over.paused)throw Error(R.REVIEW_PAUSED_MESSAGE)},planIsLocked:()=>over.locked??true,
     window:{CWLPlanningCore:{planCwl(){}}},reviewRpcError:e=>e,loadPlanReview:async()=>{},audit:async()=>{},cloud:{afterRender(){}},...over};
 }

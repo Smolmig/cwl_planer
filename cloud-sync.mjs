@@ -82,6 +82,7 @@ const portableBackupUI=createCloudPortableBackupUI({
 window.CWLPortableBackupUI=portableBackupUI;
 
 let planReview=null,planSuggestions=[],rawSavedProfile=null,rosterApiFailed=false;
+let lastSaveStatus={text:"",error:false,conflict:false};
 let planReviewPeople=new Map();
 function manualRosterPending(){return !!storage.getProfile()?.cocManualEmergency?.pending;}
 function refreshRosterEmergencyUI(){
@@ -375,21 +376,16 @@ async function togglePlanLock(){
  void audit().catch(console.warn);
  storage.toast(lock?"✓ CWL-Plan freigegeben":"✓ Plan wieder zur Bearbeitung geöffnet");
 }
+// `confirmed` (first argument, optional): the caller (new shell) already showed the changes in its own dialog; the legacy confirm would be invisible there.
 async function submitPlanSuggestion(){
+ const confirmed=arguments[0]?.confirmed===true;
  assertReviewSeasonAvailable();
  if(!clanId||role!=="editor"||!planIsLocked()||!changedSerial)throw Error("Kein offener Änderungsvorschlag.");
  const expectedClan=clanId,expectedEpoch=accountEpoch,token=reviewCycleToken(),expectedRevision=revision,expectedDraft=changedSerial;
- const proposal=JSON.parse(expectedDraft);
- // Legacy profiles are normalized in memory; preserve the server's exact
- // protected snapshots so an unrelated edit cannot invalidate a suggestion.
- if(rawSavedProfile)for(const key of ["locks","archives","archivedMembers"]){
-   if(Object.prototype.hasOwnProperty.call(rawSavedProfile,key))
-     proposal[key]=JSON.parse(JSON.stringify(rawSavedProfile[key]));
-   else delete proposal[key];
- }
+ const proposal=buildSuggestionProposal();
  assertPlanningReady(proposal);
  const changes=suggestionChanges({suggested_profile:proposal});
- if(!await storage.confirmAction(changes.slice(0,8).join("; ")+"\n\nDiesen Vorschlag dem Clanführer zur Prüfung vorlegen?",
+ if(!confirmed&&!await storage.confirmAction(changes.slice(0,8).join("; ")+"\n\nDiesen Vorschlag dem Clanführer zur Prüfung vorlegen?",
    {title:"Änderung vorschlagen",confirmText:"Vorschlag einreichen"}))return;
  assertReviewSeasonAvailable();
  if(expectedClan!==clanId||expectedEpoch!==accountEpoch||role!=="editor"||!planIsLocked()||
@@ -412,6 +408,18 @@ async function submitPlanSuggestion(){
  await loadCloudProfile(true);await loadPlanReview();
  void audit().catch(console.warn);
  storage.toast("✓ Änderungsvorschlag eingereicht");
+}
+// The profile that would be proposed: the draft plus the server's protected snapshots (shared by the button and the new shell).
+function buildSuggestionProposal(){
+ const proposal=JSON.parse(changedSerial);
+ // Legacy profiles are normalized in memory; preserve the server's exact
+ // protected snapshots so an unrelated edit cannot invalidate a suggestion.
+ if(rawSavedProfile)for(const key of ["locks","archives","archivedMembers"]){
+   if(Object.prototype.hasOwnProperty.call(rawSavedProfile,key))
+     proposal[key]=JSON.parse(JSON.stringify(rawSavedProfile[key]));
+   else delete proposal[key];
+ }
+ return proposal;
 }
 async function decidePlanSuggestion(id,action){
  assertReviewSeasonAvailable();
@@ -1219,6 +1227,21 @@ const cloud={
  getPlayedAttackResults:()=>live.getPlayedAttackResults(),
  getObservedCwlAttackResults:()=>live.getObservedCwlAttackResults(),
  isPlanLocked:()=>planIsLocked(),
+ // Read-only status for the new shell: what the save badge says and the open draft of a Vize (never mutates).
+ getSaveStatus:()=>({...lastSaveStatus,offline:!navigator.onLine}),
+ getReviewDraft(){
+  const editor=role==="editor",locked=planIsLocked(),draft=this.active&&editor&&locked&&!!changedSerial;
+  let changes=[];
+  if(draft){try{changes=suggestionChanges({suggested_profile:buildSuggestionProposal()})}catch{changes=["Vorgeschlagene Planänderung"]}}
+  return {isEditor:this.active&&editor,planReleased:locked,hasDraft:draft,changes,
+   planningOk:storage.getPlanningState?.()?.ok!==false,
+   pending:planSuggestions.filter(x=>x.status==="pending"&&x.author_id===user?.id&&x.cycle_id===planReview?.cycle_id).length};
+ },
+ // Same function as the "Vorschlag einreichen" button; the shell asks for confirmation in its own dialog first.
+ async submitSuggestion({confirmed=false}={}){
+  try{await submitPlanSuggestion({confirmed});return{ok:true}}
+  catch(err){return{ok:false,reason:"failed",message:String(err?.message||err)}}
+ },
  isOwner:()=>role==="owner",
  isViewer:()=>role==="viewer",
  openNewCycle:()=>openNewPlanCycle(),
@@ -1424,7 +1447,8 @@ function installNameEditors(){
   }
  });
 }
-function status(value,isError=false){text("saveBadge",value);$("saveBadge").className="badge "+(isError?"warn":"ok")+(blocked||remotePending?" cloud-conflict-link":"");$("saveBadge").title=blocked||remotePending?"Antippen, um den Cloud-Konflikt zu prüfen":""}
+// Last save status for the new shell (read-only copy of what the badge shows); the shell is told about every change.
+function status(value,isError=false){lastSaveStatus={text:String(value||""),error:!!isError,conflict:!!(blocked||remotePending)};try{window.CWLLegacy?.notify?.()}catch{}text("saveBadge",value);$("saveBadge").className="badge "+(isError?"warn":"ok")+(blocked||remotePending?" cloud-conflict-link":"");$("saveBadge").title=blocked||remotePending?"Antippen, um den Cloud-Konflikt zu prüfen":""}
 function msg(value,isError=false){
  for(const id of ["cloudMsg","cloudAccountMessage"]){
   const element=$(id);if(!element)continue;

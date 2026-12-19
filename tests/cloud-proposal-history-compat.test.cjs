@@ -68,3 +68,17 @@ test("editor cannot rebind a reviewed draft to a different revision or discard n
   assert.equal(ctx.changedSerial,scenario==="revision"?original:newDraft);
  }
 });
+
+test("Vorschlag einreichen: ohne confirmed fragt die Alt-Bestaetigung, mit confirmed (neue Shell mit eigenem Dialog) nicht; Rest unveraendert",async()=>{
+ const source=sync.slice(sync.indexOf("async function submitPlanSuggestion(){"),sync.indexOf("async function decidePlanSuggestion("));
+ for(const mode of ["legacy","shell","shell-wrong-type"]){
+  let asked=0,rpc=0;const draft=JSON.stringify({members:[{id:"a"}]});
+  const ctx={clanId:"clan",accountEpoch:1,role:"editor",changedSerial:draft,revision:4,rawSavedProfile:null,assertReviewSeasonAvailable:()=>{},planIsLocked:()=>true,
+   reviewCycleToken:()=>({p_expected_cycle:"cycle",p_expected_season:"2026-12"}),reviewRpcError:e=>e,assertPlanningReady:()=>{},suggestionChanges:()=>["change"],
+   storage:{toast:()=>{},confirmAction:async()=>{asked++;return true}},sb:{rpc:async()=>{rpc++;ctx.changedSerial=null;return {error:null}}},
+   loadCloudProfile:async()=>{},loadPlanReview:async()=>{},audit:async()=>{},clearTimeout:()=>{},debounce:null,console};
+  const submit=vm.runInNewContext(source+";submitPlanSuggestion",ctx);
+  await (mode==="legacy"?submit():mode==="shell"?submit({confirmed:true}):submit(new (class Event{})()));
+  assert.equal(rpc,1,mode);assert.equal(asked,mode==="shell"?0:1,"nur der bestaetigte Shell-Aufruf ueberspringt die Alt-Bestaetigung ("+mode+")");
+ }
+});

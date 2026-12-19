@@ -8015,6 +8015,18 @@ window.CWLLegacy={
    if(!window.CWLPlanRules.canUnlockDay(state,d,{cloudActive:!!cloud?.active,planReleased:!!cloud?.isPlanLocked?.(),isOwner:!!cloud?.isOwner?.()}).ok||d!==lastUnlockableDay())return{ok:false,reason:"not_last_day"};
    unlockDayNow(d);return{ok:true,draft:shellDraft()};
   },
+  // "Vorschlag einreichen" of a Vize (same function as the button of the existing app). The shell shows the changes in its own
+  // dialog first, because the confirmation of the existing app would be invisible under the shell.
+  submitDraft:async({confirmed}={})=>{
+   {const g=shellGate();if(g)return{ok:false,reason:g}}
+   const cloud=window.CWLCloud,rv=cloud?.getReviewDraft?.();
+   if(!rv?.isEditor||!rv.planReleased)return{ok:false,reason:"no_draft"};
+   if(!rv.hasDraft)return{ok:false,reason:"no_draft"};
+   if(!rv.planningOk)return{ok:false,reason:"planning_conflict"};
+   if(confirmed!==true)return{ok:false,reason:"not_confirmed"};
+   const r=await cloud.submitSuggestion({confirmed:true});
+   return r.ok?{ok:true}:{ok:false,reason:"submit_failed",message:r.message};
+  },
   // Only the two roster switches of the Kader list; same field handling as the checkboxes of the member card.
   updateMember:(id,patch)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
    const cloud=window.CWLCloud,m=memberById(id);
@@ -8096,6 +8108,9 @@ window.CWLLegacy={
  getPlanningLocks:()=>window.CWLPlanningCore.strategicObservedContext({profile:state.config.strategicAuto===true?{...state,strategicPlan:window.CWLCloud?.getAutomaticStrategicPlan?.()||null}:state,clanId:window.CWLCloud?.active?window.CWLCloud.getActiveClanId?.():null,locks:confirmedCwlPlanningLocks()}).locks,
  getPlannedLineups:()=>lastPlan?.dayPlans||[],
  // The plan exactly as this app computed and shows it (API locks, strategic plan, 1 to 7 days). The shell reads it, it never recomputes.
+ // Cloud save badge and the open Vize draft, read-only (new shell shows them; the legacy badge stays the source).
+ getSaveStatus:()=>window.CWLCloud?.active?window.CWLCloud.getSaveStatus?.()||null:null,
+ getReview:()=>window.CWLCloud?.active?window.CWLCloud.getReviewDraft?.()||null:null,
  getSummary:()=>{const d=summaryRowsData();return d.rows.map(x=>({id:x.m.id,name:x.m.name,current:state.members.includes(x.m),participating:!!x.m.participating,fixed:!!x.m.fixed,count:x.count,played:x.played,open:x.open,unknown:x.unknown,missed:x.missed,fromAttacks:!!x.progress}))},
  getPlan:()=>{if(!lastPlan)return null;try{return structuredClone({ok:lastPlan.ok!==false,conflicts:lastPlan.conflicts||[],notices:lastPlan.notices||[],counts:lastPlan.counts||{},playedCounts:lastPlan.playedCounts||{},dayPlans:lastPlan.dayPlans||[]})}catch{return null}},
  copyText:(value,message)=>copyText(value,message||"Text kopiert ✓"),

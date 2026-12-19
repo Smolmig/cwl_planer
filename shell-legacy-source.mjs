@@ -38,6 +38,17 @@ export function summaryFromLegacy(rows) {
     count: n(r.count), played: n(r.played), open: n(r.open), unknown: n(r.unknown) || 0, missed: n(r.missed) || 0, fromAttacks: r.fromAttacks === true }));
 }
 
+/** Cloud save badge and the open Vize draft of the existing app. Absent = null (the shell then shows nothing, never "saved"). */
+export function reviewFromLegacy(r) {
+  if (!r || typeof r !== "object") return null;
+  return { isEditor: r.isEditor === true, planReleased: r.planReleased === true, hasDraft: r.hasDraft === true, planningOk: r.planningOk !== false,
+    changes: Array.isArray(r.changes) ? r.changes.map(String) : [], pending: Number.isInteger(r.pending) ? r.pending : 0 };
+}
+export function saveStatusFromLegacy(v) {
+  if (!v || typeof v !== "object" || !String(v.text || "").trim()) return null;
+  return { text: String(v.text), error: v.error === true, conflict: v.conflict === true, offline: v.offline === true };
+}
+
 /** One line per archived plan (no player data); details stay in the existing app. */
 export function archivesFromLegacy(list) {
   return (Array.isArray(list) ? list : []).filter(a => a && typeof a === "object").map(a => ({
@@ -45,7 +56,7 @@ export function archivesFromLegacy(list) {
     playedCount: Number.isInteger(a.playedCount) ? a.playedCount : null, complete: a.complete === true, sourceSeason: a.sourceSeason || null, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : null }));
 }
 
-export function workspaceFromLegacy({ profile, cloud, plan, summary, loading = false } = {}) {
+export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
   const locks = Array.isArray(profile.locks) ? profile.locks : [];
@@ -63,7 +74,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, loading = f
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
     days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
-    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary),
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -75,7 +86,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, loading = f
  * Unavailable parts stay honest: no clan list, no access list, no management cases, no public lookup, no refresh.
  */
 export function createLegacySource(win = globalThis) {
-  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
+  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
     kind: "cloud", get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["stats", "access", "actions", "groupArchive"], // not connected yet: views say so instead of showing empty/0
@@ -86,6 +97,7 @@ export function createLegacySource(win = globalThis) {
     commands: {
       confirmDay: (day, ids) => win.CWLLegacy?.commands?.confirmDay?.(day, ids) ?? { ok: false, reason: "unavailable" },
       unlockDay: day => win.CWLLegacy?.commands?.unlockDay?.(day) ?? { ok: false, reason: "unavailable" },
+      submitDraft: opts => win.CWLLegacy?.commands?.submitDraft?.(opts) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       updateMember: (id, patch) => win.CWLLegacy?.commands?.updateMember?.(id, patch) ?? { ok: false, reason: "unavailable" },
     },
     /** Data fields only (never view state), for in-place refresh after the existing app changed. */

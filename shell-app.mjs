@@ -39,7 +39,7 @@ export function commandMessage(reason, size) {
   return ({ read_only: "Nur lesen: Mit deiner Rolle kannst du das nicht ändern.", vize_released: "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich",
     war_not_finished: "Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.", previous_days_first: "Spiele zuerst die davor liegenden Tage ab.",
     lineup_size: "Die Aufstellung muss genau " + size + " Spieler enthalten.", not_last_day: "Nur der zuletzt bestätigte Tag kann entsperrt werden",
-    unknown_member: "Dieses Mitglied gibt es nicht mehr.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
+    unknown_member: "Dieses Mitglied gibt es nicht mehr.", no_draft: "Es gibt keinen offenen Entwurf.", planning_conflict: "Bitte beheb zuerst die Konflikte in der Planung.", not_confirmed: "Der Vorschlag wurde nicht bestätigt.", submit_failed: "Der Vorschlag konnte nicht eingereicht werden.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
 }
 
 export function initialState(opts = {}, source = createEmptySource()) {
@@ -178,6 +178,23 @@ export async function mountPlanner(root, opts = {}) {
       }
       ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
     },
+    /** Vize: show the changes in an own dialog, then submit through the existing app (same function as its button). */
+    openSubmitDraft() {
+      const r = store.get().review;
+      if (!source.commands?.submitDraft || !r?.hasDraft) { ctx.toast(commandMessage("no_draft")); return; }
+      const shown = r.changes.slice(0, 12), more = r.changes.length - shown.length;
+      let busy = false;
+      const body = h("div", { class: "pl-stack" }, h("p", { text: "Diese Änderungen legst du dem Clanführer zur Prüfung vor:" }),
+        h("ul", { class: "pl-steps", "data-key": "draft-changes" }, (shown.length ? shown : ["Vorgeschlagene Planänderung"]).map(c => h("li", {}, h("span", { text: c })))),
+        more > 0 ? h("p", { class: "pl-hint", text: `und ${more} weitere` }) : null,
+        h("div", { class: "pl-actions" }, button("Vorschlag einreichen", { variant: "primary", key: "draft-confirm", onClick: async () => {
+          if (busy) return; busy = true;
+          const res = await source.commands.submitDraft({ confirmed: true });
+          dlg.close();
+          ctx.toast(res.ok ? "Änderungsvorschlag eingereicht" : (res.message || commandMessage(res.reason)));
+        } }), button("Abbrechen", { variant: "quiet", key: "draft-cancel", onClick: () => dlg.close() })));
+      const dlg = openDialog({ title: "Änderung vorschlagen", body });
+    },
     adoptLegacy(draft) {
       if (live) { ctx.toast("Backups übernimmst du in der bestehenden App."); return; } // never mix a draft into the profile of the existing app
       const apply = () => { epoch++; lastSaved = null; store.set({ ...legacyDraftWorkspace(draft), guest: { source: "legacy", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" } }); const st = store.get().guest.storage; ctx.toast(st === "ok" ? "Entwurf geöffnet und in diesem Browser gespeichert. Dein altes Backup bleibt unverändert." : "Entwurf geöffnet, aber nicht gespeichert: " + (STORAGE_NOTICE[st] || "Speichern nicht möglich.") + " Dein altes Backup bleibt unverändert."); ctx.navigate("plan"); };
@@ -231,7 +248,7 @@ export async function mountPlanner(root, opts = {}) {
       if (source.commands) {
         const c = source.commands.confirmDay(day, r.entry.lineup);
         if (!c.ok) { ctx.toast(commandMessage(c.reason, s.cwl.size)); return; }
-        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) }); ctx.toast(c.draft ? DRAFT_NOTE : `Tag ${day} gespeichert`); return;
+        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) }); ctx.toast(c.draft ? DRAFT_NOTE : `Tag ${day} bestätigt`); return;
       }
       store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) });
       ctx.toast(`Tag ${day} gespeichert`);

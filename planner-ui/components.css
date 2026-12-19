@@ -249,3 +249,4 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-upd-entry{padding:10px 0;border-top:1px solid var(--pl-line)}
 .pl-upd-entry:first-child{border-top:0}
 .pl-upd-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
+.pl-savestatus{margin:0 0 10px}

@@ -519,3 +519,50 @@ test("Lokales Profil in der Shell traegt keine Prototyp-Texte (Vorschau, Fixture
   assert.doesNotMatch(text,/Vorschau|Fixture|Prototyp/);assert.match(text,/Lokales Profil/);
  }finally{await browser.close();s.close()}
 });
+
+test("Speicherstatus und Vize-Entwurf: Status der Cloud sichtbar, Einreichen ueber eigenen Shell-Dialog (nicht die unsichtbare Altbestaetigung)",{timeout:120000},async()=>{
+ const {reviewFromLegacy,saveStatusFromLegacy}=await imp("legacy-source.mjs");
+ assert.equal(reviewFromLegacy(null),null);assert.equal(saveStatusFromLegacy({text:"  "}),null,"ohne Text kein erfundener Status");
+ assert.equal(saveStatusFromLegacy({text:"Cloud: gespeichert"}).error,false);
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,`{isOwner:()=>false,isPlanLocked:()=>true,
+   getSaveStatus:()=>window.__save,
+   getReviewDraft:()=>window.__review,
+   async submitSuggestion(o){window.__submitted.push(o);return window.__submitResult}}`);
+  await page.evaluate(()=>{window.__submitted=[];window.__submitResult={ok:true};
+   window.__save={text:"Cloud: Änderungsvorschlag noch nicht eingereicht",error:true,conflict:false,offline:false};
+   window.__review={isEditor:true,planReleased:true,hasDraft:true,changes:["Spieler 1: Fix gesetzt","Spieler 2: nicht dabei"],planningOk:true,pending:0}});
+  await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/plan"});await page.waitForFunction(()=>window.__planner.store.get().route==="plan",null,{timeout:10000});
+  await page.evaluate(()=>{window.CWLLegacy.notify()});
+  await page.waitForSelector('#app-shell-root [data-key="draft-submit"]',{timeout:10000});
+  assert.match(await page.locator('#app-shell-root [data-key="save-status"]').textContent(),/noch nicht eingereicht/);
+  // without confirmation the command refuses and nothing is sent
+  assert.deepEqual(await page.evaluate(()=>window.CWLLegacy.commands.submitDraft({})),{ok:false,reason:"not_confirmed"});
+  assert.equal(await page.evaluate(()=>window.__submitted.length),0);
+  await page.locator('#app-shell-root [data-key="draft-submit"]').click();
+  await page.waitForSelector('dialog [data-key="draft-changes"]',{timeout:5000});
+  const list=await page.locator('dialog [data-key="draft-changes"]').textContent();assert.match(list,/Spieler 1: Fix gesetzt/);assert.match(list,/Spieler 2: nicht dabei/);
+  assert.equal(await page.evaluate(()=>window.__submitted.length),0,"erst nach Bestaetigung im Shell-Dialog");
+  await page.locator('dialog [data-key="draft-confirm"]').click();
+  await page.waitForFunction(()=>window.__submitted.length===1,null,{timeout:5000});
+  assert.deepEqual(await page.evaluate(()=>window.__submitted),[{confirmed:true}]);
+  await page.waitForFunction(()=>/eingereicht/.test(document.querySelector(".pl-toast")?.textContent||""),null,{timeout:5000});
+  // failure: the reason of the existing app reaches the user
+  await page.evaluate(()=>{window.__submitResult={ok:false,message:"Der Plan wurde inzwischen geändert."};window.CWLLegacy.notify()});
+  await page.waitForSelector('#app-shell-root [data-key="draft-submit"]');await page.locator('#app-shell-root [data-key="draft-submit"]').click();
+  await page.locator('dialog [data-key="draft-confirm"]').click();
+  await page.waitForFunction(()=>/inzwischen geändert/.test(document.querySelector(".pl-toast")?.textContent||""),null,{timeout:5000});
+  // no draft / owner / planning conflict
+  await page.evaluate(()=>{window.__review={isEditor:true,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:1};window.CWLLegacy.notify()});
+  await page.waitForFunction(()=>!document.querySelector('#app-shell-root [data-key="draft-submit"]'),null,{timeout:5000});
+  assert.deepEqual(await page.evaluate(()=>window.CWLLegacy.commands.submitDraft({confirmed:true})),{ok:false,reason:"no_draft"});
+  await page.evaluate(()=>{window.__review={isEditor:true,planReleased:true,hasDraft:true,changes:["x"],planningOk:false,pending:0}});
+  assert.deepEqual(await page.evaluate(()=>window.CWLLegacy.commands.submitDraft({confirmed:true})),{ok:false,reason:"planning_conflict"});
+  // saved state is shown as such, offline as offline
+  await page.evaluate(()=>{window.__save={text:"Cloud: gespeichert",error:false,conflict:false,offline:false};window.CWLLegacy.notify()});
+  await page.waitForFunction(()=>/Cloud: gespeichert/.test(document.querySelector('#app-shell-root [data-key="save-status"]')?.textContent||""),null,{timeout:5000});
+ }finally{await browser.close();s.close()}
+});
