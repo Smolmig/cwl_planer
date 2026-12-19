@@ -21,18 +21,22 @@ Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein M
 **Koordination – Nutzerentscheidung 18.12.2026:** Der Claude-Koordinator kann bei Bedarf die Projektkoordination statt ChatGPT übernehmen (z. B. bei erschöpftem GPT-Kontingent); GPT/Codex bleiben gleichwertig. Rollen, Reviewregeln und Grenzen in [AGENT_WORKFLOW](AGENT_WORKFLOW.md#alternative-rollenverteilung-claude-koordination). Freigabegrenzen und laufende Threads (#492, #495, #496) unverändert; Koordination nur auf Nutzeranstoß.
 
 
-### ClashPerk-Zusatzdaten – Restgate #492 (fortgeschrieben 19.12., Head `bdd44051`, CI grün, 1 Check übersprungen)
+### ClashPerk-Zusatzdaten – Restgate #492 (fortgeschrieben 19.12., Head `86c603d0`, CI grün, 1 Check übersprungen)
 
-Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an deinen Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, ein Test, Doku; keine App-Datei, keine Migration, nicht im laufenden TEST-Deployment). Das ist ein **Selbstbericht des Entwicklungsthreads**; unabhängig geprüft ist es nicht.
+Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, Tests, Doku; keine App-Datei, keine Migration; nicht im laufenden TEST-Deployment). Die Angaben sind **Selbstbericht des Entwicklungsthreads**, Delta `b8bd3d06..86c603d0` noch nicht unabhängig geprüft.
 
 | Datenart | Stand | Offen |
 | --- | --- | --- |
-| Season Stats | Soll-Wert-Test an den Originalen PASS (Nov-Blatt automatisch; Jan–Feb-Blatt löst bewusst den Dialog aus, nur 21 von 51 tragen den Clan-Namen; nach Bestätigung 75 Zeilen identisch) | Praxisprüfung des Dialogs; Clanname nicht API-synchron (im Fachvertrag) |
-| Clan Members | 35 von 44 bekannt, übernommene Felder in Menge und Wert PASS, Datum 15.12. aus der Datei | iPhone-Datumsfeld |
-| Letzte Kriege | weiter ausgelassen; Entscheidungsvorlage, Empfehlung „auslassen“ | Entscheidung von Oliver nur, falls Speicherung gewünscht |
-| Missed ohne Attack-Log-Krieg | 111 bleiben unbekannt (nie 0); 194 von 200 Kriegen mit `missed_log_complete`, Menge identisch mit unabhängiger Berechnung; beide Attack-Logs haben genau 100 Kriege (Quell-Höchstlimit unbelegt) | Historie nur über zusätzliche Quellen |
+| Season Stats | an Originalen mit Soll-Werten PASS (Jan–Feb-Blatt löst bewusst den Dialog aus: nur 21 von 51 tragen den Clan-Namen) | Praxisprüfung des Dialogs; Clanname nicht API-synchron (Fachvertrag) |
+| Clan Members | 35 von 44 bekannt, Felder in Menge und Wert PASS, Datum 15.12. aus der Datei | iPhone-Datumsfeld |
+| CWL Stats | 7/7 Runden eindeutig zugeordnet, Runden/Angriffs-/Verteidigungswerte/Rangliste/Spieleraggregate PASS | – (Delta-Review) |
+| War Stats | 2 Dateien als getrennte Snapshots PASS | – (Delta-Review) |
+| Clankapital | 10 Wochenenden PASS | – (Delta-Review) |
+| Raids | im Originalsatz **keine Raid-Dateien**; nur synthetisch abgesichert, an echten Daten unbewiesen | echte Raid-Exporte liefern und prüfen |
+| Letzte Kriege | „begründet auslassen“ (laut #492-Thread Entscheidung Olivers vom 19.12., im Fachvertrag festgehalten; Wiedervorlage nur bei konkretem Nutzen) | – |
+| Missed ohne Attack-Log-Krieg | 111 bleiben unbekannt (nie 0); 194 von 200 Kriegen `missed_log_complete`; beide Attack-Logs genau 100 Kriege (Quell-Höchstlimit unbelegt) | Historie nur über zusätzliche Quellen |
 
-Weiter offen: CWL Stats, War Stats, Raids, Clankapital (nicht unabhängig bewiesen), UAT gegen den bereitgestellten TEST-SHA (Chromium/WebKit), unabhängige Prüfung des Deltas `b8bd3d06..bdd44051`, Praxisabnahme, #213. Neue #492-Commits gehören in einen späteren Kandidaten.
+Weiter offen: Raids an echten Daten, UAT gegen den bereitgestellten TEST-SHA (Chromium/WebKit), unabhängige Prüfung des Deltas, iPhone-Datumsfeld, Praxisabnahme, #213. Neue #492-Commits gehören in einen späteren Kandidaten.
 
 ## Produktiver Stand: v1.74.0
 
