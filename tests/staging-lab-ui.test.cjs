@@ -148,3 +148,41 @@ test("Kein Testadmin: keine Kachel; Layout ohne Überlauf bei 390/820/1280/2560"
   const over=await p.evaluate(()=>{const e=document.getElementById("cwl-lab-panel");return e.scrollWidth-e.clientWidth});
   assert.ok(over<=1,"Überlauf bei "+w);}
 });
+
+test("Übersicht: Statuskarten, Szenario „Aufbauen“ ersetzt die Simulationsdaten und schreibt Krieg + Archiv; Abnahme-Checkliste bleibt je Stand gespeichert",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true).replace("window.calls=[];","window.calls=[];window.withSim=true;"));
+ await p.waitForSelector("#cwl-lab-tile");await p.click("#cwl-lab-tile");await p.waitForSelector("text=Abnahme-Checkliste");
+ assert.equal(await p.getAttribute('role=tab[name="Übersicht"]',"aria-selected"),"true","Übersicht ist der Startreiter");
+ assert.match(await p.textContent(".lab-status"),/Praxis Eins[\s\S]*SIM Labor/);
+ // Das Schreib-Szenario steht oben; reine Anzeige-Szenarien sind eingeklappt
+ assert.equal(await p.locator('[data-scn]').first().getAttribute("data-scn"),"cwl-complete");
+ assert.equal(await p.locator('details:has-text("Weitere Prüfszenarien") [data-scn="ranked-weeks"] button:has-text("Aufbauen")').count(),0,"Anzeige-Szenarien haben kein Aufbauen");
+ await p.click('[data-scn="cwl-complete"] button:has-text("Aufbauen")');await p.waitForSelector("text=Szenario „Komplette CWL");
+ const calls=await p.evaluate(()=>calls);
+ const idx=n=>calls.findIndex(c=>c[0]===n);
+ assert.ok(idx("cwl_lab_sim_reset")>=0&&idx("cwl_lab_sim_reset")<idx("cwl_lab_sim_record"),"erst zurücksetzen, dann schreiben");
+ assert.equal(calls.filter(c=>c[0]==="cwl_lab_sim_record").length,8);assert.equal(calls.filter(c=>c[0]==="cwl_lab_sim_cwl_archive").length,8);
+ assert.ok(calls.filter(c=>/sim_record|sim_cwl_archive|sim_reset/.test(c[0])).every(c=>c[1].p_clan==="s1"),"nur Simulationsclan");
+ await p.click('role=tab[name="Übersicht"]');
+ // Checkliste: abhaken, zählt, übersteht Neuladen der Ansicht (localStorage, an den Stand gebunden)
+ await p.check('[data-accept="cwl"]');await p.waitForSelector("text=1 von 9 geprüft");
+ assert.match(await p.evaluate(()=>Object.keys(localStorage).join(",")),/cwl-lab-accept-v1:abcdef01/);
+ await p.click("text=Schließen");await p.click("#cwl-lab-tile");await p.waitForSelector("text=1 von 9 geprüft");
+ assert.equal(await p.isChecked('[data-accept="cwl"]'),true);
+ await p.click("text=Protokoll kopieren");await p.waitForSelector("text=/Zwischenablage kopiert|unten markieren/");
+});
+test("Einbindung: mit Erweiterungsregister der neuen Oberfläche wird keine Kachel gesetzt; mountTestLab rendert nur in den Container und räumt auf",async t=>{
+ const code=bundle(t),html=page(true).replace("window.calls=[];","window.calls=[];window.CWLShellExtensions={items:[],register(e){this.items.push(e)}};");
+ const p=await open(t,code,html);
+ await p.waitForFunction(()=>window.CWLShellExtensions.items.length===1);
+ assert.equal(await p.locator("#cwl-lab-tile").count(),0,"keine eigene Kachel, wenn die Oberfläche einen Erweiterungspunkt hat");
+ const e=await p.evaluate(()=>{const x=CWLShellExtensions.items[0];return{id:x.id,label:x.label,group:x.group,badge:x.badge,hasMount:typeof x.mount==="function"}});
+ assert.deepEqual(e,{id:"test-lab",label:"TEST-Labor",group:"more",badge:"TEST",hasMount:true});
+ await p.evaluate(()=>{const c=document.createElement("div");c.id="host";document.body.append(c);window.__cleanup=CWLShellExtensions.items[0].mount(c,{role:"owner"})});
+ await p.waitForSelector("#host >> text=Abnahme-Checkliste");
+ assert.equal(await p.locator("#cwl-lab-panel").count(),0,"kein Vollbild-Overlay im eingebetteten Modus");
+ assert.equal(await p.locator("#host >> text=Schließen").count(),0,"kein eigener Schließen-Knopf");
+ assert.equal(await p.evaluate(()=>getComputedStyle(document.getElementById("host")).position),"static","Container bleibt im Seitenfluss");
+ await p.evaluate(()=>window.__cleanup());
+ assert.equal(await p.evaluate(()=>document.getElementById("host").childElementCount),0,"Aufräumen leert den Container");
+});

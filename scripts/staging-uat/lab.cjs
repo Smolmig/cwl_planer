@@ -86,6 +86,7 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
    await p.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
    await p.locator("#cwl-lab-tile").waitFor({state:"attached",timeout:45000});
    await p.evaluate(()=>document.getElementById("cwl-lab-tile").click());
+   await p.locator("text=Abnahme-Checkliste").waitFor({timeout:30000});await p.getByRole("tab",{name:"Simulation"}).click();
    await p.locator("#cwl-lab-simwrite").waitFor({timeout:30000});
    assert.equal(await p.locator("text=Private Praxisclans").count(),0,"CI sieht keinen Praxisbereich");
    await p.selectOption('select[aria-label="Szenario"]',"cwl-7-days");await p.check("#cwl-lab-simwrite");await p.click("text=Alle Schritte");
