@@ -21,9 +21,9 @@ Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein M
 **Koordination – Nutzerentscheidung 18.12.2026:** Der Claude-Koordinator kann bei Bedarf die Projektkoordination statt ChatGPT übernehmen (z. B. bei erschöpftem GPT-Kontingent); GPT/Codex bleiben gleichwertig. Rollen, Reviewregeln und Grenzen in [AGENT_WORKFLOW](AGENT_WORKFLOW.md#alternative-rollenverteilung-claude-koordination). Freigabegrenzen und laufende Threads (#492, #495, #496) unverändert; Koordination nur auf Nutzeranstoß.
 
 
-### ClashPerk-Zusatzdaten – Restgate #492 (fortgeschrieben 19.12., Head `86c603d0`, CI grün, 1 Check übersprungen)
+### ClashPerk-Zusatzdaten – Restgate #492 (fortgeschrieben 19.12., Head `a662e017`, CI grün, 1 Check übersprungen)
 
-Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, Tests, Doku; keine App-Datei, keine Migration; nicht im laufenden TEST-Deployment). Fachangaben sind Selbstbericht des Entwicklungsthreads. **Unabhängiges Delta-Review (Opus, Subagent, nur lesend) `bdd44051..86c603d0` am 19.12.: kein P0/P1, fachlich abnahmefähig; Test 12/12 nach jsdom-Installation, synthetischer Lauf alle 20 Zusatzzeilen PASS, Sollwerte nicht zirkulär.** Offen aus dem Review: P2 Überzahl (App speichert Werte, die Python nicht erkennt, ergibt kein FAIL, `verify-judge.mjs:69-77,84`), P2 Mutationskontrollen an echten Originalen nicht unabhängig nachprüfbar, P3 Spaltenposition `r[1]`, abgeschwächter Test (Status 0 oder 3), Doku-Formulierung MANUELL.
+Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, Tests, Doku; keine App-Datei, keine Migration; nicht im laufenden TEST-Deployment). Fachangaben sind Selbstbericht des Entwicklungsthreads. **Unabhängiges Delta-Review (Opus, Subagent, nur lesend) `bdd44051..86c603d0` am 19.12.: kein P0/P1, fachlich abnahmefähig; Test 12/12 nach jsdom-Installation, synthetischer Lauf alle 20 Zusatzzeilen PASS, Sollwerte nicht zirkulär.** Nacharbeit dazu laut #492-Thread auf Head `a662e017` (CI grün, Selbstbericht, Nachprüfung der Behebung durch den Reviewer steht aus): Überzahl erzeugt jetzt FAIL (Mutationstest), Python leitet Raids selbst ab und belegt sie am synthetischen Aurora-Satz, P3 behoben. Ursprünglicher Befund: P2 Überzahl (App speichert Werte, die Python nicht erkennt, ergibt kein FAIL, `verify-judge.mjs:69-77,84`), P2 Mutationskontrollen an echten Originalen nicht unabhängig nachprüfbar, P3 Spaltenposition `r[1]`, abgeschwächter Test (Status 0 oder 3), Doku-Formulierung MANUELL.
 
 | Datenart | Stand | Offen |
 | --- | --- | --- |
@@ -32,7 +32,7 @@ Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den private
 | CWL Stats | 7/7 Runden eindeutig zugeordnet, Runden/Angriffs-/Verteidigungswerte/Rangliste/Spieleraggregate PASS | – (Delta-Review) |
 | War Stats | 2 Dateien als getrennte Snapshots PASS | – (Delta-Review) |
 | Clankapital | 10 Wochenenden PASS | – (Delta-Review) |
-| Raids | im Originalsatz **keine Raid-Dateien**; nur synthetisch abgesichert, an echten Daten unbewiesen | echte Raid-Exporte liefern und prüfen |
+| Raids | im Originalsatz **keine Raid-Dateien**; synthetisch (Aurora) mit unabhängiger Python-Ableitung abgesichert, an echten Daten unbewiesen | echte Raid-Exporte liefern und prüfen |
 | Letzte Kriege | „begründet auslassen“ (Entscheidung Olivers 19.12. (im Projektchat bestätigt), im Fachvertrag festgehalten; Wiedervorlage nur bei konkretem Nutzen) | – |
 | Missed ohne Attack-Log-Krieg | 111 bleiben unbekannt (nie 0); 194 von 200 Kriegen `missed_log_complete`; beide Attack-Logs genau 100 Kriege (Quell-Höchstlimit unbelegt) | Historie nur über zusätzliche Quellen |
 
