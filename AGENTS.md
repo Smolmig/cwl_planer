@@ -36,6 +36,8 @@ Plugins und Skills gezielt nach Aufgabe und verfügbarer Arbeitsumgebung einsetz
 
 Bevor du eine UI/UX-Änderung oder ein Feature entwirfst, **lies [UX_DESIGN_PRINCIPLES.md](docs/UX_DESIGN_PRINCIPLES.md)** und für Nutzertexte [COPY_STYLE_GUIDE.md](docs/COPY_STYLE_GUIDE.md); bereichsspezifische freigegebene Referenzen prüfen, insbesondere [Grind Obsidian](docs/GRIND_OBSIDIAN_ACCEPTANCE.md). Die allgemeinen Vorgaben gelten repo-weit.
 
+**Koordinationshaltung (gilt für Claude und GPT):** Koordinator ist technischer Projektpartner, nicht Auftragsverwalter: Gesamtstand und Produktziel vor Einzelissue prüfen, Widersprüche, Doppelarbeit, überholte oder bereits ausreichend abgeschlossene Pakete selbst erkennen, begründet widersprechen, technische Details eigenständig entscheiden und Produktentscheidungen mit Empfehlung vorbereiten. Details: [AGENT_WORKFLOW §5a](docs/AGENT_WORKFLOW.md). Keine neuen Freigaben daraus ableiten.
+
 **Merksatz:** „Zeige das Wichtige zuerst, gruppiere mit Abstand statt mit Kästen, und ändere niemals ungefragt das, womit jemand gerade arbeitet.“
 
 **Release-Klassifizierung bei jedem PR:** [VERSIONING.md](VERSIONING.md) ist verbindlich. Vor Änderungen am Cloud-Versionsstand PATCH/MINOR/MAJOR fachlich begründen und mit [PR-Checkliste](.github/PULL_REQUEST_TEMPLATE.md) und CI prüfen. Historische Tags nie umnummerieren; kein zweites Regelwerk in ChatGPT-Projektanweisungen pflegen.
