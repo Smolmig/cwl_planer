@@ -16,6 +16,11 @@ Nichts davon ist auf main: die folgenden Stände liegen auf gestapelten Draft-Br
 
 Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein Merge/Release/TEST-Deployment ohne Freigabe; LIVE bleibt v1.74.0. Bewertung, Risiken und empfohlene Arbeitspakete: [Kommentar in #121](https://github.com/Smolmig/cwl_planer/issues/121). Beim Mergen diesen Abschnitt fachlich mit den Branch-Handoffs zusammenführen, nicht ours/theirs.
 
+**Arbeitsweise – Nutzerentscheidung 18.12.2026:** Kontrollierte GitHub-Auftragsübergabe statt unnötiger manueller Prompt-Kopien; verbindliche Kennzeichnung, vollständige Aufträge und nachweisbasierte Statusrückmeldung sind in AGENTS.md und AGENT_WORKFLOW.md ergänzt. Keine Änderung der laufenden Entwicklungsaufträge oder Freigabegates; kein App-Release für diese Dokupflege.
+
+**Koordination – Nutzerentscheidung 18.12.2026:** Der Claude-Koordinator kann bei Bedarf die Projektkoordination statt ChatGPT übernehmen (z. B. bei erschöpftem GPT-Kontingent); GPT/Codex bleiben gleichwertig. Rollen, Reviewregeln und Grenzen in [AGENT_WORKFLOW](AGENT_WORKFLOW.md#alternative-rollenverteilung-claude-koordination). Freigabegrenzen und laufende Threads (#492, #495, #496) unverändert; Koordination nur auf Nutzeranstoß.
+
+
 ## Produktiver Stand: v1.74.0
 
 - [v1.74.0](https://github.com/Smolmig/cwl_planer/releases/tag/v1.74.0) offizieller MINOR-Release am 15.12.2026, 22:12:52 MEZ. [#491](https://github.com/Smolmig/cwl_planer/pull/491), Merge/Tag `2e75bed`; [PR-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49617623418) und [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/49647876972) jeweils 1433/1433, 0 Fehler/Skips; 9/9 PR-Workflows, 16/16 Jobs; [Main-WebKit](https://github.com/Smolmig/cwl_planer/actions/runs/49647877225), [Pages](https://github.com/Smolmig/cwl_planer/actions/runs/49647872090), [Release-Workflow](https://github.com/Smolmig/cwl_planer/actions/runs/49648654474) erfolgreich. Öffentliches Manifest und 7 Live-Assets tatsächlich abgerufen und exakt gegen Merge geprüft.

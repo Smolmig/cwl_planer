@@ -1,6 +1,6 @@
 # Agenten-Workflow, Modellwahl und Kontingenteffizienz
 
-Stand 17.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
+Stand 18.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe enthält neben Prompt und ggf. ZIP eine passende Empfehlung für Umgebung, Modell und Denkstufe. AGENTS.md bleibt verbindlich. Diese Seite ist der einzige gepflegte Index für Agenten-Workflow, Modellwahl, Plugins und Skills; keine zweite Roadmap und keine neuen Freigaberechte.
 
 ## 1. Umgebung nach Aufgabe
 
@@ -11,6 +11,33 @@ Stand 17.12.2026. Nutzerentscheidung: Jede vorbereitete Entwicklungsübergabe en
 | Codex | Alternative Umsetzung, bestehende laufende Aufträge, gezielte Fehlersuche | Gleiche Gates, keine parallele Änderung desselben Branches |
 
 GitHub ist das gemeinsame Gedächtnis. CLAUDE.md importiert AGENTS.md; .claude/skills enthält kleine Verweise auf .agents/skills. Keine doppelte Pflege. Beide Umgebungen lesen vor Arbeit main-Handoff, auch wenn der Arbeitsbranch älter ist. Im ersten Claude-Auftrag Erkennung, GitHub-Zugriff, Tests und PR-Übergabe praktisch prüfen. Eine Agentensitzung pro Branch, Review in unabhängiger Sitzung. Keine automatische Test- oder Live-Veröffentlichung. Einzige Testseite und DB siehe AGENTS.md.
+
+### Kontrollierte GitHub-Übergabe
+
+Nutzerentscheidung 18.12.2026 (aktualisiert nach dem Automatisierungspiloten): Reviews und Koordination werden ausschließlich auf ausdrücklichen Nutzeranstoß gebündelt durchgeführt, nicht bei jedem GitHub-Ereignis. Die automatische Review-Koordination ist pausiert; keine Wiederaktivierung oder neue Hintergrundüberwachung ohne ausdrückliche Nutzerentscheidung. Wenn der Nutzer einen Zwischenstand oder Abschluss meldet, aktuelle zusammengehörige PR-Heads, CI, Deltas und offenen Gates einmal gebündelt prüfen. Bereits abgenommene unveränderte Teile nicht erneut prüfen; bloße Fortschrittsmeldungen sind keine neue Review-Runde. Relevante Sicherheits-/Datenintegritätsbefunde weiterhin vollständig im erforderlichen Umfang prüfen. Keine eigenständige Kette aus Review, Nacharbeit und erneutem Review im Hintergrund. Nach einer manuell angeforderten Prüfung die bestehende Entwicklungssitzung bevorzugt mit einem gebündelten, konkret ausführbaren GitHub-Auftrag im schon freigegebenen Scope fortführen, wenn sinnvoll; alternativ dem Nutzer einen passenden Prompt für den bestehenden oder neuen Thread geben. Keine neuen Produktentscheidungen oder Freigaben ableiten. Kein zusätzlicher Kopierprompt allein aus Gewohnheit. Sobald ein Auftrag geschrieben ist, Abschlussstatus erst beim nächsten Nutzeranstoß prüfen; eine unmittelbare einmalige Kontrolle der beobachtbaren Reaktion im selben manuellen Lauf ist zulässig. Keine redundanten Anstöße.
+
+**Vor dem Kommentieren:** Aktuellen PR-Head, laufenden Scope, zuständigen Thread, Abhängigkeiten und bisherige Freigaben prüfen. Auch ein Review kann eine automatische Agentenreaktion auslösen. Nutzerentscheidungen zuerst abstimmen, konkurrierende Arbeit schützen. Bei mehreren PRs gemeinsame Kandidaten und Deployment-Verantwortung koordinieren.
+
+**Ausführbarer Kommentar:** Klar als ARBEITSAUFTRAG kennzeichnen, Ziel und betroffenen PR/Head, konkrete Befunde mit Evidenz, fachliche Anforderungen und Nutzerentscheidungen, Umfang/Nicht-Ziele, Abhängigkeiten, geeignete Tests und Abnahmekriterien, erlaubte Umgebung und Freigabegrenzen, Doku/Handoff sowie Endpunkt/erneute Review-Anforderung enthalten. Referenzen statt unnötig duplizierter Dateien nutzen. Technisch notwendige Nacharbeit innerhalb des freigegebenen Scopes selbstständig erledigen. Reine Information bzw. ausstehende Entscheidung ausdrücklich als nicht ausführbar kennzeichnen; keine versteckte Auftragserweiterung. Kommentare mit bereits abgeschlossenem Review ohne offene Nacharbeit lösen keine weitere Entwicklung aus.
+
+**Rückmeldung an den Nutzer:** Kommentar verlinken; Status unterscheiden: veröffentlicht (Weiterarbeit nicht bestätigt), Weiterarbeit nachweislich begonnen, wartet auf Entscheidung/Freigabe, abgeschlossen. Neue Commits, relevante Agentenrückmeldung oder CI können Fortschritt belegen; ein Kommentar, grüner Alt-Run oder Zeitablauf allein nicht. Live-Threadstatus nur behaupten, wenn aktuell tatsächlich sichtbar. Angeben, ob ein manueller Prompt erforderlich, nicht erforderlich oder derzeit nicht entscheidbar ist, was der Nutzer als Nächstes tun soll und bei manueller Übergabe Umgebung, Modell und Denkstufe empfehlen. Bei fehlender Bestätigung nicht vorschnell doppelt beauftragen; gezielt nachsehen, bei Bedarf einmal manuell im zuständigen Thread übergeben. Keine Hintergrundüberwachung versprechen, wenn keine entsprechende Funktion aktiv ist.
+
+### Alternative Rollenverteilung (Claude-Koordination)
+
+Nutzerentscheidung 18.12.2026: Der Claude-Koordinator (Claude-Projekt-Chat) kann bei Bedarf die bisher von ChatGPT wahrgenommene Projektkoordination übernehmen, damit das Projekt auch bei erschöpftem GPT-Kontingent weiterläuft. GPT/Codex-Zusammenarbeit bleibt unverändert nutzbar; jeder Koordinator kann den anderen ersetzen. GitHub bleibt die einzige verbindliche Wissensbasis, sodass jeder Anbieter ohne Informationsverlust übernehmen kann.
+
+| Rolle | Aufgabe |
+|---|---|
+| Koordinator (Claude, alternativ ChatGPT) | Prüft Stand anhand AGENTS.md, START_HERE, ACTIVE_PROJECT_HANDOFF, #121, PRs, CI und Fachverträgen; erkennt offene Pakete, Abhängigkeiten und nächste Schritte; bereitet vollständige Aufträge samt Tests, Abnahmekriterien, Nicht-Zielen und Modell-/Denkstufenempfehlung vor. |
+| Entwicklungsthreads | Setzen abgegrenzte Pakete auf ihrem Branch um; Aufträge bevorzugt an bestehende zuständige Threads oder kontrolliert über GitHub (siehe oben). Ist die Weitergabe nicht zuverlässig möglich, erhält der Nutzer den vollständigen Prompt und die Angabe, welchen bestehenden oder neuen Thread er nutzen soll. |
+| Unabhängiger Reviewer | Separate Sitzung, nicht nur der Entwicklungsagent. Prüft Änderungen, Fachlogik, Tests, CI-Nachweise und Risiken selbst und übernimmt Agentenberichte nicht ungeprüft. Bei umfangreichen oder kritischen Reviews bevorzugt Opus mit hoher Denkstufe. Nacharbeiten gebündelt an den zuständigen Entwicklungsagenten zurück. |
+| Nutzer | Wesentliche Produktentscheidungen und Freigaben (Merge, Release, TEST-/LIVE-Deployment, Produktionsänderungen). |
+
+**Grenzen:** Keine eigenständigen wesentlichen Produktentscheidungen, keine ungefragten Deployments, Produktionsänderungen, Merges oder Releases; Trennung von Entwicklung, unabhängiger Abnahme und Nutzerfreigabe bleibt. Keine konkurrierenden Aufträge, keine Unterbrechung laufender Arbeit; zuerst prüfen, welche Schritte tatsächlich offen sind.
+
+**Kontingenteffizienz:** Größere, fachlich zusammenhängende Pakete; keine unnötigen Review-Schleifen, Vollprüfungen unveränderter Teile oder redundanten Prompts. Koordination und Reviews nur auf ausdrücklichen Nutzeranstoß, gebündelt, ohne Hintergrundprozesse oder Endlosschleifen. Qualität, Datenintegrität und notwendige unabhängige Prüfungen werden nicht aus Kontingentgründen reduziert.
+
+**Übernahme zwischen Anbietern:** Der zentrale Ist-Stand liegt nur in ACTIVE_PROJECT_HANDOFF, Issues und PRs; Chat- oder Projektgedächtnisse ergänzen nur.
 
 ## 2. Vorläufige Modellwahl (keine gemessene Projekt-Rangliste)
 
