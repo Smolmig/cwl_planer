@@ -128,6 +128,29 @@ Noch `N` (Regeltext nicht gelesen): Einsätze/Zwei-Seiten-Krieg/Rotation, Postse
 
 Noch `N`: Postseason/Saisonwechsel (`cwl-season-lifecycle.mjs`), strategischer Plan (nur Anzeige), Collector-Verhalten, ClashPerk-Import (#492), Konto/Alias (nur RPC `cwl_set_my_alias`, Name trimmen; Länge entscheidet die DB), Cross-Clan-Vertrag, Offline-App.
 
+## 9. Ansichtsabdeckung: jede Altansicht muss in der Shell auf echten Daten landen (Gate, 19.12.2026)
+
+Olivers Vorgabe (19.12.): vollständige Funktionsgleichheit und tatsächliche Integration **aller** bestehenden Ansichten. Am Ende bleibt keine Ansicht nur auf Fixtures oder im Altpfad. `tests/shell-view-coverage.test.cjs` erzwingt, dass jede `#view-*` aus `cloud-app.html` in dieser Tabelle steht und einen gültigen Status hat. Status: `Keine Shell-Ansicht` (nur Listeneintrag oder noch nichts), `Fixture` (Shell-Ansicht nur mit Demodaten), `Adapter` (echte Daten, Parität noch nicht belegt), `Integriert` (echte Daten, Paritätstest gegen die Altansicht grün), `Abgenommen` (Praxisabnahme durch Oliver). **Abschlusskriterium Phase 8:** jede Zeile `Integriert` oder `Abgenommen`; Altpfad erst danach, nur auf Olivers Ja und ohne Löschen im selben Schritt.
+
+| Altansicht | Ziel in der Shell | Status | Nächster Schritt |
+|---|---|---|---|
+| `view-plan` | Plan | Fixture | Datenadapter Plan (Sperren, Vorschläge, Solver-Anzeige) gegen `CWLCloud` |
+| `view-members` | Kader | Fixture | Adapter Kader inkl. API-verwaltete Mitglieder, Reihenfolge, Regeln |
+| `view-summary` | Einsätze | Fixture | Adapter Einsätze/Rotation (Regeln im Modul belegt) |
+| `view-stats` | Statistik (4 Reiter) | Fixture | Adapter Statistik/Ranked/Raid/Aktivität, ClashPerk-Import (#492) |
+| `view-clan-management` | Clan-Tools → Clanverwaltung | Fixture | Adapter Clanverwaltung (Zeilenregeln im Modul belegt) |
+| `view-account` | Clan & Konto | Fixture | Adapter Konto, Einladungen, Rollen |
+| `view-settings` | Einstellungen | Fixture | Adapter Grunddaten, Profile, Darstellung |
+| `view-more-settings` | Einstellungen (Unterseiten) / Mehr → Backup | Keine Shell-Ansicht | Backup-Ansicht mit bestehenden Backup-Funktionen |
+| `view-more` | Mehr | Fixture | Einträge auf echte Ansichten verdrahten |
+| `view-help` | Hilfe | Fixture | Inhalte gegen die Alt-Hilfe abgleichen |
+| `view-install` | Hilfe → Installation | Keine Shell-Ansicht | Installationshilfe als Hilfethema |
+| `view-updates` | Mehr → Update-Verlauf | Keine Shell-Ansicht | Lazy-Load von `cloud-release-history.mjs` |
+| `view-archive` | Mehr → CWL-Archiv | Keine Shell-Ansicht | Archivansicht auf echten Daten |
+| `view-cwl-season` | Plan/Archiv (Saisonansicht) | Keine Shell-Ansicht | Zuordnung klären, Saisonansicht übernehmen |
+| `view-goldpass` | Mehr → Goldpass | Keine Shell-Ansicht | Goldpass-Ansicht (Regeln im Modul belegt) |
+| `view-activity-goldpass` | Mehr → Goldpass (Aktivität) | Keine Shell-Ansicht | zusammen mit Goldpass |
+
 ## 8. Befunde (Stand Stufe 2 Plan/Sperren)
 
 **Delta-Review GPT 18.12. (Head `9cb2743f`) abgearbeitet:** (P1) Aufstellungs-Dialog bietet wieder den Kandidatenumfang der alten App (`renderModalList`): alle aktuellen Mitglieder auch ohne CWL-Anmeldung, archivierte Mitglieder (dedupliziert), bereits gewählte reine Snapshot-Spieler, Statuszeile und Suche; Browser-Regression mit nicht angemeldetem und archiviertem Spieler außerhalb des Presets inkl. Speichern, stabilen Snapshots und erneutem Speichern (gegen den alten Stand nachweislich rot). Die Solver-Auswahl blieb unverändert. (P2) `cwl-plan-rules.js` ist fail-closed: unbekannte/ungültige IDs, ungültige Teamgröße (nur 1–50), ungültige Tage/Tagesindex, leere Aufstellung, Entsperren eines nicht gespielten Tages werden abgelehnt; gültige Altregeln, archivierte und Snapshot-Only-Spieler des eigenen gespielten Tags bleiben zulässig; Eingabeprofil wird nie verändert (Negativtests rot gegen den alten Stand, dann grün). **Nachtrag (Review Head `e8a2268c`):** Auflösung nur über eigene, einfache Snapshot-Einträge des jeweiligen Tages; geerbte Eigenschaften (`constructor`, `toString`, `__proto__`, …) sind weder Spieler noch Snapshot, `normalizeSnapshots` legt eigene Einträge ohne Prototypänderung an (Negativtest gegen den Vorgänger-Head rot, dann grün).
