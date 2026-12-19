@@ -1,0 +1,34 @@
+"use strict";
+// Erzeugt TEST-Migrationsdateien aus bereits geprüften Produkt-Migrationen (supabase/migrations) bzw. TEST-lokalem SQL,
+// ohne die Quelle zu verändern: eigene Transaktionssteuerung (begin/commit) wird entfernt, weil der Runner ALLES in EINER
+// Transaktion ausführt (Dry-Run = Rollback). Ein Staging-Marker-Check wird vorangestellt. Aufruf ohne Argumente schreibt, mit --check prüft.
+const fs=require("node:fs"),path=require("node:path");
+const root=path.resolve(__dirname,"../../..");
+const MARK=`do $m$ begin
+ if to_regprocedure('cwl_staging_pstthfgrkoklqstyftnx.rotate_logins()') is null then
+  raise exception 'Nicht das isolierte Test-Projekt (Staging-Marker fehlt)' using errcode='42501'; end if;
+end $m$;
+`;
+const JOBS=[
+ {out:"0003_clashperk_cwl_ambiguity_v2.sql",src:"supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql",
+  head:"-- TEST-Migration 0003: Produkt-Migration 20261218100000_clashperk_cwl_ambiguity_v2.sql (#492), aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Idempotent (create or replace). 20261217190000 bleibt unverändert.\n",strip:true},
+ {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
+  head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
+function build(j){
+ let t=fs.readFileSync(path.join(root,j.src),"utf8").replace(/\r\n/g,"\n");
+ if(j.strip){
+  const lines=t.split("\n");
+  const bi=lines.findIndex(l=>/^\s*begin\s*;\s*$/i.test(l)),ci=lines.map((l,i)=>/^\s*commit\s*;\s*$/i.test(l)?i:-1).filter(i=>i>=0).pop();
+  if(bi<0||ci==null||ci<0)throw new Error("begin;/commit; nicht gefunden in "+j.src);
+  lines.splice(ci,1);lines.splice(bi,1);t=lines.join("\n");
+ }
+ if(/^\s*(begin|commit|rollback|start\s+transaction)\s*;/im.test(t))throw new Error("Transaktionssteuerung verbleibt in "+j.out);
+ return j.head+MARK+t;
+}
+const dst=path.join(root,"scripts/staging/migrations");let bad=0;
+for(const j of JOBS){
+ const want=build(j),f=path.join(dst,j.out);
+ if(process.argv.includes("--check")){ if(!fs.existsSync(f)||fs.readFileSync(f,"utf8")!==want){console.error("veraltet: "+j.out);bad++;} }
+ else fs.writeFileSync(f,want);
+}
+if(bad)process.exit(1);
