@@ -5,7 +5,7 @@
 export const freshStats = (dataState, data) => ({ dataState, tab: "ueberblick", sort: "hitRate", duelA: null, duelB: null, data });
 const noStats = () => ({ wars: [], attacks: [] });
 /** Data defaults every workspace carries explicitly, so nothing of a previous workspace (e.g. the local profile flag) leaks into the next one. */
-export const dataDefaults = () => ({ days: 7, planSource: null, plan: null, localProfile: false, loading: false, archives: [] });
+export const dataDefaults = () => ({ days: 7, planSource: null, plan: null, localProfile: false, loading: false, archives: [], summary: null });
 export const viewDefaults = () => ({ kader: { query: "", filter: "all" }, einsaetze: { query: "" }, selectedDay: 1, newerAvailable: false, lastRefresh: { db: null, api: null } });
 
 export function seasonState(season) {

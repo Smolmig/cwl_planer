@@ -19,6 +19,10 @@ export function guestBanner(ctx) {
   const { state } = ctx, g = state.guest;
   if (state.role !== "guest") return null;
   const note = STORAGE_NOTICE[g.storage];
+  if (state.localProfile) { // the profile of the existing app in this browser, not a preview
+    return banner({ title: "Lokales Profil", iconName: "info", tone: "info", text: "Dieser Plan ist nur in diesem Browser gespeichert. Zum gemeinsamen Planen im Clan und für Cloud-Sicherung melde dich an.",
+      actions: [button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "guest-auth" })] });
+  }
   if (!g.source) {
     return banner({ title: "Gastmodus · Vorschau", iconName: "info", tone: "info", text: "Dieser Clan stammt aus der Vorschau und wird nicht gespeichert. Zum Speichern in der Cloud und gemeinsamen Planen anmelden.",
       actions: [button("Anmelden oder registrieren", { variant: "primary", onClick: ctx.openAuth, key: "guest-auth" })] });

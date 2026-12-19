@@ -6152,20 +6152,7 @@ function renderSummary(){
     document.activeElement?.matches?.(".summary-player-toggle")
      ?document.activeElement.dataset.memberId:null;
   summaryRoot.dataset.profileContext=summaryContext;
-  const dayResults=window.CWLCloud?.getObservedCwlAttackResults?.()||window.CWLCloud?.getPlayedAttackResults?.()||{};
-  const progress=window.CWLCloud?.active?currentCwlDisplayProgress(dayResults):null;
-  const cloudProgress=!!progress;
-  const lockedIds=new Set(state.locks.slice(0,state.config.days).filter(l=>l.locked).flatMap(l=>l.lineup)),
-    ids=new Set(state.members.filter(m=>m.participating&&m.name.trim()).map(m=>m.id));
-  lockedIds.forEach(id=>ids.add(id));
-  if(cloudProgress)for(const [id,p] of progress)if(p.executed)ids.add(id);
-  const rows=[...ids].map(id=>{
-    const p=progress?.get(id);
-    return {m:memberById(id),count:p?p.total:lastPlan.counts[id]||0,
-      played:p?p.executed:lastPlan.playedCounts[id]||0,
-      open:p?p.open:Math.max(0,(lastPlan.counts[id]||0)-(lastPlan.playedCounts[id]||0)),
-      unknown:p?.unknown||0,missed:p?.missed||0,progress:p};
-  }).filter(x=>x.m&&x.m.name.trim()).sort((a,b)=>a.count-b.count||a.m.name.localeCompare(b.m.name,"de"));
+  const {rows,progress,cloudProgress,dayResults}=summaryRowsData();
   const rot=rows.filter(x=>state.members.includes(x.m)&&x.m.participating&&!x.m.fixed),
     avg=rot.length?rot.reduce((sum,x)=>sum+x.count,0)/rot.length:0;
   const goalState=window.CWLCloud?.getMedalOverview?.();
@@ -6356,6 +6343,24 @@ function renderSummary(){
     badge.textContent=lastPlan.ok===false?"Konflikt":"–";badge.className="badge "+(lastPlan.ok===false?"err":"ok");
     document.getElementById("rotationSummary").textContent=lastPlan.ok===false?"Planung nicht vollständig – bitte Vorgaben prüfen.":"Noch keine Rotation berechnet";
   }
+}
+// Rows of the Einsätze view (shared by the view and the new shell): played = confirmed attacks with Cloud data, else locked lineups; unknown stays unknown.
+function summaryRowsData(){
+  const dayResults=window.CWLCloud?.getObservedCwlAttackResults?.()||window.CWLCloud?.getPlayedAttackResults?.()||{};
+  const progress=window.CWLCloud?.active?currentCwlDisplayProgress(dayResults):null;
+  const cloudProgress=!!progress;
+  const lockedIds=new Set(state.locks.slice(0,state.config.days).filter(l=>l.locked).flatMap(l=>l.lineup)),
+    ids=new Set(state.members.filter(m=>m.participating&&m.name.trim()).map(m=>m.id));
+  lockedIds.forEach(id=>ids.add(id));
+  if(cloudProgress)for(const [id,p] of progress)if(p.executed)ids.add(id);
+  const rows=[...ids].map(id=>{
+    const p=progress?.get(id);
+    return {m:memberById(id),count:p?p.total:lastPlan.counts[id]||0,
+      played:p?p.executed:lastPlan.playedCounts[id]||0,
+      open:p?p.open:Math.max(0,(lastPlan.counts[id]||0)-(lastPlan.playedCounts[id]||0)),
+      unknown:p?.unknown||0,missed:p?.missed||0,progress:p};
+  }).filter(x=>x.m&&x.m.name.trim()).sort((a,b)=>a.count-b.count||a.m.name.localeCompare(b.m.name,"de"));
+  return {rows,progress,cloudProgress,dayResults};
 }
 function archiveCurrentCwl(){
   const all=allKnownMembers(),playerMap=new Map(all.map(m=>[m.id,m])),lineups=[];
@@ -8091,6 +8096,7 @@ window.CWLLegacy={
  getPlanningLocks:()=>window.CWLPlanningCore.strategicObservedContext({profile:state.config.strategicAuto===true?{...state,strategicPlan:window.CWLCloud?.getAutomaticStrategicPlan?.()||null}:state,clanId:window.CWLCloud?.active?window.CWLCloud.getActiveClanId?.():null,locks:confirmedCwlPlanningLocks()}).locks,
  getPlannedLineups:()=>lastPlan?.dayPlans||[],
  // The plan exactly as this app computed and shows it (API locks, strategic plan, 1 to 7 days). The shell reads it, it never recomputes.
+ getSummary:()=>{const d=summaryRowsData();return d.rows.map(x=>({id:x.m.id,name:x.m.name,current:state.members.includes(x.m),participating:!!x.m.participating,fixed:!!x.m.fixed,count:x.count,played:x.played,open:x.open,unknown:x.unknown,missed:x.missed,fromAttacks:!!x.progress}))},
  getPlan:()=>{if(!lastPlan)return null;try{return structuredClone({ok:lastPlan.ok!==false,conflicts:lastPlan.conflicts||[],notices:lastPlan.notices||[],counts:lastPlan.counts||{},playedCounts:lastPlan.playedCounts||{},dayPlans:lastPlan.dayPlans||[]})}catch{return null}},
  copyText:(value,message)=>copyText(value,message||"Text kopiert ✓"),
  toast:(message)=>showToast(message),
@@ -8144,7 +8150,7 @@ window.CWLLegacy={
  if(/(^|[#&?])(type=(recovery|invite|signup|magiclink)|access_token=|refresh_token=)/.test(location.hash)||["recovery","invite","signup","magiclink"].includes(params.get("type"))||params.has("invite"))return;
  (async()=>{
   const root=document.createElement("div");root.id="app-shell-root";
-  const links=[],before=new Set(document.body.children);
+  const links=[];
   try{
    await Promise.all(["shell-tokens.css","shell-components.css"].map(f=>new Promise((ok,fail)=>{
     const l=document.createElement("link");l.rel="stylesheet";l.href="./"+f+"?v=1.74.0";l.onload=ok;l.onerror=()=>fail(new Error(f));
@@ -8158,8 +8164,8 @@ window.CWLLegacy={
    for(const e of legacy)e.style.display="none";
    document.documentElement.dataset.shell="on";
   }catch(error){
-   // Undo everything the failed attempt added; the existing UI was never hidden before a successful mount.
-   for(const e of [...document.body.children])if(!before.has(e))e.remove();
+   // Undo only what this attempt added (its root and links; the shell removes its own toast host); the existing UI was never hidden before a successful mount.
+   root.remove();
    links.forEach(l=>l.remove());delete document.documentElement.dataset.shell;
    console.warn("Neue Oberfläche nicht geladen, die bestehende bleibt aktiv:",error);
   }

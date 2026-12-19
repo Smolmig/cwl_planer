@@ -29,6 +29,14 @@ export function planFromLegacy(plan) {
  * `profile` is the existing profile object (members, archivedMembers, config{slots,days}, locks[{locked,lineup,snapshots}]).
  * Pure: no DOM, no network, no mutation of its input.
  */
+/** Rows of the existing Einsätze view (CWLLegacy.getSummary). Missing numbers stay null, never 0. */
+export function summaryFromLegacy(rows) {
+  if (!Array.isArray(rows)) return null;
+  const n = v => (Number.isFinite(v) ? v : null);
+  return rows.filter(r => r && typeof r === "object" && r.id != null).map(r => ({ id: String(r.id), name: String(r.name || ""), current: r.current === true, participating: r.participating === true, fixed: r.fixed === true,
+    count: n(r.count), played: n(r.played), open: n(r.open), unknown: n(r.unknown) || 0, missed: n(r.missed) || 0, fromAttacks: r.fromAttacks === true }));
+}
+
 /** One line per archived plan (no player data); details stay in the existing app. */
 export function archivesFromLegacy(list) {
   return (Array.isArray(list) ? list : []).filter(a => a && typeof a === "object").map(a => ({
@@ -36,7 +44,7 @@ export function archivesFromLegacy(list) {
     playedCount: Number.isInteger(a.playedCount) ? a.playedCount : null, complete: a.complete === true, sourceSeason: a.sourceSeason || null, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : null }));
 }
 
-export function workspaceFromLegacy({ profile, cloud, plan, loading = false } = {}) {
+export function workspaceFromLegacy({ profile, cloud, plan, summary, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
   const locks = Array.isArray(profile.locks) ? profile.locks : [];
@@ -54,7 +62,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, loading = false } = 
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
     days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
-    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives),
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -66,7 +74,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, loading = false } = 
  * Unavailable parts stay honest: no clan list, no access list, no management cases, no public lookup, no refresh.
  */
 export function createLegacySource(win = globalThis) {
-  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
+  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
     kind: "cloud", get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["stats", "access", "actions", "groupArchive"], // not connected yet: views say so instead of showing empty/0
@@ -81,6 +89,17 @@ export function createLegacySource(win = globalThis) {
     },
     /** Data fields only (never view state), for in-place refresh after the existing app changed. */
     readWorkspace: read,
-    subscribe(cb) { return win.CWLLegacy?.subscribe ? win.CWLLegacy.subscribe(cb) : () => {}; },
+    // Besides the app's render feed: the cold start can end without any render (expired session, no session, watchdog),
+    // so the "loading" flag of <html> is watched directly. A start that ends must always release the shell.
+    subscribe(cb) {
+      const off = win.CWLLegacy?.subscribe ? win.CWLLegacy.subscribe(cb) : () => {};
+      const html = win.document?.documentElement, Observer = win.MutationObserver;
+      if (!html || !Observer) return off;
+      const pending = () => html.classList.contains("cloud-startup-pending");
+      let was = pending();
+      const mo = new Observer(() => { const now = pending(); if (now !== was) { was = now; cb(); } });
+      mo.observe(html, { attributes: true, attributeFilter: ["class"] });
+      return () => { off(); mo.disconnect(); };
+    },
   };
 }

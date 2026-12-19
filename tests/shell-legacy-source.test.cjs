@@ -444,3 +444,78 @@ test("CWL-Archiv: archivierte Plaene der bestehenden App erscheinen (ohne Demo-M
   await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root [data-key^="arch:"]').length===3,null,{timeout:10000});
  }finally{await browser.close();s.close()}
 });
+
+test("N-P1: endet der Start ohne weiteres Rendern (abgelaufene Sitzung, Watchdog), gibt die Shell den Ladezustand frei",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+  await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v);localStorage.setItem("sb-yjldnvfwposfwmzmcsow-auth-token","{}");localStorage.setItem("cwl_shell_ui_v1","1")}catch{}},JSON.stringify(seedApp()));
+  const page=await ctx.newPage();await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shelldebug=1",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector('#app-shell-root [data-key="startup-loading"]',{timeout:30000});
+  // exactly what the end of a cold start does: no renderAll, no notify
+  await page.evaluate(()=>window.CWLStartup.finish());
+  await page.waitForFunction(()=>!document.querySelector('#app-shell-root [data-key="startup-loading"]')&&window.__planner.store.get().loading===false,null,{timeout:10000});
+  assert.ok(await page.locator('#app-shell-root .pl-page').count()>0,"Bedienelemente sind wieder da");
+  // a later start (clan switch) shows it again and releases it again
+  await page.evaluate(()=>window.CWLStartup.begin("Wechsel",{strict:false}));
+  await page.waitForFunction(()=>window.__planner.store.get().loading===true,null,{timeout:10000});
+  await page.evaluate(()=>window.CWLStartup.finish());
+  await page.waitForFunction(()=>window.__planner.store.get().loading===false,null,{timeout:10000});
+ }finally{await browser.close();s.close()}
+});
+
+test("N-P2: Einsaetze der Shell = Zeilen der bestehenden Einsaetze-Ansicht (laufender Krieg zaehlt nicht als gespielt, Unbekanntes bleibt unbekannt)",{timeout:120000},async()=>{
+ const {summaryFromLegacy}=await imp("legacy-source.mjs");
+ assert.equal(summaryFromLegacy(null),null);assert.equal(summaryFromLegacy([{id:"a",name:"A",count:NaN,played:undefined}])[0].count,null,"fehlende Zahl bleibt null, nie 0");
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const season=new Date().toISOString().slice(0,7);
+  const seed=seedWith(p=>{const tags=p.members.filter(m=>m.participating).slice(-15).map(m=>({tag:m.playerTag,name:m.name}));
+   p.cwlLive={season,clanTag:"#2PYG",warCount:7,rounds:[{day:1,available:true,state:"inWar",teamSize:15,warTag:"#W1",clan:{members:tags}}]}});
+  const page=await withMounted(browser,s.address().port,{seed});await installCloud(page);await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/einsaetze"});await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getSummary(),shown:Object.fromEntries([...document.querySelectorAll('#app-shell-root [data-key^="fair:"]')].map(e=>[e.dataset.key.slice(5),e.textContent]))}));
+  assert.ok(r.legacy.length>=15);
+  for(const row of r.legacy){const t=r.shown[row.id];assert.ok(t,"Zeile fuer "+row.name);assert.ok(t.includes(`${row.played} gespielt · ${row.open} geplant · ${row.count}/7`),t+" != "+JSON.stringify(row));}
+  // the running war is NOT played yet: nobody shows a played count from the API lock alone
+  assert.ok(r.legacy.every(x=>x.played===0)||r.legacy.some(x=>x.fromAttacks),"gespielt nur aus belegten Angriffen oder bestaetigten Tagen");
+ }finally{await browser.close();s.close()}
+});
+
+// ---- war-end lock: each of the two layers must be pinned on its own ----
+test("Kriegsende-Sperre Schicht 1: der Shell-Befehl lehnt vor dem Speichern ab (kein Toast der Altapp, Tag bleibt offen)",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  const r=await page.evaluate(()=>{const card=document.getElementById("day-card-0");card.dataset.cwlCompletionBlocked="true";document.getElementById("toast").textContent="";
+   const planned=window.CWLLegacy.getPlannedLineups()[0].lineup;let called=0;const orig=window.commitLineup;window.commitLineup=(...a)=>{called++;return orig(...a)};
+   const res=window.CWLLegacy.commands.confirmDay(1,planned);window.commitLineup=orig;
+   return {res,called,toast:document.getElementById("toast").textContent,locked:window.CWLLegacy.getProfile().locks[0].locked}});
+  assert.deepEqual(r.res,{ok:false,reason:"war_not_finished"});assert.equal(r.called,0,"commitLineup wird gar nicht erst aufgerufen");assert.equal(r.locked,false);
+ }finally{await browser.close();s.close()}
+});
+test("Kriegsende-Sperre Schicht 2: commitLineup selbst (Knopf-/Dialogweg) speichert einen noch laufenden Krieg nicht",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  const r=await page.evaluate(()=>{const card=document.getElementById("day-card-0");card.dataset.cwlCompletionBlocked="true";document.getElementById("toast").textContent="";
+   const planned=window.CWLLegacy.getPlannedLineups()[0].lineup,ok=window.commitLineup(0,planned);
+   return {ok,toast:document.getElementById("toast").textContent,locked:window.CWLLegacy.getProfile().locks[0].locked}});
+  assert.equal(r.ok,false);assert.match(r.toast,/noch nicht beendet/);assert.equal(r.locked,false);
+  // a day that was already played stays editable (edit path) even while the card is blocked
+  const edit=await page.evaluate(()=>{const card=document.getElementById("day-card-0");delete card.dataset.cwlCompletionBlocked;const planned=window.CWLLegacy.getPlannedLineups()[0].lineup;window.commitLineup(0,planned);
+   document.getElementById("day-card-0").dataset.cwlCompletionBlocked="true";return window.commitLineup(0,planned)});
+  assert.equal(edit,true);
+ }finally{await browser.close();s.close()}
+});
+
+test("Lokales Profil in der Shell traegt keine Prototyp-Texte (Vorschau, Fixture)",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await openPage(browser,s.address().port,{shell:true,viewport:{width:1280,height:900}});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});await page.waitForFunction(()=>window.__planner?.store.get().members.length===26,null,{timeout:15000});
+  await page.evaluate(()=>window.__planner.whenIdle());
+  const text=await page.locator("#app-shell-root").textContent();
+  assert.doesNotMatch(text,/Vorschau|Fixture|Prototyp/);assert.match(text,/Lokales Profil/);
+ }finally{await browser.close();s.close()}
+});
