@@ -127,3 +127,29 @@ test("error output stays generic by default (sheet names carry clan names/tags);
  assert.match(src,/--details/);
  assert.doesNotMatch(src,/console\.error\("Prüfung abgebrochen: "\+String\(e\?\.message/);
 });
+
+test("additional evidence (Season decision/values, Members values, complete-missed wars): exact is PASS, any deviation is FAIL or MANUELL",async()=>{
+ const {judgeAdditional}=await import("../scripts/clashperk/verify-judge.mjs");
+ const exp={completeMissedWars:10,completeMissedWarsDigest:"w",
+  seasons:[{rows:5,nameRows:5,known:4,strong:true,digest:"s1"},{rows:5,nameRows:1,known:4,strong:false,digest:"s2"}],
+  members:[{rows:5,known:4,day:"2026-12-15",digest:"m"}]};
+ const ok={completeMissedWars:10,completeMissedWarsDigest:"w",seasonSheetsAuto:1,seasonDigestsAuto:["s1"],seasonRowsAccepted:8,
+  seasonDigestsAccepted:["s2","s1"],memberPlayers:4,memberDigest:"m"};
+ const res=g=>judgeAdditional(exp,{...ok,...g}).filter(r=>r.result!=="PASS").map(r=>r.result);
+ assert.deepEqual(res({}),[]);
+ assert.deepEqual(res({memberDigest:"x"}),["FAIL"],"one wrong member value");
+ assert.deepEqual(res({seasonDigestsAccepted:["s1","zz"]}),["FAIL"],"one wrong season value");
+ assert.deepEqual(res({seasonSheetsAuto:2,seasonDigestsAuto:["s1","s2"]}),["FAIL","FAIL"],"a weak sheet taken without the dialog");
+ assert.deepEqual(res({seasonRowsAccepted:9}),["FAIL"],"more players than known");
+ assert.deepEqual(res({memberPlayers:3,memberDigest:"x"}),["MANUELL","FAIL"]);
+ assert.deepEqual(res({completeMissedWars:11}),["FAIL"],"claims a complete missed log for too many wars");
+ assert.deepEqual(res({completeMissedWars:9}),["MANUELL"]);
+ assert.deepEqual(res({completeMissedWarsDigest:"other"}),["FAIL"],"same number, other wars");
+ assert.deepEqual(judgeAdditional({completeMissedWars:0,completeMissedWarsDigest:"e",seasons:[],members:[]},{completeMissedWars:0,completeMissedWarsDigest:"e"}).map(r=>r.result),["PASS","PASS"],"absent file types give no row");
+});
+
+test("Aurora synthetic set: additional comparison runs and nothing in it fails",()=>{
+ const r=verify(["#000002","--now","2026-01-01T00:00:00Z",AURORA]);
+ const more=jsonOf(r.stdout).zusatzvergleich;
+ assert.ok(more.length>=2);assert.ok(more.every(x=>x.result==="PASS"),JSON.stringify(more));
+});

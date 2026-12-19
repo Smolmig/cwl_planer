@@ -98,6 +98,123 @@ def _arg(name, default=None):
         return value
     return default
 
+SEASON_KEYS = {"Town Hall": "th", "Total Donated": "donated", "Total Received": "received", "Versus Attacks": "versusAttacks",
+               "Trophies Gained": "trophies", "Season-End Trophies": "endTrophies", "Versus-Trophies Gained": "versus",
+               "War-Stars Gained": "warStars", "CWL-Stars Gained": "cwlStars", "Gold Looted": "gold", "Elixir Looted": "elixir",
+               "Dark Elixir Looted": "dark", "Clan Games": "games", "Capital Gold Looted": "loot", "Capital Gold Contributed": "contributed"}
+MEMBER_KEYS = {"Town-Hall": "th", "Trophies": "trophies", "ROLE": "role", "War Preference": "preference", "League Tier": "tier",
+               "Lab Upgrades Done": "labPercent", "Hero Upgrades Done": "heroPercent"}
+MONTHS = "Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec".split()
+
+def _cell(v):
+    if isinstance(v, float) and v == int(v):
+        v = int(v)
+    return str(v)
+
+def _norm(s):
+    import unicodedata
+    return re.sub(r"\s+", " ", unicodedata.normalize("NFKC", str(s or ""))).strip().casefold()
+
+def _zip_day(data):
+    """Export day proven by the ZIP entries (all plausible, year >= 2020, at most two consecutive days): the later day."""
+    days = sorted({(i.date_time[0], i.date_time[1], i.date_time[2]) for i in zipfile.ZipFile(io.BytesIO(data)).infolist()})
+    if not days or days[0][0] < 2020:
+        return None
+    from datetime import date
+    a, b = date(*days[0]), date(*days[-1])
+    return b.isoformat() if (b - a).days <= 1 else None
+
+def additional(parsed, blobs, clan, wars, wmeta, events, eown, personal, emissed, digest, today):
+    """Independent expectation for wars with a complete missed log, Season Stats and Clan Members. Header NAMES, not column
+    positions, define every value; the rules are the documented ones. Output: counts and hashes only."""
+    # 1. wars whose own attacks + missed entries fill every slot of the team (the only ones that may claim a complete missed log)
+    slots = {}
+    for (war, tag), n in personal.items():
+        slots.setdefault(war, {})[tag] = slots.get(war, {}).get(tag, 0) + n
+    for (war, tag, _t), n in emissed.items():
+        slots.setdefault(war, {})[tag] = slots.get(war, {}).get(tag, 0) + n
+    complete = []
+    for war in wars:
+        size, wtype, _started = wmeta[war]
+        cap = 1 if str(wtype).lower() == "cwl" else 2
+        sl = slots.get(war, {})
+        if size and len(sl) == size and all(c == cap for c in sl.values()):
+            complete.append(_cell(war))
+    # 2. clan names ClashPerk pairs with this tag, and the players the files themselves prove as members
+    names, known = set(), {e["attacker"] for k, e in events.items() if e["home"] == 1}
+    known |= {k[1] for k in emissed}
+    for sheets in parsed:
+        for name, rows in sheets:
+            m = re.search(r"^(.*) \((#[A-Z0-9]+)\)$", name or "")
+            if m and m.group(2) == clan:
+                names.add(_norm(m.group(1)))
+                head = rows[0] if rows else []
+                if "Wars Participated" in head and head[1] == "Tag":
+                    known |= {r[1] for r in rows[1:] if r and len(r) > 1 and r[1]}
+        first = sheets[0][1]
+        if first and len(first[0]) > 5 and first[0][4] == "War ID" and first[0][5] == "Attack Order":
+            for r in first[1:]:
+                if r and len(r) > 17 and r[16] == clan and r[17]:
+                    names.add(_norm(r[17]))
+    out = {"completeMissedWars": len(complete), "completeMissedWarsDigest": digest(complete)}
+    seasons, members = [], []
+    for sheets, data in zip(parsed, blobs):
+        name, rows = sheets[0]
+        head = rows[0] if rows else []
+        body = [r + [None] * (len(head) - len(r)) for r in rows[1:] if r]
+        if head[:6] == ["Name", "Tag", "Discord", "Username", "ID", "Current Clan"] and "Total Donated" in head:
+            m = re.match(r"^(\d\d?) ([A-Z][a-z]{2}) [\u2013-] (\d\d?) ([A-Z][a-z]{2}) (20\d\d)$", name)
+            if not m:
+                continue
+            ey = int(m.group(5)); sm, em = MONTHS.index(m.group(2)) + 1, MONTHS.index(m.group(4)) + 1
+            sy = ey - 1 if sm > em else ey
+            scope = "%04d-%02d-%02d/%04d-%02d-%02d" % (sy, sm, int(m.group(1)), ey, em, int(m.group(3)))
+            name_rows = sum(1 for r in body if _norm(r[5]) in names)
+            kept = [r for r in body if r[1] in known]
+            lines = []
+            for r in kept:
+                for i, h in enumerate(head):
+                    if h in SEASON_KEYS and r[i] is not None and r[i] != "":
+                        lines.append("|".join([scope, r[1], SEASON_KEYS[h], _cell(r[i])]))
+            seasons.append({"rows": len(body), "nameRows": name_rows, "known": len(kept),
+                            "strong": name_rows * 2 >= len(body) and len(kept) * 2 >= len(body), "digest": digest(lines)})
+        elif [h for h in head[:3]] == ["NAME", "TAG", "Discord"] and name == "All Members" and len(sheets) == 3:
+            day = _zip_day(data)
+            # Documented bounds for the export day: not after today (UTC), not before the oldest war of the clan (else 2020-01-01).
+            lowest = min((m[2] for m in wmeta.values()), default="2020-01-01")
+            usable = day is not None and lowest <= day <= today
+            kept = {r[1] for r in body if r[1] in known} if usable else set()
+            ach = head.index("Gold Grab")
+            # Heroes, pets and equipment appear on several sheets: one value per player and field; a differing second value
+            # would be a contradiction in the export (counted, the import refuses such a file).
+            cells, conflicts = {}, 0
+            def put(tag, field, value):
+                nonlocal conflicts
+                if (tag, field) in cells and cells[(tag, field)] != value:
+                    conflicts += 1
+                cells[(tag, field)] = value
+            for si, fixed in ((0, 14), (1, 4), (2, 3)):
+                shead = sheets[si][1][0]
+                for r in sheets[si][1][1:]:
+                    if not r or r[1] not in kept:
+                        continue
+                    r = r + [None] * (len(shead) - len(r))
+                    if si == 0:
+                        for i, h in enumerate(shead[:fixed]):
+                            if h in MEMBER_KEYS and r[i] is not None:
+                                put(r[1], MEMBER_KEYS[h], _cell(r[i]))
+                    for j in range(fixed, len(shead)):
+                        if r[j] is not None:
+                            put(r[1], ("achievement:" if si == 0 and j >= ach else "level:") + shead[j], _cell(r[j]))
+            lines = ["|".join([str(day), t, f, v]) for (t, f), v in cells.items()]
+            fields = {}
+            for line in lines:
+                key = line.split("|")[2]
+                fields[key] = fields.get(key, 0) + 1
+            members.append({"rows": len(body), "known": len(kept), "day": day, "usable": usable, "fields": len(fields), "conflicts": conflicts, "digest": digest(lines)})
+    out.update(seasons=seasons, members=members)
+    return out
+
 if __name__ == "__main__":
     clan = _arg("--clan")
     now_arg = _arg("--now")
@@ -139,7 +256,7 @@ if __name__ == "__main__":
         now = datetime.fromisoformat(now_arg.replace("Z", "+00:00")) if now_arg else datetime.now(timezone.utc)
         limit = now - timedelta(days=3)
         import hashlib, math
-        wars, events = {}, {}
+        wars, events, wmeta = {}, {}, {}
         foreign, recent = set(), set()
         for sheets in parsed:
             head = sheets[0][1][0] if sheets[0][1] else []
@@ -156,6 +273,7 @@ if __name__ == "__main__":
                         recent.add(r[4])
                         continue
                     wars[r[4]] = True
+                    wmeta[r[4]] = (r[23], r[24], started.date().isoformat())
                     # The same attack may appear in several exports: merge, a later file only fills missing fields.
                     cur = events.setdefault((r[4], r[5]), {})
                     for name, value in (("home", r[15]), ("attacker", r[6]), ("defender", r[7]), ("stars", r[8]), ("gained", r[9]),
@@ -184,9 +302,11 @@ if __name__ == "__main__":
         digest = lambda lines: hashlib.sha256("\n".join(sorted(lines)).encode()).hexdigest()[:16]
         emissed = {k: v for k, v in missed.items() if k[0] in wars}
         missed_lines = ["|".join([cell(k[0]), k[1], cell(v)]) for k, v in emissed.items()]
+        extra = additional(parsed, blobs, clan, wars, wmeta, events, eown, personal, emissed, digest, now.date().isoformat())
         eligible = {"wars": len(wars), "ownKeys": len(eown), "enemyKeys": len(ekeys - eown),
                     "missedRecords": len(emissed), "missedSum": sum(emissed.values()),
                     "excludedForeignClanWars": len(foreign - set(wars)), "excludedRecentWars": len(recent - set(wars)),
                     "missedWithoutAttackLog": len(missed) - len(emissed),
-                    "digests": {"ownAttacks": digest(own_lines), "hits": digest(hit_lines), "missed": digest(missed_lines)}}
+                    "digests": {"ownAttacks": digest(own_lines), "hits": digest(hit_lines), "missed": digest(missed_lines)},
+                    **extra}
     print(json.dumps({"total": total, "union": union, "eligible": eligible, "files": files}, indent=1, ensure_ascii=False))
