@@ -1,6 +1,20 @@
-# Aktiver Projektstand – 17.12.2026
+# Aktiver Projektstand – 17.12.2026 (Gesamtabgleich 19.12. siehe unten)
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
+
+## Gesamtabgleich 19.12.2026 (Verifikation per GitHub-API, keine App-/DB-/TEST-Aktion)
+
+Nichts davon ist auf main: die folgenden Stände liegen auf gestapelten Draft-Branches (#493 → #492 → #495 → #496); die Statusabschnitte unten (17.12.) sind für diese Stränge überholt, ihre Nachweise bleiben historisch. Führend sind je Strang die PR-Kommentare.
+
+| Strang | Head 19.12. | Stand (verifiziert) | Offen |
+| --- | --- | --- | --- |
+| [#493](https://github.com/Smolmig/cwl_planer/pull/493) Staging | `6769b330` | CI grün; Testseite läuft | Merge-Gate |
+| [#492](https://github.com/Smolmig/cwl_planer/pull/492) ClashPerk-Import | `b8bd3d06` | CI grün; unabhängige Reviews (Opus) bis `bb098b39`: kein P0–P2 im Produktcode, Szenario-12-Fix in `b8bd3d06`; Head ist in der TEST-App `31c05e48` enthalten | Lauf auf Olivers echten Originalen (verify-originals), iPhone/Datumsdialog, Backup/Restore-Gate, Praxisabnahme; kein Review des finalen Deltas bestätigt |
+| [#495](https://github.com/Smolmig/cwl_planer/pull/495) TEST-Labor | `ba0824a5` | CI grün; TEST: Migrationen 0001–0009, App `31c05e48`, Labor-UAT (API-Teil, Goldpass-Testziehung) grün | Migration 0010, neue Labor-Oberfläche und Szenario „CWL mitten drin“ **nicht auf TEST geprüft**; Browserteil dort nicht ausgeführt |
+| [#496](https://github.com/Smolmig/cwl_planer/pull/496) App-Shell/Cleanup | `f1b9d21b` | Basis gepinnt (enthält #492/#493/#495), CI grün; Regelparität in `cwl-plan-rules.js` | `cloud-app.html` delegiert noch nicht; Parität für Rollen/Clanverwaltung/Goldpass/echte Geräte unbelegt; Cleanup-Umsetzung erst danach |
+| [#497](https://github.com/Smolmig/cwl_planer/pull/497) Koordination | `ce71e7d2` | Draft, nur Doku | Freigabe/Merge durch Oliver |
+
+Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein Merge/Release/TEST-Deployment ohne Freigabe; LIVE bleibt v1.74.0. Bewertung, Risiken und empfohlene Arbeitspakete: [Kommentar in #121](https://github.com/Smolmig/cwl_planer/issues/121). Beim Mergen diesen Abschnitt fachlich mit den Branch-Handoffs zusammenführen, nicht ours/theirs.
 
 ## Produktiver Stand: v1.74.0
 
