@@ -23,7 +23,7 @@ Priorität: Eventabschluss 28.12.2026 20:00 MEZ und Januar-CWL schützen; kein M
 
 ### ClashPerk-Zusatzdaten – Restgate #492 (fortgeschrieben 19.12., Head `86c603d0`, CI grün, 1 Check übersprungen)
 
-Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, Tests, Doku; keine App-Datei, keine Migration; nicht im laufenden TEST-Deployment). Die Angaben sind **Selbstbericht des Entwicklungsthreads**, Delta `b8bd3d06..86c603d0` noch nicht unabhängig geprüft.
+Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den privaten Originalen lokal PASS. Der #492-Thread hat die Zusatzdaten nachgezogen (nur `scripts/clashperk/*`, Tests, Doku; keine App-Datei, keine Migration; nicht im laufenden TEST-Deployment). Fachangaben sind Selbstbericht des Entwicklungsthreads. **Unabhängiges Delta-Review (Opus, Subagent, nur lesend) `bdd44051..86c603d0` am 19.12.: kein P0/P1, fachlich abnahmefähig; Test 12/12 nach jsdom-Installation, synthetischer Lauf alle 20 Zusatzzeilen PASS, Sollwerte nicht zirkulär.** Offen aus dem Review: P2 Überzahl (App speichert Werte, die Python nicht erkennt, ergibt kein FAIL, `verify-judge.mjs:69-77,84`), P2 Mutationskontrollen an echten Originalen nicht unabhängig nachprüfbar, P3 Spaltenposition `r[1]`, abgeschwächter Test (Status 0 oder 3), Doku-Formulierung MANUELL.
 
 | Datenart | Stand | Offen |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge sind an den private
 | War Stats | 2 Dateien als getrennte Snapshots PASS | – (Delta-Review) |
 | Clankapital | 10 Wochenenden PASS | – (Delta-Review) |
 | Raids | im Originalsatz **keine Raid-Dateien**; nur synthetisch abgesichert, an echten Daten unbewiesen | echte Raid-Exporte liefern und prüfen |
-| Letzte Kriege | „begründet auslassen“ (laut #492-Thread Entscheidung Olivers vom 19.12., im Fachvertrag festgehalten; Wiedervorlage nur bei konkretem Nutzen) | – |
+| Letzte Kriege | „begründet auslassen“ (Entscheidung Olivers 19.12. (im Projektchat bestätigt), im Fachvertrag festgehalten; Wiedervorlage nur bei konkretem Nutzen) | – |
 | Missed ohne Attack-Log-Krieg | 111 bleiben unbekannt (nie 0); 194 von 200 Kriegen `missed_log_complete`; beide Attack-Logs genau 100 Kriege (Quell-Höchstlimit unbelegt) | Historie nur über zusätzliche Quellen |
 
 Weiter offen: Raids an echten Daten, UAT gegen den bereitgestellten TEST-SHA (Chromium/WebKit), unabhängige Prüfung des Deltas, iPhone-Datumsfeld, Praxisabnahme, #213. Neue #492-Commits gehören in einen späteren Kandidaten.
