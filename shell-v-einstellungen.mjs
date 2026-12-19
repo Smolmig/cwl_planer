@@ -20,9 +20,10 @@ export function renderEinstellungen(ctx) {
     surface({ title: "Clan wechseln", flush: true }, state.role === "guest" ? h("p", { class: "pl-muted", style: "padding:14px", text: "Als Gast gibt es einen Clan pro Sitzung. Lade einen anderen Tag, um zu wechseln." }) : list(state.clans.map(c => row({ title: c.name, sub: c.tag, lead: "tools", trail: c.tag === state.clan?.tag ? chip("Aktiv", "good", "check") : null, onClick: () => ctx.switchClan(c.tag), key: "sw:" + c.tag }))))),
     h("div", { class: "pl-stack" }, surface({ title: "Hilfe und App", flush: true }, list([
       row({ title: "Hilfe und Fragen", sub: "Anleitungen, FAQ, Installation", lead: "help", chevron: true, onClick: () => ctx.navigate("hilfe"), key: "set-help" }),
-      row({ title: "Als App installieren", sub: "iPhone, Android und PC ohne App Store", lead: "install", chevron: true, onClick: () => ctx.openHelpTopic("install"), key: "set-install" }),
+      row({ title: "Als App installieren", sub: "iPhone, Android und PC ohne App Store", lead: "install", chevron: true, onClick: () => ctx.navigate("install"), key: "set-install" }),
+      row({ title: "Update-Verlauf", sub: "Was ist neu? Alle Änderungen bis heute", lead: "info", chevron: true, onClick: () => ctx.navigate("updates"), key: "set-updates" }),
       row({ title: "Problem melden", sub: "Privat, mit Vorschau der Angaben", lead: "flag", chevron: true, onClick: ctx.openReport, key: "set-report" })])),
     ...(state.variant === "B" ? [extensionsSurface(ctx)].filter(Boolean) : []), // variant A lists extensions under "Mehr"
-    surface({ title: "Version" }, h("p", { class: "pl-muted", text: "Prototyp der neuen App-Shell. Die Versionsnotizen der Cloud-App bleiben im Update-Verlauf." })))));
+    surface({ title: "Version" }, h("p", { class: "pl-muted", "data-key": "app-version", text: ctx.source.version ? `CWL Planer ${ctx.source.version}. Die Versionsnotizen stehen im Update-Verlauf.` : "Vorschau der neuen App-Shell. Die Versionsnotizen der Cloud-App stehen im Update-Verlauf." })))));
   return page;
 }

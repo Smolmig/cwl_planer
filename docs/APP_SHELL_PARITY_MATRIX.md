@@ -148,9 +148,9 @@ Olivers Vorgabe (19.12.): vollständige Funktionsgleichheit und tatsächliche In
 | `view-more-settings` | Einstellungen (Unterseiten) / Mehr → Backup | Keine Shell-Ansicht | Backup-Ansicht mit bestehenden Backup-Funktionen |
 | `view-more` | Mehr | Fixture | Einträge auf echte Ansichten verdrahten |
 | `view-help` | Hilfe | Fixture | Inhalte gegen die Alt-Hilfe abgleichen |
-| `view-install` | Hilfe → Installation | Keine Shell-Ansicht | Installationshilfe als Hilfethema |
-| `view-updates` | Mehr → Update-Verlauf | Keine Shell-Ansicht | Lazy-Load von `cloud-release-history.mjs` |
-| `view-archive` | Mehr → CWL-Archiv | Keine Shell-Ansicht | Archivansicht auf echten Daten |
+| `view-install` | Mehr → Als App installieren (`#/install`) | Integriert | Texte, Geräteauswahl und „bereits installiert“ identisch zum Altguide (Test gleicht jeden Text gegen `cloud-app.html` ab, Geräteerkennung als reine Funktion). Nicht geprüft: echtes iPhone/Android/PWA |
+| `view-updates` | Mehr → Update-Verlauf (`#/updates`) | Adapter | Gleiche Datenquelle `cloud-release-history.mjs`, erst beim Öffnen geladen (Test: nicht beim Start), alle Versionen und frühen Meilensteine, gleiche Suchfelder und Tagesgruppen. Offen: Vergleich der Darstellung mit der Altansicht, Sprung zurück zu Einstellungen |
+| `view-archive` | Clan-Tools → CWL-Archiv | Adapter | Archivierte Pläne des Profils (Zusammenfassung ohne Spielerdaten) folgen der bestehenden App; Gruppenarchiv „nicht angebunden“. Offen: Rückblick/Einsätze je Spieler, Löschen (die Bestätigung der Altansicht wäre unter der Shell unsichtbar, daher erst mit eigenem Dialog), Gruppenergebnisse |
 | `view-cwl-season` | Plan/Archiv (Saisonansicht) | Keine Shell-Ansicht | Zuordnung klären, Saisonansicht übernehmen |
 | `view-goldpass` | Mehr → Goldpass | Keine Shell-Ansicht | Goldpass-Ansicht (Regeln im Modul belegt) |
 | `view-activity-goldpass` | Mehr → Goldpass (Aktivität) | Keine Shell-Ansicht | zusammen mit Goldpass |

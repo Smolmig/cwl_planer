@@ -21,7 +21,7 @@ test("gepacktes Bundle enthaelt keine Fixtures, keine Vorschau und nur aufloesba
   const version=JSON.parse(fs.readFileSync(path.join(root,"cloud-version.json"),"utf8")).version.replace(/^v/,"");
   for(const m of text.matchAll(/(?:from\s+|import\s*\(\s*)["'](\.\/[^"'?]+)(\?v=[^"']+)?["']/g)){
    assert.ok(fs.existsSync(path.join(root,m[1])),name+" importiert fehlende Datei "+m[1]);
-   assert.ok(/^\.\/(shell-|cwl-)[a-z0-9-]+\.mjs$/.test(m[1]),name+" importiert "+m[1]);
+   assert.ok(/^\.\/(shell-|cwl-|cloud-release-history)[a-z0-9-]*\.mjs$/.test(m[1]),name+" importiert "+m[1]);
    assert.equal(m[2],"?v="+version,name+": jeder innere Import traegt den Release-Cache-Schluessel ("+m[1]+")");
   }
  }

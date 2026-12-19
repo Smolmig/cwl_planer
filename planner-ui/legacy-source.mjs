@@ -29,6 +29,13 @@ export function planFromLegacy(plan) {
  * `profile` is the existing profile object (members, archivedMembers, config{slots,days}, locks[{locked,lineup,snapshots}]).
  * Pure: no DOM, no network, no mutation of its input.
  */
+/** One line per archived plan (no player data); details stay in the existing app. */
+export function archivesFromLegacy(list) {
+  return (Array.isArray(list) ? list : []).filter(a => a && typeof a === "object").map(a => ({
+    id: String(a.id), label: String(a.label || "CWL"), slots: Number.isInteger(a.slots) ? a.slots : null, days: Number.isInteger(a.days) ? a.days : null,
+    playedCount: Number.isInteger(a.playedCount) ? a.playedCount : null, complete: a.complete === true, sourceSeason: a.sourceSeason || null, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : null }));
+}
+
 export function workspaceFromLegacy({ profile, cloud, plan, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
@@ -47,7 +54,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, loading = false } = 
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
     days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
-    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading),
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -62,7 +69,7 @@ export function createLegacySource(win = globalThis) {
   const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
-    kind: "cloud", clans: [], access: [], actions: [], unwired: ["stats", "access", "actions"], // not connected yet: views say so instead of showing empty/0
+    kind: "cloud", get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["stats", "access", "actions", "groupArchive"], // not connected yet: views say so instead of showing empty/0
     roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
     initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : { ...emptyWorkspace(), loading: Boolean(d.loading) }; },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },

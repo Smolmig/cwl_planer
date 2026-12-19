@@ -11,6 +11,8 @@ export const ROUTES = Object.freeze({
   "clan-konto":  { id: "clan-konto",    title: "Clan & Konto",  icon: "user",      capability: "planDraft" },
   einstellungen: { id: "einstellungen", title: "Einstellungen", icon: "gear",      capability: "planDraft" },
   hilfe:         { id: "hilfe",         title: "Hilfe",         icon: "help",      capability: "planDraft" },
+  install:       { id: "install",       title: "Als App installieren", icon: "install", capability: "planDraft" },
+  updates:       { id: "updates",       title: "Update-Verlauf", icon: "info",    capability: "planDraft" },
   ext:           { id: "ext",           title: "Erweiterung",   icon: "more",      capability: "planDraft" },
   mehr:          { id: "mehr",          title: "Mehr",          icon: "more",      capability: "planDraft" },
 });
@@ -47,7 +49,7 @@ export function buildNavigation(variant, role) {
       more: [
         { title: "Clan-Tools", entries: tools },
         { title: "Konto", entries: [item("clan-konto")] },
-        { title: "Hilfe", entries: [item("hilfe")] },
+        { title: "Hilfe und App", entries: [item("hilfe"), item("install"), item("updates")] },
       ],
     };
   }

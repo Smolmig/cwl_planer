@@ -47,6 +47,7 @@ export function demoWorkspace(tag, { now = Date.now(), statsState = "ready", eng
     clan: { tag: def.tag, name: def.name }, role: def.role, members, archivedMembers: makeArchivedMembers(def.archived || 0, def.seed), cwl, lockedLineups, lockedSnapshots: snapshotsFor(members, lockedLineups), planLocked: Boolean(def.planLocked),
     stats: freshStats(statsState, makeWarHistory(members, { seed: def.seed })), sync: makeSyncSources(now), ...viewDefaults(),
     selectedDay: Math.min(Object.keys(lockedLineups).length + 1, 7),
+    archives: ["November 2026", "Oktober 2026", "September 2026"].map((label, i) => ({ id: "demo-" + i, label, slots: 15, days: 7, playedCount: 7, complete: true, sourceSeason: null })),
   };
 }
 

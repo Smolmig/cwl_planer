@@ -19,7 +19,7 @@ function serve(extraHeaders={}){
     const s=http.createServer((req,res)=>{
       const name=decodeURIComponent((req.url||"/").split("?")[0]);
       const file=path.join(root,name);
-      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs)$/.test(name);
+      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs|cloud-release-history\.mjs)$/.test(name);
       if(!allowed||!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
       res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store",...extraHeaders});
       res.end(fs.readFileSync(file));
@@ -27,7 +27,7 @@ function serve(extraHeaders={}){
     s.unref();s.listen(0,"127.0.0.1",()=>resolve(s)); // unref: a failed browser launch must not keep the process alive
   });
 }
-const ROUTES=["plan","kader","einsaetze","statistik","clan-tools","clan-tools/goldpass","clan-konto","einstellungen","hilfe","mehr"];
+const ROUTES=["plan","kader","einsaetze","statistik","clan-tools","clan-tools/goldpass","clan-konto","einstellungen","hilfe","mehr","updates","install"];
 const FIXED_NOW=Date.UTC(2026,11,17,20,0);
 const urlFor=(base,o={})=>`${base}/planner-ui/preview.html?${new URLSearchParams({nav:"A",role:"owner",dev:"0",now:String(FIXED_NOW),delay:"0",...o})}`;
 async function open(browser,base,o,{width=390,height=844,scheme,reducedMotion}={}){
@@ -829,4 +829,26 @@ test("extension slot: stays empty without extensions, lists a registered extensi
     await go(p,"ext/demo-ext");assert.match(await p.locator(".pl-main").innerText(),/nicht freigegeben/);assert.equal(await p.evaluate(()=>window.__demoExtMounted||0),0,"never mounted for a forbidden role");
     assert.deepEqual(p.errors,[]);await p.ctx.close();
   }finally{await browser.close();server.close();}
+});
+
+test("Update-Verlauf: laedt erst beim Oeffnen, zeigt alle Versionen und fruehen Staende, Suche filtert, Zustand bleibt beim Tippen",{timeout:90000},async()=>{
+  const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
+  try{
+    const page=await open(browser,base,{});
+    const early=[];page.on("request",r=>{if(/cloud-release-history/.test(r.url()))early.push(r.url())});
+    assert.equal(early.length,0,"nicht beim Start geladen");
+    await go(page,"updates");await page.waitForSelector('[data-key="upd-count"]',{timeout:15000});
+    const data=await page.evaluate(async()=>{const m=await import("/cloud-release-history.mjs");return {n:m.releaseHistory.length,e:m.earlyMilestones.length,first:m.releaseHistory[0].version}});
+    assert.match(await page.locator('[data-key="upd-count"]').textContent(),new RegExp(data.n+" veröffentlichte Versionen und "+data.e+" frühere Entwicklungsstände"));
+    assert.equal(await page.locator('[data-key^="upd-day:"]').first().evaluate(e=>e.open),true,"neuester Tag offen");
+    assert.ok((await page.locator(".pl-upd-day").first().textContent()).includes(data.first));
+    assert.equal(await page.locator('[data-key="upd-early"]').count(),1);
+    // search: same fields as the existing history, focus and caret survive typing
+    await page.locator('[data-key="upd-q"]').click();await page.keyboard.type("Ranked");await page.waitForTimeout(150);
+    assert.equal(await page.evaluate(()=>document.activeElement?.dataset.key),"upd-q");
+    assert.match(await page.locator('[data-key="upd-count"]').textContent(),/^\d+ passende Einträge$/);
+    await page.locator('[data-key="upd-q"]').fill("zzzz-nichts");await page.waitForTimeout(150);
+    assert.equal(await page.locator('[data-key="upd-empty"]').count(),1);
+    assert.deepEqual(page.errors,[]);
+  }finally{await browser.close();s.close()}
 });

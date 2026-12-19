@@ -426,3 +426,21 @@ test("P1-1: die angezeigte Tagesaufstellung ist die der bestehenden App (nicht n
   assert.equal(r.app.length,15);assert.deepEqual(r.shown,r.app);
  }finally{await browser.close();s.close()}
 });
+
+test("CWL-Archiv: archivierte Plaene der bestehenden App erscheinen (ohne Demo-Monate), Gruppenarchiv ehrlich nicht angebunden",{timeout:120000},async()=>{
+ const {archivesFromLegacy}=await imp("legacy-source.mjs");
+ assert.deepEqual(archivesFromLegacy(null),[]);assert.deepEqual(archivesFromLegacy([null,"x"]),[]);
+ assert.equal(archivesFromLegacy([{id:7,label:"Dezember 2026",slots:15,days:7,playedCount:5,complete:false,players:[{id:"geheim"}]}])[0].players,undefined,"keine Spielerdaten in der Zusammenfassung");
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const seed=seedWith(p=>{p.archives=[{id:"a1",label:"November 2026",createdAt:1,slots:15,days:7,playedCount:7,complete:true,players:[],lineups:[],counts:{}},{id:"a2",label:"Oktober 2026 · 2",createdAt:2,slots:30,days:5,playedCount:3,complete:false,players:[],lineups:[],counts:{}}]});
+  const page=await withMounted(browser,s.address().port,{seed});await installCloud(page);await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/clan-tools/archiv"});await page.waitForFunction(()=>window.__planner.store.get().sub==="archiv",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  const read=()=>page.evaluate(()=>({rows:[...document.querySelectorAll('#app-shell-root [data-key^="arch:"]')].map(e=>e.textContent),unwired:document.querySelectorAll('#app-shell-root [data-key="unwired"]').length,text:document.querySelector("#app-shell-root .pl-main").textContent}));
+  const r=await read();
+  assert.equal(r.rows.length,2);assert.match(r.rows[0],/November 2026.*7\/7 Tage als Plan gesichert.*15vs15.*abgeschlossen/);assert.match(r.rows[1],/3\/5 Tage.*30vs30.*unvollständig/);
+  assert.ok(r.unwired>=1);assert.doesNotMatch(r.text,/September 2026/,"keine Demo-Monate");
+  await page.evaluate(()=>{window.CWLLegacy.getProfile().archives.push({id:"a3",label:"Dezember 2026",slots:15,days:7,playedCount:7,complete:true});window.CWLLegacy.notify()});
+  await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root [data-key^="arch:"]').length===3,null,{timeout:10000});
+ }finally{await browser.close();s.close()}
+});

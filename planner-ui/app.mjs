@@ -26,6 +26,8 @@ const VIEW_LOADERS = {
   "clan-konto": () => import("./views/clan-konto.mjs").then(m => m.renderClanKonto),
   einstellungen: () => import("./views/einstellungen.mjs").then(m => m.renderEinstellungen),
   hilfe: () => import("./views/hilfe.mjs").then(m => m.renderHilfe),
+  install: () => import("./views/install.mjs").then(m => m.renderInstall),
+  updates: () => import("./views/updates.mjs").then(m => m.renderUpdates),
   ext: () => import("./views/ext.mjs").then(m => m.renderExtension),
   mehr: () => Promise.resolve(renderMehr),
 };
@@ -47,7 +49,7 @@ export function initialState(opts = {}, source = createEmptySource()) {
     ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || (ws.clan ? "owner" : "guest")),
     route: "plan", sub: null, themeMode: "dark", clans: source.clans.map(c => ({ ...c })),
     onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
-    help: { query: "", topic: null }, goldpassTab: "cwl",
+    help: { query: "", topic: null }, goldpassTab: "cwl", updates: { query: "", status: "idle" }, install: { platform: null },
     // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
     guest: { source: null, savedAt: null, restored: false, storage: "ok" },
   };
@@ -87,7 +89,7 @@ export async function mountPlanner(root, opts = {}) {
     get state() { return store.get(); },
     theme, now, source,
     extensions: { registry, host: extHost, makeCtx: () => makeExtensionCtx() },
-    set: patch => store.set(patch),
+    set: (patch, mode) => store.set(patch, mode),
     navigate(route, sub = null) { location.hash = "#/" + [route, sub].filter(Boolean).join("/"); },
     toast(text) { toastHost.textContent = text; toastHost.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastHost.style.display = "none"; }, 3200); },
     async copyText(text) { try { await navigator.clipboard.writeText(text); ctx.toast("Gesamtplan kopiert"); } catch { ctx.toast("Kopieren nicht erlaubt. Markiere den Text bitte manuell."); } },

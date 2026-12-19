@@ -45,7 +45,14 @@ function toolBody(id, ctx) {
   if (id === "goldpass") return h("div", { class: "pl-stack" }, surface({ title: "Ein Einstieg, zwei Bereiche" }, segmented([{ value: "cwl", label: "CWL" }, { value: "grind", label: "Grind" }], ctx.state.goldpassTab, v => ctx.set({ goldpassTab: v }), { label: "Goldpass-Bereich", key: "gp-tab" }),
     h("p", { class: "pl-muted", style: "margin-top:12px", text: ctx.state.goldpassTab === "cwl" ? "CWL-Verlosungen mit Aktivitätsnachweis, Ziehung und Gewinnübergabe." : "Das laufende öffentliche Grind-Event bleibt unverändert und wird hier nur verlinkt." })),
     bridge("Die Verlosung bleibt bis zum regulären Eventende unangetastet und wird erst danach migriert."));
-  if (id === "archiv") return h("div", { class: "pl-stack" }, surface({ title: "Vergangene CWL-Saisons", flush: true }, list(["November 2026", "Oktober 2026", "September 2026"].map((m, i) => row({ title: m, sub: `7 Kriegstage · ${i === 0 ? "Gruppe abgeschlossen" : "archiviert"}`, lead: "archive", chevron: true })))), bridge("Archivdaten werden nicht verändert, die Ansicht wird später eingebunden."));
+  if (id === "archiv") {
+    const list_ = ctx.state.archives || [];
+    return h("div", { class: "pl-stack" }, surface({ title: "Archivierte CWL-Pläne", flush: true }, list_.length
+      ? list(list_.map(a => row({ title: a.label, sub: [a.playedCount != null && a.days != null ? `${a.playedCount}/${a.days} Tage als Plan gesichert` : null, a.slots ? `${a.slots}vs${a.slots}` : null, a.complete ? "abgeschlossen" : "unvollständig"].filter(Boolean).join(" · "), lead: "archive", key: "arch:" + a.id })))
+      : h("p", { class: "pl-muted", style: "padding:14px", "data-key": "archive-empty", text: "Noch keine archivierten CWL-Pläne in diesem Profil." })),
+      isUnwired(ctx.source, "groupArchive") ? surface({ title: "Vergangene CWL-Saisons (Gruppenergebnisse)", flush: true }, unwiredNote("Das Gruppenarchiv mit Tabellen und Spielerleistungen", LEGACY_LINK)) : null,
+      bridge("Einsätze je Spieler, Rückblick und Löschen eines archivierten Plans gibt es bis zur Anbindung in der bestehenden Ansicht."));
+  }
   return h("div", { class: "pl-stack" }, surface({ title: "Vollständiges Cloud-Backup" }, h("p", { class: "pl-muted", text: "Sichert Plan, Kriegsstatistiken und CWL-Archive aller deiner Clans als Datei, ohne Passwörter und Zugriffsrechte. Wiederherstellen prüft die Datei vor dem Anwenden." })),
     bridge("Das geprüfte Backup- und Wiederherstellungsmodul (#178) wird unverändert eingebunden. Ein Backup-Einstieg, nur hier."));
 }

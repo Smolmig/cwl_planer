@@ -7986,6 +7986,7 @@ const shellGate=()=>{const c=window.CWLCloud;
 // An editor changing a released plan only proposes a draft; the shell tells the user (no silent half-saved state).
 const shellDraft=()=>{const c=window.CWLCloud;return!!(c?.active&&!c.isViewer?.()&&!c.isOwner?.()&&c.isPlanLocked?.())};
 window.CWLLegacy={
+ version:APP_VERSION,
  getProfile:()=>state,
  // Read-only change feed for the new shell (see legacy-source module of the shell): called after every full render.
  subscribe:fn=>{if(typeof fn!=="function")return()=>{};shellListeners.add(fn);return()=>{shellListeners.delete(fn)}},

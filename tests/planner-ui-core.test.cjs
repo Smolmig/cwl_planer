@@ -508,3 +508,30 @@ test("Rechte: lokales Profil der bestehenden App bearbeitet den Plan, Cloud-Gaes
   assert.equal(planEditable({role:"viewer",localProfile:true}),false,"Flag wirkt nur ohne Konto (Gast)");
   assert.equal(canPlanEdit({role:"editor"}),true);assert.equal(planEditable({role:"editor",planLocked:true}),false);assert.equal(planEditable({role:"owner",planLocked:true}),true);
 });
+
+test("Update-Verlauf: Suche wie in der bestehenden App (Titel, Beschreibung, Version, Datum), nichts geht verloren",async()=>{
+  const {filterHistory,countText}=await imp("views/updates.mjs");
+  const data=await import(path.join(root,"cloud-release-history.mjs"));
+  const all=filterHistory(data,"");
+  assert.equal(all.found.length,data.releaseHistory.length);assert.equal(all.early.length,data.earlyMilestones.length);
+  assert.match(countText(data,all),/veröffentlichte Versionen und .* frühere Entwicklungsstände/);
+  const byVersion=filterHistory(data,"  V1.74.0 ");assert.ok(byVersion.found.some(e=>e.version==="v1.74.0"));
+  const byDate=filterHistory(data,data.releaseHistory[0].date);assert.ok(byDate.found.includes(data.releaseHistory[0]));
+  const word=data.releaseHistory[0].title.split(" ")[0].toUpperCase();assert.ok(filterHistory(data,word).found.includes(data.releaseHistory[0]),"Gross-/Kleinschreibung egal");
+  assert.equal(filterHistory(data,"zzzz-nichts-zzzz").found.length+filterHistory(data,"zzzz-nichts-zzzz").early.length,0);
+  assert.equal(filterHistory(data,null).found.length,data.releaseHistory.length);
+});
+
+test("Installationshilfe: Texte und Geraeteerkennung wie in der bestehenden App",async()=>{
+  const g=await imp("install-guide.mjs");
+  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
+  for(const id of ["ios","android","desktop"]){const x=g.installGuide({ios:false,android:false,installed:false},id);
+    for(const t of [x.title,x.text,...x.steps])assert.ok(html.includes(t),"Text steht im bestehenden Guide: "+t);}
+  for(const t of [g.INSTALLED_GUIDE.title,g.INSTALLED_GUIDE.text,g.INSTALL_CHECK,g.INSTALL_TROUBLE,g.INSTALL_TROUBLE_TEXT])assert.ok(html.includes(t),t);
+  const env=g.detectInstallEnvironment;
+  assert.equal(env({userAgent:"iPhone"}).ios,true);assert.equal(env({platform:"MacIntel",maxTouchPoints:5}).ios,true);assert.equal(env({platform:"MacIntel"}).ios,false);
+  assert.equal(env({userAgent:"Linux; Android 14"}).android,true);assert.equal(env({standalone:true}).installed,true);assert.equal(env({displayStandalone:true}).installed,true);
+  assert.equal(g.installGuide(env({userAgent:"iPhone"})).platform,"ios");assert.equal(g.installGuide(env({userAgent:"Android"})).platform,"android");assert.equal(g.installGuide(env({})).platform,"desktop");
+  assert.equal(g.installGuide(env({displayStandalone:true})).steps.length,0,"installiert: keine Schritte");
+  assert.ok(g.installGuide(env({displayStandalone:true}),"ios").steps.length>0,"Geraet gewaehlt: Schritte wieder da");
+});
