@@ -92,7 +92,7 @@ export function judgeAdditional(expected,got){
  return rows;
 }
 export const MESSAGE={
- PASS:"ERGEBNIS: PASS – Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge dieses Clans stimmen in Menge UND Werten (Sterne, Zerstörung, Ziel, Rathaus, Missed-Anzahl) mit der unabhängigen Berechnung überein. Season Stats und Clan Members stehen, soweit in den Dateien vorhanden, unter „zusatzvergleich“ und gehen in dieses Ergebnis ein. Ebenso CWL Stats, War Stats und Clankapital. NICHT bewiesen: Zusatzbelege außer Season, Members, CWL Stats, War Stats und Clankapital (Raids: keine Originale in diesem Satz) und die Wertungen daraus.",
+ PASS:"ERGEBNIS: PASS – Kriege, eigene Angriffe, Angriffsbelege und Missed-Einträge dieses Clans stimmen in Menge UND Werten (Sterne, Zerstörung, Ziel, Rathaus, Missed-Anzahl) mit der unabhängigen Berechnung überein. Season Stats und Clan Members stehen, soweit in den Dateien vorhanden, unter „zusatzvergleich“ und gehen in dieses Ergebnis ein. Ebenso CWL Stats, War Stats, Clankapital und Raids, soweit die Dateien in der Auswahl sind. NICHT bewiesen: Zusatzbelege außer Season, Members, CWL Stats, War Stats, Clankapital und Raids (fehlt eine dieser Dateien, entsteht keine Zeile und nichts gilt als bewiesen) und die Wertungen daraus.",
  MANUELL:"ERGEBNIS: MANUELL ZU KLÄREN – nicht bewiesen, kein PASS. Bitte die Zeilen mit MANUELL oder die Meldung „keine geeigneten Daten“ (Clan-Tag?) prüfen.",
  FAIL:"ERGEBNIS: FAIL – bitte die Zeilen mit FAIL melden."
 };
