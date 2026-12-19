@@ -31,11 +31,12 @@ const VIEW_LOADERS = {
 };
 
 /** User-facing text for a refused command of the live app (the app stays the authority for every rule). */
+const DRAFT_NOTE = "Entwurf geändert · noch nicht eingereicht. Der Clanführer übernimmt Änderungen erst nach deiner Einreichung.";
 export function commandMessage(reason, size) {
   return ({ read_only: "Nur lesen: Mit deiner Rolle kannst du das nicht ändern.", vize_released: "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich",
     war_not_finished: "Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.", previous_days_first: "Spiele zuerst die davor liegenden Tage ab.",
     lineup_size: "Die Aufstellung muss genau " + size + " Spieler enthalten.", not_last_day: "Nur der zuletzt bestätigte Tag kann entsperrt werden",
-    unknown_member: "Dieses Mitglied gibt es nicht mehr.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
+    unknown_member: "Dieses Mitglied gibt es nicht mehr.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
 }
 
 export function initialState(opts = {}, source = createEmptySource()) {
@@ -60,10 +61,11 @@ export async function mountPlanner(root, opts = {}) {
   store.set({ themeMode: theme.mode });
   const roster = opts.rosterSource || source.roster;
   const refresher = opts.refreshSource || source.refresher;
+  const live = Boolean(source.commands); // backed by the existing app: its profile is the only data, no browser-local guest draft
   const guestStore = opts.guestStore || createGuestStore({ now: () => now() });
   // Restore this browser's guest draft. Only for guests without a clan in this session (an explicit demo/preview clan wins),
   // and never for signed-in roles: the guest draft is not account data and is never transferred automatically.
-  if (store.get().role === "guest" && !store.get().clan) {
+  if (!live && store.get().role === "guest" && !store.get().clan) {
     const r = guestStore.read();
     if (r.status === "ok") store.set({ ...restoredGuestWorkspace(r.draft), guest: { source: r.draft.source, savedAt: r.savedAt, restored: true, storage: "ok" } });
     else if (r.status !== "empty") store.set(s => ({ guest: { ...s.guest, storage: r.status } }));
@@ -141,6 +143,7 @@ export async function mountPlanner(root, opts = {}) {
     },
     setOnboardingTag: tag => store.set(s => ({ onboarding: { ...s.onboarding, tag, error: s.onboarding.status === "error" ? s.onboarding.error : null } }), "silent"),
     async loadClan() {
+      if (live) { ctx.toast("Eine Clan-Abfrage per Tag gibt es in dieser Ansicht noch nicht."); return; }
       const tag = store.get().onboarding.tag;
       const my = ++epoch;
       store.set(s => ({ onboarding: { ...s.onboarding, status: "loading", error: null } }));
@@ -173,6 +176,7 @@ export async function mountPlanner(root, opts = {}) {
       ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
     },
     adoptLegacy(draft) {
+      if (live) { ctx.toast("Backups übernimmst du in der bestehenden App."); return; } // never mix a draft into the profile of the existing app
       const apply = () => { epoch++; lastSaved = null; store.set({ ...legacyDraftWorkspace(draft), guest: { source: "legacy", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" } }); const st = store.get().guest.storage; ctx.toast(st === "ok" ? "Entwurf geöffnet und in diesem Browser gespeichert. Dein altes Backup bleibt unverändert." : "Entwurf geöffnet, aber nicht gespeichert: " + (STORAGE_NOTICE[st] || "Speichern nicht möglich.") + " Dein altes Backup bleibt unverändert."); ctx.navigate("plan"); };
       const s = store.get();
       if (!(s.role === "guest" && s.clan && s.guest.source)) return apply();
@@ -190,7 +194,7 @@ export async function mountPlanner(root, opts = {}) {
     },
     updateMember(id, patch) {
       if (!can(store.get().role, "kaderEdit")) { ctx.toast("Den Kader ändern Vize und Eigentümer."); return; }
-      if (source.commands) { const r = source.commands.updateMember(id, patch); if (!r.ok) ctx.toast(commandMessage(r.reason)); return; } // the live app saves and re-renders, the shell follows
+      if (source.commands) { const r = source.commands.updateMember(id, patch); if (!r.ok) ctx.toast(commandMessage(r.reason)); else if (r.draft) ctx.toast(DRAFT_NOTE); return; } // the live app saves and re-renders, the shell follows
       store.set(cur => ({ members: cur.members.map(m => m.id === id ? { ...m, ...patch } : m) }));
     },
     /** Lineup dialog of the existing app ("Manuell als gespielt bestätigen" / "Gespielte Aufstellung ändern"): pick exactly `slots` players. */
@@ -224,9 +228,9 @@ export async function mountPlanner(root, opts = {}) {
       if (source.commands) {
         const c = source.commands.confirmDay(day, r.entry.lineup);
         if (!c.ok) { ctx.toast(commandMessage(c.reason, s.cwl.size)); return; }
-        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, 7) }); ctx.toast(`Tag ${day} gespeichert`); return;
+        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) }); ctx.toast(c.draft ? DRAFT_NOTE : `Tag ${day} gespeichert`); return;
       }
-      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, 7) });
+      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) });
       ctx.toast(`Tag ${day} gespeichert`);
     },
     /** Same rules as the existing app: only the last confirmed day, never while the plan is released for Vize, always after a confirmation. */
@@ -240,7 +244,7 @@ export async function mountPlanner(root, opts = {}) {
           dlg.close();
           const cur = store.get(), l = { ...cur.lockedLineups }, sn = { ...cur.lockedSnapshots };
           if (!getRules().canUnlockDay(profileOf(cur), day - 1, rulesContext(cur)).ok) return; // state moved while the dialog was open
-          if (source.commands) { const c = source.commands.unlockDay(day); if (!c.ok) ctx.toast(commandMessage(c.reason)); else store.set({ selectedDay: day }); return; }
+          if (source.commands) { const c = source.commands.unlockDay(day); if (!c.ok) ctx.toast(commandMessage(c.reason)); else { store.set({ selectedDay: day }); if (c.draft) ctx.toast(DRAFT_NOTE); } return; }
           delete l[day]; delete sn[day]; store.set({ lockedLineups: l, lockedSnapshots: sn, selectedDay: day });
         } }), button("Abbrechen", { variant: "quiet", key: "unlock-cancel", onClick: () => dlg.close() }))) });
     },
@@ -264,7 +268,7 @@ export async function mountPlanner(root, opts = {}) {
     const fn = await VIEW_LOADERS[s.route]();
     if (token !== renderToken) return;
     const snap = captureUi(shell.main);
-    const page = fn(ctx);
+    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : fn(ctx);
     const sameRoute = lastRoute === s.route + "/" + s.sub;
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
@@ -278,7 +282,7 @@ export async function mountPlanner(root, opts = {}) {
   // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).
   let lastSaved = null;
   store.subscribe(s => {
-    if (s.role !== "guest" || !s.clan || !s.guest.source) return;
+    if (live || s.localProfile || s.role !== "guest" || !s.clan || !s.guest.source) return;
     const snapshot = JSON.stringify({ c: s.clan, m: s.members, z: s.cwl, o: s.guest.source });
     if (snapshot === lastSaved) return;
     lastSaved = snapshot;
@@ -287,8 +291,11 @@ export async function mountPlanner(root, opts = {}) {
     if (next.storage !== s.guest.storage || next.savedAt !== s.guest.savedAt) store.set({ guest: next }, "silent");
   });
 
+  let onHash = null;
+  try { // a failing mount must not leave its toast host or window listener behind (the loader falls back to the existing app)
   const applyHash = () => { const { route, sub } = parseHash(location.hash); store.set({ route, sub }); };
-  window.addEventListener("hashchange", () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  onHash = () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); };
+  window.addEventListener("hashchange", onHash);
   if (opts.route) location.hash = "#/" + opts.route;
   registry.subscribe(() => store.set(s => ({ extRev: (s.extRev || 0) + 1 })));
   // Sources backed by a live app (existing app profile): take over its data changes in place. Only data fields are replaced,
@@ -297,15 +304,16 @@ export async function mountPlanner(root, opts = {}) {
     let queued = false;
     source.subscribe(() => {
       if (queued) return; queued = true;
-      queueMicrotask(() => { queued = false; const d = source.readWorkspace(); if (d?.clan) store.set({ ...d, role: ROLES.includes(d.role) ? d.role : store.get().role }); });
+      queueMicrotask(() => { queued = false; if (store.get().guest.source) return; const d = source.readWorkspace(); if (d && !d.clan) store.set({ loading: Boolean(d.loading) }); else if (d?.clan) store.set({ ...d, role: ROLES.includes(d.role) ? d.role : store.get().role }); });
     });
   }
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);
   if (opts.dev) mountDevBar(ctx, store);
+  } catch (e) { if (onHash) window.removeEventListener("hashchange", onHash); toastHost.remove(); throw e; }
   const api = { store, ctx, refresher, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
-  window.__planner = api;
+  if (opts.expose ?? true) window.__planner = api; // debug handle: the product mount only exposes it on request (?shelldebug)
   return api;
 }
 

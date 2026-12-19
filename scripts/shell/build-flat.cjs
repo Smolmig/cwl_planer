@@ -20,6 +20,9 @@ function flatName(rel) {
   if (!prefix) throw new Error("Unbekannter Unterordner in planner-ui: " + rel);
   return prefix + file;
 }
+// Cache key of the release (same ?v= as every other module of the app), so a release bump forces fresh shell modules.
+const VERSION = String(JSON.parse(fs.readFileSync(path.join(root, "cloud-version.json"), "utf8")).version).replace(/^v/, "");
+const versioned = spec => spec + "?v=" + VERSION;
 function modules() { return walk(src).filter(f => f.endsWith(".mjs") && !EXCLUDED.has(f)).sort(); }
 
 function transform(rel, text, known) {
@@ -27,9 +30,9 @@ function transform(rel, text, known) {
   const target = spec => {
     if (!/^\.\.?\//.test(spec)) return spec;                       // bare or absolute: untouched
     const resolved = path.posix.normalize(path.posix.join(dir, spec));
-    if (resolved.startsWith("../")) return "./" + resolved.slice(3); // outside planner-ui: sibling root module
+    if (resolved.startsWith("../")) return versioned("./" + resolved.slice(3)); // outside planner-ui: sibling root module
     if (!known.has(resolved)) throw new Error(`${rel}: Import ${spec} zeigt auf ein nicht gepacktes Modul (${resolved})`);
-    return "./" + flatName(resolved);
+    return versioned("./" + flatName(resolved));
   };
   let out = text.replace(/(from\s+|import\s*\(\s*)(["'])(\.{1,2}\/[^"']+)\2/g, (m, pre, q, spec) => pre + q + target(spec) + q);
   // The bridge back to the existing app also clears the shell switch (?shell=0), otherwise the link would reload the shell.

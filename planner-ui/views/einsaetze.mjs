@@ -9,7 +9,7 @@ export function renderEinsaetze(ctx) {
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Einsätze" }), h("h1", { text: "Einsatzverteilung" }),
     h("p", { class: "pl-sub", text: "Wie oft jeder Spieler spielt und noch eingeplant ist." })), h("div", { class: "pl-actions" }, ctx.helpButton("einsaetze"))));
   if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade zuerst einen Clan über seinen Tag.", action: button("Clan wählen", { onClick: () => ctx.navigate("plan"), variant: "primary" }) })); return page; }
-  const plan = planModel(state);
+  const plan = planModel(state), days = state.days ?? 7;
   if (plan.status !== "ok") { page.append(lockedPanel({ title: "Noch keine Verteilung", reason: "Die Verteilung erscheint, sobald die offizielle CWL-Größe bestätigt ist." })); return page; }
   const part = participants(state.members);
   const total = id => plan.days.filter(d => d.lineup.includes(id)).length;
@@ -24,7 +24,7 @@ export function renderEinsaetze(ctx) {
     h("div", { style: "margin-top:12px" }, field({ label: "Spieler suchen", id: "ein-q", value: state.einsaetze.query, placeholder: "Name", key: "ein-q", onInput: v => ctx.set(s => ({ einsaetze: { ...s.einsaetze, query: v } })) }))));
   page.append(surface({ flush: true, title: `${rows.length} Spieler` }, list(rows.map(m => {
     const t = total(m.id), p = played(m.id);
-    return h("div", { class: "pl-fair" }, h("div", { class: "pl-fair-top" }, h("span", { class: "pl-row-title", text: m.name }), h("span", { class: "pl-num pl-muted", text: `${p} gespielt · ${t - p} geplant · ${t}/7` })), meter(t / 7));
+    return h("div", { class: "pl-fair" }, h("div", { class: "pl-fair-top" }, h("span", { class: "pl-row-title", text: m.name }), h("span", { class: "pl-num pl-muted", text: `${p} gespielt · ${t - p} geplant · ${t}/${days}` })), meter(t / days));
   }))));
   return page;
 }

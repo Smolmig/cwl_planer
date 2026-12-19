@@ -6,6 +6,8 @@ import { renderOnboarding } from "./onboarding.mjs";
 import { guestBanner } from "../components/guest-notice.mjs";
 
 export const planModel = state => {
+  // Live app: the plan is exactly the one the existing app computed (API locks, strategic plan, 1 to 7 days). Never recomputed here.
+  if (state.planSource === "app") return state.plan || { status: "error", message: "Der Plan wird gerade berechnet.", days: [], counts: {}, playedCounts: {} };
   const slots = state.cwl.sizeConfirmed ? state.cwl.size : null;
   return computePlan({ members: participants(state.members), lockedLineups: state.lockedLineups, lockedSnapshots: state.lockedSnapshots, slots });
 };
@@ -18,7 +20,7 @@ export function renderPlan(ctx) {
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" },
     h("div", {}, h("span", { class: "pl-eyebrow", text: "Planung" }), h("h1", { text: "CWL-Plan" }),
-      h("p", { class: "pl-sub", text: `${state.clan.name} · ${state.playedDays.length}/7 gespielt` })),
+      h("p", { class: "pl-sub", text: `${state.clan.name} · ${state.playedDays.length}/${state.days ?? 7} gespielt` })),
     h("div", { class: "pl-actions" }, ctx.helpButton("plan"))));
   page.append(...[guestBanner(ctx)].filter(Boolean));
 
@@ -34,14 +36,14 @@ export function renderPlan(ctx) {
   if (plan.status === "error") { page.append(errorState({ title: "Plan nicht berechenbar", message: plan.message })); return page; }
   if (!plan.days.length) { page.append(emptyState({ title: "Noch keine Teilnehmer", message: "Wähle im Kader mindestens einen Teilnehmer aus.", action: button("Zum Kader", { onClick: () => ctx.navigate("kader") }) })); return page; }
 
-  const day = Math.min(Math.max(state.selectedDay, 1), 7);
+  const days = state.days ?? 7, day = Math.min(Math.max(state.selectedDay, 1), days);
   const d = plan.days.find(x => x.day === day);
   const byId = new Map(state.members.map(m => [m.id, m]));
   const editable = planEditable(state); // guests never get a "played" state: that is a cloud-clan record; a released plan locks Vize out
   const lastPlayed = state.playedDays.length ? Math.max(...state.playedDays) : 0;
 
   const daybar = h("div", { class: "pl-daybar", role: "group", "aria-label": "Kriegstag wählen" });
-  for (let i = 1; i <= 7; i++) daybar.append(h("button", { class: "pl-day", type: "button", "aria-pressed": String(i === day), "data-key": "day:" + i, onClick: () => ctx.set({ selectedDay: i }), "aria-label": `Tag ${i}${state.playedDays.includes(i) ? ", gespielt" : ""}` },
+  for (let i = 1; i <= days; i++) daybar.append(h("button", { class: "pl-day", type: "button", "aria-pressed": String(i === day), "data-key": "day:" + i, onClick: () => ctx.set({ selectedDay: i }), "aria-label": `Tag ${i}${state.playedDays.includes(i) ? ", gespielt" : ""}` },
     h("span", { text: "Tag" }), h("b", { text: String(i) }), state.playedDays.includes(i) ? icon("check", "pl-lockmark") : h("span", { text: "·" })));
 
   const lineup = h("ul", { class: "pl-lineup" }, d.lineup.map(id => { const m = lineupPlayer(state, id, day); return h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") })); }));
@@ -62,7 +64,7 @@ export function renderPlan(ctx) {
       button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name, state.lockedSnapshots)), iconName: "share", key: "copy" })));
 
   const side = surface({ title: "Überblick" },
-    h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size), "Rotation")),
+    h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size, state.days ?? 7), "Rotation")),
     h("p", { class: "pl-hint", style: "margin-top:6px", text: "Größe laut Clash-Saisondaten bestätigt (Vorschau: Fixture). Sie lässt sich nicht manuell ändern." }));
 
   page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, surface({}, daybar), dayCard), h("div", { class: "pl-stack" }, side, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
@@ -70,4 +72,4 @@ export function renderPlan(ctx) {
 }
 
 const kpi = (v, label) => h("div", { class: "pl-kpi" }, h("b", { text: typeof v === "number" ? fmtNum(v) : v }), h("span", { text: label }));
-function rotation(n, size) { if (!n || !size) return "–"; const per = (7 * size) / n; return `${Math.floor(per)}–${Math.ceil(per)}×`; }
+function rotation(n, size, days = 7) { if (!n || !size) return "–"; const per = (days * size) / n; return `${Math.floor(per)}–${Math.ceil(per)}×`; }

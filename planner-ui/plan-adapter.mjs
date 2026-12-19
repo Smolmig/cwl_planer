@@ -61,7 +61,7 @@ export function snapshotsFor(members, lineups) {
  * existing app's 0-based `locks` array. `slots` is the confirmed season size (never guessed).
  */
 export function profileOf(state) {
-  const days = 7, locks = [];
+  const days = state.days ?? 7, locks = [];
   for (let d = 1; d <= days; d++) {
     const ids = state.lockedLineups?.[d];
     locks.push(Array.isArray(ids) && ids.length ? { locked: true, lineup: [...ids], snapshots: state.lockedSnapshots?.[d] || {} } : { locked: false, lineup: [] });

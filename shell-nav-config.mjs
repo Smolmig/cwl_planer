@@ -1,7 +1,7 @@
 // GENERIERT aus planner-ui/nav-config.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Route table and the two navigation variants. Routes (and deep links) are IDENTICAL in both variants,
 // only their placement differs, so the final decision A/B is a configuration change, not a rewrite.
-import { can, lockReason } from "./shell-permissions.mjs";
+import { can, lockReason } from "./shell-permissions.mjs?v=1.74.0";
 
 export const ROUTES = Object.freeze({
   plan:          { id: "plan",          title: "Plan",          icon: "plan",      capability: "planDraft" },

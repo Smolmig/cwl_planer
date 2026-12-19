@@ -1,7 +1,7 @@
 // GENERIERT aus planner-ui/views/hilfe.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
-import { h } from "./shell-dom.mjs";
-import { surface, list, row, field, chip, button, check, banner } from "./shell-c-ui.mjs";
-import { SECTIONS, TOPICS, searchHelp, topicById } from "./shell-help-content.mjs";
+import { h } from "./shell-dom.mjs?v=1.74.0";
+import { surface, list, row, field, chip, button, check, banner } from "./shell-c-ui.mjs?v=1.74.0";
+import { SECTIONS, TOPICS, searchHelp, topicById } from "./shell-help-content.mjs?v=1.74.0";
 
 export function topicBody(t) {
   return h("div", { class: "pl-stack" }, h("p", { text: t.summary }), t.steps?.length ? h("ol", { class: "pl-steps" }, t.steps.map(s => h("li", {}, h("span", { text: s })))) : null,

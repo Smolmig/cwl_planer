@@ -1,6 +1,7 @@
 import { h, icon, fmtNum, fmtPct } from "../dom.mjs";
-import { surface, list, chip, segmented, lockedPanel, loadingState, errorState, emptyState, button, meter, banner } from "../components/ui.mjs";
+import { surface, list, chip, segmented, lockedPanel, isUnwired, unwiredNote, loadingState, errorState, emptyState, button, meter, banner } from "../components/ui.mjs";
 import { can, lockReason } from "../permissions.mjs";
+import { EXISTING_APP_URL } from "../nav-config.mjs";
 import { buildOverview, weeklyHitRate, duel } from "../stats-adapter.mjs";
 
 // Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
@@ -18,6 +19,7 @@ export function renderStatistik(ctx) {
     return page;
   }
   if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", action: button("Clan wählen", { variant: "primary", onClick: () => ctx.navigate("plan"), key: "stat-clan" }), iconName: "statistik" })); return page; }
+  if (isUnwired(ctx.source, "stats")) { page.append(unwiredNote("Die Statistik", EXISTING_APP_URL)); return page; }
   const ds = state.stats.dataState;
   if (ds === "loading") { page.append(loadingState(5)); return page; }
   if (ds === "error") { page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => ctx.set(s => ({ stats: { ...s.stats, dataState: "ready" } })) })); return page; }

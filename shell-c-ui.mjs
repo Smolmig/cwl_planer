@@ -1,6 +1,6 @@
 // GENERIERT aus planner-ui/components/ui.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Reusable presentation components. They take plain data + callbacks and contain NO planning/statistics logic.
-import { h, icon, append } from "./shell-dom.mjs";
+import { h, icon, append } from "./shell-dom.mjs?v=1.74.0";
 
 export const button = (label, { onClick, variant = "", iconName = null, disabled = false, key = null, title = null, type = "button" } = {}) =>
   h("button", { class: "pl-btn " + variant, type, onClick, disabled, "data-key": key, title, "aria-disabled": disabled ? "true" : null }, iconName ? icon(iconName) : null, h("span", { text: label }));
@@ -112,3 +112,9 @@ export function enableSpotlight(root) {
     el.style.setProperty("--my", (e.clientY - r.top) + "px");
   }, { passive: true });
 }
+
+/** A source part that is not connected yet. Honest instead of "empty"/"0": says so and points to the existing app. */
+export const isUnwired = (source, part) => Array.isArray(source?.unwired) && source.unwired.includes(part);
+export const unwiredNote = (what, href) => h("div", { class: "pl-stack", style: "padding:14px", role: "note", "data-key": "unwired" },
+  h("p", { class: "pl-muted", text: `${what} ist in der neuen Oberfläche noch nicht angebunden. Die Werte sind nicht leer, sie werden hier nur noch nicht angezeigt.` }),
+  h("div", { class: "pl-actions" }, h("a", { class: "pl-btn", href, "data-key": "unwired-open" }, icon("link"), h("span", { text: "In der bestehenden App öffnen" }))));

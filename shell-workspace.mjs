@@ -5,6 +5,8 @@
 
 export const freshStats = (dataState, data) => ({ dataState, tab: "ueberblick", sort: "hitRate", duelA: null, duelB: null, data });
 const noStats = () => ({ wars: [], attacks: [] });
+/** Data defaults every workspace carries explicitly, so nothing of a previous workspace (e.g. the local profile flag) leaks into the next one. */
+export const dataDefaults = () => ({ days: 7, planSource: null, plan: null, localProfile: false, loading: false });
 export const viewDefaults = () => ({ kader: { query: "", filter: "all" }, einsaetze: { query: "" }, selectedDay: 1, newerAvailable: false, lastRefresh: { db: null, api: null } });
 
 export function seasonState(season) {
@@ -13,7 +15,7 @@ export function seasonState(season) {
 
 /** No clan connected: no roster, no statistics, no freshness claim. */
 export function emptyWorkspace(statsState = "empty") {
-  return { clan: null, members: [], archivedMembers: [], cwl: seasonState(null), lockedLineups: {}, lockedSnapshots: {}, planLocked: false, stats: freshStats(statsState, noStats()), sync: [], ...viewDefaults() };
+  return { clan: null, members: [], archivedMembers: [], cwl: seasonState(null), lockedLineups: {}, lockedSnapshots: {}, planLocked: false, stats: freshStats(statsState, noStats()), sync: [], ...viewDefaults(), ...dataDefaults() };
 }
 
 /** A guest looked up a clan by tag: public roster only, no private statistics, freshness only for what was loaded. */
@@ -22,13 +24,13 @@ export function guestWorkspace(result) {
     clan: result.clan, role: "guest", members: result.members, archivedMembers: [], cwl: seasonState(result.season), lockedLineups: {}, lockedSnapshots: {}, planLocked: false,
     stats: freshStats("empty", noStats()),
     sync: [{ id: "roster", label: "Mitgliederliste", lastSuccessAt: result.loadedAt, expectedIntervalMs: null, source: result.sourceLabel || "Clash-Daten", simulated: Boolean(result.simulated) }],
-    ...viewDefaults(),
+    ...viewDefaults(), ...dataDefaults(),
   };
 }
 
 /** Adopted old offline draft: members only, size unknown, nothing stored, never an official state. */
 export function legacyDraftWorkspace(draft) {
-  return { clan: { tag: "—", name: draft.clanName }, role: "guest", members: draft.members, archivedMembers: [], cwl: seasonState(null), lockedLineups: {}, lockedSnapshots: {}, planLocked: false, stats: freshStats("empty", noStats()), sync: [], ...viewDefaults() };
+  return { clan: { tag: "—", name: draft.clanName }, role: "guest", members: draft.members, archivedMembers: [], cwl: seasonState(null), lockedLineups: {}, lockedSnapshots: {}, planLocked: false, stats: freshStats("empty", noStats()), sync: [], ...viewDefaults(), ...dataDefaults() };
 }
 
 /** Guest draft restored from this browser (guest-store.mjs). Same shape as a fresh guest lookup, never cloud data. */
@@ -37,6 +39,6 @@ export function restoredGuestWorkspace(draft) {
     clan: { ...draft.clan }, role: "guest", members: draft.members.map(m => ({ ...m })), archivedMembers: [], cwl: seasonState(draft.cwl.sizeConfirmed ? { size: draft.cwl.size, confirmed: true } : null),
     lockedLineups: {}, lockedSnapshots: {}, planLocked: false, stats: freshStats("empty", noStats()),
     sync: draft.loadedAt ? [{ id: "roster", label: "Mitgliederliste", lastSuccessAt: draft.loadedAt, expectedIntervalMs: null, source: "Clash-Daten (zuletzt in diesem Browser geladen)" }] : [],
-    ...viewDefaults(),
+    ...viewDefaults(), ...dataDefaults(),
   };
 }

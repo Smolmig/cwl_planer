@@ -109,7 +109,7 @@ async function openPage(browser,port,{shell=false,viewport={width:1280,height:90
  const ctx=await browser.newContext({viewport});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
  await ctx.addInitScript(v=>{try{if(!localStorage.getItem("cwl_planer_mobile_v9"))localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
- await page.goto("http://127.0.0.1:"+port+"/cloud-app.html"+(shell?"?shell=1":""),{waitUntil:"domcontentloaded"});
+ await page.goto("http://127.0.0.1:"+port+"/cloud-app.html"+(shell?"?shell=1&shelldebug=1":""),{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.CWLLegacy?.getPlannedLineups?.().length>=7,null,{timeout:30000});
  return page;
 }
@@ -128,7 +128,7 @@ test("echte Seite: Tag bestaetigen und entsperren per Shell-Befehl = Knoepfe der
   // B: the shell command
   const b=await openPage(browser,port);
   const planned=await b.evaluate(()=>window.CWLLegacy.getPlannedLineups()[0].lineup);
-  assert.deepEqual(await b.evaluate(ids=>window.CWLLegacy.commands.confirmDay(1,ids),planned),{ok:true,edit:false});
+  assert.deepEqual(await b.evaluate(ids=>window.CWLLegacy.commands.confirmDay(1,ids),planned),{ok:true,edit:false,draft:false});
   const viaCmd=await snapshot(b);
   assert.deepEqual(viaCmd,viaUi,"Sperre, Snapshots und neu berechnete Folgetage identisch");
   assert.equal(viaCmd.locks[0].locked,true);assert.equal(viaCmd.locks[0].lineup.length,15);
@@ -137,7 +137,7 @@ test("echte Seite: Tag bestaetigen und entsperren per Shell-Befehl = Knoepfe der
   assert.equal((await b.evaluate(ids=>window.CWLLegacy.commands.confirmDay(4,ids),planned)).reason,"previous_days_first");
   // unlock: only the last confirmed day
   assert.equal((await b.evaluate(()=>window.CWLLegacy.commands.unlockDay(3))).ok,false);
-  assert.deepEqual(await b.evaluate(()=>window.CWLLegacy.commands.unlockDay(1)),{ok:true});
+  assert.deepEqual(await b.evaluate(()=>window.CWLLegacy.commands.unlockDay(1)),{ok:true,draft:false});
   const norm=x=>({...x,locks:x.locks.map(l=>({locked:l.locked,lineup:l.lineup,...(l.snapshots&&Object.keys(l.snapshots).length?{snapshots:l.snapshots}:{})}))});
   const afterUnlock=norm(await snapshot(b));const fresh=norm(await snapshot(await openPage(browser,port)));
   assert.deepEqual(afterUnlock,fresh,"nach dem Entsperren ist der Ausgangszustand wieder da");
@@ -186,5 +186,243 @@ test("echte Seite: ?shell=1 speichert Tage und Kader ueber die bestehende App; l
   await page.waitForFunction(()=>window.__planner.store.get().members.find(m=>m.id==="m7").participating===false,null,{timeout:15000});
   assert.equal(await page.evaluate(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").participating),false);
   assert.deepEqual(page.errors.filter(e=>!/esm\.sh|Failed to fetch|NetworkError/i.test(e)),[]);
+ }finally{await browser.close();s.close()}
+});
+
+// ---- review P1-1: the shell shows the plan of the existing app, it never recomputes it ----
+function seedWith(mut){const a=seedApp();mut(a.profiles[0]);return a}
+async function openSeeded(browser,port,seed,{shell=true,viewport={width:390,height:844},cloud}={}){
+ const ctx=await browser.newContext({viewport});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+ await ctx.addInitScript(([v,cloud])=>{try{localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}if(cloud)window.__fakeCloud=true},[JSON.stringify(seed),cloud||null]);
+ const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+ await page.goto("http://127.0.0.1:"+port+"/cloud-app.html"+(shell?"?shell=1&shelldebug=1":""),{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>window.CWLLegacy?.getPlan?.()?.dayPlans?.length>=1,null,{timeout:30000});
+ return page;
+}
+test("P1-1: ein 5-Tage-Profil zeigt in der Shell 5 Tage, genau die Aufstellungen der bestehenden App",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await openSeeded(browser,s.address().port,seedWith(p=>{p.config.days=5;p.locks=p.locks.slice(0,5)}));
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});
+  await page.waitForFunction(()=>window.__planner?.store.get().days===5,null,{timeout:15000});
+  const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getPlan().dayPlans.map(d=>[d.day,[...d.lineup]]),shell:window.__planner.store.get().plan.days.map(d=>[d.day,[...d.lineup]]),buttons:document.querySelectorAll('#app-shell-root [data-key^="day:"]').length,head:document.querySelector("#app-shell-root .pl-sub")?.textContent}));
+  assert.equal(r.legacy.length,5);assert.deepEqual(r.shell,r.legacy);assert.equal(r.buttons,5,"fuenf Tagesknoepfe, nicht sieben");assert.match(r.head,/0\/5 gespielt/);
+ }finally{await browser.close();s.close()}
+});
+test("P1-1: laufender API-Krieg fixiert Tag 1 (Planungssperre); die Shell uebernimmt das statt neu zu rechnen",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const season=new Date().toISOString().slice(0,7);
+  const seed=seedWith(p=>{
+   // the API puts the LAST 15 participants into the running war: a fresh computation would pick different players
+   const tags=p.members.filter(m=>m.participating).slice(-15).map(m=>({tag:m.playerTag,name:m.name}));
+   p.cwlLive={season,clanTag:"#2PYG",warCount:7,rounds:[{day:1,available:true,state:"inWar",teamSize:15,warTag:"#W1",clan:{members:tags}}]};
+  });
+  const page=await openSeeded(browser,s.address().port,seed,{shell:false});
+  // fake cloud workspace with a Clash clan so the app derives the API lock
+  await page.evaluate(()=>{window.CWLCloud={active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,hasApiClan:()=>true,getActiveClanId:()=>"c1",getActiveClanTag:()=>"#2PYG",afterRender(){},onLocalChange(){},renderLive(){}};window.CWLLegacy.getProfile().name="API Clan";return true});
+  await page.evaluate(()=>window.CWLLegacy.rerender());
+  const r=await page.evaluate(async()=>{
+   const {createLegacySource}=await import("./shell-legacy-source.mjs?t="+Date.now());
+   const {computePlan,participants}=await import("./shell-plan-adapter.mjs?t="+Date.now());
+   const ws=createLegacySource(window).readWorkspace();
+   const recomputed=computePlan({members:participants(ws.members),lockedLineups:ws.lockedLineups,lockedSnapshots:ws.lockedSnapshots,slots:ws.cwl.size});
+   const app=window.CWLLegacy.getPlan().dayPlans[0].lineup;
+   return {app:[...app].sort(),shell:[...ws.plan.days[0].lineup].sort(),recomputed:[...recomputed.days[0].lineup].sort(),planSource:ws.planSource};
+  });
+  assert.equal(r.planSource,"app");assert.deepEqual(r.shell,r.app,"Shell = Plan der bestehenden App");
+  assert.notDeepEqual(r.recomputed,r.app,"eine eigene Berechnung der Shell haette andere Spieler gezeigt (Beleg fuer die Notwendigkeit)");
+ }finally{await browser.close();s.close()}
+});
+
+// ---- review fixes P1-2, P1-3, P2-4..P2-9, test gaps ----
+const fakeCloud=(over={})=>Object.assign({active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,hasApiClan:()=>true,getActiveClanId:()=>"c1",getActiveClanTag:()=>"#2PYG",afterRender(){},onLocalChange(){},renderLive(){}},over);
+/** Existing app first (no shell), then the shell is mounted by hand on top: lets a test shape window.CWLCloud before the shell reads it. */
+async function withMounted(browser,port,{seed=seedApp(),cloud=null,token=false}={}){
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+ await ctx.addInitScript(([v,t])=>{try{localStorage.setItem("cwl_planer_mobile_v9",v);if(t)localStorage.setItem("sb-yjldnvfwposfwmzmcsow-auth-token","{}")}catch{}},[JSON.stringify(seed),token]);
+ const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+ await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>window.CWLLegacy?.getPlan?.()?.dayPlans?.length>=1,null,{timeout:30000});
+ return page;
+}
+const installCloud=(page,patch=null)=>page.evaluate(src=>{window.CWLCloud=Object.assign({active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,hasApiClan:()=>true,getActiveClanId:()=>"c1",getActiveClanTag:()=>"#2PYG",afterRender(){},onLocalChange(){},renderLive(){}},src?eval("("+src+")"):{});window.CWLLegacy.rerender()},patch);
+const mountShell=page=>page.evaluate(async()=>{
+ const m=await import("./shell-app.mjs?v=1.74.0"),{createLegacySource}=await import("./shell-legacy-source.mjs?v=1.74.0");
+ const root=document.createElement("div");root.id="app-shell-root";document.body.append(root);
+ window.__planner=await m.mountPlanner(root,{source:createLegacySource(window),expose:true});
+});
+
+test("P1-2: beim Cloud-Start bleibt der Startbildschirm sichtbar, die Shell zeigt Laden und alle Befehle lehnen ab",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+  await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v);localStorage.setItem("sb-yjldnvfwposfwmzmcsow-auth-token","{}");localStorage.setItem("cwl_shell_ui_v1","1")}catch{}},JSON.stringify(seedApp()));
+  const page=await ctx.newPage();await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shelldebug=1",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});
+  const r=await page.evaluate(async()=>{
+   const before=JSON.stringify(window.CWLLegacy.getProfile().locks),planned=window.CWLLegacy.getPlannedLineups()[0].lineup;
+   const splash=document.getElementById("cloudStartupSplash"),cs=splash?getComputedStyle(splash):null;
+   const out={pending:document.documentElement.classList.contains("cloud-startup-pending"),splashDisplay:cs?.display,splashHidden:splash?.hasAttribute("hidden"),
+    loadingShown:!!document.querySelector('#app-shell-root [data-key="startup-loading"]'),
+    confirm:window.CWLLegacy.commands.confirmDay(1,planned),unlock:window.CWLLegacy.commands.unlockDay(1),member:window.CWLLegacy.commands.updateMember("m0",{participating:false})};
+   out.unchanged=before===JSON.stringify(window.CWLLegacy.getProfile().locks)&&window.CWLLegacy.getProfile().members[0].participating===true;return out;
+  });
+  assert.equal(r.pending,true);assert.notEqual(r.splashDisplay,"none","der Startbildschirm der bestehenden App bleibt sichtbar");assert.equal(r.splashHidden,false);
+  assert.equal(r.loadingShown,true,"die Shell zeigt einen Ladezustand statt eines editierbaren Gast-Profils");
+  for(const k of ["confirm","unlock","member"])assert.deepEqual(r[k],{ok:false,reason:"loading"},k);
+  assert.equal(r.unchanged,true);
+  // the startup finishes: the shell shows the clan and edits work again
+  await page.evaluate(()=>{document.documentElement.classList.remove("cloud-startup-pending");window.CWLLegacy.notify()});
+  await page.waitForFunction(()=>!document.querySelector('#app-shell-root [data-key="startup-loading"]')&&window.__planner.store.get().loading===false,null,{timeout:15000});
+ }finally{await browser.close();s.close()}
+});
+
+test("P1-3: ein gespeicherter Gast-Entwurf vermischt sich nie mit dem Profil der bestehenden App",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const port=s.address().port,page=await withMounted(browser,port);
+  const draft=await page.evaluate(async()=>{
+   const {createGuestStore}=await import("./shell-guest-store.mjs?v=1.74.0"),{seasonState}=await import("./shell-workspace.mjs?v=1.74.0");
+   const ok=createGuestStore().write({clan:{tag:"#FREMD",name:"Fremdclan"},members:[{id:"x1",name:"Fremd Eins",playerTag:"#FFF1",participating:true,fixed:false,statuses:Array(7).fill("auto")}],cwl:seasonState({size:15,confirmed:true}),source:"tag",loadedAt:1});
+   return {ok:ok.ok,raw:localStorage.getItem("cwl_planer_guest_v1")};
+  });
+  assert.equal(draft.ok,true);
+  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html?shell=1&shelldebug=1",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});
+  await page.waitForFunction(()=>window.__planner?.store.get().members.length===26,null,{timeout:15000});
+  const r=await page.evaluate(async()=>{
+   const st=()=>{const s=window.__planner.store.get();return {name:s.clan.name,members:s.members.length,local:s.localProfile,source:s.guest.source}};
+   const first=st();
+   window.__planner.ctx.adoptLegacy({clanName:"Backup Clan",members:[{id:"b1",name:"B",playerTag:"#B1"}],slots:15});
+   const afterAdopt=st();
+   window.CWLLegacy.getProfile().members[0].name="Umbenannt";window.CWLLegacy.notify();await new Promise(r=>setTimeout(r,200));
+   window.CWLLegacy.commands.updateMember("m1",{participating:false});await new Promise(r=>setTimeout(r,200));
+   return {first,afterAdopt,last:st(),raw:localStorage.getItem("cwl_planer_guest_v1")};
+  });
+  assert.deepEqual(r.first,{name:"Paritaet Clan",members:26,local:true,source:null},"der gespeicherte Fremd-Entwurf wird nicht ueber das Profil gelegt");
+  assert.deepEqual(r.afterAdopt,r.first,"Backup-Uebernahme als Entwurf ist in der angebundenen Ansicht gesperrt");
+  assert.equal(r.last.name,"Paritaet Clan");assert.equal(r.last.members,26);assert.equal(r.last.source,null);
+  assert.equal(r.raw,draft.raw,"das lokale Profil wird nie als Gast-Entwurf in den Browser geschrieben");
+ }finally{await browser.close();s.close()}
+});
+
+test("P2-4/P2-5: ausgetretene Mitglieder, Offline und Entwurf eines Vize bei freigegebenem Plan",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page);
+  const r1=await page.evaluate(()=>{const p=window.CWLLegacy.getProfile();p.members[7].cocSyncState="former";return window.CWLLegacy.commands.updateMember(p.members[7].id,{participating:false})});
+  assert.deepEqual(r1,{ok:false,reason:"former_member"});
+  assert.equal(await page.evaluate(()=>window.CWLLegacy.getProfile().members[7].participating),true,"ausgetretenes Mitglied bleibt unveraendert");
+  // offline: same block as the buttons of the cloud app
+  const r2=await page.evaluate(()=>{Object.defineProperty(navigator,"onLine",{value:false,configurable:true});const planned=window.CWLLegacy.getPlannedLineups()[0].lineup;return {c:window.CWLLegacy.commands.confirmDay(1,planned),m:window.CWLLegacy.commands.updateMember("m0",{fixed:false}),locked:window.CWLLegacy.getProfile().locks[0].locked}});
+  assert.deepEqual(r2.c,{ok:false,reason:"offline"});assert.deepEqual(r2.m,{ok:false,reason:"offline"});assert.equal(r2.locked,false);
+  await page.evaluate(()=>{Object.defineProperty(navigator,"onLine",{value:true,configurable:true})});
+  // a Vize edits a released plan: the change is only a draft, and the shell says so
+  await installCloud(page,"{isOwner:()=>false,isPlanLocked:()=>true}");
+  await mountShell(page);
+  const r3=await page.evaluate(async()=>{const direct=window.CWLLegacy.commands.updateMember("m0",{fixed:false});window.__planner.ctx.updateMember("m1",{fixed:false});await new Promise(r=>setTimeout(r,100));return {direct,toast:document.querySelector(".pl-toast")?.textContent}});
+  assert.equal(r3.direct.ok,true);assert.equal(r3.direct.draft,true);
+  assert.match(r3.toast,/Entwurf/);assert.doesNotMatch(r3.toast,/gespeichert/);
+  // owner: no draft
+  await installCloud(page);
+  assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("m2",{fixed:false}))).draft,false);
+ }finally{await browser.close();s.close()}
+});
+
+test("P2-6: nicht angebundene Teile sagen das ehrlich statt 'leer' oder '0' zu zeigen",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page);await mountShell(page);
+  const texts={};
+  for(const route of ["statistik","clan-konto","clan-tools"]){
+   await page.evaluate(r=>{location.hash="#/"+r},route);
+   await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+   texts[route]={unwired:await page.locator('#app-shell-root [data-key="unwired"]').count(),text:await page.locator("#app-shell-root .pl-main").textContent()};
+  }
+  assert.ok(texts.statistik.unwired>=1);assert.doesNotMatch(texts.statistik.text,/Noch keine Kriegsdaten/);
+  assert.ok(texts["clan-konto"].unwired>=1);assert.ok(texts["clan-tools"].unwired>=1);assert.doesNotMatch(texts["clan-tools"].text,/Kein Handlungsbedarf/i);
+ }finally{await browser.close();s.close()}
+});
+
+test("Testluecken: Kriegsende-Sperre, Snapshot gespielter Tage, Fix bleibt beim Abwaehlen von Dabei",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  // war not finished: the day card blocks completion, the command must not lock the day
+  const blocked=await page.evaluate(()=>{const card=document.getElementById("day-card-0");card.dataset.cwlCompletionBlocked="true";
+   const planned=window.CWLLegacy.getPlannedLineups()[0].lineup,res=window.CWLLegacy.commands.confirmDay(1,planned);delete card.dataset.cwlCompletionBlocked;
+   return {res,locked:window.CWLLegacy.getProfile().locks[0].locked}});
+  assert.equal(blocked.res.ok,false);assert.equal(blocked.locked,false,"Tag bleibt ungespielt");
+  // confirm day 1, rename a player, confirm the same lineup again as an edit: the snapshot of the played day must not take the new name
+  const snap=await page.evaluate(()=>{
+   const planned=window.CWLLegacy.getPlannedLineups()[0].lineup,id=planned[0],p=window.CWLLegacy.getProfile();
+   const first=window.CWLLegacy.commands.confirmDay(1,planned),oldName=p.locks[0].snapshots[id].name;
+   p.members.find(m=>m.id===id).name="Neuer Name";
+   const edit=window.CWLLegacy.commands.confirmDay(1,planned);
+   return {first,edit,oldName,after:window.CWLLegacy.getProfile().locks[0].snapshots[id].name};
+  });
+  assert.equal(snap.first.ok,true);assert.equal(snap.edit.ok,true);assert.equal(snap.edit.edit,true);
+  assert.equal(snap.after,snap.oldName,"gespielter Tag behaelt den Spielerstand von damals");
+  // Shell Kader: unchecking "Dabei" keeps "Fix" (same as the existing checkboxes)
+  await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/kader"});await page.waitForFunction(()=>window.__planner.store.get().route==="kader",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  const fixed=await page.evaluate(()=>{const m=window.CWLLegacy.getProfile().members[0];return {id:m.id,fixed:m.fixed,part:m.participating}});
+  assert.deepEqual([fixed.fixed,fixed.part],[true,true]);
+  await page.locator('#app-shell-root [data-key="in:'+fixed.id+'"]').click();
+  await page.waitForFunction(id=>window.CWLLegacy.getProfile().members.find(m=>m.id===id).participating===false,fixed.id,{timeout:10000});
+  assert.equal(await page.evaluate(id=>window.CWLLegacy.getProfile().members.find(m=>m.id===id).fixed,fixed.id),true,"Fix bleibt erhalten");
+ }finally{await browser.close();s.close()}
+});
+
+test("P2-9/P2-10: kein Mount bei Anmelde- und Einladungslinks, ?shell= wirkt nur auf TEST-/lokalen Hosts, Mount-Fehler hinterlaesst nichts",{timeout:180000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const port=s.address().port,base="http://127.0.0.1:"+port+"/cloud-app.html";
+  const open=async(url,{route=null}={})=>{
+   const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>route?route(r):r.abort());
+   await ctx.addInitScript(v=>{try{if(!localStorage.getItem("cwl_planer_mobile_v9"))localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
+   const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));await page.goto(url,{waitUntil:"domcontentloaded"});await page.waitForTimeout(2500);return page;
+  };
+  for(const q of ["?shell=1#type=recovery&access_token=x","?shell=1&invite=ABCD1234","?shell=1&type=recovery"]){
+   const page=await open(base+q);
+   assert.equal(await page.locator("#app-shell-root").count(),0,"kein Mount bei "+q);
+   assert.equal(await page.evaluate(()=>document.documentElement.dataset.shell||null),null);
+  }
+  // other host: the switch is ignored, nothing is stored
+  const mime={html:"text/html",js:"text/javascript",mjs:"text/javascript",css:"text/css"};
+  const page=await open("http://cwl-live.example/cloud-app.html?shell=1",{route:r=>{const u=new URL(r.request().url());const name=u.pathname.slice(1)||"cloud-app.html";
+   if(u.hostname!=="cwl-live.example"||!/^[a-zA-Z0-9_-]+\.(html|js|mjs|css)$/.test(name)||!fs.existsSync(path.join(root,name)))return r.abort();
+   r.fulfill({status:200,contentType:mime[name.split(".").pop()],body:name==="cloud-sync.mjs"?"export {};":fs.readFileSync(path.join(root,name))})}});
+  assert.equal(await page.locator("#app-shell-root").count(),0,"auf anderen Hosts bleibt die bestehende Oberflaeche");
+  assert.equal(await page.evaluate(()=>localStorage.getItem("cwl_shell_ui_v1")),null);
+  // mount fails after the shell touched the page: everything is removed again, the existing UI stays visible
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+  await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}
+   window.CWLShellSource={kind:"cloud",clans:[],access:[],actions:[],roster:{kind:"x",async load(){}},refresher:{kind:"x",async run(){}},initialWorkspace(){return {}},switchWorkspace(){return {}},readWorkspace(){return {}},subscribe(){throw new Error("boom nach dem Aufbau")}}},JSON.stringify(seedApp()));
+  const fail=await ctx.newPage();const warn=[];fail.on("console",m=>{if(m.type()==="warning")warn.push(m.text())});
+  await fail.goto(base+"?shell=1",{waitUntil:"domcontentloaded"});await fail.waitForTimeout(3000);
+  const left=await fail.evaluate(()=>({root:!!document.getElementById("app-shell-root"),toast:!!document.querySelector(".pl-toast"),shell:document.documentElement.dataset.shell||null,
+   hidden:[...document.body.children].filter(e=>e.style.display==="none").length,header:!!document.querySelector(".topbar")&&getComputedStyle(document.querySelector(".topbar")).display!=="none",links:document.querySelectorAll('link[href*="shell-"]').length}));
+  assert.deepEqual(left,{root:false,toast:false,shell:null,hidden:0,header:true,links:0});
+  assert.ok(warn.some(w=>/Neue Oberfläche nicht geladen/.test(w)));
+ }finally{await browser.close();s.close()}
+});
+
+test("P1-1: die angezeigte Tagesaufstellung ist die der bestehenden App (nicht neu berechnet), auch bei API-Krieg",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const season=new Date().toISOString().slice(0,7);
+  const seed=seedWith(p=>{const tags=p.members.filter(m=>m.participating).slice(-15).map(m=>({tag:m.playerTag,name:m.name}));
+   p.cwlLive={season,clanTag:"#2PYG",warCount:7,rounds:[{day:1,available:true,state:"inWar",teamSize:15,warTag:"#W1",clan:{members:tags}}]}});
+  const page=await withMounted(browser,s.address().port,{seed});
+  await installCloud(page);await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/plan"});await page.waitForFunction(()=>window.__planner.store.get().route==="plan",null,{timeout:10000});
+  await page.locator('#app-shell-root [data-key="day:1"]').click();await page.evaluate(()=>window.__planner.whenIdle());
+  const r=await page.evaluate(()=>{const p=window.CWLLegacy.getProfile(),byId=new Map(p.members.map(m=>[m.id,m.name]));
+   return {shown:[...document.querySelectorAll("#app-shell-root .pl-lineup .pl-row-title")].map(e=>e.textContent).sort(),app:window.CWLLegacy.getPlan().dayPlans[0].lineup.map(id=>byId.get(id)).sort()}});
+  assert.equal(r.app.length,15);assert.deepEqual(r.shown,r.app);
  }finally{await browser.close();s.close()}
 });

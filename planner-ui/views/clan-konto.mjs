@@ -1,5 +1,6 @@
 import { h, icon } from "../dom.mjs";
-import { surface, list, row, chip, button, field, banner, lockedPanel } from "../components/ui.mjs";
+import { surface, list, row, chip, button, field, banner, lockedPanel, isUnwired, unwiredNote } from "../components/ui.mjs";
+import { EXISTING_APP_URL } from "../nav-config.mjs";
 import { can, lockReason, ROLE_LABEL } from "../permissions.mjs";
 import { inspectLegacyBackup, toGuestDraft, MAX_BACKUP_BYTES } from "../legacy-migration.mjs";
 
@@ -18,7 +19,7 @@ export function renderClanKonto(ctx) {
   const connect = surface({ title: "Weiteren Clan verbinden" }, h("p", { class: "pl-muted", text: "Größe und Saisondaten kommen aus Clash. Der Tag allein macht dich nicht zum Eigentümer." }),
     state.role === "guest" ? lockedPanel({ title: "Dauerhaft verbinden", reason: lockReason("guest", "accountWorkspace") }) : h("div", { class: "pl-actions", style: "margin-top:10px" }, button("Weiteren Clan verbinden", { onClick: ctx.openConnectClan, iconName: "link", key: "ck-connect" })));
 
-  const access = surface({ title: "Zugriff teilen", flush: true }, can(state.role, "shareAccess")
+  const access = surface({ title: "Zugriff teilen", flush: true }, isUnwired(ctx.source, "access") ? unwiredNote("Die Zugriffsverwaltung", EXISTING_APP_URL) : can(state.role, "shareAccess")
     ? [list(ctx.source.access.map(a => row({ title: a.you ? a.name + " (Eigentümer)" : a.name, sub: ROLE_LABEL[a.role], lead: "user", trail: chip(ROLE_LABEL[a.role], roleTone(a.role)) }))), h("div", { class: "pl-actions", style: "padding:14px" }, button("Einladung erstellen", { iconName: "share", key: "ck-invite", onClick: () => ctx.toast("Einladungen laufen über das bestehende Modul (Prototyp).") }))]
     : h("div", { style: "padding:14px" }, lockedPanel({ title: "Zugriff und Rollen", reason: lockReason(state.role, "shareAccess") })));
 

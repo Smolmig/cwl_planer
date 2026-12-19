@@ -1,5 +1,5 @@
 import { h, icon } from "../dom.mjs";
-import { surface, list, row, chip, button, segmented, lockedPanel, banner } from "../components/ui.mjs";
+import { surface, list, row, chip, button, segmented, lockedPanel, banner, isUnwired, unwiredNote } from "../components/ui.mjs";
 import { can, lockReason } from "../permissions.mjs";
 import { CLAN_TOOL_ENTRIES, EXISTING_APP_URL } from "../nav-config.mjs";
 
@@ -24,7 +24,7 @@ export function renderClanTools(ctx) {
   if (!entry) {
     // Variant B: tool tabs are a segmented control on top; variant A: overview rows.
     page.append(h("div", { class: "pl-split" },
-      h("div", { class: "pl-stack" }, surface({ title: "Handlungsbedarf", flush: true }, list(ctx.source.actions.map(a => row({ title: a.title, sub: a.detail, lead: a.level === "warn" ? "alert" : "info", chevron: true, onClick: () => ctx.navigate("clan-tools", "verwaltung"), key: "act:" + a.id }))))),
+      h("div", { class: "pl-stack" }, surface({ title: "Handlungsbedarf", flush: true }, isUnwired(ctx.source, "actions") ? unwiredNote("Der Handlungsbedarf", LEGACY_LINK) : list(ctx.source.actions.map(a => row({ title: a.title, sub: a.detail, lead: a.level === "warn" ? "alert" : "info", chevron: true, onClick: () => ctx.navigate("clan-tools", "verwaltung"), key: "act:" + a.id }))))),
       h("div", { class: "pl-stack" }, surface({ title: "Werkzeuge", flush: true }, list(CLAN_TOOL_ENTRIES.map(e => {
         const locked = !can(state.role, e.capability);
         return row({ title: e.title, sub: locked ? lockReason(state.role, e.capability) : e.hint, lead: e.icon, chevron: !locked, locked, onClick: locked ? null : () => ctx.navigate("clan-tools", e.id), key: "tool:" + e.id });
@@ -40,7 +40,7 @@ export function renderClanTools(ctx) {
 function toolBody(id, ctx) {
   const bridge = text => banner({ title: "Bestehendes Modul", iconName: "info", tone: "info", text,
     actions: [h("a", { class: "pl-btn", href: LEGACY_LINK, "data-key": "legacy-open" }, icon("link"), h("span", { text: "Bestehende Ansicht öffnen" }))] });
-  if (id === "verwaltung") return h("div", { class: "pl-stack" }, surface({ title: "Handlungsbedarf", flush: true }, list(ctx.source.actions.map(a => row({ title: a.title, sub: a.detail, lead: a.level === "warn" ? "alert" : "info", trail: chip(a.level === "warn" ? "Prüfen" : "Hinweis", levelTone[a.level]) })))),
+  if (id === "verwaltung") return h("div", { class: "pl-stack" }, surface({ title: "Handlungsbedarf", flush: true }, isUnwired(ctx.source, "actions") ? unwiredNote("Der Handlungsbedarf", LEGACY_LINK) : list(ctx.source.actions.map(a => row({ title: a.title, sub: a.detail, lead: a.level === "warn" ? "alert" : "info", trail: chip(a.level === "warn" ? "Prüfen" : "Hinweis", levelTone[a.level]) })))),
     bridge("Rangprüfung, Rückkehrer und Mitgliedsmerkmale laufen unverändert im bestehenden Modul. Es wird nichts automatisch befördert oder entfernt."));
   if (id === "goldpass") return h("div", { class: "pl-stack" }, surface({ title: "Ein Einstieg, zwei Bereiche" }, segmented([{ value: "cwl", label: "CWL" }, { value: "grind", label: "Grind" }], ctx.state.goldpassTab, v => ctx.set({ goldpassTab: v }), { label: "Goldpass-Bereich", key: "gp-tab" }),
     h("p", { class: "pl-muted", style: "margin-top:12px", text: ctx.state.goldpassTab === "cwl" ? "CWL-Verlosungen mit Aktivitätsnachweis, Ziehung und Gewinnübergabe." : "Das laufende öffentliche Grind-Event bleibt unverändert und wird hier nur verlinkt." })),

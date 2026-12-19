@@ -1,8 +1,9 @@
 // GENERIERT aus planner-ui/views/statistik.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
-import { h, icon, fmtNum, fmtPct } from "./shell-dom.mjs";
-import { surface, list, chip, segmented, lockedPanel, loadingState, errorState, emptyState, button, meter, banner } from "./shell-c-ui.mjs";
-import { can, lockReason } from "./shell-permissions.mjs";
-import { buildOverview, weeklyHitRate, duel } from "./shell-stats-adapter.mjs";
+import { h, icon, fmtNum, fmtPct } from "./shell-dom.mjs?v=1.74.0";
+import { surface, list, chip, segmented, lockedPanel, isUnwired, unwiredNote, loadingState, errorState, emptyState, button, meter, banner } from "./shell-c-ui.mjs?v=1.74.0";
+import { can, lockReason } from "./shell-permissions.mjs?v=1.74.0";
+import { EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
+import { buildOverview, weeklyHitRate, duel } from "./shell-stats-adapter.mjs?v=1.74.0";
 
 // Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
 // trend; "Ranked" stays in its existing module until the v1.74.0 device acceptance (#213) is done.
@@ -19,6 +20,7 @@ export function renderStatistik(ctx) {
     return page;
   }
   if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", action: button("Clan wählen", { variant: "primary", onClick: () => ctx.navigate("plan"), key: "stat-clan" }), iconName: "statistik" })); return page; }
+  if (isUnwired(ctx.source, "stats")) { page.append(unwiredNote("Die Statistik", EXISTING_APP_URL)); return page; }
   const ds = state.stats.dataState;
   if (ds === "loading") { page.append(loadingState(5)); return page; }
   if (ds === "error") { page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => ctx.set(s => ({ stats: { ...s.stats, dataState: "ready" } })) })); return page; }

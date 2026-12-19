@@ -1,7 +1,7 @@
 // Data source backed by the existing app (read side). The existing app stays the only place that computes, saves and
 // syncs; the shell reads its profile through window.CWLLegacy / window.CWLCloud and never writes here (writes are
 // added action by action, each with a parity test, see docs/APP_SHELL_PARITY_MATRIX.md section 9).
-import { seasonState, emptyWorkspace, freshStats, viewDefaults } from "./workspace.mjs";
+import { seasonState, emptyWorkspace, freshStats, viewDefaults, dataDefaults } from "./workspace.mjs";
 import { createUnavailableRosterSource, createUnavailableRefreshSource } from "./roster-source.mjs";
 
 const clone = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
@@ -14,12 +14,22 @@ export function roleOf(cloud) {
   return "editor";
 }
 
+/** The plan as the existing app shows it (see CWLLegacy.getPlan). Never recomputed in the shell. */
+export function planFromLegacy(plan) {
+  if (!plan || !Array.isArray(plan.dayPlans)) return { status: "error", message: "Der Plan wird gerade berechnet.", days: [], counts: {}, playedCounts: {}, notices: [] };
+  if (plan.ok === false) {
+    const first = plan.conflicts?.[0];
+    return { status: "error", message: (typeof first === "string" ? first : first?.message) || "Der Plan konnte nicht berechnet werden.", days: [], counts: {}, playedCounts: {}, notices: [] };
+  }
+  return { status: "ok", days: clone(plan.dayPlans), counts: clone(plan.counts) || {}, playedCounts: clone(plan.playedCounts) || {}, notices: clone(plan.notices) || [] };
+}
+
 /**
  * Clan-scoped data of the existing app's active profile as ONE unit (view state like filters stays in the shell).
  * `profile` is the existing profile object (members, archivedMembers, config{slots,days}, locks[{locked,lineup,snapshots}]).
  * Pure: no DOM, no network, no mutation of its input.
  */
-export function workspaceFromLegacy({ profile, cloud } = {}) {
+export function workspaceFromLegacy({ profile, cloud, plan, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
   const locks = Array.isArray(profile.locks) ? profile.locks : [];
@@ -36,7 +46,8 @@ export function workspaceFromLegacy({ profile, cloud } = {}) {
     members: clone(profile.members) || [], archivedMembers: clone(profile.archivedMembers) || [],
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
-    days: profile.config?.days === 5 ? 5 : 7,
+    days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -48,12 +59,12 @@ export function workspaceFromLegacy({ profile, cloud } = {}) {
  * Unavailable parts stay honest: no clan list, no access list, no management cases, no public lookup, no refresh.
  */
 export function createLegacySource(win = globalThis) {
-  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud });
-  const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...data });
+  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
+  const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
-    kind: "cloud", clans: [], access: [], actions: [],
+    kind: "cloud", clans: [], access: [], actions: [], unwired: ["stats", "access", "actions"], // not connected yet: views say so instead of showing empty/0
     roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
-    initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },
+    initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : { ...emptyWorkspace(), loading: Boolean(d.loading) }; },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },
     /** Writes go through the existing app (same rules, same save path); every call answers {ok, reason?}. */
     commands: {

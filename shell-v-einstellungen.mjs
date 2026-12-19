@@ -1,7 +1,7 @@
 // GENERIERT aus planner-ui/views/einstellungen.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
-import { h } from "./shell-dom.mjs";
-import { surface, list, row, segmented, button, chip } from "./shell-c-ui.mjs";
-import { extensionsSurface } from "./shell-c-extension-list.mjs";
+import { h } from "./shell-dom.mjs?v=1.74.0";
+import { surface, list, row, segmented, button, chip } from "./shell-c-ui.mjs?v=1.74.0";
+import { extensionsSurface } from "./shell-c-extension-list.mjs?v=1.74.0";
 
 export const THEME_OPTIONS = [{ value: "dark", label: "Dunkel" }, { value: "light", label: "Hell" }, { value: "system", label: "System" }];
 
