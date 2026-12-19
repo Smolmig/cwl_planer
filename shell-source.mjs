@@ -12,6 +12,8 @@
 //   initialWorkspace(opts)     clan-scoped workspace for the first render (all clan data as ONE unit)
 //   switchWorkspace(tag, ctx)  workspace of another clan (replaced as one unit, never merged)
 //   readWorkspace()            optional: current data fields only (no view state), for in-place refresh
+//   commands                   optional: { confirmDay(day, ids), unlockDay(day), updateMember(id, patch) } -> {ok, reason?}; the live app
+//                              applies them with its own rules and save path, the shell then follows via subscribe. Absent: the shell edits its own store (fixtures).
 //   subscribe(cb)              optional: cb() after the data behind readWorkspace() changed; returns an unsubscribe function
 import { emptyWorkspace } from "./shell-workspace.mjs";
 import { createUnavailableRosterSource, createUnavailableRefreshSource } from "./shell-roster-source.mjs";

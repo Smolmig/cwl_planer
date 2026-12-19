@@ -22,7 +22,7 @@ export function renderKader(ctx) {
     h("span", { class: "pl-row-main" }, h("span", { class: "pl-row-title", text: m.name }),
       h("span", { class: "pl-row-sub" }, `RH${m.townHall ?? "?"} · ${m.playerTag}`)),
     h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null,
-      check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v, ...(v ? {} : { fixed: false }) }), { disabled: !editable, key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
+      check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v }), { disabled: !editable, key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
       check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || !m.participating, key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
   page.append(surface({}, tools), surface({ flush: true, title: `${rows.length} Spieler` }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: "Kein Spieler entspricht dem Filter." })));
   return page;

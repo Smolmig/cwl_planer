@@ -6531,6 +6531,7 @@ function bindModalBackdropClose(id,onClose){
   if(deliberateBackdrop)onClose();
  });
 }
+function commitLineup(d,ids){const wasLocked=!!state.locks[d]?.locked;if(!wasLocked&&document.getElementById("day-card-"+d)?.dataset.cwlCompletionBlocked==="true"){showToast("Dieser Krieg ist noch nicht beendet.");return false}state.locks[d]={locked:true,lineup:[...ids],snapshots:Object.fromEntries([...ids].map(id=>[id,playerSnapshot(lineupPlayer(id,d)||memberById(id))]).filter(x=>x[1]))};if(!wasLocked)mobileSelectedDay=Math.min(d+1,state.config.days-1);renderAll(`Tag ${d+1} gespeichert · kommende Tage aktualisiert ✓`);return true}
 function openLineupModal(day){if(reviewLockedForVize()){showToast("Gespielte Tage sind nur für den Clanführer bearbeitbar");return}if(document.getElementById("day-card-"+day)?.dataset.cwlCompletionBlocked==="true"&&!state.locks[day]?.locked){showToast("Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.");return}modalDay=day;modalSelection=new Set(state.locks[day]?.locked?state.locks[day].lineup:lastPlan.dayPlans[day].lineup);document.getElementById("modalTitle").textContent=`Tag ${day+1} – eingesetzte Spieler`;document.getElementById("lineupSearch").value="";renderModalList();openModal("lineupModal")}
 function openMemberConfigHelp(m){
   document.getElementById("memberConfigHelpTitle").textContent="Spieler einstellen · "+displayMemberName(m);
@@ -6673,7 +6674,8 @@ function renderWhyWhatIf(day,memberId,nextStatus){
 function renderModalList(){const list=document.getElementById("modalList"),query=(document.getElementById("lineupSearch").value||"").trim().toLocaleLowerCase("de"),selectedArchived=state.archivedMembers,base=[...state.members,...selectedArchived.filter(a=>!state.members.some(m=>m.id===a.id))],candidates=base.filter(m=>m.name.trim()&&(!query||m.name.toLocaleLowerCase("de").includes(query)||(m.playerTag||"").toLocaleLowerCase("de").includes(query))).sort((a,b)=>Number(modalSelection.has(b.id))-Number(modalSelection.has(a.id))||a.name.localeCompare(b.name,"de"));list.innerHTML=candidates.map(m=>`<label class="pick"><input type="checkbox" data-id="${m.id}" ${modalSelection.has(m.id)?"checked":""}><span><b>${esc(displayMemberName(m))}${isDuplicateMember(m)&&!m.playerTag?` <span class="dup-inline">!</span>`:""}</b><br><small>${m.fixed?"Fixspieler · ":""}${state.members.some(x=>x.id===m.id)?(m.participating?"CWL dabei":"aktuell nicht dabei"):"nicht mehr im aktuellen Kader"}${m.townHall?` · RH${m.townHall}`:""} · ${esc(STRENGTH_SHORT[m.threeStar]||"3★ ?")}</small></span></label>`).join("")||'<div class="empty">Keine Spieler gefunden.</div>';list.querySelectorAll("input").forEach(cb=>cb.onchange=()=>{cb.checked?modalSelection.add(cb.dataset.id):modalSelection.delete(cb.dataset.id);updateModalCount()});updateModalCount()}
 function updateModalCount(){const el=document.getElementById("modalCount"),save=document.getElementById("modalSave"),ok=modalSelection.size===state.config.slots;el.textContent=`${modalSelection.size}/${state.config.slots} Spieler gewählt`;el.style.color=ok?"var(--green)":"var(--red)";save.disabled=!ok}
 function closeLineupModal(){closeModalById("lineupModal");modalDay=null;modalSelection=new Set()}
-async function unlockDay(day){if(reviewLockedForVize()){showToast("Nur der Clanführer kann gespielte Tage entsperren");return}if(day!==lastUnlockableDay()){showToast("Nur der zuletzt bestätigte Tag kann entsperrt werden");return}if(!await confirmInline(`Das gespeicherte tatsächliche Line-up wird entfernt und Tag ${day+1} sowie spätere offene Tage werden neu berechnet.`,{title:`Tag ${day+1} wieder als ungeplant markieren?`,confirmText:"Tag entsperren",danger:true}))return;state.locks[day]={locked:false,lineup:[]};mobileSelectedDay=day;renderAll(`Tag ${day+1} entsperrt · Plan aktualisiert ✓`)}
+async function unlockDay(day){if(reviewLockedForVize()){showToast("Nur der Clanführer kann gespielte Tage entsperren");return}if(day!==lastUnlockableDay()){showToast("Nur der zuletzt bestätigte Tag kann entsperrt werden");return}if(!await confirmInline(`Das gespeicherte tatsächliche Line-up wird entfernt und Tag ${day+1} sowie spätere offene Tage werden neu berechnet.`,{title:`Tag ${day+1} wieder als ungeplant markieren?`,confirmText:"Tag entsperren",danger:true}))return;unlockDayNow(day)}
+function unlockDayNow(day){state.locks[day]={locked:false,lineup:[]};mobileSelectedDay=day;renderAll(`Tag ${day+1} entsperrt · Plan aktualisiert ✓`)}
 function cloneGoal(g){return{townHall:{...(g?.townHall||{})},strength:{high:Number(g?.strength?.high)||0,medium:Number(g?.strength?.medium)||0,low:Number(g?.strength?.low)||0,verylow:Number(g?.strength?.verylow)||0}}}
 function countBulkNames(){const names=document.getElementById("bulkNames").value.split(/\r?\n/).map(x=>x.trim()).filter(Boolean),counts={};names.forEach(n=>{const k=n.toLocaleLowerCase("de");counts[k]=(counts[k]||0)+1});const existing=new Set(state.members.map(m=>m.name.trim().toLocaleLowerCase("de")).filter(Boolean)),dups=names.filter(n=>existing.has(n.toLocaleLowerCase("de"))||counts[n.toLocaleLowerCase("de")]>1).length;document.getElementById("bulkDetectedCount").textContent=`${names.length} ${names.length===1?"Name":"Namen"} erkannt${dups?` · ${dups} Namensdopplung${dups===1?"":"en"}`:""}`}
 function openBulkModal(){if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return}document.getElementById("bulkNames").value="";countBulkNames();openModal("bulkModal");setTimeout(()=>document.getElementById("bulkNames").focus(),50)}
@@ -7911,7 +7913,7 @@ document.getElementById("cloudAccountBack").onclick=returnFromAccount;
 document.getElementById("helpClose").onclick=returnFromHelp;document.getElementById("modalClose").onclick=closeLineupModal;document.getElementById("modalCancel").onclick=closeLineupModal;document.getElementById("lineupSearch").oninput=renderModalList;document.getElementById("townHallPickerClose").onclick=closeTownHallPicker;
 bindModalBackdropClose("townHallPickerModal",closeTownHallPicker);
 document.getElementById("whyClose").onclick=()=>closeModalById("whyModal");bindModalBackdropClose("whyModal",()=>closeModalById("whyModal"));
-document.getElementById("modalSave").onclick=()=>{if(modalDay==null||modalSelection.size!==state.config.slots)return;const d=modalDay,wasLocked=!!state.locks[d]?.locked;if(!wasLocked&&document.getElementById("day-card-"+d)?.dataset.cwlCompletionBlocked==="true"){closeLineupModal();showToast("Dieser Krieg ist noch nicht beendet.");return}state.locks[d]={locked:true,lineup:[...modalSelection],snapshots:Object.fromEntries([...modalSelection].map(id=>[id,playerSnapshot(lineupPlayer(id,d)||memberById(id))]).filter(x=>x[1]))};if(!wasLocked)mobileSelectedDay=Math.min(d+1,state.config.days-1);closeLineupModal();renderAll(`Tag ${d+1} gespeichert · kommende Tage aktualisiert ✓`)};bindModalBackdropClose("lineupModal",closeLineupModal);document.getElementById("bulkNames").addEventListener("input",countBulkNames);document.getElementById("bulkClose").onclick=closeBulkModal;document.getElementById("bulkCancel").onclick=closeBulkModal;document.getElementById("bulkSave").onclick=()=>{
+document.getElementById("modalSave").onclick=()=>{if(modalDay==null||modalSelection.size!==state.config.slots)return;const d=modalDay,ids=[...modalSelection];closeLineupModal();commitLineup(d,ids)};bindModalBackdropClose("lineupModal",closeLineupModal);document.getElementById("bulkNames").addEventListener("input",countBulkNames);document.getElementById("bulkClose").onclick=closeBulkModal;document.getElementById("bulkCancel").onclick=closeBulkModal;document.getElementById("bulkSave").onclick=()=>{
  const input=document.getElementById("bulkNames");
  if(!input.value.trim()){showToast("Bitte mindestens einen Spielernamen eingeben");input.focus();return}
  const added=addMany(input.value);
@@ -7980,6 +7982,36 @@ window.CWLLegacy={
  // Read-only change feed for the new shell (see legacy-source module of the shell): called after every full render.
  subscribe:fn=>{if(typeof fn!=="function")return()=>{};shellListeners.add(fn);return()=>{shellListeners.delete(fn)}},
  notify:()=>{for(const fn of [...shellListeners]){try{fn()}catch(error){console.warn("Shell-Listener fehlgeschlagen",error)}}},
+ // Write commands for the new shell. Same rules and same save path as the buttons of this app (commitLineup, unlockDayNow,
+ // renderAll); every command answers {ok, reason?} instead of writing through a second implementation.
+ commands:{
+  confirmDay:(day,ids)=>{
+   const d=Number(day)-1,cloud=window.CWLCloud;
+   if(cloud?.active&&cloud.isViewer?.())return{ok:false,reason:"read_only"};
+   const ctx={cloudActive:!!cloud?.active,planReleased:!!cloud?.isPlanLocked?.(),isOwner:!!cloud?.isOwner?.(),
+    completionBlocked:document.getElementById("day-card-"+d)?.dataset.cwlCompletionBlocked==="true"};
+   const r=window.CWLPlanRules.confirmDay(state,d,Array.isArray(ids)?ids:[],ctx);
+   if(!r.ok)return r;
+   return commitLineup(d,r.entry.lineup)?{ok:true,edit:!!r.edit}:{ok:false,reason:"war_not_finished"};
+  },
+  unlockDay:day=>{
+   const d=Number(day)-1,cloud=window.CWLCloud;
+   if(cloud?.active&&cloud.isViewer?.())return{ok:false,reason:"read_only"};
+   if(reviewLockedForVize())return{ok:false,reason:"vize_released"};
+   if(!window.CWLPlanRules.canUnlockDay(state,d,{cloudActive:!!cloud?.active,planReleased:!!cloud?.isPlanLocked?.(),isOwner:!!cloud?.isOwner?.()}).ok||d!==lastUnlockableDay())return{ok:false,reason:"not_last_day"};
+   unlockDayNow(d);return{ok:true};
+  },
+  // Only the two roster switches of the Kader list; same field handling as the checkboxes of the member card.
+  updateMember:(id,patch)=>{
+   const cloud=window.CWLCloud,m=memberById(id);
+   if(!m)return{ok:false,reason:"unknown_member"};
+   if(cloud?.active&&cloud.isViewer?.())return{ok:false,reason:"read_only"};
+   const keys=Object.keys(patch||{});
+   if(!keys.length||keys.some(k=>k!=="participating"&&k!=="fixed"))return{ok:false,reason:"field_not_allowed"};
+   for(const k of keys){markRosterAbsenceEdit(m,k);m[k]=!!patch[k]}
+   renderAll("Änderungen gespeichert · Plan aktualisiert ✓");return{ok:true};
+  }
+ },
  deleteArchivedCwl:id=>deleteArchivedCwl(id),
  // Non-destructive, idempotent Cloud archive. Only seven previously persisted
  // API-war locks from this same season; no guessed completed days.

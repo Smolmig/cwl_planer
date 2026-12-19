@@ -103,3 +103,88 @@ test("echte Seite: ?shell=1 zeigt Kader und Plan aus dem Profil der bestehenden 
   await page.waitForFunction(()=>document.querySelector("#app-shell-root .pl-main")?.textContent.includes("Umbenannt Eins"),null,{timeout:15000});
  }finally{await browser.close();s.close()}
 });
+
+// ---- write commands: same result as the buttons of the existing app, same rules ----
+async function openPage(browser,port,{shell=false,viewport={width:1280,height:900}}={}){
+ const ctx=await browser.newContext({viewport});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+ await ctx.addInitScript(v=>{try{if(!localStorage.getItem("cwl_planer_mobile_v9"))localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
+ const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+ await page.goto("http://127.0.0.1:"+port+"/cloud-app.html"+(shell?"?shell=1":""),{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>window.CWLLegacy?.getPlannedLineups?.().length>=7,null,{timeout:30000});
+ return page;
+}
+const snapshot=page=>page.evaluate(()=>{const p=window.CWLLegacy.getProfile();return {locks:JSON.parse(JSON.stringify(p.locks)),planned:window.CWLLegacy.getPlannedLineups().map(d=>[d.day,[...d.lineup],!!d.locked])}});
+test("echte Seite: Tag bestaetigen und entsperren per Shell-Befehl = Knoepfe der bestehenden App",{timeout:180000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const port=s.address().port;
+  // A: the existing buttons (day card -> modal -> save)
+  const a=await openPage(browser,port);
+  await a.locator('.lock-day[data-day="0"]').first().click();
+  await a.waitForSelector("#lineupModal.open, #lineupModal[open], #lineupModal:not([hidden])",{timeout:10000});
+  await a.locator("#modalSave").click();await a.waitForTimeout(300);
+  const viaUi=await snapshot(a);
+  // B: the shell command
+  const b=await openPage(browser,port);
+  const planned=await b.evaluate(()=>window.CWLLegacy.getPlannedLineups()[0].lineup);
+  assert.deepEqual(await b.evaluate(ids=>window.CWLLegacy.commands.confirmDay(1,ids),planned),{ok:true,edit:false});
+  const viaCmd=await snapshot(b);
+  assert.deepEqual(viaCmd,viaUi,"Sperre, Snapshots und neu berechnete Folgetage identisch");
+  assert.equal(viaCmd.locks[0].locked,true);assert.equal(viaCmd.locks[0].lineup.length,15);
+  // gates: wrong size, day out of order, unknown member
+  assert.equal((await b.evaluate(()=>window.CWLLegacy.commands.confirmDay(2,["m0"]))).reason,"lineup_size");
+  assert.equal((await b.evaluate(ids=>window.CWLLegacy.commands.confirmDay(4,ids),planned)).reason,"previous_days_first");
+  // unlock: only the last confirmed day
+  assert.equal((await b.evaluate(()=>window.CWLLegacy.commands.unlockDay(3))).ok,false);
+  assert.deepEqual(await b.evaluate(()=>window.CWLLegacy.commands.unlockDay(1)),{ok:true});
+  const norm=x=>({...x,locks:x.locks.map(l=>({locked:l.locked,lineup:l.lineup,...(l.snapshots&&Object.keys(l.snapshots).length?{snapshots:l.snapshots}:{})}))});
+  const afterUnlock=norm(await snapshot(b));const fresh=norm(await snapshot(await openPage(browser,port)));
+  assert.deepEqual(afterUnlock,fresh,"nach dem Entsperren ist der Ausgangszustand wieder da");
+  for(const pg of [a,b])assert.deepEqual(pg.errors.filter(e=>!/esm\.sh|Failed to fetch|NetworkError/i.test(e)),[]);
+ }finally{await browser.close();s.close()}
+});
+test("echte Seite: Rollen-Sperren der Befehle (Beobachter, freigegebener Plan fuer Vize) und Kader-Schalter",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await openPage(browser,s.address().port);
+  const planned=await page.evaluate(()=>window.CWLLegacy.getPlannedLineups()[0].lineup);
+  const withCloud=(role,released)=>page.evaluate(([role,released])=>{window.CWLCloud={active:true,isOwner:()=>role==="owner",isViewer:()=>role==="viewer",isPlanLocked:()=>released,hasApiClan:()=>false,getActiveClanId:()=>"c1",afterRender(){},onLocalChange(){}};return true},[role,released]);
+  await withCloud("viewer",false);
+  assert.equal((await page.evaluate(ids=>window.CWLLegacy.commands.confirmDay(1,ids),planned)).reason,"read_only");
+  assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("m0",{fixed:false}))).reason,"read_only");
+  await withCloud("editor",true);
+  assert.equal((await page.evaluate(ids=>window.CWLLegacy.commands.confirmDay(1,ids),planned)).reason,"vize_released","Vize bei freigegebenem Plan");
+  await withCloud("owner",true);
+  assert.equal((await page.evaluate(ids=>window.CWLLegacy.commands.confirmDay(1,ids),planned)).ok,true,"Eigentuemer nie blockiert");
+  await page.evaluate(()=>{delete window.CWLCloud});
+  // roster switches: only participating/fixed, same effect as the checkboxes (fixed stays when someone leaves)
+  const before=await page.evaluate(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m0").fixed);assert.equal(before,true);
+  assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("m0",{name:"X"}))).reason,"field_not_allowed");
+  assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("nope",{fixed:true}))).reason,"unknown_member");
+  assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("m0",{participating:false}))).ok,true);
+  const m0=await page.evaluate(()=>{const m=window.CWLLegacy.getProfile().members.find(m=>m.id==="m0");return [m.participating,m.fixed]});
+  assert.deepEqual(m0,[false,true],"wie im Altcode: Teilnahme aus laesst Fix unveraendert");
+  assert.ok(!(await page.evaluate(()=>window.CWLLegacy.getPlannedLineups()[1].lineup)).includes("m0"),"Plan wurde neu berechnet (Tag 1 ist bestaetigt und bleibt Historie)");
+ }finally{await browser.close();s.close()}
+});
+test("echte Seite: ?shell=1 speichert Tage und Kader ueber die bestehende App; lokales Profil darf bearbeiten, Cloud-Gast nicht",{timeout:180000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await openPage(browser,s.address().port,{shell:true,viewport:{width:390,height:844}});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});
+  await page.waitForFunction(()=>window.__planner?.store.get().members.length===26,null,{timeout:15000});
+  const st=await page.evaluate(()=>{const s=window.__planner.store.get();return {role:s.role,local:s.localProfile}});
+  assert.deepEqual(st,{role:"guest",local:true});
+  const planned=await page.evaluate(()=>window.CWLLegacy.getPlannedLineups()[0].lineup);
+  await page.evaluate(ids=>window.__planner.ctx.lockDay(1,ids),planned);
+  await page.waitForFunction(()=>window.__planner.store.get().lockedLineups[1]?.length===15,null,{timeout:15000});
+  assert.equal(await page.evaluate(()=>window.CWLLegacy.getProfile().locks[0].locked),true,"gespeichert in der bestehenden App");
+  await page.evaluate(()=>window.__planner.ctx.updateMember("m7",{participating:false}));
+  await page.waitForFunction(()=>window.__planner.store.get().members.find(m=>m.id==="m7").participating===false,null,{timeout:15000});
+  assert.equal(await page.evaluate(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").participating),false);
+  assert.deepEqual(page.errors.filter(e=>!/esm\.sh|Failed to fetch|NetworkError/i.test(e)),[]);
+ }finally{await browser.close();s.close()}
+});

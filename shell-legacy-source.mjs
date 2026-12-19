@@ -56,6 +56,12 @@ export function createLegacySource(win = globalThis) {
     roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
     initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },
+    /** Writes go through the existing app (same rules, same save path); every call answers {ok, reason?}. */
+    commands: {
+      confirmDay: (day, ids) => win.CWLLegacy?.commands?.confirmDay?.(day, ids) ?? { ok: false, reason: "unavailable" },
+      unlockDay: day => win.CWLLegacy?.commands?.unlockDay?.(day) ?? { ok: false, reason: "unavailable" },
+      updateMember: (id, patch) => win.CWLLegacy?.commands?.updateMember?.(id, patch) ?? { ok: false, reason: "unavailable" },
+    },
     /** Data fields only (never view state), for in-place refresh after the existing app changed. */
     readWorkspace: read,
     subscribe(cb) { return win.CWLLegacy?.subscribe ? win.CWLLegacy.subscribe(cb) : () => {}; },

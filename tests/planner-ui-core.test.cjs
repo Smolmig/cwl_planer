@@ -499,3 +499,12 @@ test("extension host: mounts once per extension, runs cleanup on leave, isolates
     late.leave();await new Promise(res=>setTimeout(res,15));assert.equal(lateCleaned,1,"cleanup that arrives after leaving still runs");
   }finally{console.warn=warn}
 });
+
+test("Rechte: lokales Profil der bestehenden App bearbeitet den Plan, Cloud-Gaeste und Beobachter nicht",async()=>{
+  const {planEditable,canPlanEdit}=await imp("permissions.mjs");
+  assert.equal(planEditable({role:"guest",localProfile:true}),true,"lokales Profil: wie in der bestehenden App");
+  assert.equal(planEditable({role:"guest",localProfile:false}),false,"Gast mit fremdem Clan bleibt gesperrt");
+  assert.equal(planEditable({role:"guest"}),false);
+  assert.equal(planEditable({role:"viewer",localProfile:true}),false,"Flag wirkt nur ohne Konto (Gast)");
+  assert.equal(canPlanEdit({role:"editor"}),true);assert.equal(planEditable({role:"editor",planLocked:true}),false);assert.equal(planEditable({role:"owner",planLocked:true}),true);
+});

@@ -30,6 +30,14 @@ const VIEW_LOADERS = {
   mehr: () => Promise.resolve(renderMehr),
 };
 
+/** User-facing text for a refused command of the live app (the app stays the authority for every rule). */
+export function commandMessage(reason, size) {
+  return ({ read_only: "Nur lesen: Mit deiner Rolle kannst du das nicht ändern.", vize_released: "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich",
+    war_not_finished: "Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.", previous_days_first: "Spiele zuerst die davor liegenden Tage ab.",
+    lineup_size: "Die Aufstellung muss genau " + size + " Spieler enthalten.", not_last_day: "Nur der zuletzt bestätigte Tag kann entsperrt werden",
+    unknown_member: "Dieses Mitglied gibt es nicht mehr.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
+}
+
 export function initialState(opts = {}, source = createEmptySource()) {
   const now = opts.now ?? Date.now();
   const ws = source.initialWorkspace({ ...opts, now });
@@ -182,6 +190,7 @@ export async function mountPlanner(root, opts = {}) {
     },
     updateMember(id, patch) {
       if (!can(store.get().role, "kaderEdit")) { ctx.toast("Den Kader ändern Vize und Eigentümer."); return; }
+      if (source.commands) { const r = source.commands.updateMember(id, patch); if (!r.ok) ctx.toast(commandMessage(r.reason)); return; } // the live app saves and re-renders, the shell follows
       store.set(cur => ({ members: cur.members.map(m => m.id === id ? { ...m, ...patch } : m) }));
     },
     /** Lineup dialog of the existing app ("Manuell als gespielt bestätigen" / "Gespielte Aufstellung ändern"): pick exactly `slots` players. */
@@ -212,6 +221,11 @@ export async function mountPlanner(root, opts = {}) {
       if (!s.cwl.sizeConfirmed) { ctx.toast("Die Teamgröße ist noch nicht bestätigt."); return; }
       const r = getRules().confirmDay(profileOf(s), day - 1, lineup, rulesContext(s));
       if (!r.ok) { ctx.toast(r.reason === "lineup_size" ? "Die Aufstellung muss genau " + s.cwl.size + " Spieler enthalten." : r.reason === "previous_days_first" ? "Spiele zuerst die davor liegenden Tage ab." : "Dieser Tag kann gerade nicht bestätigt werden."); return; }
+      if (source.commands) {
+        const c = source.commands.confirmDay(day, r.entry.lineup);
+        if (!c.ok) { ctx.toast(commandMessage(c.reason, s.cwl.size)); return; }
+        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, 7) }); ctx.toast(`Tag ${day} gespeichert`); return;
+      }
       store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, 7) });
       ctx.toast(`Tag ${day} gespeichert`);
     },
@@ -226,6 +240,7 @@ export async function mountPlanner(root, opts = {}) {
           dlg.close();
           const cur = store.get(), l = { ...cur.lockedLineups }, sn = { ...cur.lockedSnapshots };
           if (!getRules().canUnlockDay(profileOf(cur), day - 1, rulesContext(cur)).ok) return; // state moved while the dialog was open
+          if (source.commands) { const c = source.commands.unlockDay(day); if (!c.ok) ctx.toast(commandMessage(c.reason)); else store.set({ selectedDay: day }); return; }
           delete l[day]; delete sn[day]; store.set({ lockedLineups: l, lockedSnapshots: sn, selectedDay: day });
         } }), button("Abbrechen", { variant: "quiet", key: "unlock-cancel", onClick: () => dlg.close() }))) });
     },

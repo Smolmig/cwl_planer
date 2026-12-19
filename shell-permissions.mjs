@@ -35,4 +35,9 @@ export function lockReason(role, capability) {
  * edit or unlock played days, change the CWL size/days or delete members directly; roster/rule changes go through the existing
  * proposal flow (NOT rebuilt in the shell, taken over unchanged at integration). The owner is never blocked.
  */
-export const planEditable = state => can(state.role, "planEdit") && !(state.planLocked && state.role !== "owner");
+/**
+ * The local profile of the existing app (no cloud workspace, `localProfile`) is edited fully, exactly like in the existing app.
+ * Guests who looked up a foreign clan keep their locks: that draft is not a profile of their own.
+ */
+export const canPlanEdit = state => can(state.role, "planEdit") || Boolean(state.localProfile && state.role === "guest");
+export const planEditable = state => canPlanEdit(state) && !(state.planLocked && state.role !== "owner");
