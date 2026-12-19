@@ -297,6 +297,9 @@ def verify_db(root):
             fail("Recovered private table rows differ from sealed offsite copy: " + table)
     for table in REQUIRED:
         verify_private_rls(table)
+    # Older sealed snapshots legitimately predate the optional importer.
+    if "private.cwl_clashperk_evidence" in manifest["tables"]:
+        verify_private_rls("private.cwl_clashperk_evidence")
     print("PASS: independent encrypted offsite artifact restored EVERY private "
           "table byte-for-byte (order-independent), including original receipt "
           "and multi-clan recovery checkpoints; witness rows: " +
