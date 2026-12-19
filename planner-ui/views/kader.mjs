@@ -1,0 +1,28 @@
+import { h } from "../dom.mjs";
+import { surface, list, chip, check, segmented, field, banner, emptyState, button } from "../components/ui.mjs";
+import { can } from "../permissions.mjs";
+import { participants } from "../plan-adapter.mjs";
+
+export function renderKader(ctx) {
+  const { state } = ctx;
+  const page = h("div", { class: "pl-page" });
+  if (!state.clan) return page.appendChild(emptyState({ title: "Noch kein Clan", message: "Lade zuerst einen Clan über seinen Tag.", action: button("Clan wählen", { onClick: () => ctx.navigate("plan"), variant: "primary" }) })) && page;
+  const editable = can(state.role, "kaderEdit");
+  const q = state.kader.query.trim().toLowerCase();
+  const rows = state.members.filter(m => (!q || m.name.toLowerCase().includes(q) || m.playerTag.toLowerCase().includes(q)) &&
+    (state.kader.filter === "all" || (state.kader.filter === "in" ? m.participating : !m.participating)));
+  page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Kader" }), h("h1", { text: "Kader" }),
+    h("p", { class: "pl-sub", text: `${participants(state.members).length} von ${state.members.length} im Plan` })), h("div", { class: "pl-actions" }, ctx.helpButton("kader"))));
+  if (!editable) page.append(banner({ title: "Nur lesen", text: "Den Kader ändern Vize und Eigentümer.", tone: "info", iconName: "lock" }));
+  const tools = h("div", { class: "pl-searchbar" },
+    field({ label: "Spieler suchen", id: "kader-q", value: state.kader.query, placeholder: "Name oder Tag", key: "kader-q", onInput: v => ctx.set(s => ({ kader: { ...s.kader, query: v } })) }),
+    h("div", { class: "pl-field" }, h("span", { class: "pl-label", text: "Anzeigen" }), segmented([{ value: "all", label: "Alle" }, { value: "in", label: "Dabei" }, { value: "out", label: "Nicht dabei" }], state.kader.filter, v => ctx.set(s => ({ kader: { ...s.kader, filter: v } })), { label: "Filter", key: "kader-f" })));
+  const items = rows.map(m => h("div", { class: "pl-member" },
+    h("span", { class: "pl-row-main" }, h("span", { class: "pl-row-title", text: m.name }),
+      h("span", { class: "pl-row-sub" }, `RH${m.townHall ?? "?"} · ${m.playerTag}`)),
+    h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null,
+      check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v, ...(v ? {} : { fixed: false }) }), { disabled: !editable, key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
+      check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || !m.participating, key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
+  page.append(surface({}, tools), surface({ flush: true, title: `${rows.length} Spieler` }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: "Kein Spieler entspricht dem Filter." })));
+  return page;
+}

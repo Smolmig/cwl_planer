@@ -1,6 +1,6 @@
 # CWL Planer – dauerhafte UI/UX-Leitlinien
 
-**Status:** Verbindlicher Projektstandard für neue Features, Änderungen und Reviews. Stand: 04.11.2026.
+**Status:** Verbindlicher Projektstandard für neue Features, Änderungen und Reviews. Stand: 18.12.2026 (Zielbild, noch nicht implementiert).
 **Gilt für:** gesamte Cloud-App (Plan, Mitglieder, Einsätze, Statistik, Mehr, Konto, CWL-Saison & Archiv), lokale Offline-PWA, Smartphone und Desktop, Gold-/Dark-/Light-Themes. Abweichungen nur mit bewusstem und dokumentiertem Grund.
 
 Für alle nutzerseitigen Texte zusätzlich [Textstandard und laufendes Audit #226](COPY_STYLE_GUIDE.md) beachten: Titel, Status, Button, Leer-/Fehlerfall, Hilfe und Mobile/A11y separat prüfen.\n\n## Der Merksatz
@@ -9,7 +9,7 @@ Für alle nutzerseitigen Texte zusätzlich [Textstandard und laufendes Audit #22
 
 ## Bereichsspezifische Designreferenzen
 
-Allgemeine App: freigegebener Mitglieder-Tab als Ausgangsbasis (siehe unten). Öffentliche Grindseite: [Obsidian Gold V4.1 – verbindliche Referenz](GRIND_OBSIDIAN_ACCEPTANCE.md) mit [Original-HTML](design/grind-obsidian-v4.1-reference.html). V2/V3 sind historische Entwürfe. Neuere konkrete Nutzerkorrekturen in #431 haben Vorrang für die betroffenen Layoutdetails. Keine automatische Übertragung des Grind-Designs auf die gesamte App oder den späteren Clan-Hub.
+**Nutzerentscheidung 18.12.2026 (#46):** [Obsidian Gold V4.1](GRIND_OBSIDIAN_ACCEPTANCE.md) mit [Original-HTML](design/grind-obsidian-v4.1-reference.html) ist künftig die gemeinsame visuelle Grundlage der gesamten App: modularer Shell-/Komponentenaufbau, Graphit/Gold, abgestimmte Animationen/Effekte, Dunkel/Hell/System. Die bestehende Mitgliederansicht bleibt Referenz für Informationsdichte und Arbeitsabläufe, nicht für den alten Theme-Bestand. Keine schematische Übertragung der öffentlichen Event-Layoutstruktur oder ungeprüfte Änderung fachlicher Funktionalität. V2/V3 historische Entwürfe; #431 weiterhin für Grind-Details. Schrittweise Migration, echte Browser-Screenshots, Reduced Motion, Fokus/Touch/Contrast und Performance; erst nach Präferenz-/Funktionstest alte Themes ablösen. #46 führt Navigation/Scope; #356 Gast-/Offline-Ablösung. Noch nicht umgesetzt.
 
 ## Ergänzung 11.11.2026: Clankrieg und Alltag zwischen den CWLs
 
@@ -19,7 +19,7 @@ Allgemeine App: freigegebener Mitglieder-Tab als Ausgangsbasis (siehe unten). Ö
 
 ## Verbindliche Designreferenz seit 02.12.2026: Mitglieder v1.44.3
 
-Der Nutzer hat den aktuellen Mitglieder-Tab ausdrücklich als solide Designbasis für weitere App-Bereiche bestätigt. Nicht erneut grundsätzlich umbauen. Diese Referenz ergänzt die folgenden Regeln und hat Vorrang vor früheren, rein kosmetischen Entwürfen.
+Der Nutzer hat den aktuellen Mitglieder-Tab ausdrücklich als solide Designbasis für weitere App-Bereiche bestätigt. Die bewährten Aufgaben-/Listeninteraktionen bleiben erhalten; die ausdrücklich am 18.12. gewählte neue visuelle Basis und modulare Architektur haben Vorrang vor alten Themevorgaben.
 
 - **Anwendungsfall zuerst:** Mitglieder, Einsätze, Teilnehmerlisten, Archivlisten und vergleichende Statistiken verwenden ausgerichtete, kompakte Zeilen. Kriegstag-Workflows erhalten phasengerechte direkte Ansichten; Einstellungen und Konfigurationen zusammenhängende Feldgruppen, Diagramme dort, wo sie Erkenntnis liefern. Nicht jede Seite zwanghaft in eine Mitgliederliste verwandeln.
 - **Eine primäre Aufgabe je Ansicht:** kompakte Aktionen/Filter, klare aktive Ansicht, kein verschachteltes Fenster-in-Fenster, keine inneren Scrollflächen. Sekundäre Informationen erst beim Öffnen einer einzelnen Detailebene; echte separate Aufgaben über Tabs oder Unteransichten.

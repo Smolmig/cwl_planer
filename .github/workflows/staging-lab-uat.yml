@@ -1,0 +1,48 @@
+name: CWL TEST-Labor externe UAT (labci)
+# Manuell. Nur GitHub-TEST-Seite + Test-Supabase. Logins nur aus Repository-Secrets (nie als Eingabe).
+# Zusätzlich zu CWL_STAGING_UAT_* wird CWL_STAGING_UAT_LABCI (Kennwort der Testidentität labci) benötigt.
+# Das private Praxiskonto wird nicht verwendet.
+on:
+  pull_request:
+    paths:
+      - 'scripts/staging/**'
+      - 'scripts/staging-uat/lab*'
+      - '.github/workflows/staging-lab-uat.yml'
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Exakt deployte App-SHA (leer = aktuell deployte SHA muss Vorfahre des Checkouts sein)
+        required: false
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: staging-lab-uat   # labci besitzt höchstens einen Simulationsclan: Läufe dürfen sich nicht überlappen
+  cancel-in-progress: false
+
+jobs:
+  uat:
+    if: github.event_name == 'workflow_dispatch' || github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit
+      - name: Labor-UAT
+        env:
+          EXPECTED_APP: ${{ inputs.expected_sha || '' }}
+          API_ONLY: ${{ github.event_name == 'pull_request' && '1' || '' }}
+          UAT_LABCI: ${{ secrets.CWL_STAGING_UAT_LABCI }}
+          UAT_OWNER: ${{ secrets.CWL_STAGING_UAT_OWNER }}
+          UAT_VIZE: ${{ secrets.CWL_STAGING_UAT_VIZE }}
+          UAT_BEOBACHTER: ${{ secrets.CWL_STAGING_UAT_BEOBACHTER }}
+          UAT_OWNER_B: ${{ secrets.CWL_STAGING_UAT_OWNER_B }}
+        run: node scripts/staging-uat/lab.cjs

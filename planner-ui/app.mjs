@@ -1,0 +1,320 @@
+// Composition root: state, actions (the only place that mutates), lazy route loading, UI-state preservation.
+import { h, icon } from "./dom.mjs";
+import { createStore } from "./store.mjs";
+import { createThemeController } from "./theme.mjs";
+import { createShell, renderMehr } from "./shell.mjs";
+import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
+import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
+import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
+import { topicsForContext, topicById } from "./help-content.mjs";
+import { createFixtureRosterSource, createFixtureRefreshSource } from "./roster-source.mjs";
+import { installRegistry, createExtensionHost } from "./extensions.mjs";
+import { manualRefreshPolicy, sameAutoRosterScope } from "./data-status.mjs";
+import { DEMO_CLANS } from "./fixtures.mjs";
+import { emptyWorkspace, demoWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace, seasonState } from "./workspace.mjs";
+import { createGuestStore } from "./guest-store.mjs";
+import { hasLegacyLocal, inspectLegacyLocal } from "./legacy-migration.mjs";
+import { lineupCandidates, displayName, statusLine } from "./components/lineup-picker.mjs";
+import { playedDaysOf, snapshotsFor, getRules, profileOf, rulesContext, lineupPlayer } from "./plan-adapter.mjs";
+import { ROLES, can, planEditable } from "./permissions.mjs";
+
+const VIEW_LOADERS = {
+  plan: () => import("./views/plan.mjs").then(m => m.renderPlan),
+  kader: () => import("./views/kader.mjs").then(m => m.renderKader),
+  einsaetze: () => import("./views/einsaetze.mjs").then(m => m.renderEinsaetze),
+  statistik: () => import("./views/statistik.mjs").then(m => m.renderStatistik),
+  "clan-tools": () => import("./views/clan-tools.mjs").then(m => m.renderClanTools),
+  "clan-konto": () => import("./views/clan-konto.mjs").then(m => m.renderClanKonto),
+  einstellungen: () => import("./views/einstellungen.mjs").then(m => m.renderEinstellungen),
+  hilfe: () => import("./views/hilfe.mjs").then(m => m.renderHilfe),
+  ext: () => import("./views/ext.mjs").then(m => m.renderExtension),
+  mehr: () => Promise.resolve(renderMehr),
+};
+
+export function initialState(opts = {}) {
+  const now = opts.now ?? Date.now();
+  const asGuest = opts.role === "guest";
+  const stats = opts.stats || "ready";
+  let ws = opts.clan === "none" ? emptyWorkspace() : demoWorkspace("#2PQ", { now, statsState: stats });
+  if (ws.clan && asGuest) ws = guestWorkspace({ clan: ws.clan, members: ws.members, season: { size: 15, confirmed: true }, loadedAt: now - 6 * 60_000 });
+  if (ws.clan && opts.size === "unconfirmed") ws = { ...ws, cwl: seasonState(null), lockedLineups: {} };
+  return {
+    navMode: NAV_MODES.includes(opts.variant) ? opts.variant : "auto", variant: "A", playedDays: [],
+    ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || "owner"),
+    route: "plan", sub: null, themeMode: "dark", clans: DEMO_CLANS.map(c => ({ ...c })),
+    onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
+    help: { query: "", topic: null }, goldpassTab: "cwl",
+    // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
+    guest: { source: null, savedAt: null, restored: false, storage: "ok" },
+  };
+}
+
+export async function mountPlanner(root, opts = {}) {
+  const store = createStore(initialState(opts), s => ({ variant: resolveVariant(s.navMode, s.role), playedDays: playedDaysOf(s.lockedLineups) }));
+  const theme = createThemeController();
+  if (opts.theme) theme.set(opts.theme);
+  store.set({ themeMode: theme.mode });
+  const roster = opts.rosterSource || createFixtureRosterSource({ delayMs: opts.rosterDelayMs ?? 350 });
+  const refresher = opts.refreshSource || createFixtureRefreshSource({ delayMs: opts.refreshDelayMs ?? 250 });
+  const guestStore = opts.guestStore || createGuestStore({ now: () => now() });
+  // Restore this browser's guest draft. Only for guests without a clan in this session (an explicit demo/preview clan wins),
+  // and never for signed-in roles: the guest draft is not account data and is never transferred automatically.
+  if (store.get().role === "guest" && !store.get().clan) {
+    const r = guestStore.read();
+    if (r.status === "ok") store.set({ ...restoredGuestWorkspace(r.draft), guest: { source: r.draft.source, savedAt: r.savedAt, restored: true, storage: "ok" } });
+    else if (r.status !== "empty") store.set(s => ({ guest: { ...s.guest, storage: r.status } }));
+  }
+  // Old planner data in THIS browser (read-only detection; adopting always needs an explicit click, nothing is moved or deleted).
+  const legacyStorage = opts.legacyStorage || globalThis.localStorage;
+  store.set(s => ({ legacy: { ...s.legacy, localFound: hasLegacyLocal(legacyStorage) } }));
+  const inflight = new Map(); // mode -> {scope, promise}
+  const isCurrent = sc => sameAutoRosterScope(sc, { clanId: store.get().clan?.tag ?? null, epoch, role: store.get().role });
+  let epoch = 0; // bumped whenever the clan context is replaced; late answers of older contexts are dropped
+  const clock = { offset: 0 };
+  const now = () => (opts.now ?? Date.now()) + clock.offset;
+  const toastHost = h("div", { class: "pl-toast", role: "status", "aria-live": "polite" });
+  document.body.append(toastHost);
+  let toastTimer = null;
+
+  const registry = installRegistry(window), extHost = createExtensionHost(document);
+  const ctx = {
+    get state() { return store.get(); },
+    theme, now,
+    extensions: { registry, host: extHost, makeCtx: () => makeExtensionCtx() },
+    set: patch => store.set(patch),
+    navigate(route, sub = null) { location.hash = "#/" + [route, sub].filter(Boolean).join("/"); },
+    toast(text) { toastHost.textContent = text; toastHost.style.display = "block"; clearTimeout(toastTimer); toastTimer = setTimeout(() => { toastHost.style.display = "none"; }, 3200); },
+    async copyText(text) { try { await navigator.clipboard.writeText(text); ctx.toast("Gesamtplan kopiert"); } catch { ctx.toast("Kopieren nicht erlaubt. Markiere den Text bitte manuell."); } },
+    helpButton: route => iconButton("help", "Hilfe zu dieser Ansicht", { key: "ctx-help", onClick: () => ctx.openHelpContext(route) }),
+    refreshButton(mode) {
+      const s = store.get();
+      const pol = manualRefreshPolicy({ mode, role: s.role, lastRefreshAt: s.lastRefresh[mode], newerKnownAvailable: s.newerAvailable, now: now() });
+      return pol.allowed ? button("Aktualisieren", { iconName: "refresh", key: "refresh-inline", onClick: () => ctx.refresh(mode) }) : null;
+    },
+    async refresh(mode) {
+      const s = store.get();
+      // One running refresh per mode and clan context: a second tap while the first is still running joins it
+      // (the cooldown below is only written after the await, so it cannot prevent parallel calls).
+      const scope = { clanId: s.clan?.tag ?? null, epoch, role: s.role };
+      const running = inflight.get(mode);
+      if (running && sameAutoRosterScope(running.scope, scope)) { ctx.toast("Aktualisierung läuft bereits."); return running.promise; }
+      const pol = manualRefreshPolicy({ mode, role: s.role, lastRefreshAt: s.lastRefresh[mode], newerKnownAvailable: s.newerAvailable, now: now() });
+      if (!pol.allowed) { ctx.toast(pol.reason); return; }
+      const promise = (async () => {
+        let r;
+        try { r = await refresher.run(mode); } catch { if (isCurrent(scope)) ctx.toast("Aktualisierung fehlgeschlagen. Der bisherige Stand bleibt."); return; }
+        if (!isCurrent(scope)) return; // clan, account context or role changed meanwhile: late answer is dropped
+        store.set(cur => ({ sync: cur.sync.map(x => r.ids.includes(x.id) ? { ...x, lastSuccessAt: r.at, simulated: Boolean(r.simulated) } : x), lastRefresh: { ...cur.lastRefresh, [mode]: r.at }, newerAvailable: false }));
+        ctx.toast(mode === "api" ? "Simulierter Abruf bei Clash (Vorschau)" : "Simuliert aus Datenbank neu geladen (Vorschau)");
+      })().finally(() => { if (inflight.get(mode)?.promise === promise) inflight.delete(mode); });
+      inflight.set(mode, { scope, promise });
+      return promise;
+    },
+    openAuth() {
+      const body = h("div", { class: "pl-stack" }, h("p", { text: "Mit Konto speicherst du Pläne, planst gemeinsam und nutzt private Statistik." }),
+        h("ol", { class: "pl-steps" }, ...["Anmelden oder registrieren.", "Deinen Clan verbinden.", "Dein Gast-Entwurf bleibt in diesem Browser. Er wird nicht automatisch in dein Konto übernommen.", "Bestehende Cloud-Clans werden nie überschrieben."].map(t => h("li", {}, h("span", { text: t })))),
+        h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "auth-go" }, icon("user"), h("span", { text: "Zur Anmeldung" })), button("Später", { variant: "quiet", onClick: () => dlg.close(), key: "auth-later" })));
+      const dlg = openDialog({ title: "Anmelden oder registrieren", body });
+    },
+    scanLegacyLocal() { store.set(s => ({ legacy: { ...s.legacy, result: inspectLegacyLocal(legacyStorage), fileName: "Dieser Browser" } })); },
+    openConnectClan() {
+      const s = store.get();
+      if (s.role === "guest" || !s.clan) { ctx.navigate("plan"); if (s.clan) ctx.confirmResetGuest(); return; } // lookup form lives in the onboarding
+      const dlg = openDialog({ title: "Weiteren Clan verbinden", body: h("div", { class: "pl-stack" },
+        h("p", { text: "Einen weiteren Clan verbindest du in der bestehenden App. Der Tag allein macht dich nicht zum Eigentümer; Größe und Saisondaten kommen aus Clash." }),
+        h("p", { class: "pl-hint", text: "Die Vorschau übergibt dabei keine Daten und ändert nichts an deinen Clans." }),
+        h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "connect-go" }, icon("link"), h("span", { text: "Bestehende App öffnen" })), button("Abbrechen", { variant: "quiet", onClick: () => dlg.close(), key: "connect-cancel" }))) });
+    },
+    async openHelpContext(route) {
+      const { contextHelpBody } = await import("./views/hilfe.mjs");
+      const dlg = openDialog({ title: "Hilfe zu dieser Ansicht", body: contextHelpBody(topicsForContext(route), () => { dlg.close(); ctx.navigate("hilfe"); }) });
+    },
+    openHelpTopic(id) { store.set(s => ({ help: { ...s.help, topic: id, query: "" } })); ctx.navigate("hilfe"); },
+    async openReport() {
+      const { reportBody } = await import("./views/hilfe.mjs");
+      const s = store.get();
+      const dlg = openDialog({ title: "Problem melden", body: reportBody({ route: s.route, variant: s.variant, onSend: p => { ctx.lastReport = p; }, onCancel: () => dlg.close() }) });
+    },
+    setOnboardingTag: tag => store.set(s => ({ onboarding: { ...s.onboarding, tag, error: s.onboarding.status === "error" ? s.onboarding.error : null } }), "silent"),
+    async loadClan() {
+      const tag = store.get().onboarding.tag;
+      const my = ++epoch;
+      store.set(s => ({ onboarding: { ...s.onboarding, status: "loading", error: null } }));
+      try {
+        const r = await roster.load(tag);
+        if (my !== epoch) return; // reset/switch happened while the lookup was running
+        // A lookup by tag is always the public guest view: roster only, season size only if the source confirms one.
+        store.set({ ...guestWorkspace(r), guest: { source: "tag", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" }, onboarding: { tag: r.clan.tag, status: "idle", error: null } });
+      } catch (e) {
+        if (my !== epoch) return;
+        store.set(s => ({ onboarding: { ...s.onboarding, status: "error", error: { code: e.code || "network", message: e.message } } }));
+      }
+    },
+    /** Immediate reset of the in-memory clan context (dev bar / signed-in roles). Guests use confirmResetGuest(). */
+    resetGuestClan() { epoch++; store.set({ ...emptyWorkspace(), guest: { source: null, savedAt: null, restored: false, storage: "ok" }, onboarding: { tag: "", status: "idle", error: null } }); lastSaved = null; ctx.navigate("plan"); },
+    /** Explicit, confirmed reset of the browser-local guest draft. */
+    confirmResetGuest() {
+      const dlg = openDialog({ title: "Entwurf zurücksetzen?", body: h("div", { class: "pl-stack" },
+        h("p", { text: "Dein Gast-Entwurf wird aus diesem Browser gelöscht. Das lässt sich nicht rückgängig machen." }),
+        h("p", { class: "pl-hint", text: "Dein altes Offline-Backup und Konten sind davon nicht betroffen." }),
+        h("div", { class: "pl-actions" }, button("Entwurf löschen", { variant: "primary", iconName: "check", key: "guest-reset-confirm", onClick: () => { dlg.close(); ctx.clearGuestDraft(); } }), button("Abbrechen", { variant: "quiet", key: "guest-reset-cancel", onClick: () => dlg.close() }))) });
+    },
+    clearGuestDraft() {
+      const r = guestStore.clear();
+      if (!r.ok) { // truthful: the draft is still stored, so keep it on screen and say so
+        store.set(s => ({ guest: { ...s.guest, storage: r.reason } }));
+        ctx.toast("Der Entwurf konnte nicht gelöscht werden und bleibt in diesem Browser gespeichert.");
+        return;
+      }
+      ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
+    },
+    adoptLegacy(draft) {
+      const apply = () => { epoch++; lastSaved = null; store.set({ ...legacyDraftWorkspace(draft), guest: { source: "legacy", savedAt: null, restored: false, storage: store.get().guest.storage === "newer" ? "newer" : "ok" } }); const st = store.get().guest.storage; ctx.toast(st === "ok" ? "Entwurf geöffnet und in diesem Browser gespeichert. Dein altes Backup bleibt unverändert." : "Entwurf geöffnet, aber nicht gespeichert: " + (STORAGE_NOTICE[st] || "Speichern nicht möglich.") + " Dein altes Backup bleibt unverändert."); ctx.navigate("plan"); };
+      const s = store.get();
+      if (!(s.role === "guest" && s.clan && s.guest.source)) return apply();
+      const dlg = openDialog({ title: "Gespeicherten Entwurf ersetzen?", body: h("div", { class: "pl-stack" }, h("p", { text: `Dein gespeicherter Entwurf „${s.clan.name}“ wird durch „${draft.clanName}“ ersetzt.` }),
+        h("div", { class: "pl-actions" }, button("Ersetzen", { variant: "primary", key: "legacy-replace-confirm", onClick: () => { dlg.close(); apply(); } }), button("Abbrechen", { variant: "quiet", key: "legacy-replace-cancel", onClick: () => dlg.close() }))) });
+    },
+    switchClan(tag) {
+      const s = store.get();
+      if (s.role === "guest") return; // guests hold one public clan per session
+      const c = s.clans.find(x => x.tag === tag); if (!c) return;
+      epoch++;
+      // Role, roster, statistics, freshness, season size and stored lineups are replaced as ONE unit.
+      store.set({ ...demoWorkspace(tag, { now: now() }), onboarding: { tag: "", status: "idle", error: null } });
+      ctx.toast("Clan gewechselt: " + c.name);
+    },
+    updateMember(id, patch) {
+      if (!can(store.get().role, "kaderEdit")) { ctx.toast("Den Kader ändern Vize und Eigentümer."); return; }
+      store.set(cur => ({ members: cur.members.map(m => m.id === id ? { ...m, ...patch } : m) }));
+    },
+    /** Lineup dialog of the existing app ("Manuell als gespielt bestätigen" / "Gespielte Aufstellung ändern"): pick exactly `slots` players. */
+    openLineupEditor(day, preset) {
+      const s = store.get(), rules = getRules(), prof = profileOf(s), can = rules.canConfirmDay(prof, day - 1, rulesContext(s));
+      if (!planEditable(s)) { ctx.toast(s.planLocked ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich" : "Aufstellungen speichern Vize und Eigentümer."); return; }
+      if (!s.cwl.sizeConfirmed) { ctx.toast("Die Teamgröße ist noch nicht bestätigt."); return; }
+      if (!can.ok) { ctx.toast(can.reason === "previous_days_first" ? "Spiele zuerst die davor liegenden Tage ab." : "Dieser Tag kann gerade nicht bestätigt werden."); return; }
+      const slots = s.cwl.size, chosen = new Set(preset);
+      const count = h("p", { class: "pl-muted", role: "status", "aria-live": "polite" }), save = button("Speichern", { variant: "primary", iconName: "check", key: "lineup-save", onClick: () => { dlg.close(); ctx.lockDay(day, [...chosen]); } });
+      const refresh = () => { count.textContent = `${chosen.size}/${slots} Spieler gewählt`; save.disabled = chosen.size !== slots; };
+      const query = h("input", { type: "search", class: "pl-input", placeholder: "Name oder Tag suchen", "aria-label": "Spieler suchen", "data-key": "lineup-search", onInput: () => renderList() });
+      const list = h("ul", { class: "pl-lineup-pick" });
+      // Same candidate scope as the existing app: all current + archived members (also not registered for CWL), with status.
+      const renderList = () => {
+        const cur = store.get(), items = lineupCandidates(cur, chosen, day, query.value);
+        list.replaceChildren(...(items.length ? items.map(m => h("li", {}, h("label", { class: "pl-pick" },
+          h("input", { type: "checkbox", "data-key": "lineup-pick:" + m.id, checked: chosen.has(m.id), onChange: e => { e.target.checked ? chosen.add(m.id) : chosen.delete(m.id); refresh(); } }),
+          h("span", {}, h("b", { class: "pl-row-title", text: displayName(cur, m) }), h("small", { class: "pl-th", text: statusLine(cur, m) }))))) : [h("li", { class: "pl-muted", text: "Keine Spieler gefunden." })]));
+      };
+      const dlg = openDialog({ title: `Tag ${day} – eingesetzte Spieler`, body: h("div", { class: "pl-stack" }, query, count, list, h("div", { class: "pl-actions" }, save, button("Abbrechen", { variant: "quiet", key: "lineup-cancel", onClick: () => dlg.close() }))) });
+      renderList(); refresh();
+    },
+    /** Confirm a day as played (shared rules): next playable day or an already played day (edit), full lineup; players are frozen as snapshots. */
+    lockDay(day, lineup) {
+      const s = store.get();
+      if (!planEditable(s)) { ctx.toast(s.planLocked ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich" : "Aufstellungen speichern Vize und Eigentümer."); return; }
+      if (!s.cwl.sizeConfirmed) { ctx.toast("Die Teamgröße ist noch nicht bestätigt."); return; }
+      const r = getRules().confirmDay(profileOf(s), day - 1, lineup, rulesContext(s));
+      if (!r.ok) { ctx.toast(r.reason === "lineup_size" ? "Die Aufstellung muss genau " + s.cwl.size + " Spieler enthalten." : r.reason === "previous_days_first" ? "Spiele zuerst die davor liegenden Tage ab." : "Dieser Tag kann gerade nicht bestätigt werden."); return; }
+      store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, 7) });
+      ctx.toast(`Tag ${day} gespeichert`);
+    },
+    /** Same rules as the existing app: only the last confirmed day, never while the plan is released for Vize, always after a confirmation. */
+    unlockDay(day) {
+      const s = store.get();
+      if (!planEditable(s)) { ctx.toast(s.planLocked ? "Nur der Clanführer kann gespielte Tage entsperren" : "Aufstellungen speichern Vize und Eigentümer."); return; }
+      if (!getRules().canUnlockDay(profileOf(s), day - 1, rulesContext(s)).ok) { ctx.toast("Nur der zuletzt bestätigte Tag kann entsperrt werden"); return; }
+      const dlg = openDialog({ title: `Tag ${day} wieder als ungeplant markieren?`, body: h("div", { class: "pl-stack" },
+        h("p", { text: `Das gespeicherte tatsächliche Line-up wird entfernt und Tag ${day} sowie spätere offene Tage werden neu berechnet.` }),
+        h("div", { class: "pl-actions" }, button("Tag entsperren", { variant: "primary", key: "unlock-confirm", onClick: () => {
+          dlg.close();
+          const cur = store.get(), l = { ...cur.lockedLineups }, sn = { ...cur.lockedSnapshots };
+          if (!getRules().canUnlockDay(profileOf(cur), day - 1, rulesContext(cur)).ok) return; // state moved while the dialog was open
+          delete l[day]; delete sn[day]; store.set({ lockedLineups: l, lockedSnapshots: sn, selectedDay: day });
+        } }), button("Abbrechen", { variant: "quiet", key: "unlock-cancel", onClick: () => dlg.close() }))) });
+    },
+  };
+
+  const shell = createShell(root, ctx);
+  let lastRoute = null, renderToken = 0;
+
+  // Read-only live view for extensions; no clients, no write access.
+  function makeExtensionCtx() {
+    return Object.freeze({
+      get role() { return store.get().role; }, get clanId() { return null; }, get clanTag() { return store.get().clan?.tag ?? null; },
+      get user() { return store.get().role === "guest" ? null : { id: null }; },
+      get theme() { return { mode: theme.mode, resolved: theme.resolved }; },
+      toast: text => ctx.toast(String(text)), navigate: (route, sub) => ctx.navigate(route, sub), now,
+    });
+  }
+  async function renderRoute() {
+    const token = ++renderToken;
+    const s = store.get();
+    const fn = await VIEW_LOADERS[s.route]();
+    if (token !== renderToken) return;
+    const snap = captureUi(shell.main);
+    const page = fn(ctx);
+    const sameRoute = lastRoute === s.route + "/" + s.sub;
+    if (sameRoute) page.classList.add("pl-noanim");
+    shell.main.replaceChildren(page);
+    if (s.route !== "ext") extHost.leave();
+    restoreUi(shell.main, snap, !sameRoute);
+    lastRoute = s.route + "/" + s.sub;
+  }
+  const rerender = () => { shell.renderChrome(); return renderRoute(); };
+  store.subscribe(() => { rerender(); });
+
+  // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).
+  let lastSaved = null;
+  store.subscribe(s => {
+    if (s.role !== "guest" || !s.clan || !s.guest.source) return;
+    const snapshot = JSON.stringify({ c: s.clan, m: s.members, z: s.cwl, o: s.guest.source });
+    if (snapshot === lastSaved) return;
+    lastSaved = snapshot;
+    const res = guestStore.write({ clan: s.clan, members: s.members, cwl: s.cwl, source: s.guest.source, loadedAt: s.sync[0]?.lastSuccessAt });
+    const next = res.ok ? { ...s.guest, savedAt: res.savedAt, storage: "ok" } : { ...s.guest, storage: res.reason };
+    if (next.storage !== s.guest.storage || next.savedAt !== s.guest.savedAt) store.set({ guest: next }, "silent");
+  });
+
+  const applyHash = () => { const { route, sub } = parseHash(location.hash); store.set({ route, sub }); };
+  window.addEventListener("hashchange", () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); });
+  if (opts.route) location.hash = "#/" + opts.route;
+  registry.subscribe(() => store.set(s => ({ extRev: (s.extRev || 0) + 1 })));
+  const { route, sub } = parseHash(location.hash);
+  store.set({ route, sub });
+  enableSpotlight(document.body);
+  if (opts.dev) mountDevBar(ctx, store);
+  const api = { store, ctx, refresher, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
+  window.__planner = api;
+  return api;
+}
+
+/* ---- UI state preservation across re-renders (focus, caret, scroll of inner containers) ---- */
+function captureUi(main) {
+  const a = document.activeElement;
+  const key = a && main.contains(a) ? a.getAttribute("data-key") : null;
+  return { key, start: key && "selectionStart" in a ? a.selectionStart : null, end: key && "selectionEnd" in a ? a.selectionEnd : null, scrollY: window.scrollY, listScroll: [...main.querySelectorAll(".pl-seg")].map(e => e.scrollLeft) };
+}
+function restoreUi(main, snap, routeChanged) {
+  if (routeChanged) { return; }
+  window.scrollTo(0, snap.scrollY);
+  main.querySelectorAll(".pl-seg").forEach((e, i) => { if (snap.listScroll[i]) e.scrollLeft = snap.listScroll[i]; });
+  if (snap.key) {
+    const el = [...main.querySelectorAll("[data-key]")].find(e => e.getAttribute("data-key") === snap.key);
+    if (el && !el.disabled) { el.focus({ preventScroll: true }); if (snap.start !== null && el.setSelectionRange) try { el.setSelectionRange(snap.start, snap.end); } catch { /* not a text field */ } }
+  }
+}
+
+/* ---- Dev bar (preview only): switch variant, role, theme, states. Never part of the product UI. ---- */
+function mountDevBar(ctx, store) {
+  const bar = h("div", { class: "pl-devbar", "aria-label": "Prototyp-Steuerung" });
+  const chipBtn = (label, fn) => h("button", { class: "pl-chip", type: "button", onClick: fn, "data-dev": label }, label);
+  const q = (k, v) => { const u = new URL(location.href); u.searchParams.set(k, v); location.href = u.toString(); };
+  bar.append(chipBtn("Nav auto", () => store.set({ navMode: "auto" })), chipBtn("Nav A", () => store.set({ navMode: "A" })), chipBtn("Nav B", () => store.set({ navMode: "B" })),
+    ...["owner", "editor", "viewer", "guest"].map(r => chipBtn(r, () => { store.set({ role: r }); })),
+    chipBtn("Größe offen", () => store.set(s => ({ cwl: { ...s.cwl, sizeConfirmed: !s.cwl.sizeConfirmed } }))),
+    chipBtn("Neuer Stand", () => store.set({ newerAvailable: true })),
+    chipBtn("Stats lädt", () => store.set(s => ({ stats: { ...s.stats, dataState: "loading" } }))), chipBtn("Stats Fehler", () => store.set(s => ({ stats: { ...s.stats, dataState: "error" } }))), chipBtn("Stats leer", () => store.set(s => ({ stats: { ...s.stats, dataState: "empty" } }))), chipBtn("Stats ok", () => store.set(s => ({ stats: { ...s.stats, dataState: "ready" } }))),
+    chipBtn("Kein Clan", () => ctx.resetGuestClan()));
+  document.body.append(bar);
+}

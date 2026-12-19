@@ -4,3 +4,7 @@
 !.env.example
 supabase/functions/.env
 supabase/.temp/
+
+# Local test dependencies (npm install --no-save)
+node_modules/
+ux-screenshots/

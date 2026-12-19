@@ -110,7 +110,7 @@ test("wrong-clan sheet, mixed clan rows and conflicting duplicate attack are rej
  assert.throws(()=>parseClashPerkSheets([attackSheet([hit(1)])],other),/anderen Clan/);
  const mixed=hit(1);mixed[16]=other;
  assert.throws(()=>parseClashPerkSheets([attackSheet([mixed])],tag),/falschen Clan/);
- const changed=hit(1);changed[8]=2;
+ const changed=hit(1);changed[8]=2;changed[9]=2;
  assert.throws(()=>parseClashPerkSheets([attackSheet([hit(1),changed])],tag),/widersprüchliche doppelte/);
  assert.throws(()=>parseClashPerkSheets([{
   name:"UF 2",rows:[["Name","Tag","Wars Participated","Total Stars"]]
