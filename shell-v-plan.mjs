@@ -6,6 +6,7 @@ import { can, planEditable } from "./shell-permissions.mjs?v=1.74.0";
 import { renderOnboarding } from "./shell-v-onboarding.mjs?v=1.74.0";
 import { guestBanner } from "./shell-c-guest-notice.mjs?v=1.74.0";
 import { draftBanner, reviewPanel } from "./shell-c-save-status.mjs?v=1.74.0";
+import { liveDaySection, liveSelectedView } from "./shell-c-live-day.mjs?v=1.74.0";
 import { planToolsModel, planToolsPanel, planPerformance, copyChangesButton, whyButton } from "./shell-c-plan-tools.mjs?v=1.74.0";
 
 export const planModel = state => {
@@ -18,7 +19,9 @@ export const planModel = state => {
 export function renderPlan(ctx) {
   const { state } = ctx;
   if (!state.clan) return renderOnboarding(ctx);
-  const plan = planModel(state);
+  let plan = planModel(state);
+  const planError = plan.status === "error" && plan.errorDays?.length ? plan.message : null;
+  if (planError) plan = { ...plan, days: plan.errorDays }; // the existing page still shows its day cards next to the notice
   const part = participants(state.members);
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" },
@@ -36,7 +39,8 @@ export function renderPlan(ctx) {
     page.append(lockedPanel({ title: "Tagesaufstellung", reason: "Wird freigeschaltet, sobald die offizielle Größe bestätigt ist." }));
     return page;
   }
-  if (plan.status === "error") { page.append(errorState({ title: "Plan nicht berechenbar", message: plan.message })); return page; }
+  if (plan.status === "error" && !planError) { page.append(errorState({ title: "Plan nicht berechenbar", message: plan.message })); return page; }
+  if (planError) page.append(banner({ title: "Plan nicht berechenbar", text: planError, tone: "warn", iconName: "alert" }));
   if (!plan.days.length) { page.append(emptyState({ title: "Noch keine Teilnehmer", message: "Wähle im Kader mindestens einen Teilnehmer aus.", action: button("Zum Kader", { onClick: () => ctx.navigate("kader") }) })); return page; }
 
   const days = state.days ?? 7, day = Math.min(Math.max(state.selectedDay, 1), days);
@@ -53,7 +57,10 @@ export function renderPlan(ctx) {
   const dayCardFor = day => {
     const d = plan.days.find(x => x.day === day);
     if (!d) return null;
-    const lineup = h("ul", { class: "pl-lineup", hidden: state.planCollapsed }, d.lineup.map(id => { const m = lineupPlayer(state, id, day); return h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") }), planPerformance(state, id)); }));
+    // Live CWL of the day (existing cwl-live module): while a day view other than "Aufstellung" is open, the planned lineup steps back.
+    const liveSec = liveDaySection(ctx, day), liveD = state.live?.mode === "live" ? state.live.days?.[day] : null;
+    const showPlan = !liveD?.available || !liveD.workspace || liveSelectedView(state, liveD) === "plan";
+    const lineup = h("ul", { class: "pl-lineup", hidden: state.planCollapsed || !showPlan }, d.lineup.map(id => { const m = lineupPlayer(state, id, day); return h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") }), planPerformance(state, id)); }));
     const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
     const played = state.playedDays.includes(day);
     const swap = day > 1 ? h("div", { class: "pl-swap", style: "margin-top:14px" },
@@ -66,9 +73,10 @@ export function renderPlan(ctx) {
     return surface({ title: `Tag ${day}`, actions: h("span", { class: "pl-actions" }, chip(played ? "Gespielt" : day === state.playedDays.length + 1 ? "Nächster" : "Geplant", played ? "good" : "gold"), whyButton(ctx, day)) },
       h("p", { class: "pl-muted", style: "margin-bottom:8px", text: `${d.lineup.length}/${state.cwl.size} Spieler${played ? " · tatsächlich gespielt" : " · automatisch berechnet"}` }),
       d.warnings?.length ? banner({ title: "Hinweis", text: d.warnings.join(" "), tone: "info", iconName: "alert" }) : null,
-      tools ? h("button", { class: "pl-btn pl-collapse", type: "button", "data-key": "lineup-toggle:" + day, "aria-expanded": String(!state.planCollapsed), onClick: () => ctx.set({ planCollapsed: !state.planCollapsed }) },
+      liveSec,
+      tools && showPlan ? h("button", { class: "pl-btn pl-collapse", type: "button", "data-key": "lineup-toggle:" + day, "aria-expanded": String(!state.planCollapsed), onClick: () => ctx.set({ planCollapsed: !state.planCollapsed }) },
         h("span", { text: state.planCollapsed ? `${d.lineup.length} Spieler anzeigen` : "Aufstellung einklappen" })) : null,
-      lineup, rotation,
+      lineup, showPlan ? rotation : null,
       h("div", { class: "pl-actions", style: "margin-top:14px" },
         editable ? (played ? [button("Gespielte Aufstellung ändern", { onClick: () => ctx.openLineupEditor(day, state.lockedLineups[day]), key: "edit-day" }),
                               day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Nur der zuletzt gespielte Tag lässt sich wieder entsperren." })]

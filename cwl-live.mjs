@@ -60,7 +60,7 @@ function clearCwlReminderAck(key){
  if(!key)return;
  try{localStorage.removeItem(key)}catch{}
 }
-function townHallSummary(members) {
+export function townHallCounts(members) {
   const counts=new Map();
   for (const m of members||[]) {
     const level=m.townHallLevel;
@@ -68,8 +68,37 @@ function townHallSummary(members) {
     counts.set(key,(counts.get(key)||0)+1);
   }
   return [...counts].sort((a,b)=>(parseInt(b[0].slice(3))||0)-(parseInt(a[0].slice(3))||0))
-    .map(([key,n])=>"<span class='cwl-live-th'>"+esc(key)+" <b>×"+n+"</b></span>").join("");
+    .map(([label,count])=>({label,count}));
 }
+function townHallSummary(members) {
+  return townHallCounts(members).map(({label,count})=>"<span class='cwl-live-th'>"+esc(label)+" <b>×"+count+"</b></span>").join("");
+}
+// One pure description of the day workspace (tabs, counters, hints). The legacy
+// DOM adapter below and the app shell both render from it, so their texts cannot drift.
+export function liveWorkspaceModel({fresh,complete,missing,attacks,enemyAttacks,slots,phase="inWar",pendingCount=0,hasSwapLines=false}={}){
+  const prep=phase==="preparation",ended=phase==="warEnded";
+  const defaultView=prep?"plan":ended?"own":"open";
+  const count=Number.isInteger(missing)&&missing>=0?missing:pendingCount;
+  const tabs=(prep?[["plan","Aufstellung"],["own","In Clash"],["enemy","Gegner"]]:
+    ended?[["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]:
+    [["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]).map(([key,label])=>({key,label}));
+  const counts=prep?null:[
+    {label:"Unsere Angriffe",value:String(attacks??"–")+"/"+String(slots||"–")},
+    {label:"Gegner",value:String(enemyAttacks??"–")+"/"+String(slots||"–")}];
+  const source=fresh?"Stand aus Clash.":"Gespeicherter Stand – bitte vor Entscheidungen aktualisieren.";
+  const noteFor=key=>{
+    if(!tabs.some(t=>t.key===key))key=defaultView;
+    if(prep&&key==="plan"&&!hasSwapLines)return fresh?"Aufstellung und Clash-Abgleich.":"Gespeicherter Stand – bitte aktualisieren.";
+    return prep?(key==="plan"?(fresh?"Clash-Abgleich: Rot markierte Spieler ersetzen · Ersatz durch Antippen anzeigen.":"Gespeicherter Stand – vor Wechseln bitte aktualisieren."):(fresh?"Vorläufige Aufstellung in Clash.":"Gespeicherte vorläufige Aufstellung.")):
+      ended?(key==="plan"?"Geplante bzw. fixierte Aufstellung dieses Tages.":(fresh?"Krieg beendet · Ergebnisse aus Clash.":"Krieg beendet laut gespeichertem Stand.")):
+      key==="open"?(complete?(fresh?"Noch offene Angriffe. ":"Zuletzt offene Angriffe. "):"Aufstellung unvollständig – Anzahl offener Angriffe nicht sicher. ")+source:
+      key==="plan"?"Aufstellung und vorhandene Planaktionen. Keine Änderung der Clash-Aufstellung durch diese Ansicht.":source;
+  };
+  const emptyOpen=complete&&fresh?"Alle erfassten Spieler haben angegriffen.":complete?"Im gespeicherten Stand sind keine offenen Angriffe verzeichnet.":"Keine vollständigen Angaben zu offenen Angriffen verfügbar.";
+  return {phase,defaultView,tabs,counts,noteFor,emptyOpen,pendingCount};
+}
+// Plain data (no functions) for consumers outside this module: every hint text of every tab.
+const plainWorkspace=ws=>{const {noteFor,...rest}=ws;return {...rest,notes:Object.fromEntries(ws.tabs.map(t=>[t.key,noteFor(t.key)]))}};
 // Read-only presentation adapter for available CWL rounds. Phase-specific navigation
 // reuses the existing review, roster, attack and plan actions, including all write guards.
 export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing,attacks,enemyAttacks,slots,phase="inWar",preferred,onChange=()=>{}}={}){
@@ -81,21 +110,19 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
   const defaultView=prep?"plan":ended?"own":"open";
   const ownRows=[...own.querySelectorAll(".cwl-live-attack")];
   const pendingRows=ownRows.filter(row=>row.classList.contains("pending"));
-  const count=Number.isInteger(missing)&&missing>=0?missing:pendingRows.length;
+  const review=section.querySelector(".cwl-prep-review");
+  const model=liveWorkspaceModel({fresh,complete,missing,attacks,enemyAttacks,slots,phase,
+    pendingCount:pendingRows.length,hasSwapLines:!!review?.querySelector(".cwl-prep-swap-lines")});
   const nav=doc.createElement("div");nav.className="cwl-attack-workspace-nav";nav.setAttribute("role","group");nav.setAttribute("aria-label","Kriegstag-Ansicht");
   const counts=doc.createElement("div");counts.className="cwl-attack-workspace-counts";
   const addCount=(label,value)=>{const span=doc.createElement("span"),strong=doc.createElement("strong");strong.textContent=value;span.append(label+" ",strong);counts.append(span)};
-  if(!prep){
-    addCount("Unsere Angriffe",String(attacks??"–")+"/"+String(slots||"–"));
-    addCount("Gegner",String(enemyAttacks??"–")+"/"+String(slots||"–"));
-  }else counts.hidden=true;
+  if(model.counts)for(const c of model.counts)addCount(c.label,c.value);
+  else counts.hidden=true;
   const note=doc.createElement("p");note.className="cwl-attack-workspace-note";note.setAttribute("role","status");
   const empty=doc.createElement("p");empty.className="cwl-attack-workspace-empty cwl-live-attack-empty";empty.hidden=true;
   const buttons=new Map();
-  const labels=prep?[["plan","Aufstellung"],["own","In Clash"],["enemy","Gegner"]]:ended?[["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]]:[["open",complete?"Offen · "+count:"Offen · ?"],["own","Unser Team"],["enemy","Gegner"],["plan","Aufstellung"]];
   nav.dataset.phase=phase;
-  const review=section.querySelector(".cwl-prep-review");
-  for(const [key,label] of labels){
+  for(const {key,label} of model.tabs){
     const b=doc.createElement("button");b.type="button";b.dataset.attackView=key;b.textContent=label;
     b.setAttribute("aria-pressed","false");
     b.addEventListener("click",()=>select(key));nav.append(b);buttons.set(key,b);
@@ -116,10 +143,8 @@ export function mountLiveAttackWorkspace(section,dayCard,{fresh,complete,missing
       chip.classList.toggle("cwl-plan-candidate-hidden",chip.classList.contains("cwl-plan-chip-enter"));
     for(const row of ownRows)row.hidden=key==="open"&&!row.classList.contains("pending");
     empty.hidden=key!=="open"||pendingRows.length!==0;
-    empty.textContent=complete&&fresh?"Alle erfassten Spieler haben angegriffen.":complete?"Im gespeicherten Stand sind keine offenen Angriffe verzeichnet.":"Keine vollständigen Angaben zu offenen Angriffen verfügbar.";
-    const source=fresh?"Stand aus Clash.":"Gespeicherter Stand – bitte vor Entscheidungen aktualisieren.";
-    note.textContent=prep?(key==="plan"?(fresh?"Clash-Abgleich: Rot markierte Spieler ersetzen · Ersatz durch Antippen anzeigen.":"Gespeicherter Stand – vor Wechseln bitte aktualisieren."):(fresh?"Vorläufige Aufstellung in Clash.":"Gespeicherte vorläufige Aufstellung.")):ended?(key==="plan"?"Geplante bzw. fixierte Aufstellung dieses Tages.":(fresh?"Krieg beendet · Ergebnisse aus Clash.":"Krieg beendet laut gespeichertem Stand.")):key==="open"?(complete?(fresh?"Noch offene Angriffe. ":"Zuletzt offene Angriffe. "):"Aufstellung unvollständig – Anzahl offener Angriffe nicht sicher. ")+source:key==="plan"?"Aufstellung und vorhandene Planaktionen. Keine Änderung der Clash-Aufstellung durch diese Ansicht.":source;
-    if(prep&&key==="plan"&&!review?.querySelector(".cwl-prep-swap-lines"))note.textContent=fresh?"Aufstellung und Clash-Abgleich.":"Gespeicherter Stand – bitte aktualisieren.";
+    empty.textContent=model.emptyOpen;
+    note.textContent=model.noteFor(key);
     onChange(key);
   }
   select(preferred??defaultView);
@@ -661,21 +686,12 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       if(openedOutgoing.has(key)){showSwapPopover(chip,dayCard,review,profile);break}
     }
   }
-  function renderDay(round,dayCard,profile,{fresh=false,checkedAt=0,previousRound=null,previousFresh=false}={}) {
-    const focusedAttackView=dayCard.contains(document.activeElement)?document.activeElement?.dataset?.attackView:null;
-    delete dayCard.dataset.attackWorkspace;delete dayCard.dataset.prepView;delete dayCard.dataset.cwlCompletionBlocked;
-    if(fresh&&round?.available===true&&["preparation","inWar"].includes(round.state))dayCard.dataset.cwlCompletionBlocked="true";
-    const wasOpen=expandedDays.has(round?.day)||!!dayCard.querySelector(".cwl-live-details[open]");
-    const wasOpponentOpen=expandedOpponentDays.has(round?.day)||!!dayCard.querySelector(".cwl-opponent-details[open]");
-    dayCard.querySelector(".cwl-live-day")?.remove();
-    annotatePlannedLineup(dayCard,null,false);
-    const section=document.createElement("section");
-    section.className="cwl-live-day";
-    if(!round?.available){
-      section.innerHTML="<span class='cwl-live-label'>⚔️ CWL-Gegner</span> <span class='statusline'>Noch nicht von Clash freigegeben</span>";
-      dayCard.querySelector(".day-head")?.after(section);
-      return;
-    }
+  // Pure description of one CWL day card. The legacy DOM (paintDay) and the app
+  // shell render from the same model; nothing here touches the document.
+  function dayModel(round,profile,{fresh=false,checkedAt=0,previousRound=null,previousFresh=false}={}){
+    const completionBlocked=!!(fresh&&round?.available===true&&["preparation","inWar"].includes(round.state));
+    if(!round?.available)return {available:false,day:round?.day??null,completionBlocked,
+      text:"Noch nicht von Clash freigegeben"};
     const own=round.clan?.members||[],enemy=round.opponent?.members||[];
     const attacks=own.reduce((sum,m)=>sum+(m.attacks?.length||0),0);
     const enemyAttacks=enemy.reduce((sum,m)=>sum+(m.attacks?.length||0),0);
@@ -683,15 +699,10 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const enemyMissing=enemy.filter(m=>!m.attacks?.length).length;
     const attackRows=cwlAttackRows(round);
     const opponentAttackRows=cwlAttackRows(round,"opponent");
-    const rosterLine=m=>"<li class='cwl-roster-member'><span class='cwl-live-rh'>RH"+
-      esc(m.townHallLevel??"?")+"</span><span class='cwl-roster-name'>"+esc(m.name||"Unbekannt")+
-      "</span><span class='cwl-roster-tag'>"+esc(tagOf(m.tag))+"</span></li>";
+    const rosterRow=m=>({kind:"roster",rh:"RH"+String(m.townHallLevel??"?"),name:m.name||"Unbekannt",tag:tagOf(m.tag)});
     const rosterReady=list=>Array.isArray(list)&&Number.isInteger(round.teamSize)&&round.teamSize>0&&
       list.length===round.teamSize&&list.every(m=>/^#[0289PYLQGRJCUV]{3,15}$/.test(tagOf(m?.tag)))&&
       new Set(list.map(m=>tagOf(m.tag))).size===round.teamSize;
-    const opponentRoster=rosterReady(enemy)
-      ?"<ol class='cwl-roster-list'>"+enemy.map(rosterLine).join("")+"</ol>"
-      :"<p class='cwl-live-attack-empty'>Gegnerische Aufstellung noch nicht vollständig verfügbar.</p>";
     const planning=storage.getPlanningState?.();
     const dayPlan=storage.getPlannedLineups?.().find(dp=>dp.day===round.day);
     const review=reviewPreparationLineup(profile,dayPlan,round,{planningOk:planning?.ok!==false});
@@ -700,135 +711,180 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const usableReview=reviewFresh&&["match","changes"].includes(review?.status);
     const completedSwaps=reviewFresh&&review?.status==="match"&&previousFresh
       ?compareConsecutiveCwlLineups(previousRound,round):null;
-    annotatePlannedLineup(dayCard,review,usableReview,round,profile);
-    const reviewHtml=!review?"":assignmentPending?"<div class='cwl-prep-review'><span class='statusline'>Neue intelligente Aufstellung ausstehend. Die vorläufige Standardaufstellung ist keine Wechselanweisung. Tatsächliches Team unter In Clash.</span></div>":!reviewFresh
-      ?"<div class='cwl-prep-review'><span class='statusline'>Clash-Abgleich derzeit nicht aktuell. "+
-        "Die geplante Aufstellung bleibt sichtbar; bitte vor einem Wechsel CWL-Daten aktualisieren.</span></div>"
-      :review.status==="unavailable"
-      ?"<div class='cwl-prep-review'><span class='statusline'>"+esc(review.reason)+"</span></div>"
-      :"<div class='cwl-prep-review'><div class='cwl-prep-heading'><b>"+
-        (review.status==="match"?"✓ Aufstellung stimmt mit Clash überein":
-         "Wechsel nötig · "+review.toRemove.length+" raus, "+review.toAdd.length+" rein")+
-        "</b></div>"+
-        (review.status==="changes"?"<div class='cwl-prep-swap-lines'>"+
-          "<span class='cwl-prep-out'>↓ Raus: "+esc(review.toRemove.map(m=>m.name||tagOf(m.tag)).join(", "))+"</span>"+
-          "<span class='cwl-prep-in'>↑ Rein: "+esc(review.toAdd.map(m=>m.name||tagOf(m.tag)).join(", "))+"</span>"+
-          "</div>":"")+
-        "<div class='statusline cwl-prep-meta'>Stand "+
-        esc(new Date(checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}))+
-        "</div>"+
-        (review.status==="match"&&completedSwaps?.status==="changes"?
-         "<div class='statusline cwl-prep-completed'>Seit Tag "+(round.day-1)+": "+
-         completedSwaps.toRemove.length+" raus · "+completedSwaps.toAdd.length+
-         " rein (bereits in Clash)</div>":"")+
-        (review.status==="changes"||completedSwaps?.status==="changes"?
-         "<div class='cwl-prep-actions'><button type='button' class='btn small cwl-copy-live-swaps'>"+
-         (review.status==="changes"?"Aufstellungswechsel kopieren":"Wechseltext kopieren")+
-         "</button></div>":"")+
-        "</div>";
-    // Preparation has a separate optional Clash peek, but the planned chips
-    // above are the primary place for additions and removals. Keep this quiet:
-    // medal progress and season assessment live in 'Einsätze', not every card.
+    let reviewModel=null;
+    if(review){
+      if(assignmentPending)reviewModel={kind:"pending",text:"Neue intelligente Aufstellung ausstehend. Die vorläufige Standardaufstellung ist keine Wechselanweisung. Tatsächliches Team unter In Clash."};
+      else if(!reviewFresh)reviewModel={kind:"stale",text:"Clash-Abgleich derzeit nicht aktuell. Die geplante Aufstellung bleibt sichtbar; bitte vor einem Wechsel CWL-Daten aktualisieren."};
+      else if(review.status==="unavailable")reviewModel={kind:"unavailable",text:review.reason};
+      else{
+        const names=list=>list.map(m=>m.name||tagOf(m.tag));
+        const copyable=review.status==="changes"||completedSwaps?.status==="changes";
+        reviewModel={kind:review.status,
+          heading:review.status==="match"?"✓ Aufstellung stimmt mit Clash überein":
+            "Wechsel nötig · "+review.toRemove.length+" raus, "+review.toAdd.length+" rein",
+          out:review.status==="changes"?names(review.toRemove):[],
+          in:review.status==="changes"?names(review.toAdd):[],
+          stamp:new Date(checkedAt).toLocaleTimeString("de-AT",{hour:"2-digit",minute:"2-digit"}),
+          completed:review.status==="match"&&completedSwaps?.status==="changes"?
+            {text:"Seit Tag "+(round.day-1)+": "+completedSwaps.toRemove.length+" raus · "+
+              completedSwaps.toAdd.length+" rein (bereits in Clash)"}:null,
+          copyLabel:copyable?(review.status==="changes"?"Aufstellungswechsel kopieren":"Wechseltext kopieren"):null};
+      }
+    }
     const actualReady=rosterReady(own);
-    const renderAttackRow=({player,attack,target})=>{
+    const attackRow=({player,attack,target})=>{
       const didAttack=!!attack;
       const stars=didAttack?attack.stars:null;
-      const starIcons=didAttack?"★".repeat(stars)+"☆".repeat(3-stars):"☆☆☆";
-      const targetName=target?.name||"Ziel unbekannt",targetLevel=target?.townHallLevel??null;
-      return "<div class='cwl-live-attack"+(didAttack?"":" pending")+"'>"+
-        "<div class='cwl-live-attack-result'>"+
-        "<span class='cwl-live-stars"+(didAttack?"":" no-attack")+"' aria-label='"+
-        (didAttack?stars+" von 3 Sternen":"Noch nicht angegriffen")+"'>"+starIcons+"</span>"+
-        "<span class='cwl-live-percent"+(didAttack?"":" no-attack")+"'>"+
-        (didAttack?pctText(attack.destructionPercentage):"–")+"</span></div>"+
-        "<div class='cwl-live-fight'><div class='cwl-live-player'>"+
-        "<span class='cwl-live-rh'>RH"+esc(player.townHallLevel??"?")+"</span>"+
-        "<b>"+esc(player.name)+"</b></div>"+
-        (didAttack?"<div class='cwl-live-target'><span class='cwl-live-vs'>vs</span>"+
-          "<span class='cwl-live-rh'>RH"+esc(targetLevel??"?")+"</span>"+
-          "<span>"+esc(targetName)+"</span></div>"
-          :"<div class='cwl-live-attack-pending'>"+(round.state==="warEnded"?
-            "Kein Angriff erfasst":"Angriff offen")+"</div>")+
-        "</div></div>";
+      return {kind:"attack",attacked:didAttack,stars,
+        starIcons:didAttack?"★".repeat(stars)+"☆".repeat(3-stars):"☆☆☆",
+        starsLabel:didAttack?stars+" von 3 Sternen":"Noch nicht angegriffen",
+        percent:didAttack?pctText(attack.destructionPercentage):"–",
+        player:{rh:"RH"+String(player.townHallLevel??"?"),name:player.name},
+        target:didAttack?{rh:"RH"+String(target?.townHallLevel??"?"),name:target?.name||"Ziel unbekannt"}:null,
+        pendingText:didAttack?"":(round.state==="warEnded"?"Kein Angriff erfasst":"Angriff offen")};
     };
-    const players=round.state==="preparation"
-      ?(actualReady?"<ol class='cwl-roster-list'>"+own.map(rosterLine).join("")+"</ol>":
-        "<p class='cwl-live-attack-empty'>Eigene Aufstellung noch nicht vollständig verfügbar.</p>")
-      :(attackRows.length?attackRows.map(renderAttackRow).join(""):
-        "<p class='cwl-live-attack-empty'>Noch keine eigenen Spieler-/Angriffsdaten verfügbar.</p>");
-    const opponentPlayers=round.state==="preparation"
-      ?opponentRoster
-      :(opponentAttackRows.length?opponentAttackRows.map(renderAttackRow).join(""):
-        "<p class='cwl-live-attack-empty'>Noch keine gegnerischen Spieler-/Angriffsdaten verfügbar.</p>");
+    const preparing=round.state==="preparation";
     const plannedSlots=round.teamSize||Math.max(own.length,enemy.length);
-    const sideSummary=(side,list,count,unplayed)=>{
-      if(round.state==="preparation")
-        return rosterReady(list)?list.length+" Spieler · vorläufig":"Aufstellung unvollständig";
+    const sideSummary=(side,list,count)=>{
+      if(preparing)return rosterReady(list)?list.length+" Spieler · vorläufig":"Aufstellung unvollständig";
       return count+"/"+plannedSlots+" Angriffe · "+scoreText(side?.stars)+" ★"+
         (!rosterReady(list)?" · Teilstand":"");
     };
-    const preparing=round.state==="preparation";
+    const team=(title,list,rows,summary,emptyRoster,emptyAttack,ready)=>preparing
+      ?{title,summary,rows:ready?list.map(rosterRow):[],empty:ready?null:emptyRoster}
+      :{title,summary,rows:rows.map(attackRow),empty:rows.length?null:emptyAttack};
     const ownScore=preparing?"–":scoreText(round.clan?.stars),enemyScore=preparing?"–":scoreText(round.opponent?.stars);
-    const destruct=!preparing&&round.clan?.destructionPercentage!==null&&round.clan?.destructionPercentage!==undefined&&
+    const destruction=!preparing&&round.clan?.destructionPercentage!==null&&round.clan?.destructionPercentage!==undefined&&
       round.opponent?.destructionPercentage!==null&&round.opponent?.destructionPercentage!==undefined
-      ?"<div class='cwl-live-score-detail'>Zerstörung: "+pctText(round.clan.destructionPercentage)+
-        " : "+pctText(round.opponent.destructionPercentage)+"</div>":"";
-    const sideHtml=(side,label)=>"<div class='cwl-live-side'>"+badgeArt(side)+
-      "<span class='cwl-live-side-label'>"+label+"</span>"+
-      "<b class='cwl-live-clan-name'>"+esc(side?.name||"Unbekannt")+"</b></div>";
-    section.innerHTML="<div class='cwl-live-header'><span class='cwl-live-label'>⚔️ CWL · Tag "+round.day+
-      "</span><span class='badge "+(round.state==="warEnded"?"ok":"warn")+"'>"+
-      esc(statusLabel[round.state]||round.state)+"</span></div>"+
-      "<div class='cwl-live-scoreboard' role='group' aria-label='Kriegssterne "+esc(round.clan?.name||"Clan")+" "+
-      ownScore+" zu "+enemyScore+" "+esc(round.opponent?.name||"Gegner")+"'>"+
-      sideHtml(round.clan,"Wir")+
+      ?{own:pctText(round.clan.destructionPercentage),enemy:pctText(round.opponent.destructionPercentage)}:null;
+    const side=(s,label)=>({label,name:s?.name||"Unbekannt",badge:safeBadgeUrl(s?.badgeUrl)||null,badgeAlt:"Clanwappen "+(s?.name||"Clan")});
+    const model={available:true,day:round.day,state:round.state,warTag:round.warTag||null,completionBlocked,
+      title:"⚔️ CWL · Tag "+round.day,
+      stateLabel:statusLabel[round.state]||round.state,stateOk:round.state==="warEnded",
+      scoreboard:{aria:"Kriegssterne "+(round.clan?.name||"Clan")+" "+ownScore+" zu "+enemyScore+" "+(round.opponent?.name||"Gegner"),
+        own:side(round.clan,"Wir"),enemy:side(round.opponent,"Gegner"),ownScore,enemyScore,
+        caption:preparing?"Vorbereitung":"★ Kriegssterne",destruction},
+      enemyHalls:townHallCounts(enemy),
+      review:reviewModel,
+      statusLine:(round.startTime?"Start "+stateDate(round.startTime)+" · ":"")+
+        (round.state==="preparation"?(fresh?
+          "Aufstellung vorläufig · Wechsel in Clash bis Kriegsbeginn möglich":
+          "Clash-Aufstellung gespeichert · vor Wechseln bitte aktualisieren"):
+          "Aufstellung fix · Angriffsstand "+(fresh?"aus Clash":"gespeichert")+
+          (round.state==="warEnded"?" · Krieg beendet":"")),
+      teams:{
+        own:team("Unser Team",own,attackRows,sideSummary(round.clan,own,attacks),
+          "Eigene Aufstellung noch nicht vollständig verfügbar.","Noch keine eigenen Spieler-/Angriffsdaten verfügbar.",actualReady),
+        enemy:team("Gegnerteam",enemy,opponentAttackRows,sideSummary(round.opponent,enemy,enemyAttacks),
+          "Gegnerische Aufstellung noch nicht vollständig verfügbar.","Noch keine gegnerischen Spieler-/Angriffsdaten verfügbar.",rosterReady(enemy))},
+      workspace:["preparation","inWar","warEnded"].includes(round.state)?plainWorkspace(liveWorkspaceModel({fresh,complete:actualReady,missing,attacks,enemyAttacks,
+        slots:plannedSlots,phase:round.state,pendingCount:attackRows.filter(r=>!r.attack).length,
+        hasSwapLines:reviewModel?.kind==="changes"})):null,
+      lineup:{review,usable:usableReview},
+      counts:{missing,attacks,enemyAttacks,slots:plannedSlots,complete:actualReady}};
+    return model;
+  }
+  // Same action as the legacy button; the guard decides, the caller only reports.
+  function copyLiveSwaps(day){
+    const ctx=context(),now=Date.now(),activeSnapshot=current?.active&&activeClan===ctx.clanId&&
+      current.season===ctx.profile?.cwlLive?.season&&lastSuccessfulProfile===ctx.profile&&
+      now-lastSuccessfulAt<=FRESH_WINDOW_MS&&!offlineReason&&!staleRoundDays.has(day);
+    if(!activeSnapshot){notify("Bitte zuerst CWL-Daten aktualisieren – keine Wechsel aus einem gespeicherten Stand übernehmen.");return {ok:false,reason:"not_fresh"};}
+    const currentRound=current.rounds?.find(r=>r.day===day);
+    const dp=storage.getPlannedLineups?.().find(p=>p.day===day);
+    const latest=reviewPreparationLineup(ctx.profile,dp,currentRound,{planningOk:storage.getPlanningState?.()?.ok!==false});
+    if(!latest||latest.status==="unavailable"){notify("Abgleich derzeit nicht eindeutig. Bitte CWL-Daten aktualisieren.");return {ok:false,reason:"unclear"};}
+    let changes=latest;
+    if(latest.status==="match"){
+      const prior=current.rounds?.find(r=>r.day===day-1);
+      if(staleRoundDays.has(day-1)||!prior){
+        notify("Die vorherige Clash-Aufstellung ist nicht aktuell genug für den Wechseltext.");
+        return {ok:false,reason:"prior_stale"};
+      }
+      changes=compareConsecutiveCwlLineups(prior,currentRound);
+    }
+    const message=changes?.status==="changes"?formatClashSwapText(day,changes):null;
+    if(!message){notify("Die durchgeführten Wechsel sind nicht eindeutig nachvollziehbar.");return {ok:false,reason:"unclear_swaps"};}
+    storage.copyText?.(message,"Clash-Wechseltext kopiert");
+    return {ok:true};
+  }
+  function paintDay(model,round,dayCard,profile,opts){
+    const focusedAttackView=dayCard.contains(document.activeElement)?document.activeElement?.dataset?.attackView:null;
+    delete dayCard.dataset.attackWorkspace;delete dayCard.dataset.prepView;delete dayCard.dataset.cwlCompletionBlocked;
+    if(model.completionBlocked)dayCard.dataset.cwlCompletionBlocked="true";
+    const wasOpen=expandedDays.has(round?.day)||!!dayCard.querySelector(".cwl-live-details[open]");
+    const wasOpponentOpen=expandedOpponentDays.has(round?.day)||!!dayCard.querySelector(".cwl-opponent-details[open]");
+    dayCard.querySelector(".cwl-live-day")?.remove();
+    annotatePlannedLineup(dayCard,null,false);
+    const section=document.createElement("section");
+    section.className="cwl-live-day";
+    if(!model.available){
+      section.innerHTML="<span class='cwl-live-label'>⚔️ CWL-Gegner</span> <span class='statusline'>"+esc(model.text)+"</span>";
+      dayCard.querySelector(".day-head")?.after(section);
+      return;
+    }
+    const {fresh=false}=opts||{};
+    annotatePlannedLineup(dayCard,model.lineup.review,model.lineup.usable,round,profile);
+    const rosterLine=m=>"<li class='cwl-roster-member'><span class='cwl-live-rh'>"+esc(m.rh)+
+      "</span><span class='cwl-roster-name'>"+esc(m.name)+"</span><span class='cwl-roster-tag'>"+esc(m.tag)+"</span></li>";
+    const attackLine=r=>"<div class='cwl-live-attack"+(r.attacked?"":" pending")+"'>"+
+      "<div class='cwl-live-attack-result'>"+
+      "<span class='cwl-live-stars"+(r.attacked?"":" no-attack")+"' aria-label='"+esc(r.starsLabel)+"'>"+r.starIcons+"</span>"+
+      "<span class='cwl-live-percent"+(r.attacked?"":" no-attack")+"'>"+esc(r.percent)+"</span></div>"+
+      "<div class='cwl-live-fight'><div class='cwl-live-player'>"+
+      "<span class='cwl-live-rh'>"+esc(r.player.rh)+"</span><b>"+esc(r.player.name)+"</b></div>"+
+      (r.attacked?"<div class='cwl-live-target'><span class='cwl-live-vs'>vs</span>"+
+        "<span class='cwl-live-rh'>"+esc(r.target.rh)+"</span><span>"+esc(r.target.name)+"</span></div>"
+        :"<div class='cwl-live-attack-pending'>"+esc(r.pendingText)+"</div>")+
+      "</div></div>";
+    const teamBody=t=>t.rows.length?(t.rows[0].kind==="roster"?
+      "<ol class='cwl-roster-list'>"+t.rows.map(rosterLine).join("")+"</ol>":t.rows.map(attackLine).join("")):
+      "<p class='cwl-live-attack-empty'>"+esc(t.empty)+"</p>";
+    const rv=model.review;
+    const reviewHtml=!rv?"":["pending","stale","unavailable"].includes(rv.kind)
+      ?"<div class='cwl-prep-review'><span class='statusline'>"+esc(rv.text)+"</span></div>"
+      :"<div class='cwl-prep-review'><div class='cwl-prep-heading'><b>"+esc(rv.heading)+"</b></div>"+
+        (rv.kind==="changes"?"<div class='cwl-prep-swap-lines'>"+
+          "<span class='cwl-prep-out'>↓ Raus: "+esc(rv.out.join(", "))+"</span>"+
+          "<span class='cwl-prep-in'>↑ Rein: "+esc(rv.in.join(", "))+"</span></div>":"")+
+        "<div class='statusline cwl-prep-meta'>Stand "+esc(rv.stamp)+"</div>"+
+        (rv.completed?"<div class='statusline cwl-prep-completed'>"+esc(rv.completed.text)+"</div>":"")+
+        (rv.copyLabel?"<div class='cwl-prep-actions'><button type='button' class='btn small cwl-copy-live-swaps'>"+
+          esc(rv.copyLabel)+"</button></div>":"")+"</div>";
+    const sb=model.scoreboard;
+    const badge=s=>s.badge
+      ?"<img class='cwl-live-badge' src='"+esc(s.badge)+"' alt='"+esc(s.badgeAlt)+"' loading='lazy' decoding='async' referrerpolicy='no-referrer'>"
+      :"<span class='cwl-live-badge-placeholder' aria-hidden='true'>🛡️</span>";
+    const sideHtml=s=>"<div class='cwl-live-side'>"+badge(s)+"<span class='cwl-live-side-label'>"+s.label+
+      "</span><b class='cwl-live-clan-name'>"+esc(s.name)+"</b></div>";
+    section.innerHTML="<div class='cwl-live-header'><span class='cwl-live-label'>"+model.title+
+      "</span><span class='badge "+(model.stateOk?"ok":"warn")+"'>"+esc(model.stateLabel)+"</span></div>"+
+      "<div class='cwl-live-scoreboard' role='group' aria-label='"+esc(sb.aria)+"'>"+
+      sideHtml(sb.own)+
       "<div class='cwl-live-score-middle'><div class='cwl-live-score' aria-hidden='true'>"+
-      "<span>"+ownScore+"</span><span class='cwl-live-score-colon'>:</span><span>"+enemyScore+"</span></div>"+
-      "<div class='cwl-live-score-caption'>"+(preparing?"Vorbereitung":"★ Kriegssterne")+"</div></div>"+
-      sideHtml(round.opponent,"Gegner")+"</div>"+
-      destruct+"<div class='cwl-live-ths' aria-label='Rathausverteilung der gegnerischen Aufstellung'><strong>Gegner-Aufstellung</strong> "+townHallSummary(enemy)+"</div>"+
+      "<span>"+sb.ownScore+"</span><span class='cwl-live-score-colon'>:</span><span>"+sb.enemyScore+"</span></div>"+
+      "<div class='cwl-live-score-caption'>"+sb.caption+"</div></div>"+
+      sideHtml(sb.enemy)+"</div>"+
+      (sb.destruction?"<div class='cwl-live-score-detail'>Zerstörung: "+esc(sb.destruction.own)+" : "+esc(sb.destruction.enemy)+"</div>":"")+
+      "<div class='cwl-live-ths' aria-label='Rathausverteilung der gegnerischen Aufstellung'><strong>Gegner-Aufstellung</strong> "+
+      model.enemyHalls.map(({label,count})=>"<span class='cwl-live-th'>"+esc(label)+" <b>×"+count+"</b></span>").join("")+"</div>"+
       reviewHtml+
-      "<div class='statusline'>"+(round.startTime?"Start "+esc(stateDate(round.startTime))+" · ":"")+
-      (round.state==="preparation"?(fresh?
-        "Aufstellung vorläufig · Wechsel in Clash bis Kriegsbeginn möglich":
-        "Clash-Aufstellung gespeichert · vor Wechseln bitte aktualisieren"):
-        "Aufstellung fix · Angriffsstand "+(fresh?"aus Clash":"gespeichert")+
-        (round.state==="warEnded"?" · Krieg beendet":""))+"</div>"+
+      "<div class='statusline'>"+esc(model.statusLine)+"</div>"+
       "<div class='cwl-live-team-grid' role='group' aria-label='Eigene und gegnerische CWL-Aufstellungen'>"+
       "<details class='cwl-live-team-details cwl-live-details cwl-live-team-own'"+(wasOpen?" open":"")+"><summary>"+
-      "<span class='cwl-team-summary-title'>Unser Team</span>"+
-      "<span class='cwl-live-attack-count'>"+esc(sideSummary(round.clan,own,attacks,missing))+"</span></summary>"+
-      players+"</details>"+
+      "<span class='cwl-team-summary-title'>"+model.teams.own.title+"</span>"+
+      "<span class='cwl-live-attack-count'>"+esc(model.teams.own.summary)+"</span></summary>"+
+      teamBody(model.teams.own)+"</details>"+
       "<details class='cwl-live-team-details cwl-opponent-details cwl-live-team-enemy'"+(wasOpponentOpen?" open":"")+"><summary>"+
-      "<span class='cwl-team-summary-title'>Gegnerteam</span>"+
-      "<span class='cwl-live-attack-count'>"+esc(sideSummary(round.opponent,enemy,enemyAttacks,enemyMissing))+"</span></summary>"+
-      opponentPlayers+"</details></div>";
-    section.querySelector(".cwl-copy-live-swaps")?.addEventListener("click",()=>{
-      const ctx=context(),now=Date.now(),activeSnapshot=current?.active&&activeClan===ctx.clanId&&
-        current.season===ctx.profile?.cwlLive?.season&&lastSuccessfulProfile===ctx.profile&&
-        now-lastSuccessfulAt<=FRESH_WINDOW_MS&&!offlineReason&&!staleRoundDays.has(round.day);
-      if(!activeSnapshot){notify("Bitte zuerst CWL-Daten aktualisieren – keine Wechsel aus einem gespeicherten Stand übernehmen.");return;}
-      const currentRound=current.rounds?.find(r=>r.day===round.day);
-      const dp=storage.getPlannedLineups?.().find(p=>p.day===round.day);
-      const latest=reviewPreparationLineup(ctx.profile,dp,currentRound,{planningOk:storage.getPlanningState?.()?.ok!==false});
-      if(!latest||latest.status==="unavailable"){notify("Abgleich derzeit nicht eindeutig. Bitte CWL-Daten aktualisieren.");return;}
-      let changes=latest;
-      if(latest.status==="match"){
-        const prior=current.rounds?.find(r=>r.day===round.day-1);
-        if(staleRoundDays.has(round.day-1)||!prior){
-          notify("Die vorherige Clash-Aufstellung ist nicht aktuell genug für den Wechseltext.");
-          return;
-        }
-        changes=compareConsecutiveCwlLineups(prior,currentRound);
-      }
-      const message=changes?.status==="changes"?formatClashSwapText(round.day,changes):null;
-      if(!message){notify("Die durchgeführten Wechsel sind nicht eindeutig nachvollziehbar.");return;}
-      storage.copyText?.(message,"Clash-Wechseltext kopiert");
-    });
-    const flatWorkspace=["preparation","inWar","warEnded"].includes(round.state)&&dayCard.closest("#view-plan")?.dataset.dayWorkspace==="v1";
+      "<span class='cwl-team-summary-title'>"+model.teams.enemy.title+"</span>"+
+      "<span class='cwl-live-attack-count'>"+esc(model.teams.enemy.summary)+"</span></summary>"+
+      teamBody(model.teams.enemy)+"</details></div>";
+    section.querySelector(".cwl-copy-live-swaps")?.addEventListener("click",()=>{copyLiveSwaps(round.day)});
+    const flatWorkspace=!!model.workspace&&dayCard.closest("#view-plan")?.dataset.dayWorkspace==="v1";
     if(flatWorkspace){
       const key=String(round.warTag||round.day)+"|"+round.state;
-      mountLiveAttackWorkspace(section,dayCard,{fresh,complete:actualReady,missing,attacks,enemyAttacks,slots:plannedSlots,phase:round.state,preferred:attackViews.get(key),onChange:view=>attackViews.set(key,view)});
+      const c=model.counts;
+      mountLiveAttackWorkspace(section,dayCard,{fresh,complete:c.complete,missing:c.missing,attacks:c.attacks,enemyAttacks:c.enemyAttacks,slots:c.slots,phase:round.state,preferred:attackViews.get(key),onChange:view=>attackViews.set(key,view)});
     }else section.querySelector(".cwl-live-details")?.addEventListener("toggle",event=>{
       if(event.target.open)expandedDays.add(round.day);
       else expandedDays.delete(round.day);
@@ -848,7 +904,14 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     dayCard.querySelector(".day-head")?.after(section);
     if(flatWorkspace&&focusedAttackView)section.querySelectorAll("[data-attack-view]").forEach(b=>{if(b.dataset.attackView===focusedAttackView)b.focus({preventScroll:true})});
   }
-  function render() {
+  function renderDay(round,dayCard,profile,opts={}){
+    paintDay(dayModel(round,profile,opts),round,dayCard,profile,opts);
+  }
+  const liveListeners=new Set();
+  function render(){
+    try{renderLegacy()}finally{for(const fn of [...liveListeners])try{fn()}catch(e){console.warn("Live-CWL-Abo:",String(e?.message||e))}}
+  }
+  function renderLegacy() {
     // Re-rendering after an API refresh must not discard a user's open swap.
     closeSwapPopover({preserve:true});
     const ctx=context(),view=document.getElementById("view-plan");
@@ -906,9 +969,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     }
     node.hidden=false;
     syncLivePlanWorkspace(view,info.rounds.some(r=>r.available===true&&["preparation","inWar"].includes(r.state)),ctx.clanId+"|"+info.season);
-    const fresh=!!(current?.active&&activeClan===ctx.clanId&&
-      current.season===info.season&&lastSuccessfulProfile===ctx.profile&&lastSuccessfulAt>0&&
-      Date.now()-lastSuccessfulAt<=FRESH_WINDOW_MS&&!offlineReason);
+    const fresh=isFresh(ctx,info);
     const ended=info.rounds.filter(r=>r.state==="warEnded").length;
     // Alert only from a fresh API snapshot, not an older cached league.
     // No auto-pause, no schedule mutation, no pretended push notifications.
@@ -1130,10 +1191,32 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
 
     for (let i=0;i<ctx.profile.config.days;i++){
       const dayCard=document.getElementById("day-card-"+i);
-      if(dayCard)renderDay(byDay.get(i+1),dayCard,ctx.profile,
-        {fresh:fresh&&!staleRoundDays.has(i+1),checkedAt:lastSuccessfulAt,
-         previousRound:byDay.get(i),previousFresh:fresh&&!staleRoundDays.has(i)});
+      if(dayCard)renderDay(byDay.get(i+1),dayCard,ctx.profile,dayOptions(i,fresh,byDay));
     }
+  }
+  const isFresh=(ctx,info)=>!!(current?.active&&activeClan===ctx.clanId&&
+    current.season===info.season&&lastSuccessfulProfile===ctx.profile&&lastSuccessfulAt>0&&
+    Date.now()-lastSuccessfulAt<=FRESH_WINDOW_MS&&!offlineReason);
+  const dayOptions=(i,fresh,byDay)=>({fresh:fresh&&!staleRoundDays.has(i+1),checkedAt:lastSuccessfulAt,
+    previousRound:byDay.get(i),previousFresh:fresh&&!staleRoundDays.has(i)});
+  // What the CWL workspace shows right now, without touching the document.
+  // The legacy DOM (render) and the app shell both read this decision.
+  function workspaceModel(){
+    const ctx=context();
+    const base={fetching,offlineReason:offlineReason||"",days:{}};
+    if(!ctx.active||!ctx.clanId||!ctx.hasClanTag)return {...base,mode:"off"};
+    const lc=getLifecycle();
+    if(lc.mode==="postseason"||lc.mode==="transition")return {...base,mode:"postseason"};
+    if(lc.mode==="idle"&&confirmedNoCwl)return {...base,mode:"between"};
+    const info=effective();
+    if(!info)return {...base,mode:"empty"};
+    const fresh=isFresh(ctx,info);
+    const byDay=new Map(info.rounds.map(r=>[r.day,r]));
+    const days={};
+    for(let i=0;i<ctx.profile.config.days;i++)
+      days[i+1]=dayModel(byDay.get(i+1),ctx.profile,dayOptions(i,fresh,byDay));
+    return {...base,mode:"live",season:info.season,fresh,days,
+      active:info.rounds.some(r=>r.available===true&&["preparation","inWar"].includes(r.state))};
   }
   async function refreshNow(manual=false) {
     const ctx=context();
@@ -1307,7 +1390,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     return ctx.active&&ctx.clanId&&snapshot?.rounds?
       recordedCwlAttackResults(snapshot):{};
   };
-  return {start,stop,render,refresh:()=>refreshNow(true),refreshAfterProfileChange,
+  return {start,stop,render,refresh:()=>refreshNow(true),refreshAfterProfileChange,workspaceModel,copyLiveSwaps,subscribe:fn=>{liveListeners.add(fn);return ()=>liveListeners.delete(fn)},
    getLifecycle,
    // A saved snapshot or a failed API call is not evidence that signup is open
    // or that the old league has ended. Provide only a fresh phase observation.

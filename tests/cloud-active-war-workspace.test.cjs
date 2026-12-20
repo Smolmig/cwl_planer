@@ -3,14 +3,14 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const html=fs.readFileSync(path.join(__dirname,"../cloud-app.html"),"utf8");
 const clean=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b[^>]*>/gi,"");
 test("active CWL workspace directly shows open attacks and switches team and plan without nested disclosures",{timeout:120000},async()=>{
- const {mountLiveAttackWorkspace}=await import("../cwl-live.mjs");
+ const {mountLiveAttackWorkspace,liveWorkspaceModel}=await import("../cwl-live.mjs");
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
  for(const width of [320,390,1366,3440]){
   const page=await browser.newPage({viewport:{width,height:900}});
   try{
    await page.setContent(clean,{waitUntil:"domcontentloaded"});
-   await page.addScriptTag({content:mountLiveAttackWorkspace.toString()+"\nwindow.mountAttack=mountLiveAttackWorkspace;"});
+   await page.addScriptTag({content:liveWorkspaceModel.toString()+"\n"+mountLiveAttackWorkspace.toString()+"\nwindow.mountAttack=mountLiveAttackWorkspace;"});
    await page.evaluate(()=>{
     document.body.classList.add("cloud-mode");
     const root=document.getElementById("planDays");root.innerHTML="";

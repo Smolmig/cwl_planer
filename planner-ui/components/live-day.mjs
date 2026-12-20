@@ -1,0 +1,92 @@
+// Live CWL part of one war-day card, natively in the shell: scoreboard, enemy town halls, Clash comparison of the lineup,
+// and the day views (open attacks / our team / opponent / plan). Every text and number comes from the existing cwl-live module
+// (`source.live`, model `CWLCloud.live.model`); the shell only renders it and calls the same copy-swaps action as the legacy button.
+import { h, icon } from "../dom.mjs";
+import { chip, banner, button } from "./ui.mjs";
+
+const safeUrl = u => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
+const viewKey = d => String(d.warTag || d.day) + "|" + d.state;
+
+/** Pure: the tab that is selected for a day (remembered choice if it still exists, else the phase default). */
+export function liveSelectedView(state, d) {
+  const w = d?.workspace;
+  if (!w) return null;
+  const want = state.liveView?.[viewKey(d)];
+  return w.tabs.some(t => t.key === want) ? want : w.defaultView;
+}
+
+function badge(side) {
+  const url = safeUrl(side.badge);
+  const fallback = () => h("span", { class: "pl-live-badge pl-live-badge-ph", "aria-hidden": "true", text: "🛡️" });
+  if (!url) return fallback();
+  const img = h("img", { class: "pl-live-badge", src: url, alt: side.badgeAlt, loading: "lazy", decoding: "async", referrerpolicy: "no-referrer" });
+  img.addEventListener("error", () => img.replaceWith(fallback()), { once: true });
+  return img;
+}
+
+function attackRow(r) {
+  return h("li", { class: "pl-live-attack" + (r.attacked ? "" : " pending"), "data-attacked": String(r.attacked) },
+    h("span", { class: "pl-live-result" },
+      h("span", { class: "pl-live-stars" + (r.attacked ? "" : " none"), role: "img", "aria-label": r.starsLabel, text: r.starIcons }),
+      h("span", { class: "pl-live-percent" + (r.attacked ? "" : " none"), text: r.percent })),
+    h("span", { class: "pl-live-fight" },
+      h("span", { class: "pl-live-player" }, h("span", { class: "pl-live-rh", text: r.player.rh }), h("b", { text: r.player.name })),
+      r.attacked ? h("span", { class: "pl-live-target" }, h("span", { class: "pl-live-vs", text: "vs" }), h("span", { class: "pl-live-rh", text: r.target.rh }), h("span", { text: r.target.name }))
+        : h("span", { class: "pl-live-pending-text", text: r.pendingText })));
+}
+const rosterRow = r => h("li", { class: "pl-live-roster" }, h("span", { class: "pl-live-rh", text: r.rh }), h("span", { class: "pl-live-name", text: r.name }), h("span", { class: "pl-live-tag", text: r.tag }));
+
+function teamList(team, { onlyPending = false } = {}) {
+  const rows = onlyPending ? team.rows.filter(r => r.kind === "attack" && !r.attacked) : team.rows;
+  if (!rows.length) return null;
+  return h("ul", { class: "pl-live-list" }, rows.map(r => (r.kind === "attack" ? attackRow(r) : rosterRow(r))));
+}
+
+function reviewBlock(ctx, d) {
+  const rv = d.review;
+  if (!rv) return null;
+  if (["pending", "stale", "unavailable"].includes(rv.kind)) return h("p", { class: "pl-live-review pl-muted", "data-kind": rv.kind, role: "status", text: rv.text });
+  return h("div", { class: "pl-live-review", "data-kind": rv.kind },
+    h("b", { class: "pl-live-review-head", text: rv.heading }),
+    rv.kind === "changes" ? h("div", { class: "pl-live-swap" },
+      h("span", { class: "pl-live-out", text: "↓ Raus: " + rv.out.join(", ") }), h("span", { class: "pl-live-in", text: "↑ Rein: " + rv.in.join(", ") })) : null,
+    h("span", { class: "pl-hint pl-live-stamp", text: "Stand " + rv.stamp }),
+    rv.completed ? h("span", { class: "pl-hint pl-live-completed", text: rv.completed.text }) : null,
+    rv.copyLabel ? button(rv.copyLabel, { key: "live-copy:" + d.day, iconName: "share", onClick: () => ctx.source.live.copySwaps(d.day) }) : null);
+}
+
+/** The live part of the card of day `day`, or null when the app has nothing for it (no clan, postseason, no CWL data). */
+export function liveDaySection(ctx, day) {
+  const { state } = ctx, live = state.live, d = live?.mode === "live" ? live.days?.[day] : null;
+  if (!d) return null;
+  if (!d.available) return h("section", { class: "pl-live-day pl-live-wait", "data-day": String(day) }, h("span", { class: "pl-eyebrow", text: "CWL-Gegner" }), " ", h("span", { class: "pl-muted", text: d.text }));
+  const sb = d.scoreboard, w = d.workspace, sel = liveSelectedView(state, d);
+  const side = s => h("span", { class: "pl-live-side" }, badge(s), h("span", { class: "pl-live-side-label", text: s.label }), h("b", { class: "pl-live-clan", text: s.name }));
+  const sec = h("section", { class: "pl-live-day", "data-day": String(day), "data-state": d.state, "aria-label": "CWL-Stand Tag " + day });
+  sec.append(
+    h("div", { class: "pl-live-head" }, h("span", { class: "pl-eyebrow", text: d.title }), chip(d.stateLabel, d.stateOk ? "good" : "gold")),
+    h("div", { class: "pl-live-board", role: "group", "aria-label": sb.aria },
+      side(sb.own),
+      h("span", { class: "pl-live-mid" }, h("span", { class: "pl-live-score", "aria-hidden": "true" }, h("b", { text: sb.ownScore }), h("i", { text: ":" }), h("b", { text: sb.enemyScore })), h("span", { class: "pl-hint", text: sb.caption })),
+      side(sb.enemy)),
+    sb.destruction ? h("p", { class: "pl-hint pl-live-destruction", text: "Zerstörung: " + sb.destruction.own + " : " + sb.destruction.enemy }) : null,
+    h("p", { class: "pl-live-halls", "aria-label": "Rathausverteilung der gegnerischen Aufstellung" }, h("span", { class: "pl-hint", text: "Gegner-Aufstellung" }),
+      d.enemyHalls.map(x => h("span", { class: "pl-live-hall" }, x.label + " ", h("b", { text: "×" + x.count })))),
+    reviewBlock(ctx, d),
+    h("p", { class: "pl-hint pl-live-status", text: d.statusLine }));
+  if (!w) { // unknown phase: show both sides without tabs
+    for (const t of [d.teams.own, d.teams.enemy]) sec.append(h("details", { class: "pl-live-team", "data-key": `live-team:${day}:${t.title}` }, h("summary", {}, h("span", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted", text: t.empty || "" })));
+    return sec;
+  }
+  const tabs = h("div", { class: "pl-seg pl-live-tabs", role: "group", "aria-label": "Kriegstag-Ansicht" });
+  for (const t of w.tabs) tabs.append(h("button", { type: "button", "aria-pressed": String(t.key === sel), "data-key": `live-tab:${day}:${t.key}`, "data-live-view": t.key,
+    onClick: () => ctx.set(s => ({ liveView: { ...(s.liveView || {}), [viewKey(d)]: t.key } })), text: t.label }));
+  sec.append(w.counts ? h("p", { class: "pl-live-counts" }, w.counts.map(c => h("span", {}, c.label + " ", h("b", { text: c.value })))) : null, tabs, h("p", { class: "pl-hint pl-live-note", role: "status", text: w.notes[sel] || "" }));
+  if (sel === "own" || sel === "enemy") {
+    const t = sel === "own" ? d.teams.own : d.teams.enemy;
+    sec.append(h("div", { class: "pl-live-team", "data-team": sel, "aria-label": t.title }, h("p", { class: "pl-live-team-head" }, h("b", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted pl-live-empty", text: t.empty || "" })));
+  } else if (sel === "open") {
+    sec.append(teamList(d.teams.own, { onlyPending: true }) || h("p", { class: "pl-muted pl-live-empty", text: w.emptyOpen }));
+  }
+  return sec;
+}

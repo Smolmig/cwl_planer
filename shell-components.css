@@ -860,3 +860,44 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-notify-action{margin:0;color:var(--pl-gold-text);font-size:12px;font-weight:650}
 .pl-notify-item ul{display:grid;gap:2px;font-size:13px}
 .pl-notify-item .pl-btn{justify-self:start}
+
+/* Live CWL day: scoreboard, enemy halls, Clash comparison, day views */
+.pl-app .pl-live-day{display:flex;flex-direction:column;gap:10px;margin:4px 0 14px;padding-bottom:14px;border-bottom:1px solid var(--pl-line);min-width:0}
+.pl-app .pl-live-wait{flex-direction:row;align-items:center;gap:10px;flex-wrap:wrap}
+.pl-app .pl-live-head{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pl-app .pl-live-board{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);align-items:center;gap:10px}
+.pl-app .pl-live-side{display:flex;flex-direction:column;align-items:center;gap:2px;text-align:center;min-width:0}
+.pl-app .pl-live-side-label{font-size:11px;color:var(--pl-muted);text-transform:uppercase;letter-spacing:.04em}
+.pl-app .pl-live-clan{font-size:13px;overflow-wrap:anywhere;max-width:100%}
+.pl-app .pl-live-badge{width:36px;height:36px;object-fit:contain;border-radius:8px}
+.pl-app .pl-live-badge-ph{display:inline-flex;align-items:center;justify-content:center;font-size:22px}
+.pl-app .pl-live-mid{display:flex;flex-direction:column;align-items:center;gap:2px}
+.pl-app .pl-live-score{display:flex;align-items:baseline;gap:6px;font-size:26px;font-variant-numeric:tabular-nums}
+.pl-app .pl-live-score i{font-style:normal;color:var(--pl-muted)}
+.pl-app .pl-live-halls{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;margin:0}
+.pl-app .pl-live-hall{font-size:12px;padding:2px 8px;border-radius:999px;background:var(--pl-panel-2);color:var(--pl-text)}
+.pl-app .pl-live-review{display:flex;flex-direction:column;gap:4px;margin:0;padding:10px 0 0;border-top:1px solid var(--pl-line);align-items:flex-start}
+.pl-app .pl-live-swap{display:flex;flex-direction:column;gap:2px;font-size:13px}
+.pl-app .pl-live-out{color:var(--pl-bad)}
+.pl-app .pl-live-in{color:var(--pl-good)}
+.pl-app .pl-live-counts{display:flex;gap:16px;flex-wrap:wrap;margin:0;font-size:13px;color:var(--pl-muted)}
+.pl-app .pl-live-counts b{color:var(--pl-text)}
+.pl-app .pl-live-tabs{align-self:flex-start;max-width:100%;overflow-x:auto}
+.pl-app .pl-live-tabs button{min-height:36px}
+.pl-app .pl-live-note{margin:0}
+.pl-app .pl-live-team-head{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin:0 0 6px}
+.pl-app .pl-live-list{list-style:none;margin:0;padding:0;display:flex;flex-direction:column}
+.pl-app .pl-live-attack,.pl-app .pl-live-roster{display:flex;align-items:center;gap:10px;padding:8px 0;border-top:1px solid var(--pl-line);min-width:0;flex-wrap:wrap}
+.pl-app .pl-live-attack:first-child,.pl-app .pl-live-roster:first-child{border-top:0}
+.pl-app .pl-live-result{display:flex;flex-direction:column;align-items:center;min-width:64px}
+.pl-app .pl-live-stars{color:var(--pl-gold-text,var(--pl-gold));letter-spacing:1px;font-size:14px}
+.pl-app .pl-live-stars.none,.pl-app .pl-live-percent.none{color:var(--pl-faint)}
+.pl-app .pl-live-percent{font-size:12px;color:var(--pl-muted)}
+.pl-app .pl-live-fight{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1 1 160px}
+.pl-app .pl-live-player,.pl-app .pl-live-target{display:flex;align-items:baseline;gap:6px;min-width:0;overflow-wrap:anywhere}
+.pl-app .pl-live-target{font-size:12px;color:var(--pl-muted)}
+.pl-app .pl-live-rh{font-size:11px;color:var(--pl-muted);min-width:34px}
+.pl-app .pl-live-pending-text{font-size:12px;color:var(--pl-warn)}
+.pl-app .pl-live-tag{margin-left:auto;font-size:11px;color:var(--pl-faint)}
+.pl-app .pl-live-team summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;min-height:40px;align-items:center}
+@media (max-width:420px){.pl-app .pl-live-board{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}.pl-app .pl-live-score{font-size:22px}}

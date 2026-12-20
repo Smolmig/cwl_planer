@@ -1476,6 +1476,9 @@ const live=createCwlLive({
    hasClanTag:!!clans.find(c=>c.id===clanId)?.clash_tag,profile:storage.getProfile(),
    canApply:(role==="owner"||!planIsLocked())&&!changedSerial&&!saving&&!blocked&&!hydrating&&!editingDialog()&&navigator.onLine})
 });
+// Read model of the CWL workspace for the app shell: the same decisions and texts as the legacy page (never mutates).
+cloud.live={model:()=>live.workspaceModel(),subscribe:fn=>live.subscribe(fn),commands:{copySwaps:day=>live.copyLiveSwaps(day)}};
+live.subscribe(()=>window.dispatchEvent(new Event("cwl:live")));
 window.CWLArchivedRecap=createArchivedCwlRecapView({
  sb,
  getClanId:()=>cloud.active?clanId:null

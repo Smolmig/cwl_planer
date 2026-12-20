@@ -19,7 +19,8 @@ export function planFromLegacy(plan) {
   if (!plan || !Array.isArray(plan.dayPlans)) return { status: "error", message: "Der Plan wird gerade berechnet.", days: [], counts: {}, playedCounts: {}, notices: [] };
   if (plan.ok === false) {
     const first = plan.conflicts?.[0];
-    return { status: "error", message: (typeof first === "string" ? first : first?.message) || "Der Plan konnte nicht berechnet werden.", days: [], counts: {}, playedCounts: {}, notices: [] };
+    // The existing page keeps showing its day cards (empty lineups, per-day notices) next to the notice, so playing, resetting and copying stay possible: errorDays carries them.
+    return { status: "error", message: (typeof first === "string" ? first : first?.message) || "Der Plan konnte nicht berechnet werden.", days: [], errorDays: clone(plan.dayPlans), counts: {}, playedCounts: {}, notices: [] };
   }
   return { status: "ok", days: clone(plan.dayPlans), counts: clone(plan.counts) || {}, playedCounts: clone(plan.playedCounts) || {}, notices: clone(plan.notices) || [] };
 }
@@ -126,6 +127,39 @@ export function whyFromLegacy(v) {
   return { day: Number(v.day), title: t(v.title), locked: v.locked === true, explanation: t(v.explanation),
     rows: (Array.isArray(v.rows) ? v.rows : []).map(r => ({ id: t(r.id), name: t(r.name), role: t(r.role), before: Number(r.before) || 0, soon: Number(r.soon) || 0, townHall: Number.isInteger(r.townHall) ? r.townHall : null, weight: t(r.weight), selected: r.selected === true })),
     whatIf: { available: v.whatIf?.available === true, people: (Array.isArray(v.whatIf?.people) ? v.whatIf.people : []).map(p => ({ id: t(p.id), name: t(p.name), inLineup: p.inLineup === true })) } };
+}
+
+/** Live CWL workspace as the existing app's cwl-live module describes it (CWLCloud.live.model): one entry per war day. Unknown stays unknown (null / empty text). */
+export function liveDayFromLegacy(d) {
+  const t = x => (x == null ? "" : String(x)), num = x => (Number.isFinite(x) ? x : null);
+  if (!d || typeof d !== "object") return { available: false, day: null, text: "" };
+  if (d.available !== true) return { available: false, day: num(d.day), text: t(d.text) };
+  const side = s => ({ label: t(s?.label), name: t(s?.name), badge: s?.badge ? t(s.badge) : null, badgeAlt: t(s?.badgeAlt) });
+  const row = r => r?.kind === "attack"
+    ? { kind: "attack", attacked: r.attacked === true, stars: num(r.stars), starIcons: t(r.starIcons), starsLabel: t(r.starsLabel), percent: t(r.percent), player: { rh: t(r.player?.rh), name: t(r.player?.name) },
+        target: r.target ? { rh: t(r.target.rh), name: t(r.target.name) } : null, pendingText: t(r.pendingText) }
+    : { kind: "roster", rh: t(r?.rh), name: t(r?.name), tag: t(r?.tag) };
+  const team = x => ({ title: t(x?.title), summary: t(x?.summary), rows: (Array.isArray(x?.rows) ? x.rows : []).map(row), empty: x?.empty ? t(x.empty) : null });
+  const rv = d.review && typeof d.review === "object" ? d.review : null;
+  const w = d.workspace && typeof d.workspace === "object" ? d.workspace : null;
+  return {
+    available: true, day: num(d.day), state: t(d.state), warTag: d.warTag ? t(d.warTag) : null, title: t(d.title), stateLabel: t(d.stateLabel), stateOk: d.stateOk === true,
+    scoreboard: { aria: t(d.scoreboard?.aria), own: side(d.scoreboard?.own), enemy: side(d.scoreboard?.enemy), ownScore: t(d.scoreboard?.ownScore), enemyScore: t(d.scoreboard?.enemyScore), caption: t(d.scoreboard?.caption),
+      destruction: d.scoreboard?.destruction ? { own: t(d.scoreboard.destruction.own), enemy: t(d.scoreboard.destruction.enemy) } : null },
+    enemyHalls: (Array.isArray(d.enemyHalls) ? d.enemyHalls : []).map(x => ({ label: t(x?.label), count: num(x?.count) ?? 0 })),
+    review: rv ? { kind: t(rv.kind), text: t(rv.text), heading: t(rv.heading), out: (rv.out || []).map(t), in: (rv.in || []).map(t), stamp: t(rv.stamp), completed: rv.completed ? { text: t(rv.completed.text) } : null, copyLabel: rv.copyLabel ? t(rv.copyLabel) : null } : null,
+    statusLine: t(d.statusLine), teams: { own: team(d.teams?.own), enemy: team(d.teams?.enemy) },
+    workspace: w ? { phase: t(w.phase), defaultView: t(w.defaultView), tabs: (w.tabs || []).map(x => ({ key: t(x.key), label: t(x.label) })), counts: Array.isArray(w.counts) ? w.counts.map(x => ({ label: t(x.label), value: t(x.value) })) : null,
+      notes: w.notes && typeof w.notes === "object" ? Object.fromEntries(Object.entries(w.notes).map(([k, x]) => [k, t(x)])) : {}, emptyOpen: t(w.emptyOpen), pendingCount: num(w.pendingCount) ?? 0 } : null,
+  };
+}
+export function liveFromLegacy(v) {
+  const none = { mode: "off", fetching: false, offlineReason: "", season: "", fresh: false, active: false, days: {} };
+  if (!v || typeof v !== "object") return none;
+  const days = {};
+  for (const [k, d] of Object.entries(v.days && typeof v.days === "object" ? v.days : {})) { const n = Number(k); if (Number.isInteger(n) && n >= 1) days[n] = liveDayFromLegacy(d); }
+  return { mode: ["postseason", "between", "empty", "live"].includes(v.mode) ? v.mode : "off", fetching: v.fetching === true, offlineReason: v.offlineReason ? String(v.offlineReason) : "",
+    season: v.season ? String(v.season) : "", fresh: v.fresh === true, active: v.active === true, days };
 }
 
 /** Notifications (bell + dialog) as the existing app's model gives them (CWLCloud.notifications). Authorized, ID-only read markers stay in the existing module. */
@@ -270,6 +304,11 @@ export function createLegacySource(win = globalThis) {
     /** Clash comparison of the Kader page on the shell's own nodes (same functions as the existing page: compare, apply, emergency editing, automatic comparison). */
     rosterSync: { embed: els => win.CWLCloud?.embed?.roster?.(els) ?? null },
     /** Notifications of the header bell: same model and commands as the dialog of the existing page (changes of other members, proposals to review). */
+    live: {
+      model: () => liveFromLegacy(win.CWLCloud?.live?.model?.()),
+      subscribe: cb => { win.addEventListener?.("cwl:live", cb); return () => win.removeEventListener?.("cwl:live", cb); },
+      copySwaps: day => win.CWLCloud?.live?.commands?.copySwaps?.(day) ?? { ok: false, reason: "unavailable" },
+    },
     notifications: {
       model: () => notificationsFromLegacy(win.CWLCloud?.notifications?.model?.()),
       subscribe: cb => { win.addEventListener?.("cwl:notifications", cb); return () => win.removeEventListener?.("cwl:notifications", cb); },

@@ -8380,7 +8380,7 @@ window.CWLLegacy={
    liveRefresh:!!(cloud?.active&&cloud.getActiveClanId?.()&&cloud.getActiveClanTag?.()),performance}
  },
  getWhy:day=>{try{return structuredClone(whyModel(Number(day)-1))}catch{return null}},
- getWhyWhatIf:(day,memberId,status)=>{if(!["must","out"].includes(status))return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}];
+ getWhyWhatIf:(day,memberId,status)=>{if(!["auto","must","out"].includes(status))return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}];
   if(!state.members.some(m=>m.id===memberId))return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}];
   try{return structuredClone(whyWhatIfItems(Number(day)-1,memberId,status))}catch{return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}]}},
  getPlan:()=>{if(!lastPlan)return null;try{return structuredClone({ok:lastPlan.ok!==false,conflicts:lastPlan.conflicts||[],notices:lastPlan.notices||[],counts:lastPlan.counts||{},playedCounts:lastPlan.playedCounts||{},dayPlans:lastPlan.dayPlans||[]})}catch{return null}},

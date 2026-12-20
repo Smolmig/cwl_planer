@@ -24,7 +24,8 @@ test("P0 guest/account fixes remain present with two-sided CWL opponent detail U
  assert.match(cloud,/bind\("accountQuickLogout","click",async/);
  assert.match(cloud,/storage\.saveJson\(\)/);
  assert.match(live,/const opponentAttackRows=cwlAttackRows\(round,"opponent"\)/);
- assert.match(live,/opponentAttackRows\.map\(renderAttackRow\)/);
+ assert.match(live,/team\("Gegnerteam",enemy,opponentAttackRows,/);
+ assert.match(live,/rows\.map\(attackRow\)/);
  assert.match(live,/cwl-live-team-own/);
  assert.match(live,/cwl-live-team-enemy/);
  assert.match(core,/export function cwlAttackRows\(round,side="clan"\)/);

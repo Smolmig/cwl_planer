@@ -81,16 +81,17 @@ export function openWhyDialog(ctx, day) {
   if (model.whatIf.available) {
     const people = model.whatIf.people, result = h("div", { class: "pl-stack pl-whatif-result", role: "status", "aria-live": "polite", "data-key": "whatif-result" });
     const player = h("select", { class: "pl-select", id: "whatif-player", "data-key": "whatif-player", "aria-label": "Spieler" }, people.map(p => h("option", { value: p.id, text: p.name })));
-    const rule = h("select", { class: "pl-select", id: "whatif-rule", "data-key": "whatif-rule", "aria-label": "Hypothetische Regel" }, [h("option", { value: "must", text: "MUSS" }), h("option", { value: "out", text: "RAUS" })]);
+    const rule = h("select", { class: "pl-select", id: "whatif-rule", "data-key": "whatif-rule", "aria-label": "Testweise Tagesregel auswählen" }, [h("option", { value: "auto", text: "AUTO · Planer entscheidet" }), h("option", { value: "must", text: "MUSS · einsetzen" }), h("option", { value: "out", text: "RAUS · aussetzen" })]);
     const suggest = () => { const p = people.find(x => x.id === player.value); rule.value = p?.inLineup ? "out" : "must"; result.replaceChildren(); };
-    const run = button("Simulation starten", { key: "whatif-run", disabled: !people.length, onClick: () => {
+    const run = button("Auswirkungen berechnen", { key: "whatif-run", disabled: !people.length, onClick: () => {
       result.replaceChildren(...api.whyWhatIf(day, player.value, rule.value).map(i => i.kind === "heading" ? h("h4", { text: i.text }) : i.kind === "foot" ? h("p", { class: "pl-hint", text: i.text }) : h("p", { class: i.conflict ? "pl-whatif-conflict" : "pl-muted", text: i.text })));
     } });
     player.addEventListener("change", suggest); rule.addEventListener("change", () => result.replaceChildren()); suggest();
-    body.append(h("details", { class: "pl-whatif", "data-key": "whatif" }, h("summary", { text: "Was wäre wenn?" }),
+    body.append(h("details", { class: "pl-whatif", "data-key": "whatif" }, h("summary", {}, "Was wäre, wenn …? ", h("small", { class: "pl-hint", text: "Tagesregel unverbindlich testen" })),
       h("div", { class: "pl-stack", style: "margin-top:10px" },
+        h("p", { class: "pl-hint", text: "Die Vorschau rechnet den gesamten CWL-Plan mit dem bisherigen fairen Planer neu. Sie speichert nichts und ändert keine Clash-Aufstellung." }),
         h("div", { class: "pl-field" }, h("label", { for: "whatif-player", text: "Spieler" }), player),
-        h("div", { class: "pl-field" }, h("label", { for: "whatif-rule", text: "Hypothetische Regel" }), rule), run, result)));
+        h("div", { class: "pl-field" }, h("label", { for: "whatif-rule", text: "Tagesregel" }), rule), run, result)));
   }
   return openDialog({ title: model.title, body, wide: true });
 }

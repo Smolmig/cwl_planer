@@ -83,6 +83,19 @@ test("Planung zuruecksetzen / neue CWL starten: gleiche Beschriftung, Bestaetigu
   const label=async p=>p.evaluate(()=>document.getElementById("manageCwlBtn").textContent);
   assert.equal(plain(await shell.locator(key("plan-manage")).textContent()),plain(await label(legacy)),"ohne gespielten Tag: Planung zuruecksetzen");
   assert.match(await label(legacy),/Planung zurücksetzen/);
+  // Planung zuruecksetzen (ohne gespielten Tag): Rueckfrage ist Pflicht, Abbrechen aendert nichts, Bestaetigen setzt die Tagesregeln zurueck
+  for(const p of [legacy,shell])await p.evaluate(()=>{state.members[0].statuses[1]="must";renderAll()});
+  const rules=p=>p.evaluate(()=>state.members.map(m=>m.statuses.join()));
+  await autoAnswer(shell,"cancel");await shell.locator(key("plan-manage")).click();await idle(shell);
+  const askedReset=await shell.evaluate(()=>window.__asked);
+  assert.equal(askedReset.length,1,"genau eine Rueckfrage vor dem Zuruecksetzen");assert.equal(askedReset[0].title,"Planung zurücksetzen?");assert.match(askedReset[0].message,/^Tagesregeln werden zurückgesetzt\. Mitglieder, Dabei\/Fix, Prio, RH und 3★-Stärke bleiben erhalten\./);
+  assert.equal((await rules(shell))[0],"auto,must,auto,auto,auto,auto,auto","abgebrochen: Tagesregel bleibt");
+  assert.deepEqual(await shell.evaluate(()=>window.CWLLegacy.commands.plan.manage()),{ok:false,reason:"cancelled"});
+  await autoAnswer(shell,"confirm");await autoAnswer(legacy,"confirm");
+  await legacy.evaluate(()=>document.getElementById("manageCwlBtn").click());await legacy.waitForFunction(()=>state.members[0].statuses[1]==="auto");
+  await shell.locator(key("plan-manage")).click();await shell.waitForFunction(()=>state.members[0].statuses[1]==="auto");await idle(shell);
+  assert.deepEqual(await rules(shell),await rules(legacy),"gleicher Zustand wie nach dem Altknopf");assert.deepEqual((await rules(shell))[0],"auto,auto,auto,auto,auto,auto,auto");
+  assert.equal((await shell.evaluate(()=>window.__asked))[0].title,(await legacy.evaluate(()=>window.__asked))[0].title,"gleiche Rueckfrage");
   // Abbrechen aendert nichts
   await autoAnswer(shell,"cancel");const before=await shell.evaluate(()=>JSON.stringify([state.locks,state.archives.length]));
   await lockDay1(legacy);await lockDay1(shell);await idle(shell);
@@ -205,10 +218,10 @@ test("Auswahl erklaert: gleiche Zeilen, Texte und Was-waere-wenn-Ergebnis wie da
   await page.evaluate(()=>document.querySelector('.why-day-btn[data-day="1"]').click());
   const legacy=await page.evaluate(()=>({title:document.getElementById("whyTitle").textContent,expl:document.getElementById("whyExplanation").textContent,
    rows:[...document.querySelectorAll("#whyRoster .why-row")].map(r=>[r.querySelector("b").textContent,r.querySelector(".statusline").textContent,r.querySelector(".badge").textContent].map(t=>t.replace(/\s+/g," ").trim())),
-   whatIfVisible:!document.getElementById("whyWhatIf").hidden,player:document.getElementById("whyWhatIfPlayer").value,rule:document.getElementById("whyWhatIfStatus").value}));
+   whatIfVisible:!document.getElementById("whyWhatIf").hidden,options:[...document.getElementById("whyWhatIfStatus").options].map(o=>o.textContent),intro:document.querySelector("#whyWhatIf .why-whatif-inner > p").textContent.replace(/\s+/g," ").trim(),runLabel:document.getElementById("whyWhatIfRun").textContent,ruleLabel:document.querySelector('label[for="whyWhatIfStatus"]').firstChild.textContent.trim(),summary:document.querySelector("#whyWhatIf summary").textContent.replace(/\s+/g," ").trim(),player:document.getElementById("whyWhatIfPlayer").value,rule:document.getElementById("whyWhatIfStatus").value}));
   const refs={};
-  for(const [who,rule] of [["m1","out"],["m6","must"]]){
-   refs[who]=await page.evaluate(({who,rule})=>{const p=document.getElementById("whyWhatIfPlayer"),r=document.getElementById("whyWhatIfStatus");p.value=who;r.value=rule;document.getElementById("whyWhatIfRun").click();
+  for(const [who,rule] of [["m1","out"],["m6","must"],["m1","auto"]]){
+   refs[who+rule]=await page.evaluate(({who,rule})=>{const p=document.getElementById("whyWhatIfPlayer"),r=document.getElementById("whyWhatIfStatus");p.value=who;r.value=rule;document.getElementById("whyWhatIfRun").click();
     return [...document.getElementById("whyWhatIfResult").children].map(n=>n.tagName+":"+n.textContent.replace(/\s+/g," ").trim())},{who,rule});
   }
   await page.evaluate(()=>closeModalById("whyModal"));
@@ -221,15 +234,20 @@ test("Auswahl erklaert: gleiche Zeilen, Texte und Was-waere-wenn-Ergebnis wie da
   assert.ok(shellRows.length>=6);assert.deepEqual(shellRows,legacy.rows);
   assert.equal(await page.locator(D+bare("whatif")).count(),legacy.whatIfVisible?1:0);
   assert.equal(await page.locator(D+bare("whatif-player")).inputValue(),legacy.player,"gleiche Vorauswahl");assert.equal(await page.locator(D+bare("whatif-rule")).inputValue(),legacy.rule);
+  assert.equal(norm(await page.locator(D+bare("whatif")+" summary").textContent()),legacy.summary);
   await page.locator(D+bare("whatif")+" summary").click();
-  for(const [who,rule] of [["m1","out"],["m6","must"]]){
+  assert.deepEqual(await page.locator(D+bare("whatif-rule")+" option").allTextContents(),legacy.options,"gleiche Tagesregeln inkl. AUTO");assert.deepEqual(legacy.options,["AUTO · Planer entscheidet","MUSS · einsetzen","RAUS · aussetzen"]);
+  assert.equal(norm(await page.locator(D+bare("whatif")+" .pl-stack > p.pl-hint").first().textContent()),legacy.intro);assert.match(legacy.intro,/^Die Vorschau rechnet den gesamten CWL-Plan/);
+  assert.equal(norm(await page.locator(D+bare("whatif-run")).textContent()),legacy.runLabel);assert.equal(legacy.runLabel,"Auswirkungen berechnen");
+  assert.equal(norm(await page.locator(D+'label[for="whatif-rule"]').textContent()),legacy.ruleLabel);assert.equal(legacy.ruleLabel,"Tagesregel");
+  for(const [who,rule] of [["m1","out"],["m6","must"],["m1","auto"]]){
    await page.locator(D+bare("whatif-player")).selectOption(who);await page.locator(D+bare("whatif-rule")).selectOption(rule);
    await page.locator(D+bare("whatif-run")).click();
    const got=await page.locator(D+bare("whatif-result")+" > *").evaluateAll(ns=>ns.map(n=>n.textContent.replace(/\s+/g," ").trim()));
-   assert.ok(got.length>=3,"Ergebnis vorhanden: "+got.length);assert.deepEqual(got,refs[who].map(x=>x.replace(/^[A-Z0-9]+:/,"")),who+" "+rule);
-   assert.match(got.at(-1),/^Nur Simulation\. Es wurde nichts geändert oder gespeichert\./);
+   assert.ok(got.length>=(rule==="auto"?1:3),"Ergebnis vorhanden: "+got.length);assert.deepEqual(got,refs[who+rule].map(x=>x.replace(/^[A-Z0-9]+:/,"")),who+" "+rule);
+   if(rule!=="auto")assert.match(got.at(-1),/^Nur Simulation\. Es wurde nichts geändert oder gespeichert\./);else assert.ok(!/nicht verfügbar/.test(got.join(" ")),"AUTO wird simuliert, nicht abgelehnt");
   }
-  assert.notDeepEqual(refs.m1,refs.m6,"die beiden Simulationen unterscheiden sich");
+  assert.notDeepEqual(refs.m1out,refs.m6must,"die beiden Simulationen unterscheiden sich");
   await page.keyboard.press("Escape");await idle(page);
   // Nichts wurde veraendert
   assert.deepEqual(await page.evaluate(()=>state.members.map(m=>m.statuses.join())),Array(6).fill("auto,auto,auto,auto,auto,auto,auto"));
@@ -256,5 +274,30 @@ test("Bilder: Plan-Werkzeuge im Rahmen der Shell",{timeout:420000,skip:!process.
   await page.locator('dialog.pl-dialog '+bare("whatif")+" summary").click();await page.locator('dialog.pl-dialog '+bare("whatif-run")).click();await shoot(page,"auswahl-erklaert");
   await page.keyboard.press("Escape");
   const local=await openLocal(browser,s.address().port);await seedLocal(local);await mountShell(local);await gotoPlan(local);await local.locator(key("day:2")).click();await idle(local);await shoot(local,"plan-lokal");
+ }finally{await browser.close();s.close()}
+});
+
+test("Plan nicht berechenbar: Tagesleiste, Bestaetigen, Zuruecksetzen und Kopieren bleiben wie in der Altseite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,legacy=await openLocal(browser,port),shell=await openLocal(browser,port);
+  for(const p of [legacy,shell])await p.evaluate(()=>{state.members=[1,2].map(i=>({...freshMember("S"+i),id:"m"+i,townHall:15,participating:true}));state.config.slots=15;state.locks=Array.from({length:7},()=>({locked:false,lineup:[]}));renderAll()});
+  assert.equal(await legacy.evaluate(()=>lastPlan.ok),false,"Altseite: Plan nicht berechenbar");
+  const conflict=await legacy.evaluate(()=>lastPlan.conflicts[0]);assert.match(conflict,/^Tag 1: Nur 2 von 15 benötigten Spielern verfügbar\./);
+  await clip(shell);await mountShell(shell);await gotoPlan(shell);
+  assert.match(norm(await shell.locator(S+".pl-banner").filter({hasText:"Plan nicht berechenbar"}).first().textContent()),new RegExp("Plan nicht berechenbar.*"+conflict.slice(0,20)));
+  for(const k of ["day:1","day:7","plan-manage","dayview:all","lock","why:1","copy"])assert.equal(await shell.locator(key(k)).count(),1,"vorhanden: "+k);
+  const legacyButtons=await legacy.evaluate(()=>[...document.querySelectorAll("#view-plan button")].filter(b=>b.offsetParent).map(b=>b.textContent.replace(/\s+/g," ").trim()));
+  for(const label of ["Gesamtplan kopieren","↻ Planung zurücksetzen","Manuell als gespielt bestätigen"])assert.ok(legacyButtons.includes(label),"Altseite bietet: "+label);
+  assert.equal(plain(await shell.locator(key("plan-manage")).textContent()),"Planung zurücksetzen");
+  // Zuruecksetzen mit Rueckfrage funktioniert auch hier
+  await autoAnswer(shell,"cancel");await shell.locator(key("plan-manage")).click();await idle(shell);
+  assert.equal((await shell.evaluate(()=>window.__asked))[0].title,"Planung zurücksetzen?");
+  // Bestaetigen oeffnet den Editor fuer den Tag wie in der Altseite
+  await shell.locator(key("lock")).click();await shell.waitForSelector("dialog.pl-dialog",{timeout:10000});
+  await shell.keyboard.press("Escape");await idle(shell);
+  // Plan kopieren erzeugt Text ohne Fehler
+  await shell.locator(key("copy")).click();await idle(shell);
+  assert.deepEqual(shell.errors,[]);
  }finally{await browser.close();s.close()}
 });
