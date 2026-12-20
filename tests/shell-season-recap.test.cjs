@@ -166,7 +166,8 @@ test("Saison und Rueckblick: eigene Zeilen hervorgehoben, Bonussterne, Wappen nu
   await b.locator(key("season-tab:group")).click();await idle(b);
   await b.evaluate(()=>{const st=window.__planner.store.get().season,v=st.views.group,rows=v.rows.map((r,i)=>({...r,badge:i===0?"https://example.invalid/b.png":i===1?"javascript:alert(1)":"http://example.invalid/c.png"}));
    window.__planner.store.set({season:{...st,views:{...st.views,group:{...v,rows}}}})});await idle(b);
-  assert.deepEqual(requested.filter(u=>/example\.invalid/.test(u)),["https://example.invalid/b.png"],"nur die https-Adresse wird geladen");
+  for(let i=0;i<50&&!requested.includes("https://example.invalid/b.png");i++)await b.waitForTimeout(100);await b.waitForTimeout(300);
+  assert.deepEqual([...new Set(requested.filter(u=>/example\.invalid/.test(u)))],["https://example.invalid/b.png"],"nur die https-Adresse wird geladen");
   assert.ok(await b.locator(S+"[data-key=season-content] .pl-season-badge-ph").count()>=1,"Platzhalter fuer unsichere Adressen");
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  }finally{await browser.close();s.close()}

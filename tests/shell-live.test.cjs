@@ -208,10 +208,12 @@ test("Wappen: nur https-Adressen werden geladen, sonst Platzhalter (auch bei fre
  try{
   const port=s.address().port,page=await openLive(browser,port);await mountShell(page);await gotoPlan(page);await page.locator(key("day:2")).click();await idle(page);
   assert.equal(await page.locator(S+".pl-live-day img").count(),0,"ohne Wappen-URL Platzhalter");
+  const requested=[];page.on("request",r=>requested.push(r.url())); // the image of a blocked host fails at once and is replaced by the placeholder, so watch the requests, not the DOM
   await page.evaluate(()=>{const st=window.__planner.store.get().live;const days={...st.days};days[2]={...days[2],scoreboard:{...days[2].scoreboard,own:{...days[2].scoreboard.own,badge:"javascript:alert(1)"},enemy:{...days[2].scoreboard.enemy,badge:"https://example.invalid/b.png"}}};window.__planner.store.set({live:{...st,days}})});
   await idle(page);
-  const imgs=await page.locator(S+".pl-live-day img").evaluateAll(l=>l.map(i=>i.getAttribute("src")));
-  assert.deepEqual(imgs,["https://example.invalid/b.png"],"javascript:-Adresse wird nie geladen");
+  for(let i=0;i<50&&!requested.includes("https://example.invalid/b.png");i++)await page.waitForTimeout(100);await page.waitForTimeout(300);
+  assert.deepEqual([...new Set(requested.filter(u=>/example\.invalid|^javascript:/.test(u)))],["https://example.invalid/b.png"],"nur die https-Adresse wird angefragt, javascript:-Adresse nie");
+  assert.ok(await page.locator(S+".pl-live-day .pl-live-badge-ph").count()>=1,"Platzhalter fuer die unsichere Adresse");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
