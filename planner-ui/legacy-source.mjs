@@ -105,6 +105,29 @@ export function archivesFromLegacy(list) {
     playedCount: Number.isInteger(a.playedCount) ? a.playedCount : null, complete: a.complete === true, sourceSeason: a.sourceSeason || null, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : null }));
 }
 
+/** Plan page tools as the existing app computes them (CWLLegacy.getPlanTools): buttons, labels and the performance lines per player. Unknown stays unknown. */
+export function planToolsFromLegacy(v) {
+  if (!v || typeof v !== "object") return null;
+  const t = x => (x == null ? "" : String(x));
+  const performance = {};
+  for (const [id, p] of Object.entries(v.performance && typeof v.performance === "object" ? v.performance : {})) {
+    if (!p || typeof p !== "object") continue;
+    performance[id] = { local: p.local === true, metric: p.metric == null ? null : t(p.metric), lines: (Array.isArray(p.lines) ? p.lines : []).filter(l => l && typeof l === "object").map(l => ({ cls: t(l.cls), label: t(l.label), title: t(l.title) })) };
+  }
+  return { manage: { visible: v.manage?.visible === true, label: t(v.manage?.label) }, apiLinked: v.apiLinked === true,
+    metric: { enabled: v.metric?.enabled === true, value: v.metric?.value === "current-cwl" ? "current-cwl" : "combined" },
+    dayView: v.dayView === "all" ? "all" : "single", liveRefresh: v.liveRefresh === true, performance };
+}
+
+/** "Auswahl erklärt" of one day (CWLLegacy.getWhy). */
+export function whyFromLegacy(v) {
+  if (!v || typeof v !== "object") return null;
+  const t = x => (x == null ? "" : String(x));
+  return { day: Number(v.day), title: t(v.title), locked: v.locked === true, explanation: t(v.explanation),
+    rows: (Array.isArray(v.rows) ? v.rows : []).map(r => ({ id: t(r.id), name: t(r.name), role: t(r.role), before: Number(r.before) || 0, soon: Number(r.soon) || 0, townHall: Number.isInteger(r.townHall) ? r.townHall : null, weight: t(r.weight), selected: r.selected === true })),
+    whatIf: { available: v.whatIf?.available === true, people: (Array.isArray(v.whatIf?.people) ? v.whatIf.people : []).map(p => ({ id: t(p.id), name: t(p.name), inLineup: p.inLineup === true })) } };
+}
+
 /** Order, sort choices, row metrics and tool access of the Kader list as the existing app computes them (CWLLegacy.getMembersView). Unknown stays unknown. */
 export function memberViewFromLegacy(v) {
   if (!v || typeof v !== "object" || !Array.isArray(v.order)) return null;
@@ -121,7 +144,7 @@ export function memberViewFromLegacy(v) {
     order: v.order.map(String), perf };
 }
 
-export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, storageIssue, memberView, loading = false } = {}) {
+export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, storageIssue, memberView, planTools, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
   const locks = Array.isArray(profile.locks) ? profile.locks : [];
@@ -141,7 +164,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
     days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
-    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus), storageIssue: storageIssueFromLegacy(storageIssue), memberView: memberViewFromLegacy(memberView),
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus), storageIssue: storageIssueFromLegacy(storageIssue), memberView: memberViewFromLegacy(memberView), planTools: planToolsFromLegacy(planTools),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -156,7 +179,7 @@ const ACCOUNT_COMMANDS = ["selectClan", "refresh", "logout", "saveAlias", "creat
 const INACTIVE_STATS = Object.freeze({ ready: false, loading: false, active: false, clanId: null, version: 0, error: null, wars: [], attacks: [], missedEvents: [], groups: [], conflicts: [], memberTags: [], memberProfiles: [], collector: null });
 
 export function createLegacySource(win = globalThis) {
-  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), memberView: win.CWLLegacy?.getMembersView?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
+  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), memberView: win.CWLLegacy?.getMembersView?.(), planTools: win.CWLLegacy?.getPlanTools?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
     kind: "cloud",
@@ -237,6 +260,16 @@ export function createLegacySource(win = globalThis) {
     },
     /** Clash comparison of the Kader page on the shell's own nodes (same functions as the existing page: compare, apply, emergency editing, automatic comparison). */
     rosterSync: { embed: els => win.CWLCloud?.embed?.roster?.(els) ?? null },
+    /** Plan page tools: reset / new CWL / archive, swap text, performance display, day view, CWL data, "Auswahl erklärt" with what-if; same functions as the plan page of the existing app. */
+    planTools: {
+      manage: () => win.CWLLegacy?.commands?.plan?.manage?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      copyChanges: day => win.CWLLegacy?.commands?.plan?.copyChanges?.(day) ?? { ok: false, reason: "unavailable" },
+      setMetric: value => win.CWLLegacy?.commands?.plan?.setMetric?.(value) ?? { ok: false, reason: "unavailable" },
+      setDayView: mode => win.CWLLegacy?.commands?.plan?.setDayView?.(mode) ?? { ok: false, reason: "unavailable" },
+      refreshLive: () => win.CWLLegacy?.commands?.plan?.refreshLive?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      why: day => whyFromLegacy(win.CWLLegacy?.getWhy?.(day)),
+      whyWhatIf: (day, id, status) => (win.CWLLegacy?.getWhyWhatIf?.(day, id, status) ?? []).filter(i => i && ["line", "heading", "foot"].includes(i.kind)).map(i => ({ kind: i.kind, text: String(i.text ?? ""), conflict: i.conflict === true })),
+    },
     /** Roster tools of the Kader page: add, many, import, template, selection tools (local lists), remove, display sort/metric; same functions as the buttons of the existing page. */
     members: {
       add: name => win.CWLLegacy?.commands?.members?.add?.(name) ?? Promise.resolve({ ok: false, reason: "unavailable" }),

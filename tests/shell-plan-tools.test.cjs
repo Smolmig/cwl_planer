@@ -1,0 +1,260 @@
+"use strict";
+// Plan-Werkzeuge im Rahmen der Shell vs. bestehende Plan-Seite: Planung zuruecksetzen / neue CWL, Wechseltext, Leistungsanzeige, Tagesansicht,
+// Aufstellung einklappen, CWL-Daten, "Auswahl erklaert" mit Was-waere-wenn. Dieselben Funktionen, Texte und Folgen. Serverantworten sind feste Testdaten (fake-supabase).
+const {test}=require("node:test");
+const assert=require("node:assert/strict");
+const fs=require("node:fs");
+const path=require("node:path");
+const http=require("node:http");
+const {chromium}=require("playwright");
+const fake=require("./helpers/fake-supabase.cjs");
+const root=path.join(__dirname,"..");
+
+function serve(){
+ return http.createServer((req,res)=>{
+  const name=new URL(req.url||"/","http://x").pathname.slice(1)||"cloud-app.html";
+  if(/^[a-zA-Z0-9_-]+\.(html|js|mjs|css|json)$/.test(name)&&fs.existsSync(path.join(root,name))){
+   res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":name.endsWith(".json")?"application/json":"text/javascript"});res.end(fs.readFileSync(path.join(root,name)));return}
+  res.writeHead(404);res.end("");
+ });
+}
+const css=["shell-tokens.css","shell-components.css"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
+const OWN="#8GQ2P";
+const member=(i,extra={})=>({id:"m"+i,name:"Spieler "+i,townHall:15,participating:true,fixed:false,statuses:Array(7).fill("auto"),threeStar:"unknown",priority:0,...extra});
+const profile=()=>({id:"p1",name:"Testclan",config:{slots:4,days:7},members:[1,2,3,4,5,6].map(i=>member(i,{playerTag:"#PYL"+"QGRJCUV"[i]})),archives:[],locks:Array.from({length:7},()=>({locked:false,lineup:[]}))});
+const world=(role="owner",tag=null)=>({
+ session:{user:{id:"u1",email:"u1@example.invalid"}},users:[{id:"u1",email:"u1@example.invalid",password:"geheim123"}],
+ db:{cwl_clans:[{id:"c1",name:"Testclan",clash_tag:tag,owner_user_id:"u9"}],
+  cwl_clan_memberships:[{clan_id:"c1",user_id:"u1",role,display_name:"Olli",joined_at:"2026-01-01T00:00:00Z"},{clan_id:"c1",user_id:"u9",role:"owner",display_name:"Chef",joined_at:"2026-01-01T00:00:00Z"}],
+  cwl_cloud_profiles:[{clan_id:"c1",revision:3,profile_json:profile()}],cwl_profile_snapshots:[],
+  cwl_group_archives:[],cwl_own_lineup_archives:[],cwl_change_events:[],cwl_plan_review_state:[],cwl_plan_suggestions:[],cwl_clan_presence:[],cwl_clan_invites:[],cwl_access_blocks:[]}
+});
+async function newPage(browser,port,w,vp={width:1280,height:900}){
+ const ctx=await browser.newContext({viewport:vp,acceptDownloads:true});
+ const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+ await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
+ await fake.install(page,w);
+ await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+ return page;
+}
+const openCloud=async(browser,port,w)=>{const page=await newPage(browser,port,w);
+ await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>0,null,{timeout:30000});return page};
+const openLocal=async(browser,port)=>{const page=await newPage(browser,port,{session:null,users:[],db:{}});
+ await page.waitForFunction(()=>window.CWLLegacy?.getProfile?.()&&document.getElementById("newProfileBtn")?.onclick&&typeof addMemberByName==="function",null,{timeout:30000});return page};
+const mountShell=async page=>{await page.addStyleTag({content:css});await page.evaluate(async()=>{
+ const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.74.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.74.0"));
+ const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
+ window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})});
+ await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"})};
+const idle=page=>page.evaluate(()=>window.__planner.whenIdle());
+const go=async(page,hash,sel)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForSelector("#app-shell-root "+sel,{timeout:15000});await idle(page)};
+const norm=t=>String(t||"").replace(/\s+/g," ").trim();
+const S='#app-shell-root ';
+const key=k=>S+'[data-key="'+k+'"]';
+const bare=k=>'[data-key="'+k+'"]';
+const ask=async(page,button,input)=>{await page.waitForSelector('[data-key="ask:'+button+'"]',{timeout:10000});if(input!==undefined)await page.locator('[data-key="ask-input"]').fill(input);await page.locator('[data-key="ask:'+button+'"]').click();await idle(page)};
+/** Antwort auf die Dialoge der bestehenden Seite ohne Bedienung (derselbe Haken, den die Shell nutzt). */
+const autoAnswer=(page,value)=>page.evaluate(value=>{window.__asked=[];window.CWLShellDialogs={ask:async o=>{window.__asked.push({title:o.title,message:o.message,buttons:(o.buttons||[]).map(b=>b.text)});return{value,input:o.inputValue??""}}}},value);
+const pickFile=async(page,name,buf)=>{const fc=page.waitForEvent("filechooser");await page.locator(key("m-import")).click();await (await fc).setFiles({name,mimeType:"text/csv",buffer:Buffer.from(buf)})};
+const seed=(page,specs)=>page.evaluate(specs=>{
+ state.members=specs.map(s=>({...freshMember(s.name),...s}));state.archivedMembers=[];state.config.memberSort="manual";
+ state.locks=Array.from({length:7},()=>({locked:false,lineup:[]}));
+ if(window.__lock){state.locks[0]={locked:true,lineup:window.__lock,snapshots:{}}}
+ renderAll()},specs);
+const snap=page=>page.evaluate(()=>({members:state.members.map(({id,...m})=>m),archived:state.archivedMembers.map(({id,...m})=>m),sort:state.config.memberSort}));
+const names=page=>page.locator(S+".pl-member .pl-row-title").allTextContents();
+
+const IDS=[1,2,3,4,5,6].map(i=>"m"+i);
+const seedLocal=page=>page.evaluate(()=>{
+ state.members=[1,2,3,4,5,6].map(i=>({...freshMember("Spieler "+i),id:"m"+i,townHall:15,participating:true,threeStar:i===2?"high":"unknown"}));state.archivedMembers=[];state.config.slots=4;
+ state.locks=Array.from({length:7},()=>({locked:false,lineup:[]}));renderAll()});
+const lockDay1=page=>page.evaluate(()=>{const ids=lastPlan.dayPlans[0].lineup.slice();state.locks[0]={locked:true,lineup:ids,snapshots:Object.fromEntries(state.members.filter(m=>ids.includes(m.id)).map(m=>[m.id,{name:m.name}]))};renderAll()});
+const clip=page=>page.evaluate(()=>{window.__copied=null;Object.defineProperty(navigator,"clipboard",{value:{writeText:async t=>{window.__copied=String(t)}},configurable:true})});
+const plain=t=>norm(t).replace(/^[^\p{L}\p{N}]+/u,"");
+const gotoPlan=async page=>{await go(page,"#/plan",bare("day:1"))};
+const worldC=(role="owner",tag=OWN)=>{const w=world(role,tag);return w};
+
+test("Planung zuruecksetzen / neue CWL starten: gleiche Beschriftung, Bestaetigung und Folgen wie der Knopf der bestehenden Seite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,legacy=await openLocal(browser,port),shell=await openLocal(browser,port);
+  for(const p of [legacy,shell])await seedLocal(p);
+  await mountShell(shell);await gotoPlan(shell);
+  const label=async p=>p.evaluate(()=>document.getElementById("manageCwlBtn").textContent);
+  assert.equal(plain(await shell.locator(key("plan-manage")).textContent()),plain(await label(legacy)),"ohne gespielten Tag: Planung zuruecksetzen");
+  assert.match(await label(legacy),/Planung zurücksetzen/);
+  // Abbrechen aendert nichts
+  await autoAnswer(shell,"cancel");const before=await shell.evaluate(()=>JSON.stringify([state.locks,state.archives.length]));
+  await lockDay1(legacy);await lockDay1(shell);await idle(shell);
+  assert.equal(plain(await shell.locator(key("plan-manage")).textContent()),plain(await label(legacy)),"mit gespieltem Tag: Neue CWL starten");
+  assert.match(await label(legacy),/Neue CWL starten/);
+  await autoAnswer(shell,"cancel");await shell.locator(key("plan-manage")).click();await idle(shell);
+  assert.equal(await shell.evaluate(()=>state.locks[0].locked),true,"abgebrochen: Tag bleibt gespielt");
+  assert.equal(await shell.evaluate(()=>state.archives.length),0,"abgebrochen: kein Archiv");
+  // Bestaetigen: dieselbe Folge wie der Altknopf
+  await autoAnswer(legacy,"confirm");await autoAnswer(shell,"confirm");
+  await legacy.evaluate(()=>document.getElementById("manageCwlBtn").click());await legacy.waitForFunction(()=>state.archives.length===1);
+  await shell.locator(key("plan-manage")).click();await shell.waitForFunction(()=>state.archives.length===1);await idle(shell);
+  const res=p=>p.evaluate(()=>({locks:state.locks.map(l=>l.locked),archives:JSON.parse(JSON.stringify(state.archives.map(({id,createdAt,...a})=>a),(k,v)=>k==='capturedAt'?undefined:v)),members:state.members.length}));
+  assert.deepEqual(await res(shell),await res(legacy),"gleicher Zustand nach Neustart");
+  assert.deepEqual((await res(shell)).locks,Array(7).fill(false));
+  assert.equal((await shell.evaluate(()=>window.__asked.map(a=>a.title)))[0],(await legacy.evaluate(()=>window.__asked.map(a=>a.title)))[0],"gleiche Rueckfrage");
+  assert.match(plain(await shell.locator(key("plan-manage")).textContent()),/Planung zurücksetzen/,"Beschriftung folgt dem neuen Stand");
+  // Befehl direkt: Antwort ok nach Bestaetigung, abgebrochen nach Abbruch
+  await lockDay1(shell);await autoAnswer(shell,"cancel");
+  assert.deepEqual(await shell.evaluate(()=>window.CWLLegacy.commands.plan.manage()),{ok:false,reason:"cancelled"});
+  await autoAnswer(shell,"confirm");
+  assert.deepEqual(await shell.evaluate(()=>window.CWLLegacy.commands.plan.manage()),{ok:true,draft:false});
+  for(const p of [legacy,shell])assert.deepEqual(p.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Wechseltext, Tagesansicht und Einklappen: gleicher Text wie der Knopf der Altseite, Einstellung wird gespeichert",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openLocal(browser,port);
+  await seedLocal(page);await clip(page);await mountShell(page);await gotoPlan(page);
+  assert.equal(await page.locator(S+".pl-lineup").count(),1,"Einzeltag ist die Voreinstellung (ohne gespeicherte Wahl)");
+  assert.equal(await page.evaluate(()=>localStorage.getItem(UI_SETTINGS_KEY)),null,"nichts gespeichert");
+  assert.equal(await page.locator(key("copy-changes:1")).count(),0,"Tag 1 hat keinen Wechsel");
+  await page.locator(key("day:2")).click();await idle(page);
+  assert.match(plain(await page.locator(key("copy-changes:2")).textContent()),/^Wechseltext kopieren$/);
+  await page.evaluate(()=>document.querySelector('.copy-changes[data-day="1"]').click());const legacyText=await page.evaluate(()=>window.__copied);
+  await page.evaluate(()=>{window.__copied=null});
+  await page.locator(key("copy-changes:2")).click();await page.waitForFunction(()=>window.__copied);
+  assert.equal(await page.evaluate(()=>window.__copied),legacyText);assert.match(legacyText,/^Tag 2 · theoretische Plan-Rotation \(ohne Clash-Abgleich\)\n🔴 Raus: .+\n🟢 Rein: .+/);
+  // Leistungsanzeige lokal: Staerke wie die Altseite
+  const strength=await page.locator(S+'[data-perf-id="m2"]').first().textContent();assert.equal(norm(strength),"3★ hoch".replace("3★ hoch",norm(await page.evaluate(()=>STRENGTH_SHORT.high))));
+  // Tagesansicht
+  await page.locator(key("dayview:all")).click();await idle(page);
+  assert.equal(await page.locator(S+".pl-lineup").count(),7,"alle sieben Tage");
+  assert.equal(await page.evaluate(()=>uiSettings.dayViewMode),"all");assert.equal(await page.evaluate(()=>JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)).dayViewMode),"all","gespeichert wie in der Altseite");
+  assert.equal(await page.evaluate(()=>document.getElementById("allDaysMode").classList.contains("active")),true,"Altseite zeigt denselben Modus");
+  await page.locator(key("day:3")).click();await idle(page);
+  assert.equal(await page.locator(S+".pl-lineup").count(),1,"Tagesknopf wechselt wie in der Altseite zur Einzelansicht");assert.equal(await page.evaluate(()=>uiSettings.dayViewMode),"single");
+  // Einklappen
+  assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),1);
+  await page.locator(key("lineup-toggle:3")).click();await idle(page);
+  assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),0);assert.equal(await page.locator(key("lineup-toggle:3")).getAttribute("aria-expanded"),"false");
+  await page.locator(key("lineup-toggle:3")).click();await idle(page);assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),1);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Clash-Clan: kein manueller Neustart, Plan-Rotation (ohne Clash), Leistungsanzeige und CWL-Daten wie die bestehende Seite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openCloud(browser,port,worldC("owner",OWN));
+  await clip(page);await mountShell(page);await gotoPlan(page);
+  assert.equal(await page.locator(key("plan-manage")).count(),0,"Altseite verbirgt den Knopf im Clash-Clan");assert.equal(await page.evaluate(()=>document.getElementById("manageCwlBtn").hidden),true);
+  assert.deepEqual(await page.evaluate(()=>window.CWLLegacy.commands.plan.manage()),{ok:false,reason:"managed_by_clash"});
+  await page.locator(key("day:2")).click();await idle(page);
+  assert.match(plain(await page.locator(key("copy-changes:2")).textContent()),/^Plan-Rotation kopieren \(ohne Clash\)$/);
+  assert.equal(await page.locator(key("rotation:2")).count(),1,"Rotation steht im aufklappbaren Bereich");
+  assert.match(norm(await page.locator(key("rotation:2")).locator("summary").textContent()),/^Geplante Rotation \(ohne Clash\) anzeigen$/);
+  await page.evaluate(()=>document.querySelector('.copy-changes[data-day="1"]').click());const legacyText=await page.evaluate(()=>window.__copied);await page.evaluate(()=>{window.__copied=null});
+  await page.locator(key("copy-changes:2")).click();await page.waitForFunction(()=>window.__copied);assert.equal(await page.evaluate(()=>window.__copied),legacyText);
+  // Leistungsanzeige: Zeilen je Spieler wie die Karten der Altseite, in beiden Einstellungen
+  const first=await page.evaluate(()=>lastPlan.dayPlans[1].lineup[0]);
+  const lines=async(metric)=>{await page.locator(key("plan-metric")).selectOption(metric);await idle(page);
+   assert.equal(await page.evaluate(()=>CWLCloud.getPlanMetricPreference()),metric,"Einstellung gespeichert wie in der Altseite");
+   assert.equal(await page.evaluate(()=>document.getElementById("planMetricSelect").value),metric,"Altseite zeigt dieselbe Auswahl");
+   const shellLines=(await page.locator(S+`[data-perf-id="${first}"] .pl-perf-line`).allTextContents()).map(norm);
+   const legacyLines=await page.evaluate(id=>[...document.querySelectorAll(`#planDays .day-card:nth-child(2) .plan-performance-value[data-plan-performance-id="${id}"] span`)].map(n=>n.textContent.replace(/\s+/g," ").trim()),first);
+   assert.deepEqual(shellLines,legacyLines);return shellLines};
+  const combined=await lines("combined"),current=await lines("current-cwl");
+  assert.equal(combined.length,3,"Kombi-Form, CWL aktuell, Einsaetze");assert.equal(current.length,2,"CWL aktuell, Einsaetze");assert.match(combined[0],/^Kombi-Form: /);assert.match(current[0],/^CWL aktuell: /);
+  // CWL-Daten aktualisieren (nur mit Clash-Verknuepfung)
+  assert.equal(await page.locator(key("live-refresh")).count(),1);
+  assert.equal(await page.evaluate(()=>document.getElementById("cwlLiveRefresh")?.textContent),"↻ CWL-Daten","Altseite hat denselben Knopf");
+  const status=()=>page.evaluate(()=>window.__FAKE.invokes.filter(i=>i.name==="coc-cwl-status").length);
+  await page.waitForTimeout(1200);const n0=await status();
+  await page.locator(key("live-refresh")).click();await page.waitForFunction(n=>window.__FAKE.invokes.filter(i=>i.name==="coc-cwl-status").length>n,n0);await idle(page);
+  assert.equal(await page.locator(key("live-refresh")).isEnabled(),true,"Knopf ist nach dem Laden wieder frei");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Rollen: Beobachter sieht Anzeige-Einstellungen, aber keinen Neustart; Cloud-Clan ohne Clash hat Neustart wie die Altseite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port;
+  const viewer=await openCloud(browser,port,worldC("viewer",OWN));await mountShell(viewer);await gotoPlan(viewer);
+  assert.equal(await viewer.locator(key("plan-manage")).count(),0);assert.equal(await viewer.locator(key("plan-metric")).count(),1);assert.equal(await viewer.locator(key("dayview:all")).count(),1);
+  assert.deepEqual(await viewer.evaluate(()=>window.CWLLegacy.commands.plan.manage()),{ok:false,reason:"read_only"});
+  assert.deepEqual(await viewer.evaluate(()=>window.CWLLegacy.commands.plan.setMetric("current-cwl")),{ok:true},"persoenliche Anzeige darf jeder");
+  assert.equal(await viewer.locator(key("why:1")).count(),1,"Erklaerung ist reine Ansicht");
+  const noClash=await openCloud(browser,port,worldC("owner",null));await mountShell(noClash);await gotoPlan(noClash);
+  assert.equal(await noClash.evaluate(()=>document.getElementById("manageCwlBtn").hidden),false,"Altseite zeigt den Knopf im Cloud-Clan ohne Clash");
+  assert.equal(await noClash.locator(key("plan-manage")).count(),1);assert.equal(await noClash.locator(key("live-refresh")).count(),0,"CWL-Daten brauchen die Clash-Verknuepfung");
+  assert.equal(await noClash.locator(key("plan-metric")).count(),1,"Leistungsanzeige gibt es in jedem Cloud-Clan");
+  const local=await openLocal(browser,port);await seedLocal(local);await mountShell(local);await gotoPlan(local);
+  assert.equal(await local.locator(key("plan-metric")).count(),0,"lokal: keine Leistungsanzeige (Altseite zeigt nur die Staerke)");
+  assert.deepEqual(await local.evaluate(()=>window.CWLLegacy.commands.plan.setMetric("combined")),{ok:false,reason:"not_cloud"});
+  for(const p of [viewer,noClash,local])assert.deepEqual(p.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Auswahl erklaert: gleiche Zeilen, Texte und Was-waere-wenn-Ergebnis wie das Fenster der bestehenden Seite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openLocal(browser,port);
+  await seedLocal(page);await mountShell(page);await gotoPlan(page);
+  await page.locator(key("day:2")).click();await idle(page);
+  // Altseite: Fenster und beide Simulationen zuerst lesen
+  await page.evaluate(()=>document.querySelector('.why-day-btn[data-day="1"]').click());
+  const legacy=await page.evaluate(()=>({title:document.getElementById("whyTitle").textContent,expl:document.getElementById("whyExplanation").textContent,
+   rows:[...document.querySelectorAll("#whyRoster .why-row")].map(r=>[r.querySelector("b").textContent,r.querySelector(".statusline").textContent,r.querySelector(".badge").textContent].map(t=>t.replace(/\s+/g," ").trim())),
+   whatIfVisible:!document.getElementById("whyWhatIf").hidden,player:document.getElementById("whyWhatIfPlayer").value,rule:document.getElementById("whyWhatIfStatus").value}));
+  const refs={};
+  for(const [who,rule] of [["m1","out"],["m6","must"]]){
+   refs[who]=await page.evaluate(({who,rule})=>{const p=document.getElementById("whyWhatIfPlayer"),r=document.getElementById("whyWhatIfStatus");p.value=who;r.value=rule;document.getElementById("whyWhatIfRun").click();
+    return [...document.getElementById("whyWhatIfResult").children].map(n=>n.tagName+":"+n.textContent.replace(/\s+/g," ").trim())},{who,rule});
+  }
+  await page.evaluate(()=>closeModalById("whyModal"));
+  await page.locator(key("why:2")).click();await page.waitForSelector(bare("why-explanation"));
+  const D='dialog.pl-dialog ';
+  assert.equal(norm(await page.locator(D+"h2").textContent()),legacy.title);
+  assert.equal(norm(await page.locator(D+bare("why-explanation")).textContent()),norm(legacy.expl));
+  assert.match(legacy.expl,/^So rechnet der Planer: Zuerst berücksichtigt er alle bereits gespielten Tage/);
+  const shellRows=await page.locator(D+".pl-why-row").evaluateAll(rs=>rs.map(r=>[r.querySelector("b").textContent,r.querySelector(".pl-muted").textContent,r.querySelector(".pl-chip").textContent].map(t=>t.replace(/\s+/g," ").trim())));
+  assert.ok(shellRows.length>=6);assert.deepEqual(shellRows,legacy.rows);
+  assert.equal(await page.locator(D+bare("whatif")).count(),legacy.whatIfVisible?1:0);
+  assert.equal(await page.locator(D+bare("whatif-player")).inputValue(),legacy.player,"gleiche Vorauswahl");assert.equal(await page.locator(D+bare("whatif-rule")).inputValue(),legacy.rule);
+  await page.locator(D+bare("whatif")+" summary").click();
+  for(const [who,rule] of [["m1","out"],["m6","must"]]){
+   await page.locator(D+bare("whatif-player")).selectOption(who);await page.locator(D+bare("whatif-rule")).selectOption(rule);
+   await page.locator(D+bare("whatif-run")).click();
+   const got=await page.locator(D+bare("whatif-result")+" > *").evaluateAll(ns=>ns.map(n=>n.textContent.replace(/\s+/g," ").trim()));
+   assert.ok(got.length>=3,"Ergebnis vorhanden: "+got.length);assert.deepEqual(got,refs[who].map(x=>x.replace(/^[A-Z0-9]+:/,"")),who+" "+rule);
+   assert.match(got.at(-1),/^Nur Simulation\. Es wurde nichts geändert oder gespeichert\./);
+  }
+  assert.notDeepEqual(refs.m1,refs.m6,"die beiden Simulationen unterscheiden sich");
+  await page.keyboard.press("Escape");await idle(page);
+  // Nichts wurde veraendert
+  assert.deepEqual(await page.evaluate(()=>state.members.map(m=>m.statuses.join())),Array(6).fill("auto,auto,auto,auto,auto,auto,auto"));
+  // Gespielter Tag: keine Simulation, andere Erklaerung (wie die Altseite)
+  await lockDay1(page);await page.locator(key("day:1")).click();await idle(page);
+  await page.evaluate(()=>document.querySelector('.why-day-btn[data-day="0"]').click());
+  const lockedExpl=await page.evaluate(()=>[document.getElementById("whyExplanation").textContent,document.getElementById("whyWhatIf").hidden]);await page.evaluate(()=>closeModalById("whyModal"));
+  await page.locator(key("why:1")).click();await page.waitForSelector(bare("why-explanation"));
+  assert.equal(norm(await page.locator(D+bare("why-explanation")).textContent()),norm(lockedExpl[0]));assert.equal(lockedExpl[1],true);assert.match(lockedExpl[0],/^Dieser Kriegstag ist abgeschlossen\./);assert.equal(await page.locator(D+bare("whatif")).count(),0);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Bilder: Plan-Werkzeuge im Rahmen der Shell",{timeout:420000,skip:!process.env.CWL_SHOT},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const dir=process.env.CWL_SHOT;fs.mkdirSync(dir,{recursive:true});
+  const shoot=async(page,name)=>{for(const [w,h] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(150);await page.screenshot({path:path.join(dir,`${name}-${w}-${th}.png`),type:"png"})}};
+  const page=await openCloud(browser,s.address().port,worldC("owner",OWN));await mountShell(page);await gotoPlan(page);
+  await page.locator(key("day:2")).click();await idle(page);await shoot(page,"plan-clash");
+  await page.locator(key("dayview:all")).click();await idle(page);await shoot(page,"plan-alle-tage");
+  await page.locator(key("day:2")).click();await idle(page);
+  await page.locator(key("why:2")).click();await page.waitForSelector(bare("why-explanation"));
+  await page.locator('dialog.pl-dialog '+bare("whatif")+" summary").click();await page.locator('dialog.pl-dialog '+bare("whatif-run")).click();await shoot(page,"auswahl-erklaert");
+  await page.keyboard.press("Escape");
+  const local=await openLocal(browser,s.address().port);await seedLocal(local);await mountShell(local);await gotoPlan(local);await local.locator(key("day:2")).click();await idle(local);await shoot(local,"plan-lokal");
+ }finally{await browser.close();s.close()}
+});

@@ -5758,13 +5758,22 @@ function renderKpis(){
  const manage=document.getElementById("manageCwlBtn");
  // Cloud owners, editors and viewers use the official league-group state.
  // Only the offline guest needs the manual new-CWL/reset control.
- manage.hidden=!!window.CWLCloud?.active&&!!window.CWLCloud?.hasApiClan?.();
- manage.textContent=postseason||lifecycle?.mode==="transition"?
-  "CWL archivieren / neue Saison vorbereiten":
-  played?"🔄 Neue CWL starten":"↻ Planung zurücksetzen";
+ const manageModel=planManageModel();
+ manage.hidden=manageModel.hidden;
+ manage.textContent=manageModel.label;
  const next=document.getElementById("nextDayBtn");
  next.classList.toggle("hidden",postseason||between||lifecycle?.mode==="transition"||!(played>0&&prefix<days));
  next.textContent=prefix<days?"↓ Zu Tag "+(prefix+1):"";
+}
+// One model, two views: visibility and label of the "reset planning / new CWL / archive" button (page and shell).
+function planManageModel(){
+ const lifecycle=window.CWLCloud?.active?window.CWLCloud.getCwlLifecycle?.():null,played=playedCount();
+ const postseason=lifecycle?.mode==="postseason";
+ return{
+  // Cloud owners, editors and viewers use the official league-group state; only the offline guest and clans without Clash need the manual control.
+  hidden:!!window.CWLCloud?.active&&!!window.CWLCloud?.hasApiClan?.(),
+  label:postseason||lifecycle?.mode==="transition"?"CWL archivieren / neue Saison vorbereiten":played?"🔄 Neue CWL starten":"↻ Planung zurücksetzen"
+ };
 }
 function renderPlanDayWarnings(dp){
  // The global solver may repeat every day's shortage on every day plan.
@@ -5946,7 +5955,14 @@ function syncPlanMetricControl(){
 // Personal display only: the same current form helper as Members, and the
 // existing verified current-season attack counts. No historical 7-AG proxy.
 function memberCompactPerformance(m,progress=null){
- if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
+ const model=memberCompactPerformanceModel(m,progress);
+ if(model.local)return esc(model.lines[0].label);
+ const line=l=>'<span class="'+l.cls+'" title="'+esc(l.title)+'" aria-label="'+esc(l.label+" · "+l.title)+'">'+esc(l.label)+'</span>';
+ return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'" data-plan-performance-tag="'+esc(m.playerTag||"")+'">'+model.lines.map(line).join("")+'</span>';
+}
+// One model, two views: the markup of the plan card and the player row of the shell show exactly these lines.
+function memberCompactPerformanceModel(m,progress=null){
+ if(!window.CWLCloud?.active)return{local:true,metric:null,lines:[{cls:"strength",label:STRENGTH_SHORT[m.threeStar]||"3★ ?",title:""}]};
  const p=(progress||currentCwlDisplayProgress())?.get(m.id);
  const metric=planMetric();
  const hit=p?.executed>0&&Number.isFinite(p.hitRate)
@@ -5968,11 +5984,11 @@ function memberCompactPerformance(m,progress=null){
   " · "+p.completed+" Kriegstage abgeschlossen"+
    (p.running?" · "+p.running+" Angriff(e) im laufenden Krieg":"")+
    " · nur in dieser CWL belegte Angriffe":"";
- const line=(cls,label,title)=>'<span class="'+cls+'" title="'+esc(title)+'" aria-label="'+esc(label+" · "+title)+'">'+esc(label)+'</span>';
- return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'" data-plan-performance-tag="'+esc(m.playerTag||"")+'">'+
-  (metric==="current-cwl"?line("cwl-performance-recent","CWL aktuell: "+hit,hitTitle):
-   line("cwl-performance-recent",formText,formTitle)+line("cwl-performance-current","CWL aktuell: "+hit,hitTitle))+
-  line("cwl-performance-schedule",schedule,schedule+context)+'</span>';
+ const line=(cls,label,title)=>({cls,label,title});
+ const lines=metric==="current-cwl"?[line("cwl-performance-recent","CWL aktuell: "+hit,hitTitle)]:
+  [line("cwl-performance-recent",formText,formTitle),line("cwl-performance-current","CWL aktuell: "+hit,hitTitle)];
+ lines.push(line("cwl-performance-schedule",schedule,schedule+context));
+ return{local:false,metric,lines};
 }
 // Do not rebuild lineups, popovers, days, or the shared profile for a display change.
 function refreshPlanMetric(){
@@ -6493,7 +6509,7 @@ async function handleCwlManage(){
   if(state!==profileAtStart||(startedClan&&
     (!cloud?.active||cloud.getActiveClanId?.()!==startedClan)))return;
   resetPlanningData();renderAll("Planung zurückgesetzt · frisch neu berechnet ✓");
-  return;
+  return true;
  }
  const incomplete=played<state.config.days;
  const sourceSeason=/^20\d{2}-(0[1-9]|1[0-2])$/.test(String(state.cwlLive?.season||""))?
@@ -6528,6 +6544,7 @@ async function handleCwlManage(){
  resetPlanningData();
  renderAll(isArchivedNow?"Neue CWL-Planung vorbereitet ✓":
   "Vorherige CWL archiviert · neue CWL gestartet ✓");
+ return true;
 }
 function buildFullPlanText(){
  const days=lastPlan?.dayPlans||[],slots=state.config.slots;
@@ -6635,20 +6652,12 @@ function openMemberConfigHelp(m){
   openModal("memberConfigHelpModal");
 }
 function openWhyModal(day){
-  const dp=lastPlan.dayPlans[day];if(!dp)return;
-  document.getElementById("whyTitle").textContent=`Tag ${day+1} – Auswahl erklärt`;
-  document.getElementById("whyExplanation").textContent=dp.locked?
-    "Dieser Kriegstag ist abgeschlossen. Die tatsächliche Aufstellung zählt für die Rotation der Folgetage, auch wenn sie vom ursprünglichen Plan abweicht.":
-    "So rechnet der Planer: Zuerst berücksichtigt er alle bereits gespielten Tage, Fixspieler, MUSS- und RAUS-Regeln und die genaue Einsatzanzahl über die gesamte CWL. Nur wenn alle Vorgaben gleichzeitig erfüllbar sind, verteilt er die verbleibenden Plätze möglichst ausgewogen. Bei Widersprüchen erscheint ein konkreter Hinweis, statt heimlich eine Vorgabe zu verändern. Die Angaben zu Rathaus und Angriffsstärke entscheiden die normale Rotation derzeit nicht automatisch.";
-  const selected=new Set(dp.lineup),available=state.members.filter(m=>m.participating&&m.name.trim()&&effectiveStatus(m,day)!=="out"),
-    roster=[...dp.lineup.map(id=>lineupPlayer(id,day)).filter(Boolean),...(dp.locked?[]:available.filter(m=>!selected.has(m.id)))];
-  const markup=roster.map(m=>{
-    const isSelected=selected.has(m.id),force=effectiveStatus(m,day)==="must",fixed=m.fixed,
-      role=dp.locked?(isSelected?"Bestätigter Einsatz":""):
-        !isSelected?"Nicht eingeplant":force?"MUSS-Regel":fixed?"Fixspieler":"Automatische Auswahl",
-      before=dp.startingCounts?.[m.id]||0,soon=futureEligibilityCount(m,day+1);
-    return `<div class="why-row"><div><b>${esc(displayMemberName(m))}</b><div class="statusline">${esc(role)} · ${before} zuvor · ${soon} spätere mögliche Tage${m.townHall?` · RH${m.townHall}`:""} · ${esc(rotationWeightLabel(m))}</div></div><span class="badge ${isSelected?"ok":"warn"}">${isSelected?"Dabei":"Draußen"}</span></div>`;
-  }).join("");
+  const model=whyModel(day);if(!model)return;
+  const dp=lastPlan.dayPlans[day];
+  document.getElementById("whyTitle").textContent=model.title;
+  document.getElementById("whyExplanation").textContent=model.explanation;
+  const markup=model.rows.map(r=>
+    `<div class="why-row"><div><b>${esc(r.name)}</b><div class="statusline">${esc(r.role)} · ${r.before} zuvor · ${r.soon} spätere mögliche Tage${r.townHall?` · RH${r.townHall}`:""} · ${esc(r.weight)}</div></div><span class="badge ${r.selected?"ok":"warn"}">${r.selected?"Dabei":"Draußen"}</span></div>`).join("");
   document.getElementById("whyRoster").innerHTML=markup||'<div class="empty">Keine Spieler vorhanden.</div>';
   const whatIf=document.getElementById("whyWhatIf");
   whatIf.open=false;
@@ -6672,59 +6681,79 @@ function openWhyModal(day){
   run.onclick=()=>renderWhyWhatIf(day,playerSelect.value,ruleSelect.value);
   openModal("whyModal");
 }
-function renderWhyWhatIf(day,memberId,nextStatus){
- const host=document.getElementById("whyWhatIfResult");
- host.replaceChildren();
- const createLine=(value,css="")=>{
-  const p=document.createElement("div");p.className="why-whatif-line"+(css?" "+css:"");
-  p.textContent=value;host.append(p);return p;
- };
- const pushHeading=value=>{
-  const h=document.createElement("h4");h.textContent=value;host.append(h);
- };
+// One model, two views: "Auswahl erklärt" of the existing modal and of the shell (same rows, same texts, same what-if result).
+function whyModel(day){
+  const dp=lastPlan?.dayPlans?.[day];if(!dp)return null;
+  const explanation=dp.locked?
+    "Dieser Kriegstag ist abgeschlossen. Die tatsächliche Aufstellung zählt für die Rotation der Folgetage, auch wenn sie vom ursprünglichen Plan abweicht.":
+    "So rechnet der Planer: Zuerst berücksichtigt er alle bereits gespielten Tage, Fixspieler, MUSS- und RAUS-Regeln und die genaue Einsatzanzahl über die gesamte CWL. Nur wenn alle Vorgaben gleichzeitig erfüllbar sind, verteilt er die verbleibenden Plätze möglichst ausgewogen. Bei Widersprüchen erscheint ein konkreter Hinweis, statt heimlich eine Vorgabe zu verändern. Die Angaben zu Rathaus und Angriffsstärke entscheiden die normale Rotation derzeit nicht automatisch.";
+  const selected=new Set(dp.lineup),available=state.members.filter(m=>m.participating&&m.name.trim()&&effectiveStatus(m,day)!=="out"),
+    roster=[...dp.lineup.map(id=>lineupPlayer(id,day)).filter(Boolean),...(dp.locked?[]:available.filter(m=>!selected.has(m.id)))];
+  const rows=roster.map(m=>{
+    const isSelected=selected.has(m.id),force=effectiveStatus(m,day)==="must",fixed=m.fixed,
+      role=dp.locked?(isSelected?"Bestätigter Einsatz":""):
+        !isSelected?"Nicht eingeplant":force?"MUSS-Regel":fixed?"Fixspieler":"Automatische Auswahl",
+      before=dp.startingCounts?.[m.id]||0,soon=futureEligibilityCount(m,day+1);
+    return{id:m.id,name:displayMemberName(m),role,before,soon,townHall:m.townHall||null,weight:rotationWeightLabel(m),selected:isSelected};
+  });
+  const people=state.members.filter(m=>m?.participating&&m.cocSyncState!=="former"&&String(m.name||"").trim()).map(m=>({id:m.id,name:displayMemberName(m),inLineup:dp.lineup.includes(m.id)}));
+  return{day:day+1,title:`Tag ${day+1} – Auswahl erklärt`,locked:!!dp.locked,explanation,rows,whatIf:{available:!dp.locked,people}};
+}
+// What-if result as a flat list of {kind:"line"|"heading"|"foot", text, conflict?}; the modal and the shell render exactly this.
+function whyWhatIfItems(day,memberId,nextStatus){
+ const items=[],line=(text,conflict=false)=>items.push({kind:"line",text,conflict}),heading=text=>items.push({kind:"heading",text});
  const simulation=window.CWLPlanWhatIf?.previewCwlRuleChange?.({
   members:state.members,archivedMembers:state.archivedMembers,
   locks:confirmedCwlPlanningLocks(),slots:state.config.slots,days:state.config.days,
   memberId,dayIndex:day,nextStatus,solver:window.CWLPlanningCore?.planCwl
  });
  if(!simulation?.ready){
-  createLine(simulation?.reason||"Simulation derzeit nicht verfügbar.","why-whatif-conflict");
-  for(const conflict of (simulation?.conflicts||[]).slice(0,5))createLine(conflict,"why-whatif-conflict");
-  return;
+  line(simulation?.reason||"Simulation derzeit nicht verfügbar.",true);
+  for(const conflict of (simulation?.conflicts||[]).slice(0,5))line(conflict,true);
+  return items;
  }
  const names=new Map(allKnownMembers().map(m=>[m.id,displayMemberName(m)]));
  const label=id=>names.get(id)||"Nicht mehr im Kader";
  const focus=simulation.focus;
- createLine(label(memberId)+": "+focus.before+" → "+focus.after+
+ line(label(memberId)+": "+focus.before+" → "+focus.after+
   " geplante Gesamteinsätze. "+(focus.after===focus.before?"Keine Änderung der Einsatzanzahl.":""));
  if(simulation.fairnessBefore!==null&&simulation.fairnessAfter!==null)
-  createLine("Rotationsspanne (max. minus min. Einsätze): "+
+  line("Rotationsspanne (max. minus min. Einsätze): "+
    simulation.fairnessBefore+" → "+simulation.fairnessAfter+". Das ist kein Leistungs- oder Siegeswert.");
  if(!simulation.changed){
-  createLine("Die hypothetische Regel führt zu keiner Änderung der geplanten Aufstellungen.");
+  line("Die hypothetische Regel führt zu keiner Änderung der geplanten Aufstellungen.");
  }else{
-  pushHeading("Änderungen an den Kriegstagen");
+  heading("Änderungen an den Kriegstagen");
   for(const d of simulation.changedDays){
    const added=d.entering.map(label),removed=d.leaving.map(label);
-   createLine("Tag "+d.day+": rein "+(added.join(", ")||"–")+
+   line("Tag "+d.day+": rein "+(added.join(", ")||"–")+
     " · raus "+(removed.join(", ")||"–"));
   }
  }
  if(simulation.affected.length){
-  pushHeading("Geplante Einsätze anderer Betroffener");
+  heading("Geplante Einsätze anderer Betroffener");
   for(const p of simulation.affected.filter(x=>x.id!==memberId).slice(0,9))
-   createLine(label(p.id)+": "+p.before+" → "+p.after);
+   line(label(p.id)+": "+p.before+" → "+p.after);
   const extra=simulation.affected.filter(x=>x.id!==memberId).length-9;
-  if(extra>0)createLine("… und "+extra+" weitere Spieler.");
+  if(extra>0)line("… und "+extra+" weitere Spieler.");
  }
  if(simulation.previewNotices.length){
-  pushHeading("Hinweise des Planers");
-  for(const note of simulation.previewNotices.slice(0,4))createLine(note);
+  heading("Hinweise des Planers");
+  for(const note of simulation.previewNotices.slice(0,4))line(note);
  }
- const foot=document.createElement("p");foot.className="statusline";
- foot.textContent="Nur Simulation. Es wurde nichts geändert oder gespeichert. "+
-  "Für eine tatsächliche Regeländerung: Mitglieder → Spieler bearbeiten → Tagesregeln.";
- host.append(foot);
+ items.push({kind:"foot",text:"Nur Simulation. Es wurde nichts geändert oder gespeichert. "+
+  "Für eine tatsächliche Regeländerung: Mitglieder → Spieler bearbeiten → Tagesregeln."});
+ return items;
+}
+function renderWhyWhatIf(day,memberId,nextStatus){
+ const host=document.getElementById("whyWhatIfResult");
+ host.replaceChildren();
+ for(const it of whyWhatIfItems(day,memberId,nextStatus)){
+  const node=document.createElement(it.kind==="heading"?"h4":it.kind==="foot"?"p":"div");
+  if(it.kind==="line")node.className="why-whatif-line"+(it.conflict?" why-whatif-conflict":"");
+  if(it.kind==="foot")node.className="statusline";
+  node.textContent=it.text;host.append(node);
+ }
 }
 function renderModalList(){const list=document.getElementById("modalList"),query=(document.getElementById("lineupSearch").value||"").trim().toLocaleLowerCase("de"),selectedArchived=state.archivedMembers,base=[...state.members,...selectedArchived.filter(a=>!state.members.some(m=>m.id===a.id))],candidates=base.filter(m=>m.name.trim()&&(!query||m.name.toLocaleLowerCase("de").includes(query)||(m.playerTag||"").toLocaleLowerCase("de").includes(query))).sort((a,b)=>Number(modalSelection.has(b.id))-Number(modalSelection.has(a.id))||a.name.localeCompare(b.name,"de"));list.innerHTML=candidates.map(m=>`<label class="pick"><input type="checkbox" data-id="${m.id}" ${modalSelection.has(m.id)?"checked":""}><span><b>${esc(displayMemberName(m))}${isDuplicateMember(m)&&!m.playerTag?` <span class="dup-inline">!</span>`:""}</b><br><small>${m.fixed?"Fixspieler · ":""}${state.members.some(x=>x.id===m.id)?(m.participating?"CWL dabei":"aktuell nicht dabei"):"nicht mehr im aktuellen Kader"}${m.townHall?` · RH${m.townHall}`:""} · ${esc(STRENGTH_SHORT[m.threeStar]||"3★ ?")}</small></span></label>`).join("")||'<div class="empty">Keine Spieler gefunden.</div>';list.querySelectorAll("input").forEach(cb=>cb.onchange=()=>{cb.checked?modalSelection.add(cb.dataset.id):modalSelection.delete(cb.dataset.id);updateModalCount()});updateModalCount()}
 function updateModalCount(){const el=document.getElementById("modalCount"),save=document.getElementById("modalSave"),ok=modalSelection.size===state.config.slots;el.textContent=`${modalSelection.size}/${state.config.slots} Spieler gewählt`;el.style.color=ok?"var(--green)":"var(--red)";save.disabled=!ok}
@@ -8091,6 +8120,20 @@ window.CWLLegacy={
    renderAll(msg);return{ok:true,draft:shellDraft()};
   },
  // Roster management of the Kader page (local lists; in a Clash-linked clan only what the page itself allows). Same functions as the buttons.
+ // Plan page tools (same functions as the buttons of the plan page): reset / new CWL / archive, copy the swap text, performance display, day view, CWL data refresh.
+ plan:{
+  manage:async()=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(planManageModel().hidden)return{ok:false,reason:"managed_by_clash"};
+   const done=await handleCwlManage();return done===true?{ok:true,draft:shellDraft()}:{ok:false,reason:"cancelled"}},
+  copyChanges:day=>{const d=Number(day)-1;if(!Number.isInteger(d)||d<1||d>=state.config.days||!lastPlan?.dayPlans?.[d])return{ok:false,reason:"invalid_value"};
+   copyChanges(d);return{ok:true}},
+  setMetric:value=>{if(!window.CWLCloud?.active)return{ok:false,reason:"not_cloud"};if(!["combined","current-cwl"].includes(value))return{ok:false,reason:"invalid_value"};
+   window.CWLCloud.setPlanMetricPreference?.(value);refreshPlanMetric();try{window.CWLLegacy?.notify?.()}catch{}return{ok:true}},
+  setDayView:mode=>{if(!["all","single"].includes(mode))return{ok:false,reason:"invalid_value"};
+   uiSettings.dayViewMode=mode;saveUiSettings();renderMobileDays();try{window.CWLLegacy?.notify?.()}catch{}return{ok:true}},
+  refreshLive:async()=>{const c=window.CWLCloud;if(!c?.active||!c.getActiveClanId?.()||!c.getActiveClanTag?.())return{ok:false,reason:"not_cloud"};
+   try{await c.refreshLive?.()}catch(e){return{ok:false,reason:"refresh_failed",message:String(e?.message||e)}}try{window.CWLLegacy?.notify?.()}catch{}return{ok:true}}
+ },
  members:{
   add:name=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
    const r=addMemberByName(name);return r.ok?{...r,draft:shellDraft()}:r},
@@ -8327,6 +8370,19 @@ window.CWLLegacy={
      goal:v.goal?{status:v.goal.status,label:v.goalLabel,tone:v.goalClass,unknown:!!v.goal.unknown,stars:v.goal.stars,attackCount:v.goal.attackCount,futureAttacks:v.goal.futureAttacks}:null,
      reserve:!!(v.reserveAvailable&&v.goal?.status!=="reached"),chips:summaryDayChips(x,M,v.playerTag)}})}},
  getSummary:()=>{const d=summaryRowsData();return d.rows.map(x=>({id:x.m.id,name:x.m.name,current:state.members.includes(x.m),participating:!!x.m.participating,fixed:!!x.m.fixed,count:x.count,played:x.played,open:x.open,unknown:x.unknown,missed:x.missed,fromAttacks:!!x.progress}))},
+ // Plan page read models: tools (button visibility/labels, performance lines per player), "Auswahl erklärt" and its what-if result.
+ getPlanTools:()=>{
+  const cloud=window.CWLCloud,mm=planManageModel(),performance={};
+  try{const progress=currentCwlDisplayProgress();for(const m of allKnownMembers())performance[m.id]=memberCompactPerformanceModel(m,progress)}catch(e){console.warn("Plan-Leistungsanzeige nicht lesbar",e)}
+  let stored=null;try{stored=JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)||"{}").dayViewMode||null}catch{}
+  return{manage:{visible:!mm.hidden,label:mm.label},apiLinked:!!cloud?.active&&!!cloud.hasApiClan?.(),
+   metric:{enabled:!!cloud?.active,value:planMetric()},dayView:stored==="all"||stored==="single"?stored:"single",
+   liveRefresh:!!(cloud?.active&&cloud.getActiveClanId?.()&&cloud.getActiveClanTag?.()),performance}
+ },
+ getWhy:day=>{try{return structuredClone(whyModel(Number(day)-1))}catch{return null}},
+ getWhyWhatIf:(day,memberId,status)=>{if(!["must","out"].includes(status))return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}];
+  if(!state.members.some(m=>m.id===memberId))return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}];
+  try{return structuredClone(whyWhatIfItems(Number(day)-1,memberId,status))}catch{return[{kind:"line",text:"Simulation derzeit nicht verfügbar.",conflict:true}]}},
  getPlan:()=>{if(!lastPlan)return null;try{return structuredClone({ok:lastPlan.ok!==false,conflicts:lastPlan.conflicts||[],notices:lastPlan.notices||[],counts:lastPlan.counts||{},playedCounts:lastPlan.playedCounts||{},dayPlans:lastPlan.dayPlans||[]})}catch{return null}},
  copyText:(value,message)=>copyText(value,message||"Text kopiert ✓"),
  toast:(message)=>showToast(message),

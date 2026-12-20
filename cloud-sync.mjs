@@ -1235,6 +1235,7 @@ const cloud={
  },
  hasApiClan:()=>!!clans.find(c=>c.id===clanId)?.clash_tag,
  renderLive(){if(this.active)live.render()},
+ refreshLive:()=>live.refresh(),
  getCwlLifecycle:()=>live.getLifecycle(),
  getMedalOverview:()=>live.getMedalOverview(),
  getPlayedAttackResults:()=>live.getPlayedAttackResults(),
