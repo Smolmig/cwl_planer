@@ -5,6 +5,7 @@ import { EXISTING_APP_URL } from "../nav-config.mjs";
 import { buildOverview, weeklyHitRate, duel } from "../stats-adapter.mjs";
 import { statsTabs } from "../components/stats-tabs.mjs";
 import { embeddedPanel, EMBED_SECTION } from "../components/stats-embedded.mjs";
+import { importSurface } from "../components/stats-import.mjs";
 
 // Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
 // trend; "Ranked" stays in its existing module until the v1.74.0 device acceptance (#213) is done.
@@ -104,7 +105,7 @@ async function liveStatistik(ctx, page) {
     else { if (!model.loading) Promise.resolve().then(() => stats.load(false)); page.append(loadingState(5)); }
     return page;
   }
-  if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" })); return page; }
+  if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" }), ...(state.sub ? [] : [importSurface(ctx)])); return page; } // the first import must be possible without any war
   if (embedded) return embeddedPage(ctx, page, model, embedded);
   live ??= await Promise.all([import("../stats-model.mjs"), import("../components/stat-chart.mjs"), import("../components/stats-players.mjs"), import("../components/stats-profile.mjs")])
     .then(([m, c, pl, pr]) => ({ ...m, evidenceFor: m.createEvidenceCache(), statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, queries: { clanId: null, ...m.playerQueries() } }));
@@ -119,7 +120,8 @@ async function liveStatistik(ctx, page) {
         tileRow("Angriffe", t.attacks), tileRow("Ø Sterne", stars(t.averageStars)), tileRow(t.unit, t.wars))))),
     surface({ title: "Dreierquote je Krieg" }, statChart(view.series)),
     surface({ title: "Spieler im Fokus", flush: true }, view.focus.length ? list(view.focus.map(f => row({ title: f.name, sub: f.label, trail: h("b", { class: "pl-num", text: f.value }), key: "focus:" + f.tag }))) : h("p", { class: "pl-muted", style: "padding:12px 16px", text: "Noch keine sechs Angriffe pro Spieler belegt." }), ),
-    surface({ title: "Ranked" }, h("p", { class: "pl-muted", text: "Teilnahme, Ligen und Wochenleistung findest du im Reiter Verlauf unter Ranked." }), button("Zu Ranked", { variant: "quiet", key: "stats-to-ranked", onClick: () => ctx.navigate("statistik", "ranked") })));
+    surface({ title: "Ranked" }, h("p", { class: "pl-muted", text: "Teilnahme, Ligen und Wochenleistung findest du im Reiter Verlauf unter Ranked." }), button("Zu Ranked", { variant: "quiet", key: "stats-to-ranked", onClick: () => ctx.navigate("statistik", "ranked") })),
+    importSurface(ctx));
   return page;
 }
 

@@ -25,6 +25,8 @@ class Q {
   or(s) { const cs = s.split(",").map(cond); this.f.push(r => cs.some(c => c(r))); return this; }
   order(c, o = {}) { this.ord = [c, o.ascending !== false]; return this; }
   limit(n) { this.lim = n; return this; }
+  range(a, b) { this.rng = [a, b]; return this; }
+  upsert(v, o = {}) { this.mode = "upsert"; this.payload = v; this.conf = String(o.onConflict || "id").split(","); return this; }
   single() { this.one = "single"; return this; }
   maybeSingle() { this.one = "maybe"; return this; }
   then(res, rej) { return Promise.resolve().then(() => (F().delay?.[this.t] ? new Promise(r => setTimeout(r, F().delay[this.t])) : null)).then(() => this.run()).then(res, rej); } // F().delay = {table: ms} makes in-flight states observable
@@ -33,9 +35,11 @@ class Q {
     if (F().fail?.[this.t]) return { data: null, error: { message: F().fail[this.t] } };
     let hit = rows.filter(r => this.f.every(f => f(r)));
     if (this.mode === "insert") { const add = [].concat(clone(this.payload)).map(r => ({ id: "n" + (rows.length + 1), ...r })); rows.push(...add); hit = add; }
+    else if (this.mode === "upsert") { for (const r0 of [].concat(clone(this.payload))) { const old = rows.find(r => this.conf.every(c => r[c] === r0[c])); if (old) Object.assign(old, r0); else rows.push(r0); } hit = []; }
     else if (this.mode === "update") { hit.forEach(r => Object.assign(r, clone(this.payload))); }
     else if (this.mode === "delete") { db[this.t] = rows.filter(r => !hit.includes(r)); }
     if (this.ord) { const [c, asc] = this.ord; hit = hit.slice().sort((a, b) => (asc ? 1 : -1) * cmp(a[c], b[c])); }
+    if (this.rng) hit = hit.slice(this.rng[0], this.rng[1] + 1);
     if (this.lim != null) hit = hit.slice(0, this.lim);
     const out = this.mode === "select" || this.ret ? clone(hit) : null;
     if (this.one === "single") return hit.length === 1 ? { data: out[0], error: null } : { data: null, error: { message: "single row expected" } };

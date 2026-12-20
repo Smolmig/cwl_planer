@@ -41,7 +41,7 @@ Gehört zu [APP_SHELL_INTEGRATION_PLAN.md](APP_SHELL_INTEGRATION_PLAN.md). Zweck
 | Ranked | `cwl-ranked-view.mjs`, RPC `cwl_ranked_*` | N | `ranked-*`, `cloud-ranked-browser` | – | Phase 4 |
 | Raid / Aktivität | `cwl-activity-*`, `cwl-grind-raid-*` | N | `cwl-grind-raid-*`, `cwl-activity-*` | – | Phase 4/5 |
 | Spielerprofil (Edge `coc-player-profile`), verknüpfte Historie | `cwl-player-linked-history.mjs` | N | `coc-current-player-*`, `player-linked-history-*`, `linked-player-accessible-history` | – | Phase 4 |
-| ClashPerk-Import (xlsx/enriched, Quellenabgleich) | `cwl-clashperk-*.mjs` (#492 ändert) | N | `clashperk-*` | – | **erst nach #492**, Statistik-Importtext in `cloud-app.html` (~4858) betroffen |
+| ClashPerk-Import (xlsx/enriched, Quellenabgleich) | `cwl-clashperk-*.mjs`, Importweg `importSelectedFiles` in `cwl-stats.mjs` | C | `clashperk-*`, `shell-stats-import` | Adapter (Paket 11, 20.12.): Statistik → Überblick (`planner-ui/components/stats-import.mjs`): Knopf nur für Besitzer/Vize, Mehrfachauswahl XLSX/JSON, Rückmeldung, Datenabdeckung, Versöhnungshinweis und Importanleitung (Text identisch zur bestehenden Seite, Drift-Test); der Import selbst (Prüfung, Vorschau-Dialog, Schreibzugriffe) läuft unverändert im Statistikmodul (`CWLCloudStats.importFiles/getImportInfo`, derselbe Pfad wie der Dateiwähler). Auch ohne Kriegsdaten erreichbar. Nicht belegt: echte ClashPerk-Originaldateien über die Shell (XLSX-Auswertung nur durch die bestehenden `clashperk-*`-Tests), echte Cloud, Gerät | Phase 4 |
 
 ## 3. Collector, Scheduler, Datenfrische (Schutzbereich)
 

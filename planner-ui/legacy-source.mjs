@@ -156,7 +156,10 @@ export function createLegacySource(win = globalThis) {
     /** Read model of the statistics module of the existing app (statistics tab of the shell); absent when that module is not there. */
     stats: {
       model: () => win.CWLCloudStats?.getModel?.() ?? INACTIVE_STATS,
-      subscribe: cb => { win.addEventListener?.("cwl:stats-model", cb); return () => win.removeEventListener?.("cwl:stats-model", cb); },
+      subscribe: cb => { win.addEventListener?.("cwl:stats-model", cb); win.addEventListener?.("cwl:stats-import", cb); return () => { win.removeEventListener?.("cwl:stats-model", cb); win.removeEventListener?.("cwl:stats-import", cb); }; },
+      /** ClashPerk import area: access, running state, feedback and coverage texts of the statistics module; files go through the same import path as its file picker. */
+      importInfo: () => win.CWLCloudStats?.getImportInfo?.() ?? null,
+      importFiles: files => win.CWLCloudStats?.importFiles?.(files) ?? Promise.resolve({ ok: false, message: "Der Import ist gerade nicht verfügbar." }),
       load: force => win.CWLCloudStats?.load?.(force === true) ?? Promise.resolve(),
       /** Second instance of the existing comparison/history/ranked panels in a container of the shell (same module and model). */
       mountEmbedded: (root, opts) => win.CWLCloudStats?.mountEmbedded?.(root, opts) ?? null,

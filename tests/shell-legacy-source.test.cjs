@@ -579,16 +579,16 @@ test("Speicherstatus und Vize-Entwurf: Status der Cloud sichtbar, Einreichen ueb
  }finally{await browser.close();s.close()}
 });
 
-test("Bestehende Ansichten im Shell-Rahmen: Einstellungen/Regeln laeuft im Shell, Zurueck bleibt im Shell, Dialoge der Altapp sind sichtbar, Altoberflaeche ist verborgen",{timeout:180000},async()=>{
+test("Bestehende Ansichten im Shell-Rahmen: Kader-Verwaltung laeuft im Shell, Zurueck bleibt im Shell, Dialoge der Altapp sind sichtbar, Altoberflaeche ist verborgen",{timeout:180000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
   await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
   const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
-  await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shell=1&shelldebug=1#/einstellungen/regeln",{waitUntil:"domcontentloaded"});
-  await page.waitForSelector("#app-shell-root #view-more-settings.active",{timeout:30000});
+  await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shell=1&shelldebug=1#/kader/alle",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root #view-members.active",{timeout:30000});
   const st=await page.evaluate(()=>{const app=document.querySelector(".app"),vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};
-   return {inShell:!!document.querySelector("#app-shell-root .app"),topbarHidden:getComputedStyle(document.querySelector(".app .topbar")).display==="none",rules:vis(document.getElementById("settingsRulesSection")),
+   return {inShell:!!document.querySelector("#app-shell-root .app"),topbarHidden:getComputedStyle(document.querySelector(".app .topbar")).display==="none",rules:vis(document.getElementById("view-members")),
     bottomnav:getComputedStyle(document.querySelector("nav.bottomnav")).display,hostedClass:app.classList.contains("shell-hosted")}});
   assert.deepEqual(st,{inShell:true,topbarHidden:true,rules:true,bottomnav:"none",hostedClass:true});
   // a confirmation of the existing app (confirmInline) is the shell's own dialog and works; the old panel stays closed
@@ -597,14 +597,17 @@ test("Bestehende Ansichten im Shell-Rahmen: Einstellungen/Regeln laeuft im Shell
    const btn=[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()==="Ja");btn.click();return {visible,legacyOpen,answer:await p}});
   assert.deepEqual(dlg,{visible:true,legacyOpen:false,answer:true});
   // back button of the existing view stays inside the shell
-  await page.locator("#moreSettingsBack").click();
-  await page.waitForFunction(()=>window.__planner.store.get().route==="einstellungen"&&!window.__planner.store.get().sub,null,{timeout:10000});
+  await page.locator('#app-shell-root [data-key="host-back"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="kader"&&!window.__planner.store.get().sub,null,{timeout:10000});
   await page.waitForFunction(()=>!document.querySelector("#app-shell-root .app"),null,{timeout:10000});
   const after=await page.evaluate(()=>({parent:document.querySelector(".app").parentElement.tagName,display:document.querySelector(".app").style.display,hosted:document.querySelector(".app").classList.contains("shell-hosted")}));
   assert.deepEqual(after,{parent:"BODY",display:"none",hosted:false},"Altoberflaeche geht zurueck und bleibt verborgen");
   // second visit works again (re-open after leaving)
-  await page.evaluate(()=>{location.hash="#/einstellungen/backup"});
-  await page.waitForSelector("#app-shell-root #view-more-settings.active #settingsBackupSection",{timeout:10000});
+  await page.evaluate(()=>{location.hash="#/kader/alle"});
+  await page.waitForSelector("#app-shell-root #view-members.active",{timeout:10000});
+  // Einstellungen sind nativ: keine Altoberflaeche im Rahmen (tests/shell-settings.test.cjs prueft Inhalt und Parität)
+  await page.evaluate(()=>{location.hash="#/einstellungen/regeln"});await page.waitForSelector('#app-shell-root [data-key="cfg-days"]',{timeout:10000});
+  assert.equal(await page.locator("#app-shell-root .app").count(),0);
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
