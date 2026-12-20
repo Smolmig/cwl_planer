@@ -126,6 +126,8 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     load:force=>load(force===true),
     // Import area for the app shell: state (access, running, feedback, coverage texts) and the same import path as the file picker above.
     getImportInfo:()=>importState(),importFiles:files=>runImport(Array.from(files||[])),
+    // Player profile of the app shell: current API state of a player and other accessible clans (same requests and texts as the buttons of the existing profile).
+    currentProfile:tag=>currentProfileOf(tag),linkedClans:tag=>linkedClansOf(tag),
     // Second instance of the same panels for the app shell (own container, no ids; same module, same reconciled model, no second calculation).
     mountEmbedded:(root,opts={})=>mountEmbedded(root,opts)};
   function mountEmbedded(root,{navigate,openRanked}={}){
@@ -851,6 +853,43 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     unseen.forEach(key=>lastCapture.add(ctx.clanId+":"+key));
     await load(true);
   }
+  // Current API profile of one player and the other accessible clans of that player: used by the buttons of the existing profile and by the profile of the app shell.
+  // null = the clan or the session changed meanwhile (nothing may be shown); otherwise {ok, text} resp. {clans, intro, note} or {text}.
+  async function currentProfileOf(tag){
+    const ctx=context();
+    if(!ctx.active||scope!==ctx.clanId)return null;
+    if(!sb.functions?.invoke)return{ok:false,text:"Aktuelle Profile sind hier nicht verfügbar."};
+    const clan=ctx.clanId,atVersion=version;
+    try{
+      const {data,error}=await sb.functions.invoke("coc-player-profile",{body:{clanId:clan,playerTag:tag}});
+      if(scope!==clan||context().clanId!==clan||version!==atVersion)return null;
+      const p=data?.profile;
+      if(error||!data?.ok||!p||cleanTag(p.tag)!==cleanTag(tag)||!Number.isInteger(p.townHallLevel))throw Error("profile_unavailable");
+      const checked=Number.isFinite(Date.parse(p.checkedAt))?new Date(p.checkedAt).toLocaleString("de-AT"):"gerade";
+      return{ok:true,text:"Aktueller API-Stand: "+p.name+" · RH "+p.townHallLevel+(p.clan?" · Clan: "+p.clan.name:" · Ohne Clan")+
+        " · geprüft: "+checked+". Historische RH der Angriffe bleiben unverändert."};
+    }catch{
+      return scope===clan?{ok:false,text:"Aktuelles Profil nicht abrufbar. Bitte Anmeldung, Nachweise und API-Verfügbarkeit prüfen."}:null;
+    }
+  }
+  async function linkedClansOf(tag){
+    const ctx=context();
+    if(!ctx.active||scope!==ctx.clanId)return null;
+    const clan=ctx.clanId,atVersion=version;
+    try{
+      const result=await loadAccessiblePlayerHistory(sb,tag,clan);
+      // Never show stale private data after switching clans or sessions.
+      if(scope!==clan||context().clanId!==clan||version!==atVersion)return null;
+      if(!result.clans.length)return{ok:true,text:"Keine weiteren dokumentierten Angriffe in zugänglichen Clans gefunden."};
+      return{ok:true,intro:"Weitere zugängliche Clan-Profile (getrennt, keine globale Summe):",
+        clans:result.clans.map(c=>({name:String(c.clanName||""),tag:String(c.clashTag||""),
+          rest:c.recordedAttacks+" dokumentierte Angriffe · "+c.rawThreeStarRate+" % 3★ · "+new Date(c.latestAttackDate).toLocaleDateString("de-AT")+
+            (c.latestDocumentedTh?" · Zuletzt belegtes RH "+c.latestDocumentedTh:"")+(c.possibleDuplicateSources?" · Mehrere Datenquellen, Rohwerte":"")})),
+        note:"Nur Clans mit bestehender Berechtigung. Alte Angriffsdaten sind keine aktuellen API-Profildaten."+(result.truncated?" Auswahl unvollständig; keine abschließende Gesamtstatistik.":"")};
+    }catch{
+      return scope===clan?{ok:false,text:"Weitere Clan-Daten derzeit nicht abrufbar. Bitte Anmeldung und Berechtigungen prüfen."}:null;
+    }
+  }
   function bind(){
     const e=id=>$(id);
     e("statsSectionTabs")?.addEventListener("click",event=>{
@@ -865,27 +904,10 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const host=button.parentElement?.querySelector(".stats-current-profile-result");
       const ctx=context();
       if(!host||!ctx.active||scope!==ctx.clanId)return;
-      if(!sb.functions?.invoke){host.textContent="Aktuelle Profile sind hier nicht verfügbar.";return}
-      const clan=ctx.clanId,atVersion=version;
       button.disabled=true;host.textContent="Aktuelles Spielerprofil wird geprüft …";
       try{
-        const {data,error}=await sb.functions.invoke("coc-player-profile",{
-          body:{clanId:clan,playerTag:button.dataset.currentProfile}
-        });
-        if(scope!==clan||context().clanId!==clan||
-          version!==atVersion||!button.isConnected)return;
-        const p=data?.profile;
-        if(error||!data?.ok||!p||cleanTag(p.tag)!==cleanTag(button.dataset.currentProfile)||
-          !Number.isInteger(p.townHallLevel))throw Error("profile_unavailable");
-        const checked=Number.isFinite(Date.parse(p.checkedAt))?
-          new Date(p.checkedAt).toLocaleString("de-AT"):"gerade";
-        host.textContent="Aktueller API-Stand: "+p.name+
-          " · RH "+p.townHallLevel+
-          (p.clan?" · Clan: "+p.clan.name:" · Ohne Clan")+
-          " · geprüft: "+checked+". Historische RH der Angriffe bleiben unverändert.";
-      }catch{
-        if(scope===clan&&button.isConnected)
-          host.textContent="Aktuelles Profil nicht abrufbar. Bitte Anmeldung, Nachweise und API-Verfügbarkeit prüfen.";
+        const r=await currentProfileOf(button.dataset.currentProfile);
+        if(r&&button.isConnected)host.textContent=r.text;
       }finally{
         if(button.isConnected)button.disabled=false;
       }
@@ -896,32 +918,12 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const host=button.parentElement?.querySelector(".stats-linked-history-result");
       const ctx=context();
       if(!host||!ctx.active||scope!==ctx.clanId)return;
-      const clan=ctx.clanId,atVersion=version;
       button.disabled=true;host.textContent="Berechtigte Clans werden geprüft …";
       try{
-        const result=await loadAccessiblePlayerHistory(sb,button.dataset.linkedPlayer,clan);
-        // Never render stale private data after switching clans or sessions.
-        if(scope!==clan||context().clanId!==clan||version!==atVersion||!button.isConnected)return;
-        if(!result.clans.length){
-          host.textContent="Keine weiteren dokumentierten Angriffe in zugänglichen Clans gefunden.";
-          return;
-        }
-        host.innerHTML="<p>Weitere zugängliche Clan-Profile (getrennt, keine globale Summe):</p>"+
-          "<ul>"+result.clans.map(c=>{
-            const day=new Date(c.latestAttackDate).toLocaleDateString("de-AT");
-            const th=c.latestDocumentedTh?" · Zuletzt belegtes RH "+c.latestDocumentedTh:"";
-            const flag=c.possibleDuplicateSources?" · Mehrere Datenquellen, Rohwerte":"";
-            return "<li><strong>"+esc(c.clanName)+"</strong> ("+esc(c.clashTag||"")+")"+
-              ": "+esc(c.recordedAttacks)+" dokumentierte Angriffe · "+
-              esc(c.rawThreeStarRate)+" % 3★ · "+esc(day)+esc(th)+
-              esc(flag)+"</li>";
-          }).join("")+"</ul>"+
-          "<small>Nur Clans mit bestehender Berechtigung. Alte Angriffsdaten sind keine aktuellen API-Profildaten."+
-          (result.truncated?" Auswahl unvollständig; keine abschließende Gesamtstatistik.":"")+
-          "</small>";
-      }catch(error){
-        if(scope===clan&&button.isConnected)
-          host.textContent="Weitere Clan-Daten derzeit nicht abrufbar. Bitte Anmeldung und Berechtigungen prüfen.";
+        const r=await linkedClansOf(button.dataset.linkedPlayer);
+        if(!r||!button.isConnected)return;
+        if(!r.clans)host.textContent=r.text;
+        else host.innerHTML="<p>"+esc(r.intro)+"</p><ul>"+r.clans.map(c=>"<li><strong>"+esc(c.name)+"</strong> ("+esc(c.tag)+"): "+esc(c.rest)+"</li>").join("")+"</ul><small>"+esc(r.note)+"</small>";
       }finally{
         if(button.isConnected)button.disabled=false;
       }

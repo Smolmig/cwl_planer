@@ -139,7 +139,7 @@ function playersView(ctx, page, model, evidence) {
     toggleFilter: () => { q.filter = !q.filter; rerender(ctx); }, clear: () => { L.clearListFilters(q, form); q.page = 1; rerender(ctx); },
     asc: () => { q.asc = !q.asc; q.page = 1; rerender(ctx); }, page: n => { q.page = n; rerender(ctx); },
     filterActive: L.filterActive(q, form),
-    open: tag => L.openStatsProfile({ getEvidence: () => { const m = stats.model(); return m.ready && m.wars.length ? L.evidenceFor(m, ctx.now()) : null; }, tag, tab: form ? "form" : "players", query: { ...q, page: 1 } }),
+    open: tag => L.openStatsProfile({ getEvidence: () => { const m = stats.model(); return m.ready && m.wars.length ? L.evidenceFor(m, ctx.now()) : null; }, tag, tab: form ? "form" : "players", query: { ...q, page: 1 }, actions: stats.currentProfile && stats.linkedClans ? { currentProfile: stats.currentProfile, linkedClans: stats.linkedClans } : null }),
   };
   page.append(L.playersPanel(view, q, L.PLAYER_KINDS[form ? "form" : "players"], on));
   return page;

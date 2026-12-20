@@ -11,8 +11,8 @@ const select = (label, key, value, options, onChange) => h("label", { class: "pl
     options.map(([v, t]) => { const o = h("option", { value: String(v), text: t }); if (String(v) === String(value)) o.selected = true; return o; })));
 
 /** getEvidence(): current evidence snapshot (re-read at every draw so a data refresh is followed); startTab: "overview" | "players" | "form". */
-export function openStatsProfile({ getEvidence, tag, tab = "overview", query = {} }) {
-  const state = { tab, q: { ...query } };
+export function openStatsProfile({ getEvidence, tag, tab = "overview", query = {}, actions = null }) {
+  const state = { tab, q: { ...query }, current: { busy: false, text: "" }, linked: { busy: false, text: "", model: null } };
   const body = h("div", { class: "pl-stack", "data-key": "stats-profile" });
   const dlg = openDialog({ title: "Spielerprofil", body, wide: true });
   const title = dlg.querySelector("#pl-dialog-title");
@@ -44,8 +44,23 @@ export function openStatsProfile({ getEvidence, tag, tab = "overview", query = {
         button("‹", { variant: "quiet", key: "profile-prev", disabled: v.page.page <= 1, onClick: () => { state.q.page = v.page.page - 1; draw(); }, title: "Vorige Seite" }), h("span", { text: v.page.page + " / " + v.page.pages }),
         button("›", { variant: "quiet", key: "profile-next", disabled: v.page.page >= v.page.pages, onClick: () => { state.q.page = v.page.page + 1; draw(); }, title: "Nächste Seite" })));
     }
+    if (actions && state.tab !== "players") kids.push(extras());
     body.replaceChildren(...kids);
   }
+  // "Aktuelles RH prüfen" and "Weitere berechtigte Clans": the same requests and texts as the buttons of the existing profile; results stay while the tab or filters change.
+  const run = async (slot, load, after) => { if (slot.busy) return; slot.busy = true; slot.text = slot.wait; slot.model = null; draw(); let r = null; try { r = await load(); } catch { r = { ok: false, text: slot.fail }; } slot.busy = false; if (r === null) { slot.text = ""; } else after(r); if (dlg.isConnected) draw(); };
+  const extras = () => {
+    const c = state.current, l = state.linked;
+    c.wait = "Aktuelles Spielerprofil wird geprüft …"; c.fail = "Aktuelles Profil nicht abrufbar. Bitte Anmeldung, Nachweise und API-Verfügbarkeit prüfen.";
+    l.wait = "Berechtigte Clans werden geprüft …"; l.fail = "Weitere Clan-Daten derzeit nicht abrufbar. Bitte Anmeldung und Berechtigungen prüfen.";
+    return h("div", { class: "pl-stack", "data-key": "profile-extras" },
+      button("Aktuelles RH prüfen", { variant: "quiet", key: "profile-current", disabled: c.busy, onClick: () => run(c, () => actions.currentProfile(tag), r => { c.text = r.text; }) }),
+      c.text ? h("p", { class: "pl-hint", role: "status", "data-key": "profile-current-result", text: c.text }) : null,
+      button("Weitere berechtigte Clans", { variant: "quiet", key: "profile-linked", disabled: l.busy, onClick: () => run(l, () => actions.linkedClans(tag), r => { l.text = r.clans ? "" : r.text; l.model = r.clans ? r : null; }) }),
+      l.text ? h("p", { class: "pl-hint", role: "status", "data-key": "profile-linked-result", text: l.text }) : null,
+      l.model ? h("div", { class: "pl-stack", "data-key": "profile-linked-result" }, h("p", { class: "pl-hint", text: l.model.intro }),
+        list(l.model.clans.map(x => row({ title: x.name + (x.tag ? " (" + x.tag + ")" : ""), sub: x.rest }))), h("p", { class: "pl-hint", text: l.model.note })) : null);
+  };
   draw();
   return { dialog: dlg, redraw: draw };
 }

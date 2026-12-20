@@ -1173,6 +1173,89 @@ test("Statistik Spielerprofil nativ: Kennzahlen, Angriffshistorie und Form = Alt
  }finally{await browser.close();s.close()}
 });
 
+test("Statistik Spielerprofil: 'Aktuelles RH pruefen' und 'Weitere berechtigte Clans' zeigen dieselben Texte wie die Knoepfe des Altprofils (Erfolg, Fehler, Wechsel des Clans)",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+
+  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
+  await page.evaluate(async src=>{
+   const {members,sb}=new Function("return ("+src+")()")();
+   window.__ctxClan="c1";window.__fn={mode:"ok",calls:[]};window.__linked={mode:"rows"};
+   sb.auth={getUser:async()=>({data:{user:{id:"u1"}},error:null})};
+   sb.functions={invoke:async(name,{body})=>{window.__fn.calls.push([name,body.clanId,body.playerTag]);
+    if(window.__fn.mode==="error")return{data:null,error:{message:"x"}};
+    if(window.__fn.mode==="slow")await window.__fn.hold;
+    return{data:{ok:true,profile:{tag:body.playerTag,name:"Echter Name",townHallLevel:17,checkedAt:"2026-12-20T10:00:00Z",clan:{name:"Anderer Clan"}}},error:null}}};
+   const orig=sb.from.bind(sb);
+   sb.from=name=>{if(!window.__linkedOn)return orig(name);
+    const rows=window.__linked.mode==="none"?[]:name==="cwl_clans"?[{id:"c2",name:"Zweitclan",clash_tag:"#2PQ"}]:name==="cwl_stat_attacks"?[{clan_id:"c2",war_key:"x1",attack_order:1,attacker_tag:window.__tag,attacker_th:17,stars:3},{clan_id:"c2",war_key:"x1",attack_order:2,attacker_tag:window.__tag,attacker_th:17,stars:2}]:[{clan_id:"c2",war_key:"x1",war_type:"normal",started_at:"2026-12-01T10:00:00Z",source:"api",finalized:true}];
+    const q={select:()=>q,neq:()=>q,in:()=>q,eq:()=>q,order:()=>q,limit:()=>Promise.resolve({data:rows,error:null}),range:()=>Promise.resolve({data:rows,error:null})};return q};
+   const {createCloudStats}=await import("./cwl-stats.mjs");
+   document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");
+   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:window.__ctxClan,role:"owner",clanTag:null,clanName:"Sternenbund",memberTags:members.map(m=>m.playerTag),memberProfiles:members.map(m=>({playerTag:m.playerTag,name:m.name,townHall:m.townHall}))}),notify:()=>{},confirmAction:async()=>false});
+   await window.testStats.load();window.CWLCloudStats.setSection("players");
+  },statsFixtureScript.toString());
+  const tag=await page.evaluate(()=>{const t=document.querySelector('#sx-players .sxList .sxRow[data-tag]').dataset.tag;window.__tag=t;window.__linkedOn=true;return t});
+  const norm=t=>String(t||"").replace(/\s+/g," ").trim();
+  // Altprofil: Ueberblick, beide Knoepfe
+  await page.evaluate(t=>{document.querySelector(`#sx-players .sxRow[data-tag="${t}"]`).click();document.querySelector('#sx-profile [data-key="tab"][data-val="overview"]').click()},tag);
+  await page.waitForSelector("#sx-profile [data-current-profile]");
+  const legacyRun=async mode=>{await page.evaluate(m=>{window.__fn.mode=m},mode);
+   await page.evaluate(()=>document.querySelector("#sx-profile [data-current-profile]").click());
+   await page.waitForFunction(()=>!/wird geprüft/.test(document.querySelector("#sx-profile .stats-current-profile-result").textContent)&&document.querySelector("#sx-profile .stats-current-profile-result").textContent.length>5);
+   return norm(await page.evaluate(()=>document.querySelector("#sx-profile .stats-current-profile-result").textContent))};
+  const legacyOk=await legacyRun("ok");
+  assert.match(legacyOk,/^Aktueller API-Stand: Echter Name · RH 17 · Clan: Anderer Clan · geprüft: .+\. Historische RH der Angriffe bleiben unverändert\.$/,"Altprofil: Text des aktuellen Profils");
+  await page.evaluate(()=>document.querySelector("#sx-profile [data-linked-player]").click());
+  await page.waitForFunction(()=>/Weitere zugängliche Clan-Profile/.test(document.querySelector("#sx-profile .stats-linked-history-result").textContent));
+  const legacyLinked=norm(await page.evaluate(()=>document.querySelector("#sx-profile .stats-linked-history-result").textContent));
+  assert.match(legacyLinked,/Zweitclan \(#2PQ\): 2 dokumentierte Angriffe · 50 % 3★ · .+ · Zuletzt belegtes RH 17Nur Clans mit bestehender Berechtigung\./);
+  const legacyErr=await legacyRun("error");
+  assert.equal(legacyErr,"Aktuelles Profil nicht abrufbar. Bitte Anmeldung, Nachweise und API-Verfügbarkeit prüfen.");
+  await page.evaluate(()=>document.querySelector('#sx-profile [data-action="close"]').click());await page.waitForTimeout(400);
+  // Shell
+  await page.evaluate(()=>{window.__fn.mode="ok";window.__fn.calls=[]});
+  await page.evaluate(h=>{location.hash=h},"#/statistik/spieler");await page.evaluate(()=>window.__planner.whenIdle());
+  await page.waitForSelector('#app-shell-root [data-key="stats-kpis"]',{timeout:15000});
+  await page.locator(`#app-shell-root [data-key="open:${tag}"]`).click();await page.waitForSelector('[data-key="stats-profile"]');
+  assert.equal(await page.locator('[data-key="profile-current"]').count(),0,"auf dem Reiter CW & CWL (wie die Altseite) keine Zusatzfunktionen");
+  await page.locator('[data-key="profile-tab:overview"]').evaluate(e=>e.click());
+  await page.waitForSelector('[data-key="profile-current"]');
+  await page.locator('[data-key="profile-current"]').click();
+  await page.waitForSelector('[data-key="profile-current-result"]');
+  assert.equal(norm(await page.locator('[data-key="profile-current-result"]').textContent()),legacyOk,"gleicher Text wie im Altprofil");
+  assert.deepEqual(await page.evaluate(()=>window.__fn.calls),[["coc-player-profile","c1",tag]],"gleiche Anfrage");
+  await page.locator('[data-key="profile-linked"]').click();
+  await page.waitForSelector('[data-key="profile-linked-result"] .pl-row');
+  const nativeLinked=norm(await page.locator('[data-key="profile-linked-result"]').textContent());
+  assert.equal(nativeLinked.replace(/\s/g,""),legacyLinked.replace(/\s/g,"").replace(/Zweitclan\(#2PQ\):/,"Zweitclan(#2PQ)"),"gleiche Zeile und Hinweis wie im Altprofil");
+  if(process.env.CWL_SHOT)for(const [w,h] of [[390,844],[1440,900]]){await page.setViewportSize({width:w,height:h});await page.locator('[data-key="profile-linked-result"]').scrollIntoViewIfNeeded();await page.screenshot({path:process.env.CWL_SHOT+"-profil-aktionen-"+w+".png"})}
+  // die Ergebnisse bleiben beim Reiterwechsel erhalten
+  await page.locator('[data-key="profile-tab:form"]').evaluate(e=>e.click());
+  assert.equal(norm(await page.locator('[data-key="profile-current-result"]').textContent()),legacyOk);
+  // Fehlerfall
+  await page.evaluate(()=>{window.__fn.mode="error"});
+  await page.locator('[data-key="profile-current"]').click();
+  await page.waitForFunction(()=>/nicht abrufbar/.test(document.querySelector('[data-key="profile-current-result"]')?.textContent||""));
+  assert.equal(norm(await page.locator('[data-key="profile-current-result"]').textContent()),legacyErr);
+  // Wechsel des Clans waehrend der Anfrage (Schnittstelle): weder Text noch Fehler, nie die Antwort des alten Clans
+  const stale=await page.evaluate(async t=>{window.__fn.mode="slow";window.__fn.hold=new Promise(r=>{window.__fn.release=r});
+   const a=window.CWLCloudStats.currentProfile(t),l=window.CWLCloudStats.linkedClans(t);window.__ctxClan="c2";window.__fn.release();const r=[await a,await l];window.__ctxClan="c1";window.__fn.mode="ok";return r},tag);
+  assert.deepEqual(stale,[null,null],"Antworten nach einem Clanwechsel werden verworfen");
+  // Wechsel des Clans waehrend der Anfrage: nichts wird angezeigt (weder Text noch Fehler)
+  await page.evaluate(()=>{window.__fn.mode="slow";window.__fn.hold=new Promise(r=>{window.__fn.release=r})});
+  await page.locator('[data-key="profile-current"]').click();
+  await page.waitForSelector('[data-key="profile-current-result"]');
+  assert.match(norm(await page.locator('[data-key="profile-current-result"]').textContent()),/wird geprüft/);
+  await page.evaluate(()=>{window.__ctxClan="c2";window.__fn.release()});
+  await page.waitForFunction(()=>!document.querySelector('[data-key="profile-current-result"]'),null,{timeout:10000});
+  assert.doesNotMatch(await page.locator('[data-key="stats-profile"]').textContent(),/Aktueller API-Stand|nicht abrufbar|wird geprüft/,"nach dem Clanwechsel erscheint nichts vom alten Clan");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
 // ---- Einsaetze-Details (nativ): Zeilen, Filter, Sortierung, Zielhinweise und Tages-Chips = bestehende Ansicht ----
 const SUMMARY_LEGACY_READ=()=>[...document.querySelectorAll("#summaryList .summary-compact-row")].map(r=>({id:r.dataset.memberId,name:r.querySelector(".summary-compact-name b")?.textContent,meta:r.querySelector(".summary-compact-meta")?.textContent,
  nums:[...r.querySelectorAll(".summary-stat")].map(e=>e.textContent),dev:r.querySelector(".summary-compact-deviation")?.textContent,bar:r.querySelector(".summary-progress small")?.textContent,

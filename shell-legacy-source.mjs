@@ -171,6 +171,9 @@ export function createLegacySource(win = globalThis) {
       importInfo: () => win.CWLCloudStats?.getImportInfo?.() ?? null,
       importFiles: files => win.CWLCloudStats?.importFiles?.(files) ?? Promise.resolve({ ok: false, message: "Der Import ist gerade nicht verfügbar." }),
       load: force => win.CWLCloudStats?.load?.(force === true) ?? Promise.resolve(),
+      /** Current API profile of a player and other accessible clans (profile dialog): same requests and texts as the buttons of the existing profile; null = nothing to show (clan or session changed). */
+      currentProfile: tag => win.CWLCloudStats?.currentProfile?.(tag) ?? Promise.resolve({ ok: false, text: "Aktuelle Profile sind hier nicht verfügbar." }),
+      linkedClans: tag => win.CWLCloudStats?.linkedClans?.(tag) ?? Promise.resolve({ ok: false, text: "Weitere Clan-Daten derzeit nicht abrufbar. Bitte Anmeldung und Berechtigungen prüfen." }),
       /** Second instance of the existing comparison/history/ranked panels in a container of the shell (same module and model). */
       mountEmbedded: (root, opts) => win.CWLCloudStats?.mountEmbedded?.(root, opts) ?? null,
     },
