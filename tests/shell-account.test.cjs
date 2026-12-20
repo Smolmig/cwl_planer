@@ -35,13 +35,13 @@ const world=(me="u1")=>({
    {clan_id:"c1",user_id:"u8",blocked_by:"u2",blocked_role:"viewer",display_name:"Entfernt Erna",blocked_at:"2026-03-02T00:00:00Z",permanent:false}],
   cwl_cloud_profiles:[],cwl_change_events:[],cwl_plan_review_state:[],cwl_plan_suggestions:[],cwl_clan_presence:[]}
 });
-async function open(browser,port,w=world()){
+async function open(browser,port,w=world(),rows=true){
  const ctx=await browser.newContext({viewport:{width:390,height:844}});
  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
  await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
  await fake.install(page,w);
  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
- await page.waitForFunction(()=>window.CWLCloud?.active===true&&document.querySelectorAll("#cloudAccessList .cloud-access-row").length>0,null,{timeout:30000});
+ await page.waitForFunction(rows=>window.CWLCloud?.active===true&&(!rows||document.querySelectorAll("#cloudAccessList .cloud-access-row").length>0),rows,{timeout:30000});
  return page;
 }
 
@@ -259,5 +259,146 @@ test("Einladungslink: nativer Dialog = alter Dialog (Vorschau, Anmeldung, Beitri
   const c=await openGuest(browser,s.address().port,"?invite="+code);await mountShell(c);await c.locator("dialog.pl-dialog[open]").waitFor({timeout:15000});
   await c.keyboard.press("Escape");await c.waitForFunction(()=>!document.getElementById("inviteWelcome").classList.contains("open")&&!document.querySelector("dialog.pl-dialog[open]"));
   assert.equal(await c.evaluate(()=>location.search),"");
+ }finally{await browser.close();s.close()}
+});
+
+// ---- Review 5 P2: other roles, aborted dialogs, stale clan, password leftovers ----
+const KEYS=page=>page.evaluate(()=>[...document.querySelectorAll('#app-shell-root [data-key^="acc-"]')].map(e=>e.getAttribute("data-key")).sort());
+const ROLE_CASES={
+ "Vize":{me:"u2",expectKeys:{has:["acc-invite-make","acc-leave","acc-alias-save","acc-remove:u3"],hasNot:["acc-delete","acc-role:u1","acc-role:u2","acc-role:u3","acc-role:u4","acc-remove:u1","acc-remove:u4"]}},
+ "Beobachter":{me:"u3",expectKeys:{has:["acc-leave"],hasNot:["acc-delete","acc-invite-make","acc-role:u1","acc-role:u2","acc-role:u3","acc-remove:u1","acc-remove:u2","acc-remove:u3","acc-invite-revoke:i1","acc-invite-copy:i1","acc-invite-edit:i1","acc-unblock:u7","acc-unblock:u8"]}},
+};
+test("Clan & Konto nativ: Vize und Beobachter sehen genau die Zugaenge, Knoepfe und Abschnitte der bestehenden Kontoseite (nicht nur als Besitzer)",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  for(const [name,c] of Object.entries(ROLE_CASES)){
+   const w=world(c.me);w.db.cwl_clan_memberships.push({clan_id:"c1",user_id:"u4",role:"editor",display_name:"Eva",joined_at:"2026-01-04T00:00:00Z"});
+   const page=await open(browser,s.address().port,w,false);await page.waitForTimeout(1200);
+   await mountShell(page);await goNative(page);
+   const legacy=await page.evaluate(LEGACY_READ),nat=await page.evaluate(NATIVE_READ);
+   assert.deepEqual(nat.members,legacy.members,name+": Zugaenge und Knoepfe je Zeile");
+   assert.deepEqual(nat.invites.map(norm),legacy.invites.map(norm),name+": Einladungen und Knoepfe");
+   assert.deepEqual(nat.blocks.map(norm),legacy.blocks.map(norm),name+": Sperren und Knoepfe");
+   assert.equal(norm(nat.role),norm(legacy.role),name+": Rolle");assert.equal(nat.identity,legacy.identity);
+   const keys=await KEYS(page);
+   for(const k of c.expectKeys.has)assert.ok(keys.includes(k),name+": "+k+" fehlt");
+   for(const k of c.expectKeys.hasNot)assert.ok(!keys.includes(k),name+": "+k+" darf nicht angeboten werden");
+   // Knoepfe der Mitgliederzeilen: nur die, die auch die bestehende Zeile hat
+   const legBtns=await page.evaluate(()=>[...document.querySelectorAll("#cloudAccessList .cloud-access-row")].map(r=>r.querySelector("strong").textContent+":"+[...r.querySelectorAll("button")].map(b=>b.textContent).join(",")));
+   const natBtns=await page.evaluate(()=>[...document.querySelectorAll('#app-shell-root [data-key^="acc-member:"]')].map(r=>r.querySelector(".pl-row-title").textContent+":"+[...r.querySelectorAll("button")].map(b=>b.textContent).join(",")));
+   assert.deepEqual(natBtns.map(x=>x.replace(/ \(du\)/,"")),legBtns.map(x=>x.replace(/ \(du\)/,"")),name+": Knoepfe je Person");
+   // Befehle lehnen ab, was die Rolle nicht darf (auch ohne Knopf): ohne Rueckfrage, ohne Serveraufruf, ohne Aenderung
+   const dbBefore=await page.evaluate(()=>JSON.stringify(window.__FAKE.db));
+   const rpcBefore=await page.evaluate(()=>window.__FAKE.rpcs.filter(r=>r.name!=="cwl_touch_presence").length);
+   const must={changeRole:["u3","editor"],removeOwner:null,deleteClan:[]};
+   const run=(fn,args)=>page.evaluate(async([fn,args])=>{const c=window.CWLCloud.account.commands;const call=fn==="removeOwner"?c.removeMember("u1"):c[fn](...args);return Promise.race([call.then(r=>({...r,pending:false})),new Promise(r=>setTimeout(()=>r({ok:false,pending:true}),2500))])},[fn,args||[]]);
+   for(const [fn,args] of Object.entries(must)){const r=await run(fn,args);assert.deepEqual([r.ok,r.pending],[false,false],name+": "+fn+" muss ohne Rueckfrage abgelehnt werden");}
+   if(name==="Beobachter")for(const [fn,args] of [["removeMember",["u3"]],["revokeInvite",["i1"]],["unblock",["u7"]],["editInvite",["i1"]],["createInvite",[{kind:"reusable",role:"viewer",duration:"7d"}]]]){const r=await run(fn,args);assert.deepEqual([r.ok,r.pending],[false,false],name+": "+fn+" abgelehnt")}
+   assert.equal(await page.evaluate(()=>JSON.stringify(window.__FAKE.db)),dbBefore,name+": Datenbank unveraendert");
+   assert.equal(await page.evaluate(()=>window.__FAKE.rpcs.filter(r=>r.name!=="cwl_touch_presence").length),rpcBefore,name+": keine Serveraufrufe");
+   const misc=await page.evaluate(async()=>({recover:await window.CWLCloud.account.commands.recover({password:"neuespasswort1",confirm:"neuespasswort1"}),conflict:await window.CWLLegacy.commands.openConflict()}));
+   assert.equal(misc.recover.ok,false,name+": Passwort ohne Wiederherstellungslink nicht aenderbar");assert.equal(misc.conflict.ok,false,name+": ohne Konflikt gibt es nichts zu loesen");
+   assert.equal(await page.evaluate(()=>(window.__FAKE.passwordUpdates||[]).length),0);
+   assert.deepEqual(page.errors,[],name);await page.context().close();
+  }
+  // Gast: keine Zugaenge, keine Verwaltung, nur Anmeldung
+  const g=await openGuest(browser,s.address().port);await mountShell(g);await goNativeGuest(g);
+  const gk=await KEYS(g);
+  assert.ok(gk.includes("acc-login"));for(const k of gk)assert.ok(!/^acc-(member|invite|remove|role|delete|leave|unblock|block)/.test(k),"Gast: "+k);
+  const gr=await g.evaluate(async()=>{const c=window.CWLCloud.account.commands;return[await c.removeMember("u3"),await c.deleteClan(),await c.createInvite({}),await c.changeRole("u2","viewer"),await c.leaveClan()]});
+  for(const r of gr)assert.equal(r.ok,false,"Gast-Befehl muss abgelehnt werden");
+  assert.equal((await g.evaluate(()=>window.__FAKE.rpcs.filter(r=>!/presence|preview/.test(r.name)).length)),0,"Gast loest keine Serveraufrufe aus");
+ }finally{await browser.close();s.close()}
+});
+const ABORT={
+ "Zugang entfernen":async p=>{await nat(p,"acc-remove:u3").click()},
+ "Einladung widerrufen":async p=>{await nat(p,"acc-invite-revoke:i1").click()},
+ "Gruppenlink bearbeiten":async p=>{await nat(p,"acc-invite-edit:i1").click()},
+ "Sperre aufheben":async p=>{await nat(p,"acc-unblock:u7").click()},
+ "Planer verlassen":async p=>{await nat(p,"acc-clan:c2").click();await p.waitForFunction(()=>window.CWLCloud.account.getModel().role==="viewer");await settle(p);await nat(p,"acc-leave").click()},
+ "Clan loeschen":async p=>{await nat(p,"acc-delete").click()},
+ "Rolle aendern":async p=>{await nat(p,"acc-role:u2").selectOption("viewer")},
+};
+test("Clan & Konto nativ: Abbrechen, Escape und Schliessen der Rueckfrage aendern nichts (Datenbank und Serveraufrufe bleiben)",{timeout:600000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  for(const [name,start] of Object.entries(ABORT)){
+   for(const how of ["escape","abbrechen"]){
+    const b=await open(browser,s.address().port);await mountShell(b);await goNative(b);
+    const before=await snap(b);
+    await start(b);
+    const dlg=b.locator("dialog.pl-dialog[open]");await dlg.waitFor({timeout:10000});
+    const mid=await snap(b);
+    if(how==="escape")await b.keyboard.press("Escape");else await dlg.getByRole("button",{name:/Abbrechen|Zurück|Schließen/}).first().click();
+    await dlg.waitFor({state:"hidden",timeout:10000});await b.waitForTimeout(500);
+    const after=await snap(b);
+    // "Planer verlassen" wechselt vorher bewusst in Clan 2: das ist keine Folge der Rueckfrage
+    const keep=name==="Planer verlassen"?{db:mid.db}:{db:before.db};
+    assert.deepEqual(after.db,keep.db,name+"/"+how+": Datenbank");
+    const rpcNames=r=>r.rpcs.map(x=>x.name);
+    assert.deepEqual(rpcNames(after).filter(n=>!rpcNames(mid).includes(n)||rpcNames(after).length>rpcNames(mid).length),[],name+"/"+how+": keine weiteren Serveraufrufe nach dem Abbruch");
+    assert.deepEqual(b.errors,[],name);await b.context().close();
+   }
+  }
+ }finally{await browser.close();s.close()}
+});
+test("Clan & Konto nativ: nach Clanwechsel steht nichts aus dem alten Clan im Modell, veraltete Befehle werden abgelehnt, Eingaben wandern nicht mit",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const b=await open(browser,s.address().port);await mountShell(b);await goNative(b);
+  await nat(b,"acc-alias").fill("Nur fuer Clan 1");
+  assert.ok(await b.evaluate(()=>window.CWLCloud.account.getModel().access.members.some(m=>m.userId==="u2")),"Vorbedingung: Vera in Clan 1");
+  await b.evaluate(()=>{window.__FAKE.db.cwl_clan_memberships.find(m=>m.clan_id==="c2"&&m.user_id==="u1").display_name="Olli-Zwei";window.__FAKE.delay={cwl_clan_memberships:600,cwl_clan_invites:600,cwl_access_blocks:600};window.__states=[];window.addEventListener("cwl:account-model",()=>{const x=window.CWLCloud.account.getModel();window.__states.push({clanId:x.clanId,ready:x.access.ready,members:x.access.members.map(a=>a.userId),invites:x.access.invites.map(i=>i.id),blocks:x.access.blocks.map(a=>a.userId),alias:x.alias,audit:x.audit,presence:x.presence})})});
+  await nat(b,"acc-clan:c2").click();await b.waitForFunction(()=>window.CWLCloud.account.getModel().clanId==="c2"&&window.CWLCloud.account.getModel().role==="viewer");await settle(b,1500);
+  const states=await b.evaluate(()=>window.__states.filter(x=>x.clanId==="c2"));
+  assert.ok(states.length>0,"Zwischenzustaende beobachtet");
+  assert.ok(states.some(x=>x.ready===false),"waehrend des Ladens gilt die Zugangsliste nicht als bereit");
+  for(const x of states){
+   if(!x.ready){assert.deepEqual([x.members,x.invites,x.blocks],[[],[],[]],"nicht bereit: keine Daten des alten Clans");}
+   assert.ok(!x.members.some(id=>["u2","u3"].includes(id))&&!x.invites.includes("i1")&&!x.blocks.includes("u7"),"Daten aus Clan 1 im Modell von Clan 2: "+JSON.stringify(x));
+   assert.notEqual(x.alias,"Olli","Anzeigename aus Clan 1 im Modell von Clan 2");assert.ok(x.audit===null||x.audit===undefined||!JSON.stringify(x.audit).includes("Plan"),"Verlauf aus Clan 1");
+  }
+  const m=await b.evaluate(()=>{const x=window.CWLCloud.account.getModel();return{members:x.access.members.map(a=>a.userId),invites:x.access.invites.map(i=>i.id),blocks:x.access.blocks.map(a=>a.userId),audit:x.audit,alias:x.alias,presence:x.presence}});
+  for(const id of ["u2","u3"])assert.ok(!m.members.includes(id),"Person aus Clan 1 im Modell von Clan 2: "+id);
+  assert.deepEqual(m.invites,[]);assert.deepEqual(m.blocks,[]);
+  const dom=await b.evaluate(()=>document.querySelector("#app-shell-root .pl-main").textContent);
+  for(const word of ["Vera","Discord","Gustav","Erna"])assert.ok(!dom.includes(word),"aus Clan 1 sichtbar: "+word);
+  const aliasField=await b.evaluate(()=>document.querySelector('#app-shell-root [data-key="acc-alias"]')?.value??null);
+  assert.notEqual(aliasField,"Nur fuer Clan 1","nicht gespeicherter Anzeigename wandert nicht in den anderen Clan");
+  // ein Befehl mit einer Person des alten Clans wird nicht ausgefuehrt
+  const rpcBefore=await b.evaluate(()=>window.__FAKE.rpcs.length);
+  const res=await b.evaluate(async()=>{const c=window.CWLCloud.account.commands;return[await c.removeMember("u3"),await c.changeRole("u2","viewer"),await c.unblock("u7"),await c.revokeInvite("i1")]});
+  for(const r of res)assert.equal(r.ok,false);
+  assert.equal(await b.evaluate(()=>window.__FAKE.rpcs.filter(x=>/remove|ban|unblock|update_reusable|revoke/.test(x.name)).length),0);void rpcBefore;
+  // ein Clan, der nicht in der eigenen Liste steht, wird nicht gewaehlt
+  await b.evaluate(()=>{window.__FAKE.delay=null});await b.waitForFunction(()=>window.CWLCloud.account.getModel().busy===false,null,{timeout:15000});await settle(b,600);
+  const foreign=await b.evaluate(()=>window.CWLCloud.account.commands.selectClan("fremder-clan"));
+  assert.equal(foreign.ok,false,"fremder Clan wird abgelehnt");assert.equal(await b.evaluate(()=>window.CWLCloud.account.getModel().clanId),"c2");
+  assert.deepEqual(b.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+test("Passwort bleibt nicht im Formular: nach Anmelden und Abmelden sind Passwortfelder in der Shell und in der bestehenden Seite leer",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const pw=page=>page.evaluate(()=>({store:window.__planner.store.get().accountForm?.auth?.password??"",shellField:document.querySelector('#app-shell-root [data-key="acc-password"]')?.value??"",legacy:document.getElementById("cloudPassword").value,welcome:document.getElementById("inviteWelcomePassword").value}));
+  const b=await openGuest(browser,s.address().port);await mountShell(b);await goNativeGuest(b);
+  await nat(b,"acc-email").fill("u1@example.invalid");await nat(b,"acc-password").fill("geheim123");
+  assert.equal((await pw(b)).shellField,"geheim123");
+  await nat(b,"acc-login").click();await b.waitForFunction(()=>window.CWLCloud.active===true);await settle(b,800);
+  assert.deepEqual(await pw(b),{store:"",shellField:"",legacy:"",welcome:""},"nach Anmeldung");
+  // Abmelden ueber den Befehl; danach steht kein Passwort mehr im Formular
+  await b.evaluate(()=>window.__planner.store.set(s=>({accountForm:{...s.accountForm,auth:{...s.accountForm?.auth,password:"uebrig"}}})));
+  await b.evaluate(()=>window.CWLCloud.account.commands.logout()).catch(()=>{});await b.waitForTimeout(600);
+  await b.waitForFunction(()=>window.CWLCloud.active!==true,null,{timeout:10000}).catch(()=>{});
+  await goNativeGuest(b).catch(()=>{});await settle(b,600);
+  assert.deepEqual(await pw(b),{store:"",shellField:"",legacy:"",welcome:""},"nach Abmeldung");
+  // bestehende Seite: Passwortfeld wird nach Anmeldung und Abmeldung geleert (auch wenn der Dialog nie nativ war)
+  const a=await openGuest(browser,s.address().port);
+  await a.evaluate(()=>document.getElementById("cloudOverlay").classList.add("open"));await a.locator("#cloudEmail").fill("u1@example.invalid");await a.locator("#cloudPassword").fill("geheim123");await a.locator("#cloudLogin").click();await a.waitForFunction(()=>window.CWLCloud.active===true);await a.waitForTimeout(500);
+  assert.equal(await a.evaluate(()=>document.getElementById("cloudPassword").value),"","bestehende Seite: nach Anmeldung leer");
+  await a.evaluate(()=>{document.getElementById("cloudPassword").value="uebrig"});
+  await a.evaluate(()=>window.CWLCloud.account.commands.logout());await a.waitForTimeout(800);
+  assert.equal(await a.evaluate(()=>document.getElementById("cloudPassword").value),"","bestehende Seite: nach Abmeldung leer");
+  assert.deepEqual(b.errors,[]);assert.deepEqual(a.errors,[]);
  }finally{await browser.close();s.close()}
 });

@@ -1754,7 +1754,9 @@ async function signWith(kind,{email,password,name:chosenName=""}){
  if(out.error)throw out.error;
  if(!out.data.session){if(!$("inviteWelcome").classList.contains("open")){accountNotice="Registrierung angelegt. Bitte deine E-Mail bestätigen. Deine Einladung bleibt für die anschließende Anmeldung erhalten.";msg(accountNotice)}notifyAccount();return}
  await useSession(out.data.session);
+ clearPasswordFields();
 }
+function clearPasswordFields(){for(const id of ["cloudPassword","inviteWelcomePassword"])if($(id))$(id).value=""} // a password never stays in a field after login or logout (shared devices)
 // Every account change clears tenant-specific UI before any async permissions query.
 // The server still enforces RLS; this protects against stale DOM/response flashes.
 function clearClanAccountDetails(){
@@ -3204,6 +3206,7 @@ async function logout(){
  if(err&&!/auth.?session.?missing|session missing|no session/i.test(String(err.message||err)))
   throw err;
  await useSession(null);
+ clearPasswordFields();
  close();
 }
 async function exportCloud(){if(!clanId)throw Error("Kein Cloud-Clan ausgewählt.");

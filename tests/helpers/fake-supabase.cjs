@@ -27,7 +27,7 @@ class Q {
   limit(n) { this.lim = n; return this; }
   single() { this.one = "single"; return this; }
   maybeSingle() { this.one = "maybe"; return this; }
-  then(res, rej) { return Promise.resolve().then(() => this.run()).then(res, rej); }
+  then(res, rej) { return Promise.resolve().then(() => (F().delay?.[this.t] ? new Promise(r => setTimeout(r, F().delay[this.t])) : null)).then(() => this.run()).then(res, rej); } // F().delay = {table: ms} makes in-flight states observable
   run() {
     const db = F().db, rows = db[this.t] || (db[this.t] = []); F().log.push({ t: this.t, mode: this.mode, payload: clone(this.payload) });
     if (F().fail?.[this.t]) return { data: null, error: { message: F().fail[this.t] } };
@@ -73,7 +73,7 @@ export function createClient() {
       async signInWithPassword({ email, password }) { const u = F().users?.find(x => x.email === email && x.password === password); if (!u) return { data: {}, error: { message: "Invalid login credentials" } }; F().session = { user: { id: u.id, email: u.email } }; return { data: { session: session() }, error: null }; },
       async signUp({ email }) { F().signups = (F().signups || []).concat(email); return { data: { session: null }, error: null }; },
       async resetPasswordForEmail(email) { F().resets = (F().resets || []).concat(email); return { error: null }; },
-      async updateUser() { return { error: null }; },
+      async updateUser(patch) { (window.__FAKE.passwordUpdates ||= []).push(Object.keys(patch || {})); return { error: null }; },
     },
   };
   return sbx;

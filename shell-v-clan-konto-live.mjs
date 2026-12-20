@@ -131,12 +131,12 @@ function authPanel(ctx, m, form, setForm, run, cmd) {
       m.resetSent ? h("p", { class: "pl-hint", role: "status", "data-key": "acc-reset-sent", text: "Falls zu dieser E-Mail-Adresse ein Konto besteht, wird ein Wiederherstellungslink gesendet. Bitte auch den Spamordner prüfen." }) : null));
   }
   const creds = () => ({ email: a.email, password: a.password, name: a.name });
-  return surface({ title: "Anmelden oder registrieren" }, h("form", { class: "pl-stack", onSubmit: e => { e.preventDefault(); run(cmd.signIn(creds())); } },
+  return surface({ title: "Anmelden oder registrieren" }, h("form", { class: "pl-stack", onSubmit: e => { e.preventDefault(); run(cmd.signIn(creds())).then(r => { if (r?.ok) set({ password: "" }); return r; }); } },
     m.invitePending ? banner({ title: "Einladung", text: "Du wurdest zu einem gemeinsamen Clan eingeladen. Melde dich an oder erstelle ein Konto. Nach der Anmeldung wirst du dem Clan hinzugefügt.", tone: "info" }) : null,
     m.invitePending ? field({ label: "Dein Ingame-Name für den Clan", id: "acc-auth-name", value: a.name, placeholder: "Dein Name in Clash of Clans", key: "acc-auth-name", maxlength: 60, autocomplete: "nickname", onInput: v => set({ name: v }) }) : null,
     field({ label: "E-Mail", id: "acc-email", type: "email", value: a.email, key: "acc-email", autocomplete: "email", onInput: v => set({ email: v }) }),
     field({ label: "Passwort (mindestens 8 Zeichen)", id: "acc-password", type: "password", value: a.password, key: "acc-password", autocomplete: "current-password", onInput: v => set({ password: v }) }),
-    h("div", { class: "pl-actions" }, button("Anmelden", { variant: "primary", type: "submit", key: "acc-login" }), button("Registrieren", { key: "acc-signup", onClick: () => run(cmd.signUp(creds())) }), button("Passwort vergessen?", { variant: "quiet", key: "acc-forgot", onClick: () => run(cmd.forgotOpen()) })),
+    h("div", { class: "pl-actions" }, button("Anmelden", { variant: "primary", type: "submit", key: "acc-login" }), button("Registrieren", { key: "acc-signup", onClick: () => run(cmd.signUp(creds())).then(r => { if (r?.ok) set({ password: "" }); return r; }) }), button("Passwort vergessen?", { variant: "quiet", key: "acc-forgot", onClick: () => run(cmd.forgotOpen()) })),
     m.notice ? h("p", { class: "pl-hint", role: "status", "data-key": "acc-notice", text: m.notice }) : null,
     h("p", { class: "pl-hint", text: "Du kannst die App ohne Account weiter lokal nutzen. Nach dem Login gilt ausschließlich der gemeinsame Cloud-Stand; lokale Profile werden nicht automatisch hochgeladen." })));
 }

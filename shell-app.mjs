@@ -366,7 +366,18 @@ export async function mountPlanner(root, opts = {}) {
   store.subscribe(() => { rerender(); });
   // The statistics module of the existing app loads its data on its own schedule: the native Statistik follows it.
   source.stats?.subscribe?.(() => { if (store.get().route === "statistik") renderRoute(); });
-  source.account?.subscribe?.(() => { if (store.get().route === "clan-konto") renderRoute(); syncInvite(); });
+  // A password never stays in the form after login/logout, and unsaved account input never follows into another clan or account (shared devices).
+  const accountKey = () => { const m = source.account.model(); return { key: [m.signedIn, m.userId || "", m.clanId || ""].join("|"), clanId: m.clanId || "", userId: m.userId || "" }; };
+  let seenAccount = source.account?.model ? accountKey() : null;
+  source.account?.subscribe?.(() => {
+    const m = source.account.model(), key = accountKey().key;
+    if (seenAccount !== null && key !== seenAccount.key) {
+      const keepAlias = seenAccount.clanId === (m.clanId || "") && seenAccount.userId === (m.userId || "");
+      store.set(st => ({ accountForm: { ...st.accountForm, ...(keepAlias ? {} : { alias: null }), auth: { ...st.accountForm?.auth, password: "", newPw: "", newPw2: "" } } }));
+    }
+    seenAccount = { key, clanId: m.clanId || "", userId: m.userId || "" };
+    if (store.get().route === "clan-konto") renderRoute(); syncInvite();
+  });
   const syncInvite = () => import("./shell-c-invite-welcome.mjs?v=1.74.0").then(m => m.syncInviteDialog(ctx));
 
   // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).

@@ -1249,7 +1249,19 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
  }finally{await browser.close();s.close()}
 });
 
-const statsEmbeddedSetup=async(browser,port)=>{
+const gapFixtureScript=()=>{ // Luecken statt Nullen: unvollstaendiges Verpasst-Protokoll, Zeitraum ohne Angriffe, Krieg ohne Angriffsbeleg
+ const day=86400000,mk=(name,tag)=>({name,playerTag:tag,townHall:18});
+ const members=[mk("Alpha","#PAAA"),mk("Bravo","#PBBB"),mk("Cora","#PCCC"),mk("Delta","#PDDD")],tags=members.map(m=>m.playerTag);
+ const war=(key,type,ago,complete)=>({war_key:key,war_type:type,started_at:new Date(Date.now()-ago*day).toISOString(),team_size:15,source:"import",finalized:true,missed_log_complete:complete,roster_tags:complete?tags:tags.filter(t=>t!=="#PAAA"),opponent_name:"Gegner "+key});
+ const wars=[war("w1","normal",2,true),war("w2","normal",5,true),war("w3","normal",8,true),war("w4","normal",11,false),war("w5","normal",14,false),war("w6","cwl",120,true)];
+ const atk=(w,tag,name,order,stars)=>({war_key:w,attacker_tag:tag,attacker_name:name,attacker_th:18,defender_tag:"#Q"+order,defender_name:"Rival",defender_th:18,stars,destruction:stars===3?100:70,attack_order:order});
+ const attacks=[atk("w1","#PAAA","Alpha",1,3),atk("w1","#PAAA","Alpha",2,2),atk("w2","#PAAA","Alpha",1,3),atk("w2","#PAAA","Alpha",2,3),atk("w3","#PAAA","Alpha",1,2),atk("w3","#PAAA","Alpha",2,2),
+  atk("w4","#PBBB","Bravo",1,3), // zweiter Angriff fehlt, Protokoll unvollstaendig: Verpasst ist unbekannt
+  atk("w6","#PCCC","Cora",1,3)]; // ausserhalb von 30 Tagen
+ const sb={rpc:async()=>({data:{rows:[],seasons:[],sync:{}}}),from(name){const rows=name==="cwl_stat_wars"?wars:name==="cwl_stat_attacks"?attacks:[];return{select(){return this},eq(){return this},order(){return this},limit(){return Promise.resolve({data:[],error:null})},range(a,b){return Promise.resolve({data:rows.slice(a,b+1),error:null})}}}};
+ return{members,wars,attacks,sb};
+};
+const statsEmbeddedSetup=async(browser,port,fixtureSrc=statsFixtureScript.toString())=>{
  const page=await withMounted(browser,port);
  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-tokens.css"),"utf8")+fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
@@ -1268,7 +1280,7 @@ const statsEmbeddedSetup=async(browser,port)=>{
   document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");
   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",clanTag:null,clanName:"Sternenbund",memberTags:members.map(m=>m.playerTag),memberProfiles:members.map(m=>({playerTag:m.playerTag,name:m.name,townHall:m.townHall}))}),notify:()=>{},confirmAction:async()=>false});
   await window.testStats.load();
- },statsFixtureScript.toString());
+ },fixtureSrc);
  return page;
 };
 test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel (Anzeige, Umschalter, Auswahl, Profil), eine Berechnung",{timeout:300000},async()=>{
@@ -1285,6 +1297,9 @@ test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel
   assert.equal(await page.locator("#app-shell-root #view-stats").count(),0,"kein Alt-Statistikrahmen");
   assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1);
   const leg=await legacy("compare","sx-compare"),emb=await embedded("compare");
+  const visible=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-embedded-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.embeddedPanel));
+  assert.deepEqual(await visible(),["compare"],"nur der Vergleich ist sichtbar");
+  assert.deepEqual(await page.evaluate(()=>{const ids=[...document.querySelectorAll("#app-shell-root [id]")].map(e=>e.id).filter(id=>document.querySelectorAll("[id="+JSON.stringify(id)+"]").length>1);return ids}),[],"keine doppelten Kennungen zwischen Shell-Instanz und bestehender Seite");
   assert.ok(emb&&emb.length>500,"Vergleich zeigt etwas");assert.equal(norm(emb),norm(leg),"Vergleich: gleiche Anzeige wie das Altpanel");
   // same operations in both: mode switch, form period, swap
   const clickNth=(scope,n)=>page.evaluate(([scope,n])=>{const root=scope==="legacy"?document.getElementById("sx-compare"):document.querySelector('#app-shell-root [data-sx-host="compare"]');root.querySelector(".sxTabs").querySelectorAll("button")[n].click()},[scope,n]);
@@ -1296,6 +1311,7 @@ test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel
   }
   // history
   await go("#/statistik/verlauf");
+  assert.deepEqual(await visible(),["history"],"nur der Verlauf ist sichtbar");
   const legH=await legacy("history","sx-history"),embH=await embedded("history");
   assert.ok(embH&&embH.length>500);assert.equal(norm(embH),norm(legH),"Verlauf: gleiche Anzeige wie das Altpanel");
   const archiveBtn='.sxTabs button:nth-child(2)';
@@ -1303,7 +1319,7 @@ test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel
   const a1=await page.evaluate(()=>document.getElementById("sx-history").innerHTML),a2=await embedded("history");
   assert.equal(norm(a2),norm(a1),"Kriegsarchiv: gleiche Anzeige wie das Altpanel");assert.ok(/Team \d+/.test(a2),"Archiv listet Kriege");
   // Ranked: same module, a second instance with the same list and detail as the old panel
-  await go("#/statistik/ranked");
+  await go("#/statistik/ranked");assert.deepEqual(await visible(),["ranked"],"nur Ranked ist sichtbar");
   await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root .ranked-leaderboard li').length>0,null,{timeout:15000});
   await page.evaluate(()=>window.CWLCloudStats.setSection("ranked"));
   await page.waitForFunction(()=>document.querySelectorAll('#statsRanked .ranked-leaderboard li').length>0,null,{timeout:15000});
@@ -1320,6 +1336,11 @@ test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel
   const open=await page.evaluate(()=>({shell:document.querySelector('#app-shell-root dialog[data-sx-host="profile"]')?.open,old:document.getElementById("sx-profile").open}));
   assert.deepEqual(open,{shell:true,old:false},"Profil öffnet in der Shell-Instanz");
   await page.evaluate(()=>document.querySelector('#app-shell-root dialog[data-sx-host="profile"] [data-action="close"]')?.click());
+  // Wegweiser der Panels: jeder Abschnitt fuehrt auf den Reiter der Shell mit demselben Inhalt
+  const nav=await page.evaluate(async()=>{const m=await import("./shell-c-stats-embedded.mjs?fresh="+Date.now());const calls=[];let opts=null;
+   const ctx={source:{stats:{mountEmbedded:(root,o)=>{opts=o;return{show(){return true},destroy(){},openRankedPlayer(){}}}}},navigate:(...a)=>calls.push(a)};
+   m.embeddedPanel(ctx,"compare");for(const k of ["overview","players","form","compare","history","ranked"])opts.navigate(k);opts.openRanked({},true);return calls});
+  assert.deepEqual(nav,[["statistik",null],["statistik","spieler"],["statistik","form"],["statistik","vergleich"],["statistik","verlauf"],["statistik","ranked"],["statistik","ranked"]],"Navigation der Panels");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
@@ -1332,5 +1353,74 @@ test("Statistik Vergleich/Verlauf: zweite Instanz im Shell-Rahmen (Sicht)",{time
    for(const sub of ["vergleich","verlauf","ranked"]){await go("#/statistik/"+sub);
     for(const [w,h2] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h2});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(200);await page.screenshot({path:`${process.env.CWL_SHOT}-${sub}-${w}-${th}.png`,fullPage:w===390})}}
   }
+ }finally{await browser.close();s.close()}
+});
+
+test("Unbekanntes bleibt unbekannt (Statistik): Luecken zeigen '–' oder '≥ n', nie 0",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await statsEmbeddedSetup(browser,s.address().port,gapFixtureScript.toString());
+  const go=async sub=>{await page.evaluate(h=>{location.hash=h},"#/statistik"+(sub?"/"+sub:""));await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(300)};
+  await go("");
+  console.log("OVERVIEW",JSON.stringify(await page.evaluate(()=>({tiles:[...document.querySelectorAll('#app-shell-root [data-key="stats-tiles"] .pl-stattile')].map(t=>t.textContent),focus:[...document.querySelectorAll('#app-shell-root [data-key^="focus:"]')].map(t=>t.textContent),circles:[...document.querySelectorAll("#app-shell-root svg circle")].map(c=>c.getAttribute("aria-label")),paths:document.querySelectorAll("#app-shell-root svg path").length}))));
+  await go("spieler");
+  const rowsOf=()=>page.evaluate(()=>[...document.querySelectorAll('#app-shell-root [data-key^="open:"]')].map(w=>({tag:w.dataset.key.slice(5),title:w.querySelector(".pl-row-title").textContent,sub:w.querySelector(".pl-row-sub").textContent,main:w.querySelector(".pl-statcell b")?.textContent||""})));
+  // Spieler (30 Tage): wer keine Angriffe im Zeitraum hat, bekommt '–' statt 0 %, und ein unvollstaendiges Protokoll macht Verpasst unbekannt
+  await go("spieler");
+  let rows=await rowsOf();
+  const bravo=rows.find(r=>r.title.includes("Bravo")),alpha=rows.find(r=>r.title.includes("Alpha"));
+  assert.ok(alpha&&bravo,"Alpha und Bravo sind gelistet: "+JSON.stringify(rows));
+  for(const r of rows)assert.doesNotMatch(r.sub,/Verpasst 0(?!\d)/,"im Zeitraum liegen Kriege mit unvollstaendigem Protokoll: Verpasst nie 0: "+r.sub);
+  assert.match(alpha.sub,/Verpasst (–|≥ ?\d+)/,alpha.sub);
+  assert.doesNotMatch(bravo.sub,/Verpasst 0(?!\d)/,"unvollstaendiges Protokoll: Verpasst darf nicht 0 sein: "+bravo.sub);
+  assert.match(bravo.sub,/Verpasst (–|≥ ?\d+)/,bravo.sub);
+  for(const r of rows){const ag=Number(/(\d+) AG/.exec(r.sub)?.[1]);if(ag===0){assert.equal(r.main,"–","ohne Angriffe keine Quote: "+r.title);assert.match(r.sub,/Ø – ★/,"ohne Angriffe keine Sterne: "+r.sub)}}
+  // Zeitraum 'alle': Cora hat nur alte Angriffe - jetzt sichtbar, Delta (nie ein Angriff) hat keine Zeile mit Nullwerten
+  assert.ok(!rows.some(r=>r.title.includes("Delta")&&/Ø 0 ★|^0 %$/.test(r.sub+r.main)),"Delta (keine Angriffe) zeigt keine Nullwerte");
+  // Profil von Bravo: Verpasst und Dreierquote im Profil
+  await page.evaluate(tag=>document.querySelector('#app-shell-root [data-key="open:'+tag+'"]').click(),bravo.tag);
+  await page.waitForSelector("dialog.pl-dialog[open]",{timeout:10000});
+  const prof=await page.evaluate(()=>document.querySelector("dialog.pl-dialog[open]").textContent.replace(/\s+/g," "));
+  assert.match(prof,/(–|≥ ?\d+)\s*Verpasst/,"Profil: Verpasst unbekannt, nicht 0: "+prof.slice(0,600));
+  assert.doesNotMatch(prof,/(^|[^\d,.])0\s*Verpasst/);
+  await page.keyboard.press("Escape");
+  // Profil einer Person ohne Angriffe im gewaehlten Zeitraum: Quote und Sterne '–' (Angriffe selbst: belegte 0)
+  await page.locator('#app-shell-root [data-key="stats-period"]').selectOption("180");await page.evaluate(()=>window.__planner.whenIdle());
+  const cora=(await rowsOf()).find(r=>r.title.includes("Cora"));assert.ok(cora,"Cora (alter Angriff) erscheint im Zeitraum 180 Tage");
+  await page.evaluate(tag=>document.querySelector('#app-shell-root [data-key="open:'+tag+'"]').click(),cora.tag);
+  await page.waitForSelector("dialog.pl-dialog[open]",{timeout:10000});
+  const dlgPeriod=page.locator('dialog.pl-dialog[open] select').first();
+  await dlgPeriod.selectOption("30");await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(200);
+  const none=await page.evaluate(()=>[...document.querySelectorAll("dialog.pl-dialog[open] .pl-kpi")].map(k=>k.textContent.replace(/\s+/g," ").trim()));
+  assert.ok(none.length>=3,JSON.stringify(none));
+  const q=l=>none.find(t=>t.includes(l));
+  assert.match(q("Dreierquote"),/^–/,"ohne Angriffe im Zeitraum: Dreierquote '–': "+q("Dreierquote"));assert.doesNotMatch(q("Dreierquote"),/(^|\D)0 %/);
+  assert.match(q("Ø Sterne"),/^–/,"ohne Angriffe: Sterne '–': "+q("Ø Sterne"));
+  await page.keyboard.press("Escape");
+  // Ueberblick: Kachel ohne Daten ('CWL') zeigt '–', die Kurve laesst Krieg ohne Angriffsbeleg aus (kein Punkt, keine Linie durch 0)
+  await go("");
+  const ov=await page.evaluate(()=>({tiles:[...document.querySelectorAll('#app-shell-root [data-key="stats-tiles"] .pl-stattile')].map(t=>t.textContent.replace(/\s+/g," ")),points:[...document.querySelectorAll("#app-shell-root svg circle[aria-label]")].map(c=>c.getAttribute("aria-label"))}));
+  const cwl=ov.tiles.find(t=>t.startsWith("CWL"));assert.ok(cwl,"CWL-Kachel da");assert.match(cwl,/^CWL–Dreierquote/,"CWL ohne Daten: Quote –");assert.match(cwl,/Ø Sterne –/,"CWL ohne Daten: Sterne –");
+  assert.equal(ov.points.length,4,"vier Kriege mit Angriffsbeleg ergeben vier Punkte, der fuenfte (ohne Beleg) ist eine Luecke: "+ov.points.join(" | "));
+  for(const lab of ov.points)assert.ok(!/ 0 AG/.test(lab),"kein Punkt aus 0 Angriffen: "+lab);
+ }finally{await browser.close();s.close()}
+});
+
+test("Unbekanntes bleibt unbekannt (Einsaetze): fehlende Zahlen und 8★-Ziel mit unklaren Sternen zeigen '–' bzw. 'mind.', echte Nullen bleiben 0",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);await installCloud(page);await mountShell(page);
+  await page.evaluate(()=>{ // the existing app answers; two rows: one with nothing known, one with real zeros
+   const row=(id,name,o)=>({id,name,townHall:18,fixed:false,rotationLabel:"Rotation",active:true,available:null,deviation:"",unknown:0,missed:0,reserve:false,chips:[],...o});
+   window.CWLLegacy.getSummaryDetail=()=>({cloud:true,total:2,compactFilters:false,days:7,offseason:false,banner:null,legend:"",rotation:{badge:"OK",kind:"ok",text:""},rows:[
+    row("u1","Unbekannt",{played:undefined,open:undefined,count:undefined,current:{executed:0,hitRate:null,threes:null,averageStars:null},target:{exact:null,status:"unknown",source:"attacks"},goal:{status:"open",label:"Ziel offen",tone:"warn",unknown:true,stars:null,attackCount:null,futureAttacks:null}}),
+    row("n0","Echte Null",{played:0,open:0,count:0,current:{executed:0,hitRate:null,threes:null,averageStars:null},target:{exact:2,status:"open",source:"planned"},goal:{status:"open",label:"Ziel offen",tone:"warn",unknown:false,stars:0,attackCount:0,futureAttacks:0}})]})});
+  await page.evaluate(()=>{location.hash="#/einsaetze/alle"});await page.evaluate(()=>window.__planner.whenIdle());await page.waitForSelector('#app-shell-root [data-key="sum:u1"]',{timeout:10000});
+  const txt=id=>page.evaluate(id=>document.querySelector('#app-shell-root [data-key="sum:'+id+'"]').textContent.replace(/\s+/g," "),id);
+  const u=await txt("u1"),z=await txt("n0");
+  assert.match(u,/Ausgeführt –/,u);assert.match(u,/Offen –/,u);assert.match(u,/– gesamt/,u);assert.match(u,/CWL: mind\. –\/8 ★/,u);assert.match(u,/Daten unklar/,u);assert.match(u,/– Angriffe erfasst · – offen\/geplant/,u);
+  assert.doesNotMatch(u,/Ausgeführt 0|Offen 0|(^|\D)0 gesamt|mind\. 0\/8/,"nichts Unbekanntes als 0: "+u);
+  assert.match(z,/Ausgeführt 0/,z);assert.match(z,/Offen 0/,z);assert.match(z,/0 gesamt/,z);assert.match(z,/CWL: 0\/8 ★/,"belegte 0 bleibt 0: "+z);assert.doesNotMatch(z,/mind\./,z);
+  assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
