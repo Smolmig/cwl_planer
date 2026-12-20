@@ -91,3 +91,33 @@ export function liveDaySection(ctx, day) {
   }
   return sec;
 }
+
+const tagKey = t => String(t || "").trim().toUpperCase().replace(/^#?/, "#");
+const swapKey = (day, tag) => day + "|" + tag;
+
+/** Plan lineup of a day in Clash order with the comparison marks of the existing app (already in Clash / out with replacements).
+ *  `items` = [{ tag, li }] of the planned players; without a Clash comparison the planned order stays. Incoming candidates are
+ *  not shown as chips: they appear in the list of the player who leaves (as in the existing page). */
+export function clashLineupItems(ctx, day, items) {
+  const { state } = ctx, d = state.live?.mode === "live" ? state.live.days?.[day] : null, c = d?.available ? d.clash : null;
+  if (!c) return items.map(x => x.li);
+  const byTag = new Map(items.map(x => [tagKey(x.tag), x.li])), out = [];
+  for (const v of c.visible) {
+    if (v.kind === "present") { const li = byTag.get(tagKey(v.tag)); if (li) { li.classList.add("pl-live-present"); li.append(h("span", { class: "pl-live-state", text: v.label })); out.push(li); } }
+    else out.push(exitItem(ctx, day, v, c));
+  }
+  return out;
+}
+
+function exitItem(ctx, day, v, c) {
+  const key = swapKey(day, v.tag), open = ctx.state.liveSwap?.[key] === true;
+  const toggle = h("button", { type: "button", class: "pl-live-exit-btn", "aria-expanded": String(open), "aria-label": v.aria, "data-key": `live-exit:${day}:${v.tag}`,
+    onClick: () => ctx.set(s => ({ liveSwap: { ...(s.liveSwap || {}), [key]: !open } })) },
+    h("span", { class: "pl-row-title", text: v.name }), h("span", { class: "pl-th", text: v.rh }), h("span", { class: "pl-live-state out", text: v.label }));
+  const li = h("li", { class: "pl-live-exit", "data-tag": v.tag }, toggle);
+  if (open) li.append(h("div", { class: "pl-live-swap-panel", role: "group", "aria-label": c.swap.heading, "data-key": `live-swap:${day}:${v.tag}` },
+    h("b", { text: c.swap.heading }),
+    h("ul", { class: "pl-live-list" }, c.swap.cards.map(x => h("li", { class: "pl-live-incoming" }, h("span", { class: "pl-row-title", text: x.name }), h("span", { class: "pl-th", text: x.rh }), h("span", { class: "pl-live-state in", text: x.label })))),
+    h("p", { class: "pl-hint", text: c.swap.hint })));
+  return li;
+}

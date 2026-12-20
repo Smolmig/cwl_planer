@@ -901,3 +901,23 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-app .pl-live-tag{margin-left:auto;font-size:11px;color:var(--pl-faint)}
 .pl-app .pl-live-team summary{display:flex;justify-content:space-between;gap:10px;cursor:pointer;min-height:40px;align-items:center}
 @media (max-width:420px){.pl-app .pl-live-board{grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:6px}.pl-app .pl-live-score{font-size:22px}}
+.pl-app .pl-live-state{font-size:11px;color:var(--pl-muted);margin-left:auto}
+.pl-app .pl-live-state.in,.pl-app .pl-live-present .pl-live-state{color:var(--pl-good)}
+.pl-app .pl-live-state.out{color:var(--pl-bad)}
+.pl-app .pl-live-exit{flex-direction:column;align-items:stretch}
+.pl-app .pl-live-exit-btn{display:flex;align-items:center;gap:10px;min-height:40px;width:100%;background:transparent;border:0;color:inherit;text-align:left;cursor:pointer;padding:0;font:inherit;flex-wrap:wrap}
+.pl-app .pl-live-swap-panel{display:flex;flex-direction:column;gap:6px;padding:8px 0 4px 12px;border-left:2px solid var(--pl-line)}
+.pl-app .pl-live-incoming{display:flex;align-items:center;gap:10px;padding:4px 0}
+
+/* Live CWL overview: notices, missed-attack review */
+.pl-app .pl-live-overview{gap:10px}
+.pl-app .pl-live-ov-status{margin:0}
+.pl-app .pl-live-jumps{flex-wrap:wrap}
+.pl-app .pl-live-attention{display:flex;flex-direction:column;gap:4px;padding:10px 0;border-top:1px solid var(--pl-line);align-items:flex-start}
+.pl-app .pl-live-attention[data-kind="open"]{border-left:3px solid var(--pl-warn);padding-left:10px}
+.pl-app .pl-live-attention[data-kind="confirmed"]{border-left:3px solid var(--pl-bad);padding-left:10px}
+.pl-app .pl-live-attention-names{font-size:13px}
+.pl-app .pl-live-review-box summary{cursor:pointer;min-height:40px;display:flex;align-items:center;font-weight:600}
+.pl-app .pl-live-miss{display:flex;flex-direction:column;gap:3px;padding:10px 0;border-top:1px solid var(--pl-line)}
+.pl-app .pl-live-miss:first-child{border-top:0}
+.pl-app .pl-live-history summary{cursor:pointer;min-height:36px;display:flex;align-items:center;font-size:13px;color:var(--pl-muted)}

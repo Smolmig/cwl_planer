@@ -562,10 +562,42 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const desired=openAbove?rect.top-height-8:rect.bottom+8;
     popup.style.top=Math.max(safeTop,Math.min(desired,Math.max(safeTop,safeBottom-height)))+"px";
   }
+  // What the Clash comparison changes in the planned lineup (pure): who is already in Clash, who must leave (with a
+  // replacement list) and who is only a candidate. The legacy chips and the shell both render from this.
+  function swapPopoverModel(review,profile){
+    const known=[...(profile?.members||[]),...(profile?.archivedMembers||[])];
+    const toAdd=review?.toAdd||[];
+    return {heading:"In Clash aufnehmen",
+      cards:toAdd.map(candidate=>{
+        const tag=tagOf(candidate.tag),km=known.find(m=>tagOf(m.playerTag)===tag);
+        return {tag,name:km?.name||candidate.name||tag,rh:"RH "+(km?.townHall||candidate.townHallLevel||"?"),label:"↑ In Clash aufnehmen"};
+      }),
+      hint:toAdd.length===1?
+        "Geplanter Ersatz laut Aufstellung. Wechsel direkt in Clash durchführen.":
+        "Geplante Einwechselspieler. Keine fest zugewiesenen 1:1-Tauschpaare."};
+  }
+  function clashLineupModel(review,verified,round,profile){
+    if(!verified||!["match","changes"].includes(review?.status))return null;
+    const incoming=new Set((review.toAdd||[]).map(m=>tagOf(m.tag)));
+    const outgoing=new Set((review.toRemove||[]).map(m=>tagOf(m.tag)));
+    const known=[...(profile?.members||[]),...(profile?.archivedMembers||[])];
+    const visible=[];
+    for(const member of round?.clan?.members||[]){
+      const tag=tagOf(member.tag);
+      if(outgoing.has(tag)){
+        const km=known.find(m=>tagOf(m.playerTag)===tag);
+        const name=km?.name||member.name||tag;
+        visible.push({kind:"exit",tag,name,rh:"RH "+(km?.townHall??member.townHallLevel??"?"),
+          label:"↓ Raus · Ersatz anzeigen",aria:(member.name||tag)+" aus Clash nehmen. Einwechselspieler anzeigen"});
+      }else if(!incoming.has(tag))visible.push({kind:"present",tag,label:"✓ Bereits in Clash"});
+    }
+    return {visible,enter:[...incoming],enterLabel:"↑ In Clash einsetzen",swap:swapPopoverModel(review,profile)};
+  }
   function showSwapPopover(anchor,dayCard,review,profile){
     const tag=tagOf(anchor.dataset.playerTag),key=dayCard.id+"|"+tag;
     if(activeSwap?.key===key){closeSwapPopover();return}
     closeSwapPopover();
+    const swap=swapPopoverModel(review,profile);
     const doc=anchor.ownerDocument,win=doc.defaultView;
     const popup=doc.createElement("div");
     popup.className="cwl-swap-popover";
@@ -575,7 +607,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const header=doc.createElement("div");
     header.className="cwl-swap-popover-header";
     const heading=doc.createElement("strong");
-    heading.textContent="In Clash aufnehmen";
+    heading.textContent=swap.heading;
     const close=doc.createElement("button");
     close.type="button";close.className="cwl-swap-popover-close";
     close.textContent="×";close.setAttribute("aria-label","Wechselanzeige schließen");
@@ -597,15 +629,13 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       }
       card.classList.add("cwl-plan-incoming");
       const status=doc.createElement("span");
-      status.className="cwl-plan-state";status.textContent="↑ In Clash aufnehmen";
+      status.className="cwl-plan-state";status.textContent=swap.cards.find(c=>c.tag===tag)?.label||"↑ In Clash aufnehmen";
       card.append(status);cards.append(card);
     }
     popup.append(cards);
     const hint=doc.createElement("p");
     hint.className="cwl-swap-popover-note";
-    hint.textContent=(review.toAdd||[]).length===1?
-      "Geplanter Ersatz laut Aufstellung. Wechsel direkt in Clash durchführen.":
-      "Geplante Einwechselspieler. Keine fest zugewiesenen 1:1-Tauschpaare.";
+    hint.textContent=swap.hint;
     popup.append(hint);
     doc.body.append(popup);
     const onOutside=e=>{if(!popup.contains(e.target)&&!anchor.contains(e.target))closeSwapPopover()};
@@ -633,22 +663,22 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     });
     chips.sort((a,b)=>Number(a.dataset.planOrder)-Number(b.dataset.planOrder))
       .forEach(chip=>lineup.append(chip));
-    if(!verified||!["match","changes"].includes(review?.status))return;
-    const incoming=new Set((review.toAdd||[]).map(m=>tagOf(m.tag)));
-    const outgoing=new Set((review.toRemove||[]).map(m=>tagOf(m.tag)));
+    const model=clashLineupModel(review,verified,round,profile);
+    if(!model)return;
+    const incoming=new Set(model.enter);
     const planned=new Map(chips.map(chip=>[tagOf(chip.dataset.playerTag),chip]));
     const known=[...(profile?.members||[]),...(profile?.archivedMembers||[])];
     const exits=[];
-    for(const member of round?.clan?.members||[]){
-      const tag=tagOf(member.tag);
+    for(const entry of model.visible){
+      const tag=entry.tag,member=(round?.clan?.members||[]).find(m=>tagOf(m.tag)===tag);
       let chip=planned.get(tag);
-      if(chip&&!incoming.has(tag)){
+      if(entry.kind==="present"&&chip){
         chip.classList.add("cwl-plan-chip-present");
         const status=document.createElement("span");
         status.className="cwl-plan-state";
-        status.textContent="✓ Bereits in Clash";
+        status.textContent=entry.label;
         chip.append(status);
-      }else if(outgoing.has(tag)){
+      }else if(entry.kind==="exit"){
         const knownMember=known.find(m=>tagOf(m.playerTag)===tag)||
           {name:member.name||tag,playerTag:tag,townHall:member.townHallLevel};
         const base=storage.createPlanPlayerChip?.(knownMember);
@@ -664,9 +694,9 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
           chip.append(name,rh);
         }
         chip.setAttribute("aria-expanded","false");
-        chip.setAttribute("aria-label",(member.name||tag)+" aus Clash nehmen. Einwechselspieler anzeigen");
+        chip.setAttribute("aria-label",entry.aria);
         const state=document.createElement("span");state.className="cwl-plan-state";
-        state.textContent="↓ Raus · Ersatz anzeigen";
+        state.textContent=entry.label;
         chip.append(state);
         chip.onclick=()=>showSwapPopover(chip,dayCard,review,profile);
         exits.push(chip);
@@ -679,7 +709,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
         // Legacy/non-workspace hosts retain the actual roster; the flat
         // workspace explicitly unhides incoming players when selecting a tab.
         chip.classList.add("cwl-plan-candidate-hidden");
-        const status=document.createElement("span");status.className="cwl-plan-state";status.textContent="↑ In Clash einsetzen";chip.append(status);
+        const status=document.createElement("span");status.className="cwl-plan-state";status.textContent=model.enterLabel;chip.append(status);
       }
     for(const chip of exits){
       const key=dayCard.id+"|"+tagOf(chip.dataset.playerTag);
@@ -781,6 +811,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
         slots:plannedSlots,phase:round.state,pendingCount:attackRows.filter(r=>!r.attack).length,
         hasSwapLines:reviewModel?.kind==="changes"})):null,
       lineup:{review,usable:usableReview},
+      clash:clashLineupModel(review,usableReview,round,profile),
       counts:{missing,attacks,enemyAttacks,slots:plannedSlots,complete:actualReady}};
     return model;
   }
@@ -907,9 +938,253 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
   function renderDay(round,dayCard,profile,opts={}){
     paintDay(dayModel(round,profile,opts),round,dayCard,profile,opts);
   }
+  // ---- Overview of the running CWL: notices, missed-attack review, owner decisions. One model, two views. ----
+  const DECISION_NAMES={excused:"Entschuldigung akzeptiert",later:"Später prüfen",
+    review_pause:"Pauseprüfung vorgemerkt",applied_pause:"Tagespause im Plan übernommen"};
+  const stampOf=value=>value?new Date(value).toLocaleString("de-AT",
+    {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
+  function overviewBase(){
+    const ctx=context(),info=effective();
+    if(!ctx.active||!ctx.clanId||!ctx.hasClanTag||!info)return null;
+    const fresh=isFresh(ctx,info);
+    // Alert only from a fresh API snapshot, not an older cached league.
+    // No auto-pause, no schedule mutation, no pretended push notifications.
+    const verifiedNotices=fresh?info.rounds
+      .filter(r=>!staleRoundDays.has(r.day))
+      .map(r=>cwlAttackReminder(r))
+      .filter(a=>a&&(a.kind==="open"||a.kind==="confirmed")):[];
+    // A newer miss or a live last-hour warning must NOT hide older confirmed
+    // incidents. Keep one compact day-selected review, rather than card stacks.
+    const attention=[...verifiedNotices].sort((a,b)=>
+      Number(b.kind==="open")-Number(a.kind==="open")||b.day-a.day)[0]||null;
+    const confirmedMisses=verifiedNotices
+      .filter(a=>a.kind==="confirmed"&&a.day<ctx.profile.config.days)
+      .sort((a,b)=>b.day-a.day);
+    const selectedConfirmed=confirmedMisses.find(a=>
+      selectedMissReviewKey===info.season+"|"+a.day)||confirmedMisses[0]||null;
+    // A stale source never establishes a forgotten attack.
+    const staleAttention=!attention?info.rounds
+      .map(r=>cwlAttackReminder(r)).filter(Boolean)
+      .find(a=>a.kind==="open"&&(!fresh||staleRoundDays.has(a.day))):null;
+    const attentionKey=attention?.kind==="open"?cwlReminderAckKey(ctx,info.season,attention):null;
+    const acknowledgedAt=readCwlReminderAck(attentionKey);
+    // A confirmed miss starts a review, NEVER a change to the plan.
+    const reviewKey=selectedConfirmed?
+      [ctx.clanId,info.season,selectedConfirmed.warTag,selectedConfirmed.day].join("|"):null;
+    const reviewRows=reviewKey?cwlMissedRotationReview(info,ctx.profile,
+      storage.getPlannedLineups?.()||[],{
+        planningOk:storage.getPlanningState?.()?.ok===true,
+        staleDays:[...staleRoundDays]
+      }).filter(x=>x.day===selectedConfirmed.day&&x.warTag===selectedConfirmed.warTag):[];
+    return {ctx,info,fresh,attention,confirmedMisses,selectedConfirmed,staleAttention,attentionKey,acknowledgedAt,reviewKey,reviewRows};
+  }
+  function overviewModel(b){
+    const {ctx,info,fresh}=b;
+    const ended=info.rounds.filter(r=>r.state==="warEnded").length;
+    const detailsWarning=current?.detailsStatus==="unavailable"
+      ?" · ⚠ Kriegsdetails derzeit nicht abrufbar"
+      :current?.detailsStatus==="partial"
+        ?" · ⚠ Einige Kriegsdetails fehlen noch":"";
+    const total=info.warCount===5?5:7;
+    let attention=null;
+    if(b.attention){
+      const a=b.attention,ack=!!b.acknowledgedAt,open=a.kind==="open";
+      const names=a.players.slice(0,8).map(p=>p.name).join(", ")+
+        (a.players.length>8?" und "+(a.players.length-8)+" weitere":"");
+      attention={kind:a.kind,acknowledged:ack,key:b.attentionKey,
+        headline:open?(ack?
+          "Tag "+a.day+": Erinnerung auf diesem Gerät quittiert · "+stampOf(b.acknowledgedAt):
+          "Tag "+a.day+": "+a.players.length+" Angriffe noch offen · "+a.minutesLeft+" Min. bis Kriegsende"):
+          "Tag "+a.day+": "+a.players.length+" Angriffe nach Kriegsende nicht erfolgt",
+        names:!ack||!open?names:null,
+        note:(open?(ack?
+          "Nur eine lokale Markierung; der Angriff ist damit nicht ausgeführt. Neue offene Spieler werden erneut angezeigt.":
+          "Bitte in Clash prüfen und gegebenenfalls erinnern. Ein Angriff ist bis zum Ende noch möglich."):
+          (a.day>=ctx.profile.config.days?
+           "Diese CWL hat keine weiteren Kriegstage; kein späterer Einsatz kann geändert werden.":
+           "Vor der nächsten Kriegsaufstellung bewusst entscheiden, ob diese Spieler wieder eingeplant werden."))+
+          " Nur Hinweis, kein automatischer Wechsel. Stand aus Clash; bitte vor Entscheidungen aktualisieren.",
+        action:open&&ctx.role!=="viewer"?{kind:ack?"reset":"ack",
+          label:ack?"Erinnerung erneut anzeigen":"Im Spiel erinnert · hier quittieren"}:null};
+    }else if(b.staleAttention){
+      const checkedAt=lastSuccessfulAt&&activeClan===ctx.clanId?stampOf(lastSuccessfulAt):"nicht bekannt";
+      attention={kind:"stale",acknowledged:false,key:null,
+        headline:"Tag "+b.staleAttention.day+": mögliche offene Angriffe – Datenstand unklar",names:null,
+        note:"Letzter Live-Abgleich: "+checkedAt+
+          ". Ein Angriff könnte bereits erfolgt sein. Bitte zuerst CWL-Daten aktualisieren; keine Missed- oder Erinnerungsbestätigung aus gespeicherten Angaben.",
+        action:null};
+    }
+    let review=null;
+    if(b.reviewKey){
+      const decisionMap=decisionIndex(info.season,ctx.clanId);
+      const rows=b.reviewRows.map(x=>{
+        const checkDays=x.reviewable.map(v=>"Tag "+v.day+" ("+v.stage+")").join(", ");
+        const blocked=x.protectedDays.map(v=>"Tag "+v.day+" ("+v.reason+")").join(", ");
+        const constraints=[
+          x.isFixed?"Fixspieler":"",
+          x.targetDays?"Einsatzziel "+x.targetDays:"",
+          x.mustDays.length?"MUSS an Tag "+x.mustDays.join(", "):""
+        ].filter(Boolean).join(" · ");
+        const decision=decisionMap.get(decisionKey(info.season,"cwl:"+x.warTag,x.tag));
+        const history=decisionScope===ctx.clanId+"|"+info.season?
+          ownerDecisions.filter(e=>decisionKey(e.season,e.war_key,e.player_tag)===
+            decisionKey(info.season,"cwl:"+x.warTag,x.tag)):[];
+        const candidateDays=decision?.decision==="review_pause"&&ctx.role==="owner"&&
+          !decisionBusy&&typeof applyVerifiedPause==="function"?
+          x.reviewable.filter(v=>info.rounds.some(r=>r.day===v.day&&
+            r.state==="preparation"&&!staleRoundDays.has(v.day))).map(v=>v.day):[];
+        return {tag:x.tag,name:x.name,
+          message:x.unknownMember?"Nicht eindeutig im aktuellen Plan zugeordnet – keine Pausenempfehlung.":
+            checkDays?"Nur mögliche Planprüfung: "+checkDays+". Clash-Aufstellung vor Wechsel prüfen.":
+            "Kein eindeutig änderbarer künftiger Einsatz im aktuellen Plan.",
+          protectedDays:blocked||null,constraints:constraints||null,
+          decision:decision?.decision?"Letzte Owner-Entscheidung: "+(DECISION_NAMES[decision.decision]||"Geprüft")+
+            " · "+stampOf(decision.created_at)+(decision.target_day?" · Tag "+decision.target_day:"")+
+            (decision.note?" · "+decision.note:""):null,
+          history:history.length>1?{summary:"Alle "+history.length+" Owner-Entscheidungen",
+            items:history.map(e=>(stampOf(e.created_at)||"–")+" · "+(DECISION_NAMES[e.decision]||"Prüfung")+
+              (e.target_day?" · Tag "+e.target_day:"")+(e.note?" · "+e.note:""))}:null,
+          actions:ctx.role==="owner"&&!decisionBusy&&!x.unknownMember?[
+            {action:"excused",label:"Entschuldigen"},{action:"later",label:"Später"},
+            {action:"review_pause",label:"Pause prüfen"}]:[],
+          apply:candidateDays.map(day=>({day,label:"Tag "+day+": Pause im Plan übernehmen"}))};
+      });
+      review={key:b.reviewKey,open:expandedMissReviews.has(b.reviewKey),day:b.selectedConfirmed.day,
+        dayChoices:b.confirmedMisses.length>1?b.confirmedMisses.map(i=>({day:i.day,pressed:i.day===b.selectedConfirmed.day})):null,
+        summary:"Tag "+b.selectedConfirmed.day+": künftige Einsätze prüfen (nur Vorschau)",
+        intro:"Bestätigter fehlender Angriff. Ob ein Spieler später pausiert, entscheidet die Clanführung "+
+          "nach Prüfung von Fix/MUSS, Einsatzziel, 8★-Bonus und Clash-Aufstellungen. "+
+          "Eine Pause für einen eindeutig prüfbaren Vorbereitungstag ist nur mit erneutem "+
+          "Clash-Abgleich, vorheriger Owner-Entscheidung und ausdrücklicher Bestätigung möglich. "+
+          "Der Wechsel in Clash selbst bleibt manuell.",
+        empty:"Prüfung aus Plan und Spieler-Tags derzeit nicht eindeutig möglich. Keine automatische Empfehlung.",
+        rows};
+    }
+    const currentRounds=info.rounds.filter(r=>r.available&&fresh&&!staleRoundDays.has(r.day)&&r.day>=1&&r.day<=ctx.profile.config.days);
+    const jumps=[["inWar","Aktueller Krieg"],["preparation","Vorbereitung"]].map(([phase,label])=>{
+      const rounds=currentRounds.filter(r=>r.state===phase);
+      return {phase,label:rounds.length===1?label+" · Tag "+rounds[0].day:label,day:rounds.length===1?rounds[0].day:null,visible:rounds.length===1};
+    });
+    return {title:"CWL "+info.season+" · Live",
+      status:ended+" Kriege beendet · "+info.rounds.slice(0,total).filter(r=>r.available).length+"/"+total+
+        " Gegner verfügbar"+(offlineReason?" · ⚠ "+offlineReason:"")+detailsWarning,
+      attention,review,jumps};
+  }
+  function paintOverview(node,ov){
+    let attentionHtml="";
+    if(ov.attention){
+      const a=ov.attention;
+      attentionHtml=a.kind==="stale"?
+        "<div class='cwl-attack-attention' data-kind='stale'><strong>"+esc(a.headline)+"</strong><small>"+esc(a.note)+"</small></div>":
+        "<div class='cwl-attack-attention' data-kind='"+a.kind+"'"+(a.acknowledged?" data-acknowledged='true'":"")+">"+
+        "<strong>"+esc(a.headline)+"</strong>"+(a.names?"<span>"+esc(a.names)+"</span>":"")+
+        "<small>"+esc(a.note)+"</small>"+
+        (a.action?"<div class='cwl-attack-actions'><button class='btn small "+
+          (a.action.kind==="reset"?"cwl-attention-reset":"cwl-attention-ack")+"' type='button'>"+esc(a.action.label)+"</button></div>":"")+
+        "</div>";
+    }
+    let reviewHtml="";
+    if(ov.review){
+      const r=ov.review;
+      const list=r.rows.length?r.rows.map(x=>
+        "<li class='cwl-miss-review-row'><b>"+esc(x.name)+" <span class='cwl-miss-review-tag'>"+esc(x.tag)+"</span></b>"+
+        "<div>"+esc(x.message)+"</div>"+
+        (x.protectedDays?"<small>Geschützt: "+esc(x.protectedDays)+"</small>":"")+
+        (x.constraints?"<small>Regeln beachten: "+esc(x.constraints)+"</small>":"")+
+        (x.decision?"<small class='cwl-miss-decision-state'>"+esc(x.decision)+"</small>":"")+
+        (x.history?"<details class='cwl-miss-audit-history'><summary>"+esc(x.history.summary)+"</summary><ul>"+
+          x.history.items.map(t=>"<li>"+esc(t)+"</li>").join("")+"</ul></details>":"")+
+        (x.actions.length?"<div class='cwl-miss-decision-actions'>"+x.actions.map(b=>
+          "<button class='btn small cwl-miss-owner-action' data-action='"+b.action+"' data-tag='"+esc(x.tag)+"' type='button'>"+esc(b.label)+"</button>").join("")+"</div>":"")+
+        (x.apply.length?"<div class='cwl-miss-apply-actions'>"+x.apply.map(b=>
+          "<button type='button' class='btn small cwl-miss-apply' data-day='"+b.day+"' data-tag='"+esc(x.tag)+"'>"+esc(b.label)+"</button>").join("")+"</div>":"")+
+        "</li>").join(""):"<li>"+esc(r.empty)+"</li>";
+      const dayPicker=r.dayChoices?
+        "<div class='cwl-miss-decision-actions cwl-miss-day-choices' role='group' aria-label='Bestätigten CWL-Tag auswählen'>"+
+        r.dayChoices.map(c=>"<button type='button' class='btn small cwl-miss-day-select' data-day='"+c.day+
+          "' aria-pressed='"+(c.pressed?"true":"false")+"'>Tag "+c.day+"</button>").join("")+"</div>":"";
+      reviewHtml=dayPicker+"<details class='cwl-miss-review'"+(r.open?" open":"")+">"+
+        "<summary>"+esc(r.summary)+"</summary><p>"+esc(r.intro)+"</p><ul>"+list+"</ul></details>";
+    }
+    node.innerHTML="<strong>"+esc(ov.title)+"</strong> <span class='statusline'>"+esc(ov.status)+"</span>"+attentionHtml+reviewHtml;
+    node.querySelector(".cwl-attention-ack")?.addEventListener("click",()=>{ackAttention(ov.attention.key)});
+    node.querySelector(".cwl-attention-reset")?.addEventListener("click",()=>{resetAttention(ov.attention.key)});
+    node.querySelectorAll(".cwl-miss-day-select").forEach(button=>{
+      button.addEventListener("click",()=>{
+        const day=Number(button.dataset.day);
+        if(!selectMissDay(day).ok)return;
+        node.querySelector(".cwl-miss-day-select[data-day='"+day+"']")?.focus({preventScroll:true});
+      });
+    });
+    node.querySelector(".cwl-miss-review")?.addEventListener("toggle",event=>{setMissReviewOpen(event.target.open)});
+    node.querySelectorAll(".cwl-miss-owner-action").forEach(button=>{
+      button.addEventListener("click",()=>{decideMissed(button.dataset.tag,button.dataset.action)});
+    });
+    node.querySelectorAll(".cwl-miss-apply").forEach(button=>{
+      button.addEventListener("click",()=>{pauseMissed(button.dataset.tag,Number(button.dataset.day))});
+    });
+  }
+  // The actions of the overview: same functions for the legacy buttons and the app shell.
+  function ackAttention(expectedKey){
+    const b=overviewBase(),active=context(),latest=effective(),attention=b?.attention;
+    const ready=!!attention&&attention.kind==="open"&&active.active&&active.role!=="viewer"&&active.clanId===b.ctx.clanId&&
+      activeClan===active.clanId&&lastSuccessfulProfile===active.profile&&
+      lastSuccessfulAt>0&&Date.now()-lastSuccessfulAt<=FRESH_WINDOW_MS&&
+      !offlineReason&&!staleRoundDays.has(attention.day)&&!fetching&&
+      latest?.season===b.info.season;
+    const currentRound=ready?latest?.rounds?.find(r=>r.day===attention.day):null;
+    const latestNote=ready?cwlAttackReminder(currentRound):null;
+    if(!ready||!expectedKey||cwlReminderAckKey(active,b.info.season,latestNote)!==expectedKey){
+      notify("Angriffsstand geändert oder nicht aktuell. Bitte CWL-Daten aktualisieren.");
+      render();return {ok:false,reason:"stale"};
+    }
+    if(!writeCwlReminderAck(expectedKey)){
+      notify("Lokale Quittierung konnte nicht gespeichert werden.");return {ok:false,reason:"storage"};
+    }
+    render();return {ok:true};
+  }
+  function resetAttention(expectedKey){
+    const b=overviewBase();
+    if(!b||!expectedKey)return {ok:false,reason:"stale"};
+    clearCwlReminderAck(expectedKey);render();return {ok:true};
+  }
+  function selectMissDay(day){
+    const b=overviewBase(),notice=b?.confirmedMisses.find(a=>a.day===day);
+    if(!notice)return {ok:false,reason:"unavailable"};
+    selectedMissReviewKey=b.info.season+"|"+day;
+    expandedMissReviews.add([b.ctx.clanId,b.info.season,notice.warTag,day].join("|"));
+    render();return {ok:true};
+  }
+  function setMissReviewOpen(open){
+    const b=overviewBase();
+    if(!b?.reviewKey)return {ok:false,reason:"unavailable"};
+    if(open)expandedMissReviews.add(b.reviewKey);
+    else expandedMissReviews.delete(b.reviewKey);
+    emitLive();
+    return {ok:true};
+  }
+  async function decideMissed(tag,action){
+    const row=overviewBase()?.reviewRows.find(x=>x.tag===tagOf(tag));
+    if(!row)return {ok:false,reason:"unavailable"};
+    try{await makeOwnerDecision(row,action);return {ok:true}}
+    catch(err){
+      console.warn("CWL owner action:",err);
+      notify("Entscheidung konnte nicht geöffnet werden.");return {ok:false,reason:"failed"};
+    }
+  }
+  async function pauseMissed(tag,day){
+    const row=overviewBase()?.reviewRows.find(x=>x.tag===tagOf(tag));
+    if(!row||!Number.isInteger(day))return {ok:false,reason:"unavailable"};
+    try{await makeOwnerPause(row,day);return {ok:true}}
+    catch(err){
+      console.warn("CWL pause:",String(err));
+      notify("Pause konnte nicht geöffnet werden.");return {ok:false,reason:"failed"};
+    }
+  }
   const liveListeners=new Set();
+  const emitLive=()=>{for(const fn of [...liveListeners])try{fn()}catch(e){console.warn("Live-CWL-Abo:",String(e?.message||e))}};
   function render(){
-    try{renderLegacy()}finally{for(const fn of [...liveListeners])try{fn()}catch(e){console.warn("Live-CWL-Abo:",String(e?.message||e))}}
+    try{renderLegacy()}finally{emitLive()}
   }
   function renderLegacy() {
     // Re-rendering after an API refresh must not discard a user's open swap.
@@ -940,10 +1215,6 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     refresh.disabled=fetching;
     if(fetching)refresh.setAttribute("data-cwl-loading","true");else refresh.removeAttribute("data-cwl-loading");
     const info=effective();
-    const detailsWarning=current?.detailsStatus==="unavailable"
-      ?" · ⚠ Kriegsdetails derzeit nicht abrufbar"
-      :current?.detailsStatus==="partial"
-        ?" · ⚠ Einige Kriegsdetails fehlen noch":"";
     let node=old;
     if(!node){
       node=document.createElement("section");node.id="cwlLiveOverview";node.className="cwl-live-overview";
@@ -970,219 +1241,17 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     node.hidden=false;
     syncLivePlanWorkspace(view,info.rounds.some(r=>r.available===true&&["preparation","inWar"].includes(r.state)),ctx.clanId+"|"+info.season);
     const fresh=isFresh(ctx,info);
-    const ended=info.rounds.filter(r=>r.state==="warEnded").length;
-    // Alert only from a fresh API snapshot, not an older cached league.
-    // No auto-pause, no schedule mutation, no pretended push notifications.
-    const verifiedNotices=fresh?info.rounds
-      .filter(r=>!staleRoundDays.has(r.day))
-      .map(r=>cwlAttackReminder(r))
-      .filter(a=>a&&(a.kind==="open"||a.kind==="confirmed")):[];
-    // A newer miss or a live last-hour warning must NOT hide older confirmed
-    // incidents. Keep one compact day-selected review, rather than card stacks.
-    const attention=[...verifiedNotices].sort((a,b)=>
-      Number(b.kind==="open")-Number(a.kind==="open")||b.day-a.day)[0]||null;
-    const confirmedMisses=verifiedNotices
-      .filter(a=>a.kind==="confirmed"&&a.day<ctx.profile.config.days)
-      .sort((a,b)=>b.day-a.day);
-    const selectedConfirmed=confirmedMisses.find(a=>
-      selectedMissReviewKey===info.season+"|"+a.day)||confirmedMisses[0]||null;
-    // A stale source never establishes a forgotten attack.
-    const staleAttention=!attention?info.rounds
-      .map(r=>cwlAttackReminder(r)).filter(Boolean)
-      .find(a=>a.kind==="open"&&(!fresh||staleRoundDays.has(a.day))):null;
-    const attentionKey=attention?.kind==="open"?cwlReminderAckKey(ctx,info.season,attention):null;
-    const acknowledgedAt=readCwlReminderAck(attentionKey);
-    // A confirmed miss starts a review, NEVER a change to the plan.
-    const reviewKey=selectedConfirmed?
-      [ctx.clanId,info.season,selectedConfirmed.warTag,selectedConfirmed.day].join("|"):null;
-    const reviewRows=reviewKey?cwlMissedRotationReview(info,ctx.profile,
-      storage.getPlannedLineups?.()||[],{
-        planningOk:storage.getPlanningState?.()?.ok===true,
-        staleDays:[...staleRoundDays]
-      }).filter(x=>x.day===selectedConfirmed.day&&x.warTag===selectedConfirmed.warTag):[];
-    const decisionMap=decisionIndex(info.season,ctx.clanId);
-    const reviewHtml=reviewKey?(()=>{
-      const list=reviewRows.length?reviewRows.map(x=>{
-        const checkDays=x.reviewable.map(v=>"Tag "+v.day+" ("+v.stage+")").join(", ");
-        const blocked=x.protectedDays.map(v=>"Tag "+v.day+" ("+v.reason+")").join(", ");
-        const constraints=[
-          x.isFixed?"Fixspieler":"",
-          x.targetDays?"Einsatzziel "+x.targetDays:"",
-          x.mustDays.length?"MUSS an Tag "+x.mustDays.join(", "):""
-        ].filter(Boolean).join(" · ");
-        const decision=decisionMap.get(decisionKey(info.season,"cwl:"+x.warTag,x.tag));
-        const decisionNames={excused:"Entschuldigung akzeptiert",
-          later:"Später prüfen",review_pause:"Pauseprüfung vorgemerkt",
-          applied_pause:"Tagespause im Plan übernommen"};
-        const decisionStamp=decision?.created_at?new Date(decision.created_at).toLocaleString(
-          "de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-        const decisionText=decision?.decision?
-          "<small class='cwl-miss-decision-state'>Letzte Owner-Entscheidung: "+
-          esc(decisionNames[decision.decision]||"Geprüft")+" · "+esc(decisionStamp)+
-          (decision.target_day?" · Tag "+decision.target_day:"")+
-          (decision.note?" · "+esc(decision.note):"")+"</small>":"";
-        const history=decisionScope===ctx.clanId+"|"+info.season?
-          ownerDecisions.filter(e=>decisionKey(e.season,e.war_key,e.player_tag)===
-            decisionKey(info.season,"cwl:"+x.warTag,x.tag)):[];
-        const historyHtml=history.length>1?
-          "<details class='cwl-miss-audit-history'><summary>Alle "+
-          history.length+" Owner-Entscheidungen</summary><ul>"+
-          history.map(e=>{
-            const stamp=e.created_at?new Date(e.created_at).toLocaleString(
-              "de-AT",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"–";
-            return "<li>"+esc(stamp)+" · "+
-              esc(decisionNames[e.decision]||"Prüfung")+
-              (e.target_day?" · Tag "+e.target_day:"")+
-              (e.note?" · "+esc(e.note):"")+"</li>";
-          }).join("")+"</ul></details>":"";
-        const decisionButtons=ctx.role==="owner"&&!decisionBusy&&!x.unknownMember?
-          "<div class='cwl-miss-decision-actions'>"+
-          "<button class='btn small cwl-miss-owner-action' data-action='excused' data-tag='"+esc(x.tag)+
-          "' type='button'>Entschuldigen</button>"+
-          "<button class='btn small cwl-miss-owner-action' data-action='later' data-tag='"+esc(x.tag)+
-          "' type='button'>Später</button>"+
-          "<button class='btn small cwl-miss-owner-action' data-action='review_pause' data-tag='"+esc(x.tag)+
-          "' type='button'>Pause prüfen</button></div>":"";
-        const candidateDays=decision?.decision==="review_pause"&&ctx.role==="owner"&&
-          !decisionBusy&&typeof applyVerifiedPause==="function"?
-          x.reviewable.filter(v=>info.rounds.some(r=>r.day===v.day&&
-            r.state==="preparation"&&!staleRoundDays.has(v.day))).map(v=>v.day):[];
-        const applyButtons=candidateDays.length?
-          "<div class='cwl-miss-apply-actions'>"+
-          candidateDays.map(day=>"<button type='button' class='btn small cwl-miss-apply' "+
-            "data-day='"+day+"' data-tag='"+esc(x.tag)+"'>Tag "+day+
-            ": Pause im Plan übernehmen</button>").join("")+"</div>":"";
-        const msg=x.unknownMember?"Nicht eindeutig im aktuellen Plan zugeordnet – keine Pausenempfehlung.":
-          checkDays?"Nur mögliche Planprüfung: "+checkDays+". Clash-Aufstellung vor Wechsel prüfen.":
-          "Kein eindeutig änderbarer künftiger Einsatz im aktuellen Plan.";
-        return "<li class='cwl-miss-review-row'><b>"+esc(x.name)+
-          " <span class='cwl-miss-review-tag'>"+esc(x.tag)+"</span></b>"+
-          "<div>"+esc(msg)+"</div>"+
-          (blocked?"<small>Geschützt: "+esc(blocked)+"</small>":"")+
-          (constraints?"<small>Regeln beachten: "+esc(constraints)+"</small>":"")+
-          decisionText+historyHtml+decisionButtons+applyButtons+"</li>";
-      }).join(""):"<li>Prüfung aus Plan und Spieler-Tags derzeit nicht eindeutig möglich. Keine automatische Empfehlung.</li>";
-      const dayPicker=confirmedMisses.length>1?
-        "<div class='cwl-miss-decision-actions cwl-miss-day-choices' role='group' aria-label='Bestätigten CWL-Tag auswählen'>"+
-        confirmedMisses.map(item=>"<button type='button' class='btn small cwl-miss-day-select' "+
-          "data-day='"+item.day+"' aria-pressed='"+(item.day===selectedConfirmed.day?"true":"false")+"'>Tag "+item.day+"</button>").join("")+
-        "</div>":"";
-      return dayPicker+"<details class='cwl-miss-review'"+(expandedMissReviews.has(reviewKey)?" open":"")+">"+
-        "<summary>Tag "+selectedConfirmed.day+": künftige Einsätze prüfen (nur Vorschau)</summary>"+
-        "<p>Bestätigter fehlender Angriff. Ob ein Spieler später pausiert, entscheidet die Clanführung "+
-        "nach Prüfung von Fix/MUSS, Einsatzziel, 8★-Bonus und Clash-Aufstellungen. "+
-        "Eine Pause für einen eindeutig prüfbaren Vorbereitungstag ist nur mit erneutem "+
-        "Clash-Abgleich, vorheriger Owner-Entscheidung und ausdrücklicher Bestätigung möglich. "+
-        "Der Wechsel in Clash selbst bleibt manuell.</p>"+
-        "<ul>"+list+"</ul></details>";
-    })():"";
-    const attentionHtml=attention?(()=>{
-      const names=attention.players.slice(0,8).map(p=>esc(p.name)).join(", ")+
-        (attention.players.length>8?" und "+(attention.players.length-8)+" weitere":"");
-      const open=attention.kind==="open";
-      const when=acknowledgedAt?new Date(acknowledgedAt).toLocaleString("de-AT",
-        {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"";
-      const action=open&&ctx.role!=="viewer"?
-        "<div class='cwl-attack-actions'><button class='btn small "+
-        (acknowledgedAt?"cwl-attention-reset":"cwl-attention-ack")+
-        "' type='button'>"+(acknowledgedAt?"Erinnerung erneut anzeigen":"Im Spiel erinnert · hier quittieren")+
-        "</button></div>":"";
-      return "<div class='cwl-attack-attention' data-kind='"+attention.kind+"'"+
-        (acknowledgedAt?" data-acknowledged='true'":"")+">"+
-        "<strong>"+(open?(acknowledgedAt?
-          "Tag "+attention.day+": Erinnerung auf diesem Gerät quittiert · "+esc(when):
-          "Tag "+attention.day+": "+attention.players.length+" Angriffe noch offen · "+
-          attention.minutesLeft+" Min. bis Kriegsende"):
-          "Tag "+attention.day+": "+attention.players.length+" Angriffe nach Kriegsende nicht erfolgt")+
-        "</strong>"+(!acknowledgedAt||!open?"<span>"+names+"</span>":"")+
-        "<small>"+(open?(acknowledgedAt?
-          "Nur eine lokale Markierung; der Angriff ist damit nicht ausgeführt. Neue offene Spieler werden erneut angezeigt.":
-          "Bitte in Clash prüfen und gegebenenfalls erinnern. Ein Angriff ist bis zum Ende noch möglich."):
-          (attention.day>=ctx.profile.config.days?
-           "Diese CWL hat keine weiteren Kriegstage; kein späterer Einsatz kann geändert werden.":
-           "Vor der nächsten Kriegsaufstellung bewusst entscheiden, ob diese Spieler wieder eingeplant werden."))+
-        " Nur Hinweis, kein automatischer Wechsel. Stand aus Clash; bitte vor Entscheidungen aktualisieren."+
-        "</small>"+action+"</div>";
-    })():staleAttention?(()=>{
-      const checkedAt=lastSuccessfulAt&&activeClan===ctx.clanId?
-        new Date(lastSuccessfulAt).toLocaleString("de-AT",
-        {day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}):"nicht bekannt";
-      return "<div class='cwl-attack-attention' data-kind='stale'>"+
-        "<strong>Tag "+staleAttention.day+": mögliche offene Angriffe – Datenstand unklar</strong>"+
-        "<small>Letzter Live-Abgleich: "+esc(checkedAt)+
-        ". Ein Angriff könnte bereits erfolgt sein. Bitte zuerst CWL-Daten aktualisieren; keine Missed- oder Erinnerungsbestätigung aus gespeicherten Angaben.</small></div>";
-    })():"";
-    node.innerHTML="<strong>CWL "+esc(info.season)+" · Live</strong> <span class='statusline'>"+
-      ended+" Kriege beendet · "+info.rounds.slice(0,info.warCount===5?5:7).filter(r=>r.available).length+"/"+(info.warCount===5?5:7)+" Gegner verfügbar"+
-      (offlineReason?" · ⚠ "+esc(offlineReason):"")+esc(detailsWarning)+"</span>"+attentionHtml+reviewHtml;
-    node.querySelector(".cwl-attention-ack")?.addEventListener("click",()=>{
-      const active=context(),latest=effective();
-      const ready=active.active&&active.role!=="viewer"&&active.clanId===ctx.clanId&&
-        activeClan===active.clanId&&lastSuccessfulProfile===active.profile&&
-        lastSuccessfulAt>0&&Date.now()-lastSuccessfulAt<=FRESH_WINDOW_MS&&
-        !offlineReason&&!staleRoundDays.has(attention.day)&&!fetching&&
-        latest?.season===info.season;
-      const currentRound=latest?.rounds?.find(r=>r.day===attention.day);
-      const latestNote=ready?cwlAttackReminder(currentRound):null;
-      if(!ready||cwlReminderAckKey(active,info.season,latestNote)!==attentionKey){
-        notify("Angriffsstand geändert oder nicht aktuell. Bitte CWL-Daten aktualisieren.");
-        render();return;
-      }
-      if(!writeCwlReminderAck(attentionKey)){
-        notify("Lokale Quittierung konnte nicht gespeichert werden.");return;
-      }
-      render();
-    });
-    node.querySelector(".cwl-attention-reset")?.addEventListener("click",()=>{
-      if(context().clanId!==ctx.clanId)return;
-      clearCwlReminderAck(attentionKey);render();
-    });
-    node.querySelectorAll(".cwl-miss-day-select").forEach(button=>{
-      button.addEventListener("click",()=>{
-        const day=Number(button.dataset.day);
-        const notice=confirmedMisses.find(a=>a.day===day);
-        if(!notice)return;
-        selectedMissReviewKey=info.season+"|"+day;
-        expandedMissReviews.add([ctx.clanId,info.season,notice.warTag,day].join("|"));
-        render();
-        node.querySelector(".cwl-miss-day-select[data-day='"+day+"']")?.focus({preventScroll:true});
-      });
-    });
-    node.querySelector(".cwl-miss-review")?.addEventListener("toggle",event=>{
-      if(!reviewKey)return;
-      if(event.target.open)expandedMissReviews.add(reviewKey);
-      else expandedMissReviews.delete(reviewKey);
-    });
-    node.querySelectorAll(".cwl-miss-owner-action").forEach(button=>{
-      button.addEventListener("click",()=>{
-        const tag=tagOf(button.dataset.tag);
-        const row=reviewRows.find(x=>x.tag===tag);
-        if(row)makeOwnerDecision(row,button.dataset.action).catch(err=>{
-          console.warn("CWL owner action:",err);
-          notify("Entscheidung konnte nicht geöffnet werden.");
-        });
-      });
-    });
-    node.querySelectorAll(".cwl-miss-apply").forEach(button=>{
-      button.addEventListener("click",()=>{
-        const row=reviewRows.find(x=>x.tag===tagOf(button.dataset.tag));
-        const day=Number(button.dataset.day);
-        if(row&&Number.isInteger(day))makeOwnerPause(row,day).catch(err=>{
-          console.warn("CWL pause:",String(err));
-          notify("Pause konnte nicht geöffnet werden.");
-        });
-      });
-    });
+    const ov=overviewModel(overviewBase());
+    paintOverview(node,ov);
     const scope=ctx.clanId+"|"+info.season;
     if(scope!==attackViewScope){attackViews.clear();attackViewScope=scope}
-    const currentRounds=info.rounds.filter(r=>r.available&&fresh&&!staleRoundDays.has(r.day)&&r.day>=1&&r.day<=ctx.profile.config.days);
-    for(const [jump,phase,label] of [[currentDayButton,"inWar","Aktueller Krieg"],[prepDayButton,"preparation","Vorbereitung"]]){
+    for(const [jump,phase] of [[currentDayButton,"inWar"],[prepDayButton,"preparation"]]){
       if(!jump)continue;
-      const rounds=currentRounds.filter(r=>r.state===phase);
-      jump.hidden=rounds.length!==1;
-      jump.textContent=rounds.length===1?label+" · Tag "+rounds[0].day:label;
-      jump.onclick=rounds.length===1?()=>{
-        const selector='#mobileDayTabs button[data-day="'+(rounds[0].day-1)+'"]';
+      const entry=ov.jumps.find(j=>j.phase===phase);
+      jump.hidden=!entry.visible;
+      jump.textContent=entry.label;
+      jump.onclick=entry.visible?()=>{
+        const selector='#mobileDayTabs button[data-day="'+(entry.day-1)+'"]';
         const tab=document.querySelector(selector);
         if(tab){tab.click();document.querySelector(selector)?.focus({preventScroll:true});document.getElementById("mobileDaySwitcher")?.scrollIntoView({block:"start",behavior:"auto"});}
       }:null;
@@ -1215,7 +1284,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const days={};
     for(let i=0;i<ctx.profile.config.days;i++)
       days[i+1]=dayModel(byDay.get(i+1),ctx.profile,dayOptions(i,fresh,byDay));
-    return {...base,mode:"live",season:info.season,fresh,days,
+    return {...base,mode:"live",season:info.season,fresh,days,overview:overviewModel(overviewBase()),
       active:info.rounds.some(r=>r.available===true&&["preparation","inWar"].includes(r.state))};
   }
   async function refreshNow(manual=false) {
@@ -1390,7 +1459,7 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     return ctx.active&&ctx.clanId&&snapshot?.rounds?
       recordedCwlAttackResults(snapshot):{};
   };
-  return {start,stop,render,refresh:()=>refreshNow(true),refreshAfterProfileChange,workspaceModel,copyLiveSwaps,subscribe:fn=>{liveListeners.add(fn);return ()=>liveListeners.delete(fn)},
+  return {start,stop,render,refresh:()=>refreshNow(true),refreshAfterProfileChange,workspaceModel,copyLiveSwaps,commands:{ackAttention,resetAttention,selectMissDay,setMissReviewOpen,decideMissed,pauseMissed},subscribe:fn=>{liveListeners.add(fn);return ()=>liveListeners.delete(fn)},
    getLifecycle,
    // A saved snapshot or a failed API call is not evidence that signup is open
    // or that the old league has ended. Provide only a fresh phase observation.

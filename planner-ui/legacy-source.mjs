@@ -148,18 +148,36 @@ export function liveDayFromLegacy(d) {
       destruction: d.scoreboard?.destruction ? { own: t(d.scoreboard.destruction.own), enemy: t(d.scoreboard.destruction.enemy) } : null },
     enemyHalls: (Array.isArray(d.enemyHalls) ? d.enemyHalls : []).map(x => ({ label: t(x?.label), count: num(x?.count) ?? 0 })),
     review: rv ? { kind: t(rv.kind), text: t(rv.text), heading: t(rv.heading), out: (rv.out || []).map(t), in: (rv.in || []).map(t), stamp: t(rv.stamp), completed: rv.completed ? { text: t(rv.completed.text) } : null, copyLabel: rv.copyLabel ? t(rv.copyLabel) : null } : null,
+    clash: d.clash && typeof d.clash === "object" ? { visible: (d.clash.visible || []).map(v => ({ kind: v.kind === "exit" ? "exit" : "present", tag: t(v.tag), name: t(v.name), rh: t(v.rh), label: t(v.label), aria: t(v.aria) })), enter: (d.clash.enter || []).map(t), enterLabel: t(d.clash.enterLabel),
+      swap: { heading: t(d.clash.swap?.heading), hint: t(d.clash.swap?.hint), cards: (d.clash.swap?.cards || []).map(x => ({ tag: t(x.tag), name: t(x.name), rh: t(x.rh), label: t(x.label) })) } } : null,
     statusLine: t(d.statusLine), teams: { own: team(d.teams?.own), enemy: team(d.teams?.enemy) },
     workspace: w ? { phase: t(w.phase), defaultView: t(w.defaultView), tabs: (w.tabs || []).map(x => ({ key: t(x.key), label: t(x.label) })), counts: Array.isArray(w.counts) ? w.counts.map(x => ({ label: t(x.label), value: t(x.value) })) : null,
       notes: w.notes && typeof w.notes === "object" ? Object.fromEntries(Object.entries(w.notes).map(([k, x]) => [k, t(x)])) : {}, emptyOpen: t(w.emptyOpen), pendingCount: num(w.pendingCount) ?? 0 } : null,
   };
 }
+/** Overview of the running CWL (notices, missed-attack review with owner decisions, jump buttons) as cwl-live describes it. */
+export function liveOverviewFromLegacy(o) {
+  if (!o || typeof o !== "object") return null;
+  const t = x => (x == null ? "" : String(x)), num = x => (Number.isFinite(x) ? x : null);
+  const a = o.attention && typeof o.attention === "object" ? o.attention : null;
+  const r = o.review && typeof o.review === "object" ? o.review : null;
+  return {
+    title: t(o.title), status: t(o.status),
+    attention: a ? { kind: ["open", "confirmed", "stale"].includes(a.kind) ? a.kind : "stale", acknowledged: a.acknowledged === true, key: a.key ? t(a.key) : null, headline: t(a.headline), names: a.names ? t(a.names) : null, note: t(a.note),
+      action: a.action ? { kind: a.action.kind === "reset" ? "reset" : "ack", label: t(a.action.label) } : null } : null,
+    review: r ? { key: t(r.key), open: r.open === true, day: num(r.day), dayChoices: Array.isArray(r.dayChoices) ? r.dayChoices.map(c => ({ day: num(c.day), pressed: c.pressed === true })) : null, summary: t(r.summary), intro: t(r.intro), empty: t(r.empty),
+      rows: (Array.isArray(r.rows) ? r.rows : []).map(x => ({ tag: t(x.tag), name: t(x.name), message: t(x.message), protectedDays: x.protectedDays ? t(x.protectedDays) : null, constraints: x.constraints ? t(x.constraints) : null, decision: x.decision ? t(x.decision) : null,
+        history: x.history ? { summary: t(x.history.summary), items: (x.history.items || []).map(t) } : null, actions: (x.actions || []).map(b => ({ action: t(b.action), label: t(b.label) })), apply: (x.apply || []).map(b => ({ day: num(b.day), label: t(b.label) })) })) } : null,
+    jumps: (Array.isArray(o.jumps) ? o.jumps : []).map(j => ({ phase: t(j.phase), label: t(j.label), day: num(j.day), visible: j.visible === true })),
+  };
+}
 export function liveFromLegacy(v) {
-  const none = { mode: "off", fetching: false, offlineReason: "", season: "", fresh: false, active: false, days: {} };
+  const none = { mode: "off", fetching: false, offlineReason: "", season: "", fresh: false, active: false, days: {}, overview: null };
   if (!v || typeof v !== "object") return none;
   const days = {};
   for (const [k, d] of Object.entries(v.days && typeof v.days === "object" ? v.days : {})) { const n = Number(k); if (Number.isInteger(n) && n >= 1) days[n] = liveDayFromLegacy(d); }
   return { mode: ["postseason", "between", "empty", "live"].includes(v.mode) ? v.mode : "off", fetching: v.fetching === true, offlineReason: v.offlineReason ? String(v.offlineReason) : "",
-    season: v.season ? String(v.season) : "", fresh: v.fresh === true, active: v.active === true, days };
+    season: v.season ? String(v.season) : "", fresh: v.fresh === true, active: v.active === true, days, overview: liveOverviewFromLegacy(v.overview) };
 }
 
 /** Notifications (bell + dialog) as the existing app's model gives them (CWLCloud.notifications). Authorized, ID-only read markers stay in the existing module. */
@@ -308,6 +326,12 @@ export function createLegacySource(win = globalThis) {
       model: () => liveFromLegacy(win.CWLCloud?.live?.model?.()),
       subscribe: cb => { win.addEventListener?.("cwl:live", cb); return () => win.removeEventListener?.("cwl:live", cb); },
       copySwaps: day => win.CWLCloud?.live?.commands?.copySwaps?.(day) ?? { ok: false, reason: "unavailable" },
+      ack: key => win.CWLCloud?.live?.commands?.ack?.(key) ?? { ok: false, reason: "unavailable" },
+      resetAck: key => win.CWLCloud?.live?.commands?.resetAck?.(key) ?? { ok: false, reason: "unavailable" },
+      selectMissDay: day => win.CWLCloud?.live?.commands?.selectMissDay?.(day) ?? { ok: false, reason: "unavailable" },
+      setMissOpen: open => win.CWLCloud?.live?.commands?.setMissOpen?.(open) ?? { ok: false, reason: "unavailable" },
+      decide: (tag, action) => win.CWLCloud?.live?.commands?.decide?.(tag, action) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      pause: (tag, day) => win.CWLCloud?.live?.commands?.pause?.(tag, day) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
     },
     notifications: {
       model: () => notificationsFromLegacy(win.CWLCloud?.notifications?.model?.()),

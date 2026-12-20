@@ -6,7 +6,8 @@ import { can, planEditable } from "./shell-permissions.mjs?v=1.74.0";
 import { renderOnboarding } from "./shell-v-onboarding.mjs?v=1.74.0";
 import { guestBanner } from "./shell-c-guest-notice.mjs?v=1.74.0";
 import { draftBanner, reviewPanel } from "./shell-c-save-status.mjs?v=1.74.0";
-import { liveDaySection, liveSelectedView } from "./shell-c-live-day.mjs?v=1.74.0";
+import { liveDaySection, liveSelectedView, clashLineupItems } from "./shell-c-live-day.mjs?v=1.74.0";
+import { liveOverview } from "./shell-c-live-overview.mjs?v=1.74.0";
 import { planToolsModel, planToolsPanel, planPerformance, copyChangesButton, whyButton } from "./shell-c-plan-tools.mjs?v=1.74.0";
 
 export const planModel = state => {
@@ -60,7 +61,8 @@ export function renderPlan(ctx) {
     // Live CWL of the day (existing cwl-live module): while a day view other than "Aufstellung" is open, the planned lineup steps back.
     const liveSec = liveDaySection(ctx, day), liveD = state.live?.mode === "live" ? state.live.days?.[day] : null;
     const showPlan = !liveD?.available || !liveD.workspace || liveSelectedView(state, liveD) === "plan";
-    const lineup = h("ul", { class: "pl-lineup", hidden: state.planCollapsed || !showPlan }, d.lineup.map(id => { const m = lineupPlayer(state, id, day); return h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") }), planPerformance(state, id)); }));
+    const lineupItem = id => { const m = lineupPlayer(state, id, day); return { tag: m?.playerTag, li: h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, h("span", { class: "pl-th", text: "RH" + (m?.townHall ?? "?") }), planPerformance(state, id)) }; };
+    const lineup = h("ul", { class: "pl-lineup", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
     const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
     const played = state.playedDays.includes(day);
     const swap = day > 1 ? h("div", { class: "pl-swap", style: "margin-top:14px" },
@@ -91,7 +93,7 @@ export function renderPlan(ctx) {
     h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size, state.days ?? 7), "Rotation")),
     h("p", { class: "pl-hint", style: "margin-top:6px", text: state.planSource === "app" ? "Die Teamgröße kommt aus den Einstellungen dieses Plans." : "Größe laut Clash-Saisondaten bestätigt (Vorschau: Fixture). Sie lässt sich nicht manuell ändern." }));
 
-  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, surface({}, daybar), ...dayCards), h("div", { class: "pl-stack" }, side, planToolsPanel(ctx), !state.localProfile && ctx.source.embed?.season ? surface({ flush: true, title: "CWL aktuell" }, list([row({ title: "Gruppenstand und Runden", sub: "Aktuelle Liga im Überblick (bestehende Ansicht)", lead: "archive", chevron: true, onClick: () => ctx.navigate("plan", "saison"), key: "plan-season" })])) : null, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
+  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, liveOverview(ctx), surface({}, daybar), ...dayCards), h("div", { class: "pl-stack" }, side, planToolsPanel(ctx), !state.localProfile && ctx.source.embed?.season ? surface({ flush: true, title: "CWL aktuell" }, list([row({ title: "Gruppenstand und Runden", sub: "Aktuelle Liga im Überblick (bestehende Ansicht)", lead: "archive", chevron: true, onClick: () => ctx.navigate("plan", "saison"), key: "plan-season" })])) : null, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
   return page;
 }
 

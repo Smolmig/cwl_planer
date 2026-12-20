@@ -53,6 +53,7 @@ const S='#app-shell-root ';
 const key=k=>S+'[data-key="'+k+'"]';
 const bare=k=>'[data-key="'+k+'"]';
 
+const autoAnswer=(page,value)=>page.evaluate(value=>{window.__asked=[];window.CWLShellDialogs={ask:async o=>{window.__asked.push({title:o.title,message:o.message,buttons:(o.buttons||[]).map(b=>b.text)});return{value,input:o.inputValue??""}}}},value);
 const gotoPlan=async page=>{await go(page,"#/plan",bare("day:1"))};
 const alpha="0289PYLQGRJCUV";
 const ownTag=i=>"#PYL"+"QGRJCUV"[i];            // same tags as the profile members m1..m6
@@ -63,19 +64,21 @@ function status(o={}){
  const season=new Date().toISOString().slice(0,7);
  const own=n=>[1,2,3,4].map(i=>mem(ownTag(i),"Spieler "+i,15+(i%2),[]));
  const enemy=[1,2,3,4].map(i=>mem(enemyTag(i),"Gegner "+i,17-(i%3),[]));
- const round=(day,state,o={})=>({day,available:true,warTag:"#PQ"+alpha[day]+"Y",teamSize:4,state,startTime:"2026120"+day+"T080000.000Z",
+ const ct=ms=>new Date(Date.now()+ms).toISOString().replace(/[-:]/g,"").replace(/\.\d+Z$/,".000Z");
+ const H=3600000,times={1:[-48*H,-24*H],2:[-23*H-20*60000,40*60000],3:[40*60000,24*H+40*60000]};
+ const round=(day,state,o={})=>({day,available:true,warTag:"#PQ"+alpha[day]+"Y",teamSize:4,state,startTime:ct(times[day][0]),endTime:ct(o.end??times[day][1]),
   clan:{tag:OWN,name:"Testclan",stars:o.ownStars??0,destructionPercentage:o.ownPct??0,members:o.own||own()},
   opponent:{tag:"#9"+alpha[day]+"PQ",name:"Gegner-Clan "+day,stars:o.enStars??0,destructionPercentage:o.enPct??0,members:o.enemy||enemy.map(m=>({...m}))}});
  const ownDone=[1,2,3,4].map((i,k)=>mem(ownTag(i),"Spieler "+i,15+(i%2),k<3?[att(ownTag(i),enemyTag(k+1),[3,2,1][k],[100,81.5,55][k])]:[]));
  const enemyDone=[1,2,3,4].map((i,k)=>mem(enemyTag(i),"Gegner "+i,17-(i%3),k<2?[att(enemyTag(i),ownTag(k+1),[2,1][k],[77,40][k])]:[]));
  const live=[1,2,3,4].map((i,k)=>mem(ownTag(i),"Spieler "+i,15+(i%2),k<2?[att(ownTag(i),k===1?"#2PPP":enemyTag(k+1),3,100)]:[]));
- return {ok:true,active:true,season,clanTag:OWN,warCount:7,detailsStatus:"complete",rounds:[
+ return {ok:true,active:true,season,clanTag:OWN,warCount:7,detailsStatus:o.details||"complete",rounds:[
   round(1,"warEnded",{own:ownDone,enemy:enemyDone,ownStars:6,ownPct:78.5,enStars:3,enPct:41}),
-  round(2,"inWar",{own:live,ownStars:6,ownPct:50,enStars:0,enPct:0}),
+  o.day2Ended?round(2,"warEnded",{own:live,enemy:enemyDone,ownStars:6,ownPct:50,enStars:3,enPct:40,end:-30*60000}):round(2,"inWar",{own:live,ownStars:6,ownPct:50,enStars:0,enPct:0}),
   round(3,"preparation",o.day3?{own:o.day3.map(i=>mem(ownTag(i),"Spieler "+i,15+(i%2),[]))}:{}),
   {day:4,available:false},{day:5,available:false},{day:6,available:false},{day:7,available:false}]};
 }
-const worldLive=(role="owner")=>{const w=world(role,OWN);return w};
+const worldLive=(role="owner")=>{const w=world(role,OWN);w.db.cwl_missed_owner_decisions=[];return w};
 async function openLive(browser,port,role="owner",st=status()){
  const page=await newPage(browser,port,worldLive(role));
  await page.evaluate(s=>{window.__STATUS=s;const t=setInterval(()=>{if(window.__FAKE){window.__FAKE.fn={"coc-cwl-status":()=>window.__STATUS};clearInterval(t)}},2)},st);
@@ -183,12 +186,12 @@ test("Tagesansicht: Auswahl bleibt bei neuen Clash-Daten, Aufstellung tritt zuru
   assert.equal(await page.locator(S+'[data-live-view="open"]').getAttribute("aria-pressed"),"true");
   await page.locator(key("live-tab:2:enemy")).click();await idle(page);
   assert.equal(await page.locator(S+'[data-live-view="enemy"]').getAttribute("aria-pressed"),"true");
-  assert.equal(await page.locator(S+".pl-live-list > li").count(),4);
+  assert.equal(await page.locator(S+".pl-live-day .pl-live-list > li").count(),4);
   // neue Clash-Daten (ein weiterer Angriff): Auswahl bleibt, Zeilen aktualisieren sich
   await page.evaluate(()=>{const r=window.__STATUS.rounds[1];r.opponent.members[2].attacks=[{attackerTag:r.opponent.members[2].tag,defenderTag:r.clan.members[2].tag,stars:1,destructionPercentage:33}];r.opponent.stars=1;});
   await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForFunction(()=>/33 %/.test(document.querySelector("#day-card-1 .cwl-live-team-enemy").textContent));await idle(page);
   assert.equal(await page.locator(S+'[data-live-view="enemy"]').getAttribute("aria-pressed"),"true","Auswahl bleibt");
-  assert.match(norm(await page.locator(S+".pl-live-list").textContent()),/33 %/);
+  assert.match(norm(await page.locator(S+".pl-live-day .pl-live-list").textContent()),/33 %/);
   assert.equal(norm(await page.locator(S+".pl-live-score").textContent()),"6:1");
   await page.locator(key("live-tab:2:plan")).click();await idle(page);
   assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),1,"Aufstellung sichtbar in der Ansicht Aufstellung");
@@ -210,5 +213,195 @@ test("Wappen: nur https-Adressen werden geladen, sonst Platzhalter (auch bei fre
   const imgs=await page.locator(S+".pl-live-day img").evaluateAll(l=>l.map(i=>i.getAttribute("src")));
   assert.deepEqual(imgs,["https://example.invalid/b.png"],"javascript:-Adresse wird nie geladen");
   assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+const legacyChips=page=>page.evaluate(()=>[...document.querySelectorAll("#day-card-2 .lineup .player-chip")].filter(c=>!c.classList.contains("cwl-plan-candidate-hidden")).map(c=>({name:(c.firstChild?.textContent||"").trim(),state:c.querySelector(".cwl-plan-state")?.textContent.trim()||null,tag:c.dataset.playerTag,exit:c.classList.contains("cwl-plan-actual-exit")})));
+const shellChips=page=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root .pl-lineup > li")].map(li=>({name:li.querySelector(".pl-row-title").textContent.trim(),state:li.querySelector(".pl-live-state")?.textContent.trim()||null,exit:li.classList.contains("pl-live-exit")})));
+
+test("Clash-Abgleich an der Aufstellung: gleiche Reihenfolge, Markierungen und Ersatzliste wie die Chips der Altseite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openLive(browser,port);await mountShell(page);await gotoPlan(page);
+  await page.locator(key("day:3")).click();await idle(page);
+  const L=await legacyChips(page),Sh=await shellChips(page);
+  assert.deepEqual(Sh.map(x=>[x.name,x.state,x.exit]),L.map(x=>[x.name,x.state,x.exit]),"Reihenfolge, Namen und Markierungen");
+  assert.deepEqual(L.map(x=>x.state),["↓ Raus · Ersatz anzeigen","✓ Bereits in Clash","✓ Bereits in Clash","✓ Bereits in Clash"],"Altseite: Spieler 1 raus, drei bereits in Clash (Clash-Reihenfolge)");
+  assert.equal(L[0].name,"Spieler 1");assert.equal(await page.locator(S+".pl-lineup > li").count(),4,"der Ersatz steht nicht als Chip in der Aufstellung");
+  // Ersatzliste (Tausch-Popover der Altseite)
+  await page.evaluate(()=>document.querySelector('#day-card-2 .cwl-plan-actual-exit').click());
+  const legacyPop=await page.evaluate(()=>{const p=document.querySelector(".cwl-swap-popover");return {heading:p.querySelector("strong").textContent.trim(),cards:[...p.querySelectorAll(".player-chip")].map(c=>[(c.firstChild?.textContent||"").trim(),c.querySelector(".cwl-plan-state").textContent.trim()]),note:p.querySelector(".cwl-swap-popover-note").textContent.trim(),aria:document.querySelector('#day-card-2 .cwl-plan-actual-exit').getAttribute("aria-label")}});
+  await page.evaluate(()=>document.querySelector(".cwl-swap-popover-close").click());
+  assert.deepEqual(legacyPop.cards,[["Spieler 6","↑ In Clash aufnehmen"]]);assert.equal(legacyPop.heading,"In Clash aufnehmen");assert.match(legacyPop.note,/^Geplanter Ersatz laut Aufstellung\./);
+  assert.equal(await page.locator(S+".pl-live-swap-panel").count(),0,"zu Beginn zu");
+  await page.locator(S+".pl-live-exit-btn").click();await idle(page);
+  assert.equal(await page.locator(S+".pl-live-exit-btn").getAttribute("aria-expanded"),"true");assert.equal(await page.locator(S+".pl-live-exit-btn").getAttribute("aria-label"),legacyPop.aria);
+  const shellPop=await page.evaluate(()=>{const p=document.querySelector("#app-shell-root .pl-live-swap-panel");return {heading:p.querySelector("b").textContent.trim(),cards:[...p.querySelectorAll(".pl-live-incoming")].map(c=>[c.querySelector(".pl-row-title").textContent.trim(),c.querySelector(".pl-live-state").textContent.trim()]),note:p.querySelector(".pl-hint").textContent.trim()}});
+  assert.deepEqual(shellPop,legacyPop.heading===shellPop.heading?{heading:legacyPop.heading,cards:legacyPop.cards,note:legacyPop.note}:legacyPop);
+  // bleibt offen bei neuen Clash-Daten (wie die Altseite den Tausch offen haelt)
+  await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForTimeout(500);await idle(page);
+  assert.equal(await page.locator(S+".pl-live-swap-panel").count(),1,"Ersatzliste bleibt offen");
+  await page.locator(S+".pl-live-exit-btn").click();await idle(page);assert.equal(await page.locator(S+".pl-live-swap-panel").count(),0,"schliesst per Tippen");
+  // Alle Clash-Daten passen: keine Raus-Markierung, drei bis vier mal bereits in Clash
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Clash-Abgleich: stimmt die Aufstellung ueberein, stehen alle als bereits in Clash und es gibt keine Ersatzliste",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await openLive(browser,s.address().port,"owner",status({day3:[2,3,4,6]}));await mountShell(page);await gotoPlan(page);
+  await page.locator(key("day:3")).click();await idle(page);
+  const L=await legacyChips(page),Sh=await shellChips(page);
+  assert.deepEqual(Sh.map(x=>[x.name,x.state,x.exit]),L.map(x=>[x.name,x.state,x.exit]));
+  assert.deepEqual(L.map(x=>x.state),Array(4).fill("✓ Bereits in Clash"));assert.equal(await page.locator(S+".pl-live-exit").count(),0);
+  // gespeicherter Stand (nicht frisch, Daten aelter als 10 Minuten): keine Markierungen und keine Wechselanweisung, wie die Altseite
+  await page.evaluate(()=>{const real=Date.now;Date.now=()=>real()+11*60*1000;window.CWLCloud.renderLive()});await idle(page);
+  const L2=await legacyChips(page),Sh2=await shellChips(page);
+  assert.deepEqual(L2.map(x=>x.state),Array(4).fill(null),"Altseite: keine Markierungen aus altem Stand");
+  assert.deepEqual(Sh2.map(x=>[x.name,x.state,x.exit]),L2.map(x=>[x.name,x.state,x.exit]));
+  assert.equal(norm(await page.locator(S+".pl-live-review").textContent()),norm(await page.evaluate(()=>document.querySelector("#day-card-2 .cwl-prep-review").textContent)));
+  assert.match(norm(await page.locator(S+".pl-live-review").textContent()),/^Clash-Abgleich derzeit nicht aktuell\./);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+const ovLegacy=page=>page.evaluate(()=>{const n=document.getElementById("cwlLiveOverview"),t=x=>x?x.textContent.replace(/\s+/g," ").trim():null;
+ const a=n.querySelector(".cwl-attack-attention"),rv=n.querySelector(".cwl-miss-review");
+ return {title:t(n.querySelector(":scope > strong")),status:t(n.querySelector(":scope > .statusline")),
+  attention:a?{kind:a.dataset.kind,acknowledged:a.dataset.acknowledged==="true",headline:t(a.querySelector("strong")),names:t(a.querySelector("span")),note:t(a.querySelector("small")),action:t(a.querySelector("button"))}:null,
+  review:rv?{summary:t(rv.querySelector("summary")),intro:t(rv.querySelector(":scope > p")),open:rv.open,rows:[...rv.querySelectorAll(".cwl-miss-review-row")].map(r=>({head:t(r.querySelector("b")),msg:t(r.querySelector(":scope > div")),smalls:[...r.querySelectorAll(":scope > small")].map(t),actions:[...r.querySelectorAll("button")].map(t)}))}:null,
+  days:[...n.querySelectorAll(".cwl-miss-day-select")].map(b=>[t(b),b.getAttribute("aria-pressed")]),
+  jumps:["cwlCurrentDayBtn","cwlPrepDayBtn"].map(id=>{const b=document.getElementById(id);return b&&!b.hidden?t(b):null})}});
+const ovShell=page=>page.evaluate(()=>{const r=document.querySelector('#app-shell-root [data-key="live-overview"]'),t=x=>x?x.textContent.replace(/\s+/g," ").trim():null;
+ const a=r.querySelector(".pl-live-attention"),rv=r.querySelector('[data-key="live-miss-review"]');
+ return {title:t(r.closest(".pl-surface")?.querySelector("h2")),status:t(r.querySelector(".pl-live-ov-status")),
+  attention:a?{kind:a.dataset.kind,acknowledged:a.dataset.acknowledged==="true",headline:t(a.querySelector("b")),names:t(a.querySelector(".pl-live-attention-names")),note:t(a.querySelector(".pl-hint")),action:t(a.querySelector("button"))}:null,
+  review:rv?{summary:t(rv.querySelector("summary")),intro:t(rv.querySelector(":scope > p")),open:rv.open,rows:[...rv.querySelectorAll(".pl-live-miss")].map(r=>({head:t(r.querySelector("b"))+" "+t(r.querySelector(".pl-live-tag")),msg:t(r.querySelector(":scope > .pl-muted")),smalls:[...r.querySelectorAll(":scope > .pl-hint")].map(t),actions:[...r.querySelectorAll("button")].map(t)}))}:null,
+  days:[...r.querySelectorAll('[data-key^="live-miss-day:"]')].map(b=>[t(b),b.getAttribute("aria-pressed")]),
+  jumps:["inWar","preparation"].map(p=>{const b=r.querySelector('[data-key="live-jump:'+p+'"]');return b?t(b):null})}});
+
+test("Uebersicht der laufenden CWL: Hinweise, Fehlangriff-Pruefung und Sprungknoepfe wie in der Altseite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openLive(browser,port);await mountShell(page);await gotoPlan(page);
+  const L=await ovLegacy(page),Sh=await ovShell(page);
+  assert.deepEqual(Sh,L,"Uebersicht gleich");
+  assert.equal(L.title,"CWL "+status().season+" · Live");assert.equal(L.attention.kind,"open");assert.match(L.attention.headline,/^Tag 2: 2 Angriffe noch offen · 4\d Min\. bis Kriegsende$/);assert.equal(L.attention.names,"Spieler 3, Spieler 4");assert.equal(L.attention.action,"Im Spiel erinnert · hier quittieren");
+  assert.match(L.review.summary,/^Tag 1: künftige Einsätze prüfen \(nur Vorschau\)$/);assert.equal(L.review.rows.length,1);assert.equal(L.review.rows[0].head,"Spieler 4 #PYLC");assert.deepEqual(L.review.rows[0].actions,["Entschuldigen","Später","Pause prüfen"]);
+  assert.deepEqual(L.jumps.map(x=>x&&x.replace(/ ·.*/,"")),["Aktueller Krieg","Vorbereitung"]);assert.match(L.jumps[0],/Tag 2$/);assert.match(L.jumps[1],/Tag 3$/);
+  // Sprungknopf waehlt den Tag
+  await page.locator(key("live-jump:preparation")).click();await idle(page);
+  assert.equal(await page.locator(S+".pl-live-day").getAttribute("data-day"),"3");
+  await page.locator(key("live-jump:inWar")).click();await idle(page);assert.equal(await page.locator(S+".pl-live-day").getAttribute("data-day"),"2");
+  // Aufklappen der Pruefung bleibt (Altseite und Shell teilen den Zustand)
+  await page.locator(S+'[data-key="live-miss-review"] summary').click();await idle(page);
+  assert.equal((await ovShell(page)).review.open,true);
+  await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForTimeout(400);await idle(page);assert.equal((await ovShell(page)).review.open,true,"bleibt bei neuen Daten offen");
+  assert.equal((await ovLegacy(page)).review.open,true,"Altseite zeichnet beim naechsten Aktualisieren mit demselben Zustand");
+  await page.locator(S+'[data-key="live-miss-review"] summary').click();await idle(page);
+  await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForTimeout(400);await idle(page);assert.equal((await ovLegacy(page)).review.open,false);assert.equal((await ovShell(page)).review.open,false);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Quittieren: Erinnerung wird nur auf diesem Geraet vermerkt, wie der Knopf der Altseite; Beobachter hat ihn nicht",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openLive(browser,port);await mountShell(page);await gotoPlan(page);
+  const store=()=>page.evaluate(()=>Object.keys(localStorage).filter(k=>/remind|ack/i.test(k)).sort());
+  assert.deepEqual(await store(),[],"zu Beginn nichts gemerkt");
+  await page.locator(key("live-ack")).click();await idle(page);
+  const afterShell=await store();assert.equal(afterShell.length,1,"ein lokaler Merker");
+  const L=await ovLegacy(page),Sh=await ovShell(page);assert.deepEqual(Sh,L);assert.equal(L.attention.acknowledged,true);assert.match(L.attention.headline,/^Tag 2: Erinnerung auf diesem Gerät quittiert · /);assert.equal(L.attention.action,"Erinnerung erneut anzeigen");assert.equal(L.attention.names,null);
+  await page.locator(key("live-ack")).click();await idle(page);assert.deepEqual(await store(),[],"erneut anzeigen loescht den Merker");assert.equal((await ovLegacy(page)).attention.acknowledged,false);
+  // Altknopf schreibt denselben Schluessel wie die Shell
+  await page.evaluate(()=>document.querySelector(".cwl-attention-ack").click());assert.deepEqual(await store(),afterShell,"gleicher Schluessel wie der Altknopf");
+  // veralteter Stand: der Merker wird nicht geschrieben
+  await page.locator(key("live-ack")).click();await idle(page);
+  await page.evaluate(()=>{const real=Date.now;Date.now=()=>real()+11*60*1000});
+  assert.deepEqual(await page.evaluate(()=>window.CWLCloud.live.commands.ack("irgendein-alter-schluessel")),{ok:false,reason:"stale"});
+  // Beobachter: kein Quittieren
+  const viewer=await openLive(browser,port,"viewer");await mountShell(viewer);await gotoPlan(viewer);
+  assert.equal(await viewer.locator(key("live-ack")).count(),0);assert.equal(await viewer.evaluate(()=>document.querySelectorAll(".cwl-attention-ack").length),0,"Altseite zeigt ihn dem Beobachter auch nicht");
+  assert.deepEqual((await ovShell(viewer)).attention.action,null);
+  assert.deepEqual(await viewer.evaluate(()=>window.CWLCloud.live.commands.ack("x")),{ok:false,reason:"stale"});
+  assert.deepEqual([page.errors,viewer.errors],[[],[]]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Owner-Entscheidung zum Fehlangriff: Rueckfrage, gleicher Eintrag wie der Altknopf; Vize und Beobachter sehen keine Entscheidungsknoepfe",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,legacy=await openLive(browser,port),shell=await openLive(browser,port);
+  await mountShell(shell);await gotoPlan(shell);
+  const rows=p=>p.evaluate(()=>window.__FAKE.db.cwl_missed_owner_decisions.map(({id,created_at,...r})=>r));
+  for(const p of [legacy,shell])await autoAnswer(p,"confirm");
+  await legacy.evaluate(()=>{const o=document.querySelector(".cwl-miss-review");o.open=true;document.querySelector('.cwl-miss-owner-action[data-action="excused"]').click()});
+  await legacy.waitForFunction(()=>window.__FAKE.db.cwl_missed_owner_decisions.length===1,null,{timeout:15000});
+  await shell.locator(S+'[data-key="live-miss-review"] summary').click();await idle(shell);
+  await shell.locator(key("live-decide:#PYLC:excused")).click();await shell.waitForFunction(()=>window.__FAKE.db.cwl_missed_owner_decisions.length===1,null,{timeout:15000});await idle(shell);
+  assert.deepEqual(await rows(shell),await rows(legacy),"gleicher Eintrag");assert.equal((await rows(shell))[0].decision,"excused");assert.equal((await rows(shell))[0].player_tag,"#PYLC");
+  const askedShell=await shell.evaluate(()=>window.__asked[0]),askedLegacy=await legacy.evaluate(()=>window.__asked[0]);
+  assert.deepEqual(askedShell,askedLegacy,"gleiche Rueckfrage");assert.equal(askedShell.title,"Entschuldigung akzeptieren");assert.match(askedShell.message,/^Tag 1 · Spieler 4 \(#PYLC\)\nDie Entschuldigung wird dokumentiert\./);
+  // Zustand danach gleich: Entscheidung steht in der Zeile
+  await shell.waitForFunction(()=>/Letzte Owner-Entscheidung: Entschuldigung akzeptiert/.test(document.querySelector("#app-shell-root").textContent));
+  assert.deepEqual((await ovShell(shell)).review.rows,(await ovLegacy(shell)).review.rows);
+  // Abbrechen schreibt nichts
+  await autoAnswer(shell,"cancel");await shell.locator(key("live-decide:#PYLC:later")).click();await idle(shell);await shell.waitForTimeout(300);
+  assert.equal((await rows(shell)).length,1,"abgebrochen: kein neuer Eintrag");
+  // Pause pruefen -> danach darf der Besitzer den Tag uebernehmen (Rueckfrage mit Vorschau)
+  await autoAnswer(shell,"confirm");await shell.locator(key("live-decide:#PYLC:review_pause")).click();await shell.waitForFunction(()=>window.__FAKE.db.cwl_missed_owner_decisions.length===2,null,{timeout:15000});await idle(shell);
+  const applyKeys=await shell.locator(S+'[data-key^="live-pause:"]').evaluateAll(l=>l.map(b=>b.dataset.key));
+  assert.ok(applyKeys.length>=1,"Pause uebernehmen wird angeboten: "+applyKeys.join());
+  assert.deepEqual((await ovShell(shell)).review.rows,(await ovLegacy(shell)).review.rows,"Zeilen mit Uebernehmen-Knopf gleich");
+  // Pause uebernehmen: gleiche Vorschau in der Rueckfrage; Abbrechen aendert nichts
+  await autoAnswer(legacy,"confirm");await legacy.evaluate(()=>document.querySelector('.cwl-miss-owner-action[data-action="review_pause"]').click());
+  await legacy.waitForFunction(()=>window.__FAKE.db.cwl_missed_owner_decisions.length===2,null,{timeout:15000});
+  await legacy.waitForFunction(()=>document.querySelector(".cwl-miss-apply"),null,{timeout:15000});
+  await autoAnswer(legacy,"cancel");await autoAnswer(shell,"cancel");
+  const profBefore=await shell.evaluate(()=>JSON.stringify(window.__FAKE.db.cwl_cloud_profiles[0].profile_json));
+  await legacy.evaluate(()=>document.querySelector(".cwl-miss-apply").click());await legacy.waitForFunction(()=>window.__asked.length===1);
+  await shell.locator(S+'[data-key^="live-pause:"]').first().click();await shell.waitForFunction(()=>window.__asked.length===1);
+  const pauseShell=await shell.evaluate(()=>window.__asked[0]),pauseLegacy=await legacy.evaluate(()=>window.__asked[0]);
+  assert.deepEqual(pauseShell,pauseLegacy,"gleiche Rueckfrage mit derselben Vorschau");assert.equal(pauseShell.title,"Tagespause verbindlich übernehmen");assert.match(pauseShell.message,/^CWL Tag 1: bestätigter Miss von Spieler 4 \(#PYLC\)\.\n\nEs wird NUR Tag \d im Plan auf RAUS gesetzt\./);
+  assert.equal(await shell.evaluate(()=>JSON.stringify(window.__FAKE.db.cwl_cloud_profiles[0].profile_json)),profBefore,"abgebrochen: Plan unveraendert");
+  // Rollen: Vize und Beobachter sehen keine Entscheidungsknoepfe (Altseite auch nicht)
+  for(const role of ["editor","viewer"]){
+   const p=await openLive(browser,port,role);await mountShell(p);await gotoPlan(p);
+   assert.equal(await p.locator(S+'[data-key^="live-decide:"]').count(),0,role);assert.equal(await p.evaluate(()=>document.querySelectorAll(".cwl-miss-owner-action").length),0,role+": Altseite");
+   await p.evaluate(()=>window.CWLCloud.live.commands.decide("#PYLC","excused"));await p.waitForTimeout(300);
+   assert.equal((await rows(p)).length,0,role+": nichts geschrieben");assert.deepEqual(p.errors,[]);
+  }
+  assert.deepEqual([legacy.errors,shell.errors],[[],[]]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Warnungen und Kriegstag-Auswahl der Pruefung: Datenluecken, Verbindungsfehler, zwei bestaetigte Fehlangriffe",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port;
+  // zwei beendete Tage mit Fehlangriff: Tagesauswahl in der Pruefung
+  const two=await openLive(browser,port,"owner",status({day2Ended:true}));await mountShell(two);await gotoPlan(two);
+  let L=await ovLegacy(two),Sh=await ovShell(two);assert.deepEqual(Sh,L);
+  assert.deepEqual(L.days,[["Tag 2","true"],["Tag 1","false"]],"neuester bestaetigter Tag zuerst");assert.match(L.review.summary,/^Tag 2:/);
+  await two.locator(key("live-miss-day:1")).click();await idle(two);
+  L=await ovLegacy(two);Sh=await ovShell(two);assert.deepEqual(Sh,L);assert.deepEqual(L.days,[["Tag 2","false"],["Tag 1","true"]]);assert.match(L.review.summary,/^Tag 1:/,"Auswahl wirkt");assert.equal(L.review.open,true,"gewaehlter Tag klappt die Pruefung auf");
+  // Datenluecken im Status
+  const partial=await openLive(browser,port,"owner",status({details:"partial"}));await mountShell(partial);await gotoPlan(partial);
+  L=await ovLegacy(partial);Sh=await ovShell(partial);assert.deepEqual(Sh,L);assert.match(L.status,/ · ⚠ Einige Kriegsdetails fehlen noch$/);
+  // Verbindungsfehler nach erfolgreichem Laden: Hinweis im Status
+  await partial.evaluate(()=>{window.__FAKE.fn["coc-cwl-status"]=()=>({__error:{message:"offline"}})});
+  await partial.evaluate(()=>window.CWLCloud.refreshLive());await partial.waitForFunction(()=>/⚠/.test(document.querySelector("#cwlLiveOverview .statusline")?.textContent||"")&&!/Einige Kriegsdetails/.test(document.querySelector("#cwlLiveOverview .statusline").textContent)||/Gegner verfügbar · ⚠ [^K]/.test(document.querySelector("#cwlLiveOverview .statusline")?.textContent||""),null,{timeout:15000});await idle(partial);
+  L=await ovLegacy(partial);Sh=await ovShell(partial);assert.deepEqual(Sh,L);assert.match(L.status,/Gegner verfügbar · ⚠ /);
+  // Ohne jede Clash-Antwort: nur der Hinweis, wie in der Altseite
+  const dead=await newPage(browser,port,worldLive("owner"));
+  await dead.evaluate(()=>{const t=setInterval(()=>{if(window.__FAKE){window.__FAKE.fn={"coc-cwl-status":()=>({__error:{message:"offline"}})};clearInterval(t)}},2)});
+  await dead.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>0,null,{timeout:30000});
+  await dead.evaluate(()=>window.CWLCloud.refreshLive());await dead.waitForFunction(()=>{const n=document.getElementById("cwlLiveOverview");return n&&!n.hidden&&n.textContent.trim().length>0},null,{timeout:15000});
+  const legacyText=await dead.evaluate(()=>document.getElementById("cwlLiveOverview").textContent.trim());
+  await mountShell(dead);await gotoPlan(dead);
+  assert.equal(norm(await dead.locator(S+".pl-banner").filter({hasText:"CWL-Daten"}).locator("span").textContent()),norm(legacyText));assert.ok(legacyText.length>10);
+  assert.deepEqual([two.errors,partial.errors,dead.errors],[[],[],[]]);
  }finally{await browser.close();s.close()}
 });
