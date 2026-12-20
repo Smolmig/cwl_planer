@@ -795,3 +795,20 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-lp[data-key="raffle:grind"] .grind-winner-review-actions .btn{min-width:0;white-space:normal;min-height:44px}
 @media(max-width:360px){.pl-lp[data-key="raffle:grind"] .grind-winner-review-actions{grid-template-columns:minmax(0,1fr)}}
 /* <<< Verlosungen */
+
+/* >>> Einstellungen: Regeln, Profile, Backup */
+.pl-app [data-key="backup-panel"] [hidden],.pl-app [data-key="backup-panel"] [hidden].pl-stack,.pl-app [data-key="backup-panel"] [hidden].pl-actions{display:none!important}
+.pl-app [data-key="backup-panel"] details.pl-minor{border-top:1px solid var(--pl-line);padding-top:10px}
+.pl-app [data-key="backup-panel"] h3,.pl-app [data-key="backup-panel"] h4{margin:0 0 4px;color:var(--pl-text)}
+.pl-app [data-key="backup-panel"] .pl-hint[data-state=error]{color:var(--pl-bad)}
+.pl-app [data-key="backup-panel"] [data-key="bk-status"][data-cwl-loading]{opacity:.85}
+.pl-app [data-key="backup-panel"] input[type=file]{max-width:100%;min-height:var(--pl-touch)}
+.pl-app [data-key="backup-panel"] .cloud-portable-target-row{display:grid;gap:6px;padding:8px 0}
+.pl-app [data-key="backup-panel"] .cloud-portable-target-row select{width:100%;min-height:var(--pl-touch);background:var(--pl-bg);color:var(--pl-text);border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);padding:8px 10px}
+.pl-app [data-key="cfg-slots-custom"][hidden]{display:none}
+.pl-app [data-key="cfg-slots-custom"]{margin-top:8px}
+/* <<< Einstellungen: Regeln, Profile, Backup */
+/* >>> Einstellungen: Abstände */
+.pl-app .pl-surface>.pl-field{margin-top:14px}
+.pl-app .pl-surface>.pl-hint,.pl-app .pl-surface>p.pl-hint{margin-top:12px}
+/* <<< Einstellungen: Abstände */

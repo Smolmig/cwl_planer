@@ -7948,7 +7948,8 @@ document.getElementById("slotsPreset").onchange=e=>{if(e.target.value==="custom"
 document.getElementById("syncInfoBtn").onclick=()=>openModal("syncInfoModal");
 document.getElementById("syncInfoClose").onclick=()=>closeModalById("syncInfoModal");
 document.getElementById("themeSelect").onchange=e=>{uiSettings.theme=e.target.value;saveUiSettings();applyTheme();showToast(`Darstellung: ${e.target.options[e.target.selectedIndex].text} ✓`)};document.getElementById("updateAppBtn").onclick=checkForUpdate;document.getElementById("exportProfileBtn").onclick=exportActiveProfile;document.getElementById("exportAllBtn").onclick=exportAllProfiles;document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();document.getElementById("resetBtn").onclick=async()=>{if(await confirmInline(`Mitglieder, Regeln, gespielte Tage und CWL-Archive von „${state.name}“ werden gelöscht.`,{title:"Profil vollständig zurücksetzen?",confirmText:"Profil zurücksetzen",danger:true})){resetProfileCompletely();renderAll("Profil vollständig zurückgesetzt ✓")}};document.getElementById("reportBugBtn").onclick=()=>window.open(buildBugUrl(),"_blank");
-document.getElementById("importFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;try{const obj=JSON.parse(await f.text()),dv=Number(obj.dataVersion||obj.version||0);if(dv>DATA_VERSION)throw new Error("newer");if(obj.kind==="cwl-app-backup"&&obj.app){if(!await confirmInline(`Deine aktuell gespeicherten ${app.profiles.length} Profile werden durch den Backup-Stand ersetzt. Empfehlung: vorher ein aktuelles Backup erstellen.`,{title:"Komplettes Backup wiederherstellen?",confirmText:"Backup wiederherstellen",danger:true})){e.target.value="";return}app=normalizeApp(obj.app);state=app.profiles.find(p=>p.id===app.activeProfileId)||app.profiles[0];startupStorageIssue=null;suspendWrites=false;renderAll("Komplettes Backup wiederhergestellt ✓")}else if(obj.kind==="cwl-profile"&&obj.profile){const name=uniqueProfileName(obj.profile.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj.profile),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Profil als neues Profil importiert ✓")}else if(obj.members||obj.config){const name=uniqueProfileName(obj.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Älteres Backup als neues Profil importiert ✓")}else throw new Error("unknown")}catch(err){showToast(err.message==="newer"?"Backup ist neuer als diese App – zuerst App aktualisieren":"Backup konnte nicht gelesen werden")}e.target.value=""};
+async function importBackupFile(f){try{const obj=JSON.parse(await f.text()),dv=Number(obj.dataVersion||obj.version||0);if(dv>DATA_VERSION)throw new Error("newer");if(obj.kind==="cwl-app-backup"&&obj.app){if(!await confirmInline(`Deine aktuell gespeicherten ${app.profiles.length} Profile werden durch den Backup-Stand ersetzt. Empfehlung: vorher ein aktuelles Backup erstellen.`,{title:"Komplettes Backup wiederherstellen?",confirmText:"Backup wiederherstellen",danger:true}))return{ok:false,reason:"cancelled"};app=normalizeApp(obj.app);state=app.profiles.find(p=>p.id===app.activeProfileId)||app.profiles[0];startupStorageIssue=null;suspendWrites=false;renderAll("Komplettes Backup wiederhergestellt ✓");return{ok:true,kind:"all"}}else if(obj.kind==="cwl-profile"&&obj.profile){const name=uniqueProfileName(obj.profile.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj.profile),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Profil als neues Profil importiert ✓");return{ok:true,kind:"profile"}}else if(obj.members||obj.config){const name=uniqueProfileName(obj.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Älteres Backup als neues Profil importiert ✓");return{ok:true,kind:"legacy"}}else throw new Error("unknown")}catch(err){showToast(err.message==="newer"?"Backup ist neuer als diese App – zuerst App aktualisieren":"Backup konnte nicht gelesen werden");return{ok:false,reason:err.message==="newer"?"newer":"unreadable"}}}
+document.getElementById("importFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;await importBackupFile(f);e.target.value=""};
 document.getElementById("membersFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");e.target.value="";return}try{const choice=await askInlineAction({title:"Mitglieder importieren",message:"Wie sollen die importierten Spieler angelegt werden?",buttons:[{value:"participating",text:"Als Dabei importieren",primary:true},{value:"paused",text:"Auf Pause importieren"},{value:"cancel",text:"Abbrechen"}]});if(choice.value==="cancel"){e.target.value="";return}const res=importMemberText(await f.text(),choice.value==="participating");renderAll(`${res.added} Mitglieder importiert · Plan aktualisiert ✓`);if(res.duplicateGroups)showToast(`${res.duplicateGroups} Namensdopplung(en) markiert · Player-Tag empfohlen`)}catch(err){showToast("Mitgliederliste konnte nicht importiert werden")}e.target.value=""};
 // Modals / help
 document.getElementById("cloudAccountBack").onclick=returnFromAccount;
@@ -8073,6 +8074,29 @@ window.CWLLegacy={
    if(msg===null)return{ok:true,unchanged:true};
    renderAll(msg);return{ok:true,draft:shellDraft()};
   },
+ // War size and number of wars (rules section of the settings): the same functions and locks as the two fields (`setSlots`, `changeDays`),
+ // plus the field locks of cloud-sync.mjs (viewer; editor while the plan is released) that the page applies by disabling the inputs.
+ setConfig:async(field,value)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+  const cloud=window.CWLCloud;
+  if(field!=="slots"&&field!=="days")return{ok:false,reason:"field_not_allowed"};
+  if(cloud?.active&&!cloud.isOwner?.()&&cloud.isPlanLocked?.())return{ok:false,reason:"plan_released"};
+  if(cloud?.active&&cloud.hasApiClan?.())return{ok:false,reason:"api_managed"};
+  if(playedCount())return{ok:false,reason:"config_locked"};
+  if(field==="slots")setSlots(value);
+  else await changeDays(Math.max(1,Math.min(7,Number(value)||7)));
+  return{ok:true,draft:shellDraft()}},
+ // Local profiles and local backup files of the offline planner (not offered in a Cloud clan, like the buttons). The actions press the same buttons / call
+ // the same functions as the settings page, so prompts, confirmations, names and storage are those of the existing app.
+ localProfile:async(action,arg)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+  if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
+  if(action==="select"){if(!app.profiles.some(p=>p.id===arg))return{ok:false,reason:"unknown_profile"};setActiveProfile(arg);return{ok:true}}
+  const button={create:"newProfileBtn",duplicate:"copyProfileBtn",rename:"renameProfileBtn",delete:"deleteProfileBtn",reset:"resetBtn",exportProfile:"exportProfileBtn",exportAll:"exportAllBtn"}[action];
+  if(!button)return{ok:false,reason:"field_not_allowed"};
+  document.getElementById(button).click();return{ok:true}},
+ importBackup:async file=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+  if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
+  if(!file)return{ok:false,reason:"no_file"};
+  return importBackupFile(file)},
  openConflict:()=>{const c=window.CWLCloud;return c?.active&&c.openConflict?c.openConflict():Promise.resolve({ok:false,reason:"no_conflict"})},
   // Buttons of the recovery banner (the "start with an empty profile" button stays in the existing app on purpose).
   recovery:action=>{const id={export:"recoveryExportBtn",retry:"recoveryRetryBtn",accept:"recoveryAcceptBtn",import:"recoveryImportBtn"}[action];if(!id||!startupStorageIssue)return{ok:false,reason:"no_issue"};if(action!=="import"&&!getStorageIssueActions().includes(action))return{ok:false,reason:"not_offered"};document.getElementById(id).click();return{ok:true}},
@@ -8214,6 +8238,13 @@ window.CWLLegacy={
    statsSection(name){const api=window.CWLCloudStats;if(!api?.setSection)return null;try{return name?api.setSection(name):api.getSection()}catch(error){console.warn("Statistikbereich nicht gewechselt",error);return null}},
    get opened(){return opened}};
  })(),
+ // Local profiles of the offline planner (name, size) and the time of the last manual backup, for the profile and backup pages of the shell.
+ getProfiles:()=>({cloud:!!window.CWLCloud?.active,activeId:state.id,lastBackupAt:uiSettings.lastBackupAt||null,
+  items:app.profiles.map(p=>({id:p.id,name:p.name,members:(p.members||[]).length,archives:(p.archives||[]).length}))}),
+ // CWL base data (war size, number of wars) as the rules section of the settings shows it: value, lock reason and who may change it.
+ getConfig:()=>{const c=window.CWLCloud,cloud=!!c?.active,viewer=cloud&&!!c.isViewer?.();
+  return{slots:state.config.slots,days:state.config.days,cloud,viewer,apiLinked:cloud&&!!c.hasApiClan?.(),played:playedCount()>0,
+   restricted:cloud&&!viewer&&!c.isOwner?.()&&!!c.isPlanLocked?.()}},
  // Cloud badge in a Cloud clan, the local save badge of the profile otherwise (never an invented "saved").
  getSaveStatus:()=>{if(window.CWLCloud?.active)return window.CWLCloud.getSaveStatus?.()||null;const b=document.getElementById("saveBadge"),t=(b?.textContent||"").trim();return t?{text:t,error:b.classList.contains("err"),conflict:false,offline:false}:null},
  // Local storage trouble (unreadable/unsaveable browser storage): the shell shows the same warning with the same safe actions.

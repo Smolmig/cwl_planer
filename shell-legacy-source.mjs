@@ -137,9 +137,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  */
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
-  "clan-tools": { backup: "backup" },
   kader: { alle: "members" },
-  einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
 export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? null;
 
@@ -208,6 +206,18 @@ export function createLegacySource(win = globalThis) {
       logic: () => ({ cm: win.CWLClanManagement, rules: win.CWLPlanRules, missed: win.CWLClanMissedReview }),
       normalCw: els => win.CWLNormalCwUI?.create?.(els) ?? null,
       activityMembers: () => win.CWLCloud.embed.activityMembers(),
+    },
+    /**
+     * Settings pages: CWL base data (same functions and locks as the two fields), local profiles and local backup files of the offline planner
+     * (same buttons and prompts), Cloud backup (second instances of the portable backup and of the plan restore points, same module and RPCs).
+     */
+    settings: {
+      config: () => win.CWLLegacy?.getConfig?.() ?? null,
+      setConfig: (field, value) => win.CWLLegacy?.commands?.setConfig?.(field, value) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      profiles: () => win.CWLLegacy?.getProfiles?.() ?? null,
+      localProfile: (action, arg) => win.CWLLegacy?.commands?.localProfile?.(action, arg) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      importBackup: file => win.CWLLegacy?.commands?.importBackup?.(file) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      backup: elements => win.CWLCloud?.embed?.backup?.(elements) ?? null,
     },
     /** Einsätze details (filters, sort, 8★ goal, current CWL, day chips) from the same model as the existing view. */
     summaryDetail: opts => summaryDetailFromLegacy(win.CWLLegacy?.getSummaryDetail?.(opts || {})),

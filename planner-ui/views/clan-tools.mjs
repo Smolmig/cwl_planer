@@ -4,6 +4,7 @@ import { can, lockReason } from "../permissions.mjs";
 import { CLAN_TOOL_ENTRIES, EXISTING_APP_URL } from "../nav-config.mjs";
 import { managementPanel } from "../components/clan-management.mjs";
 import { rafflePanel, RAFFLE_COPY } from "../components/raffle-panels.mjs";
+import { backupPanel } from "../components/settings-panels.mjs";
 
 const LEGACY_LINK = EXISTING_APP_URL;
 const levelTone = { warn: "warn", info: "" };
@@ -55,6 +56,7 @@ function toolBody(id, ctx) {
   if (id === "goldpass") return h("div", { class: "pl-stack" }, surface({ title: "Ein Einstieg, zwei Bereiche" }, segmented([{ value: "cwl", label: "CWL" }, { value: "grind", label: "Grind" }], ctx.state.goldpassTab, v => ctx.set({ goldpassTab: v }), { label: "Goldpass-Bereich", key: "gp-tab" }),
     h("p", { class: "pl-muted", style: "margin-top:12px", text: ctx.state.goldpassTab === "cwl" ? "CWL-Verlosungen mit Aktivitätsnachweis, Ziehung und Gewinnübergabe." : "Das laufende öffentliche Grind-Event bleibt unverändert und wird hier nur verlinkt." })),
     bridge("Die Verlosung bleibt bis zum regulären Eventende unangetastet und wird erst danach migriert."));
+  if (id === "backup" && ctx.source.settings) return backupPanel(ctx);
   return h("div", { class: "pl-stack" }, surface({ title: "Vollständiges Cloud-Backup" }, h("p", { class: "pl-muted", text: "Sichert Plan, Kriegsstatistiken und CWL-Archive aller deiner Clans als Datei, ohne Passwörter und Zugriffsrechte. Wiederherstellen prüft die Datei vor dem Anwenden." })),
     bridge("Das geprüfte Backup- und Wiederherstellungsmodul (#178) wird unverändert eingebunden. Ein Backup-Einstieg, nur hier."));
 }

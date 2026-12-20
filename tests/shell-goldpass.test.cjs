@@ -88,6 +88,37 @@ test("Bestaetigungstexte: jeder Text der gemeinsamen Datei steht unveraendert in
  for(const t of lits)assert.ok(html.includes(t),"fehlt in cloud-app.html: "+t);
 });
 
+test("Bestaetigungsdialoge: Text, Titel, Knopf, Gefahrenmarke UND eingesetzte Namen/Zahlen gleich wie die Inline-Fassung der Seite (Review-8-P2)",async()=>{
+ const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
+ const mod=await import(require("node:url").pathToFileURL(path.join(root,"cwl-goldpass-confirms.mjs")).href);
+ const record=()=>{const calls=[];return{calls,confirm:(message,options)=>{calls.push([message,options]);return true}}};
+ // Inline-Fassung der Grind-Dialoge: Quelltext zwischen confirmPublication und dem Ende von confirmDraw, mit aufzeichnendem confirmInline ausgefuehrt
+ const a=html.indexOf("confirmPublication:(action,campaign)=>confirmInline("),b=html.indexOf("confirmDraw:campaign=>confirmInline(",a),end=html.indexOf("danger:true})",b)+"danger:true})".length;
+ assert.ok(a>0&&b>a&&end>b);
+ const g=html.indexOf("confirmDraw:({season,total,participants})=>confirmInline("),gEnd=html.indexOf("danger:true})",g)+"danger:true})".length;
+ assert.ok(g>0&&gEnd>g&&gEnd<a);
+ const rl=record(),rs=record();
+ const legacy=new Function("confirmInline","return {"+html.slice(a,end)+"}")(rl.confirm),legacyGp=new Function("confirmInline","return {"+html.slice(g,gEnd)+"}")(rl.confirm);
+ const shared=mod.campaignConfirmations(rs.confirm),sharedGp={confirmDraw:mod.goldpassDrawConfirmation(rs.confirm)};
+ const A={title:"Dezember-Grind „Test“ & Co.",qualified:7,unknown:3,official:{winner:{name:"Erst Gewinner"}},replacementDraws:[{winner:{name:"Zweit Ersatz"}},{winner:{name:"Dritt Ersatz"}}]};
+ const B={title:"Zweiter Grind",qualified:0,official:{winner:{name:"Nur Erst"}}};
+ const C={title:"Dritter",qualified:1,unknown:0,official:{winner:{name:"Gewinner C"}},replacementDraws:[]};
+ const receipt={winner:{name:"Verfallene Person"}};
+ const plan=[["confirmPublication",["publish",A]],["confirmPublication",["withdraw",B]],["confirmHandover",[A]],["confirmHandover",[B]],["confirmHandover",[C]],
+  ["confirmWinnerReview",[A,true]],["confirmWinnerReview",[A,false]],["confirmWinnerReview",[B,true]],["confirmWinnerReview",[C,false]],
+  ["confirmConfirmedReview",[A]],["confirmConfirmedReview",[B]],["confirmConfirmedReview",[C]],["confirmEmpty",[]],["confirmUnawarded",[]],
+  ["confirmReplacement",[A,receipt]],["confirmReplacement",[B,{winner:{name:"Zahl 1 & <b>"}}]],["confirmDelete",[A]],["confirmDelete",[B]],["confirmDraw",[A]],["confirmDraw",[B]]];
+ for(const [name,args] of plan){assert.equal(typeof legacy[name],"function",name);assert.equal(typeof shared[name],"function",name);legacy[name](...args);shared[name](...args)}
+ legacyGp.confirmDraw({season:"2026-11",total:42,participants:7});sharedGp.confirmDraw({season:"2026-11",total:42,participants:7});
+ legacyGp.confirmDraw({season:"2026-12",total:0,participants:0});sharedGp.confirmDraw({season:"2026-12",total:0,participants:0});
+ assert.equal(rl.calls.length,plan.length+2);
+ assert.deepEqual(rs.calls,rl.calls,"jeder Dialog: Nachricht und alle Optionen gleich");
+ // die Fixtures kommen wirklich in den Texten vor (kein leerer Vergleich)
+ const all=rs.calls.map(c=>c[0]+"|"+c[1].title).join("\n");
+ for(const t of ["Dritt Ersatz","Verfallene Person","Gewinner C","Nur Erst","Es werden 3 offene Teilnahmen","Es werden 0 offene Teilnahmen","7 qualifizierte Teilnehmer","2026-11 · 7 zugelassene Teilnehmer · 42 Lose","Dezember-Grind „Test“ & Co. löschen?"])assert.ok(all.includes(t),"fehlt: "+t);
+ assert.ok(!all.includes("Zweit Ersatz"),"nur die letzte Ersatzziehung wird genannt");
+});
+
 test("CWL-Goldpass: gleiche Anzeige, gleiche Anfragen und gleicher Bestaetigungstext wie die bestehende Seite; Abbrechen zieht nicht",{timeout:240000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{

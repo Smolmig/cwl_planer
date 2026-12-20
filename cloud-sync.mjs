@@ -7,7 +7,6 @@ import { createCloudStats } from "./cwl-stats.mjs?v=1.74.0";
 import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.74.0";
 import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.74.0";
 import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.74.0";
-import { goldpassDrawConfirmation, campaignConfirmations } from "./cwl-goldpass-confirms.mjs?v=1.74.0";
 import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.74.0";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
@@ -62,7 +61,7 @@ let recoveryMode=location.hash.includes("type=recovery")||new URLSearchParams(lo
 let forgotOpen=false;
 let invitePreview=null,inviteAuthMode="login",invitePreviewRequest=0,inviteSubmitting=false;
 let pollTimer=null,pendingAssignmentTimer=null,syncInFlight=false,lastNotifiedRevision=0,remotePending=false,notifyTimer=null,changeToastScope=null;
-const backups=createCloudBackups({
+const backupsOptions={
  sb,
  context:()=>({clanId,role,revision,clans,userId:user?.id||null,epoch:accountEpoch}),
  ensureSaved:()=>ensureSaved(),
@@ -71,9 +70,10 @@ const backups=createCloudBackups({
  toast:message=>storage.toast(message),
  confirmAction:(message,options)=>storage.confirmAction(message,options),
  askAction:options=>storage.askAction(options)
-});
+};
+const backups=createCloudBackups(backupsOptions);
 
-const portableBackupUI=createCloudPortableBackupUI({
+const portableBackupOptions={
  sb,
  context:()=>({
   active:cloud.active,clanId,role,revision,clans,
@@ -85,7 +85,8 @@ const portableBackupUI=createCloudPortableBackupUI({
  toast:message=>storage.toast(message),
  confirmAction:(message,options)=>storage.confirmAction(message,options),
  askAction:options=>storage.askAction(options)
-});
+};
+const portableBackupUI=createCloudPortableBackupUI(portableBackupOptions);
 window.CWLPortableBackupUI=portableBackupUI;
 
 let planReview=null,planSuggestions=[],rawSavedProfile=null,rosterApiFailed=false;
@@ -1507,11 +1508,24 @@ cloud.embed={
     Contexts are the same as the existing page builds (owner of a Clash-linked clan); the shell supplies its own confirmation dialog. */
  goldpassContext(){return cloud.active&&cloud.isOwner?.()&&cloud.hasApiClan?.()?{owner:true,clanId:cloud.getActiveClanId(),clanTag:cloud.getActiveClanTag?.(),session:cloud.getGoldpassSession?.()}:null},
  activityContext(){return cloud.active&&cloud.isOwner?.()&&cloud.hasApiClan?.()?{owner:true,clanId:cloud.getActiveClanId(),clanTag:cloud.getActiveClanTag?.(),session:cloud.getActivitySession?.()}:null},
- async goldpass({root,getProfile,confirm}){const module=await import("./cwl-goldpass-view.mjs?v=1.74.0");
+ async goldpass({root,getProfile,confirm}){const [module,{goldpassDrawConfirmation}]=await Promise.all([import("./cwl-goldpass-view.mjs?v=1.74.0"),import("./cwl-goldpass-confirms.mjs?v=1.74.0")]);
   return module.createGoldpassPreview({root,getProfile,getContext:()=>cloud.embed.goldpassContext(),api:request=>cloud.goldpassRequest(request),listSeasons:context=>cloud.goldpassSeasons(context),confirmDraw:goldpassDrawConfirmation(confirm)})},
- async campaign({root,confirm,isActive}){const module=await import("./cwl-activity-campaign-view.mjs?v=1.74.0");
+ async campaign({root,confirm,isActive}){const [module,{campaignConfirmations}]=await Promise.all([import("./cwl-activity-campaign-view.mjs?v=1.74.0"),import("./cwl-goldpass-confirms.mjs?v=1.74.0")]);
   return module.createActivityCampaignView({root,getContext:()=>cloud.embed.activityContext(),api:request=>cloud.activityCampaignRequest(request),autoRefresh:true,isActive,
    loadCapabilities:context=>cloud.activityCampaignRequest({action:"capabilities",context}),publicationApi:request=>cloud.activityPublicationRequest(request),reportApi:request=>cloud.activityReportRequest(request),...campaignConfirmations(confirm)})},
+ /* Backup & Import in the shell: second instances of the portable cloud backup (#178) and of the plan restore points, on the shell's own nodes
+    (same modules, same context, same RPCs); plus the older plan-file import and the plan download of the account page. Errors are returned, not shown in the account dialog. */
+ backup(elements){
+  const portable=createCloudPortableBackupUI({...portableBackupOptions,elements});
+  const snapshots=createCloudBackups({...backupsOptions,elements});
+  const run=async f=>{try{await f();return{ok:true}}catch(e){console.warn("Cloud Planner:",e);return{ok:false,message:e?.message||String(e)}}};
+  return {portable,snapshots,
+   context:()=>({active:cloud.active,role:cloud.active?role:null,clanId:cloud.active?clanId:null,userId:user?.id||null,epoch:accountEpoch}),
+   listSnapshots:()=>run(()=>snapshots.list()),
+   downloadSnapshot:()=>run(()=>snapshots.download()),
+   restoreSnapshot:()=>run(()=>snapshots.restore()),
+   importPlan:input=>run(()=>importCloud(input)),
+   exportPlan:()=>run(()=>exportCloud())}},
  async activityMembers(){const module=await import("./cwl-activity-member-view.mjs?v=1.74.0");
   return {create:options=>module.createActivityMemberView({...options,api:request=>cloud.activityMemberRequest(request)})}}
 };
@@ -3239,13 +3253,13 @@ async function logout(){
 async function exportCloud(){if(!clanId)throw Error("Kein Cloud-Clan ausgewählt.");
  await ensureSaved();storage.saveJson();
 }
-async function importCloud(){
+async function importCloud(input=$("cloudImportFile")){
  if(!clanId||role==="viewer")throw Error("Kein Bearbeitungszugriff.");
  if(role==="editor"&&planIsLocked())throw Error("Plan freigegeben: Bitte einzelne Änderungen als Vorschlag einreichen.");
  const expected={clanId,epoch:accountEpoch,actor:user?.id,role,revision};
  const stable=()=>cloud.active&&clanId===expected.clanId&&accountEpoch===expected.epoch&&user?.id===expected.actor&&role===expected.role&&revision===expected.revision&&!(role==="editor"&&planIsLocked());
  const requireContext=()=>{if(!stable())throw Error("Clan, Berechtigung oder Planstand geändert. Bitte Datei erneut auswählen.")};
- const f=$("cloudImportFile").files[0];if(!f)throw Error("Bitte eine JSON-Backup-Datei auswählen.");
+ const f=input?.files?.[0];if(!f)throw Error("Bitte eine JSON-Backup-Datei auswählen.");
  const b=JSON.parse(await f.text());requireContext();if(Number(b.dataVersion)!==9)throw Error("Nur Datenformat 9 ist unterstützt.");
  const p=b.kind==="cwl-profile"?b.profile:b.kind==="cwl-app-backup"?(b.app?.profiles?.find(x=>x.id===b.app?.activeProfileId)||b.app?.profiles?.[0]):null;
  if(!p||!Array.isArray(p.members)||!Array.isArray(p.locks)||!Array.isArray(p.archives))throw Error("Kein gültiges CWL-Profil in dieser Datei.");
@@ -3258,7 +3272,7 @@ async function importCloud(){
  cloud.onLocalChange();
  await writeCloud();
  await ensureSaved();
- if(clanId===expected.clanId&&accountEpoch===expected.epoch){$("cloudImportFile").value="";close()}
+ if(clanId===expected.clanId&&accountEpoch===expected.epoch){input.value="";if(input===$("cloudImportFile"))close()}
 }
 function bind(id,event,handler){$(id).addEventListener(event,async(e)=>{try{e.preventDefault();await handler(e)}catch(err){error(err)}})}
 bind("planReviewToggle","click",togglePlanLock);
@@ -3446,7 +3460,7 @@ bind("cloudLoadSnapshots","click",()=>backups.list());
 bind("cloudSnapshotSelect","change",()=>backups.buttons());
 bind("cloudDownloadSnapshot","click",()=>backups.download());
 bind("cloudRestoreSnapshot","click",()=>backups.restore());
-bind("cloudExportProfile","click",exportCloud);bind("cloudImportProfile","click",importCloud);
+bind("cloudExportProfile","click",()=>exportCloud());bind("cloudImportProfile","click",()=>importCloud());
 // Only an intentional tap on the backdrop closes this dialog. A text selection
 // started inside the panel must NEVER dismiss the window when released outside.
 let cloudBackdropStart=null;
