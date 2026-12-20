@@ -21,6 +21,9 @@ const explain = (title, text) => h("details", { class: "pl-season-explain" }, h(
 const table = (cls, headers, rows) => h("div", { class: "pl-season-scroll" }, h("table", { class: cls },
   h("thead", {}, h("tr", {}, headers.map(x => h("th", { scope: "col", text: x })))), h("tbody", {}, rows)));
 
+export function badgeNode(url) { return badge(url); }
+export const clanNode = clan;
+export const tableNode = table;
 function groupView(m) {
   if (m.kind === "table") return h("div", { class: "pl-season-view", "data-view": "group" },
     info(h("b", { text: m.title }), h("p", { text: m.summary }), explain(m.explainTitle, m.explainText)),
@@ -33,7 +36,7 @@ function groupView(m) {
       : h("p", { class: "pl-muted", text: m.empty }));
 }
 
-function roundsView(m) {
+export function roundsView(m) {
   if (m.kind === "group") return h("div", { class: "pl-season-view", "data-view": "rounds" }, info(h("p", { text: m.intro })),
     h("div", { class: "pl-season-rounds" }, m.rounds.map(round => h("div", { class: "pl-season-round" },
       h("div", { class: "pl-season-round-head" }, h("b", { text: round.heading }), h("span", { class: "pl-season-state", text: round.known })),
@@ -50,7 +53,7 @@ function roundsView(m) {
         h("div", { class: "pl-season-meta" }, r.teamSize ? h("span", { text: r.teamSize }) : null, h("span", { text: r.attacks })))))));
 }
 
-function playersView(m) {
+export function playersView(m) {
   if (m.kind === "empty") return h("div", { class: "pl-season-view", "data-view": "players" }, h("p", { class: "pl-muted", text: m.text }));
   return h("div", { class: "pl-season-view", "data-view": "players" }, info(h("p", { text: m.intro }), explain(m.explainTitle, m.explainText)),
     table("pl-season-table", m.headers, m.rows.map(p => h("tr", {}, h("td", {}, h("b", { text: p.name }), h("small", { text: p.rh })), h("td", { text: p.days }), h("td", { text: p.attacks }), h("td", { text: p.stars }), h("td", { text: p.average })))));

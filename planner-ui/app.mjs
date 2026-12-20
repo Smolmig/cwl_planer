@@ -59,6 +59,8 @@ export function initialState(opts = {}, source = createEmptySource()) {
     live: source.live?.model?.() ?? null,
     // Season page and plan shortcut of the existing app (group table, rounds, players); null for sources without it.
     season: source.season?.model?.() ?? null,
+    // Archive of past CWLs (seasons with group table, rounds, players, deployments); null for sources without it.
+    archive: source.archive?.model?.() ?? null,
   };
 }
 
@@ -336,6 +338,7 @@ export async function mountPlanner(root, opts = {}) {
     if (s.route !== "ext") extHost.leave();
     restoreUi(shell.main, snap, !sameRoute);
     lastRoute = s.route + "/" + s.sub;
+    if (s.route === "archiv" && !sameRoute) source.archive?.open?.(); // load (or repaint) the archive once per visit, not on every render
   }
   const rerender = () => { shell.renderChrome(); return renderRoute(); };
   store.subscribe(() => { rerender(); });
@@ -386,6 +389,7 @@ export async function mountPlanner(root, opts = {}) {
   source.notifications?.subscribe?.(() => store.set({ notifications: source.notifications.model() }));
   source.live?.subscribe?.(() => store.set({ live: source.live.model() }));
   source.season?.subscribe?.(() => store.set({ season: source.season.model() }));
+  source.archive?.subscribe?.(() => store.set({ archive: source.archive.model() }));
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

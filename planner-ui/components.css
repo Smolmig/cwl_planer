@@ -965,3 +965,32 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-app details.pl-season-recap{border-top:1px solid var(--pl-line);border-bottom:1px solid var(--pl-line);padding:4px 0}
 .pl-app details.pl-season-recap>summary{cursor:pointer;min-height:48px;display:flex;align-items:center;font-weight:700;font-size:14px}
 .pl-app .pl-season-recap-body .pl-seg{margin:2px 0}
+
+/* CWL archive (seasons with four panes): native, disclosures grouped by spacing and hairlines, no stacked boxes */
+.pl-app .pl-arch-det>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;list-style:none}
+.pl-app .pl-arch-det>summary::-webkit-details-marker{display:none}
+.pl-app .pl-arch-det>summary::after{content:"▾";color:var(--pl-muted);font-size:12px;flex:none}
+.pl-app .pl-arch-det[open]>summary::after{content:"▴"}
+.pl-app .pl-arch-det>summary small{display:block;color:var(--pl-muted);font-size:12px;font-weight:400}
+.pl-app .pl-arch-item{border-top:1px solid var(--pl-line);padding:2px 0}
+.pl-app .pl-arch-item:first-child{border-top:0}
+.pl-app .pl-arch-item>summary{padding:6px 0}
+.pl-app .pl-arch-item>summary .pl-chip{margin-left:auto}
+.pl-app .pl-arch-head{display:flex;flex-direction:column;gap:2px;min-width:0;flex:1}
+.pl-app .pl-arch-item[open]>summary{margin-bottom:6px}
+.pl-app .pl-arch-item>:not(summary){margin-top:10px}
+.pl-app .pl-arch-sub{border-top:1px solid var(--pl-line)}
+.pl-app .pl-arch-sub>summary{font-size:13px}
+.pl-app .pl-arch-sub[open]>*:not(summary){margin-top:8px}
+.pl-app .pl-arch-rounds{display:flex;flex-direction:column}
+.pl-app .pl-arch-roster{display:flex;flex-direction:column}
+.pl-app .pl-arch-player{display:flex;align-items:baseline;gap:8px;padding:6px 0;border-top:1px solid var(--pl-line);font-size:13px;flex-wrap:wrap}
+.pl-app .pl-arch-player:first-child{border-top:0}
+.pl-app .pl-arch-player small{color:var(--pl-muted);font-size:12px}
+.pl-app .pl-arch-plans{display:flex;flex-direction:column}
+.pl-app .pl-arch-plan{border-top:1px solid var(--pl-line)}
+.pl-app .pl-arch-plan:first-child{border-top:0}
+.pl-app .pl-arch-plan>:not(summary){margin-top:10px}
+.pl-app .pl-arch-evidence{display:flex;flex-direction:column;gap:8px}
+.pl-app .pl-arch-evidence h3{margin:0;font-size:15px}
+.pl-app .pl-arch-danger{display:flex;justify-content:flex-end;padding-top:6px}

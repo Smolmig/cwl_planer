@@ -1466,9 +1466,8 @@ const live=createCwlLive({
   currentWarOverview?.update(data,options);
   window.CWLSeasonView?.render?.();
   syncStrategicPilot();
-  if(document.getElementById("view-archive")?.classList.contains("active"))
+  if(document.getElementById("view-archive")?.classList.contains("active")||/^#\/archiv/.test(location.hash))
     window.CWLGroupArchive?.invalidate?.();
-  else for(const view of embeddedViews.archive)view.invalidate();
  },
  onPhaseApplied:()=>{if(cloud.active)renderPlanReview();syncStrategicPilot()},
  onSnapshot:data=>stats.captureCwl(data),
@@ -1500,18 +1499,16 @@ const seasonViewOptions={
  isConnected:()=>!!cloud.active&&!!clanId,
  refresh:()=>live.refresh()
 };
-// Second instances of the same views in containers of the new app shell (same functions and data, no ids of the old page).
-const embeddedViews={archive:new Set()};
 const legacyGroupArchive=createCwlGroupArchiveView(groupArchiveOptions);
-window.CWLGroupArchive={...legacyGroupArchive,
- invalidate(){legacyGroupArchive.invalidate();for(const view of embeddedViews.archive)view.invalidate()}};
+window.CWLGroupArchive=legacyGroupArchive;
+// Archive of past CWLs for the app shell: the one instance of the old page; the shell reads its model and calls its commands (open/refresh/delete).
+cloud.archive={model:()=>legacyGroupArchive.model(),subscribe:fn=>legacyGroupArchive.subscribe(fn),open:force=>legacyGroupArchive.open(force),
+ commands:{refresh:()=>legacyGroupArchive.refresh(),deletePlan:id=>legacyGroupArchive.deletePlan(id)}};
 const legacySeasonView=createCwlSeasonView(seasonViewOptions);
 window.CWLSeasonView={...legacySeasonView,render(){legacySeasonView.render();window.dispatchEvent(new Event("cwl:season"))}};
 // Read model of the season page for the app shell (same function as the old page draws from); refresh is the same button action.
 cloud.season={model:()=>seasonPageModel(seasonViewOptions),refresh:()=>{if(seasonViewOptions.isConnected())seasonViewOptions.refresh?.()}};
 cloud.embed={
- archive(elements){const view=createCwlGroupArchiveView({...groupArchiveOptions,elements});embeddedViews.archive.add(view);
-  return {...view,destroy(){embeddedViews.archive.delete(view)}}},
  /* Discord and multi-account attributes of the clan management: the same view module as the existing page, created into a container of the shell. */
  /* CWL-Goldpass and Grind raffles: the same view modules and requests as the existing page, created into containers of the shell.
     Contexts are the same as the existing page builds (owner of a Clash-linked clan); the shell supplies its own confirmation dialog. */
