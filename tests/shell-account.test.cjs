@@ -59,7 +59,9 @@ test("Harness: die bestehende Kontoseite laeuft gegen den Fake und zeigt Zugaeng
 });
 
 // ---- helpers shared by the parity tests ----
-const mountShell=page=>page.evaluate(async()=>{
+const css=["shell-tokens.css","shell-components.css"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
+const mountShell=async page=>{await page.addStyleTag({content:css});return mountShellRaw(page)};
+const mountShellRaw=page=>page.evaluate(async()=>{
  const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.74.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.74.0"));
  const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
  window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true});
@@ -104,6 +106,7 @@ test("Clan & Konto nativ: Lesedaten (Clans, Rolle, Zugaenge, Einladungen, Sperre
   assert.equal(nat.identity,legacy.identity);assert.equal(norm(nat.role),norm(legacy.role));assert.equal(nat.presence,legacy.presence);
   assert.deepEqual(nat.clans.map(c=>c.replace(/^(.+) · #\S+ · /,"$1 · ")),legacy.clans,"Clanliste");assert.equal(nat.active,legacy.active);
   assert.ok(nat.audit.length>=2);
+  await shots(page,"konto");
   // Verlauf: gleiche Eintraege in gleicher Reihenfolge
   const sq=t=>String(t).replace(/\s+/g,"");
   assert.deepEqual(nat.audit.map(sq),legacy.audit.map(sq),"Verlauf");assert.equal(nat.otherSummary,legacy.otherSummary,"Gruppe Weitere Aktivitaeten");assert.ok(legacy.otherSummary.includes("(1)"));
@@ -176,5 +179,85 @@ test("Clan & Konto nativ: jede Aktion hinterlaesst dieselbe Datenbank und diesel
    assert.notDeepEqual(sa.db,(d=>{delete d.cwl_clan_presence;return d})(world().db),name+": die Aktion hat etwas veraendert");
    await a.context().close();await b.context().close();
   }
+ }finally{await browser.close();s.close()}
+});
+
+// ---- login, registration, password reset, invitation: the same action through the old dialogs and the shell ----
+async function openGuest(browser,port,query=""){
+ const ctx=await browser.newContext({viewport:{width:390,height:844}});
+ const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+ await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
+ const w=world();w.session=null;
+ await fake.install(page,w);
+ await page.goto("http://127.0.0.1:"+port+"/cloud-app.html"+query,{waitUntil:"domcontentloaded"});
+ await page.waitForFunction(()=>window.CWLCloud?.account?.getModel&&document.getElementById("cloudAuth"),null,{timeout:30000});
+ await page.waitForTimeout(400);
+ return page;
+}
+const sess=page=>page.evaluate(()=>({session:window.__FAKE.session,signups:window.__FAKE.signups||[],resets:window.__FAKE.resets||[],rpcs:window.__FAKE.rpcs.filter(r=>r.name!=="cwl_touch_presence"),memberships:window.__FAKE.db.cwl_clan_memberships.filter(m=>m.display_name==="Neuling")}));
+const AUTH={
+ "Anmelden":{
+  legacy:async p=>{await p.evaluate(()=>document.getElementById("cloudOverlay").classList.add("open"));await p.locator("#cloudEmail").fill("u1@example.invalid");await p.locator("#cloudPassword").fill("geheim123");await p.locator("#cloudLogin").click();await p.waitForFunction(()=>window.CWLCloud.active===true)},
+  native:async p=>{await nat(p,"acc-email").fill("u1@example.invalid");await nat(p,"acc-password").fill("geheim123");await nat(p,"acc-login").click();await p.waitForFunction(()=>window.CWLCloud.active===true)}},
+ "Registrieren":{
+  legacy:async p=>{await p.evaluate(()=>document.getElementById("cloudOverlay").classList.add("open"));await p.locator("#cloudEmail").fill("neu@example.invalid");await p.locator("#cloudPassword").fill("geheim123");await p.locator("#cloudSignup").click();await p.waitForFunction(()=>(window.__FAKE.signups||[]).length===1)},
+  native:async p=>{await nat(p,"acc-email").fill("neu@example.invalid");await nat(p,"acc-password").fill("geheim123");await nat(p,"acc-signup").click();await p.waitForFunction(()=>(window.__FAKE.signups||[]).length===1)}},
+ "Passwort vergessen":{
+  legacy:async p=>{await p.evaluate(()=>document.getElementById("cloudOverlay").classList.add("open"));await p.locator("#cloudForgotPassword").click();await p.locator("#cloudRecoveryEmail").fill("u1@example.invalid");await p.locator("#cloudSendReset").click();await p.waitForFunction(()=>(window.__FAKE.resets||[]).length===1)},
+  native:async p=>{await nat(p,"acc-forgot").click();await nat(p,"acc-forgot-email").fill("u1@example.invalid");await nat(p,"acc-forgot-send").click();await p.waitForFunction(()=>(window.__FAKE.resets||[]).length===1);await nat(p,"acc-reset-sent").waitFor()}},
+};
+test("Anmelden, Registrieren, Passwort vergessen: nativ = alter Dialog (Sitzung, Aufrufe, Reaktion)",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  for(const [name,sc] of Object.entries(AUTH)){
+   const a=await openGuest(browser,s.address().port);await sc.legacy(a);await a.waitForTimeout(600);const sa=await sess(a);
+   const b=await openGuest(browser,s.address().port);await mountShell(b);await goNativeGuest(b);await sc.native(b);await b.waitForTimeout(600);const sb=await sess(b);
+   assert.deepEqual(sb,sa,name);assert.deepEqual(a.errors,[],name+" alt");assert.deepEqual(b.errors,[],name+" nativ");
+   await a.context().close();await b.context().close();
+  }
+  // falsche Zugangsdaten: dieselbe Fehlermeldung wie im alten Dialog
+  const b=await openGuest(browser,s.address().port);await mountShell(b);await goNativeGuest(b);
+  await shots(b,"anmelden");
+  await nat(b,"acc-email").fill("u1@example.invalid");await nat(b,"acc-password").fill("falsch-falsch");await nat(b,"acc-login").click();
+  await b.waitForFunction(()=>/Invalid login credentials/.test(document.querySelector(".pl-toast")?.textContent||""));
+  assert.equal(await b.evaluate(()=>window.__FAKE.session),null);
+  // zu kurzes Passwort
+  await nat(b,"acc-password").fill("kurz");await nat(b,"acc-login").click();
+  await b.waitForFunction(()=>/mindestens 8 Zeichen/.test(document.querySelector(".pl-toast")?.textContent||""));
+ }finally{await browser.close();s.close()}
+});
+const shots=async(page,name)=>{ // Sichtpruefung (kein Teil der Zusicherung): dunkel/hell, 390/1440/2560 px
+ if(!process.env.CWL_SHOT)return;
+ await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});
+ for(const [w,h] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(250);await page.screenshot({path:`${process.env.CWL_SHOT}-${name}-${w}-${th}.png`,fullPage:w===390})}
+};
+const goNativeGuest=async page=>{await page.evaluate(()=>{location.hash="#/clan-konto"});await page.waitForSelector('#app-shell-root [data-key="acc-login"]',{timeout:15000});await page.evaluate(()=>window.__planner.whenIdle())};
+
+test("Einladungslink: nativer Dialog = alter Dialog (Vorschau, Anmeldung, Beitritt mit Namen)",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const code="A".repeat(24);
+ try{
+  const a=await openGuest(browser,s.address().port,"?invite="+code);
+  await a.waitForSelector("#inviteWelcome.open",{timeout:15000});await a.waitForFunction(()=>!document.getElementById("inviteWelcomeActions").hidden);
+  const la=await a.evaluate(()=>({title:document.getElementById("inviteWelcomeTitle").textContent,intro:document.getElementById("inviteWelcomeIntro").textContent,role:document.getElementById("inviteWelcomeRole").textContent}));
+  await a.locator("#inviteWelcomeName").fill("Neuling");await a.locator("#inviteWelcomeLoginChoice").click();await a.locator("#inviteWelcomeEmail").fill("u1@example.invalid");await a.locator("#inviteWelcomePassword").fill("geheim123");await a.locator("#inviteWelcomeAuthSubmit").click();
+  await a.waitForFunction(()=>!document.getElementById("inviteWelcomeSigned").hidden);await a.locator("#inviteWelcomeJoin").click();await a.waitForFunction(()=>!document.getElementById("inviteWelcome").classList.contains("open"),null,{timeout:8000}).catch(async e=>{throw Error("legacy join stuck: "+await a.evaluate(()=>document.getElementById("inviteWelcomeError").textContent+"|"+JSON.stringify(window.__FAKE.rpcs.map(r=>r.name)))+" "+e.message)});await a.waitForTimeout(600);
+  const sa=await sess(a);
+  const b=await openGuest(browser,s.address().port,"?invite="+code);await mountShell(b);
+  const dlg=b.locator("dialog.pl-dialog[open]");await dlg.waitFor({timeout:15000});await b.waitForFunction(()=>document.querySelector('dialog [data-key="invite-name"]'));
+  const lb=await b.evaluate(()=>({title:document.querySelector("dialog.pl-dialog h2").textContent,intro:document.querySelector('[data-key="invite-intro"]').textContent,role:document.querySelector('[data-key="invite-role"]').textContent}));
+  assert.deepEqual(lb,la,"Vorschau des Einladungslinks");await shots(b,"einladung");
+  assert.equal(await b.evaluate(()=>getComputedStyle(document.getElementById("inviteWelcome")).display),"none","alter Einladungsdialog bleibt verborgen");
+  await dlg.locator('[data-key="invite-name"]').fill("Neuling");await dlg.locator('[data-key="invite-login"]').click();
+  await dlg.locator('[data-key="invite-email"]').fill("u1@example.invalid");await dlg.locator('[data-key="invite-password"]').fill("geheim123");await dlg.locator('[data-key="invite-auth-submit"]').click();
+  await dlg.locator('[data-key="invite-join"]').waitFor({timeout:15000});await dlg.locator('[data-key="invite-join"]').click();
+  await b.waitForFunction(()=>!document.querySelector("dialog.pl-dialog[open]"),null,{timeout:15000});await b.waitForTimeout(600);
+  const sb=await sess(b);
+  assert.deepEqual(sb,sa,"Sitzung, Serveraufrufe, Mitgliedschaft");assert.ok(sa.rpcs.some(r=>r.name==="cwl_redeem_reusable_invite"&&r.args.p_name==="Neuling"));
+  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+  // Schliessen verwirft die Einladung wie im alten Dialog
+  const c=await openGuest(browser,s.address().port,"?invite="+code);await mountShell(c);await c.locator("dialog.pl-dialog[open]").waitFor({timeout:15000});
+  await c.keyboard.press("Escape");await c.waitForFunction(()=>!document.getElementById("inviteWelcome").classList.contains("open")&&!document.querySelector("dialog.pl-dialog[open]"));
+  assert.equal(await c.evaluate(()=>location.search),"");
  }finally{await browser.close();s.close()}
 });

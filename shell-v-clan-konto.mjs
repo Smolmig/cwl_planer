@@ -9,7 +9,7 @@ const roleTone = r => r === "owner" ? "gold" : r === "editor" ? "good" : "";
 
 export async function renderClanKonto(ctx) {
   const { state } = ctx;
-  if (state.sub === "konto" && ctx.source.account) { const { renderAccountLive } = await import("./shell-v-clan-konto-live.mjs?v=1.74.0"); return renderAccountLive(ctx); }
+  if (ctx.source.account) { const { renderAccountLive } = await import("./shell-v-clan-konto-live.mjs?v=1.74.0"); return renderAccountLive(ctx); }
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Konto" }), h("h1", { text: "Clan & Konto" }),
     h("p", { class: "pl-sub", text: state.role === "guest" ? "Du bist als Gast unterwegs." : "Deine Clans, Zugriff und Kontoeinstellungen." })), h("div", { class: "pl-actions" }, ctx.helpButton("clan-konto"))));

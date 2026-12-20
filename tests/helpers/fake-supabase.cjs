@@ -52,6 +52,9 @@ const DEFAULT_RPC = {
   cwl_ban_clan_member: (a, f) => { const m = f.db.cwl_clan_memberships.find(x => x.clan_id === a.p_clan && x.user_id === a.p_user); f.db.cwl_clan_memberships = f.db.cwl_clan_memberships.filter(x => x !== m); (f.db.cwl_access_blocks ||= []).push({ clan_id: a.p_clan, user_id: a.p_user, blocked_by: uid(), blocked_role: m?.role, display_name: m?.display_name, blocked_at: "2026-12-20T10:00:00Z", permanent: true }); return null; },
   cwl_unblock_clan_member: (a, f) => { f.db.cwl_access_blocks = f.db.cwl_access_blocks.filter(b => !(b.clan_id === a.p_clan && b.user_id === a.p_user)); return null; },
   cwl_update_reusable_invite: (a, f) => { const i = f.db.cwl_clan_invites.find(x => x.id === a.p_id); Object.assign(i, { role: a.p_role, link_label: a.p_label, expires_at: a.p_duration === "never" ? null : "2099-01-01T00:00:00Z" }); return null; },
+  cwl_preview_invite: (a, f) => f.db.invitePreview || [{ planner_name: "Gastclan", invited_role: "viewer", valid_until: "2099-01-01T00:00:00Z" }],
+  cwl_redeem_reusable_invite: (a, f) => { const m = (f.db.cwl_clan_memberships ||= []).find(x => x.clan_id === "c2" && x.user_id === uid()); if (m) m.display_name = a.p_name; else f.db.cwl_clan_memberships.push({ clan_id: "c2", user_id: uid(), role: "viewer", display_name: a.p_name, joined_at: "2026-12-20T10:00:00Z" }); return "c2"; },
+  cwl_redeem_named_invite: (a, f) => { const m = (f.db.cwl_clan_memberships ||= []).find(x => x.clan_id === "c2" && x.user_id === uid()); if (m) m.display_name = a.p_name; else f.db.cwl_clan_memberships.push({ clan_id: "c2", user_id: uid(), role: "viewer", display_name: a.p_name, joined_at: "2026-12-20T10:00:00Z" }); return "c2"; },
   cwl_touch_presence: (a, f) => { (f.db.cwl_clan_presence ||= []).push({ clan_id: a.p_clan, user_id: uid(), seen_at: new Date().toISOString() }); return null; },
 };
 const listeners = [];

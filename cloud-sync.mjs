@@ -14,8 +14,8 @@ const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
 const sb=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,
  {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
 const $=id=>document.getElementById(id);
-const text=(id,value)=>{if($(id))$(id).textContent=value};
-const toggle=(id,show)=>{if($(id))$(id).hidden=!show};
+const text=(id,value)=>{if($(id)){$(id).textContent=value;if(/^(inviteWelcome|cloudRole$|cloudSyncFeedback$)/.test(id))notifyAccount()}};
+const toggle=(id,show)=>{if($(id)){$(id).hidden=!show;if(id.startsWith("inviteWelcome"))notifyAccount()}};
 const storage=window.CWLLegacy;
 let notificationReady=false,notificationSuspended=true,notificationEpoch=0,notificationReviewStamp=null;
 const notificationContext=()=>notificationReady&&cloud.active&&user&&clanId&&role?
@@ -34,9 +34,10 @@ function notificationReviewSignature(state,suggestions){
 let user=null,clanId=null,clans=[],role=null,revision=null,lastSerial=null,changedSerial=null;
 // Read model of the account page for the app shell (same data the page renders; refreshed by the same functions).
 const clone=v=>(v===undefined?undefined:JSON.parse(JSON.stringify(v)));
-let accountAlias="",accountAudit=null,accountPresence="",accountMessage=null;
+let accountAlias="",accountAudit=null,accountPresence="",accountMessage=null,accountNotice="",accountResetSent=false;
 const accessData={clanId:null,members:[],invites:[],blocks:[]};
-function notifyAccount(){try{window.dispatchEvent(new Event("cwl:account-model"))}catch{/* no window events */}}
+let accountNotifyQueued=false;
+function notifyAccount(){if(accountNotifyQueued)return;accountNotifyQueued=true;queueMicrotask(()=>{accountNotifyQueued=false;try{window.dispatchEvent(new Event("cwl:account-model"))}catch{/* no window events */}})}
 const LAST_CLAN_PREFIX="cwl_last_clan_";
 const savedClan=()=>{try{return user?localStorage.getItem(LAST_CLAN_PREFIX+user.id):null}catch{return null}};
 const rememberClan=id=>{try{if(user&&id)localStorage.setItem(LAST_CLAN_PREFIX+user.id,id)}catch{/* Storage can be unavailable. */}};
@@ -1376,6 +1377,14 @@ const accountRun=async fn=>{try{const r=await fn();return r===false?{ok:true,don
 const accountExpected=()=>{if(!clanId||accessData.clanId!==clanId)throw Error("Die Zugangsdaten werden noch geladen. Bitte kurz warten.");return clanId};
 const accountMember=id=>accessData.members.find(m=>m.user_id===id)||(()=>{throw Error("Person nicht gefunden. Bitte Seite aktualisieren.")})();
 const accountInvite=id=>accessData.invites.find(i=>i.id===id)||(()=>{throw Error("Einladung nicht gefunden. Bitte Seite aktualisieren.")})();
+function inviteModel(){
+ const box=$("inviteWelcome");if(!box)return null;
+ const shown=id=>$(id)&&!$(id).hidden;
+ return{open:box.classList.contains("open"),title:$("inviteWelcomeTitle")?.textContent||"",intro:$("inviteWelcomeIntro")?.textContent||"",
+  role:shown("inviteWelcomeRole")?$("inviteWelcomeRole").textContent:"",error:shown("inviteWelcomeError")?$("inviteWelcomeError").textContent:"",
+  errorIsError:!!$("inviteWelcomeError")?.classList.contains("error"),ready:shown("inviteWelcomeActions"),signedIn:shown("inviteWelcomeSigned"),
+  name:$("inviteWelcomeName")?.value||"",mode:inviteAuthMode,busy:inviteSubmitting};
+}
 cloud.account={
  getModel(){
   const you=user?.id||null;
@@ -1390,7 +1399,7 @@ cloud.account={
     blocks:accessData.blocks.map(b=>({userId:b.user_id,name:b.display_name||null,permanent:!!b.permanent,blockedAt:b.blocked_at||null,
      canUndo:role==="owner"||(role==="editor"&&b.blocked_by===you&&b.blocked_role==="viewer")}))},
    canInvite:["owner","editor"].includes(role),lastInvite:accountMessage?.kind==="invite"?{reusable:accountMessage.reusable}:null,
-   audit:accountAudit?clone(accountAudit):null};
+   audit:accountAudit?clone(accountAudit):null,notice:accountNotice,resetSent:accountResetSent,invite:inviteModel()};
  },
  commands:{
   selectClan:id=>accountRun(()=>switchClan(String(id||""))),
@@ -1407,6 +1416,16 @@ cloud.account={
   copyInvite:id=>accountRun(()=>copyExistingInvite(accountExpected(),accountInvite(id))),
   editInvite:id=>accountRun(()=>editReusableInvite(accountExpected(),accountInvite(id))),
   revokeInvite:id=>accountRun(()=>revokeInvite(accountExpected(),accountInvite(id))),
+  signIn:o=>accountRun(()=>signWith("login",o||{})),
+  signUp:o=>accountRun(()=>signWith("signup",o||{})),
+  forgotOpen:()=>accountRun(async()=>showForgotPassword()),
+  forgotBack:()=>accountRun(async()=>backToLogin()),
+  forgotSend:email=>accountRun(()=>sendPasswordResetWith(email)),
+  recover:o=>accountRun(()=>completeRecoveryWith((o||{}).password,(o||{}).confirm)),
+  inviteName:name=>accountRun(async()=>{const v=String(name||"");$("inviteWelcomeName").value=v;$("cloudJoinName").value=v.trim();saveInvite(INVITE_ALIAS_KEY,v.trim())}),
+  inviteJoin:()=>accountRun(async()=>{await confirmInviteJoin();if(inviteModel().error&&inviteModel().errorIsError)throw Error(inviteModel().error)}),
+  inviteAuth:o=>accountRun(async()=>{inviteAuthMode=(o||{}).mode==="signup"?"signup":"login";$("inviteWelcomeEmail").value=String((o||{}).email||"");$("inviteWelcomePassword").value=String((o||{}).password||"");await submitInviteAuth();const m=inviteModel();if(m.error&&m.errorIsError)throw Error(m.error)}),
+  inviteClose:()=>accountRun(async()=>closeInviteDialog(true)),
   leaveClan:()=>accountRun(leaveSharedClan),
   deleteClan:()=>accountRun(deleteOwnedClan),
  }
@@ -1533,6 +1552,8 @@ function error(e){msg(e?.message||String(e),true);
  }
  console.warn("Cloud Planner:",e)}
 function open(){
+ // The app shell shows login, password reset and the account itself in its own account page.
+ if(typeof window.CWLShellAccount?.open==="function"){try{close();window.CWLShellAccount.open();return}catch{/* fall back to the existing dialog or page */}}
  // Login and password reset remain dialogs; signed-in account management is a page.
  if(user&&!recoveryMode&&typeof window.CWLShowAccountPage==="function"){
   close();window.CWLShowAccountPage();return;
@@ -1672,20 +1693,21 @@ function cleanTag(raw){const s=String(raw||"").trim().toUpperCase();return s.sta
 function showForgotPassword(){
  forgotOpen=true;recoveryMode=false;
  $("cloudRecoveryEmail").value=$("cloudEmail").value.trim();
- toggle("cloudResetSent",false);
+ toggle("cloudResetSent",false);accountResetSent=false;
  showSignedIn();open();$("cloudRecoveryEmail").focus({preventScroll:true});
 }
 function backToLogin(){
- forgotOpen=false;showSignedIn();toggle("cloudResetSent",false);
+ forgotOpen=false;accountResetSent=false;showSignedIn();toggle("cloudResetSent",false);
 }
-async function sendPasswordReset(){
- const email=$("cloudRecoveryEmail").value.trim();
+async function sendPasswordReset(){return sendPasswordResetWith($("cloudRecoveryEmail").value.trim())}
+async function sendPasswordResetWith(email){
+ email=String(email||"").trim();
  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw Error("Bitte zuerst eine gültige E-Mail-Adresse eingeben.");
  const {error:err}=await sb.auth.resetPasswordForEmail(email,{
   redirectTo:location.origin+location.pathname
  });
  if(err)throw err;
- toggle("cloudResetSent",true);
+ accountResetSent=true;toggle("cloudResetSent",true);notifyAccount();
  storage.toast("✓ Wiederherstellungsanfrage gesendet");
 }
 function beginRecovery(){
@@ -1695,9 +1717,10 @@ function beginRecovery(){
  open();
  $("cloudNewPassword").focus({preventScroll:true});
 }
-async function completeRecovery(){
+async function completeRecovery(){return completeRecoveryWith($("cloudNewPassword").value,$("cloudConfirmPassword").value)}
+async function completeRecoveryWith(first,second){
  if(!recoveryMode)throw Error("Kein Wiederherstellungslink aktiv.");
- const first=$("cloudNewPassword").value,second=$("cloudConfirmPassword").value;
+ first=String(first||"");second=String(second||"");
  if(first.length<8)throw Error("Bitte ein Passwort mit mindestens 8 Zeichen eingeben.");
  if(first!==second)throw Error("Die beiden Passwörter stimmen nicht überein.");
  const {error:err}=await sb.auth.updateUser({password:first});
@@ -1710,12 +1733,14 @@ async function completeRecovery(){
  showSignedIn();open();
  storage.toast("✓ Passwort geändert. Bitte neu anmelden.");
 }
-async function sign(kind){
- const email=$("cloudEmail").value.trim(),password=$("cloudPassword").value;
+async function sign(kind){return signWith(kind,{email:$("cloudEmail").value.trim(),password:$("cloudPassword").value})}
+async function signWith(kind,{email,password,name:chosenName=""}){
+ email=String(email||"").trim();password=String(password||"");
  if(!email||password.length<8)throw Error("Bitte E-Mail und mindestens 8 Zeichen Passwort eingeben.");
  const invite=pendingInviteCode();
+ accountNotice="";
  if(invite){
-  const name=$("inviteWelcomeName").value.trim()||$("cloudAuthName").value.trim()||
+  const name=String(chosenName||"").trim()||$("inviteWelcomeName").value.trim()||$("cloudAuthName").value.trim()||
    $("cloudJoinName").value.trim()||storedInvite(INVITE_ALIAS_KEY);
   if(name.length>60)throw Error("Der Anzeigename darf maximal 60 Zeichen haben.");
   if(name){$("cloudJoinName").value=name;saveInvite(INVITE_ALIAS_KEY,name)}
@@ -1727,7 +1752,7 @@ async function sign(kind){
   await sb.auth.signUp({email,password,options:{emailRedirectTo:redirect.href}}):
   await sb.auth.signInWithPassword({email,password});
  if(out.error)throw out.error;
- if(!out.data.session){if(!$("inviteWelcome").classList.contains("open"))msg("Registrierung angelegt. Bitte deine E-Mail bestätigen. Deine Einladung bleibt für die anschließende Anmeldung erhalten.");return}
+ if(!out.data.session){if(!$("inviteWelcome").classList.contains("open")){accountNotice="Registrierung angelegt. Bitte deine E-Mail bestätigen. Deine Einladung bleibt für die anschließende Anmeldung erhalten.";msg(accountNotice)}notifyAccount();return}
  await useSession(out.data.session);
 }
 // Every account change clears tenant-specific UI before any async permissions query.

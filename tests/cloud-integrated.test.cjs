@@ -194,7 +194,7 @@ test("Alpha 8: invitation summary and password reset are single-purpose panels",
  assert.doesNotMatch(preview,/id="cloudInviteStats"/);
  for(const id of ["cloudForgotRequest","cloudRecoveryEmail","cloudSendReset","cloudBackToLogin"])
   assert.ok(preview.includes('id="'+id+'"'),id);
- assert.ok(mod.includes('const email=$("cloudRecoveryEmail").value.trim()'));
+ assert.ok(mod.includes('sendPasswordResetWith($("cloudRecoveryEmail").value.trim())'));
  assert.ok(mod.includes('list.dataset.editorDelegated="1"'));
  assert.ok(preview.includes("body:not(.cloud-mode) .topbar .profilebar"));
  const meta=JSON.parse(fs.readFileSync(path.join(root,"cloud-version.json"),"utf8"));

@@ -70,6 +70,9 @@ export function accountFromLegacy(v) {
       members: arr(v.access?.members).filter(m => m && m.userId).map(m => ({ userId: String(m.userId), role: String(m.role || ""), name: t(m.name), you: m.you === true, canRemove: m.canRemove === true, canChangeRole: m.canChangeRole === true })),
       invites: arr(v.access?.invites).filter(i => i && i.id).map(i => ({ id: String(i.id), role: String(i.role || ""), label: t(i.label), reusable: i.reusable === true, useCount: Number.isFinite(i.useCount) ? i.useCount : 0, expiresAt: t(i.expiresAt), mine: i.mine === true, canManage: i.canManage === true })),
       blocks: arr(v.access?.blocks).filter(b => b && b.userId).map(b => ({ userId: String(b.userId), name: t(b.name), permanent: b.permanent === true, canUndo: b.canUndo === true })) },
+    notice: String(v.notice || ""), resetSent: v.resetSent === true,
+    invite: v.invite && typeof v.invite === "object" ? { open: v.invite.open === true, title: String(v.invite.title || ""), intro: String(v.invite.intro || ""), role: String(v.invite.role || ""), error: String(v.invite.error || ""), errorIsError: v.invite.errorIsError === true,
+      ready: v.invite.ready === true, signedIn: v.invite.signedIn === true, name: String(v.invite.name || ""), mode: v.invite.mode === "signup" ? "signup" : "login", busy: v.invite.busy === true } : null,
     canInvite: v.canInvite === true, lastInvite: v.lastInvite ? { reusable: v.lastInvite.reusable === true } : null,
     audit: v.audit && typeof v.audit === "object" ? { empty: v.audit.empty === true, unavailable: v.audit.unavailable === true, planning: arr(v.audit.planning).map(auditEntry), other: arr(v.audit.other).map(auditEntry) } : null };
 }
@@ -137,12 +140,11 @@ const HOSTED = {
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
   hilfe: { alt: "help" }, kader: { alle: "members" }, plan: { saison: "season" },
-  "clan-konto": { "": "account", altdaten: "account" }, // sub "konto" = native account page (replaces "" when complete)
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
-export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? (route === "clan-konto" && sub !== "konto" ? "account" : null);
+export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? null;
 
-const ACCOUNT_COMMANDS = ["selectClan", "refresh", "logout", "saveAlias", "createClan", "join", "createInvite", "copyNewInvite", "changeRole", "removeMember", "unblock", "copyInvite", "editInvite", "revokeInvite", "leaveClan", "deleteClan"];
+const ACCOUNT_COMMANDS = ["selectClan", "refresh", "logout", "saveAlias", "createClan", "join", "createInvite", "copyNewInvite", "changeRole", "removeMember", "unblock", "copyInvite", "editInvite", "revokeInvite", "leaveClan", "deleteClan", "signIn", "signUp", "forgotOpen", "forgotBack", "forgotSend", "recover", "inviteName", "inviteJoin", "inviteAuth", "inviteClose"];
 const INACTIVE_STATS = Object.freeze({ ready: false, loading: false, active: false, clanId: null, version: 0, error: null, wars: [], attacks: [], missedEvents: [], groups: [], conflicts: [], memberTags: [], memberProfiles: [], collector: null });
 
 export function createLegacySource(win = globalThis) {

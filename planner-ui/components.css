@@ -47,7 +47,7 @@ body.pl-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 68%
 .pl-split{display:grid;gap:var(--pl-gap);grid-template-columns:minmax(0,1fr)}
 @media (min-width:1000px){.pl-split{grid-template-columns:minmax(0,1.6fr) minmax(300px,1fr);align-items:start}}
 @media (min-width:1900px){.pl-split.pl-wide3{grid-template-columns:minmax(0,1.5fr) minmax(0,1fr) minmax(0,1fr)}}
-.pl-stack{display:grid;gap:var(--pl-gap);min-width:0}
+.pl-stack{display:grid;grid-template-columns:minmax(0,1fr);gap:var(--pl-gap);min-width:0}
 
 /* ---------- Surfaces and lists ---------- */
 .pl-surface{position:relative;background:linear-gradient(145deg,var(--pl-panel-2),var(--pl-panel) 70%);border:1px solid var(--pl-line);border-radius:var(--pl-radius);box-shadow:inset 0 1px 0 var(--pl-glass-line),var(--pl-shadow);min-width:0;padding:var(--pl-pad)}
@@ -138,7 +138,8 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-dialog[open]{animation:pl-dialog-in var(--pl-mid) var(--pl-ease) both}
 .pl-dialog-head{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:10px;padding:12px 12px 12px 20px;background:var(--pl-panel);border-bottom:1px solid var(--pl-line)}
 .pl-dialog-head h2{font-size:18px;letter-spacing:-.03em}
-.pl-dialog-body{padding:18px 20px 22px;display:grid;gap:14px}
+.pl-dialog .pl-chip{white-space:normal;max-width:100%}
+.pl-dialog-body{padding:18px 20px 22px;display:grid;grid-template-columns:minmax(0,1fr);gap:14px}
 .pl-banner{display:flex;align-items:flex-start;gap:12px;padding:12px 14px;border:1px solid var(--pl-gold-line);background:var(--pl-gold-soft);color:var(--pl-text);border-radius:14px}
 .pl-banner .pl-icon{color:var(--pl-gold);margin-top:2px}
 .pl-banner.info{border-color:var(--pl-line);background:var(--pl-panel-2)}
@@ -299,3 +300,8 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-sum-chip{display:inline-flex;flex-direction:column;background:var(--pl-raised);border:1px solid var(--pl-line);padding:4px 9px;border-radius:7px;font-size:12px;color:var(--pl-muted)}
 .pl-sum-chip.played{background:var(--pl-good-soft);border-color:transparent;color:var(--pl-good)}.pl-sum-chip small{font-size:11px;opacity:.9}
 .pl-medal-hint{margin-top:6px}.pl-medal-hint summary{cursor:pointer;color:var(--pl-gold-text)}
+/* Clan & Konto nativ: Anmeldedialog und Einladungsdialog der Altapp bleiben verborgen, die Shell zeigt ihre eigenen */
+.pl-row:has(.pl-ctl){flex-wrap:wrap}.pl-row:has(.pl-ctl) .pl-row-main{flex:1 1 150px}.pl-row .pl-ctl{display:flex;gap:2px;flex-wrap:wrap;justify-content:flex-end;margin-left:auto}
+html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{display:none!important}
+.pl-minor>summary{cursor:pointer;color:var(--pl-gold-text);padding:6px 0}
+.pl-audit{border-top:1px solid var(--pl-line);padding:8px 0}.pl-audit ul{margin:6px 0 0 18px;padding:0;color:var(--pl-muted);font-size:13px}.pl-audit summary{cursor:pointer}

@@ -6,7 +6,7 @@ import { surface, list, row, chip, button, field, banner, emptyState } from "./s
 
 const ROLE_TXT = { owner: "Besitzer", editor: "Vize", viewer: "Beobachter" };
 const roleTone = r => (r === "owner" ? "gold" : r === "editor" ? "good" : "");
-export const ACCOUNT_FORM = () => ({ join: { code: "", name: "" }, create: { name: "", tag: "" }, invite: { kind: "reusable", label: "", duration: "7d", role: "viewer" }, alias: null, open: {} });
+export const ACCOUNT_FORM = () => ({ join: { code: "", name: "" }, create: { name: "", tag: "" }, invite: { kind: "reusable", label: "", duration: "7d", role: "viewer" }, alias: null, open: {}, auth: { email: "", password: "", name: "", forgotEmail: "", newPw: "", newPw2: "" } });
 const EXPLAIN = "Die App-Rolle bestimmt deine Rechte: Beobachter lesen mit, Vizes können im erlaubten Umfang mitplanen. Nur der Besitzer kann einen gemeinsamen Plan-Sicherungsstand wiederherstellen oder den Clanplaner löschen. Das ändert keine Clash-Ränge. Sicherungen findest du unter Mehr → Backup & Import.";
 const fmtDate = iso => new Date(iso).toLocaleString("de-AT", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const select = (label, key, value, options, onChange, disabled = false) => h("label", { class: "pl-field" }, h("span", { text: label }),
@@ -18,13 +18,13 @@ export function renderAccountLive(ctx) {
   const setForm = patch => ctx.set(s => ({ accountForm: { ...ACCOUNT_FORM(), ...(s.accountForm || {}), ...patch } }));
   // Open/closed state of the disclosures survives re-renders (the model refreshes by itself).
   const isOpen = (key, dflt = false) => (key in (form.open || {}) ? form.open[key] : dflt);
-  const disclosure = (key, dflt, ...kids) => h("details", { class: "pl-minor", "data-key": key, open: isOpen(key, dflt) ? "" : null, onToggle: e => { if (e.target.open !== isOpen(key, dflt)) setForm({ open: { ...(form.open || {}), [key]: e.target.open } }); } }, ...kids);
+  const disclosure = (key, dflt, ...kids) => h("details", { class: key.startsWith("acc-audit:") ? "pl-minor pl-audit" : "pl-minor", "data-key": key, open: isOpen(key, dflt) ? "" : null, onToggle: e => { if (e.target.open !== isOpen(key, dflt)) setForm({ open: { ...(form.open || {}), [key]: e.target.open } }); } }, ...kids);
   const run = async (p, okText) => { const r = await p; if (!r.ok) ctx.toast(r.message || "Das hat gerade nicht geklappt. Bitte versuche es erneut."); else if (okText && r.done !== false) ctx.toast(okText); return r; };
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Konto" }), h("h1", { text: "Clan & Konto" }),
     h("p", { class: "pl-sub", text: "Deine Clans, Zugänge und gemeinsame Änderungen." })), h("div", { class: "pl-actions" }, ctx.helpButton("clan-konto"))));
   if (!m.available) { page.append(emptyState({ title: "Gerade nicht verfügbar", message: "Das Konto-Modul der App ist nicht geladen. Bitte lade die Seite neu.", iconName: "alert" })); return page; }
-  if (!m.signedIn) { page.append(emptyState({ title: "Nicht angemeldet", message: "Melde dich an, um deine Clans zu sehen.", iconName: "user" })); return page; }
+  if (!m.signedIn) { page.append(authPanel(ctx, m, form, setForm, run, cmd)); return page; }
 
   const sync = m.hasClan && m.sync ? h("p", { class: "pl-hint", role: "status", "aria-live": "polite", "data-key": "acc-sync", text: m.sync }) : null;
   const account = surface({ title: "Konto" },
@@ -109,4 +109,34 @@ export function renderAccountLive(ctx) {
 
   page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, account, clans, alias, members, invites, blocks), h("div", { class: "pl-stack" }, share, connect, audit, danger)));
   return page;
+}
+
+/** Sign in / register, password reset and the new password after a reset link: same functions as the old login dialog. */
+function authPanel(ctx, m, form, setForm, run, cmd) {
+  const a = form.auth, set = patch => setForm({ auth: { ...a, ...patch } });
+  if (m.recovery) {
+    const save = async () => { const r = await run(cmd.recover({ password: a.newPw, confirm: a.newPw2 }), "✓ Passwort geändert. Bitte neu anmelden."); if (r.ok) set({ newPw: "", newPw2: "" }); };
+    return surface({ title: "Neues Passwort festlegen" }, h("form", { class: "pl-stack", onSubmit: e => { e.preventDefault(); save(); } },
+      h("p", { class: "pl-muted", text: "Dein Wiederherstellungslink wurde bestätigt. Vergib jetzt ein neues Passwort." }),
+      field({ label: "Neues Passwort (mindestens 8 Zeichen)", id: "acc-new-pw", type: "password", value: a.newPw, key: "acc-new-pw", autocomplete: "new-password", onInput: v => set({ newPw: v }) }),
+      field({ label: "Neues Passwort wiederholen", id: "acc-new-pw2", type: "password", value: a.newPw2, key: "acc-new-pw2", autocomplete: "new-password", onInput: v => set({ newPw2: v }) }),
+      h("div", { class: "pl-actions" }, button("Passwort speichern", { variant: "primary", type: "submit", key: "acc-recover" }))));
+  }
+  if (m.forgot) {
+    const send = () => run(cmd.forgotSend(a.forgotEmail || a.email));
+    return surface({ title: "Passwort zurücksetzen" }, h("form", { class: "pl-stack", onSubmit: e => { e.preventDefault(); send(); } },
+      h("p", { class: "pl-muted", text: "Gib die E-Mail-Adresse deines CWL-Kontos ein. Du erhältst einen Link, über den du ein neues Passwort festlegen kannst." }),
+      field({ label: "E-Mail-Adresse", id: "acc-forgot-email", type: "email", value: a.forgotEmail || a.email, placeholder: "name@beispiel.at", key: "acc-forgot-email", autocomplete: "email", inputmode: "email", onInput: v => set({ forgotEmail: v }) }),
+      h("div", { class: "pl-actions" }, button("Link anfordern", { variant: "primary", type: "submit", key: "acc-forgot-send" }), button("Zurück zur Anmeldung", { key: "acc-forgot-back", onClick: () => run(cmd.forgotBack()) })),
+      m.resetSent ? h("p", { class: "pl-hint", role: "status", "data-key": "acc-reset-sent", text: "Falls zu dieser E-Mail-Adresse ein Konto besteht, wird ein Wiederherstellungslink gesendet. Bitte auch den Spamordner prüfen." }) : null));
+  }
+  const creds = () => ({ email: a.email, password: a.password, name: a.name });
+  return surface({ title: "Anmelden oder registrieren" }, h("form", { class: "pl-stack", onSubmit: e => { e.preventDefault(); run(cmd.signIn(creds())); } },
+    m.invitePending ? banner({ title: "Einladung", text: "Du wurdest zu einem gemeinsamen Clan eingeladen. Melde dich an oder erstelle ein Konto. Nach der Anmeldung wirst du dem Clan hinzugefügt.", tone: "info" }) : null,
+    m.invitePending ? field({ label: "Dein Ingame-Name für den Clan", id: "acc-auth-name", value: a.name, placeholder: "Dein Name in Clash of Clans", key: "acc-auth-name", maxlength: 60, autocomplete: "nickname", onInput: v => set({ name: v }) }) : null,
+    field({ label: "E-Mail", id: "acc-email", type: "email", value: a.email, key: "acc-email", autocomplete: "email", onInput: v => set({ email: v }) }),
+    field({ label: "Passwort (mindestens 8 Zeichen)", id: "acc-password", type: "password", value: a.password, key: "acc-password", autocomplete: "current-password", onInput: v => set({ password: v }) }),
+    h("div", { class: "pl-actions" }, button("Anmelden", { variant: "primary", type: "submit", key: "acc-login" }), button("Registrieren", { key: "acc-signup", onClick: () => run(cmd.signUp(creds())) }), button("Passwort vergessen?", { variant: "quiet", key: "acc-forgot", onClick: () => run(cmd.forgotOpen()) })),
+    m.notice ? h("p", { class: "pl-hint", role: "status", "data-key": "acc-notice", text: m.notice }) : null,
+    h("p", { class: "pl-hint", text: "Du kannst die App ohne Account weiter lokal nutzen. Nach dem Login gilt ausschließlich der gemeinsame Cloud-Stand; lokale Profile werden nicht automatisch hochgeladen." })));
 }

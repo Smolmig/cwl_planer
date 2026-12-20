@@ -331,7 +331,7 @@ test("P2-4/P2-5: ausgetretene Mitglieder, Offline und Entwurf eines Vize bei fre
  }finally{await browser.close();s.close()}
 });
 
-test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik und Konto laufen in den bestehenden Ansichten statt leer zu sein",{timeout:120000},async()=>{
+test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik laeuft in der bestehenden Ansicht, Konto nativ, statt leer zu sein",{timeout:120000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await withMounted(browser,s.address().port);
@@ -339,7 +339,8 @@ test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik und Konto laufe
   const go=async(hash,route)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle())};
   await go("#/statistik/vergleich","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").evaluate(e=>e.querySelector(".pl-empty,.pl-state")?.textContent||""),/Noch keine Kriegsdaten/);
-  await go("#/clan-konto","clan-konto");await page.waitForSelector("#app-shell-root #view-account.active",{timeout:10000});
+  await go("#/clan-konto","clan-konto");await page.waitForFunction(()=>/Clan & Konto/.test(document.querySelector("#app-shell-root .pl-main")?.textContent||""),null,{timeout:10000});
+  assert.equal(await page.locator("#app-shell-root #view-account").count(),0,"Clan & Konto ist nativ und nicht mehr eingebettet");
   await go("#/clan-tools","clan-tools");
   assert.equal(await page.locator('#app-shell-root [data-key="act-open"]').count(),1,"Handlungsbedarf fuehrt in die bestehende Clanverwaltung statt leer zu sein");
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").innerText(),/noch nicht angebunden/);
