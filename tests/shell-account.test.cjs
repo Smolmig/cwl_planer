@@ -122,7 +122,8 @@ const ask=async(page,native,button,input=null,final=true)=>{
  await (native?panel.getByRole("button",{name:button,exact:true}):panel.locator("#inlineActionButtons button",{hasText:button})).click();
  if(final)await panel.waitFor({state:"hidden",timeout:10000});else await page.waitForTimeout(300);
 };
-const settle=async(page,ms=500)=>{await page.waitForTimeout(ms);await page.evaluate(()=>window.__planner?.whenIdle?.())};
+// Wartet bedingungsbasiert statt nur zeitbasiert: Modell nicht mehr beschaeftigt und Datenbank + Serveraufrufe ueber mehrere Abfragen unveraendert (stabil auch unter Last).
+const settle=async(page,ms=500)=>{await page.waitForTimeout(Math.min(ms,200));await page.evaluate(async()=>{const sig=()=>JSON.stringify([window.__FAKE?.rpcs?.length,window.__FAKE?.db]);let last=null,same=0;const t0=Date.now();while(same<4&&Date.now()-t0<15000){await new Promise(r=>setTimeout(r,120));const busy=window.CWLCloud?.account?.getModel?.().busy===true;const cur=sig();same=(!busy&&cur===last)?same+1:0;last=cur}await window.__planner?.whenIdle?.()})};
 const nat=(page,k)=>page.locator('#app-shell-root [data-key="'+k+'"]');
 const SCENARIOS={
  "Rolle aendern":{
