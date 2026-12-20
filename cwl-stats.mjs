@@ -92,7 +92,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   function getComparablePlayerStats(tag){return scope===context().clanId?comparableProfiles.get(cleanTag(tag))||null:null}
   function getMemberForm(tag){return scope===context().clanId?cachedMemberForms.get(cleanTag(tag))||null:null}
   function getMemberFormV2(tag){return scope===context().clanId?cachedMemberFormsV2.get(cleanTag(tag))||null:null}
-  window.CWLCloudStats={getPlayerStats,getRecentPlayerStats,getComparablePlayerStats,getMemberForm,getMemberFormV2,compareMemberFormV2,onUpdate:()=>window.CWLRefreshMembers?.()};
+  window.CWLCloudStats={getPlayerStats,getRecentPlayerStats,getComparablePlayerStats,getMemberForm,getMemberFormV2,compareMemberFormV2,onUpdate:()=>window.CWLRefreshMembers?.(),
+    // Used by the app shell: it shows its own four tabs and switches the existing panels (same module, same data).
+    getSection:()=>section,setSection:next=>{setStatsSection(next);if(section!=="ranked")render();return section}};
   let rankedView,rankedImport,overviewMemo;
   const rankSnapshots=new Map();
   function readRanked(season=null){

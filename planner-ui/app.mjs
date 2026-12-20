@@ -4,7 +4,8 @@ import { createStore } from "./store.mjs";
 import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
-import { openDialog, button, enableSpotlight, iconButton, emptyState } from "./components/ui.mjs";
+import { openDialog, button, enableSpotlight, iconButton, emptyState, segmented } from "./components/ui.mjs";
+import { STATS_TABS, STATS_SECOND, STATS_SECTION, statsTabFor } from "./stats-frame.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicsFor, topicById } from "./help-content.mjs";
 import { createEmptySource, assertSource } from "./source.mjs";
@@ -325,8 +326,12 @@ export async function mountPlanner(root, opts = {}) {
     const st = store.get(); ctx.navigate(BACK[st.route] || (st.route === "clan-tools" && st.variant === "B" ? "clan-tools" : "mehr"));
   }, true);
   const SUB_BACK = { kader: ["kader", "Zurück zum Kader"], einsaetze: ["einsaetze", "Zurück zu Einsätzen"] }; // the existing views of these two have no back button of their own
+  const statsFrame = () => { const s = store.get(), tab = statsTabFor(s.sub), second = STATS_SECOND[tab];
+    return h("div", { class: "pl-stack pl-statsframe" },
+      segmented(STATS_TABS.map(([value, label]) => ({ value, label })), tab, v => ctx.navigate("statistik", STATS_TABS.find(t => t[0] === v)[2]), { label: "Statistikbereich", key: "stats-tab" }),
+      second ? segmented(second.map(([value, label]) => ({ value, label })), s.sub || tab, v => ctx.navigate("statistik", v), { label: "Ansicht", key: "stats-second", role: "group" }) : null); };
   const hostedPage = () => { const s = store.get(), b = s.sub === "alle" ? SUB_BACK[s.route] : null;
-    return h("div", { class: "pl-page" }, b ? h("div", { class: "pl-actions", style: "margin-bottom:10px" }, button("‹ " + b[1], { variant: "quiet", key: "host-back", onClick: () => ctx.navigate(b[0]) })) : null, hostEl); };
+    return h("div", { class: "pl-page" }, b ? h("div", { class: "pl-actions", style: "margin-bottom:10px" }, button("‹ " + b[1], { variant: "quiet", key: "host-back", onClick: () => ctx.navigate(b[0]) })) : null, s.route === "statistik" ? statsFrame() : null, hostEl); };
   // Runs AFTER the page is in the document: the existing views look their elements up by id.
   function activateHost(name) {
     if (hosted === name) return;
@@ -352,6 +357,7 @@ export async function mountPlanner(root, opts = {}) {
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
     if (hostName) activateHost(hostName);
+    if (hostName === "stats" && hostResult?.ok) source.host.statsSection?.(STATS_SECTION[s.sub ?? ""] || "overview");
     if (s.route !== "ext") extHost.leave();
     restoreUi(shell.main, snap, !sameRoute);
     lastRoute = s.route + "/" + s.sub;

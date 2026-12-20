@@ -8182,6 +8182,8 @@ window.CWLLegacy={
     try{f()}catch(error){console.warn("Altansicht nicht geöffnet",error);return{ok:false,reason:"open_failed"}}
     opened=name;return document.getElementById(views[name])?.classList.contains("active")?{ok:true}:{ok:false,reason:"not_available"}},
    detach(){const a=app();if(!a)return;a.classList.remove("shell-hosted");a.style.display="none";if(anchor?.parentNode)anchor.after(a);opened=null},
+   // Statistics: the shell has its own tab bar (four tabs) and switches the existing panels; returns the section that is active.
+   statsSection(name){const api=window.CWLCloudStats;if(!api?.setSection)return null;try{return name?api.setSection(name):api.getSection()}catch(error){console.warn("Statistikbereich nicht gewechselt",error);return null}},
    get opened(){return opened}};
  })(),
  // Cloud badge in a Cloud clan, the local save badge of the profile otherwise (never an invented "saved").

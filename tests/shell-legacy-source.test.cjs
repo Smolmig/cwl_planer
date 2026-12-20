@@ -949,3 +949,52 @@ test("Kader-Details im Shell-Dialog: Felder, Optionen und Aenderungen gehen durc
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
+test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf) schalten die sechs Panels der bestehenden Statistik, nichts geht verloren",{timeout:180000},async()=>{
+ const {STATS_TABS,STATS_SECOND,STATS_SECTION,statsTabFor}=await imp("stats-frame.mjs");
+ assert.deepEqual(STATS_TABS.map(t=>t[0]),["ueberblick","spieler","vergleich","verlauf"]);
+ // every old panel stays reachable: 4 first-level tabs + 2 second-level choices = the 6 old tabs
+ const reachable=new Set(["",...STATS_TABS.map(t=>t[2]).filter(Boolean),...Object.values(STATS_SECOND).flat().map(x=>x[0])]);
+ assert.deepEqual([...new Set([...reachable].map(sub=>STATS_SECTION[sub]))].sort(),["compare","form","history","overview","players","ranked"]);
+ assert.equal(statsTabFor("form"),"spieler");assert.equal(statsTabFor("ranked"),"verlauf");assert.equal(statsTabFor(null),"ueberblick");
+ const {parseHash}=await imp("nav-config.mjs");
+ for(const sub of ["spieler","form","vergleich","verlauf","ranked"])assert.equal(parseHash("#/statistik/"+sub).sub,sub);
+ assert.equal(parseHash("#/statistik/unbekannt").sub,null);
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
+  // the real statistics module of the existing app (empty clan data) provides the panels and the section switch
+  await page.evaluate(async()=>{
+   const {createCloudStats}=await import("./cwl-stats.mjs");
+   const sb={from(){return{select(){return this},eq(){return this},order(){return this},limit(){return Promise.resolve({data:[],error:null})},range(){return Promise.resolve({data:[],error:null})}}},async rpc(){return{data:{rows:[],seasons:[],sync:{}}}}};
+   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",memberTags:[]}),notify:()=>{},confirmAction:async()=>false});
+   await window.testStats.load();
+  });
+  const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle())};
+  const active=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-stats-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.statsPanel));
+  await go("#/statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  assert.deepEqual(await active(),["overview"]);
+  assert.equal(await page.locator("#app-shell-root #statsSectionTabs").isVisible(),false,"die sechs Alt-Reiter sind verborgen, die Shell stellt vier");
+  assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
+  assert.equal(await page.locator('#app-shell-root [data-key^="stats-second:"]').count(),0,"Überblick hat keine zweite Ebene");
+  const expect={"#/statistik/spieler":"players","#/statistik/form":"form","#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked","#/statistik":"overview"};
+  for(const [hash,panel] of Object.entries(expect)){
+   await go(hash);assert.deepEqual(await active(),[panel],hash);
+   assert.equal(await page.evaluate(()=>window.CWLCloudStats.getSection()),panel);
+   assert.equal(await page.locator("#app-shell-root #view-stats.active").count(),1,"die Statistik bleibt aktiv beim Wechsel des Reiters (kein neues Öffnen)");
+  }
+  await go("#/statistik/form");
+  assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-second:"]').evaluateAll(b=>b.map(x=>x.textContent)),["CW & CWL","Spielerform"]);
+  assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:spieler"]').getAttribute("aria-selected"),"true");
+  assert.equal(await page.locator('#app-shell-root [data-key="stats-second:form"]').getAttribute("aria-pressed"),"true");
+  await page.locator('#app-shell-root [data-key="stats-second:spieler"]').click();await page.evaluate(()=>window.__planner.whenIdle());
+  assert.deepEqual(await active(),["players"]);
+  await go("#/statistik/ranked");
+  assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-second:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Verlauf & Kriegsarchiv","Ranked"]);
+  assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:verlauf"]').getAttribute("aria-selected"),"true");
+  await page.locator('#app-shell-root [data-key="stats-tab:vergleich"]').click();await page.evaluate(()=>window.__planner.whenIdle());
+  assert.deepEqual(await active(),["compare"]);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
