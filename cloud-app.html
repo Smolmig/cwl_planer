@@ -8109,6 +8109,33 @@ window.CWLLegacy={
  getPlannedLineups:()=>lastPlan?.dayPlans||[],
  // The plan exactly as this app computed and shows it (API locks, strategic plan, 1 to 7 days). The shell reads it, it never recomputes.
  // Cloud save badge and the open Vize draft, read-only (new shell shows them; the legacy badge stays the source).
+// Existing views inside the shell frame (until their native shell views exist): the whole `.app` block moves into the shell's host
+ // container, only the requested view is active; the existing module does all the work (same code, same data, same rules).
+ host:(()=>{
+  let anchor=null,opened=null;
+  const views={stats:"view-stats",management:"view-clan-management",goldpass:"view-goldpass","activity-goldpass":"view-activity-goldpass",archive:"view-archive",account:"view-account",
+   backup:"view-more-settings",rules:"view-more-settings",appearance:"view-more-settings","local-profiles":"view-more-settings"};
+  const openers={
+   stats:()=>document.querySelector('[data-view="stats"]')?.click(),
+   management:()=>window.CWLClanManagementView?.open?.(),
+   goldpass:()=>openGoldpassPreview(),
+   "activity-goldpass":()=>openActivityGoldpass(),
+   archive:()=>{showPlannerView("archive");window.CWLGroupArchive?.open?.()},
+   account:()=>showPlannerView("account"),
+   backup:()=>openMoreSettings("backup"),rules:()=>openMoreSettings("rules"),appearance:()=>openMoreSettings("appearance"),
+   "local-profiles":()=>openMoreSettings("profiles")};
+  const app=()=>document.querySelector(".app");
+  return{
+   names:Object.keys(openers),
+   attach(container){const a=app();if(!a||!container)return false;if(!anchor){anchor=document.createComment("cwl-app-home");a.before(anchor)}
+    container.append(a);a.classList.add("shell-hosted");a.style.display="";return true},
+   // {ok, reason?}: the existing module decides whether the view may open (role, API clan); an inactive view is reported, not faked.
+   open(name){const f=openers[name];if(!f)return{ok:false,reason:"unknown_view"};
+    try{f()}catch(error){console.warn("Altansicht nicht geöffnet",error);return{ok:false,reason:"open_failed"}}
+    opened=name;return document.getElementById(views[name])?.classList.contains("active")?{ok:true}:{ok:false,reason:"not_available"}},
+   detach(){const a=app();if(!a)return;a.classList.remove("shell-hosted");a.style.display="none";if(anchor?.parentNode)anchor.after(a);opened=null},
+   get opened(){return opened}};
+ })(),
  getSaveStatus:()=>window.CWLCloud?.active?window.CWLCloud.getSaveStatus?.()||null:null,
  getReview:()=>window.CWLCloud?.active?window.CWLCloud.getReviewDraft?.()||null:null,
  getSummary:()=>{const d=summaryRowsData();return d.rows.map(x=>({id:x.m.id,name:x.m.name,current:state.members.includes(x.m),participating:!!x.m.participating,fixed:!!x.m.fixed,count:x.count,played:x.played,open:x.open,unknown:x.unknown,missed:x.missed,fromAttacks:!!x.progress}))},
@@ -8172,7 +8199,8 @@ window.CWLLegacy={
     document.head.append(l);links.push(l);
    })));
    const m=await import("./shell-app.mjs?v=1.74.0");
-   const legacy=[...document.body.children].filter(e=>e.tagName!=="SCRIPT"&&e.tagName!=="LINK"&&e.id!=="cloudStartupSplash");
+   // Only the app frame and the bottom bar are hidden: the dialogs of the existing app (modals, confirmations, toast, login overlay) stay usable on top of the shell.
+   const legacy=[...document.querySelectorAll("body > .app, body > nav.bottomnav")];
    document.body.append(root);
    const src=window.CWLShellSource||(await import("./shell-legacy-source.mjs?v=1.74.0")).createLegacySource(window);
    await m.mountPlanner(root,{source:src,expose:params.has("shelldebug")});

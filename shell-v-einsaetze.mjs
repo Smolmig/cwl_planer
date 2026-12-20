@@ -4,6 +4,7 @@ import { surface, list, chip, meter, field, emptyState, button, lockedPanel } fr
 import { planModel } from "./shell-v-plan.mjs?v=1.74.0";
 import { participants } from "./shell-plan-adapter.mjs?v=1.74.0";
 
+const num = v => (v == null ? "–" : v); // unknown stays unknown
 export function renderEinsaetze(ctx) {
   const { state } = ctx;
   const page = h("div", { class: "pl-page" });
@@ -11,15 +12,15 @@ export function renderEinsaetze(ctx) {
     h("p", { class: "pl-sub", text: "Wie oft jeder Spieler spielt und noch eingeplant ist." })), h("div", { class: "pl-actions" }, ctx.helpButton("einsaetze"))));
   if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade zuerst einen Clan über seinen Tag.", action: button("Clan wählen", { onClick: () => ctx.navigate("plan"), variant: "primary" }) })); return page; }
   const plan = planModel(state), days = state.days ?? 7;
-  if (plan.status !== "ok") { page.append(lockedPanel({ title: "Noch keine Verteilung", reason: "Die Verteilung erscheint, sobald die offizielle CWL-Größe bestätigt ist." })); return page; }
+  if (plan.status !== "ok") { page.append(lockedPanel({ title: "Noch keine Verteilung", reason: plan.status === "error" ? "Planung nicht vollständig – bitte Vorgaben prüfen." + (plan.message ? " " + plan.message : "") : "Die Verteilung erscheint, sobald die offizielle CWL-Größe bestätigt ist." })); return page; }
   // Live app: the rows of the existing Einsätze view (confirmed attacks if known, else locked lineups; unknown stays unknown).
   // Fixture source: derived from the shell's own plan model.
   const part = participants(state.members);
   const fromApp = state.planSource === "app" && Array.isArray(state.summary);
-  const all = fromApp ? state.summary.map(r => ({ id: r.id, name: r.name, fixed: r.fixed, rotating: r.current && r.participating && !r.fixed, count: r.count ?? 0, played: r.played ?? 0, open: r.open ?? 0, unknown: r.unknown, missed: r.missed }))
+  const all = fromApp ? state.summary.map(r => ({ id: r.id, name: r.name, fixed: r.fixed, rotating: r.current && r.participating && !r.fixed, count: r.count, played: r.played, open: r.open, unknown: r.unknown, missed: r.missed }))
     : part.map(m => { const t = plan.days.filter(d => d.lineup.includes(m.id)).length, p = plan.days.filter(d => d.locked && d.lineup.includes(m.id)).length; return { id: m.id, name: m.name, fixed: m.fixed, rotating: !m.fixed, count: t, played: p, open: t - p, unknown: 0, missed: 0 }; });
   // Fixed players play every day by design and are excluded from the fairness spread.
-  const totals = all.filter(r => r.rotating).map(r => r.count);
+  const totals = all.filter(r => r.rotating && r.count != null).map(r => r.count);
   const spread = totals.length ? Math.max(...totals) - Math.min(...totals) : 0;
   const q = state.einsaetze.query.trim().toLowerCase();
   const rows = all.filter(r => !q || r.name.toLowerCase().includes(q));
@@ -28,7 +29,7 @@ export function renderEinsaetze(ctx) {
     h("div", { style: "margin-top:12px" }, field({ label: "Spieler suchen", id: "ein-q", value: state.einsaetze.query, placeholder: "Name", key: "ein-q", onInput: v => ctx.set(s => ({ einsaetze: { ...s.einsaetze, query: v } })) }))));
   page.append(surface({ flush: true, title: `${rows.length} Spieler` }, list(rows.map(r => {
     const extra = [r.unknown ? `${r.unknown} unbekannt` : null, r.missed ? `${r.missed} verpasst` : null].filter(Boolean).join(" · ");
-    return h("div", { class: "pl-fair", "data-key": "fair:" + r.id }, h("div", { class: "pl-fair-top" }, h("span", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-num pl-muted", text: `${r.played} gespielt · ${r.open} geplant · ${r.count}/${days}` + (extra ? " · " + extra : "") })), meter(Math.min(1, r.count / days)));
+    return h("div", { class: "pl-fair", "data-key": "fair:" + r.id }, h("div", { class: "pl-fair-top" }, h("span", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-num pl-muted", text: `${num(r.played)} gespielt · ${num(r.open)} geplant · ${num(r.count)}/${days}` + (extra ? " · " + extra : "") })), meter(Math.min(1, (r.count ?? 0) / days)));
   }))));
   return page;
 }

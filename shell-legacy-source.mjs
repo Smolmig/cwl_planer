@@ -85,11 +85,23 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  * Source for the shell inside the existing app page. `win` is the page window (injectable for tests).
  * Unavailable parts stay honest: no clan list, no access list, no management cases, no public lookup, no refresh.
  */
+/** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
+const HOSTED = {
+  statistik: { "": "stats" },
+  "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
+  archiv: { "": "archive" },
+  "clan-konto": { "": "account", altdaten: "account" },
+  einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
+};
+export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? (route === "clan-konto" ? "account" : null);
+
 export function createLegacySource(win = globalThis) {
   const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
-    kind: "cloud", get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["stats", "access", "actions", "groupArchive"], // not connected yet: views say so instead of showing empty/0
+    kind: "cloud", hosted: hostedViewFor,
+    get host() { return win.CWLLegacy?.host || null; },
+    get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["actions"], // not connected yet: views say so instead of showing empty/0
     roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
     initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : { ...emptyWorkspace(), loading: Boolean(d.loading) }; },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },

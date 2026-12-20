@@ -14,6 +14,7 @@
 //   readWorkspace()            optional: current data fields only (no view state), for in-place refresh
 //   commands                   optional: { confirmDay(day, ids), unlockDay(day), updateMember(id, patch) } -> {ok, reason?}; the live app
 //                              applies them with its own rules and save path, the shell then follows via subscribe. Absent: the shell edits its own store (fixtures).
+//   host, hosted(route, sub)   optional: existing views shown inside the shell frame (host.attach(el), host.open(name) -> {ok, reason?}, host.detach()); hosted() names the view for a route or null
 //   unwired                    optional: parts the source does not connect yet ("stats"|"access"|"actions"); views say so instead of showing empty/0
 //   subscribe(cb)              optional: cb() after the data behind readWorkspace() changed; returns an unsubscribe function
 import { emptyWorkspace } from "./shell-workspace.mjs?v=1.74.0";

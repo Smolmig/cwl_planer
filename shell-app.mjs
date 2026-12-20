@@ -5,7 +5,7 @@ import { createStore } from "./shell-store.mjs?v=1.74.0";
 import { createThemeController } from "./shell-theme.mjs?v=1.74.0";
 import { createShell, renderMehr } from "./shell-shell.mjs?v=1.74.0";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
-import { openDialog, button, enableSpotlight, iconButton } from "./shell-c-ui.mjs?v=1.74.0";
+import { openDialog, button, enableSpotlight, iconButton, emptyState } from "./shell-c-ui.mjs?v=1.74.0";
 import { STORAGE_NOTICE } from "./shell-c-guest-notice.mjs?v=1.74.0";
 import { topicsForContext, topicById } from "./shell-help-content.mjs?v=1.74.0";
 import { createEmptySource, assertSource } from "./shell-source.mjs?v=1.74.0";
@@ -27,6 +27,7 @@ const VIEW_LOADERS = {
   "clan-konto": () => import("./shell-v-clan-konto.mjs?v=1.74.0").then(m => m.renderClanKonto),
   einstellungen: () => import("./shell-v-einstellungen.mjs?v=1.74.0").then(m => m.renderEinstellungen),
   hilfe: () => import("./shell-v-hilfe.mjs?v=1.74.0").then(m => m.renderHilfe),
+  archiv: () => import("./shell-v-archiv.mjs?v=1.74.0").then(m => m.renderArchiv),
   install: () => import("./shell-v-install.mjs?v=1.74.0").then(m => m.renderInstall),
   updates: () => import("./shell-v-updates.mjs?v=1.74.0").then(m => m.renderUpdates),
   ext: () => import("./shell-v-ext.mjs?v=1.74.0").then(m => m.renderExtension),
@@ -282,16 +283,41 @@ export async function mountPlanner(root, opts = {}) {
       toast: text => ctx.toast(String(text)), navigate: (route, sub) => ctx.navigate(route, sub), now,
     });
   }
+  // Existing views inside the shell frame (source.host): one persistent container, the existing module does the work.
+  const hostEl = h("div", { class: "pl-legacy-host", "data-key": "legacy-host" });
+  let hosted = null, hostResult = null;
+  const BACK = { einstellungen: "einstellungen" };
+  hostEl.addEventListener("click", e => { // the "Zurück zu Mehr" buttons of the existing views lead back inside the shell, not to the hidden existing menu
+    const back = e.target.closest?.('[id$="Back"]'); if (!back || !hostEl.contains(back)) return;
+    e.preventDefault(); e.stopImmediatePropagation();
+    const st = store.get(); ctx.navigate(BACK[st.route] || (st.route === "clan-tools" && st.variant === "B" ? "clan-tools" : "mehr"));
+  }, true);
+  const hostedPage = () => h("div", { class: "pl-page" }, hostEl);
+  // Runs AFTER the page is in the document: the existing views look their elements up by id.
+  function activateHost(name) {
+    if (hosted === name) return;
+    leaveHost(); hostEl.replaceChildren();
+    if (!source.host.attach(hostEl)) { hostResult = { ok: false, reason: "unavailable" }; hosted = name; }
+    else { hostResult = source.host.open(name); hosted = name; }
+    if (!hostResult.ok) {
+      source.host.detach();
+      hostEl.replaceChildren(emptyState({ title: "Gerade nicht verfügbar", message: hostResult.reason === "not_available" ? "Diese Ansicht steht mit deiner Rolle oder diesem Clan gerade nicht zur Verfügung." : "Die bestehende Ansicht konnte nicht geöffnet werden. Bitte lade die Seite neu.", iconName: "alert" }));
+    }
+  }
+  const leaveHost = () => { if (hosted) { if (hostResult?.ok) source.host.detach(); hosted = null; hostResult = null; } };
   async function renderRoute() {
     const token = ++renderToken;
     const s = store.get();
     const fn = await VIEW_LOADERS[s.route]();
     if (token !== renderToken) return;
     const snap = captureUi(shell.main);
-    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : fn(ctx);
+    const hostName = source.host && source.hosted ? source.hosted(s.route, s.sub) : null;
+    if (!hostName) leaveHost();
+    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : hostName ? hostedPage() : fn(ctx);
     const sameRoute = lastRoute === s.route + "/" + s.sub;
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
+    if (hostName) activateHost(hostName);
     if (s.route !== "ext") extHost.leave();
     restoreUi(shell.main, snap, !sameRoute);
     lastRoute = s.route + "/" + s.sub;

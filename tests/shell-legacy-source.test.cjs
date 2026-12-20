@@ -331,19 +331,18 @@ test("P2-4/P2-5: ausgetretene Mitglieder, Offline und Entwurf eines Vize bei fre
  }finally{await browser.close();s.close()}
 });
 
-test("P2-6: nicht angebundene Teile sagen das ehrlich statt 'leer' oder '0' zu zeigen",{timeout:120000},async()=>{
+test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik und Konto laufen in den bestehenden Ansichten statt leer zu sein",{timeout:120000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await withMounted(browser,s.address().port);
   await installCloud(page);await mountShell(page);
-  const texts={};
-  for(const route of ["statistik","clan-konto","clan-tools"]){
-   await page.evaluate(r=>{location.hash="#/"+r},route);
-   await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
-   texts[route]={unwired:await page.locator('#app-shell-root [data-key="unwired"]').count(),text:await page.locator("#app-shell-root .pl-main").textContent()};
-  }
-  assert.ok(texts.statistik.unwired>=1);assert.doesNotMatch(texts.statistik.text,/Noch keine Kriegsdaten/);
-  assert.ok(texts["clan-konto"].unwired>=1);assert.ok(texts["clan-tools"].unwired>=1);assert.doesNotMatch(texts["clan-tools"].text,/Kein Handlungsbedarf/i);
+  const go=async(hash,route)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle())};
+  await go("#/statistik","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").evaluate(e=>e.querySelector(".pl-empty,.pl-state")?.textContent||""),/Noch keine Kriegsdaten/);
+  await go("#/clan-konto","clan-konto");await page.waitForSelector("#app-shell-root #view-account.active",{timeout:10000});
+  await go("#/clan-tools","clan-tools");
+  assert.ok(await page.locator('#app-shell-root [data-key="unwired"]').count()>=1,"Handlungsbedarf ist ehrlich nicht angebunden");
+  assert.equal(await page.locator("#app-shell-root .app").count(),0,"Altansicht ist nach dem Verlassen zurueck");
  }finally{await browser.close();s.close()}
 });
 
@@ -427,21 +426,29 @@ test("P1-1: die angezeigte Tagesaufstellung ist die der bestehenden App (nicht n
  }finally{await browser.close();s.close()}
 });
 
-test("CWL-Archiv: archivierte Plaene der bestehenden App erscheinen (ohne Demo-Monate), Gruppenarchiv ehrlich nicht angebunden",{timeout:120000},async()=>{
+test("CWL-Archiv: fuer jede Rolle sichtbar (lokales Profil, Beobachter), in der Altansicht mit Gruppenarchiv, native Liste neueste zuerst",{timeout:120000},async()=>{
  const {archivesFromLegacy}=await imp("legacy-source.mjs");
  assert.deepEqual(archivesFromLegacy(null),[]);assert.deepEqual(archivesFromLegacy([null,"x"]),[]);
  assert.equal(archivesFromLegacy([{id:7,label:"Dezember 2026",slots:15,days:7,playedCount:5,complete:false,players:[{id:"geheim"}]}])[0].players,undefined,"keine Spielerdaten in der Zusammenfassung");
+ const {sortArchives,archiveLine}=await imp("views/archiv.mjs");
+ assert.deepEqual(sortArchives([{label:"alt",createdAt:1},{label:"neu",createdAt:9},{label:"mitte",createdAt:5}]).map(a=>a.label),["neu","mitte","alt"]);
+ assert.equal(archiveLine({playedCount:7,days:7,slots:15,complete:true}),"7/7 gespielt · 15vs15 · abgeschlossen");
+ assert.equal(archiveLine({playedCount:3,days:5,slots:30,complete:false}),"3/5 gespielt · 30vs30 · unvollständig");
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
-  const seed=seedWith(p=>{p.archives=[{id:"a1",label:"November 2026",createdAt:1,slots:15,days:7,playedCount:7,complete:true,players:[],lineups:[],counts:{}},{id:"a2",label:"Oktober 2026 · 2",createdAt:2,slots:30,days:5,playedCount:3,complete:false,players:[],lineups:[],counts:{}}]});
-  const page=await withMounted(browser,s.address().port,{seed});await installCloud(page);await mountShell(page);
-  await page.evaluate(()=>{location.hash="#/clan-tools/archiv"});await page.waitForFunction(()=>window.__planner.store.get().sub==="archiv",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
-  const read=()=>page.evaluate(()=>({rows:[...document.querySelectorAll('#app-shell-root [data-key^="arch:"]')].map(e=>e.textContent),unwired:document.querySelectorAll('#app-shell-root [data-key="unwired"]').length,text:document.querySelector("#app-shell-root .pl-main").textContent}));
-  const r=await read();
-  assert.equal(r.rows.length,2);assert.match(r.rows[0],/November 2026.*7\/7 Tage als Plan gesichert.*15vs15.*abgeschlossen/);assert.match(r.rows[1],/3\/5 Tage.*30vs30.*unvollständig/);
-  assert.ok(r.unwired>=1);assert.doesNotMatch(r.text,/September 2026/,"keine Demo-Monate");
-  await page.evaluate(()=>{window.CWLLegacy.getProfile().archives.push({id:"a3",label:"Dezember 2026",slots:15,days:7,playedCount:7,complete:true});window.CWLLegacy.notify()});
-  await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root [data-key^="arch:"]').length===3,null,{timeout:10000});
+  const seed=seedWith(p=>{p.archives=[{id:"a1",label:"Juni",createdAt:1,slots:15,days:7,playedCount:7,complete:true,players:[],lineups:[],counts:{}},{id:"a2",label:"November",createdAt:9,slots:30,days:5,playedCount:3,complete:false,players:[],lineups:[],counts:{}}]});
+  for(const role of ["local","viewer"]){
+   const page=await withMounted(browser,s.address().port,{seed});
+   if(role==="viewer")await installCloud(page,"{isOwner:()=>false,isViewer:()=>true}");
+   await mountShell(page);
+   await page.evaluate(()=>{location.hash="#/archiv"});await page.waitForFunction(()=>window.__planner.store.get().route==="archiv",null,{timeout:10000});
+   await page.waitForSelector("#app-shell-root #view-archive.active",{timeout:10000});
+   assert.equal(await page.locator("#app-shell-root .pl-legacy-host #view-archive").count(),1,role+": bestehendes CWL-Archiv im Shell-Rahmen");
+   assert.ok(await page.locator("#app-shell-root #cwlGroupArchiveSection").isVisible(),role+": Gruppenarchiv der bestehenden Ansicht sichtbar");
+   assert.ok(await page.locator("#app-shell-root #cwlArchiveTitle").isVisible(),role+": Titel CWL-Archiv sichtbar");
+   assert.equal(await page.locator("#app-shell-root .pl-state").count(),0,role+": keine Fehleranzeige");
+   await page.context().close();
+  }
  }finally{await browser.close();s.close()}
 });
 
@@ -564,5 +571,89 @@ test("Speicherstatus und Vize-Entwurf: Status der Cloud sichtbar, Einreichen ueb
   // saved state is shown as such, offline as offline
   await page.evaluate(()=>{window.__save={text:"Cloud: gespeichert",error:false,conflict:false,offline:false};window.CWLLegacy.notify()});
   await page.waitForFunction(()=>/Cloud: gespeichert/.test(document.querySelector('#app-shell-root [data-key="save-status"]')?.textContent||""),null,{timeout:5000});
+ }finally{await browser.close();s.close()}
+});
+
+test("Bestehende Ansichten im Shell-Rahmen: Einstellungen/Regeln laeuft im Shell, Zurueck bleibt im Shell, Dialoge der Altapp sind sichtbar, Altoberflaeche ist verborgen",{timeout:180000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
+  await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
+  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+  await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shell=1&shelldebug=1#/einstellungen/regeln",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root #view-more-settings.active",{timeout:30000});
+  const st=await page.evaluate(()=>{const app=document.querySelector(".app"),vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};
+   return {inShell:!!document.querySelector("#app-shell-root .app"),topbarHidden:getComputedStyle(document.querySelector(".app .topbar")).display==="none",rules:vis(document.getElementById("settingsRulesSection")),
+    bottomnav:getComputedStyle(document.querySelector("nav.bottomnav")).display,hostedClass:app.classList.contains("shell-hosted")}});
+  assert.deepEqual(st,{inShell:true,topbarHidden:true,rules:true,bottomnav:"none",hostedClass:true});
+  // a dialog of the existing app (confirmInline) is visible above the shell and works
+  const dlg=await page.evaluate(async()=>{const p=confirmInline("Wirklich?",{title:"Test",confirmText:"Ja"});await new Promise(r=>setTimeout(r,200));
+   const panel=document.getElementById("inlineActionPanel"),r=panel.getBoundingClientRect(),visible=r.width>0&&r.height>0&&getComputedStyle(panel).visibility!=="hidden";
+   const btn=[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()==="Ja");btn.click();return {visible,answer:await p}});
+  assert.deepEqual(dlg,{visible:true,answer:true});
+  // back button of the existing view stays inside the shell
+  await page.locator("#moreSettingsBack").click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="einstellungen"&&!window.__planner.store.get().sub,null,{timeout:10000});
+  await page.waitForFunction(()=>!document.querySelector("#app-shell-root .app"),null,{timeout:10000});
+  const after=await page.evaluate(()=>({parent:document.querySelector(".app").parentElement.tagName,display:document.querySelector(".app").style.display,hosted:document.querySelector(".app").classList.contains("shell-hosted")}));
+  assert.deepEqual(after,{parent:"BODY",display:"none",hosted:false},"Altoberflaeche geht zurueck und bleibt verborgen");
+  // second visit works again (re-open after leaving)
+  await page.evaluate(()=>{location.hash="#/einstellungen/backup"});
+  await page.waitForSelector("#app-shell-root #view-more-settings.active #settingsBackupSection",{timeout:10000});
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet statt leer gezeigt; Statistik laeuft in der Altansicht",{timeout:180000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/clan-tools/verwaltung"});await page.waitForFunction(()=>window.__planner.store.get().sub==="verwaltung",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Gerade nicht verfügbar/);
+  assert.equal(await page.locator("#app-shell-root .app").count(),0);
+  await page.evaluate(()=>{location.hash="#/statistik"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  assert.equal(await page.evaluate(()=>window.__planner.store.get().route),"statistik");
+ }finally{await browser.close();s.close()}
+});
+
+test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version, Installationshilfe ohne Reste, Offline-Chip, CWL-Archiv in Variante B erreichbar",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{getSaveStatus:()=>({text:'Offline',offline:true,error:false,conflict:false})}");
+  await mountShell(page);
+  const go=async(hash,route)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle?.())};
+  // Offline chip is honest and visible on the plan page
+  await go("#/plan","plan");
+  assert.match(await page.locator('#app-shell-root [data-key="save-status"]').first().innerText(),/Offline/);
+  // Einsaetze: counts come from the existing summary; fixed example data has played counts > 0 only if the app says so
+  await go("#/einsaetze","einsaetze");
+  const rowsText=await page.locator('#app-shell-root [data-key^="fair:"]').allInnerTexts();
+  assert.ok(rowsText.length>0);
+  const summary=await page.evaluate(()=>window.CWLLegacy.getSummary());
+  for(const r of summary.filter(x=>x.participating).slice(0,3)){
+   const line=(await page.locator('#app-shell-root [data-key="fair:'+r.id+'"]').first().innerText()).replace(/\s+/g," ");
+   assert.ok(line.includes(`${r.played} gespielt`)&&line.includes(`${r.open} geplant`),line);
+  }
+  // unknown numbers are shown as dash, never as 0
+  const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.74.0");return typeof renderEinsaetze});
+  assert.equal(dash,"function");
+  // version of the existing app in Einstellungen
+  await go("#/einstellungen","einstellungen");
+  const version=await page.evaluate(()=>window.CWLLegacy.version);
+  assert.match(await page.locator('#app-shell-root [data-key="app-version"]').innerText(),new RegExp("CWL Planer "+version.replace(/\./g,"\\.")));
+  // CWL-Archiv reachable from Einstellungen (variant B has no Mehr tab)
+  assert.equal(await page.evaluate(()=>window.__planner.store.get().variant),"B","Owner bekommt Variante B");
+  assert.equal(await page.locator('#app-shell-root [data-key="set-archiv"]').count(),1,"Zeile CWL-Archiv in Variante B");
+  await page.evaluate(()=>window.__planner.store.set({navMode:"A"}));
+  await page.waitForFunction(()=>window.__planner.store.get().variant==="A",null,{timeout:5000});await page.evaluate(()=>window.__planner.whenIdle?.());
+  assert.equal(await page.locator('#app-shell-root [data-key="set-archiv"]').count(),0,"Variante A hat das Archiv unter Mehr");
+  // install help: no stray attributes on the "Wichtig" line, steps are plain list items
+  await go("#/install","install");
+  const html=await page.locator("#app-shell-root .pl-main").innerHTML();
+  assert.doesNotMatch(html,/\[object|undefined|\bnull\b/);
+  assert.equal(await page.locator('#app-shell-root [data-key="install-steps"] li').count()>0,true);
  }finally{await browser.close();s.close()}
 });

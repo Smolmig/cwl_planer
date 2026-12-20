@@ -14,7 +14,7 @@ export function renderInstall(ctx) {
   page.append(surface({}, segmented(PLATFORMS.map(p => ({ value: p.id, label: p.label })), g.platform, v => ctx.set(s => ({ install: { platform: v } })), { label: "Anleitung für Gerät auswählen", key: "install-platform" }),
     h("h2", { class: "pl-h2", "data-key": "install-title", text: g.title }), h("p", { text: g.text, "data-key": "install-text" }),
     g.steps.length ? h("ol", { class: "pl-steps", "data-key": "install-steps" }, g.steps.map(s => h("li", {}, h("span", { text: s })))) : null,
-    h("p", { class: "pl-muted" }, h("strong", { text: "Wichtig: " }), h("span", { text: INSTALL_CHECK, INSTALL_TROUBLE, INSTALL_TROUBLE_TEXT })),
+    h("p", { class: "pl-muted" }, h("strong", { text: "Wichtig: " }), h("span", { text: INSTALL_CHECK })),
     h("details", { class: "pl-upd-day", "data-key": "install-trouble" }, h("summary", { text: INSTALL_TROUBLE }), h("p", { class: "pl-muted", text: INSTALL_TROUBLE_TEXT }))));
   return page;
 }

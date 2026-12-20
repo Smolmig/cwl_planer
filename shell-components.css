@@ -5,7 +5,7 @@ html{-webkit-text-size-adjust:100%}
 body.pl-body{margin:0;min-height:100vh;background:radial-gradient(ellipse at 68% -12%,var(--pl-bg-glow),transparent 38%),var(--pl-bg);color:var(--pl-text)}
 .pl-body button,.pl-body input,.pl-body select,.pl-body textarea{font:inherit;color:inherit}
 .pl-body h1,.pl-body h2,.pl-body h3,.pl-body p,.pl-body ul{margin:0}
-.pl-body ul{padding:0;list-style:none}
+.pl-body ul,.pl-app ul{padding:0;list-style:none}
 .pl-body :focus-visible{outline:2px solid var(--pl-gold);outline-offset:3px;border-radius:6px}
 .pl-icon{width:20px;height:20px;flex:none;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .pl-num{font-variant-numeric:tabular-nums}
@@ -251,3 +251,7 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-upd-entry:first-child{border-top:0}
 .pl-upd-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pl-savestatus{margin:0 0 10px}
+
+/* Bestehende Ansichten im Shell-Rahmen: Kopfzeile der Altoberfläche entfällt, die Ansicht füllt den Inhaltsbereich */
+.pl-legacy-host .app.shell-hosted{display:block;max-width:none;margin:0;padding:0}
+.pl-legacy-host .app.shell-hosted>.topbar{display:none}

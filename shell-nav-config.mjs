@@ -13,6 +13,7 @@ export const ROUTES = Object.freeze({
   einstellungen: { id: "einstellungen", title: "Einstellungen", icon: "gear",      capability: "planDraft" },
   hilfe:         { id: "hilfe",         title: "Hilfe",         icon: "help",      capability: "planDraft" },
   install:       { id: "install",       title: "Als App installieren", icon: "install", capability: "planDraft" },
+  archiv:        { id: "archiv",        title: "CWL-Archiv",    icon: "archive",   capability: "planDraft" },
   updates:       { id: "updates",       title: "Update-Verlauf", icon: "info",    capability: "planDraft" },
   ext:           { id: "ext",           title: "Erweiterung",   icon: "more",      capability: "planDraft" },
   mehr:          { id: "mehr",          title: "Mehr",          icon: "more",      capability: "planDraft" },
@@ -21,7 +22,6 @@ export const ROUTES = Object.freeze({
 export const CLAN_TOOL_ENTRIES = Object.freeze([
   { id: "verwaltung", title: "Clanverwaltung", hint: "Handlungsbedarf, Mitgliedsmerkmale und Regeln", icon: "tools", capability: "clanTools" },
   { id: "goldpass",   title: "Goldpass",       hint: "CWL- und Grind-Verlosungen",                    icon: "gold",  capability: "clanTools" },
-  { id: "archiv",     title: "CWL-Archiv",     hint: "Gruppenergebnisse und frühere CWL-Pläne",       icon: "archive", capability: "clanTools" },
   { id: "backup",     title: "Backup",         hint: "Vollständiges Cloud-Backup und Wiederherstellung", icon: "backup", capability: "backup" },
 ]);
 
@@ -50,6 +50,7 @@ export function buildNavigation(variant, role) {
       more: [
         { title: "Clan-Tools", entries: tools },
         { title: "Konto", entries: [item("clan-konto")] },
+        { title: "Rückblick", entries: [item("archiv")] },
         { title: "Hilfe und App", entries: [item("hilfe"), item("install"), item("updates")] },
       ],
     };
@@ -68,7 +69,7 @@ export function buildNavigation(variant, role) {
 export const EXISTING_APP_URL = new URL("./cloud-app.html?shell=0", import.meta.url).href;
 
 /** Allowed sub-routes per route (deep links). Everything else falls back to the route itself. */
-const SUBROUTES = Object.freeze({ "clan-tools": CLAN_TOOL_ENTRIES.map(e => e.id), "clan-konto": ["altdaten"] });
+const SUBROUTES = Object.freeze({ "clan-tools": CLAN_TOOL_ENTRIES.map(e => e.id), "clan-konto": ["altdaten"], einstellungen: ["regeln", "profile", "backup"] });
 
 export function parseHash(hash) {
   let parts;

@@ -6,7 +6,7 @@ const path=require("node:path");
 const root=path.join(__dirname,"..");
 const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
 const doc=fs.readFileSync(path.join(root,"docs","APP_SHELL_PARITY_MATRIX.md"),"utf8");
-const STATUS=["Keine Shell-Ansicht","Fixture","Adapter","Integriert","Abgenommen"];
+const STATUS=["Keine Shell-Ansicht","Fixture","Eingebettet","Adapter","Integriert","Abgenommen"];
 const section=doc.slice(doc.indexOf("## 9. Ansichtsabdeckung"),doc.indexOf("## 8. Befunde"));
 const rows=[...section.matchAll(/^\| `(view-[a-z-]+)` \| ([^|]+) \| ([^|]+) \| ([^|]+) \|$/gm)].map(m=>({view:m[1],target:m[2].trim(),status:m[3].trim()}));
 test("jede Altansicht aus cloud-app.html steht mit Ziel und gueltigem Status in der Ansichtsabdeckung",()=>{
