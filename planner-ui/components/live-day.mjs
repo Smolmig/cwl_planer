@@ -1,8 +1,10 @@
 // Live CWL part of one war-day card, natively in the shell: scoreboard, enemy town halls, Clash comparison of the lineup,
 // and the day views (open attacks / our team / opponent / plan). Every text and number comes from the existing cwl-live module
 // (`source.live`, model `CWLCloud.live.model`); the shell only renders it and calls the same copy-swaps action as the legacy button.
-import { h, icon } from "../dom.mjs";
+import { h, icon, append } from "../dom.mjs";
 import { chip, banner, button } from "./ui.mjs";
+/** Append children; null/undefined/false are skipped (native Element.append would write the text "null"). */
+const put = (el, ...kids) => append(el, kids);
 
 const safeUrl = u => (typeof u === "string" && /^https:\/\//.test(u) ? u : null);
 const viewKey = d => String(d.warTag || d.day) + "|" + d.state;
@@ -63,7 +65,7 @@ export function liveDaySection(ctx, day) {
   const sb = d.scoreboard, w = d.workspace, sel = liveSelectedView(state, d);
   const side = s => h("span", { class: "pl-live-side" }, badge(s), h("span", { class: "pl-live-side-label", text: s.label }), h("b", { class: "pl-live-clan", text: s.name }));
   const sec = h("section", { class: "pl-live-day", "data-day": String(day), "data-state": d.state, "aria-label": "CWL-Stand Tag " + day });
-  sec.append(
+  put(sec, 
     h("div", { class: "pl-live-head" }, h("span", { class: "pl-eyebrow", text: d.title }), chip(d.stateLabel, d.stateOk ? "good" : "gold")),
     h("div", { class: "pl-live-board", role: "group", "aria-label": sb.aria },
       side(sb.own),
@@ -75,18 +77,18 @@ export function liveDaySection(ctx, day) {
     reviewBlock(ctx, d),
     h("p", { class: "pl-hint pl-live-status", text: d.statusLine }));
   if (!w) { // unknown phase: show both sides without tabs
-    for (const t of [d.teams.own, d.teams.enemy]) sec.append(h("details", { class: "pl-live-team", "data-key": `live-team:${day}:${t.title}` }, h("summary", {}, h("span", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted", text: t.empty || "" })));
+    for (const t of [d.teams.own, d.teams.enemy]) put(sec, h("details", { class: "pl-live-team", "data-key": `live-team:${day}:${t.title}` }, h("summary", {}, h("span", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted", text: t.empty || "" })));
     return sec;
   }
   const tabs = h("div", { class: "pl-seg pl-live-tabs", role: "group", "aria-label": "Kriegstag-Ansicht" });
-  for (const t of w.tabs) tabs.append(h("button", { type: "button", "aria-pressed": String(t.key === sel), "data-key": `live-tab:${day}:${t.key}`, "data-live-view": t.key,
+  for (const t of w.tabs) put(tabs, h("button", { type: "button", "aria-pressed": String(t.key === sel), "data-key": `live-tab:${day}:${t.key}`, "data-live-view": t.key,
     onClick: () => ctx.set(s => ({ liveView: { ...(s.liveView || {}), [viewKey(d)]: t.key } })), text: t.label }));
-  sec.append(w.counts ? h("p", { class: "pl-live-counts" }, w.counts.map(c => h("span", {}, c.label + " ", h("b", { text: c.value })))) : null, tabs, h("p", { class: "pl-hint pl-live-note", role: "status", text: w.notes[sel] || "" }));
+  put(sec, w.counts ? h("p", { class: "pl-live-counts" }, w.counts.map(c => h("span", {}, c.label + " ", h("b", { text: c.value })))) : null, tabs, h("p", { class: "pl-hint pl-live-note", role: "status", text: w.notes[sel] || "" }));
   if (sel === "own" || sel === "enemy") {
     const t = sel === "own" ? d.teams.own : d.teams.enemy;
-    sec.append(h("div", { class: "pl-live-team", "data-team": sel, "aria-label": t.title }, h("p", { class: "pl-live-team-head" }, h("b", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted pl-live-empty", text: t.empty || "" })));
+    put(sec, h("div", { class: "pl-live-team", "data-team": sel, "aria-label": t.title }, h("p", { class: "pl-live-team-head" }, h("b", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted pl-live-empty", text: t.empty || "" })));
   } else if (sel === "open") {
-    sec.append(teamList(d.teams.own, { onlyPending: true }) || h("p", { class: "pl-muted pl-live-empty", text: w.emptyOpen }));
+    put(sec, teamList(d.teams.own, { onlyPending: true }) || h("p", { class: "pl-muted pl-live-empty", text: w.emptyOpen }));
   }
   return sec;
 }
@@ -102,7 +104,7 @@ export function clashLineupItems(ctx, day, items) {
   if (!c) return items.map(x => x.li);
   const byTag = new Map(items.map(x => [tagKey(x.tag), x.li])), out = [];
   for (const v of c.visible) {
-    if (v.kind === "present") { const li = byTag.get(tagKey(v.tag)); if (li) { li.classList.add("pl-live-present"); li.append(h("span", { class: "pl-live-state", text: v.label })); out.push(li); } }
+    if (v.kind === "present") { const li = byTag.get(tagKey(v.tag)); if (li) { li.classList.add("pl-live-present"); put(li, h("span", { class: "pl-live-state", text: v.label })); out.push(li); } }
     else out.push(exitItem(ctx, day, v, c));
   }
   return out;
@@ -114,7 +116,7 @@ function exitItem(ctx, day, v, c) {
     onClick: () => ctx.set(s => ({ liveSwap: { ...(s.liveSwap || {}), [key]: !open } })) },
     h("span", { class: "pl-row-title", text: v.name }), h("span", { class: "pl-th", text: v.rh }), h("span", { class: "pl-live-state out", text: v.label }));
   const li = h("li", { class: "pl-live-exit", "data-tag": v.tag }, toggle);
-  if (open) li.append(h("div", { class: "pl-live-swap-panel", role: "group", "aria-label": c.swap.heading, "data-key": `live-swap:${day}:${v.tag}` },
+  if (open) put(li, h("div", { class: "pl-live-swap-panel", role: "group", "aria-label": c.swap.heading, "data-key": `live-swap:${day}:${v.tag}` },
     h("b", { text: c.swap.heading }),
     h("ul", { class: "pl-live-list" }, c.swap.cards.map(x => h("li", { class: "pl-live-incoming" }, h("span", { class: "pl-row-title", text: x.name }), h("span", { class: "pl-th", text: x.rh }), h("span", { class: "pl-live-state in", text: x.label })))),
     h("p", { class: "pl-hint", text: c.swap.hint })));

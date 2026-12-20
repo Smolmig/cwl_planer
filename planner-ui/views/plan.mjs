@@ -76,6 +76,8 @@ function planPage(ctx) {
     const lineup = h("ul", { class: "pl-lineup", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
     const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
     const played = state.playedDays.includes(day);
+    // Day whose lineup Clash already fixed (running war): not a manual lock, so it is never offered as "Manuell als gespielt bestätigen"; Clash takes it over after the war.
+    const fixedFromApi = d.locked === true && !played;
     const swap = day > 1 ? h("div", { class: "pl-swap", style: "margin-top:14px" },
       h("div", { class: "in" }, h("h3", { text: "Rein" }), h("p", { class: "pl-muted", text: names(d.rein) })),
       h("div", { class: "out" }, h("h3", { text: "Raus" }), h("p", { class: "pl-muted", text: names(d.raus) }))) : null;
@@ -84,14 +86,15 @@ function planPage(ctx) {
       h("summary", { text: "Geplante Rotation (ohne Clash) anzeigen" }),
       h("p", { class: "pl-hint", text: "Diese Ansicht vergleicht die geplanten Teams von zwei aufeinanderfolgenden Kriegstagen. Sie zeigt nicht, welche Spieler aktuell in der Clash-Vorbereitung stehen. Dafür ausschließlich den aktuellen Clash-Abgleich verwenden. Die Aufstellung eines bereits gestarteten Kriegs bleibt als Grundlage fix." }), swap) : swap;
     return surface({ title: `Tag ${day}`, actions: h("span", { class: "pl-actions" }, chip(played ? "Gespielt" : day === state.playedDays.length + 1 ? "Nächster" : "Geplant", played ? "good" : "gold"), whyButton(ctx, day)) },
-      h("p", { class: "pl-muted", style: "margin-bottom:8px", text: `${d.lineup.length}/${state.cwl.size} Spieler${played ? " · tatsächlich gespielt" : " · automatisch berechnet"}` }),
+      h("p", { class: "pl-muted", style: "margin-bottom:8px", text: `${d.lineup.length}/${state.cwl.size} Spieler${played ? " · tatsächlich gespielt" : fixedFromApi ? " · Aufstellung in Clash fix" : " · automatisch berechnet"}` }),
       d.warnings?.length ? banner({ title: "Hinweis", text: d.warnings.join(" "), tone: "info", iconName: "alert" }) : null,
       liveSec,
       tools && showPlan ? h("button", { class: "pl-btn pl-collapse", type: "button", "data-key": "lineup-toggle:" + day, "aria-expanded": String(!state.planCollapsed), onClick: () => ctx.set({ planCollapsed: !state.planCollapsed }) },
         h("span", { text: state.planCollapsed ? `${d.lineup.length} Spieler anzeigen` : "Aufstellung einklappen" })) : null,
       lineup, showPlan ? rotation : null,
       h("div", { class: "pl-actions", style: "margin-top:14px" },
-        editable ? (played ? [button("Gespielte Aufstellung ändern", { onClick: () => ctx.openLineupEditor(day, state.lockedLineups[day]), key: "edit-day" }),
+        fixedFromApi ? h("p", { class: "pl-hint", "data-key": "clash-fixed:" + day, text: "Aufstellung durch Clash bestätigt · Krieg läuft. Als gespielt wird der Tag erst nach Kriegsende übernommen." })
+        : editable ? (played ? [button("Gespielte Aufstellung ändern", { onClick: () => ctx.openLineupEditor(day, state.lockedLineups[day]), key: "edit-day" }),
                               day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Nur der zuletzt gespielte Tag lässt sich wieder entsperren." })]
                          : day === lastPlayed + 1 ? button("Manuell als gespielt bestätigen", { variant: "primary", onClick: () => ctx.openLineupEditor(day, d.lineup), key: "lock", iconName: "check" }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
                  : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : state.planLocked && can(state.role, "planEdit") ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich." : "Aufstellungen speichern Vize und Eigentümer." }),

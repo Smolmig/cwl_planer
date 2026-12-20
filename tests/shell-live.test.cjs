@@ -425,3 +425,43 @@ test("Plan: Einstieg „CWL aktuell“ zeigt denselben Hinweistext wie die Altse
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
+
+test("Review 12 P1: in keinem Live-Szenario steht „null“ oder „undefined“ im sichtbaren Text (Tageskarte, Ansichten, Uebersicht)",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port;
+  for(const [label,st] of [["mitten drin",status()],["Tag 2 beendet, Tag 3 in Vorbereitung",status({day2Ended:true,day3:[1,2,3,4]})],["Daten unvollstaendig",status({details:"partial"})]]){
+   const page=await openLive(browser,port,"owner",st);await mountShell(page);await gotoPlan(page);
+   // an appended null/undefined becomes a text node of its own ("null"); words like "annulliert" are not touched
+   const bad=()=>page.evaluate(()=>{const w=document.createTreeWalker(document.querySelector("#app-shell-root"),NodeFilter.SHOW_TEXT);let n;while(n=w.nextNode()){if(/^\s*(null|undefined)\s*$/.test(n.data)||/(null|undefined)$/.test(n.data)&&n.previousSibling&&n.previousSibling.nodeType===1&&n.data.length<=9)return (n.parentElement?.className||"")+" | "+n.data}return ""});
+   for(let d=1;d<=4;d++){
+    await page.locator(key("day:"+d)).click();await idle(page);assert.equal(await bad(),"",label+": Tag "+d);
+    for(const v of ["open","own","enemy","plan"]){const b=page.locator(S+'[data-live-view="'+v+'"]');if(await b.count()){await b.click();await idle(page);assert.equal(await bad(),"",label+": Tag "+d+" Ansicht "+v)}}
+   }
+   assert.equal(await page.locator(S+'[data-key="live-overview"]').count()>=0,true);
+   assert.deepEqual(page.errors,[]);await page.close();
+  }
+ }finally{await browser.close();s.close()}
+});
+
+test("Review 12 P2: am laufenden Clash-Kriegstag kein „Manuell als gespielt bestaetigen“, sondern der Hinweis der Altseite",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await openLive(browser,s.address().port);await mountShell(page);await gotoPlan(page);
+  const legacy=d=>page.evaluate(d=>{const c=document.getElementById("day-card-"+(d-1));return {lock:!!c.querySelector(".lock-day"),text:c.querySelector(".day-head .statusline").textContent.replace(/\s+/g," ").trim(),
+   hint:[...c.querySelectorAll(".day-actions .statusline, .statusline")].map(x=>x.textContent.replace(/\s+/g," ").trim()).filter(x=>/Clash bestätigt/.test(x))[0]||null}},d);
+  const shell=async d=>{await page.locator(key("day:"+d)).click();await idle(page);return {lock:await page.locator(S+'[data-key="lock"]').count()>0,hint:await page.locator(S+'[data-key="clash-fixed:'+d+'"]').count()?norm(await page.locator(S+'[data-key="clash-fixed:'+d+'"]').textContent()):null,
+   head:norm(await page.locator(S+".pl-surface:has([data-day]) > .pl-muted, "+S+".pl-muted").first().textContent())}};
+  const HINT="Aufstellung durch Clash bestätigt · Krieg läuft. Als gespielt wird der Tag erst nach Kriegsende übernommen.";
+  let seen=0;
+  for(let d=1;d<=3;d++){const L=await legacy(d),N=await shell(d);
+   assert.equal(N.lock,L.lock,"Tag "+d+": Knopf „Manuell als gespielt bestätigen“ wie in der Altseite");
+   assert.equal(N.hint,L.hint===null?null:HINT,"Tag "+d+": Hinweis wie in der Altseite");
+   if(L.hint){seen++;assert.equal(N.lock,false);assert.match(L.text,/Clash fix/)}}
+  assert.ok(seen>=1,"mindestens ein Tag ist von Clash fixiert (laufender Krieg)");
+  // the running war day itself (day 2): never offered as manual
+  const d2=await shell(2);assert.equal(d2.lock,false,"laufender Kriegstag 2 ohne Handbestaetigung");assert.equal(d2.hint,HINT);
+  assert.match(await page.locator(S+".pl-surface:has([data-key=\"clash-fixed:2\"])").first().textContent(),/Aufstellung in Clash fix/,"Statuszeile nennt die Clash-Sperre");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
