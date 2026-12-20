@@ -1,5 +1,7 @@
 # Konzept: „Problem melden“ im Planer (Konzept, Stand 20.12.2026)
 
+**Entscheidungen von Oliver (20.12.2026, Abschnitt 13) sind eingearbeitet.** Umsetzung (Migration, Function, Dialog) erst **nach** der App-Integration (#496); bis dahin nur dieses Konzept.
+
 **Status:** nur Konzept, geplant. Nichts implementiert, nichts deployt, keine Edge-Function, keine Secrets, keine Supabase-Schreibaktion. Zuständig: [#448](https://github.com/Smolmig/cwl_planer/issues/448) (Anforderungen), Vorgänger-Audit [#46](https://github.com/Smolmig/cwl_planer/issues/46) (Kommentar 15.12.), Grind-Inbox [#466](https://github.com/Smolmig/cwl_planer/issues/466). Die Shell-Anbindung (#496) folgt später; dieses Dokument ändert keine Shell-Dateien.
 
 ## 1. Ausgangslage (im Code geprüft)
@@ -67,9 +69,30 @@ Begründung: das Repo ist öffentlich, Issues werden indexiert und sind auch nac
 
 Ein kleines flaches Modul sammelt beim Öffnen des Dialogs nur Felder der Allowlist (Abschnitt 5), einen Ringpuffer der letzten 3 bereinigten Fehlerklassen (`window.onerror`/`unhandledrejection`, nur Klasse + Datei:Zeile, keine Nachrichtentexte mit Nutzerdaten) und den letzten Sync-Status als Zustandscode. Alles ist im Dialog sichtbar und abwählbar; was abgewählt ist, wird nicht gesendet. Der Server verwirft jedes Feld, das nicht auf der Allowlist steht.
 
-## 7. Duplikaterkennung
+## 7. Duplikaterkennung (Grundsatz: im Zweifel getrennt)
 
-Fingerabdruck = Hash aus Bereich, Ansicht, App-Version und Fehlerklasse (bei fehlendem Fehlercode nur die ersten Wörter des Titels, nur privat genutzt). Er steht in einer Zuordnungstabelle Fingerabdruck → Issue-Nummer, nicht in einer GitHub-Suche. Gleicher Fingerabdruck und Issue offen: kein neues Issue, privater Zähler +1, ein einziger Kommentar „weitere Meldungen: n“ bei 3, 10 und 25. Zusätzlich Idempotenz per `request_id` und 15-Min-Dopplung desselben Textes wie bei Grind. Geschlossenes Issue und gleiche Version: neues Issue mit Verweis; neuere App-Version: neues Issue.
+Verschiedene Fehler dürfen nie versehentlich zusammenfallen. Deshalb gilt:
+
+- **Zusammengefasst wird nur bei identischer technischer Signatur:** gleiche Fehlerklasse **und** gleiche Fundstelle (Datei:Zeile) **und** gleiche Ansicht **und** gleiche App-Version (Haupt- und Nebenversion, Patch zählt mit). Der Fingerabdruck ist ein Hash genau dieser vier Werte.
+- **Meldungen ohne technische Signatur** (nur Freitext, „sieht komisch aus“, Datenfehler, alle privaten Bereiche) werden **nie** automatisch zusammengefasst. Jede bekommt ihren eigenen Eintrag. Einzige Ausnahme ist die Wiederholung derselben Sendung (`request_id`, identischer Text innerhalb 15 Min, wie Grind).
+- Freitext, Titel und Wortähnlichkeit fließen **nicht** in den Fingerabdruck ein.
+- Zusammenfassung nur in Issues, die dieser Dienst selbst angelegt hat; Zuordnung Fingerabdruck → Issue-Nummer in einer Tabelle, keine GitHub-Suche.
+- Bei Treffer: privater Eintrag wird trotzdem **immer** gespeichert (nichts geht verloren, jede Meldung behält ihren Text und Kontext), am Issue steigt nur ein Zähler; Kommentar bei 3, 10 und 25.
+- Mögliche Dubletten ohne Signatur werden höchstens als privater Hinweis „ähnlich wie Meldung X“ markiert, nie automatisch verbunden.
+- Geschlossenes Issue und gleiche Version: neues Issue mit Verweis; neuere Version: neues Issue.
+- Tests: Fixturen mit ähnlichen, aber verschiedenen Fehlern (gleiche Ansicht, andere Zeile; gleiche Zeile, andere Version; zwei Freitexte gleichen Bereichs) müssen getrennt bleiben.
+
+## 7a. Zugang des Betreibers zu privaten Meldungen
+
+Ziel: komfortabel, ohne Verwaltung im Planer, ohne regelmäßige SQL-Abfragen.
+
+**Empfehlung: privates Meldungs-Repository auf GitHub** (z. B. `Smolmig/cwl-reports-private`, privat, ohne Code). Dieselbe GitHub-App (nur Issues) legt dort pro Meldung ein **privates Issue** an: Bereich, Freitext, voller technischer Kontext, Receipt, Verweis auf das öffentliche Issue falls vorhanden. Spielerdaten (Name/Tag) nur, wenn der Nutzer sie im Dialog angegeben hat. Vorteile: Benachrichtigung per GitHub-App/Mail auf dem Handy, Labels, Suche, Schließen = erledigt, keine neue Oberfläche, kein neuer Dienst. Die Datenbank bleibt die führende Quelle (Outbox wiederholt bei Fehlern); die Aufbewahrungsregel wird auf die Kopie übertragen (Issue nach Erledigung schließen, nach der Frist löschen).
+
+Zu beachten: private Repos sind weiterhin ein Drittanbieter (GitHub), die Kopie unterliegt dem gleichen Löschkonzept; neues privates Repo anlegen braucht deine Zustimmung (nicht ohne Freigabe).
+
+Alternativen: (b) nur die vorhandene generische Boolean-Benachrichtigung plus Owner-Auswertung (kostet wieder manuelle Abfragen, nicht empfohlen); (c) Discord-Webhook in einen privaten Kanal (neuer Drittanbieter, Schlüssel, schwerer zu durchsuchen).
+
+Grind-Meldungen bleiben wie bisher in ihrer eigenen Inbox (#466).
 
 ## 8. Spam-Schutz
 
@@ -96,9 +119,13 @@ Mehrstufig, ohne externen Dienst im ersten Schritt: Allowlist/Validierung, Minde
 
 Grind selbst bleibt unverändert (eigene Meldung, ohne GitHub-Automatik).
 
-## 11. Anbindung an die App-Shell (später)
+## 11. Anbindung an die App-Shell und Altfunktion
 
-Die Shell ruft nur `CWLReport.open({view, role})`. Bis dahin bleibt der Knopf in der Shell ausgeblendet; in der Alt-Oberfläche bleibt die bisherige Meldung, als Zwischenstufe C6 (APP_CLEANUP_CONCEPT) optional mit datensparsamer Vorschau der GitHub-URL ohne User-Agent/Profilwerte (1–2 Tage). Neue Modulnamen flach (`report-*.mjs`), Eintrag in die Service-Worker-Regex nicht vergessen.
+Die Shell ruft später nur `CWLReport.open({view, role})`; bis dahin ist der Knopf dort ausgeblendet. Neue Modulnamen flach (`report-*.mjs`), Eintrag in die Service-Worker-Regex nicht vergessen.
+
+**Prüfung der Altfunktion (20.12.):** `buildBugUrl()` und der Knopf `reportBugBtn` stehen in `cloud-app.html` (und `index.html`), `cloud-sync.mjs` listet `reportBugBtn` in einer Steuerungsliste. Der #496-Branch (`claude/project-thread-mrqzje`) ändert `cloud-app.html` an rund 275 Zeilen und `index.html`/`cloud-sync.mjs`; zusätzlich greift `scripts/ui-practice-review.cjs` auf den Knopf zu. Eine Änderung oder Deaktivierung jetzt würde dieselben Dateien berühren und Konflikte in #496 riskieren.
+
+**Folge:** Jetzt wird nichts umgesetzt und nichts deaktiviert. Die Datensparsamkeit (kein User-Agent, keine Profilwerte, Vorschau mit abwählbaren freiwilligen Angaben) kommt als erste kleine Änderung auf dem integrierten Stand (Änderung nur in `buildBugUrl()`, `index.html` gleichlautend, Test für „kein UA/keine Zahlen in der URL“). Eine Deaktivierung wäre nur nötig, falls die Altfunktion vor der Integration veröffentlicht würde; dann als eigener Mini-PR nach Abstimmung mit dem #496-Thread. In der Shell bleibt der Knopf bis zur neuen Funktion ausgeblendet.
 
 ## 12. Phasen und Gates
 
@@ -109,16 +136,18 @@ Die Shell ruft nur `CWLReport.open({view, role})`. Bis dahin bleibt der Knopf in
 5. TEST-Deployment (separate Freigabe), Trockenlauf, dann Sandbox-Issues im Testrepo.
 6. **Produktivgate (separate Freigabe von Oliver):** Secret durch Owner außerhalb des Chats setzen (GitHub-App oder fein granuliertes Token, nur „Issues: write“ auf `Smolmig/cwl_planer`), Migration/Function LIVE, Limits bestätigt, Runbook (Kill-Switch: Secret entfernen → nur privat), erster markierter Live-Test.
 
-Aufwandsschätzung: Phasen 2–4 grob 6–9 Tage Entwicklung; Zwischenstufe C6 1–2 Tage.
+Aufwandsschätzung: Phasen 2–4 grob 6–9 Tage Entwicklung (inkl. privates Repo-Relay), Zwischenstufe C6 1–2 Tage. **Start erst nach der App-Integration.**
 
-## 13. Offene Produktentscheidungen (Empfehlung jeweils zuerst)
+## 13. Produktentscheidungen (Oliver, 20.12.2026)
 
-1. **Freitext öffentlich?** Empfehlung: Standard privat, öffentlich nur mit aktivem Haken + Vorschau + Filter. Alternative: nie öffentlich (Issues nur strukturierte Daten, weniger nützlich), oder Standard öffentlich nach Filter (nicht empfohlen).
-2. **Gäste dürfen melden?** Empfehlung: ja, strengere Limits.
-3. **Captcha/Drittanbieter?** Empfehlung: zunächst nein, nur bei echtem Missbrauch.
-4. **Zwischenstufe C6** (datensparsame GitHub-URL ohne User-Agent) schon vor dem Backend? Empfehlung: ja, klein und löst U8 sofort.
-5. **GitHub-Zugang:** Empfehlung GitHub-App (nur Issues, nur dieses Repo) statt persönlichem Token; Einrichtung durch den Owner.
-6. **Ablageort der Issues:** Empfehlung Quellrepo mit Label `user-report`, nicht das Testrepo.
+1. **Freitext:** standardmäßig privat; öffentlich nur nach bewusster Zustimmung (aktiver Haken, nicht vorangekreuzt), Vorschau und sicherer Serverprüfung. Bei Filtertreffer bleibt er privat.
+2. **Gäste** dürfen mit strengeren Limits melden.
+3. **Captcha** erst bei tatsächlichem Missbrauch.
+4. **Alte Meldefunktion** datensparsamer gestalten, sofern ohne nennenswerte Verzögerung der App-Integration möglich, sonst vorübergehend deaktivieren. Prüfung: Konflikt mit #496 (Abschnitt 11), daher erst nach der Integration; jetzt keine Änderung.
+5. **GitHub-App** (nur Issues, nur die nötigen Repos) und Label `user-report`; öffentliche Issues im Quellrepo.
+6. **Privater Betreiberzugang** ohne Verwaltung im Planer und ohne SQL: Vorschlag privates Meldungs-Repo (Abschnitt 7a). **Noch offen:** Zustimmung zu diesem Weg und zum Anlegen des Repos.
+7. **Duplikate** dürfen verschiedene Fehler nie zusammenfassen (Abschnitt 7).
+8. Entwicklungsfokus bleibt auf der App-Architektur (#496); Umsetzung danach.
 
 ## 14. Nicht-Ziele
 
