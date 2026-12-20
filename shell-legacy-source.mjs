@@ -223,6 +223,27 @@ export function currentWarFromLegacy(m) {
       attacks: arr(e?.attacks).map(a => ({ label: t(a?.label), stars: a?.stars === null || a?.stars === undefined ? null : star(a.stars), percent: a?.percent == null ? null : t(a.percent), target: t(a?.target) })) })) })),
     info: { summary: t(m.info?.summary), text: t(m.info?.text) } };
 }
+/** Ranked tab (cwl-ranked-view.mjs): leaderboard with filters and the tournament detail of one player. Unknown values arrive as "–" text, never as numbers. */
+export function rankedFromLegacy(m) {
+  const none = { active: false, loaded: false, selected: false, list: null, detail: null, search: "", backLabel: "" };
+  if (!m || typeof m !== "object") return none;
+  const t = x => (x == null ? "" : String(x)), arr = a => (Array.isArray(a) ? a : []);
+  const tabs = a => arr(a).map(x => ({ id: t(x?.id), label: t(x?.label), pressed: x?.pressed === true }));
+  const opts = a => arr(a).map(x => ({ value: t(x?.value), label: t(x?.label), selected: x?.selected === true }));
+  const facts = a => arr(a).map(x => ({ label: t(x?.label), text: t(x?.text), samples: t(x?.samples) }));
+  const fight = f => (f?.kind === "credit" ? { kind: "credit", trophies: t(f.trophies), text: t(f.text) }
+    : { kind: "fight", tone: ["triple", "received"].includes(f?.tone) ? f.tone : "", title: t(f?.title), subtitle: t(f?.subtitle), stars: t(f?.stars), starsLabel: t(f?.starsLabel), destruction: t(f?.destruction), trophies: t(f?.trophies) });
+  const body = b => {
+    if (b?.kind === "history") return { kind: "history", rows: arr(b.rows).map(r => ({ seasonId: t(r?.seasonId), groupTag: t(r?.groupTag), current: r?.current === true, title: t(r?.title), sub: t(r?.sub), total: t(r?.total), subRight: t(r?.subRight) })) };
+    if (b?.kind === "log") return { kind: "log", sideTabs: tabs(b.sideTabs), layoutTabs: tabs(b.layoutTabs), columns: Array.isArray(b.columns) ? b.columns.map(c => ({ side: t(c?.side), title: t(c?.title), count: t(c?.count), shown: c?.shown === true, layout: c?.layout === "list" ? "list" : "tiles", note: t(c?.note), items: arr(c?.items).map(fight) })) : null };
+    return { kind: "overview", note: t(b?.note), sides: arr(b?.sides).map(x => ({ side: t(x?.side), title: t(x?.title), facts: facts(x?.facts) })) };
+  };
+  const l = m.list && typeof m.list === "object" ? m.list : null, d = m.detail && typeof m.detail === "object" ? m.detail : null;
+  return { active: m.active === true, loaded: m.loaded === true, selected: m.selected === true, search: t(m.search), backLabel: t(m.backLabel),
+    list: l ? { mode: t(l.mode), sync: t(l.sync), modes: tabs(l.modes), seasons: opts(l.seasons), tiers: opts(l.tiers), townHalls: opts(l.townHalls), sorts: opts(l.sorts), status: t(l.status),
+      rows: arr(l.rows).map(r => ({ key: t(r?.key), position: Number.isInteger(r?.position) ? r.position : 0, name: t(r?.name), context: t(r?.context), stats: arr(r?.stats).map(x => ({ label: t(x?.label), value: t(x?.value) })) })) } : null,
+    detail: d ? { name: t(d.name), context: t(d.context), headline: arr(d.headline).map(x => ({ label: t(x?.label), value: t(x?.value) })), tabs: tabs(d.tabs), status: t(d.status), body: body(d.body) } : null };
+}
 /** Archive of past CWLs (cwl-group-archive.mjs model): seasons with four panes each. Unknown stays text/"–", never a number. */
 function archiveEvidenceFromLegacy(e) {
   const t = x => (x == null ? "" : String(x)), arr = a => (Array.isArray(a) ? a : []);
@@ -412,6 +433,13 @@ export function createLegacySource(win = globalThis) {
       open: () => { win.CWLCloud?.archive?.open?.(); },
       refresh: async () => (await win.CWLCloud?.archive?.commands?.refresh?.()) ?? { ok: false, reason: "unavailable" },
       deletePlan: async id => (await win.CWLCloud?.archive?.commands?.deletePlan?.(id)) ?? { ok: false, reason: "unavailable" },
+    },
+    /** Ranked tab of the statistics: the one Ranked view of the existing module (model, load, filters, tournament detail). */
+    ranked: {
+      model: () => rankedFromLegacy(win.CWLCloudStats?.ranked?.model?.()),
+      subscribe: cb => { win.addEventListener?.("cwl:ranked", cb); return () => win.removeEventListener?.("cwl:ranked", cb); },
+      open: () => { win.CWLCloudStats?.ranked?.open?.(); },
+      command: (name, ...args) => win.CWLCloudStats?.ranked?.commands?.[name]?.(...args) ?? null,
     },
     /** Current normal clan war (card on the Plan page): same model the existing card draws from; refresh is the same button action. */
     currentWar: {

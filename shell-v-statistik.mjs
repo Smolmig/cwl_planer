@@ -6,6 +6,7 @@ import { EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
 import { buildOverview, weeklyHitRate, duel } from "./shell-stats-adapter.mjs?v=1.74.0";
 import { statsTabs } from "./shell-c-stats-tabs.mjs?v=1.74.0";
 import { embeddedPanel, EMBED_SECTION } from "./shell-c-stats-embedded.mjs?v=1.74.0";
+import { rankedPanel } from "./shell-c-ranked-views.mjs?v=1.74.0";
 import { importSurface } from "./shell-c-stats-import.mjs?v=1.74.0";
 
 // Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
@@ -100,7 +101,7 @@ async function liveStatistik(ctx, page) {
   const embedded = stats.mountEmbedded ? EMBED_SECTION[state.sub] : null;
   if (state.sub && !embedded && !["spieler", "form"].includes(state.sub)) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
   if (!model.active) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", iconName: "statistik" })); return page; }
-  if (embedded === "ranked") return embeddedPage(ctx, page, model, embedded); // Ranked has its own loading and empty states
+  if (embedded === "ranked") { if (ctx.source.ranked) { page.append(...rankedPanel(ctx)); return page; } return embeddedPage(ctx, page, model, embedded); } // Ranked has its own loading and empty states (native with the Ranked port, otherwise the second instance)
   if (!model.ready) {
     if (model.error && !model.loading) page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => stats.load(true) }));
     else { if (!model.loading) Promise.resolve().then(() => stats.load(false)); page.append(loadingState(5)); }

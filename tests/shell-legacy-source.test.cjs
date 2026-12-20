@@ -958,12 +958,16 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   assert.deepEqual(await embedded(),["compare"]);
   assert.equal(await page.locator("#app-shell-root #statsSectionTabs").count(),0,"die sechs Alt-Reiter fehlen, die Shell stellt vier");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
-  const expect={"#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked"};
+  const expect={"#/statistik/vergleich":"compare","#/statistik/verlauf":"history"};
   for(const [hash,panel] of Object.entries(expect)){
    await go(hash);assert.deepEqual(await embedded(),[panel],hash);
    assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1,"eine Instanz bleibt beim Wechsel des Reiters bestehen");
    assert.equal(await page.locator("#app-shell-root .app").count(),0);
   }
+  // Ranked is native since package 19a (list, filters, tournament detail: tests/shell-ranked.test.cjs); no second instance of the old panel
+  await go("#/statistik/ranked");assert.deepEqual(await embedded(),[],"Ranked laeuft nicht mehr als zweite Instanz der Altansicht");
+  assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),0);assert.equal(await page.locator("#app-shell-root .ranked-leaderboard").count(),0);
+  await page.waitForSelector("#app-shell-root .pl-rk-row",{timeout:15000});
   // Ueberblick is native (no old view in the frame); the old panels are only mounted for the other tabs
   await go("#/statistik");assert.equal(await page.locator("#app-shell-root .app").count(),0);
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:ueberblick"]').getAttribute("aria-selected"),"true");
@@ -1388,17 +1392,7 @@ test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel
   await page.evaluate(()=>document.querySelector('#sx-history .sxTabs button:nth-child(2)').click());await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="history"] .sxTabs button:nth-child(2)').click());await page.waitForTimeout(200);
   const a1=await page.evaluate(()=>document.getElementById("sx-history").innerHTML),a2=await embedded("history");
   assert.equal(norm(a2),norm(a1),"Kriegsarchiv: gleiche Anzeige wie das Altpanel");assert.ok(/Team \d+/.test(a2),"Archiv listet Kriege");
-  // Ranked: same module, a second instance with the same list and detail as the old panel
-  await go("#/statistik/ranked");assert.deepEqual(await visible(),["ranked"],"nur Ranked ist sichtbar");
-  await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root .ranked-leaderboard li').length>0,null,{timeout:15000});
-  await page.evaluate(()=>window.CWLCloudStats.setSection("ranked"));
-  await page.waitForFunction(()=>document.querySelectorAll('#statsRanked .ranked-leaderboard li').length>0,null,{timeout:15000});
-  const rk=()=>page.evaluate(()=>{const g=r=>({list:r.querySelector(".ranked-results").innerHTML,status:r.querySelector(".ranked-list-status").textContent,sync:r.querySelector(".ranked-sync").textContent,modes:r.querySelector(".ranked-modes").innerHTML,detailHidden:r.querySelector(".ranked-detail").hidden});return{old:g(document.getElementById("statsRanked")),shell:g(document.querySelector('#app-shell-root [data-embedded-panel="ranked"]'))}});
-  let r=await rk();assert.deepEqual(r.shell,r.old,"Ranked: Liste, Status, Umschalter wie im Altpanel");assert.ok(/Beispiel Zwei/.test(r.shell.list));
-  await page.evaluate(()=>{document.querySelector('#statsRanked .ranked-leaderboard [data-ranked-action="tournament"]').click();document.querySelector('#app-shell-root [data-embedded-panel="ranked"] .ranked-leaderboard [data-ranked-action="tournament"]').click()});
-  await page.waitForTimeout(500);
-  const det=()=>page.evaluate(()=>{const g=r=>({hidden:r.querySelector(".ranked-detail").hidden,name:r.querySelector(".ranked-detail-name").textContent,metrics:r.querySelector(".ranked-headline-metrics").innerHTML,body:r.querySelector(".ranked-detail-body").innerHTML});return{old:g(document.getElementById("statsRanked")),shell:g(document.querySelector('#app-shell-root [data-embedded-panel="ranked"]'))}});
-  await page.waitForFunction(()=>!document.querySelector('#app-shell-root [data-embedded-panel="ranked"] .ranked-detail').hidden,null,{timeout:8000}).catch(()=>{});let d=await det();assert.deepEqual([d.old.hidden,d.shell.hidden],[false,false],JSON.stringify([d.old.name,d.shell.name]));assert.deepEqual(d.shell,d.old,"Ranked: Spielerdetail wie im Altpanel");
+  // Ranked is native (tests/shell-ranked.test.cjs compares list and tournament detail with the old panel)
   assert.equal(await page.locator("#app-shell-root #statsRanked").count(),0,"keine doppelte Kennung im Rahmen");
   // player profile opens in the shell instance (dialog of the shell container), not in the hidden old page
   await go("#/statistik/vergleich");await clickNth("shell",0);await page.waitForTimeout(150);

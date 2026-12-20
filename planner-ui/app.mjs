@@ -63,6 +63,8 @@ export function initialState(opts = {}, source = createEmptySource()) {
     archive: source.archive?.model?.() ?? null,
     // Current normal clan war (card on the Plan page); null without a running/prepared war or for sources without it.
     currentWar: source.currentWar?.model?.() ?? null,
+    // Ranked tab of the statistics (leaderboard, filters, tournament detail); null for sources without it.
+    ranked: source.ranked?.model?.() ?? null,
   };
 }
 
@@ -340,6 +342,7 @@ export async function mountPlanner(root, opts = {}) {
     if (s.route !== "ext") extHost.leave();
     restoreUi(shell.main, snap, !sameRoute);
     lastRoute = s.route + "/" + s.sub;
+    if (s.route === "statistik" && s.sub === "ranked" && !sameRoute) source.ranked?.open?.(); // load (or repaint) Ranked once per visit
     if (s.route === "archiv" && !sameRoute) source.archive?.open?.(); // load (or repaint) the archive once per visit, not on every render
   }
   const rerender = () => { shell.renderChrome(); return renderRoute(); };
@@ -393,6 +396,7 @@ export async function mountPlanner(root, opts = {}) {
   source.season?.subscribe?.(() => store.set({ season: source.season.model() }));
   source.archive?.subscribe?.(() => store.set({ archive: source.archive.model() }));
   source.currentWar?.subscribe?.(() => store.set({ currentWar: source.currentWar.model() }));
+  source.ranked?.subscribe?.(() => store.set({ ranked: source.ranked.model() }));
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

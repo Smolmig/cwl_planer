@@ -129,7 +129,13 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     // Player profile of the app shell: current API state of a player and other accessible clans (same requests and texts as the buttons of the existing profile).
     currentProfile:tag=>currentProfileOf(tag),linkedClans:tag=>linkedClansOf(tag),
     // Second instance of the same panels for the app shell (own container, no ids; same module, same reconciled model, no second calculation).
-    mountEmbedded:(root,opts={})=>mountEmbedded(root,opts)};
+    mountEmbedded:(root,opts={})=>mountEmbedded(root,opts),
+    // Ranked tab for the app shell: model (leaderboard, filters, tournament detail) and commands of the ONE Ranked view of this module.
+    ranked:{
+      model:()=>rankedView?.model()??{active:!!context().active&&!!context().clanId,loaded:false,selected:false,list:null,detail:null,search:"",backLabel:""},
+      subscribe:fn=>{rankedListeners.add(fn);return()=>rankedListeners.delete(fn)},
+      open:()=>showRanked(true),
+      commands:new Proxy({},{get:(_,name)=>(...args)=>rankedView?.commands?.[name]?.(...args)??null})}};
   function mountEmbedded(root,{navigate,openRanked}={}){
     const doc=root.ownerDocument;
     const mk=(tag,attrs={})=>{const el=doc.createElement(tag);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,v);return el};
@@ -207,13 +213,18 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     }});
   function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=null;rankSnapshots.clear();importInfo.coverage="";importInfo.reconciliation="";emitImportInfo();for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
 
-  function showRanked(){
+  const rankedListeners=new Set();
+  const notifyRanked=()=>{for(const fn of [...rankedListeners])try{fn()}catch(error){console.warn(error)}try{window.dispatchEvent(new Event("cwl:ranked"))}catch{}};
+  // `force`: the app shell shows the Ranked tab natively, the old page's own tab need not be active.
+  function showRanked(force=false){
     const root=$("statsRanked");
     if(!root || !context().active || !context().clanId)return;
     if(rankedView){rankedView.show();return}
     rankedImport??=import("./cwl-ranked-view.mjs?v=1.74.0").then(({createRankedView})=>{
       rankedView=createRankedView({root,sb,context,readRanked,onProfile:workspace?.openRankedProfile,onSeason:workspace?.historicalRows});
-      if(section==="ranked")rankedView.show();
+      rankedView.subscribe(notifyRanked);
+      if(section==="ranked"||force)rankedView.show();
+      notifyRanked();
     }).catch(()=>{
       rankedImport=null;
       root.querySelector(".ranked-list-status").textContent="Ranked konnte nicht geöffnet werden.";
