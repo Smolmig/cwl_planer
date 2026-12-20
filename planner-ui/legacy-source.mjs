@@ -128,6 +128,15 @@ export function whyFromLegacy(v) {
     whatIf: { available: v.whatIf?.available === true, people: (Array.isArray(v.whatIf?.people) ? v.whatIf.people : []).map(p => ({ id: t(p.id), name: t(p.name), inLineup: p.inLineup === true })) } };
 }
 
+/** Notifications (bell + dialog) as the existing app's model gives them (CWLCloud.notifications). Authorized, ID-only read markers stay in the existing module. */
+export function notificationsFromLegacy(v) {
+  const none = { available: false, unreadCount: 0, filter: "all", entries: [], note: "", empty: "", markAllEnabled: false };
+  if (!v || typeof v !== "object" || v.available !== true) return none;
+  const t = x => (x == null ? "" : String(x));
+  return { available: true, unreadCount: Number.isInteger(v.unreadCount) ? v.unreadCount : 0, filter: v.filter === "action" ? "action" : "all", note: t(v.note), empty: t(v.empty), markAllEnabled: v.markAllEnabled === true,
+    entries: (Array.isArray(v.entries) ? v.entries : []).map(e => ({ key: t(e.key), who: t(e.who), at: t(e.at), action: e.action === true, unread: e.unread === true, lines: (Array.isArray(e.lines) ? e.lines : []).map(t) })) };
+}
+
 /** Order, sort choices, row metrics and tool access of the Kader list as the existing app computes them (CWLLegacy.getMembersView). Unknown stays unknown. */
 export function memberViewFromLegacy(v) {
   if (!v || typeof v !== "object" || !Array.isArray(v.order)) return null;
@@ -260,6 +269,14 @@ export function createLegacySource(win = globalThis) {
     },
     /** Clash comparison of the Kader page on the shell's own nodes (same functions as the existing page: compare, apply, emergency editing, automatic comparison). */
     rosterSync: { embed: els => win.CWLCloud?.embed?.roster?.(els) ?? null },
+    /** Notifications of the header bell: same model and commands as the dialog of the existing page (changes of other members, proposals to review). */
+    notifications: {
+      model: () => notificationsFromLegacy(win.CWLCloud?.notifications?.model?.()),
+      subscribe: cb => { win.addEventListener?.("cwl:notifications", cb); return () => win.removeEventListener?.("cwl:notifications", cb); },
+      setFilter: f => win.CWLCloud?.notifications?.commands?.setFilter?.(f) ?? { ok: false, reason: "unavailable" },
+      markRead: keys => win.CWLCloud?.notifications?.commands?.markRead?.(keys) ?? { ok: false, reason: "unavailable" },
+      markVisible: () => win.CWLCloud?.notifications?.commands?.markVisible?.() ?? { ok: false, reason: "unavailable" },
+    },
     /** Plan page tools: reset / new CWL / archive, swap text, performance display, day view, CWL data, "Auswahl erklärt" with what-if; same functions as the plan page of the existing app. */
     planTools: {
       manage: () => win.CWLLegacy?.commands?.plan?.manage?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),

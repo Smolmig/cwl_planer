@@ -54,6 +54,8 @@ export function initialState(opts = {}, source = createEmptySource()) {
     help: { query: "", topic: null }, goldpassTab: "cwl", updates: { query: "", status: "idle" }, install: { platform: null },
     // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
     guest: { source: null, savedAt: null, restored: false, storage: "ok" },
+    // Header bell (only sources that have notifications, i.e. the existing app): unread count and availability; the entries are read when the dialog opens.
+    notifications: source.notifications?.model?.() ?? null,
   };
 }
 
@@ -180,6 +182,7 @@ export async function mountPlanner(root, opts = {}) {
       }
       ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
     },
+    async openNotifications() { const { openNotificationDialog } = await import("./shell-c-notification-dialog.mjs?v=1.74.0"); openNotificationDialog(ctx); },
     async openMemberDetail(id) { const { openMemberDetail } = await import("./shell-c-member-detail.mjs?v=1.74.0"); openMemberDetail(ctx, id); },
     /** Player details of the live app (read model) and their edits (same functions as the member card). */
     memberDetail(id) { return source.memberDetail?.(id) ?? null; },
@@ -377,6 +380,7 @@ export async function mountPlanner(root, opts = {}) {
       queueMicrotask(() => { queued = false; if (store.get().guest.source) return; const d = source.readWorkspace(); if (d && !d.clan) store.set({ loading: Boolean(d.loading) }); else if (d?.clan) { const cur = store.get(), other = d.scope != null && cur.scope != null && d.scope !== cur.scope; store.set({ ...d, role: ROLES.includes(d.role) ? d.role : cur.role, ...(other ? { kader: { ...cur.kader, selecting: false, selected: [] } } : {}) }); } });
     });
   }
+  source.notifications?.subscribe?.(() => store.set({ notifications: source.notifications.model() }));
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

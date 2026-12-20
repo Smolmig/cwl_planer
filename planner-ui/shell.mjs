@@ -46,7 +46,9 @@ export function createShell(root, ctx) {
       h("span", { class: "pl-dot " + worst }), h("span", { class: "pl-sync-text", text: LEVEL_TEXT[worst] }), h("span", { class: "pl-sr", text: "Datenstand: " + LEVEL_TEXT[worst] + ". Details öffnen." }));
     const clanBtn = state.clan || state.role === "guest" ? h("button", { class: "pl-clanchip", type: "button", "data-key": "clanchip", onClick: () => openClanSwitch(), "aria-label": state.clan ? `Clan ${state.clan.name}, wechseln` : "Clan wählen" }, icon("swap"), h("span", { text: state.clan ? state.clan.name : "Clan wählen" })) : null;
     const gear = iconButton("gear", "Einstellungen", { key: "gear", expanded: false, onClick: e => openGearMenu(e.currentTarget) });
-    const right = [syncBtn, ...nav.header.filter(i => i.id === "hilfe").map(() => iconButton("help", "Hilfe", { key: "hdr-help", onClick: () => ctx.openHelpContext(state.route) })),
+    const n = state.notifications, bell = n?.available ? iconButton("bell", "Benachrichtigungen" + (n.unreadCount ? ` · ${n.unreadCount} ungelesen` : ""), { key: "hdr-notify", onClick: () => ctx.openNotifications(),
+      badge: n.unreadCount ? h("span", { class: "pl-notify-count", "data-key": "notify-count", text: n.unreadCount > 99 ? "99+" : String(n.unreadCount) }) : null }) : null;
+    const right = [syncBtn, ...(bell ? [bell] : []), ...nav.header.filter(i => i.id === "hilfe").map(() => iconButton("help", "Hilfe", { key: "hdr-help", onClick: () => ctx.openHelpContext(state.route) })),
       ...(state.variant === "B" ? [iconButton("user", state.role === "guest" ? "Anmelden und Clan & Konto" : "Clan & Konto", { key: "hdr-account", onClick: () => ctx.navigate("clan-konto") })] : []), gear];
     header.replaceChildren(h("div", { class: "pl-header-in" },
       h("a", { class: "pl-brand", href: "#/plan", "aria-label": "CWL Planer, zum Plan" }, h("span", { class: "pl-mark" }, icon("bolt")), h("span", { text: "CWL" }), h("small", { class: "pl-muted", style: "font-size:10px;letter-spacing:.13em;font-weight:550;margin-left:-4px", text: "PLANER" })),

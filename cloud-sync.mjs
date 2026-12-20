@@ -1436,6 +1436,9 @@ cloud.account={
  }
 };
 window.CWLCloud=cloud;
+notifications.subscribe(()=>{try{window.dispatchEvent(new Event("cwl:notifications"))}catch{}});
+// Notifications (bell + dialog): the same model and commands as the dialog of the page; the shell renders them in its own header and dialog.
+cloud.notifications={model:()=>notifications.model(),subscribe:fn=>notifications.subscribe(fn),commands:{setFilter:f=>notifications.commands.setFilter(f),markRead:k=>notifications.commands.markRead(k),markVisible:()=>notifications.commands.markVisible()}};
 portableBackupUI.init();
 const stats=createCloudStats({
  sb,notify:message=>storage.toast(message),

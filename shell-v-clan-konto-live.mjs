@@ -97,7 +97,7 @@ export function renderAccountLive(ctx) {
       h("p", { class: "pl-hint", text: "Neue Einladungslinks findest du später unter „Aktive Einladungslinks“." }))) : null;
 
   const entry = e => disclosure("acc-audit:" + (e.key || e.who), false, h("summary", {}, h("b", { text: e.who }), h("span", { class: "pl-muted", text: " " + e.preview })), h("ul", {}, e.lines.map(l => h("li", { text: l }))));
-  const audit = m.hasClan ? surface({ title: "Änderungsverlauf" }, h("p", { class: "pl-muted", text: "Planänderungen und Freigaben zuerst. Weitere Aktivitäten aufklappen." }),
+  const audit = m.hasClan ? surface({ title: "Änderungsverlauf", cls: "pl-audit-section" }, h("p", { class: "pl-muted", text: "Planänderungen und Freigaben zuerst. Weitere Aktivitäten aufklappen." }),
     h("p", { class: "pl-hint", text: "Bis zu 150 Profilereignisse, die letzte gespeicherte Freigabe und für die Clanführung bis zu 40 Vorschläge." }),
     !m.audit || m.audit.empty ? h("p", { class: "pl-muted", text: m.audit ? "Noch keine gemeinsamen Änderungen." : "Noch keine Änderungen." }) : h("div", { class: "pl-stack", "data-key": "acc-audit" },
       m.audit.planning.length ? m.audit.planning.map(entry) : h("p", { class: "pl-hint", text: "In den zuletzt geladenen Einträgen sind keine konkreten Planänderungen belegt." }),
