@@ -69,3 +69,49 @@ test("Rueckfall: scheitert das Laden der Shell, bleibt die bestehende Oberflaech
   assert.equal(await page.evaluate(()=>[...document.body.children].filter(e=>e.style.display==="none").length),0,"nichts wurde ausgeblendet");
  });
 });
+
+test("TEST-Seite: Shell ist Standard, ?shell=0 merkt sich 'aus' und der Rueckfall bleibt; LIVE-Host und fremde Hosts laden nie",{timeout:120000},async()=>{
+ const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const mk=async host=>{
+   const ctx=await browser.newContext({viewport:{width:390,height:844}});
+   await ctx.route("**/*",route=>{
+    const u=new URL(route.request().url());
+    if(u.hostname!==host){route.abort();return}
+    const name=u.pathname.slice(1)||"cloud-app.html";
+    if(name==="cloud-sync.mjs"){route.fulfill({status:200,contentType:"text/javascript",body:"export {};"});return}
+    if(/^[a-zA-Z0-9_-]+\.(html|js|mjs|css)$/.test(name)&&fs.existsSync(path.join(root,name))){
+     route.fulfill({status:200,contentType:name.endsWith(".html")?"text/html":name.endsWith(".css")?"text/css":"text/javascript",body:fs.readFileSync(path.join(root,name))});return}
+    route.fulfill({status:404,body:""});
+   });
+   return {ctx,page:await ctx.newPage()};
+  };
+  // TEST site: on by default
+  let {ctx,page}=await mk("cwl-planer-test.github.io");
+  await page.goto("http://cwl-planer-test.github.io/cloud-app.html",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:20000});
+  assert.equal(await page.evaluate(()=>document.documentElement.dataset.shell),"on","Standard auf der TEST-Seite");
+  // opt out stays opted out, existing UI is the fallback
+  await page.goto("http://cwl-planer-test.github.io/cloud-app.html?shell=0",{waitUntil:"domcontentloaded"});await page.waitForTimeout(500);
+  assert.equal(await page.locator("#app-shell-root").count(),0);
+  await page.goto("http://cwl-planer-test.github.io/cloud-app.html",{waitUntil:"domcontentloaded"});await page.waitForTimeout(500);
+  assert.equal(await page.locator("#app-shell-root").count(),0,"'aus' bleibt gemerkt");
+  await page.goto("http://cwl-planer-test.github.io/cloud-app.html?shell=1",{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:20000});
+  await ctx.close();
+  // auth links never mount the shell, even on the TEST site
+  ({ctx,page}=await mk("cwl-planer-test.github.io"));
+  await page.goto("http://cwl-planer-test.github.io/cloud-app.html?type=recovery",{waitUntil:"domcontentloaded"});await page.waitForTimeout(800);
+  assert.equal(await page.locator("#app-shell-root").count(),0);
+  await ctx.close();
+  // LIVE host and unknown hosts: never, not even with the switch
+  for(const host of ["smolmig.github.io","example.com"]){
+   ({ctx,page}=await mk(host));
+   const loaded=[];page.on("request",r=>loaded.push(r.url()));
+   await page.goto("http://"+host+"/cloud-app.html?shell=1",{waitUntil:"domcontentloaded"});await page.waitForTimeout(800);
+   assert.equal(await page.locator("#app-shell-root").count(),0,host);
+   assert.ok(!loaded.some(u=>/shell-/.test(u)),host+": keine Shell-Datei angefragt");
+   await ctx.close();
+  }
+ }finally{await browser.close()}
+});

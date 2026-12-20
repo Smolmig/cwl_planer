@@ -8192,8 +8192,8 @@ window.CWLLegacy={
 </script>
 <script type="module" src="./cloud-sync.mjs?v=1.74.0"></script>
 <script>
-/* Neue Oberfläche (App-Shell): nur auf ausdrücklichen Schalter und nur auf TEST-/lokalen Hosts, Standard bleibt diese bestehende Oberfläche.
-   ?shell=1 schaltet sie in diesem Browser ein, ?shell=0 wieder aus. Rückfall: Schalter aus oder Laden/Starten schlägt fehl,
+/* Neue Oberfläche (App-Shell): nur auf der TEST-Seite und lokalen Hosts. Auf der TEST-Seite ist sie Standard, lokal nur auf ausdrücklichen Schalter; überall bleibt die bestehende Oberfläche der Rückfall.
+   ?shell=1 schaltet sie in diesem Browser ein, ?shell=0 wieder aus (auf der TEST-Seite bleibt „aus“ gemerkt). Rückfall: Schalter aus oder Laden/Starten schlägt fehl,
    dann bleibt diese Oberfläche unverändert sichtbar. Login-, Passwort-Reset- und Einladungslinks laden sie nie.
    Daten liefert window.CWLShellSource, sonst die Quelle aus dem bestehenden Profil (Vertrag: docs/APP_SHELL_INTEGRATION_PLAN.md, Abschnitt 6b).
    Vor einem Release auf LIVE wird die Host-Begrenzung bewusst aufgehoben (Release-Gate in der Matrix, Abschnitt 9). */
@@ -8202,8 +8202,9 @@ window.CWLLegacy={
  const host=location.hostname;
  if(!(["cwl-planer-test.github.io","localhost","127.0.0.1","[::1]",""].includes(host)||location.protocol==="file:"))return;
  const params=new URLSearchParams(location.search);
- try{const p=params.get("shell");if(p==="1")localStorage.setItem(KEY,"1");else if(p==="0")localStorage.removeItem(KEY)}catch{}
- let on=false;try{on=localStorage.getItem(KEY)==="1"}catch{}
+ const testSite=host==="cwl-planer-test.github.io";
+ try{const p=params.get("shell");if(p==="1")localStorage.setItem(KEY,"1");else if(p==="0"){if(testSite)localStorage.setItem(KEY,"0");else localStorage.removeItem(KEY)}}catch{}
+ let on=testSite;try{const v=localStorage.getItem(KEY);on=v==="1"||(testSite&&v!=="0")}catch{}
  if(!on)return;
  if(/(^|[#&?])(type=(recovery|invite|signup|magiclink)|access_token=|refresh_token=)/.test(location.hash)||["recovery","invite","signup","magiclink"].includes(params.get("type"))||params.has("invite"))return;
  (async()=>{
