@@ -579,35 +579,28 @@ test("Speicherstatus und Vize-Entwurf: Status der Cloud sichtbar, Einreichen ueb
  }finally{await browser.close();s.close()}
 });
 
-test("Bestehende Ansichten im Shell-Rahmen: Kader-Verwaltung laeuft im Shell, Zurueck bleibt im Shell, Dialoge der Altapp sind sichtbar, Altoberflaeche ist verborgen",{timeout:180000},async()=>{
+test("Keine Altoberflaeche im Shell-Rahmen: die Adresse der frueheren eingebetteten Kader-Ansicht fuehrt in den nativen Kader, Dialoge der Altapp erscheinen im Shell, die Altoberflaeche bleibt verborgen",{timeout:180000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
   await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
   const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
   await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shell=1&shelldebug=1#/kader/alle",{waitUntil:"domcontentloaded"});
-  await page.waitForSelector("#app-shell-root #view-members.active",{timeout:30000});
-  const st=await page.evaluate(()=>{const app=document.querySelector(".app"),vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0};
-   return {inShell:!!document.querySelector("#app-shell-root .app"),topbarHidden:getComputedStyle(document.querySelector(".app .topbar")).display==="none",rules:vis(document.getElementById("view-members")),
-    bottomnav:getComputedStyle(document.querySelector("nav.bottomnav")).display,hostedClass:app.classList.contains("shell-hosted")}});
-  assert.deepEqual(st,{inShell:true,topbarHidden:true,rules:true,bottomnav:"none",hostedClass:true});
+  await page.waitForSelector('#app-shell-root [data-key="kader-q"]',{timeout:30000});
+  const st=await page.evaluate(()=>({route:window.__planner.store.get().route,sub:window.__planner.store.get().sub||null,inShell:!!document.querySelector("#app-shell-root .app"),
+   legacyHidden:getComputedStyle(document.querySelector(".app")).display==="none",parent:document.querySelector(".app").parentElement.tagName,bottomnav:getComputedStyle(document.querySelector("nav.bottomnav")).display,
+   hosted:document.querySelector(".app").classList.contains("shell-hosted")}));
+  assert.deepEqual(st,{route:"kader",sub:null,inShell:false,legacyHidden:true,parent:"BODY",bottomnav:"none",hosted:false});
+  assert.equal(await page.locator("#app-shell-root .pl-legacy-host").count(),0);
   // a confirmation of the existing app (confirmInline) is the shell's own dialog and works; the old panel stays closed
   const dlg=await page.evaluate(async()=>{const p=confirmInline("Wirklich?",{title:"Test",confirmText:"Ja"});await new Promise(r=>setTimeout(r,200));
    const panel=document.querySelector("dialog.pl-dialog[open]"),visible=!!panel&&panel.getBoundingClientRect().width>0,legacyOpen=document.getElementById("inlineActionPanel").classList.contains("open");
    const btn=[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()==="Ja");btn.click();return {visible,legacyOpen,answer:await p}});
   assert.deepEqual(dlg,{visible:true,legacyOpen:false,answer:true});
-  // back button of the existing view stays inside the shell
-  await page.locator('#app-shell-root [data-key="host-back"]').click();
-  await page.waitForFunction(()=>window.__planner.store.get().route==="kader"&&!window.__planner.store.get().sub,null,{timeout:10000});
-  await page.waitForFunction(()=>!document.querySelector("#app-shell-root .app"),null,{timeout:10000});
-  const after=await page.evaluate(()=>({parent:document.querySelector(".app").parentElement.tagName,display:document.querySelector(".app").style.display,hosted:document.querySelector(".app").classList.contains("shell-hosted")}));
-  assert.deepEqual(after,{parent:"BODY",display:"none",hosted:false},"Altoberflaeche geht zurueck und bleibt verborgen");
-  // second visit works again (re-open after leaving)
-  await page.evaluate(()=>{location.hash="#/kader/alle"});
-  await page.waitForSelector("#app-shell-root #view-members.active",{timeout:10000});
   // Einstellungen sind nativ: keine Altoberflaeche im Rahmen (tests/shell-settings.test.cjs prueft Inhalt und Parität)
   await page.evaluate(()=>{location.hash="#/einstellungen/regeln"});await page.waitForSelector('#app-shell-root [data-key="cfg-days"]',{timeout:10000});
   assert.equal(await page.locator("#app-shell-root .app").count(),0);
+  assert.equal(await page.evaluate(()=>typeof window.CWLLegacy.host),"undefined","der Einbettungsmechanismus ist entfernt");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
@@ -671,26 +664,14 @@ test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version
  }finally{await browser.close();s.close()}
 });
 
-test("3b-3: alle Spielerfelder (Kader), ausfuehrliche Einsaetze und CWL-Saison laufen im Shell-Rahmen und fuehren zurueck",{timeout:120000},async()=>{
+test("3b-3: ausfuehrliche Einsaetze und CWL-Saison sind native Shell-Ansichten und fuehren zurueck",{timeout:120000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await withMounted(browser,s.address().port);
   await mountShell(page);
   const go=async(hash,route,sub=null)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(([r,u])=>{const st=window.__planner.store.get();return st.route===r&&(st.sub||null)===u},[route,sub],{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle?.())};
   await go("#/kader","kader");
-  assert.equal(await page.locator('#app-shell-root [data-key="kader-all"]').count(),1,"Link zu allen Spielerfeldern");
-  await page.locator('#app-shell-root [data-key="kader-all"]').click();
-  await page.waitForFunction(()=>window.__planner.store.get().sub==="alle");
-  await page.waitForSelector("#app-shell-root #view-members.active",{timeout:10000});
-  assert.ok(await page.locator("#app-shell-root #view-members .member").count()>0,"Spielerkarten der bestehenden Ansicht");
-  // a field only the existing view edits: the day rule button changes the existing data
-  const before=await page.evaluate(()=>JSON.stringify(window.CWLLegacy.getProfile().members[0].statuses));
-  await page.locator("#app-shell-root #view-members .member-edit-toggle").first().click();await page.locator("#app-shell-root #view-members .toggle-rules").first().click();
-  await page.locator("#app-shell-root #view-members .rulebtn:not(:disabled)").first().click();
-  assert.notEqual(await page.evaluate(()=>JSON.stringify(window.CWLLegacy.getProfile().members[0].statuses)),before,"Tagesregel ueber die bestehende Ansicht gespeichert");
-  await page.locator('#app-shell-root [data-key="host-back"]').click();
-  await page.waitForFunction(()=>window.__planner.store.get().route==="kader"&&!window.__planner.store.get().sub);
-  assert.equal(await page.locator("#app-shell-root .app").count(),0,"Altansicht nach dem Zurueck wieder weg");
+  assert.equal(await page.locator('#app-shell-root [data-key="kader-all"]').count(),0,"kein Link in eine eingebettete Altansicht: alle Spielerfelder sind im Kader selbst (tests/shell-members.test.cjs)");
   // Einsaetze
   await go("#/einsaetze","einsaetze");await page.locator('#app-shell-root [data-key="einsaetze-all"]').click();
   await page.waitForSelector('#app-shell-root [data-key^="sum:"]',{timeout:10000});
@@ -784,13 +765,13 @@ test("Review 4: Speicherstatus steht im Shell-Kopf jeder Ansicht (auch eingebett
   const chip=()=>page.locator('#app-shell-root [data-key="save-status"] .pl-chip');
   const flush=async()=>{await page.evaluate(()=>window.CWLLegacy.notify());await page.waitForTimeout(150)};
   // visible on a native view, on an embedded view and on the Einstellungen
-  for(const [h,r,u] of [["#/plan","plan",null],["#/kader/alle","kader","alle"],["#/einstellungen/regeln","einstellungen","regeln"],["#/statistik","statistik",null]]){
+  for(const [h,r,u] of [["#/plan","plan",null],["#/kader","kader",null],["#/einstellungen/regeln","einstellungen","regeln"],["#/statistik","statistik",null]]){
    await go(h,r,u);await flush();
    assert.match(await chip().innerText(),/gespeichert/,h);
    assert.match(await chip().getAttribute("class"),/good/,h+": gespeichert ist gruen");
   }
   // status changes WITHOUT any render of the existing app (only the notify of status()) reach the shell
-  await go("#/kader/alle","kader","alle");
+  await go("#/kader","kader",null);
   await page.evaluate(()=>{window.__ss={text:"Cloud: Speichern fehlgeschlagen",error:true,conflict:false,offline:false}});await flush();
   assert.match(await chip().innerText(),/fehlgeschlagen/);assert.match(await chip().getAttribute("class"),/warn/,"Fehler ist ein Warnton");
   await page.evaluate(()=>{window.__ss={text:"Cloud: Konflikt – neu laden",error:true,conflict:true,offline:false}});await flush();

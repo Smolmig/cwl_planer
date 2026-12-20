@@ -5,9 +5,7 @@ import { createStore } from "./shell-store.mjs?v=1.74.0";
 import { createThemeController } from "./shell-theme.mjs?v=1.74.0";
 import { createShell, renderMehr } from "./shell-shell.mjs?v=1.74.0";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
-import { openDialog, button, enableSpotlight, iconButton, emptyState } from "./shell-c-ui.mjs?v=1.74.0";
-import { STATS_SECTION } from "./shell-stats-frame.mjs?v=1.74.0";
-import { statsTabs } from "./shell-c-stats-tabs.mjs?v=1.74.0";
+import { openDialog, button, enableSpotlight, iconButton } from "./shell-c-ui.mjs?v=1.74.0";
 import { STORAGE_NOTICE } from "./shell-c-guest-notice.mjs?v=1.74.0";
 import { topicsForContext, topicsFor, topicById } from "./shell-help-content.mjs?v=1.74.0";
 import { createEmptySource, assertSource } from "./shell-source.mjs?v=1.74.0";
@@ -318,47 +316,17 @@ export async function mountPlanner(root, opts = {}) {
       toast: text => ctx.toast(String(text)), navigate: (route, sub) => ctx.navigate(route, sub), now,
     });
   }
-  // Existing views inside the shell frame (source.host): one persistent container, the existing module does the work.
-  const hostEl = h("div", { class: "pl-legacy-host", "data-key": "legacy-host" });
-  let hosted = null, hostResult = null;
-  const BACK_IDS = ["activityGoldpassBack", "clanManagementBack", "cloudAccountBack", "cwlArchiveBack", "cwlSeasonBack", "goldpassBack", "installBack", "moreSettingsBack", "updatesBack", "helpClose"].map(i => "#" + i).join(",");
-  const BACK = { einstellungen: "einstellungen", plan: "plan", hilfe: "hilfe" };
-  hostEl.addEventListener("click", e => { // the "Zurück zu Mehr" buttons of the existing views lead back inside the shell, not to the hidden existing menu
-    const back = e.target.closest?.(BACK_IDS); if (!back || !hostEl.contains(back)) return;
-    e.preventDefault(); e.stopImmediatePropagation();
-    const st = store.get(); ctx.navigate(BACK[st.route] || (st.route === "clan-tools" && st.variant === "B" ? "clan-tools" : "mehr"));
-  }, true);
-  const SUB_BACK = { kader: ["kader", "Zurück zum Kader"] }; // the existing view has no back button of its own
-  const hostedPage = () => { const s = store.get(), b = s.sub === "alle" ? SUB_BACK[s.route] : null;
-    return h("div", { class: "pl-page" }, b ? h("div", { class: "pl-actions", style: "margin-bottom:10px" }, button("‹ " + b[1], { variant: "quiet", key: "host-back", onClick: () => ctx.navigate(b[0]) })) : null, s.route === "statistik" ? statsTabs(ctx, s.sub) : null, hostEl); };
-  // Runs AFTER the page is in the document: the existing views look their elements up by id.
-  function activateHost(name) {
-    if (hosted === name) return;
-    leaveHost(); hostEl.replaceChildren();
-    if (!source.host.attach(hostEl)) { hostResult = { ok: false, reason: "unavailable" }; hosted = name; }
-    else { hostResult = source.host.open(name); hosted = name; }
-    if (!hostResult.ok) {
-      source.host.detach();
-      hostEl.replaceChildren(emptyState({ title: "Gerade nicht verfügbar", message: hostResult.reason === "not_available" ? "Diese Ansicht steht mit deiner Rolle oder diesem Clan gerade nicht zur Verfügung." : "Die bestehende Ansicht konnte nicht geöffnet werden. Bitte lade die Seite neu.", iconName: "alert" }));
-    }
-  }
-  const leaveHost = () => { if (hosted) { if (hostResult?.ok) source.host.detach(); hosted = null; hostResult = null; } };
   async function renderRoute() {
     const token = ++renderToken;
     const s = store.get();
     const fn = await VIEW_LOADERS[s.route]();
     if (token !== renderToken) return;
     const snap = captureUi(shell.main);
-    let hostName = source.host && source.hosted ? source.hosted(s.route, s.sub) : null;
-    if (hostName && s.route === "statistik" && (!can(s.role, "statsPrivate") || !s.clan)) hostName = null; // locked or clan-less: the shell says so itself instead of the old copy
-    if (!hostName) leaveHost();
-    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : hostName ? hostedPage() : await fn(ctx);
+    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : await fn(ctx);
     if (token !== renderToken) return;
     const sameRoute = lastRoute === s.route + "/" + s.sub;
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
-    if (hostName) activateHost(hostName);
-    if (hostName === "stats" && hostResult?.ok) source.host.statsSection?.(STATS_SECTION[s.sub ?? ""] || "overview");
     if (s.route !== "ext") extHost.leave();
     restoreUi(shell.main, snap, !sameRoute);
     lastRoute = s.route + "/" + s.sub;

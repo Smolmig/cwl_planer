@@ -14,9 +14,9 @@
 //   readWorkspace()            optional: current data fields only (no view state), for in-place refresh
 //   commands                   optional: { confirmDay(day, ids), unlockDay(day), updateMember(id, patch) } -> {ok, reason?}; the live app
 //                              applies them with its own rules and save path, the shell then follows via subscribe. Absent: the shell edits its own store (fixtures).
-//   host, hosted(route, sub)   optional: existing views shown inside the shell frame (host.attach(el), host.open(name) -> {ok, reason?}, host.detach()); hosted() names the view for a route or null
 //   unwired                    optional: parts the source does not connect yet ("stats"|"access"|"actions"); views say so instead of showing empty/0
 //   stats                      optional: { model(), subscribe(cb), load(force) } read model of the statistics of the existing app (clan war history, same rows as its panels)
+//   rosterSync                 optional: { embed(elements) -> {check(), apply(), emergency(), autoChanged(ev), destroy()} } Clash comparison of the Kader page on the shell's nodes (ids of the existing page)
 //   members                    optional: { add(name), addMany(text), importFile(file), template(), bulk(field,value,ids), removeSelected(ids), removeAll(), removeOne(id), setSort(v), setMetric(v) } roster tools of the Kader page; same functions as the buttons of the existing page
 //   settings                   optional: { config(), setConfig(field,value), profiles(), localProfile(action,arg), importBackup(file), backup(elements) } settings pages (CWL base data, local profiles, backup); same functions as the existing settings
 //   subscribe(cb)              optional: cb() after the data behind readWorkspace() changed; returns an unsubscribe function

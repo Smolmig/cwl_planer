@@ -150,12 +150,6 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  * Source for the shell inside the existing app page. `win` is the page window (injectable for tests).
  * Unavailable parts stay honest: no clan list, no access list, no management cases, no public lookup, no refresh.
  */
-/** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
-const HOSTED = {
-  kader: { alle: "members" },
-};
-export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? null;
-
 const ACCOUNT_COMMANDS = ["selectClan", "refresh", "logout", "saveAlias", "createClan", "join", "createInvite", "copyNewInvite", "changeRole", "removeMember", "unblock", "copyInvite", "editInvite", "revokeInvite", "leaveClan", "deleteClan", "signIn", "signUp", "forgotOpen", "forgotBack", "forgotSend", "recover", "inviteName", "inviteJoin", "inviteAuth", "inviteClose"];
 const INACTIVE_STATS = Object.freeze({ ready: false, loading: false, active: false, clanId: null, version: 0, error: null, wars: [], attacks: [], missedEvents: [], groups: [], conflicts: [], memberTags: [], memberProfiles: [], collector: null });
 
@@ -163,8 +157,7 @@ export function createLegacySource(win = globalThis) {
   const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), memberView: win.CWLLegacy?.getMembersView?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
-    kind: "cloud", hosted: hostedViewFor,
-    get host() { return win.CWLLegacy?.host || null; },
+    kind: "cloud",
     get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["actions", "report"], // not connected yet: views say so instead of showing empty/0
     roster: createUnavailableRosterSource(),
     // "Aktualisieren" on the statistics reloads the clan's war history through the existing statistics module (same query, same reconciliation).
@@ -237,6 +230,8 @@ export function createLegacySource(win = globalThis) {
       importBackup: file => win.CWLLegacy?.commands?.importBackup?.(file) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       backup: elements => win.CWLCloud?.embed?.backup?.(elements) ?? null,
     },
+    /** Clash comparison of the Kader page on the shell's own nodes (same functions as the existing page: compare, apply, emergency editing, automatic comparison). */
+    rosterSync: { embed: els => win.CWLCloud?.embed?.roster?.(els) ?? null },
     /** Roster tools of the Kader page: add, many, import, template, selection tools (local lists), remove, display sort/metric; same functions as the buttons of the existing page. */
     members: {
       add: name => win.CWLLegacy?.commands?.members?.add?.(name) ?? Promise.resolve({ ok: false, reason: "unavailable" }),

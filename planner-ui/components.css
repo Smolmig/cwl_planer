@@ -252,15 +252,11 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-upd-head{display:flex;flex-wrap:wrap;align-items:center;gap:8px}
 .pl-savestatus{margin:0 0 10px}
 
-/* Bestehende Ansichten im Shell-Rahmen: Kopfzeile der Altoberfläche entfällt, die Ansicht füllt den Inhaltsbereich */
-.pl-legacy-host .app.shell-hosted{display:block;max-width:none;margin:0;padding:0}
-.pl-legacy-host .app.shell-hosted>.topbar{display:none}
 .pl-suggestion{padding:12px 0;border-top:1px solid var(--pl-line,rgba(255,255,255,.08))}.pl-suggestion:first-child{border-top:0;padding-top:0}.pl-suggestion .pl-steps{margin:8px 0}
 .pl-statusbar{width:100%;max-width:calc(var(--pl-content-max) + 2*var(--pl-pad));margin:0 auto;padding:8px max(var(--pl-pad),env(safe-area-inset-right)) 0 max(var(--pl-pad),env(safe-area-inset-left));display:grid;gap:8px}.pl-statusbar[hidden]{display:none}.pl-statusbar .pl-savestatus{margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}
 .pl-dayrules{display:grid;grid-template-columns:repeat(auto-fill,minmax(52px,1fr));gap:6px}.pl-dayrule{display:grid;gap:2px;justify-items:center;padding:8px 4px;border-radius:var(--pl-r-sm,10px);border:1px solid var(--pl-glass-line,rgba(255,255,255,.12));background:transparent;color:inherit;font:inherit;cursor:pointer;font-size:12px}.pl-dayrule:disabled{opacity:.55;cursor:not-allowed}.pl-dayrule.must{border-color:var(--pl-gold);color:var(--pl-gold)}.pl-dayrule.out{border-color:var(--pl-danger,#f87171);color:var(--pl-danger,#f87171)}
 
 /* Statistik im Shell-Rahmen: die vier Reiter (Überblick, Spieler, Vergleich, Verlauf) stellt die Shell; die sechs alten Reiter bleiben als Auswahl der Panels verborgen. */
-.pl-legacy-host .app.shell-hosted #statsSectionTabs{display:none}
 .pl-statsframe{margin-bottom:10px}
 /* Statistik Überblick (nativ) */
 .pl-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
@@ -824,3 +820,15 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-app .pl-member .pl-row-pick{display:flex;align-items:center;gap:8px;min-width:0}
 .pl-app .pl-member .pl-row-text{display:grid;min-width:0}
 @media (max-width:520px){.pl-app .pl-member{grid-template-columns:minmax(0,1fr)}.pl-app .pl-member .pl-ctl{justify-content:flex-start}}
+
+/* Kader: Clash-Abgleich */
+.pl-app [data-key="roster-panel"] [hidden],.pl-app [data-key="roster-panel"] [hidden].pl-stack,.pl-app [data-key="roster-panel"] [hidden].pl-check,.pl-app [data-key="roster-panel"] [hidden].pl-btn,.pl-app [data-key="roster-panel"] [hidden].pl-hint{display:none!important}
+.pl-app [hidden].pl-surface[data-roster-id="cloudMembersTools"]{display:none!important}
+.pl-app [data-key="roster-panel"] .pl-btn{justify-self:start}
+.pl-app [data-key="roster-panel"] [data-key="roster-status"].error,.pl-app [data-key="roster-panel"] .error{color:var(--pl-bad)}
+.pl-app [data-key="roster-diff"] p{margin:2px 0;color:var(--pl-text)}
+.pl-app [data-key="roster-diff"] p:not([style]){padding-left:4px}
+.pl-app [data-key="roster-diff"] p[style]{margin-top:10px}
+.pl-app [data-key="roster-warn"]{display:grid;gap:10px;padding:12px;border:1px solid var(--pl-line);border-left:3px solid var(--pl-warn,#d9a406);border-radius:var(--pl-radius-ctl)}
+.pl-app [data-key="roster-warn"] label{display:grid;gap:6px}
+.pl-app [data-key="roster-warn"] select{width:100%;min-height:var(--pl-touch);background:var(--pl-bg);color:var(--pl-text);border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);padding:8px 10px}

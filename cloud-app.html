@@ -8265,36 +8265,6 @@ window.CWLLegacy={
  getPlannedLineups:()=>lastPlan?.dayPlans||[],
  // The plan exactly as this app computed and shows it (API locks, strategic plan, 1 to 7 days). The shell reads it, it never recomputes.
  // Cloud save badge and the open Vize draft, read-only (new shell shows them; the legacy badge stays the source).
-// Existing views inside the shell frame (until their native shell views exist): the whole `.app` block moves into the shell's host
- // container, only the requested view is active; the existing module does all the work (same code, same data, same rules).
- host:(()=>{
-  let anchor=null,opened=null;
-  const views={stats:"view-stats",management:"view-clan-management",goldpass:"view-goldpass","activity-goldpass":"view-activity-goldpass",archive:"view-archive",account:"view-account",members:"view-members",summary:"view-summary",help:"view-help",season:"view-cwl-season",
-   backup:"view-more-settings",rules:"view-more-settings",appearance:"view-more-settings","local-profiles":"view-more-settings"};
-  const openers={
-   stats:()=>document.querySelector('[data-view="stats"]')?.click(),
-   management:()=>window.CWLClanManagementView?.open?.(),
-   goldpass:()=>openGoldpassPreview(),
-   "activity-goldpass":()=>openActivityGoldpass(),
-   archive:()=>{showPlannerView("archive");window.CWLGroupArchive?.open?.()},
-   account:()=>showPlannerView("account"),help:()=>{window.__previousPlannerView="more";openHelpPage()},members:()=>showPlannerView("members"),summary:()=>showPlannerView("summary"),
-   season:()=>{showPlannerView("cwl-season");window.CWLSeasonView?.render?.()},
-   backup:()=>openMoreSettings("backup"),rules:()=>openMoreSettings("rules"),appearance:()=>openMoreSettings("appearance"),
-   "local-profiles":()=>openMoreSettings("profiles")};
-  const app=()=>document.querySelector(".app");
-  return{
-   names:Object.keys(openers),
-   attach(container){const a=app();if(!a||!container)return false;if(!anchor){anchor=document.createComment("cwl-app-home");a.before(anchor)}
-    container.append(a);a.classList.add("shell-hosted");a.style.display="";return true},
-   // {ok, reason?}: the existing module decides whether the view may open (role, API clan); an inactive view is reported, not faked.
-   open(name){const f=openers[name];if(!f)return{ok:false,reason:"unknown_view"};
-    try{f()}catch(error){console.warn("Altansicht nicht geöffnet",error);return{ok:false,reason:"open_failed"}}
-    opened=name;return document.getElementById(views[name])?.classList.contains("active")?{ok:true}:{ok:false,reason:"not_available"}},
-   detach(){const a=app();if(!a)return;a.classList.remove("shell-hosted");a.style.display="none";if(anchor?.parentNode)anchor.after(a);opened=null},
-   // Statistics: the shell has its own tab bar (four tabs) and switches the existing panels; returns the section that is active.
-   statsSection(name){const api=window.CWLCloudStats;if(!api?.setSection)return null;try{return name?api.setSection(name):api.getSection()}catch(error){console.warn("Statistikbereich nicht gewechselt",error);return null}},
-   get opened(){return opened}};
- })(),
  // Local profiles of the offline planner (name, size) and the time of the last manual backup, for the profile and backup pages of the shell.
  getProfiles:()=>({cloud:!!window.CWLCloud?.active,activeId:state.id,lastBackupAt:uiSettings.lastBackupAt||null,
   items:app.profiles.map(p=>({id:p.id,name:p.name,members:(p.members||[]).length,archives:(p.archives||[]).length}))}),

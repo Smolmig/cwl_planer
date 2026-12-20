@@ -13,7 +13,9 @@ const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
 const SUPABASE_PUBLISHABLE_KEY="sb_publishable_ej03YPfIYRjQZuASAWi1yg_I0VLmayy";
 const sb=createClient(SUPABASE_URL,SUPABASE_PUBLISHABLE_KEY,
  {auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
-const $=id=>document.getElementById(id);
+// The shell shows the roster comparison on its own nodes (cloud.embed.roster): while they are registered the same code writes to them.
+const elementOverrides=new Map();
+const $=id=>elementOverrides.get(id)||document.getElementById(id);
 const text=(id,value)=>{if($(id)){$(id).textContent=value;if(/^(inviteWelcome|cloudRole$|cloudSyncFeedback$)/.test(id))notifyAccount()}};
 const toggle=(id,show)=>{if($(id)){$(id).hidden=!show;if(id.startsWith("inviteWelcome"))notifyAccount()}};
 const storage=window.CWLLegacy;
@@ -1527,6 +1529,23 @@ cloud.embed={
    // false = cancelled in the confirmation (or the clan changed meanwhile): nothing was replaced, so no success message
    importPlan:async input=>{try{return await importCloud(input)?{ok:true}:{ok:false,reason:"cancelled",message:""}}catch(e){console.warn("Cloud Planner:",e);return{ok:false,message:e?.message||String(e)}}},
    exportPlan:()=>run(()=>exportCloud())}},
+ /* Roster comparison (Mitglieder abgleichen, Clash-Vergleich, Notfallbearbeitung, automatischer Abgleich) on the shell's own nodes: the same functions
+    (safeRosterRefresh, applyRoster, enableRosterEmergency, onAutoRosterChange) write to the nodes registered here; ids are the ones of the existing page. */
+ roster(elements){
+  const ids=Object.keys(elements||{}),status=["cloudRosterStatus","autoRosterStatus","cloudEmergencyStatus"],lists=["cloudRosterDiff","cloudDepartedWarnings"];
+  for(const id of ids){
+   const own=document.getElementById(id),el=elements[id];
+   if(own&&own!==el){ // adopt what the page already showed (an automatic comparison may have run before the shell view existed)
+    el.hidden=own.hidden;
+    if(status.includes(id)){el.textContent=own.textContent;el.classList.toggle("error",own.classList.contains("error"));if(own.hasAttribute("data-cwl-loading"))el.setAttribute("data-cwl-loading","true")}
+    if(lists.includes(id))el.replaceChildren(...[...own.childNodes].map(n=>n.cloneNode(true)));
+   }
+   elementOverrides.set(id,el);
+  }
+  try{refreshRosterEmergencyUI();syncAutoRosterSetting();cloud.afterRender?.()}catch(e){console.warn("Cloud Planner:",e)}
+  const guard=async f=>{try{await f()}catch(err){error(err)}};
+  return{check:()=>guard(safeRosterRefresh),apply:()=>guard(applyRoster),emergency:()=>guard(enableRosterEmergency),autoChanged:ev=>guard(()=>onAutoRosterChange(ev)),
+   destroy(){for(const id of ids)if(elementOverrides.get(id)===elements[id])elementOverrides.delete(id)}}},
  async activityMembers(){const module=await import("./cwl-activity-member-view.mjs?v=1.74.0");
   return {create:options=>module.createActivityMemberView({...options,api:request=>cloud.activityMemberRequest(request)})}}
 };
@@ -2940,8 +2959,10 @@ async function applyRoster(){
  await ensureSaved();
  requireCurrentContext();
  const currentRoster=roster;
- const decisions=new Map([...document.querySelectorAll("#cloudDepartedWarnings .cloud-missing-choice")]
-   .map(select=>[select.dataset.playerId,select.value]));
+ // The decisions live in the page's own box or, when the shell hosts the comparison, in the shell's box (element override).
+ const shellBox=typeof elementOverrides!=="undefined"?elementOverrides.get("cloudDepartedWarnings"):null;
+ const choices=shellBox?shellBox.querySelectorAll(".cloud-missing-choice"):document.querySelectorAll("#cloudDepartedWarnings .cloud-missing-choice");
+ const decisions=new Map([...choices].map(select=>[select.dataset.playerId,select.value]));
  if(rosterDiff.critical.some(item=>!["keep","remove"].includes(decisions.get(item.member.id))))
   throw Error("Bitte für alle Spieler in einer Aufstellung entscheiden, bevor du den Abgleich übernimmst.");
  if(rosterDiff.unusuallyManyDeparted){
@@ -3432,7 +3453,7 @@ async function safeRosterRefresh(){
 bind("cloudFetchRoster","click",safeRosterRefresh);bind("cloudApplyRoster","click",applyRoster);
 bind("cloudMembersSyncBtn","click",safeRosterRefresh);
 bind("cloudEmergencyEnable","click",enableRosterEmergency);
-$("settingsAutoRoster").addEventListener("change",ev=>{
+function onAutoRosterChange(ev){
  // This control only resumes a legacy opt-out. No silent preference migration,
  // and no UI action can grant an observer permission to write roster changes.
  if(!clanId||!cloud.active||!cloud.hasApiClan?.()||!["owner","editor"].includes(role)||!ev.target.checked){
@@ -3443,7 +3464,8 @@ $("settingsAutoRoster").addEventListener("change",ev=>{
  if(!isAutoRosterEnabled()){text("autoRosterStatus","Einstellung konnte nicht gespeichert werden. Bitte erneut versuchen.");return}
  text("autoRosterStatus","Automatischer Abgleich wieder aktiviert.");
  autoRosterChecks.delete(clanId);maybeAutoRoster(true).catch(console.warn);
-});
+}
+document.getElementById("settingsAutoRoster").addEventListener("change",onAutoRosterChange);
 bind("cloudManualOne","click",()=>{ $("addMemberBtn").click(); });
 bind("cloudManualMany","click",()=>{ $("multiAddBtn").click(); });
 bind("cloudManualFile","click",()=>{ $("membersFile").click(); });

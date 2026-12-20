@@ -4,6 +4,7 @@ import { surface, list, row, chip, check, segmented, field, banner, emptyState, 
 import { can } from "./shell-permissions.mjs?v=1.74.0";
 import { participants } from "./shell-plan-adapter.mjs?v=1.74.0";
 import { draftBanner } from "./shell-c-save-status.mjs?v=1.74.0";
+import { rosterPanel, ROSTER_COPY } from "./shell-c-roster-panel.mjs?v=1.74.0";
 import { manageSurface, bulkBar, sortControls, performanceChip, selectBox, MEMBER_COPY } from "./shell-c-member-tools.mjs?v=1.74.0";
 
 // Cloud profiles mark left players; the existing app locks their switches, so does the shell.
@@ -35,13 +36,14 @@ export function renderKader(ctx) {
       check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v }), { disabled: !editable || former(m), key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
       ctx.source.memberDetail ? button("Details", { variant: "quiet", key: "detail:" + m.id, onClick: () => ctx.openMemberDetail(m.id), title: `Details zu ${m.name}` }) : null,
       check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || former(m), key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
-  if (ctx.source.host && !selectionTools) page.append(surface({ flush: true, title: "Mitglieder verwalten" }, list([row({ title: "Hinzufügen, Importieren, Löschen", sub: "Mitglieder hinzufügen oder importieren, Reihenfolge, Mehrfachauswahl und Entfernen in der bestehenden Mitgliederansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("kader", "alle"), key: "kader-all" })])));
+  const sync = rosterPanel(ctx);
+  if (sync) page.append(sync);
   const sorter = tools ? sortControls(ctx) : null;
   if (canAdd) page.append(manageSurface(ctx));
   page.append(surface({}, searchbar, sorter, view?.coverage ? h("p", { class: "pl-hint", role: "status", text: view.coverage }) : null));
   const selectToggle = selectionTools && state.members.length ? button(selecting ? "☑ Auswahl aktiv" : "☑ Mehrfachauswahl", { variant: selecting ? "primary" : "quiet", key: "m-select", title: selecting ? "Mehrfachauswahl verlassen" : "Mehrere Spieler auswählen",
     onClick: () => ctx.set(s => ({ kader: { ...s.kader, selecting: !s.kader.selecting, selected: [] } })) }) : null;
   if (selecting) page.append(bulkBar(ctx, rows.map(m => m.id)));
-  page.append(surface({ flush: true, title: `${rows.length} Spieler`, actions: selectToggle }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: state.members.length ? "Kein Spieler entspricht dem Filter." : "Noch keine Mitglieder. " + (selectionTools ? MEMBER_COPY.emptyLocal : "") })));
+  page.append(surface({ flush: true, title: `${rows.length} Spieler`, actions: selectToggle }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: state.members.length ? "Kein Spieler entspricht dem Filter." : "Noch keine Mitglieder. " + (selectionTools ? MEMBER_COPY.emptyLocal : view?.cloud && !view.viewer ? ROSTER_COPY.emptyLinked : "") })));
   return page;
 }
