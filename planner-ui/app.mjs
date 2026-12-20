@@ -285,13 +285,15 @@ export async function mountPlanner(root, opts = {}) {
   // Existing views inside the shell frame (source.host): one persistent container, the existing module does the work.
   const hostEl = h("div", { class: "pl-legacy-host", "data-key": "legacy-host" });
   let hosted = null, hostResult = null;
-  const BACK = { einstellungen: "einstellungen" };
+  const BACK = { einstellungen: "einstellungen", plan: "plan" };
   hostEl.addEventListener("click", e => { // the "Zurück zu Mehr" buttons of the existing views lead back inside the shell, not to the hidden existing menu
     const back = e.target.closest?.('[id$="Back"]'); if (!back || !hostEl.contains(back)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const st = store.get(); ctx.navigate(BACK[st.route] || (st.route === "clan-tools" && st.variant === "B" ? "clan-tools" : "mehr"));
   }, true);
-  const hostedPage = () => h("div", { class: "pl-page" }, hostEl);
+  const SUB_BACK = { kader: ["kader", "Zurück zum Kader"], einsaetze: ["einsaetze", "Zurück zu Einsätzen"] }; // the existing views of these two have no back button of their own
+  const hostedPage = () => { const s = store.get(), b = s.sub === "alle" ? SUB_BACK[s.route] : null;
+    return h("div", { class: "pl-page" }, b ? h("div", { class: "pl-actions", style: "margin-bottom:10px" }, button("‹ " + b[1], { variant: "quiet", key: "host-back", onClick: () => ctx.navigate(b[0]) })) : null, hostEl); };
   // Runs AFTER the page is in the document: the existing views look their elements up by id.
   function activateHost(name) {
     if (hosted === name) return;

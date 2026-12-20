@@ -69,7 +69,7 @@ export function renderPlan(ctx) {
     h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size, state.days ?? 7), "Rotation")),
     h("p", { class: "pl-hint", style: "margin-top:6px", text: state.planSource === "app" ? "Die Teamgröße kommt aus den Einstellungen dieses Plans." : "Größe laut Clash-Saisondaten bestätigt (Vorschau: Fixture). Sie lässt sich nicht manuell ändern." }));
 
-  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, surface({}, daybar), dayCard), h("div", { class: "pl-stack" }, side, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
+  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, surface({}, daybar), dayCard), h("div", { class: "pl-stack" }, side, ctx.source.host && !state.localProfile ? surface({ flush: true, title: "CWL aktuell" }, list([row({ title: "Gruppenstand und Runden", sub: "Aktuelle Liga im Überblick (bestehende Ansicht)", lead: "archive", chevron: true, onClick: () => ctx.navigate("plan", "saison"), key: "plan-season" })])) : null, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
   return page;
 }
 

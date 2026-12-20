@@ -8113,7 +8113,7 @@ window.CWLLegacy={
  // container, only the requested view is active; the existing module does all the work (same code, same data, same rules).
  host:(()=>{
   let anchor=null,opened=null;
-  const views={stats:"view-stats",management:"view-clan-management",goldpass:"view-goldpass","activity-goldpass":"view-activity-goldpass",archive:"view-archive",account:"view-account",
+  const views={stats:"view-stats",management:"view-clan-management",goldpass:"view-goldpass","activity-goldpass":"view-activity-goldpass",archive:"view-archive",account:"view-account",members:"view-members",summary:"view-summary",season:"view-cwl-season",
    backup:"view-more-settings",rules:"view-more-settings",appearance:"view-more-settings","local-profiles":"view-more-settings"};
   const openers={
    stats:()=>document.querySelector('[data-view="stats"]')?.click(),
@@ -8121,7 +8121,8 @@ window.CWLLegacy={
    goldpass:()=>openGoldpassPreview(),
    "activity-goldpass":()=>openActivityGoldpass(),
    archive:()=>{showPlannerView("archive");window.CWLGroupArchive?.open?.()},
-   account:()=>showPlannerView("account"),
+   account:()=>showPlannerView("account"),members:()=>showPlannerView("members"),summary:()=>showPlannerView("summary"),
+   season:()=>{showPlannerView("cwl-season");window.CWLSeasonView?.render?.()},
    backup:()=>openMoreSettings("backup"),rules:()=>openMoreSettings("rules"),appearance:()=>openMoreSettings("appearance"),
    "local-profiles":()=>openMoreSettings("profiles")};
   const app=()=>document.querySelector(".app");

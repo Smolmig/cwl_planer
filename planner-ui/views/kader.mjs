@@ -1,5 +1,5 @@
 import { h } from "../dom.mjs";
-import { surface, list, chip, check, segmented, field, banner, emptyState, button } from "../components/ui.mjs";
+import { surface, list, row, chip, check, segmented, field, banner, emptyState, button } from "../components/ui.mjs";
 import { can } from "../permissions.mjs";
 import { participants } from "../plan-adapter.mjs";
 import { saveStatusLine, draftBanner } from "../components/save-status.mjs";
@@ -27,6 +27,7 @@ export function renderKader(ctx) {
     h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null,
       check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v }), { disabled: !editable || former(m), key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
       check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || former(m), key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
+  if (ctx.source.host) page.append(surface({ flush: true, title: "Weitere Angaben" }, list([row({ title: "Alle Spielerfelder bearbeiten", sub: "Rotation, Zieltage, Tagesregeln, Rathaus, Notizen, Reihenfolge, Hinzufügen und Entfernen", lead: "tools", chevron: true, onClick: () => ctx.navigate("kader", "alle"), key: "kader-all" })])));
   page.append(surface({}, tools), surface({ flush: true, title: `${rows.length} Spieler` }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: "Kein Spieler entspricht dem Filter." })));
   return page;
 }

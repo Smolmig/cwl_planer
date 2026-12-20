@@ -68,7 +68,7 @@ export function buildNavigation(variant, role) {
 export const EXISTING_APP_URL = new URL("../cloud-app.html", import.meta.url).href;
 
 /** Allowed sub-routes per route (deep links). Everything else falls back to the route itself. */
-const SUBROUTES = Object.freeze({ "clan-tools": CLAN_TOOL_ENTRIES.map(e => e.id), "clan-konto": ["altdaten"], einstellungen: ["regeln", "profile", "backup"] });
+const SUBROUTES = Object.freeze({ "clan-tools": CLAN_TOOL_ENTRIES.map(e => e.id), "clan-konto": ["altdaten"], einstellungen: ["regeln", "profile", "backup"], kader: ["alle"], einsaetze: ["alle"], plan: ["saison"] });
 
 export function parseHash(hash) {
   let parts;

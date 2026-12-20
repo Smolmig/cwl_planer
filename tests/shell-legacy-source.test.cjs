@@ -657,3 +657,38 @@ test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version
   assert.equal(await page.locator('#app-shell-root [data-key="install-steps"] li').count()>0,true);
  }finally{await browser.close();s.close()}
 });
+
+test("3b-3: alle Spielerfelder (Kader), ausfuehrliche Einsaetze und CWL-Saison laufen im Shell-Rahmen und fuehren zurueck",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await mountShell(page);
+  const go=async(hash,route,sub=null)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(([r,u])=>{const st=window.__planner.store.get();return st.route===r&&(st.sub||null)===u},[route,sub],{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle?.())};
+  await go("#/kader","kader");
+  assert.equal(await page.locator('#app-shell-root [data-key="kader-all"]').count(),1,"Link zu allen Spielerfeldern");
+  await page.locator('#app-shell-root [data-key="kader-all"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().sub==="alle");
+  await page.waitForSelector("#app-shell-root #view-members.active",{timeout:10000});
+  assert.ok(await page.locator("#app-shell-root #view-members .member").count()>0,"Spielerkarten der bestehenden Ansicht");
+  // a field only the existing view edits: the day rule button changes the existing data
+  const before=await page.evaluate(()=>JSON.stringify(window.CWLLegacy.getProfile().members[0].statuses));
+  await page.locator("#app-shell-root #view-members .member-edit-toggle").first().click();await page.locator("#app-shell-root #view-members .toggle-rules").first().click();
+  await page.locator("#app-shell-root #view-members .rulebtn:not(:disabled)").first().click();
+  assert.notEqual(await page.evaluate(()=>JSON.stringify(window.CWLLegacy.getProfile().members[0].statuses)),before,"Tagesregel ueber die bestehende Ansicht gespeichert");
+  await page.locator('#app-shell-root [data-key="host-back"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="kader"&&!window.__planner.store.get().sub);
+  assert.equal(await page.locator("#app-shell-root .app").count(),0,"Altansicht nach dem Zurueck wieder weg");
+  // Einsaetze
+  await go("#/einsaetze","einsaetze");await page.locator('#app-shell-root [data-key="einsaetze-all"]').click();
+  await page.waitForSelector("#app-shell-root #view-summary.active",{timeout:10000});
+  await page.locator('#app-shell-root [data-key="host-back"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze"&&!window.__planner.store.get().sub);
+  // CWL season: no link for the local profile (the existing app shows the entry only with live data), reachable by URL, back leads to the plan
+  assert.equal(await page.locator('#app-shell-root [data-key="plan-season"]').count(),0);
+  await go("#/plan/saison","plan","saison");
+  await page.waitForSelector("#app-shell-root #view-cwl-season.active",{timeout:10000});
+  await page.locator("#app-shell-root #cwlSeasonBack").click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="plan"&&!window.__planner.store.get().sub);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});

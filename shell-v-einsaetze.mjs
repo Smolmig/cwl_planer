@@ -1,6 +1,6 @@
 // GENERIERT aus planner-ui/views/einsaetze.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 import { h } from "./shell-dom.mjs?v=1.74.0";
-import { surface, list, chip, meter, field, emptyState, button, lockedPanel } from "./shell-c-ui.mjs?v=1.74.0";
+import { surface, list, row, chip, meter, field, emptyState, button, lockedPanel } from "./shell-c-ui.mjs?v=1.74.0";
 import { planModel } from "./shell-v-plan.mjs?v=1.74.0";
 import { participants } from "./shell-plan-adapter.mjs?v=1.74.0";
 
@@ -27,6 +27,7 @@ export function renderEinsaetze(ctx) {
   page.append(surface({ title: "Fairness", actions: chip(spread <= 1 ? "sehr fair" : spread === 2 ? "fair" : "ungleich", spread <= 1 ? "good" : spread === 2 ? "gold" : "warn") },
     h("p", { class: "pl-muted", text: `Unterschied: ${spread} Einsatz${spread === 1 ? "" : "e"} zwischen meisten und wenigsten.` }),
     h("div", { style: "margin-top:12px" }, field({ label: "Spieler suchen", id: "ein-q", value: state.einsaetze.query, placeholder: "Name", key: "ein-q", onInput: v => ctx.set(s => ({ einsaetze: { ...s.einsaetze, query: v } })) }))));
+  if (ctx.source.host) page.append(surface({ flush: true, title: "Weitere Ansichten" }, list([row({ title: "Filter, Sortierung und Spielerdetails", sub: "Ausführliche Einsatzübersicht der bestehenden Ansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("einsaetze", "alle"), key: "einsaetze-all" })])));
   page.append(surface({ flush: true, title: `${rows.length} Spieler` }, list(rows.map(r => {
     const extra = [r.unknown ? `${r.unknown} unbekannt` : null, r.missed ? `${r.missed} verpasst` : null].filter(Boolean).join(" · ");
     return h("div", { class: "pl-fair", "data-key": "fair:" + r.id }, h("div", { class: "pl-fair-top" }, h("span", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-num pl-muted", text: `${num(r.played)} gespielt · ${num(r.open)} geplant · ${num(r.count)}/${days}` + (extra ? " · " + extra : "") })), meter(Math.min(1, (r.count ?? 0) / days)));

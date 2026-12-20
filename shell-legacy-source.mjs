@@ -90,6 +90,7 @@ const HOSTED = {
   statistik: { "": "stats" },
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
+  kader: { alle: "members" }, einsaetze: { alle: "summary" }, plan: { saison: "season" },
   "clan-konto": { "": "account", altdaten: "account" },
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
