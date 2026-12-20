@@ -8101,9 +8101,8 @@ window.CWLLegacy={
    if(!file)return{ok:false,reason:"no_file"};
    const r=await importMembersFile(file);return r.ok?{...r,draft:shellDraft()}:r},
   template:()=>{downloadTemplate();return{ok:true}},
-  // Selection tools exist only for local lists (the page hides them in a Clash clan). field: participating | fixed | rotationWeight | townHall | threeStar
+  // Selection tools: the same on every list a non-viewer may edit (local, Cloud, Clash clan; the functions themselves refuse what Clash manages). field: participating | fixed | rotationWeight | townHall | threeStar
   bulk:(field,value,ids)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
-   if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
    const known=new Set(state.members.map(m=>m.id)),list=(Array.isArray(ids)?ids:[]).filter(id=>known.has(id));
    if(!list.length)return{ok:false,reason:"no_selection"};
    const okValue=field==="participating"||field==="fixed"?typeof value==="boolean":field==="rotationWeight"?["preferred","balanced","less"].includes(value):
@@ -8111,12 +8110,18 @@ window.CWLLegacy={
    if(!okValue)return{ok:false,reason:"invalid_value"};
    return applyBulkValueTo(new Set(list),field,value)?{ok:true,draft:shellDraft()}:{ok:false,reason:"refused"}},
   removeSelected:async ids=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
-   if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
    const known=new Set(state.members.map(m=>m.id)),list=(Array.isArray(ids)?ids:[]).filter(id=>known.has(id));
    const r=await deleteMembersFlow(list);return r.ok?{...r,draft:shellDraft()}:r},
   removeAll:async()=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
-   if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
    const r=await deleteAllMembersFlow();return r.ok?{...r,draft:shellDraft()}:r},
+  // Manual order (sort "Eigene Reihenfolge"): one step up or down, same function as the arrow buttons of the member card.
+  move:(id,delta)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(memberViewSort()!=="manual")return{ok:false,reason:"not_manual"};
+   if(delta!==-1&&delta!==1)return{ok:false,reason:"invalid_value"};
+   const i=state.members.findIndex(m=>m.id===id),j=i+delta;
+   if(i<0)return{ok:false,reason:"unknown_member"};
+   if(j<0||j>=state.members.length)return{ok:false,reason:"edge"};
+   moveMember(id,delta);return{ok:true,draft:shellDraft()}},
   // One player (also a former Clash member): same prompt and rules as the delete button of the member card.
   removeOne:async id=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
    if(!memberById(id))return{ok:false,reason:"unknown_member"};
@@ -8126,10 +8131,10 @@ window.CWLLegacy={
   setSort:value=>{if(document.documentElement.classList.contains("cloud-startup-pending"))return{ok:false,reason:"loading"};
    if(!memberSortChoices().some(([k])=>k===value))return{ok:false,reason:"invalid_value"};
    if(!window.CWLCloud?.active){const g=shellGate();if(g)return{ok:false,reason:g}}
-   applyMemberSort(value);return{ok:true}},
+   applyMemberSort(value);try{window.CWLLegacy?.notify?.()}catch{}return{ok:true}},
   setMetric:value=>{if(!window.CWLCloud?.active)return{ok:false,reason:"local_list"};
    if(!["cwl","cw","combined","stars","triples","reliability"].includes(value))return{ok:false,reason:"invalid_value"};
-   applyMemberMetric(value);return{ok:true}}
+   applyMemberMetric(value);try{window.CWLLegacy?.notify?.()}catch{}return{ok:true}}
  },
  // War size and number of wars (rules section of the settings): the same functions and locks as the two fields (`setSlots`, `changeDays`),
  // plus the field locks of cloud-sync.mjs (viewer; editor while the plan is released) that the page applies by disabling the inputs.

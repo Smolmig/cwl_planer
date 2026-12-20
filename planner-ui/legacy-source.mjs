@@ -135,6 +135,8 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
   const tag = cloud?.active ? (cloud.getActiveClanTag?.() || "—") : "—";
   return {
     clan: { tag, name: String(profile.name || "Clan") }, role,
+    // Which list this is (Cloud clan or local profile): a selection or open dialog of one list never carries over to another.
+    scope: cloud?.active ? "c:" + String(cloud.getActiveClanId?.() || "") : "l:" + String(profile.id || profile.name || ""),
     members: clone(profile.members) || [], archivedMembers: clone(profile.archivedMembers) || [],
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
@@ -245,6 +247,7 @@ export function createLegacySource(win = globalThis) {
       removeSelected: ids => win.CWLLegacy?.commands?.members?.removeSelected?.(ids) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       removeAll: () => win.CWLLegacy?.commands?.members?.removeAll?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       removeOne: id => win.CWLLegacy?.commands?.members?.removeOne?.(id) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      move: (id, delta) => win.CWLLegacy?.commands?.members?.move?.(id, delta) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       setSort: value => win.CWLLegacy?.commands?.members?.setSort?.(value) ?? { ok: false, reason: "unavailable" },
       setMetric: value => win.CWLLegacy?.commands?.members?.setMetric?.(value) ?? { ok: false, reason: "unavailable" },
     },

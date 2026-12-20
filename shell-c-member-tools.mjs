@@ -4,6 +4,7 @@
 // confirmation prompts and the save path are those of the existing app. The shell only shows the controls and passes ids/values.
 import { h } from "./shell-dom.mjs?v=1.74.0";
 import { surface, button, chip, check } from "./shell-c-ui.mjs?v=1.74.0";
+import { can } from "./shell-permissions.mjs?v=1.74.0";
 import { openDialog } from "./shell-c-ui.mjs?v=1.74.0";
 import { askDialog } from "./shell-c-legacy-dialog.mjs?v=1.74.0";
 
@@ -27,7 +28,7 @@ export const MEMBER_COPY = {
 };
 
 // Messages the existing page already shows itself (toast): the shell stays silent so nothing appears twice.
-const SILENT = new Set(["roster_managed", "no_name", "none_added", "refused", "cancelled", "blocked", "import_failed", "not_removed"]);
+const SILENT = new Set(["edge", "roster_managed", "no_name", "none_added", "refused", "cancelled", "blocked", "import_failed", "not_removed"]);
 
 /** Run a command of the existing app; refusals without a toast of their own get the shell's text. */
 export async function runMemberCommand(ctx, call) {
@@ -127,7 +128,7 @@ export function bulkBar(ctx, shown, filtered) {
       group(MEMBER_COPY.fix, button(MEMBER_COPY.fixOn, { key: "bulk-fix-on", disabled: off, onClick: () => run("fixed", true) }), button(MEMBER_COPY.fixOff, { key: "bulk-fix-off", disabled: off, onClick: () => run("fixed", false) })),
       group(MEMBER_COPY.rotation, selectOf(MEMBER_COPY.rotationLabel, "bulk-rotation", MEMBER_COPY.rotationPlaceholder, view?.bulk.rotation || [], v => run("rotationWeight", v), off)),
       group(MEMBER_COPY.townHall, selectOf("Rathaus für ausgewählte Spieler", "bulk-th", MEMBER_COPY.townHallPlaceholder, th, v => run("townHall", v === "none" ? null : Number(v)), off)),
-      group(MEMBER_COPY.strength, selectOf("3★-Stärke für ausgewählte Spieler", "bulk-strength", MEMBER_COPY.strengthPlaceholder, view?.bulk.strength || [], v => run("threeStar", v), off)),
+      ...(view?.strengthManual === false ? [] : [group(MEMBER_COPY.strength, selectOf("3★-Stärke für ausgewählte Spieler", "bulk-strength", MEMBER_COPY.strengthPlaceholder, view?.bulk.strength || [], v => run("threeStar", v), off))]),
       group(MEMBER_COPY.del,
         button(MEMBER_COPY.delSelected, { variant: "danger", key: "bulk-del", disabled: off, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeSelected(sel)); if (r.ok) setSel([]); } }),
         button(MEMBER_COPY.delAll, { variant: "danger", key: "bulk-del-all", disabled: filterOn || !s.members.length, title: filterOn ? MEMBER_COPY.delAllBlocked : null, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeAll()); if (r.ok) setSel([]); } }))));
@@ -159,3 +160,14 @@ export function performanceChip(view, id) {
 }
 
 export const selectBox = (ctx, m, on) => check("", on, v => ctx.set(st => ({ kader: { ...st.kader, selected: v ? [...new Set([...st.kader.selected, m.id])] : st.kader.selected.filter(i => i !== m.id) } })), { key: "sel:" + m.id, ariaLabel: `${m.name}: auswählen` });
+
+/** Manual order: one step up or down (only with the sort "Eigene Reihenfolge", for people who may edit the list). The position is that of the underlying list, like the arrows of the member card. */
+export function orderButtons(ctx, m) {
+  const s = ctx.state, view = s.memberView;
+  if (!ctx.source.members?.move || !view || view.sort !== "manual" || !can(s.role, "kaderEdit")) return null;
+  const i = s.members.findIndex(x => x.id === m.id), last = s.members.length - 1;
+  const go = d => runMemberCommand(ctx, () => ctx.source.members.move(m.id, d));
+  return h("span", { class: "pl-order" },
+    button("↑", { variant: "quiet", key: "up:" + m.id, disabled: i <= 0, title: "Nach oben", onClick: () => go(-1) }),
+    button("↓", { variant: "quiet", key: "down:" + m.id, disabled: i < 0 || i >= last, title: "Nach unten", onClick: () => go(1) }));
+}

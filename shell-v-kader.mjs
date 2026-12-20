@@ -5,7 +5,7 @@ import { can } from "./shell-permissions.mjs?v=1.74.0";
 import { participants } from "./shell-plan-adapter.mjs?v=1.74.0";
 import { draftBanner } from "./shell-c-save-status.mjs?v=1.74.0";
 import { rosterPanel, ROSTER_COPY } from "./shell-c-roster-panel.mjs?v=1.74.0";
-import { manageSurface, bulkBar, sortControls, performanceChip, selectBox, MEMBER_COPY } from "./shell-c-member-tools.mjs?v=1.74.0";
+import { manageSurface, bulkBar, sortControls, performanceChip, selectBox, orderButtons, MEMBER_COPY } from "./shell-c-member-tools.mjs?v=1.74.0";
 
 // Cloud profiles mark left players; the existing app locks their switches, so does the shell.
 const former = m => m.cocSyncState === "former";
@@ -15,7 +15,7 @@ export function renderKader(ctx) {
   if (!state.clan) return page.appendChild(emptyState({ title: "Noch kein Clan", message: "Lade zuerst einen Clan über seinen Tag.", action: button("Clan wählen", { onClick: () => ctx.navigate("plan"), variant: "primary" }) })) && page;
   const editable = can(state.role, "kaderEdit");
   const q = state.kader.query.trim().toLowerCase();
-  const view = state.memberView, tools = ctx.source.members && view ? ctx.source.members : null, selectionTools = Boolean(tools) && !view.cloud && editable, canAdd = Boolean(tools) && editable && !view.restricted;
+  const view = state.memberView, tools = ctx.source.members && view ? ctx.source.members : null, selectionTools = Boolean(tools) && editable, canAdd = Boolean(tools) && editable && !view.restricted;
   const rank = new Map((view?.order || []).map((id, i) => [id, i]));
   const ordered = rank.size ? [...state.members].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)) : state.members;
   const rows = ordered.filter(m => (!q || m.name.toLowerCase().includes(q) || m.playerTag.toLowerCase().includes(q)) &&
@@ -31,7 +31,7 @@ export function renderKader(ctx) {
   const items = rows.map(m => h("div", { class: "pl-member" },
     h("span", { class: "pl-row-main pl-row-pick" }, selecting ? selectBox(ctx, m, selected.has(m.id)) : null, h("span", { class: "pl-row-text" }, h("span", { class: "pl-row-title", text: m.name }),
       h("span", { class: "pl-row-sub" }, [`RH${m.townHall ?? "?"}`, m.playerTag].filter(Boolean).join(" · ")))),
-    h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null,
+    h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null, orderButtons(ctx, m),
       performanceChip(view, m.id),
       check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v }), { disabled: !editable || former(m), key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
       ctx.source.memberDetail ? button("Details", { variant: "quiet", key: "detail:" + m.id, onClick: () => ctx.openMemberDetail(m.id), title: `Details zu ${m.name}` }) : null,
@@ -44,6 +44,6 @@ export function renderKader(ctx) {
   const selectToggle = selectionTools && state.members.length ? button(selecting ? "☑ Auswahl aktiv" : "☑ Mehrfachauswahl", { variant: selecting ? "primary" : "quiet", key: "m-select", title: selecting ? "Mehrfachauswahl verlassen" : "Mehrere Spieler auswählen",
     onClick: () => ctx.set(s => ({ kader: { ...s.kader, selecting: !s.kader.selecting, selected: [] } })) }) : null;
   if (selecting) page.append(bulkBar(ctx, rows.map(m => m.id)));
-  page.append(surface({ flush: true, title: `${rows.length} Spieler`, actions: selectToggle }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: state.members.length ? "Kein Spieler entspricht dem Filter." : "Noch keine Mitglieder. " + (selectionTools ? MEMBER_COPY.emptyLocal : view?.cloud && !view.viewer ? ROSTER_COPY.emptyLinked : "") })));
+  page.append(surface({ flush: true, title: `${rows.length} Spieler`, actions: selectToggle }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: state.members.length ? "Kein Spieler entspricht dem Filter." : "Noch keine Mitglieder. " + (!view?.cloud && selectionTools ? MEMBER_COPY.emptyLocal : view?.cloud && !view.viewer ? ROSTER_COPY.emptyLinked : "") })));
   return page;
 }

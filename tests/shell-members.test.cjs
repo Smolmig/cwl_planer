@@ -257,16 +257,17 @@ test("Einzelnes Mitglied entfernen aus den Spielerdetails wie der Loeschen-Knopf
  }finally{await browser.close();s.close()}
 });
 
-test("Rollen und Cloud: Werkzeuge nur mit Recht, Auswahl nur lokal, Clash-Clan ohne manuelles Hinzufuegen, Leistungsanzeige wie die Liste",{timeout:420000},async()=>{
+test("Rollen und Cloud: Werkzeuge nur mit Recht, Clash-Clan ohne manuelles Hinzufuegen, Leistungsanzeige wie die Liste",{timeout:420000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
   const port=s.address().port;
-  // Cloud-Clan ohne Clash-Verknuepfung: Hinzufuegen ja (wie "Spieler manuell hinzufuegen"), Auswahl/Vorlage nein
+  // Cloud-Clan ohne Clash-Verknuepfung: Hinzufuegen ja (wie "Spieler manuell hinzufuegen"), Mehrfachauswahl ja, Vorlage nein
   const owner=await openCloud(browser,port,world("owner",null));await mountShell(owner);await go(owner,"#/kader",bare("kader-q"));
   for(const k of ["m-add","m-many","m-import"])assert.equal(await owner.locator(key(k)).count(),1,k);
-  for(const k of ["m-template","m-select"])assert.equal(await owner.locator(key(k)).count(),0,k+" gibt es nur in der lokalen Liste");
-  const refused=await owner.evaluate(async()=>[await window.CWLLegacy.commands.members.bulk("fixed",true,["m1"]),await window.CWLLegacy.commands.members.removeAll(),await window.CWLLegacy.commands.members.setMetric("bogus"),await window.CWLLegacy.commands.members.setSort("bogus")]);
-  assert.deepEqual(refused.map(r=>r.reason),["cloud_active","cloud_active","invalid_value","invalid_value"]);
+  assert.equal(await owner.locator(key("m-template")).count(),0,"die Vorlage gibt es nur in der lokalen Liste");
+  assert.equal(await owner.locator(key("m-select")).count(),1,"Mehrfachauswahl wie auf der bestehenden Seite");
+  const refused=await owner.evaluate(async()=>[await window.CWLLegacy.commands.members.setMetric("bogus"),await window.CWLLegacy.commands.members.setSort("bogus")]);
+  assert.deepEqual(refused.map(r=>r.reason),["invalid_value","invalid_value"]);
   // Hinzufuegen im Cloud-Clan wie die bestehende Seite
   const legacy=await openCloud(browser,port,world("owner",null));
   await legacy.evaluate(()=>{addMemberByName("Cloud Neu")});
@@ -283,19 +284,103 @@ test("Rollen und Cloud: Werkzeuge nur mit Recht, Auswahl nur lokal, Clash-Clan o
   // Clash-verknuepfter Clan: Mitglieder kommen aus Clash, kein manuelles Hinzufuegen
   const linked=await openCloud(browser,port,world("owner",OWN));await mountShell(linked);await go(linked,"#/kader",bare("kader-q"));
   assert.equal(await linked.locator(key("m-add")).count(),0);
-  assert.equal(await linked.locator(key("m-select")).count(),0);
+  assert.equal(await linked.locator(key("m-select")).count(),1,"Mehrfachauswahl auch im Clash-Clan (die bestehende Seite zeigt sie)");
   const r=await linked.evaluate(async()=>[await window.CWLLegacy.commands.members.add("Nein"),await window.CWLLegacy.commands.members.addMany("Nein"),(await window.CWLLegacy.commands.members.importFile(new File(["x"],"x.csv")))]);
   assert.deepEqual(r.map(x=>x.reason),["roster_managed","roster_managed","roster_managed"]);
   assert.equal((await snap(linked)).members.length,2);
   // Beobachter: keine Werkzeuge, Befehle verweigert
   const viewer=await openCloud(browser,port,world("viewer",null));await mountShell(viewer);await go(viewer,"#/kader",bare("kader-q"));
   for(const k of ["m-add","m-many","m-import","m-select"])assert.equal(await viewer.locator(key(k)).count(),0,k);
-  const v=await viewer.evaluate(async()=>[await window.CWLLegacy.commands.members.add("Nein"),await window.CWLLegacy.commands.members.removeOne("m1")]);
-  assert.deepEqual(v.map(x=>x.reason),["read_only","read_only"]);
+  const v=await viewer.evaluate(async()=>[await window.CWLLegacy.commands.members.add("Nein"),await window.CWLLegacy.commands.members.removeOne("m1"),await window.CWLLegacy.commands.members.bulk("fixed",true,["m1"]),await window.CWLLegacy.commands.members.removeSelected(["m1"]),await window.CWLLegacy.commands.members.removeAll(),await window.CWLLegacy.commands.members.move("m1",1)]);
+  assert.deepEqual(v.map(x=>x.reason),Array(6).fill("read_only"));
   await viewer.locator(key("detail:m1")).click();await viewer.waitForSelector(bare("md-note"));
   assert.equal(await viewer.locator(bare("md-remove")).count(),0);
   assert.equal((await snap(viewer)).members.length,2);
   for(const p of [owner,legacy,linked,viewer])assert.deepEqual(p.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+const world4=(role,tag,{second=false}={})=>{
+ const w=world(role,tag),mk=i=>member(i,{playerTag:"#PYL"+"QGRJCUV"[i],cocOrder:i-1,...(tag?{}:{})}),strip=m=>{if(!tag){delete m.playerTag;delete m.cocOrder}return m};
+ w.db.cwl_cloud_profiles[0].profile_json.members=[1,2,3,4].map(i=>strip(mk(i)));
+ if(second){w.db.cwl_clans.push({id:"c2",name:"Zweitclan",clash_tag:null,owner_user_id:"u9"});
+  w.db.cwl_clan_memberships.push({clan_id:"c2",user_id:"u1",role:"owner",display_name:"Olli",joined_at:"2026-01-02T00:00:00Z"});
+  w.db.cwl_cloud_profiles.push({clan_id:"c2",revision:1,profile_json:{...profile(),name:"Zweitclan",members:[1,2,3,4].map(i=>strip({...mk(i),name:"Zweit "+i}))}})}
+ return w};
+const state_=page=>page.evaluate(()=>state.members.map(m=>[m.id,m.participating,m.fixed,m.rotationWeight||"",m.townHall]));
+const sel=async(page,ids)=>{for(const id of ids)await page.locator(key("sel:"+id)).check();await idle(page)};
+
+test("Mehrfachauswahl und Reihenfolge im Cloud- und Clash-Clan: gleiche Regeln wie die bestehende Seite, Rollen, Bestaetigung, Clanwechsel",{timeout:600000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,pages=[];
+  const open=async(w)=>{const p=await openCloud(browser,port,w);pages.push(p);return p};
+  // --- Cloud-Clan ohne Clash-Verknuepfung (Besitzer)
+  const u=await open(world4("owner",null));await mountShell(u);await go(u,"#/kader",bare("kader-q"));
+  await u.locator(key("m-select")).click();await idle(u);
+  await sel(u,["m1","m2"]);
+  await u.locator(key("bulk-part-off")).click();await idle(u);
+  assert.deepEqual((await state_(u)).map(r=>r[1]),[false,false,true,true],"Pause gilt nur fuer die Auswahl");
+  await u.locator(key("bulk-rotation")).selectOption("less");await idle(u);
+  await u.locator(key("bulk-th")).selectOption("17");await idle(u);
+  await u.locator(key("bulk-fix-on")).click();await idle(u);
+  assert.deepEqual(await state_(u),[["m1",false,true,"less",17],["m2",false,true,"less",17],["m3",true,false,"",15],["m4",true,false,"",15]]);
+  // Loeschen: Abbrechen aendert nichts, Bestaetigen entfernt nur die Auswahl
+  await u.locator(key("bulk-del")).click();await ask(u,"cancel");
+  assert.equal((await state_(u)).length,4,"abgebrochen: nichts geloescht");
+  await u.locator(key("bulk-del")).click();await ask(u,"confirm");
+  await u.waitForFunction(()=>state.members.length===2);
+  assert.deepEqual((await state_(u)).map(r=>r[0]),["m3","m4"]);
+  assert.equal(await u.locator(key("bulk-count")).textContent().then(norm),"0 Mitglieder ausgewählt","nach dem Loeschen ist die Auswahl leer");
+  // Vergleich mit der bestehenden Seite (gleiche Aktionen ueber ihre Leiste)
+  const L=await open(world4("owner",null));await autoAnswer(L,"confirm");
+  await L.evaluate(()=>{["m1","m2"].forEach(i=>selectedMembers.add(i));updateBulkBar();document.getElementById("bulkParticipatingOffBtn").click();
+   const pick=(id,v)=>{const e=document.getElementById(id);e.value=v;e.dispatchEvent(new Event("change"))};pick("bulkRotationSelect","less");pick("bulkTownHallSelect","17");document.getElementById("bulkFixedOnBtn").click();document.getElementById("deleteSelectedBtn").click()});
+  await L.waitForFunction(()=>state.members.length===2);
+  assert.deepEqual(await snap(u),await snap(L),"gleicher Stand wie die Leiste der bestehenden Seite");
+  // --- Clash-verknuepfter Clan (Besitzer): Auswahl ja, was Clash verwaltet bleibt geschuetzt
+  const c=await open(world4("owner",OWN));await mountShell(c);await go(c,"#/kader",bare("kader-q"));
+  await c.locator(key("m-select")).click();await idle(c);await sel(c,["m1","m2"]);
+  await c.locator(key("bulk-part-off")).click();await idle(c);
+  assert.deepEqual((await state_(c)).map(r=>r[1]),[false,false,true,true],"Pause und Fix gelten auch im Clash-Clan");
+  await c.locator(key("bulk-fix-on")).click();await idle(c);
+  assert.deepEqual((await state_(c)).map(r=>r[2]),[true,true,false,false]);
+  await c.locator(key("bulk-th")).selectOption("17");await idle(c);
+  assert.deepEqual((await state_(c)).map(r=>r[4]),[15,15,15,15],"Rathaus kommt aus Clash: nicht geaendert");
+  await c.locator(key("bulk-del")).click();
+  await c.waitForTimeout(800);
+  if(await c.locator('[data-key="ask:confirm"]').count())await ask(c,"confirm");
+  assert.equal((await state_(c)).length,4,"Spieler aus dem Clash-Clan werden nicht ueber die Auswahl entfernt");
+  await c.locator(key("bulk-del-all")).click();await c.waitForTimeout(500);
+  if(await c.locator('[data-key="ask:confirm"]').count())await ask(c,"confirm");
+  assert.equal((await state_(c)).length,4,"auch nicht alle auf einmal");
+  assert.equal(await c.locator(key("bulk-strength")).count(),0,"3-Stern-Staerke kommt aus der Statistik: kein Feld (wie die bestehende Seite)");
+  // --- Reihenfolge ("Eigene Reihenfolge"): Pfeile wie die Karte der bestehenden Seite, auch im Clash-Clan
+  await go(c,"#/kader",bare("kader-q"));
+  assert.equal(await c.locator(key("up:m1")).isDisabled(),true,"erster Spieler: nicht nach oben");
+  assert.equal(await c.locator(key("down:m4")).isDisabled(),true,"letzter Spieler: nicht nach unten");
+  await c.locator(key("down:m1")).click();await idle(c);
+  assert.deepEqual(await c.evaluate(()=>state.members.map(m=>m.id)),["m2","m1","m3","m4"]);
+  assert.deepEqual((await names(c)).slice(0,2),["Spieler 2","Spieler 1"]);
+  await c.locator(key("m-sort")).selectOption("name");await idle(c);
+  assert.equal(await c.locator(key("up:m2")).count(),0,"Pfeile nur bei der eigenen Reihenfolge");
+  const notManual=await c.evaluate(()=>window.CWLLegacy.commands.members.move("m2",1));
+  assert.equal(notManual.reason,"not_manual");assert.deepEqual(await c.evaluate(()=>state.members.map(m=>m.id)),["m2","m1","m3","m4"],"Befehl aendert ausserhalb der eigenen Reihenfolge nichts");
+  // --- Vize und Beobachter
+  const e=await open(world4("editor",null));await mountShell(e);await go(e,"#/kader",bare("kader-q"));
+  assert.equal(await e.locator(key("m-select")).count(),1);assert.equal(await e.locator(key("down:m1")).count(),1);
+  const v=await open(world4("viewer",null));await mountShell(v);await go(v,"#/kader",bare("kader-q"));
+  assert.equal(await v.locator(key("m-select")).count(),0);assert.equal(await v.locator(key("down:m1")).count(),0);
+  // --- Clanwechsel: eine Auswahl gilt nie fuer den anderen Clan (gleiche IDs)
+  const w=await open(world4("owner",null,{second:true}));await mountShell(w);await go(w,"#/kader",bare("kader-q"));
+  await w.locator(key("m-select")).click();await idle(w);await sel(w,["m1","m2"]);
+  await w.evaluate(()=>window.CWLCloud.account.commands.selectClan("c2"));
+  await w.waitForFunction(()=>state.members[0]?.name==="Zweit 1",null,{timeout:20000});await idle(w);
+  const cnt=await w.locator(key("bulk-count")).count()?norm(await w.locator(key("bulk-count")).textContent()):"0 Mitglieder ausgewählt";
+  assert.equal(cnt,"0 Mitglieder ausgewählt","die Auswahl des ersten Clans gilt nicht im zweiten");
+  if(await w.locator(key("bulk-del")).count()){assert.equal(await w.locator(key("bulk-del")).isDisabled(),true)}
+  assert.equal((await state_(w)).length,4);
+  for(const p of pages)assert.deepEqual(p.errors,[]);
  }finally{await browser.close();s.close()}
 });
 

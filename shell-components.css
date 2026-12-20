@@ -833,3 +833,5 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-app [data-key="roster-warn"]{display:grid;gap:10px;padding:12px;border:1px solid var(--pl-line);border-left:3px solid var(--pl-warn,#d9a406);border-radius:var(--pl-radius-ctl)}
 .pl-app [data-key="roster-warn"] label{display:grid;gap:6px}
 .pl-app [data-key="roster-warn"] select{width:100%;min-height:var(--pl-touch);background:var(--pl-bg);color:var(--pl-text);border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);padding:8px 10px}
+
+.pl-order{display:inline-flex;gap:2px}.pl-order .pl-btn{min-width:32px;padding-inline:8px}
