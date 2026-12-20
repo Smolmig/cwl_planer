@@ -323,3 +323,177 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-sxembed .sx dialog,.pl-sxembed dialog.sx{background:var(--pl-panel);color:var(--pl-text);border:1px solid var(--pl-line-strong);border-radius:18px;box-shadow:0 30px 90px #000a}
 .pl-sxembed dialog.sx::backdrop{background:var(--pl-backdrop)}
 .pl-sxembed .sx select{padding-right:34px}
+
+/* ---- Saison und Archiv: dieselben Ansichtsfunktionen wie die bestehende Seite (cwl-season-view.mjs, cwl-group-archive.mjs), im Rahmen der Shell.
+   Die Regeln stammen aus dem Stil der bestehenden Seite (Auszug, auf .pl-lp begrenzt) und nutzen die Obsidian-Werte ueber die Bruecke. ---- */
+.pl-lp{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
+.pl-lp{color:var(--pl-text);font-size:14px;min-width:0}
+.pl-lp .statusline,.pl-lp small{color:var(--pl-muted);font-size:12.5px;line-height:1.45}
+.pl-lp .season-empty{color:var(--pl-muted);padding:14px 0;margin:0}
+.pl-lp button,.pl-lp .btn{border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);min-height:var(--pl-touch);font:inherit;padding:6px 12px;cursor:pointer}
+.pl-lp button:hover{border-color:var(--pl-gold-line);background:var(--pl-hover)}
+.pl-lp button.danger,.pl-lp .btn.danger{color:var(--pl-bad);border-color:var(--pl-bad)}
+.pl-lp :focus-visible{outline:2px solid var(--pl-gold);outline-offset:2px}
+.pl-lp details>summary{cursor:pointer;min-height:var(--pl-touch)}
+.pl-lp table{border-collapse:collapse;width:100%}
+.pl-lp th,.pl-lp td{text-align:left;padding:6px 8px;border-bottom:1px solid var(--pl-line);font-variant-numeric:tabular-nums}
+.pl-lp .right{text-align:right}
+.pl-lp .view-lead-kicker{color:var(--pl-muted);font-size:11px;letter-spacing:.08em;text-transform:uppercase}
+.pl-lp-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:0 0 12px;padding:3px;background:var(--pl-raised);border-radius:var(--pl-radius-ctl)}
+.pl-lp-tabs button{border:0;background:transparent;min-height:44px;border-radius:8px;color:var(--pl-muted)}
+.pl-lp-tabs button[aria-selected="true"]{background:var(--pl-panel);color:var(--pl-text);box-shadow:inset 0 0 0 1px var(--pl-gold-line)}
+.pl-lp .archive-row{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.pl-lp .archive-row:last-child{border-bottom:0}
+.pl-lp .archive-day{padding:10px 0;border-bottom:1px solid var(--line)}
+.pl-lp .archive-day div{font-size:12px;color:var(--muted);line-height:1.45;margin-top:3px}
+.pl-lp .archive-count{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line)}
+.pl-lp .archive-count small{color:var(--muted)}
+.pl-lp .archive-row .archive-actions{display:flex;align-items:center;gap:7px;flex-wrap:wrap}
+.pl-lp .archive-actions{display:flex;gap:7px;align-items:center;flex-wrap:wrap}
+.pl-lp .plan-postseason-heading{margin:12px 0 15px}
+.pl-lp .plan-postseason-heading h3{font-size:clamp(18px,3.5vw,22px);margin:5px 0 2px}
+.pl-lp .plan-postseason-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;
+ margin:16px 0 13px;padding:3px;background:var(--bluebg);border-radius:11px;min-width:0}
+.pl-lp .plan-postseason-tab{display:flex;align-items:center;justify-content:center;min-height:44px;
+ padding:8px 5px;border:0;border-radius:8px;background:transparent;
+ color:var(--muted);font:inherit;font-size:12px;font-weight:650;cursor:pointer}
+.pl-lp .plan-postseason-tab[aria-selected="true"]{background:var(--card);color:var(--text);
+ box-shadow:0 1px 4px #00000012;font-weight:800}
+.pl-lp .plan-postseason-tab:focus-visible{outline:2px solid var(--primary);outline-offset:1px}
+.pl-lp .plan-postseason-panel{min-width:0}
+.pl-lp .plan-postseason-hint{font-size:12px;color:var(--muted);margin:13px 0;line-height:1.55}
+.pl-lp .plan-postseason-panel .season-group-scroll,.pl-lp .plan-postseason-panel .season-player-scroll{
+ max-width:100%;overflow-x:auto}
+@media(max-width:430px){.pl-lp .plan-postseason-tabs{gap:3px}.pl-lp .plan-postseason-tab{font-size:12px;padding-inline:2px}}
+.pl-lp .plan-postseason-results{margin:15px 0 22px;min-width:0}
+.pl-lp .plan-postseason-results h4{font-size:14px;margin:24px 0 9px}
+.pl-lp .plan-postseason-description{line-height:1.6;color:var(--muted);font-size:13px;max-width:850px}
+.pl-lp .plan-postseason-players{margin:20px 0 8px;border-top:1px solid var(--line);padding:12px 0}
+.pl-lp .plan-postseason-players>summary{cursor:pointer;min-height:44px;font-size:14px;font-weight:700;padding:9px 0}
+.pl-lp .plan-postseason-results .season-group-scroll,.pl-lp .plan-postseason-results .season-player-scroll{max-width:100%;overflow-x:auto}
+@media(max-width:430px){.pl-lp .plan-postseason-results{margin:10px 0 16px}.pl-lp .plan-postseason-results h4{margin-top:19px}}
+.pl-lp .season-page,.pl-lp .archive-page{max-width:1080px;margin-inline:auto}
+.pl-lp .season-tools{display:flex;justify-content:flex-end;gap:8px;margin:12px 0}
+.pl-lp .season-segments{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:16px 0 12px;background:transparent}
+.pl-lp .season-segments button{font:inherit;font-size:13px;font-weight:800;min-height:42px;border:1px solid var(--line);background:var(--card);color:var(--muted);border-radius:12px;cursor:pointer}
+.pl-lp .season-segments button.active,.pl-lp .season-segments button[aria-selected="true"]{background:var(--bluebg);border-color:var(--primary);color:var(--text)}
+.pl-lp .season-segments button:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pl-lp .season-info{padding:12px 14px;margin:12px 0;border:1px solid var(--line);border-radius:12px;color:var(--muted);line-height:1.5}
+.pl-lp .season-info strong{display:block;color:var(--text);font-size:14px}
+.pl-lp .season-info p{margin:4px 0 0}
+.pl-lp .season-empty{color:var(--muted);text-align:center;padding:22px 12px;line-height:1.6}
+.pl-lp .season-rounds{display:grid;gap:10px}
+.pl-lp .season-round{min-width:0;border:1px solid var(--line);border-radius:14px;padding:12px 14px;background:var(--card)}
+.pl-lp .season-round-heading,.pl-lp .season-round-meta{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.pl-lp .season-round-heading{font-size:13px}
+.pl-lp .season-state{font-size:11px;font-weight:800;padding:5px 8px;border:1px solid var(--line);border-radius:999px;color:var(--muted)}
+.pl-lp .season-state.warEnded{border-color:var(--green);color:var(--green)}
+.pl-lp .season-state.inWar{border-color:var(--primary);color:var(--text)}
+.pl-lp .season-round-match{display:grid;grid-template-columns:minmax(0,1fr) 66px minmax(0,1fr);gap:8px;align-items:center;margin:14px 0}
+.pl-lp .season-clan{display:flex;align-items:center;gap:7px;min-width:0;overflow-wrap:anywhere;font-size:12px}
+.pl-lp .season-clan.right{flex-direction:row-reverse;text-align:right}
+.pl-lp .season-clan strong{font-weight:800;min-width:0}
+.pl-lp .season-score{font-size:18px;text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl-lp .season-badge{width:32px;height:32px;object-fit:contain;flex:none}
+.pl-lp .season-badge-fallback{width:32px;height:32px;display:grid;place-items:center;border:1px solid var(--line);border-radius:9px;flex:none}
+.pl-lp .season-round-meta{font-size:11px;color:var(--muted);margin-top:8px}
+.pl-lp .season-missing{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;color:var(--muted);border-style:dashed}
+.pl-lp .season-missing strong{color:var(--text)}
+.pl-lp .season-opponents{display:grid;grid-template-columns:repeat(auto-fit,minmax(190px,1fr));gap:8px;margin-top:12px}
+.pl-lp .season-opponent{display:flex;align-items:center;gap:10px;min-width:0;border:1px solid var(--line);border-radius:12px;padding:11px;background:var(--card)}
+.pl-lp .season-opponent span:not(.season-badge-fallback){min-width:0}
+.pl-lp .season-opponent strong,.pl-lp .season-opponent small{display:block;overflow-wrap:anywhere}
+.pl-lp .season-opponent strong{font-size:13px}
+.pl-lp .season-opponent small{margin-top:3px;color:var(--muted);font-size:11px}
+.pl-lp .season-player-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;overscroll-behavior-x:contain}
+.pl-lp .season-player-table{width:100%;border-collapse:collapse;min-width:420px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
+.pl-lp .season-player-table :is(th{padding:12px 10px;border-bottom:1px solid var(--line)}
+.pl-lp .season-player-table tr:last-child td{border-bottom:0}
+.pl-lp .season-player-table th{background:var(--card);color:var(--muted);font-size:11px}
+.pl-lp .season-player-table :is(th{text-align:left;min-width:130px}
+.pl-lp .season-player-table td strong,.pl-lp .season-player-table td small{display:block}
+.pl-lp .season-player-table td small{font-size:10px;color:var(--muted)}
+@media(max-width:520px){.pl-lp .season-page,.pl-lp .archive-page{padding:14px}.pl-lp .season-round{padding:10px}.pl-lp .season-round-match{grid-template-columns:minmax(0,1fr) 53px minmax(0,1fr);gap:4px}.pl-lp .season-score{font-size:15px}.pl-lp .season-badge,.pl-lp .season-badge-fallback{width:26px;height:26px}.pl-lp .season-clan{gap:4px;font-size:11px}.pl-lp .season-round-meta{font-size:10px}.pl-lp .season-segments button{font-size:12px;min-height:40px}}
+.pl-lp .season-group-scroll{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border-radius:13px;border:1px solid var(--line)}
+.pl-lp .season-group-table{width:100%;min-width:480px;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
+.pl-lp .season-group-table :is(th{padding:11px 9px;text-align:right;border-bottom:1px solid var(--line)}
+.pl-lp .season-group-table :is(th{text-align:left}
+.pl-lp .season-group-table th{color:var(--muted);font-weight:800;font-size:11px;background:var(--card);white-space:nowrap}
+.pl-lp .season-group-table td .season-clan{font-size:12px}
+.pl-lp .season-group-table td small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
+.pl-lp .season-group-table tr:last-child td{border-bottom:none}
+.pl-lp .season-own-clan{background:color-mix(in srgb,var(--primary) 10%,transparent)}
+.pl-lp .season-own-clan td{font-weight:750}
+.pl-lp .season-group-matches{display:grid;gap:6px;margin-top:11px}
+.pl-lp .season-group-match{display:grid;grid-template-columns:minmax(0,1fr) 84px minmax(0,1fr);align-items:center;gap:8px;padding:9px;border:1px solid var(--line);border-radius:10px;min-width:0}
+.pl-lp .season-group-match.season-own-match{border-color:color-mix(in srgb,var(--primary) 60%,var(--line));background:color-mix(in srgb,var(--primary) 7%,transparent)}
+.pl-lp .season-group-match.season-missing{display:block;font-size:12px;color:var(--muted);text-align:center;border-style:dashed;padding:12px}
+.pl-lp .season-group-score{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
+.pl-lp .season-group-score b{display:block;font-size:14px}
+.pl-lp .season-group-score small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
+@media(max-width:520px){.pl-lp .season-group-table{min-width:420px;font-size:11px}.pl-lp .season-group-table :is(th{padding:10px 7px}.pl-lp .season-group-table .season-badge,.pl-lp .season-group-table .season-badge-fallback{width:25px;height:25px}.pl-lp .season-group-match{grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:4px;padding:8px 5px}.pl-lp .season-group-match .season-badge,.pl-lp .season-group-match .season-badge-fallback{width:22px;height:22px}.pl-lp .season-group-match .season-clan{font-size:10px;overflow-wrap:anywhere}.pl-lp .season-group-score b{font-size:12px}.pl-lp .season-group-score small{font-size:9px}}
+.pl-lp .season-group-archive-list{display:grid;gap:9px}
+.pl-lp .season-archive-item{border:1px solid var(--line);border-radius:13px;min-width:0;overflow:hidden}
+.pl-lp .season-archive-item>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px}
+.pl-lp .season-archive-item>summary::-webkit-details-marker{display:none}
+.pl-lp .season-archive-item>summary::after{content:"⌄";font-weight:800;color:var(--muted);flex:none}
+.pl-lp .season-archive-item[open]>summary{border-bottom:1px solid var(--line)}
+.pl-lp .season-archive-item[open]>summary::after{transform:rotate(180deg)}
+.pl-lp .season-archive-item>summary>span:first-child{min-width:0;flex:1}
+.pl-lp .season-archive-item>summary strong,.pl-lp .season-archive-item>summary small{display:block}
+.pl-lp .season-archive-item>summary strong{font-size:14px}
+.pl-lp .season-archive-item>summary small{margin-top:4px;font-size:11px;color:var(--muted)}
+.pl-lp .season-archive-chip{font-size:10px;line-height:1.4;color:var(--muted);padding:6px;border:1px solid var(--line);border-radius:8px;text-align:center;max-width:135px}
+.pl-lp .season-archive-body{padding:12px;display:grid;gap:12px}
+.pl-lp .season-archive-body>.statusline{margin:0}
+.pl-lp .season-archive-body h4{margin:2px 0 0}
+.pl-lp .season-group-archive-rounds{display:grid;gap:7px}
+.pl-lp .season-archive-round{border:1px solid var(--line);border-radius:10px;padding:10px}
+.pl-lp .season-archive-round>summary{cursor:pointer;font-weight:750;font-size:12px}
+.pl-lp .season-archive-round .season-group-matches{margin-top:10px}
+@media(max-width:430px){.pl-lp .season-archive-item>summary{flex-wrap:wrap;gap:6px}.pl-lp .season-archive-chip{font-size:9px}.pl-lp .season-archive-body{padding:8px}}
+.pl-lp .archive-season-tabs{display:flex;flex-wrap:nowrap;gap:5px;min-width:0;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.pl-lp .archive-season-tabs>.plan-postseason-tab{flex:1 0 auto;white-space:nowrap;min-width:0;padding:9px 11px}
+.pl-lp .archive-season-panel{min-width:0;max-width:100%;overflow-wrap:anywhere}
+.pl-lp .archive-all-matches{margin-top:10px;border-top:1px solid var(--line);padding-top:11px}
+.pl-lp .archive-all-matches>summary{cursor:pointer;font-weight:700;font-size:12px}
+.pl-lp .archive-all-matches .season-group-archive-rounds{margin-top:10px}
+.pl-lp .archive-deployment-content{display:grid;gap:12px}
+.pl-lp .archive-saved-plan{border-top:1px solid var(--line);padding-top:10px}
+.pl-lp .archive-saved-plan:first-child{border-top:0;padding-top:0}
+.pl-lp .archive-saved-plan>summary{cursor:pointer;font-weight:750;font-size:13px;margin-bottom:10px}
+.pl-lp .archive-saved-plan .season-group-archive-rounds{margin:12px 0}
+.pl-lp .archive-saved-plan h4{font-size:13px;margin:15px 0 8px}
+.pl-lp .archive-evidence{display:grid;gap:10px;min-width:0}
+.pl-lp .archive-evidence-note{font-size:12px;line-height:1.55;color:var(--muted);margin:0}
+.pl-lp .archive-evidence-scroll{max-width:100%;overflow-x:auto;overscroll-behavior-x:contain}
+.pl-lp .archive-evidence-table{border-collapse:collapse;width:100%;min-width:690px;font-size:12px;font-variant-numeric:tabular-nums}
+.pl-lp .archive-evidence-table th,.pl-lp .archive-evidence-table td{padding:10px 9px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+.pl-lp .archive-evidence-table th{font-size:11px;color:var(--muted);font-weight:750}
+.pl-lp .archive-evidence-table td:first-child{white-space:normal;min-width:135px;max-width:240px}
+.pl-lp .archive-evidence-table td small{display:block;margin-top:3px;color:var(--muted);font-size:10px}
+.pl-lp .archive-evidence-day{margin-top:5px;border-top:1px solid var(--line);padding-top:10px;min-width:0}
+.pl-lp .archive-evidence-day>summary{cursor:pointer;font-size:12px;font-weight:750;padding:5px 0}
+.pl-lp .archive-evidence-day .archive-evidence-table{min-width:560px}
+.pl-lp .archive-evidence-day .archive-evidence-table td:not(:first-child),.pl-lp .archive-evidence-day .archive-evidence-table th:not(:first-child){text-align:center;min-width:48px}
+@media(max-width:430px){.pl-lp .archive-evidence-table th,.pl-lp .archive-evidence-table td{padding:9px 7px;font-size:11px}}
+.pl-lp .archive-deployment-list{display:grid;gap:0}
+.pl-lp .archive-deployment-list .archive-count{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:9px 0;border-bottom:1px solid var(--line)}
+.pl-lp .archive-plan-danger{display:flex;justify-content:flex-end;margin:16px 0 8px}
+@media(max-width:430px){.pl-lp .archive-season-tabs>.plan-postseason-tab{font-size:11px;padding:9px 10px}.pl-lp .season-archive-item>summary{align-items:flex-start}.pl-lp .season-archive-item>summary>span:first-child{flex-basis:100%}.pl-lp .season-archive-chip{max-width:fit-content}}
+.pl-lp .season-archive-lineup{margin-top:10px;border:1px solid var(--line);border-radius:11px;background:var(--card);overflow:hidden}
+.pl-lp .season-archive-lineup>summary{list-style:none;cursor:pointer;padding:11px 12px;display:flex;align-items:center;justify-content:space-between;gap:9px}
+.pl-lp .season-archive-lineup>summary::-webkit-details-marker{display:none}
+.pl-lp .season-archive-lineup>summary span{font-weight:800;font-size:12px;color:var(--text)}
+.pl-lp .season-archive-lineup>summary small{font-size:10px;color:var(--muted);text-align:right;line-height:1.5}
+.pl-lp .season-archive-lineup[open]>summary{border-bottom:1px solid var(--line)}
+.pl-lp .season-archive-lineup>summary:focus-visible{outline:2px solid var(--primary);outline-offset:-2px}
+.pl-lp .season-archive-roster{padding:10px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.pl-lp .season-archive-player{min-width:0;display:flex;flex-direction:column;gap:4px;padding:10px 12px;border:1px solid var(--line);border-radius:9px}
+.pl-lp .season-archive-player strong{font-size:12px;line-height:1.3;overflow-wrap:anywhere}
+.pl-lp .season-archive-player small{font-size:10px;color:var(--muted);line-height:1.3}
+@media(max-width:520px){.pl-lp .season-archive-roster{grid-template-columns:1fr;padding:8px}.pl-lp .season-archive-lineup>summary{align-items:flex-start;flex-wrap:wrap}.pl-lp .season-archive-lineup>summary small{max-width:100%;text-align:left}.pl-lp .season-archive-player{padding:8px 10px}}
+
+.pl-help-sec{padding:0}
+.pl-help-sec>summary{cursor:pointer;min-height:var(--pl-touch);display:flex;align-items:center;padding:0 var(--pl-pad);font-weight:600;color:var(--pl-text)}
+.pl-help-sec[open]>summary{border-bottom:1px solid var(--pl-line)}

@@ -1460,6 +1460,7 @@ const live=createCwlLive({
   syncStrategicPilot();
   if(document.getElementById("view-archive")?.classList.contains("active"))
     window.CWLGroupArchive?.invalidate?.();
+  else for(const view of embeddedViews.archive)view.invalidate();
  },
  onPhaseApplied:()=>{if(cloud.active)renderPlanReview();syncStrategicPilot()},
  onSnapshot:data=>stats.captureCwl(data),
@@ -1471,7 +1472,7 @@ window.CWLArchivedRecap=createArchivedCwlRecapView({
  sb,
  getClanId:()=>cloud.active?clanId:null
 });
-window.CWLGroupArchive=createCwlGroupArchiveView({
+const groupArchiveOptions={
  sb,
  getClanId:()=>cloud.active?clanId:null,
  getClanTag:()=>clans.find(c=>c.id===clanId)?.clash_tag||null,
@@ -1480,14 +1481,27 @@ window.CWLGroupArchive=createCwlGroupArchiveView({
  isViewer:()=>cloud.active&&!["owner","editor"].includes(role),
  onDeletePlan:id=>storage.deleteArchivedCwl?.(id)??false,
  refreshFromClash:()=>live.refresh()
-});
-window.CWLSeasonView=createCwlSeasonView({
+};
+const seasonViewOptions={
  getProfile:()=>storage.getProfile(),
  getSnapshot:()=>live.getSnapshot(),
  getGroup:()=>live.getGroupSnapshot(),
  isConnected:()=>!!cloud.active&&!!clanId,
  refresh:()=>live.refresh()
-});
+};
+// Second instances of the same views in containers of the new app shell (same functions and data, no ids of the old page).
+const embeddedViews={season:new Set(),archive:new Set()};
+const legacyGroupArchive=createCwlGroupArchiveView(groupArchiveOptions);
+window.CWLGroupArchive={...legacyGroupArchive,
+ invalidate(){legacyGroupArchive.invalidate();for(const view of embeddedViews.archive)view.invalidate()}};
+const legacySeasonView=createCwlSeasonView(seasonViewOptions);
+window.CWLSeasonView={...legacySeasonView,render(){legacySeasonView.render();for(const view of embeddedViews.season)view.render()}};
+cloud.embed={
+ season(elements){const view=createCwlSeasonView({...seasonViewOptions,elements});embeddedViews.season.add(view);view.render();
+  return {...view,destroy(){embeddedViews.season.delete(view)}}},
+ archive(elements){const view=createCwlGroupArchiveView({...groupArchiveOptions,elements});embeddedViews.archive.add(view);
+  return {...view,destroy(){embeddedViews.archive.delete(view)}}}
+};
 currentWarOverview=createCurrentWarOverview({
  context:()=>({active:cloud.active,clanId,hasClanTag:!!clans.find(c=>c.id===clanId)?.clash_tag}),
  refresh:()=>live.refresh()

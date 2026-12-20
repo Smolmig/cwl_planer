@@ -138,8 +138,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
-  archiv: { "": "archive" },
-  hilfe: { alt: "help" }, kader: { alle: "members" }, plan: { saison: "season" },
+  kader: { alle: "members" },
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
 export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? null;
@@ -186,6 +185,11 @@ export function createLegacySource(win = globalThis) {
       model: () => accountFromLegacy(win.CWLCloud?.account?.getModel?.()),
       subscribe: cb => { win.addEventListener?.("cwl:account-model", cb); return () => win.removeEventListener?.("cwl:account-model", cb); },
       commands: Object.fromEntries(ACCOUNT_COMMANDS.map(n => [n, (...a) => win.CWLCloud?.account?.commands?.[n]?.(...a) ?? Promise.resolve({ ok: false, reason: "unavailable" })])),
+    },
+    /** Second instances of existing views (season, archive of past CWL seasons) in containers of the shell: same functions, same data path. */
+    embed: {
+      season: els => win.CWLCloud?.embed?.season?.(els) ?? null,
+      archive: els => win.CWLCloud?.embed?.archive?.(els) ?? null,
     },
     /** Einsätze details (filters, sort, 8★ goal, current CWL, day chips) from the same model as the existing view. */
     summaryDetail: opts => summaryDetailFromLegacy(win.CWLLegacy?.getSummaryDetail?.(opts || {})),

@@ -1,9 +1,18 @@
 // GENERIERT aus planner-ui/views/hilfe.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 import { h } from "./shell-dom.mjs?v=1.74.0";
 import { surface, list, row, field, chip, button, check, banner, isUnwired } from "./shell-c-ui.mjs?v=1.74.0";
-import { SECTIONS, topicsFor, searchHelp } from "./shell-help-content.mjs?v=1.74.0";
+import { topicsFor, searchHelp, legacyTopics, sectionsOf, segmentsText } from "./shell-help-content.mjs?v=1.74.0";
+import { LEGACY_HELP } from "./shell-help-legacy.mjs?v=1.74.0";
 
+const runs = segs => (segs || []).map(x => (typeof x === "string" ? x : h("strong", { text: x.b })));
+function legacyBody(t) { // help text of the existing app, word for word
+  const steps = t.legacy.blocks.filter(b => b.li);
+  return h("div", { class: "pl-stack", "data-key": "help-legacy-body" },
+    t.legacy.blocks.filter(b => b.p).map(b => h("p", { lang: b.lang || null }, runs(b.p))),
+    steps.length ? h("ol", { class: "pl-steps" }, steps.map(b => h("li", {}, h("span", {}, runs(b.li))))) : null);
+}
 export function topicBody(t) {
+  if (t.legacy) return legacyBody(t);
   return h("div", { class: "pl-stack" }, h("p", { text: t.summary }), t.steps?.length ? h("ol", { class: "pl-steps" }, t.steps.map(s => h("li", {}, h("span", { text: s })))) : null,
     t.note ? banner({ title: "Gut zu wissen", text: t.note, tone: "info", iconName: "info" }) : null);
 }
@@ -11,17 +20,21 @@ export function topicBody(t) {
 export function renderHilfe(ctx) {
   const { state } = ctx;
   const q = state.help.query;
-  const TOPICS = topicsFor(ctx.source), topicById = id => TOPICS.find(t => t.id === id) || null;
+  const TOPICS = [...topicsFor(ctx.source), ...legacyTopics(LEGACY_HELP, { cloud: state.role !== "guest" && !state.localProfile })], topicById = id => TOPICS.find(t => t.id === id) || null;
   const found = searchHelp(q, TOPICS);
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Hilfe" }), h("h1", { text: "Hilfe und Fragen" }), h("p", { class: "pl-sub", text: "Kurze Antworten zu dem, was du gerade tun willst." })),
     h("div", { class: "pl-actions" }, isUnwired(ctx.source, "report") ? null : button("Problem melden", { onClick: ctx.openReport, iconName: "flag", key: "help-report" }))));
   const selected = topicById(state.help.topic) || (q ? found[0] : null) || TOPICS[0];
   const nav = h("div", { class: "pl-stack" }, surface({}, field({ label: "Hilfe durchsuchen", id: "help-q", value: q, placeholder: "z. B. Gast, Backup, Statistik", key: "help-q", onInput: v => ctx.set(s => ({ help: { ...s.help, query: v, topic: null } })) })),
-    ...SECTIONS.map(sec => { const items = found.filter(t => t.section === sec); return items.length ? surface({ title: sec, flush: true }, list(items.map(t => row({ title: t.title, sub: t.status === "new-shell" ? "Neu in der Shell" : null, onClick: () => ctx.set(s => ({ help: { ...s.help, topic: t.id } })), key: "topic:" + t.id, chevron: true })))) : null; }),
+    ...sectionsOf(TOPICS).map(sec => { const items = found.filter(t => t.section === sec); if (!items.length) return null;
+      const choose = t => { ctx.set(s => ({ help: { ...s.help, topic: t.id } })); if (matchMedia?.("(max-width: 899px)").matches) requestAnimationFrame(() => document.querySelector('[data-key="help-content"]')?.scrollIntoView?.({ block: "start" })); };
+      const body = list(items.map(t => row({ title: t.title, sub: t.status === "new-shell" ? "Neu in der Shell" : null, onClick: () => choose(t), key: "topic:" + t.id, chevron: true })));
+      // long lists stay folded unless searched or holding the open topic
+      const open = Boolean(q) || sec === selected.section || sec === sectionsOf(TOPICS)[0];
+      return h("details", { class: "pl-surface pl-flush pl-help-sec", "data-key": "help-sec:" + sec, open: open || null }, h("summary", { class: "pl-help-sec-h", text: sec + " (" + items.length + ")" }), body); }),
     found.length ? null : surface({}, h("p", { class: "pl-muted", text: "Keine Treffer. Versuche ein anderes Wort oder melde dein Problem." })));
-  if (ctx.source.host) nav.append(surface({ flush: true, title: "Ausführliche Anleitung" }, list([row({ title: "Alle Hilfethemen der bestehenden App", sub: "Vollständige Anleitungen, Fragen und Antworten", lead: "help", chevron: true, onClick: () => ctx.navigate("hilfe", "alt"), key: "help-legacy" })])));
-  page.append(h("div", { class: "pl-helplayout" }, nav, surface({ title: selected.title, actions: chip(selected.section) }, topicBody(selected))));
+  page.append(h("div", { class: "pl-helplayout" }, nav, h("div", { "data-key": "help-content" }, surface({ title: selected.title, actions: chip(selected.section) }, topicBody(selected)))));
   return page;
 }
 

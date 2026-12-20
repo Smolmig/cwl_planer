@@ -69,6 +69,20 @@ export function searchHelp(query, topics = TOPICS) {
   }).filter(x => x.all).sort((a, b) => b.score - a.score).map(x => x.t);
 }
 
+/** Text of one inline run list (plain text and bold runs). */
+export const segmentsText = segs => (segs || []).map(x => (typeof x === "string" ? x : x.b)).join("");
+/**
+ * Help texts of the existing app (planner-ui/help-legacy.mjs, word for word) in the topic shape of the shell, so they are searched and listed the same way.
+ * `legacy` keeps the blocks for display; `cloud` topics only apply with a connected cloud clan (like the old page).
+ */
+export function legacyTopics(items, { cloud = false } = {}) {
+  return (Array.isArray(items) ? items : []).filter(t => cloud || !t.cloud).map(t => ({
+    id: "alt:" + t.id, section: t.section, status: "existing", title: t.title, context: [], legacy: t,
+    summary: t.blocks.map(b => segmentsText(b.p ?? b.li)).join(" "), steps: [], keywords: [], requires: [] }));
+}
+/** Sections in display order: the shell's own first, then those of the existing help. */
+export const sectionsOf = topics => [...new Set([...SECTIONS, ...topics.map(t => t.section)])].filter(sec => topics.some(t => t.section === sec));
+
 export const topicsForContext = (route, topics = TOPICS) => topics.filter(t => t.context.includes(route));
 /** Topics of functions the connected source does not offer yet (`source.unwired`) are left out, never described as working. */
 export const topicsFor = source => TOPICS.filter(t => !(t.feature && Array.isArray(source?.unwired) && source.unwired.includes(t.feature)));

@@ -60,7 +60,9 @@ export function viewRounds(s,g){
  return '<div class="season-rounds">'+s.rounds.map(r=>{
    if(!r.available)return '<div class="season-round season-missing"><strong>Kriegstag '+r.day+'</strong><span>Ergebnis noch nicht verfügbar</span></div>';
    const total=r.teamSize?'<span>'+r.teamSize+' gegen '+r.teamSize+'</span>':"";
-   const attacks=r.state==="preparation"?"Aufstellungen vorläufig":r.own.attacks+' eigene Angriffe · '+r.opponent.attacks+' gegnerische Angriffe';
+   // Unknown attack counts stay unknown (never "null" and never 0).
+   const count=(n,label)=>Number.isInteger(n)&&n>=0?n+' '+label:label+' unbekannt';
+   const attacks=r.state==="preparation"?"Aufstellungen vorläufig":count(r.own.attacks,'eigene Angriffe')+' · '+count(r.opponent.attacks,'gegnerische Angriffe');
    return '<div class="season-round"><div class="season-round-heading"><strong>Kriegstag '+r.day+'</strong><span class="season-state '+esc(r.state)+'">'+stateLabel(r)+'</span></div>'+
      '<div class="season-round-match"><span class="season-clan">'+badge(r.own)+'<strong>'+esc(r.own.name)+'</strong></span>'+
      '<b class="season-score">'+score(r)+'</b>'+
@@ -109,9 +111,10 @@ export function renderInlineCwlPostseason(profile,snapshot,group,lifecycle,selec
   (!complete?'<p class="plan-postseason-hint">Noch nicht alle Ergebnisse von Clash bestätigt. Die gespeicherten Werte bleiben sichtbar.</p>':'')+
   '</section>';
 }
-export function createCwlSeasonView({getProfile,getSnapshot,getGroup,isConnected,refresh}){
+export function createCwlSeasonView({getProfile,getSnapshot,getGroup,isConnected,refresh,elements=null}){
  let tab="rounds";
- const host=$("cwlSeasonContent"),caption=$("cwlSeasonCaption"),switcher=$("cwlSeasonTabs");
+ // `elements` = a second instance in a container of the new app shell (same rendering functions, no ids, no plan shortcut of the old page)
+ const own=!!elements,host=own?elements.host:$("cwlSeasonContent"),caption=own?elements.caption:$("cwlSeasonCaption"),switcher=own?elements.switcher:$("cwlSeasonTabs"),refreshButton=own?elements.refresh:$("cwlSeasonRefresh");
  if(!host||!caption||!switcher)return {render(){}};
  const buttons=[...switcher.querySelectorAll("[data-season-tab]")];
  function setTab(next){
@@ -131,19 +134,19 @@ export function createCwlSeasonView({getProfile,getSnapshot,getGroup,isConnected
    const next=["group","rounds","players"][(index+(e.key==="ArrowRight"?1:2))%3];
    setTab(next);switcher.querySelector('[data-season-tab="'+next+'"]')?.focus();e.preventDefault();
  });
- $("cwlSeasonRefresh")?.addEventListener("click",()=>{if(isConnected())refresh?.()});
+ refreshButton?.addEventListener("click",()=>{if(isConnected())refresh?.()});
  function render(){
    const connected=isConnected(),profile=getProfile(),snapshot=connected?getSnapshot?.():null;
    const model=summarizeCwlSeason(snapshot?.season?{...profile,cwlLive:snapshot}:profile);
    const groupRaw=connected?getGroup?.():null;
    const group=model&&groupRaw?.season===model.season&&
       groupRaw?.clanTag===model.clanTag?summarizeCwlGroup(groupRaw):null;
-   const shortcut=$("planCwlSeasonEntry"),hint=$("planCwlSeasonHint");
+   const shortcut=own?null:$("planCwlSeasonEntry"),hint=own?null:$("planCwlSeasonHint");
    if(shortcut)shortcut.hidden=!(connected&&model&&
      profile?.cwlLiveIgnoredSeason!==model.season);
    if(hint&&model)hint.textContent=dateLabel(model.season)+
      (group?" · "+group.clans.length+" Clans · "+group.known+" von "+group.expected+" Paarungen":" · "+model.available+" von "+(model.warCount||7)+" Gegnern bekannt");
-   $("cwlSeasonRefresh").hidden=!connected;
+   if(refreshButton)refreshButton.hidden=!connected;
    if(!connected){
      caption.textContent="Saisoninformationen sind mit einem verbundenen Cloud-Clan verfügbar.";
      host.innerHTML='<p class="season-empty">Verbinde einen Clan unter „Mehr → Clan & Konto“, um die CWL-Saison anzuzeigen. Dein lokales CWL-Archiv bleibt davon unabhängig.</p>';

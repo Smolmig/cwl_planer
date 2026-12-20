@@ -20,7 +20,7 @@ import { playedDaysOf, snapshotsFor, getRules, profileOf, rulesContext, lineupPl
 import { ROLES, can, planEditable } from "./permissions.mjs";
 
 const VIEW_LOADERS = {
-  plan: () => import("./views/plan.mjs").then(m => m.renderPlan),
+  plan: () => import("./views/plan.mjs").then(m => ctx => (ctx.state.sub === "saison" ? import("./views/saison.mjs").then(x => x.renderSaison(ctx)) : m.renderPlan(ctx))),
   kader: () => import("./views/kader.mjs").then(m => m.renderKader),
   einsaetze: () => import("./views/einsaetze.mjs").then(m => m.renderEinsaetze),
   statistik: () => import("./views/statistik.mjs").then(m => m.renderStatistik),

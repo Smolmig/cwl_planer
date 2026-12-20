@@ -448,10 +448,9 @@ test("CWL-Archiv: fuer jede Rolle sichtbar (lokales Profil, Beobachter), in der 
    if(role==="viewer")await installCloud(page,"{isOwner:()=>false,isViewer:()=>true}");
    await mountShell(page);
    await page.evaluate(()=>{location.hash="#/archiv"});await page.waitForFunction(()=>window.__planner.store.get().route==="archiv",null,{timeout:10000});
-   await page.waitForSelector("#app-shell-root #view-archive.active",{timeout:10000});
-   assert.equal(await page.locator("#app-shell-root .pl-legacy-host #view-archive").count(),1,role+": bestehendes CWL-Archiv im Shell-Rahmen");
-   assert.ok(await page.locator("#app-shell-root #cwlGroupArchiveSection").isVisible(),role+": Gruppenarchiv der bestehenden Ansicht sichtbar");
-   assert.ok(await page.locator("#app-shell-root #cwlArchiveTitle").isVisible(),role+": Titel CWL-Archiv sichtbar");
+   await page.waitForSelector('#app-shell-root [data-key^="arch:"]',{timeout:10000});
+   assert.equal(await page.locator("#app-shell-root .pl-legacy-host").count(),0,role+": keine eingebettete Altansicht mehr");
+   assert.deepEqual(await page.locator('#app-shell-root [data-key^="arch:"] .pl-row-title').allTextContents(),["November","Juni"],role+": native Liste, neueste zuerst");
    assert.equal(await page.locator("#app-shell-root .pl-state").count(),0,role+": keine Fehleranzeige");
    await page.context().close();
   }
@@ -693,14 +692,15 @@ test("3b-3: alle Spielerfelder (Kader), ausfuehrliche Einsaetze und CWL-Saison l
   // CWL season: no link for the local profile (the existing app shows the entry only with live data), reachable by URL, back leads to the plan
   assert.equal(await page.locator('#app-shell-root [data-key="plan-season"]').count(),0);
   await go("#/plan/saison","plan","saison");
-  await page.waitForSelector("#app-shell-root #view-cwl-season.active",{timeout:10000});
-  await page.locator("#app-shell-root #cwlSeasonBack").click();
+  await page.waitForSelector('#app-shell-root [data-key="season-back"]',{timeout:10000});
+  assert.equal(await page.locator("#app-shell-root .pl-legacy-host").count(),0,"keine eingebettete Altansicht");
+  await page.locator('#app-shell-root [data-key="season-back"]').click();
   await page.waitForFunction(()=>window.__planner.store.get().route==="plan"&&!window.__planner.store.get().sub);
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
 
-test("3c: Problem melden und sein Hilfethema fehlen, solange es keinen Sendeweg gibt; ausfuehrliche Alt-Hilfe im Rahmen mit Zurueck",{timeout:120000},async()=>{
+test("3c: Problem melden und sein Hilfethema fehlen, solange es keinen Sendeweg gibt; die ausfuehrliche Hilfe der bestehenden App ist nativ enthalten",{timeout:120000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await withMounted(browser,s.address().port);
@@ -712,11 +712,10 @@ test("3c: Problem melden und sein Hilfethema fehlen, solange es keinen Sendeweg 
   await go("#/einstellungen","einstellungen");
   assert.equal(await page.locator('#app-shell-root [data-key="set-report"]').count(),0);
   await go("#/hilfe","hilfe");
-  await page.locator('#app-shell-root [data-key="help-legacy"]').click();
-  await page.waitForSelector("#app-shell-root #view-help.active",{timeout:10000});
-  await page.locator("#app-shell-root #helpClose").click();
-  await page.waitForFunction(()=>window.__planner.store.get().route==="hilfe"&&!window.__planner.store.get().sub);
-  assert.equal(await page.locator("#app-shell-root .app").count(),0);
+  // the full help of the existing app is part of the native help (no embedded old page, no extra row)
+  assert.equal(await page.locator('#app-shell-root [data-key="help-legacy"]').count(),0);
+  assert.equal(await page.locator("#app-shell-root .pl-legacy-host").count(),0);
+  assert.ok(await page.locator('#app-shell-root [data-key^="topic:alt:"]').count()>10,"Hilfetexte der bestehenden App als eigene Themen");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

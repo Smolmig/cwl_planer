@@ -320,11 +320,13 @@ const archiveTabs=[["rounds","Kriegstage"],["group","Tabelle"],
   ["players","Spieler"],["deployments","Einsätze"]];
 export function createCwlGroupArchiveView({
   sb,getClanId,isConnected,getClanTag=()=>null,getProfile=()=>null,
-  isViewer=()=>false,onDeletePlan=null,refreshFromClash=null
+  isViewer=()=>false,onDeletePlan=null,refreshFromClash=null,elements=null
 }){
   let rows=[],ownRows=[],loadedId=null,requestSerial=0,busy=false,loadError=false;
   const selected=new Map();
-  const host=$("cwlGroupArchiveContent"),refresh=$("cwlGroupArchiveRefresh");
+  // `elements` = second instance in a container of the new app shell: {host, refresh, isActive}; the old page keeps its ids
+  const host=elements?elements.host:$("cwlGroupArchiveContent"),refresh=elements?elements.refresh:$("cwlGroupArchiveRefresh");
+  const viewActive=()=>elements?(typeof elements.isActive==="function"?elements.isActive()===true:true):$("view-archive")?.classList.contains("active")===true;
   if(!host)return {open(){},openLatestDeployments(){},invalidate(){}};
   const current=()=>isConnected()?getClanId():null;
   function replaceContent(html){
@@ -454,7 +456,7 @@ export function createCwlGroupArchiveView({
     const id=current(),expectedSerial=requestSerial+1;
     await open();
     if(expectedSerial!==requestSerial||id!==current()||
-       !$("view-archive")?.classList.contains("active"))return;
+       !viewActive())return;
     // The shared archive join already orders official seasons first, newest
     // first, and keeps unverified plans separate. Never use a month label
     // as proof of an official season or reach across a clan boundary.
@@ -482,6 +484,6 @@ export function createCwlGroupArchiveView({
     requestSerial++;
     const id=current(),changed=loadedId!==null&&loadedId!==id;
     if(changed){loadedId=null;rows=[];ownRows=[];busy=false;selected.clear()}
-    if($("view-archive")?.classList.contains("active"))void open(true);
+    if(viewActive())void open(true);
   },render};
 }
