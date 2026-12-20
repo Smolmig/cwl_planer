@@ -6,8 +6,9 @@ import { inspectLegacyBackup, toGuestDraft, MAX_BACKUP_BYTES } from "../legacy-m
 
 const roleTone = r => r === "owner" ? "gold" : r === "editor" ? "good" : "";
 
-export function renderClanKonto(ctx) {
+export async function renderClanKonto(ctx) {
   const { state } = ctx;
+  if (state.sub === "konto" && ctx.source.account) { const { renderAccountLive } = await import("./clan-konto-live.mjs"); return renderAccountLive(ctx); }
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Konto" }), h("h1", { text: "Clan & Konto" }),
     h("p", { class: "pl-sub", text: state.role === "guest" ? "Du bist als Gast unterwegs." : "Deine Clans, Zugriff und Kontoeinstellungen." })), h("div", { class: "pl-actions" }, ctx.helpButton("clan-konto"))));

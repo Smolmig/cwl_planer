@@ -32,6 +32,11 @@ function notificationReviewSignature(state,suggestions){
 }
 
 let user=null,clanId=null,clans=[],role=null,revision=null,lastSerial=null,changedSerial=null;
+// Read model of the account page for the app shell (same data the page renders; refreshed by the same functions).
+const clone=v=>(v===undefined?undefined:JSON.parse(JSON.stringify(v)));
+let accountAlias="",accountAudit=null,accountPresence="",accountMessage=null;
+const accessData={clanId:null,members:[],invites:[],blocks:[]};
+function notifyAccount(){try{window.dispatchEvent(new Event("cwl:account-model"))}catch{/* no window events */}}
 const LAST_CLAN_PREFIX="cwl_last_clan_";
 const savedClan=()=>{try{return user?localStorage.getItem(LAST_CLAN_PREFIX+user.id):null}catch{return null}};
 const rememberClan=id=>{try{if(user&&id)localStorage.setItem(LAST_CLAN_PREFIX+user.id,id)}catch{/* Storage can be unavailable. */}};
@@ -1365,6 +1370,47 @@ const cloud={
   }
  }
 };
+// Account page for the app shell: ONE read model and the same functions as the page (confirmations go through
+// window.CWLShellDialogs when the shell provides it). Every command answers {ok, message?, done?}; nothing throws.
+const accountRun=async fn=>{try{const r=await fn();return r===false?{ok:true,done:false}:{ok:true,done:true}}catch(e){return{ok:false,reason:"failed",message:String(e?.message||e)}}};
+const accountExpected=()=>{if(!clanId||accessData.clanId!==clanId)throw Error("Die Zugangsdaten werden noch geladen. Bitte kurz warten.");return clanId};
+const accountMember=id=>accessData.members.find(m=>m.user_id===id)||(()=>{throw Error("Person nicht gefunden. Bitte Seite aktualisieren.")})();
+const accountInvite=id=>accessData.invites.find(i=>i.id===id)||(()=>{throw Error("Einladung nicht gefunden. Bitte Seite aktualisieren.")})();
+cloud.account={
+ getModel(){
+  const you=user?.id||null;
+  return{signedIn:!!user,email:user?.email||null,userId:you,recovery:recoveryMode,forgot:forgotOpen,invitePending:!!pendingInviteCode(),
+   clanId,role,hasClan:!!clanId,busy:clanSelectionBusy||saving,alias:accountAlias,sync:$("cloudSyncFeedback")?.textContent||"",presence:accountPresence,
+   clans:clans.map(c=>({id:c.id,name:c.name,tag:c.clash_tag||null,role:clanRoles.get(c.id)||null})),
+   access:{ready:accessData.clanId===clanId&&!!clanId,
+    members:accessData.members.map(m=>({userId:m.user_id,role:m.role,name:m.display_name||null,joinedAt:m.joined_at||null,you:m.user_id===you,
+     canRemove:m.role!=="owner"&&m.user_id!==you&&(role==="owner"||(role==="editor"&&m.role==="viewer")),canChangeRole:role==="owner"&&m.role!=="owner"&&m.user_id!==you})),
+    invites:accessData.invites.map(i=>({id:i.id,role:i.role,label:i.link_label||null,reusable:!!i.reusable,useCount:i.use_count||0,expiresAt:i.expires_at||null,mine:i.created_by===you,
+     canManage:role==="owner"||(role==="editor"&&i.created_by===you)})),
+    blocks:accessData.blocks.map(b=>({userId:b.user_id,name:b.display_name||null,permanent:!!b.permanent,blockedAt:b.blocked_at||null,
+     canUndo:role==="owner"||(role==="editor"&&b.blocked_by===you&&b.blocked_role==="viewer")}))},
+   canInvite:["owner","editor"].includes(role),lastInvite:accountMessage?.kind==="invite"?{reusable:accountMessage.reusable}:null,
+   audit:accountAudit?clone(accountAudit):null};
+ },
+ commands:{
+  selectClan:id=>accountRun(()=>switchClan(String(id||""))),
+  refresh:()=>accountRun(refreshCloud),
+  logout:()=>accountRun(logout),
+  saveAlias:name=>accountRun(()=>saveAliasAs(name)),
+  createClan:o=>accountRun(()=>createClanWith(o||{})),
+  join:o=>accountRun(()=>joinInviteWith(o||{})),
+  createInvite:o=>accountRun(()=>createInviteWith(o||{})),
+  copyNewInvite:()=>accountRun(async()=>{if(!inviteLink)throw Error("Bitte zuerst eine Einladung erstellen.");await navigator.clipboard.writeText(inviteLink);storage.toast("✓ Einladungslink kopiert")}),
+  changeRole:(userId,next)=>accountRun(()=>changeAccessRole(accountExpected(),accountMember(userId),next)),
+  removeMember:userId=>accountRun(()=>removeAccessMember(accountExpected(),accountMember(userId))),
+  unblock:userId=>accountRun(()=>unblockAccessMember(accountExpected(),accessData.blocks.find(b=>b.user_id===userId)||(()=>{throw Error("Eintrag nicht gefunden. Bitte Seite aktualisieren.")})())),
+  copyInvite:id=>accountRun(()=>copyExistingInvite(accountExpected(),accountInvite(id))),
+  editInvite:id=>accountRun(()=>editReusableInvite(accountExpected(),accountInvite(id))),
+  revokeInvite:id=>accountRun(()=>revokeInvite(accountExpected(),accountInvite(id))),
+  leaveClan:()=>accountRun(leaveSharedClan),
+  deleteClan:()=>accountRun(deleteOwnedClan),
+ }
+};
 window.CWLCloud=cloud;
 portableBackupUI.init();
 const stats=createCloudStats({
@@ -1620,6 +1666,7 @@ function showSignedIn(){
  const invited=!user&&!!pendingInviteCode();
  toggle("cloudAuthInvite",invited);
  toggle("cloudAuthNameWrap",invited);
+ notifyAccount();
 }
 function cleanTag(raw){const s=String(raw||"").trim().toUpperCase();return s.startsWith("#")?s:"#"+s}
 function showForgotPassword(){
@@ -1690,6 +1737,7 @@ function clearClanAccountDetails(){
  for(const id of ["cloudAccessList","cloudPendingList","cloudBlockedList",
   "cloudAudit","cloudActiveMembers"]){$(id)?.replaceChildren();}
  for(const id of ["cloudAccessCount","cloudPendingCount","cloudBlockedCount"])text(id,"");
+ accessData.clanId=null;accessData.members=[];accessData.invites=[];accessData.blocks=[];accountAlias="";accountAudit=null;accountPresence="";accountMessage=null;notifyAccount();
  if($("cloudAlias"))$("cloudAlias").value="";
  if($("cloudImportFile"))$("cloudImportFile").value="";
  if($("cloudAccountImportSection"))$("cloudAccountImportSection").open=false;
@@ -1763,7 +1811,7 @@ async function listClans(epoch=accountEpoch,selected){
  if(err)throw err;if(membershipError)throw membershipError;
  if(epoch!==accountEpoch)return;
  clanRoles=new Map((links||[]).map(m=>[m.clan_id,m.role]));
- clans=data||[];
+ clans=data||[];notifyAccount();
  window.CWLPortableBackupUI?.render?.();
  const s=$("cloudClanSelect");s.replaceChildren(new Option(clans.length?"Clan wählen":"Noch kein Clan",""));
  clans.forEach(c=>{
@@ -1807,7 +1855,7 @@ async function chooseClan(epoch=accountEpoch){
  toggle("cloudClanActions",true);
  toggle("cloudLeaveBtn",role!=="owner");
  toggle("cloudDeleteBtn",role==="owner");
- $("cloudAlias").value=data.display_name||"";
+ $("cloudAlias").value=data.display_name||"";accountAlias=data.display_name||"";notifyAccount();
  toggle("cloudInviteBox",role==="owner"||role==="editor");
  toggle("cloudRosterBox",false);
  toggle("cloudMembersTools",true);
@@ -2291,9 +2339,10 @@ async function ensureSaved(){
  while(saving&&tries++<30)await new Promise(resolve=>setTimeout(resolve,100));
  if(saving||changedSerial)throw Error("Nicht alle Änderungen sind in der Cloud gespeichert.");
 }
-async function createClan(){
+async function createClan(){return createClanWith({name:$("cloudClanName").value.trim(),tag:cleanTag($("cloudClanTag").value)})}
+async function createClanWith({name,tag}){
  if(clanId)await ensureSaved();
- const name=$("cloudClanName").value.trim(),tag=cleanTag($("cloudClanTag").value);
+ name=String(name||"").trim();tag=cleanTag(tag);
  if(!name||!/^#[0289PYLQGRJCUV]{3,15}$/.test(tag))throw Error("Bitte Clanname und gültigen Clash-Clan-Tag angeben.");
  const {data,error:err}=await sb.from("cwl_clans")
   .insert({name,clash_tag:tag,owner_user_id:user.id}).select("id").single();
@@ -2301,11 +2350,12 @@ async function createClan(){
  msg("Clan hinzugefügt.");
  await listClans(accountEpoch,data.id);
 }
-async function saveAlias(){
+async function saveAlias(){return saveAliasAs($("cloudAlias").value.trim())}
+async function saveAliasAs(name){
  if(!clanId||!user)throw Error("Kein Clan ausgewählt.");
- const name=$("cloudAlias").value.trim();
+ name=String(name||"").trim();
  const {error:err}=await sb.rpc("cwl_set_my_alias",{p_clan:clanId,p_name:name});
- if(err)throw err;msg("Anzeigename gespeichert.");await audit();
+ if(err)throw err;accountAlias=name;$("cloudAlias").value=name;notifyAccount();msg("Anzeigename gespeichert.");await audit();
 }
 
 async function loadAccessList(expected=clanId){
@@ -2324,6 +2374,7 @@ async function loadAccessList(expected=clanId){
  ]);
  if(e1)throw e1;if(e2)throw e2;if(e3)throw e3;
  if(expected!==clanId||expectedEpoch!==accountEpoch||expectedActor!==user?.id)return;
+ accessData.clanId=expected;accessData.members=members||[];accessData.invites=invites||[];accessData.blocks=blocks||[];notifyAccount();
  planReviewPeople=new Map((members||[]).map(m=>[m.user_id,m.display_name||"Vize"]));
  delete $("planReviewSuggestions")?.dataset.reviewSignature;
  renderPlanReview();
@@ -2504,16 +2555,18 @@ async function copyExistingInvite(expected,inv){
  storage.toast("✓ Einladungslink kopiert");
 }
 async function createInvite(){
+ return createInviteWith({reusable:$("cloudInviteKind").value==="reusable",label:$("cloudInviteLabel").value.trim(),role:$("cloudInviteRole").value,duration:$("cloudInviteDuration").value});
+}
+async function createInviteWith({reusable,label,role:inviteRole,duration}){
  if(!["owner","editor"].includes(role))throw Error("Nur Besitzer und Vize können einladen.");
- const reusable=$("cloudInviteKind").value==="reusable";
- const label=$("cloudInviteLabel").value.trim();
+ label=String(label||"").trim();
  if(label.length>60)throw Error("Die Bezeichnung darf maximal 60 Zeichen haben.");
  const {data,error:err}=await sb.rpc("cwl_create_copyable_invite",{
-  p_clan:clanId,p_role:$("cloudInviteRole").value,p_reusable:reusable,
-  p_duration:reusable?$("cloudInviteDuration").value:"7d",p_label:reusable?label||null:null
+  p_clan:clanId,p_role:inviteRole,p_reusable:reusable,
+  p_duration:reusable?duration:"7d",p_label:reusable?label||null:null
  });
  if(err)throw err;
- inviteLink=inviteUrlForCode(data);
+ inviteLink=inviteUrlForCode(data);accountMessage={kind:"invite",reusable,link:inviteLink};notifyAccount();
  toggle("cloudInviteOutput",true);
  text("cloudInviteOutput",reusable?
   "Gruppenlink erstellt · beliebig viele Beitritte während der eingestellten Gültigkeit. Link jetzt kopieren und teilen.":
@@ -2521,11 +2574,11 @@ async function createInvite(){
  toggle("cloudCopyInvite",true);
  await loadAccessList(clanId);
 }
-async function joinInvite(){
+async function joinInvite(){return joinInviteWith({code:pendingInviteCode(),name:$("cloudJoinName").value.trim()})}
+async function joinInviteWith({code,name}){
  if(clanId)await ensureSaved();
- const code=pendingInviteCode();
+ code=String(code||"").trim();name=String(name||"").trim();
  if(!isInviteCode(code))throw Error("Bitte einen gültigen Einladungscode eingeben.");
- const name=$("cloudJoinName").value.trim();
  if(!name||name.length>60)throw Error("Bitte zuerst deinen Ingame-Namen eingeben.");
  const {data,error:err}=await sb.rpc(code.length===24?"cwl_redeem_reusable_invite":"cwl_redeem_named_invite",
   {p_code:code,p_name:name});
@@ -2925,50 +2978,58 @@ function reviewAuditEntries(state,suggestions){
  }
  return entries;
 }
+// One read model for the audit history: the account page and the app shell render the same entries.
+function auditModel(rows,people,actorId,review={entries:[]}){
+ const all=[...rows,...(review.entries||[])];
+ const aliases=new Map(people.map(x=>[x.user_id,x.display_name||"Clanmitglied"]));
+ const planning=[],other=[];
+ for(const e of all){
+  const lines=e.reviewLines||describeRemoteEvent(e),kind=e.reviewLines?"planning":classifyAuditEvent(e);
+  // Real server event ID, not revision (multiple records may share a revision).
+  const key=e.auditKey||(e.id!=null?"event:"+String(e.id):null);
+  const name=e.actor_id===actorId?"Du":e.actor_id?aliases.get(e.actor_id)||"Ehemaliges Clanmitglied":"System / nicht zugeordnet";
+  const date=new Date(e.created_at);
+  const item={key,time:Date.parse(e.created_at)||0,
+   who:name+" · "+(Number.isFinite(date.getTime())?date.toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"}):"Zeitpunkt unbekannt"),
+   preview:lines[0]+(lines.length>1?" · +"+(lines.length-1)+" weitere":""),lines};
+  (kind==="planning"?planning:other).push(item);
+ }
+ planning.sort((a,b)=>b.time-a.time);
+ return{empty:!all.length&&!review.unavailable,planning,other,unavailable:!!review.unavailable};
+}
 function renderAuditRows(root,rows,people,actorId,scope,review={entries:[]}){
  const sameScope=root.dataset.auditScope===scope;
  const opened=new Set(sameScope?[...root.querySelectorAll("details[data-audit-key][open]")].map(x=>x.dataset.auditKey):[]);
  root.dataset.auditScope=scope;
  root.replaceChildren();
- const all=[...rows,...(review.entries||[])];
- if(!all.length&&!review.unavailable){root.textContent="Noch keine gemeinsamen Änderungen.";return}
- const aliases=new Map(people.map(x=>[x.user_id,x.display_name||"Clanmitglied"]));
- const planning=[],other=[];
- for(const e of all){
-  const changes=e.reviewLines||describeRemoteEvent(e),kind=e.reviewLines?"planning":classifyAuditEvent(e);
+ const model=auditModel(rows,people,actorId,review);
+ if(model.empty){root.textContent="Noch keine gemeinsamen Änderungen.";return model}
+ const build=e=>{
   const item=document.createElement("details");item.className="cloud-actor cloud-audit-item";
-  // Real server event ID, not revision (multiple records may share a revision).
-  const key=e.auditKey||(e.id!=null?"event:"+String(e.id):null);
-  if(key){item.dataset.auditKey=key;item.open=opened.has(key)}
-  item.dataset.auditTime=String(Date.parse(e.created_at)||0);
+  if(e.key){item.dataset.auditKey=e.key;item.open=opened.has(e.key)}
+  item.dataset.auditTime=String(e.time);
   const summary=document.createElement("summary");
-  const who=document.createElement("strong");
-  const name=e.actor_id===actorId?"Du":e.actor_id?aliases.get(e.actor_id)||"Ehemaliges Clanmitglied":"System / nicht zugeordnet";
-  const date=new Date(e.created_at);
-  who.textContent=name+" · "+(Number.isFinite(date.getTime())?date.toLocaleString("de-AT",{dateStyle:"short",timeStyle:"short"}):"Zeitpunkt unbekannt");
-  const preview=document.createElement("span");
-  preview.textContent=changes[0]+(changes.length>1?" · +"+(changes.length-1)+" weitere":"");
+  const who=document.createElement("strong");who.textContent=e.who;
+  const preview=document.createElement("span");preview.textContent=e.preview;
   summary.append(who,preview);item.append(summary);
   const details=document.createElement("ul");details.className="cloud-audit-changes";
-  for(const change of changes){
-   const line=document.createElement("li");line.textContent=change;details.append(line);
-  }
-  item.append(details);
-  (kind==="planning"?planning:other).push(item);
- }
- if(planning.length)root.append(...planning.sort((a,b)=>Number(b.dataset.auditTime)-Number(a.dataset.auditTime)));
+  for(const change of e.lines){const line=document.createElement("li");line.textContent=change;details.append(line)}
+  item.append(details);return item;
+ };
+ if(model.planning.length)root.append(...model.planning.map(build));
  else{
   const note=document.createElement("p");note.className="statusline";note.textContent="In den zuletzt geladenen Einträgen sind keine konkreten Planänderungen belegt.";root.append(note);
  }
- if(other.length){
+ if(model.other.length){
   const group=document.createElement("details");group.className="cloud-audit-other";group.dataset.auditKey="other";
   group.open=opened.has("other");
-  const summary=document.createElement("summary");summary.textContent="Weitere Aktivitäten ("+other.length+")";
-  group.append(summary,...other);root.append(group);
+  const summary=document.createElement("summary");summary.textContent="Weitere Aktivitäten ("+model.other.length+")";
+  group.append(summary,...model.other.map(build));root.append(group);
  }
- if(review.unavailable){
+ if(model.unavailable){
   const note=document.createElement("p");note.className="statusline";note.textContent="Freigaben oder Vorschlagsverlauf konnten nicht vollständig geladen werden.";root.append(note);
  }
+ return model;
 }
 let auditRequestSerial=0;
 async function audit(){
@@ -2989,8 +3050,8 @@ async function audit(){
  if(expected!==clanId||expectedEpoch!==accountEpoch||expectedActor!==user?.id||expectedRole!==role||request!==auditRequestSerial)return;
  if(err||e2){if(notificationRequest?.epoch===notificationEpoch){notificationReviewStamp=null;notifications.reset()}throw err||e2}
  const entries=reviewAuditEntries(stateResult.error?null:stateResult.data,suggestionResult.error?[]:suggestionResult.data);
- renderAuditRows($("cloudAudit"),rows||[],people||[],expectedActor,JSON.stringify([expectedEpoch,expected,expectedActor,expectedRole]),
-  {entries,unavailable:!!(stateResult.error||suggestionResult.error)});
+ accountAudit=renderAuditRows($("cloudAudit"),rows||[],people||[],expectedActor,JSON.stringify([expectedEpoch,expected,expectedActor,expectedRole]),
+  {entries,unavailable:!!(stateResult.error||suggestionResult.error)});notifyAccount();
  if(notificationRequest?.epoch===notificationEpoch&&notificationReady){
   const complete=!stateResult.error&&!suggestionResult.error;
   const currentSuggestions=(suggestionResult.data||[]).filter(s=>s.cycle_id===stateResult.data?.cycle_id);
@@ -3000,7 +3061,7 @@ async function audit(){
 }
 function stopPresence(){
  if(presenceTimer!==null){clearInterval(presenceTimer);presenceTimer=null;}
- text("cloudActiveMembers","");
+ accountPresence="";text("cloudActiveMembers","");
 }
 async function refreshPresence(expected=clanId){
  if(!user||!expected||expected!==clanId)return;
@@ -3015,11 +3076,12 @@ async function refreshPresence(expected=clanId){
  const names=new Map((people||[]).map(x=>[x.user_id,x.display_name||({owner:"Besitzer",editor:"Vize",viewer:"Beobachter"}[x.role]||"Clanmitglied")]));
  const others=(recent||[]).filter(x=>x.user_id!==user.id);
  const count=(recent||[]).length;
- text("cloudActiveMembers",count?
+ accountPresence=count?
   (others.length?"● Du und "+others.length+" weitere Person"+(others.length===1?"":"en")+" gerade im Planer · "+
     others.map(x=>names.get(x.user_id)||"Anderes Teammitglied").join(", "):
     "● Du bist gerade im Planer · sonst niemand online"):
-    "○ Online-Status wird geprüft");
+    "○ Online-Status wird geprüft";
+ text("cloudActiveMembers",accountPresence);notifyAccount();
 }
 async function heartbeat(expected=clanId){
  if(!user||!expected||expected!==clanId||document.hidden)return;
@@ -3203,11 +3265,14 @@ document.addEventListener("keydown",e=>{
 // Serialize deliberate switches and fail closed when any loading step fails.
 // A failed switch must not reveal a previous tenant's profile under the new label.
 let clanSelectionBusy=false;
-bind("cloudClanSelect","change",async()=>{
+bind("cloudClanSelect","change",()=>switchClan($("cloudClanSelect").value));
+async function switchClan(requested){
  const select=$("cloudClanSelect");
  if(clanSelectionBusy){select.value=clanId||"";return}
- const previous=clanId,requested=select.value;
+ const previous=clanId;
+ if(requested&&!clans.some(c=>c.id===requested))throw Error("Dieser Clan ist nicht verfügbar.");
  if(requested===previous)return;
+ select.value=requested;
  clanSelectionBusy=true;select.disabled=true;
  let loadingStarted=false;
  try{
@@ -3224,7 +3289,7 @@ bind("cloudClanSelect","change",async()=>{
  }finally{
   clanSelectionBusy=false;select.disabled=false;
  }
-});
+}
 bind("cloudReload","click",refreshCloud);
 bind("cloudChangeDismiss","click",hideChangeToast);
 bind("cloudChangeDetails","click",showRemoteChangeDetails);

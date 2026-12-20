@@ -15,7 +15,9 @@ function extract(name,async=false){
   throw new Error("unbalanced "+name);
 }
 const isInviteCodeLine=src.match(/^const isInviteCode=.*;$/m)[0];
-const load=(name,env,async=true)=>new Function("env","with(env){"+isInviteCodeLine+"\n"+extract(name,async)+";return "+name+"}")(env);
+// The page functions read their fields and then call a "...With" function taking explicit values (shared with the app shell): load both.
+const hasWith=name=>new RegExp("^async function "+name+"With\\(","m").test(src);
+const load=(name,env,async=true)=>new Function("env","with(env){"+isInviteCodeLine+"\n"+extract(name,async)+"\n"+(hasWith(name)?extract(name+"With",true):"")+";return "+name+"}")({notifyAccount(){},...env});
 const SENTINEL="REACHED_RPC";
 const inputs={cloudInviteKind:{value:"single"},cloudInviteRole:{value:"viewer"},cloudInviteDuration:{value:"30d"},cloudInviteLabel:{value:""},cloudJoinName:{value:""}};
 async function run(fn,...a){try{await fn(...a);return null}catch(e){return e.message}}

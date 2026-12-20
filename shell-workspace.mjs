@@ -7,7 +7,7 @@ export const freshStats = (dataState, data) => ({ dataState, tab: "ueberblick", 
 const noStats = () => ({ wars: [], attacks: [] });
 /** Data defaults every workspace carries explicitly, so nothing of a previous workspace (e.g. the local profile flag) leaks into the next one. */
 export const dataDefaults = () => ({ days: 7, planSource: null, plan: null, localProfile: false, loading: false, archives: [], summary: null, review: null, saveStatus: null, storageIssue: null });
-export const viewDefaults = () => ({ kader: { query: "", filter: "all" }, einsaetze: { query: "", legacy: "all", group: "all", progress: "all", medal: "all", sort: "default", open: null }, selectedDay: 1, newerAvailable: false, lastRefresh: { db: null, api: null } });
+export const viewDefaults = () => ({ kader: { query: "", filter: "all" }, einsaetze: { query: "", legacy: "all", group: "all", progress: "all", medal: "all", sort: "default", open: null }, selectedDay: 1, accountForm: { join: { code: "", name: "" }, create: { name: "", tag: "" }, invite: { kind: "reusable", label: "", duration: "7d", role: "viewer" }, alias: null, open: {} }, newerAvailable: false, lastRefresh: { db: null, api: null } });
 
 export function seasonState(season) {
   return season?.confirmed && Number.isInteger(season.size) ? { sizeConfirmed: true, size: season.size } : { sizeConfirmed: false, size: null };

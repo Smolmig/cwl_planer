@@ -60,6 +60,22 @@ export function summaryDetailFromLegacy(v) {
   };
 }
 
+/** Account page read model of the existing app (CWLCloud.account.getModel). Unknown stays unknown; absent module = not available. */
+export function accountFromLegacy(v) {
+  if (!v || typeof v !== "object") return { available: false, signedIn: false, clans: [], access: { ready: false, members: [], invites: [], blocks: [] }, audit: null };
+  const t = x => (x == null ? null : String(x)), arr = x => (Array.isArray(x) ? x : []);
+  return { available: true, signedIn: v.signedIn === true, email: t(v.email), userId: t(v.userId), recovery: v.recovery === true, forgot: v.forgot === true, invitePending: v.invitePending === true,
+    clanId: t(v.clanId), role: ["owner", "editor", "viewer"].includes(v.role) ? v.role : null, hasClan: v.hasClan === true, busy: v.busy === true, alias: String(v.alias || ""), sync: String(v.sync || ""), presence: String(v.presence || ""),
+    clans: arr(v.clans).filter(c => c && c.id).map(c => ({ id: String(c.id), name: String(c.name || ""), tag: t(c.tag), role: ["owner", "editor", "viewer"].includes(c.role) ? c.role : null })),
+    access: { ready: v.access?.ready === true,
+      members: arr(v.access?.members).filter(m => m && m.userId).map(m => ({ userId: String(m.userId), role: String(m.role || ""), name: t(m.name), you: m.you === true, canRemove: m.canRemove === true, canChangeRole: m.canChangeRole === true })),
+      invites: arr(v.access?.invites).filter(i => i && i.id).map(i => ({ id: String(i.id), role: String(i.role || ""), label: t(i.label), reusable: i.reusable === true, useCount: Number.isFinite(i.useCount) ? i.useCount : 0, expiresAt: t(i.expiresAt), mine: i.mine === true, canManage: i.canManage === true })),
+      blocks: arr(v.access?.blocks).filter(b => b && b.userId).map(b => ({ userId: String(b.userId), name: t(b.name), permanent: b.permanent === true, canUndo: b.canUndo === true })) },
+    canInvite: v.canInvite === true, lastInvite: v.lastInvite ? { reusable: v.lastInvite.reusable === true } : null,
+    audit: v.audit && typeof v.audit === "object" ? { empty: v.audit.empty === true, unavailable: v.audit.unavailable === true, planning: arr(v.audit.planning).map(auditEntry), other: arr(v.audit.other).map(auditEntry) } : null };
+}
+const auditEntry = e => ({ key: e?.key == null ? null : String(e.key), who: String(e?.who || ""), preview: String(e?.preview || ""), lines: Array.isArray(e?.lines) ? e.lines.map(String) : [] });
+
 /** Cloud save badge and the open Vize draft of the existing app. Absent = null (the shell then shows nothing, never "saved"). */
 export function reviewFromLegacy(r) {
   if (!r || typeof r !== "object") return null;
@@ -122,11 +138,12 @@ const HOSTED = {
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
   hilfe: { alt: "help" }, kader: { alle: "members" }, plan: { saison: "season" },
-  "clan-konto": { "": "account", altdaten: "account" },
+  "clan-konto": { "": "account", altdaten: "account" }, // sub "konto" = native account page (replaces "" when complete)
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
-export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? (route === "clan-konto" ? "account" : null);
+export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? (route === "clan-konto" && sub !== "konto" ? "account" : null);
 
+const ACCOUNT_COMMANDS = ["selectClan", "refresh", "logout", "saveAlias", "createClan", "join", "createInvite", "copyNewInvite", "changeRole", "removeMember", "unblock", "copyInvite", "editInvite", "revokeInvite", "leaveClan", "deleteClan"];
 const INACTIVE_STATS = Object.freeze({ ready: false, loading: false, active: false, clanId: null, version: 0, error: null, wars: [], attacks: [], missedEvents: [], groups: [], conflicts: [], memberTags: [], memberProfiles: [], collector: null });
 
 export function createLegacySource(win = globalThis) {
@@ -161,6 +178,12 @@ export function createLegacySource(win = globalThis) {
     },
     /** Data fields only (never view state), for in-place refresh after the existing app changed. */
     memberDetail: id => win.CWLLegacy?.getMemberDetail?.(id) ?? null,
+    /** Clan & Konto of the existing app: the same read model and functions as its account page (cloud-sync.mjs). */
+    account: {
+      model: () => accountFromLegacy(win.CWLCloud?.account?.getModel?.()),
+      subscribe: cb => { win.addEventListener?.("cwl:account-model", cb); return () => win.removeEventListener?.("cwl:account-model", cb); },
+      commands: Object.fromEntries(ACCOUNT_COMMANDS.map(n => [n, (...a) => win.CWLCloud?.account?.commands?.[n]?.(...a) ?? Promise.resolve({ ok: false, reason: "unavailable" })])),
+    },
     /** Einsätze details (filters, sort, 8★ goal, current CWL, day chips) from the same model as the existing view. */
     summaryDetail: opts => summaryDetailFromLegacy(win.CWLLegacy?.getSummaryDetail?.(opts || {})),
     readWorkspace: read,

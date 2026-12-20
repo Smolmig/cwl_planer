@@ -366,6 +366,7 @@ export async function mountPlanner(root, opts = {}) {
   store.subscribe(() => { rerender(); });
   // The statistics module of the existing app loads its data on its own schedule: the native Statistik follows it.
   source.stats?.subscribe?.(() => { if (store.get().route === "statistik") renderRoute(); });
+  source.account?.subscribe?.(() => { const st = store.get(); if (st.route === "clan-konto" && st.sub === "konto") renderRoute(); });
 
   // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).
   let lastSaved = null;
@@ -401,6 +402,10 @@ export async function mountPlanner(root, opts = {}) {
   if (opts.dev) mountDevBar(ctx, store);
   } catch (e) { if (onHash) window.removeEventListener("hashchange", onHash); toastHost.remove(); throw e; }
   const api = { store, ctx, refresher, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
+  if (live) { // confirmations and short messages of the existing app (also in its hosted views) use the shell's dialog and toast
+    window.CWLShellDialogs = { ask: o => import("./shell-c-legacy-dialog.mjs?v=1.74.0").then(m => m.askDialog(o)) };
+    window.CWLShellToast = text => ctx.toast(text);
+  }
   if (opts.expose ?? true) window.__planner = api; // debug handle: the product mount only exposes it on request (?shelldebug)
   return api;
 }

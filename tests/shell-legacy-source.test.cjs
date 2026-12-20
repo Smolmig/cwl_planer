@@ -322,9 +322,9 @@ test("P2-4/P2-5: ausgetretene Mitglieder, Offline und Entwurf eines Vize bei fre
   // a Vize edits a released plan: the change is only a draft, and the shell says so
   await installCloud(page,"{isOwner:()=>false,isPlanLocked:()=>true}");
   await mountShell(page);
-  const r3=await page.evaluate(async()=>{const direct=window.CWLLegacy.commands.updateMember("m0",{fixed:false});window.__planner.ctx.updateMember("m1",{fixed:false});await new Promise(r=>setTimeout(r,100));return {direct,toast:document.getElementById("toast")?.textContent,shellToast:document.querySelector(".pl-toast")?.textContent||""}});
+  const r3=await page.evaluate(async()=>{const legacyBefore=document.getElementById("toast")?.textContent;const direct=window.CWLLegacy.commands.updateMember("m0",{fixed:false});window.__planner.ctx.updateMember("m1",{fixed:false});await new Promise(r=>setTimeout(r,100));return {direct,toast:document.querySelector(".pl-toast")?.textContent||"",legacyToastTouched:document.getElementById("toast")?.textContent!==legacyBefore}});
   assert.equal(r3.direct.ok,true);assert.equal(r3.direct.draft,true);
-  assert.match(r3.toast,/Entwurf/);assert.doesNotMatch(r3.toast,/gespeichert/);assert.equal(r3.shellToast,"","keine zweite Meldung der Shell neben dem Toast der bestehenden App");
+  assert.match(r3.toast,/Entwurf/);assert.doesNotMatch(r3.toast,/gespeichert/);assert.equal(r3.legacyToastTouched,false,"die Meldung der bestehenden App erscheint als Toast der Shell, nicht doppelt");
   // owner: no draft
   await installCloud(page);
   assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("m2",{fixed:false}))).draft,false);
@@ -590,11 +590,11 @@ test("Bestehende Ansichten im Shell-Rahmen: Einstellungen/Regeln laeuft im Shell
    return {inShell:!!document.querySelector("#app-shell-root .app"),topbarHidden:getComputedStyle(document.querySelector(".app .topbar")).display==="none",rules:vis(document.getElementById("settingsRulesSection")),
     bottomnav:getComputedStyle(document.querySelector("nav.bottomnav")).display,hostedClass:app.classList.contains("shell-hosted")}});
   assert.deepEqual(st,{inShell:true,topbarHidden:true,rules:true,bottomnav:"none",hostedClass:true});
-  // a dialog of the existing app (confirmInline) is visible above the shell and works
+  // a confirmation of the existing app (confirmInline) is the shell's own dialog and works; the old panel stays closed
   const dlg=await page.evaluate(async()=>{const p=confirmInline("Wirklich?",{title:"Test",confirmText:"Ja"});await new Promise(r=>setTimeout(r,200));
-   const panel=document.getElementById("inlineActionPanel"),r=panel.getBoundingClientRect(),visible=r.width>0&&r.height>0&&getComputedStyle(panel).visibility!=="hidden";
-   const btn=[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()==="Ja");btn.click();return {visible,answer:await p}});
-  assert.deepEqual(dlg,{visible:true,answer:true});
+   const panel=document.querySelector("dialog.pl-dialog[open]"),visible=!!panel&&panel.getBoundingClientRect().width>0,legacyOpen=document.getElementById("inlineActionPanel").classList.contains("open");
+   const btn=[...panel.querySelectorAll("button")].find(b=>b.textContent.trim()==="Ja");btn.click();return {visible,legacyOpen,answer:await p}});
+  assert.deepEqual(dlg,{visible:true,legacyOpen:false,answer:true});
   // back button of the existing view stays inside the shell
   await page.locator("#moreSettingsBack").click();
   await page.waitForFunction(()=>window.__planner.store.get().route==="einstellungen"&&!window.__planner.store.get().sub,null,{timeout:10000});
