@@ -136,7 +136,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  */
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
-  "clan-tools": { goldpass: "goldpass", backup: "backup" },
+  "clan-tools": { backup: "backup" },
   kader: { alle: "members" },
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
@@ -189,6 +189,11 @@ export function createLegacySource(win = globalThis) {
     embed: {
       season: els => win.CWLCloud?.embed?.season?.(els) ?? null,
       archive: els => win.CWLCloud?.embed?.archive?.(els) ?? null,
+    },
+    /** CWL-Goldpass and Grind raffles: same view modules, requests and access rule as the existing page (owner of a Clash-linked clan). Nothing is drawn by the shell itself. */
+    raffle: {
+      context: kind => win.CWLCloud?.embed?.[kind === "grind" ? "activityContext" : "goldpassContext"]?.() ?? null,
+      create: (kind, opts) => kind === "grind" ? win.CWLCloud.embed.campaign(opts) : win.CWLCloud.embed.goldpass({ ...opts, getProfile: () => win.CWLLegacy?.getProfile?.() }),
     },
     /**
      * Clanverwaltung (owner of a clan linked to Clash): the same data functions, rules and review logic as the existing page. Access is decided

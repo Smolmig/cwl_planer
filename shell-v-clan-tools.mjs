@@ -4,6 +4,7 @@ import { surface, list, row, chip, button, segmented, lockedPanel, banner, isUnw
 import { can, lockReason } from "./shell-permissions.mjs?v=1.74.0";
 import { CLAN_TOOL_ENTRIES, EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
 import { managementPanel } from "./shell-c-clan-management.mjs?v=1.74.0";
+import { rafflePanel, RAFFLE_COPY } from "./shell-c-raffle-panels.mjs?v=1.74.0";
 
 const LEGACY_LINK = EXISTING_APP_URL;
 const levelTone = { warn: "warn", info: "" };
@@ -45,6 +46,13 @@ function toolBody(id, ctx) {
   if (id === "verwaltung") { const panel = managementPanel(ctx); if (panel) return h("div", { class: "pl-stack" }, surface({}, panel)); }
   if (id === "verwaltung") return h("div", { class: "pl-stack" }, surface({ title: "Handlungsbedarf", flush: true }, isUnwired(ctx.source, "actions") ? unwiredNote("Der Handlungsbedarf", LEGACY_LINK) : list(ctx.source.actions.map(a => row({ title: a.title, sub: a.detail, lead: a.level === "warn" ? "alert" : "info", trail: chip(a.level === "warn" ? "Prüfen" : "Hinweis", levelTone[a.level]) })))),
     bridge("Rangprüfung, Rückkehrer und Mitgliedsmerkmale laufen unverändert im bestehenden Modul. Es wird nichts automatisch befördert oder entfernt."));
+  if (id === "goldpass") {
+    const tab = ctx.state.goldpassTab === "grind" ? "grind" : "cwl", panel = rafflePanel(ctx, tab);
+    if (panel) return h("div", { class: "pl-stack" },
+      segmented([{ value: "cwl", label: "CWL-Verlosung" }, { value: "grind", label: "Grind-Verlosung" }], tab, v => ctx.set({ goldpassTab: v }), { label: "Verlosungsart", key: "gp-tab" }),
+      surface({ title: "Goldpass-Verlosung" }, h("p", { class: "pl-muted", "data-key": "raffle-lead", text: RAFFLE_COPY[tab].lead }), panel),
+      tab === "cwl" ? h("details", { class: "pl-minor", "data-key": "raffle-explain" }, h("summary", { text: RAFFLE_COPY.cwl.explainTitle }), h("p", { class: "pl-muted", text: RAFFLE_COPY.cwl.explain })) : null);
+  }
   if (id === "goldpass") return h("div", { class: "pl-stack" }, surface({ title: "Ein Einstieg, zwei Bereiche" }, segmented([{ value: "cwl", label: "CWL" }, { value: "grind", label: "Grind" }], ctx.state.goldpassTab, v => ctx.set({ goldpassTab: v }), { label: "Goldpass-Bereich", key: "gp-tab" }),
     h("p", { class: "pl-muted", style: "margin-top:12px", text: ctx.state.goldpassTab === "cwl" ? "CWL-Verlosungen mit Aktivitätsnachweis, Ziehung und Gewinnübergabe." : "Das laufende öffentliche Grind-Event bleibt unverändert und wird hier nur verlinkt." })),
     bridge("Die Verlosung bleibt bis zum regulären Eventende unangetastet und wird erst danach migriert."));

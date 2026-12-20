@@ -7,6 +7,7 @@ import { createCloudStats } from "./cwl-stats.mjs?v=1.74.0";
 import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.74.0";
 import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.74.0";
 import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.74.0";
+import { goldpassDrawConfirmation, campaignConfirmations } from "./cwl-goldpass-confirms.mjs?v=1.74.0";
 import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.74.0";
 
 const SUPABASE_URL="https://yjldnvfwposfwmzmcsow.supabase.co";
@@ -1502,6 +1503,15 @@ cloud.embed={
  archive(elements){const view=createCwlGroupArchiveView({...groupArchiveOptions,elements});embeddedViews.archive.add(view);
   return {...view,destroy(){embeddedViews.archive.delete(view)}}},
  /* Discord and multi-account attributes of the clan management: the same view module as the existing page, created into a container of the shell. */
+ /* CWL-Goldpass and Grind raffles: the same view modules and requests as the existing page, created into containers of the shell.
+    Contexts are the same as the existing page builds (owner of a Clash-linked clan); the shell supplies its own confirmation dialog. */
+ goldpassContext(){return cloud.active&&cloud.isOwner?.()&&cloud.hasApiClan?.()?{owner:true,clanId:cloud.getActiveClanId(),clanTag:cloud.getActiveClanTag?.(),session:cloud.getGoldpassSession?.()}:null},
+ activityContext(){return cloud.active&&cloud.isOwner?.()&&cloud.hasApiClan?.()?{owner:true,clanId:cloud.getActiveClanId(),clanTag:cloud.getActiveClanTag?.(),session:cloud.getActivitySession?.()}:null},
+ async goldpass({root,getProfile,confirm}){const module=await import("./cwl-goldpass-view.mjs?v=1.74.0");
+  return module.createGoldpassPreview({root,getProfile,getContext:()=>cloud.embed.goldpassContext(),api:request=>cloud.goldpassRequest(request),listSeasons:context=>cloud.goldpassSeasons(context),confirmDraw:goldpassDrawConfirmation(confirm)})},
+ async campaign({root,confirm,isActive}){const module=await import("./cwl-activity-campaign-view.mjs?v=1.74.0");
+  return module.createActivityCampaignView({root,getContext:()=>cloud.embed.activityContext(),api:request=>cloud.activityCampaignRequest(request),autoRefresh:true,isActive,
+   loadCapabilities:context=>cloud.activityCampaignRequest({action:"capabilities",context}),publicationApi:request=>cloud.activityPublicationRequest(request),reportApi:request=>cloud.activityReportRequest(request),...campaignConfirmations(confirm)})},
  async activityMembers(){const module=await import("./cwl-activity-member-view.mjs?v=1.74.0");
   return {create:options=>module.createActivityMemberView({...options,api:request=>cloud.activityMemberRequest(request)})}}
 };

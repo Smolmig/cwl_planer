@@ -54,7 +54,7 @@ async function open(browser,port,w=world(),data=roster()){
   C.saveManagementReview=async(...a)=>{__calls.reviews.push(a);return{revision:(a[4]||0)+1}};
   C.saveManagementRules=async(r,rev)=>{__calls.rules.push([r,rev]);return{revision:(rev||0)+1,rules:r}};
   C.saveManagementNormalCwDecision=async(...a)=>{__calls.normal.push(a);return{id:9,war_key:a[0],player_tag:a[1],decision:a[2],note:a[3],created_at:"2026-12-20T08:00:00Z"}};
-  C.activityMemberRequest=async r=>{__calls.members.push(r.action);return window.__members};
+  C.activityMemberRequest=async r=>{__calls.members.push(r.action);(__calls.memberCtx||(__calls.memberCtx=[])).push(r.context?.clanId);const rows=JSON.parse(JSON.stringify(window.__membersByClan?.[r.context?.clanId]||window.__members));if(window.__memberGate&&r.action===window.__memberGateAction)await window.__memberGate;return rows};
  },data);
  return page;
 }
@@ -282,6 +282,34 @@ test("Mitgliedsmerkmale: dieselbe Ansicht wie auf der bestehenden Seite (Discord
   }
   assert.deepEqual(seen.shell,seen.legacy);
   assert.ok(seen.shell.rows.some(t=>/Anna/.test(t)));assert.deepEqual(seen.shell.calls,["list"]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Mitgliedsmerkmale und Clanwechsel: Zustand und spaete Antworten des alten Clans erscheinen nie im neuen Clan; neuer Clan laedt mit seinem Kontext",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await open(browser,s.address().port);await openView(page,"shell");
+  const content='#app-shell-root [data-key="cm-members"] .cm-members-content',details='#app-shell-root [data-key="cm-members"]';
+  await page.evaluate(()=>{window.__membersByClan={c2:[{tag:"#2PYG",name:"Neuling",present:true,discord:null,primaryTag:null}]}});
+  await page.locator(S("shell","section","members")).click();
+  await page.waitForFunction(c=>document.querySelectorAll(c+" .activity-member-row").length>=2,content,{timeout:15000});
+  // eine Aenderung (Discord) ist unterwegs, waehrend der Clan wechselt
+  await page.evaluate(()=>{window.__memberGateAction="discord";window.__memberGate=new Promise(r=>{window.__memberOpen=r})});
+  await page.locator(content+' .activity-member-row[data-player-tag="#2PYL"] select[data-discord]').selectOption("no");
+  await page.waitForFunction(()=>window.__calls.members.includes("discord"));
+  await page.evaluate(()=>{const C=window.CWLCloud;C.getActiveClanId=()=>"c2";C.getActiveClanTag=()=>"#9GQ2R"});
+  await page.evaluate(()=>window.__planner.whenIdle());
+  await page.waitForFunction(c=>document.querySelector(c).open===false&&document.querySelector(c+" .cm-members-content").children.length===0,details,{timeout:10000});
+  await page.evaluate(()=>{window.__memberOpen()});await page.waitForTimeout(500);
+  assert.equal(await page.locator(content).evaluate(e=>e.textContent.trim()),"","spaete Antwort des alten Clans zeigt nichts");
+  assert.equal(await page.locator(details).evaluate(e=>e.open),false);
+  // neuer Clan: eigener Kontext, eigene Zeilen
+  await page.evaluate(()=>{window.__memberGate=null;window.__calls.members.length=0;window.__calls.memberCtx.length=0});
+  await page.locator(S("shell","section","members")).click();
+  await page.waitForFunction(c=>/Neuling/.test(document.querySelector(c)?.textContent||""),content,{timeout:15000});
+  const t=await page.locator(content).evaluate(e=>e.textContent);assert.doesNotMatch(t,/Anna|Bert/);
+  assert.deepEqual(await page.evaluate(()=>[...new Set(window.__calls.memberCtx)]),["c2"],"alle Anfragen mit dem Kontext des neuen Clans");
+  assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
 

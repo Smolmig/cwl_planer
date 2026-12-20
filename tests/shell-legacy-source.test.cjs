@@ -618,7 +618,8 @@ test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet
   // Clanverwaltung ist nativ: ohne Clash-Clan sagt die Ansicht selbst, wer sie nutzen kann (tests/shell-clan-management.test.cjs prueft das genauer)
   assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Clanführer eines mit Clash verknüpften Clans/);
   await page.evaluate(()=>{location.hash="#/clan-tools/goldpass"});await page.waitForFunction(()=>window.__planner.store.get().sub==="goldpass",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
-  assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Gerade nicht verfügbar/);
+  assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Die Verlosung steht dem Clanführer eines mit Clash verknüpften Clans zur Verfügung/);
+  // Kein eingebetteter Bereich ist mehr rollengebunden (Clanverwaltung und Goldpass sind nativ); der Mechanismus entfaellt mit der letzten eingebetteten Ansicht.
   assert.equal(await page.locator("#app-shell-root .app").count(),0);
   await page.evaluate(()=>{location.hash="#/statistik/vergleich"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   await page.waitForSelector('#app-shell-root [data-key="stats-tab:vergleich"]',{timeout:10000});
