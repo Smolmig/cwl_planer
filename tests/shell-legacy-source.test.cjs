@@ -337,7 +337,7 @@ test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik und Konto laufe
   const page=await withMounted(browser,s.address().port);
   await installCloud(page);await mountShell(page);
   const go=async(hash,route)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle())};
-  await go("#/statistik/spieler","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  await go("#/statistik/vergleich","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").evaluate(e=>e.querySelector(".pl-empty,.pl-state")?.textContent||""),/Noch keine Kriegsdaten/);
   await go("#/clan-konto","clan-konto");await page.waitForSelector("#app-shell-root #view-account.active",{timeout:10000});
   await go("#/clan-tools","clan-tools");
@@ -616,7 +616,7 @@ test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet
   await page.evaluate(()=>{location.hash="#/clan-tools/verwaltung"});await page.waitForFunction(()=>window.__planner.store.get().sub==="verwaltung",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Gerade nicht verfügbar/);
   assert.equal(await page.locator("#app-shell-root .app").count(),0);
-  await page.evaluate(()=>{location.hash="#/statistik/spieler"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  await page.evaluate(()=>{location.hash="#/statistik/vergleich"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__planner.store.get().route),"statistik");
  }finally{await browser.close();s.close()}
@@ -973,11 +973,11 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   });
   const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle())};
   const active=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-stats-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.statsPanel));
-  await go("#/statistik/spieler");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
-  assert.deepEqual(await active(),["players"]);
+  await go("#/statistik/vergleich");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  assert.deepEqual(await active(),["compare"]);
   assert.equal(await page.locator("#app-shell-root #statsSectionTabs").isVisible(),false,"die sechs Alt-Reiter sind verborgen, die Shell stellt vier");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
-  const expect={"#/statistik/spieler":"players","#/statistik/form":"form","#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked"};
+  const expect={"#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked"};
   for(const [hash,panel] of Object.entries(expect)){
    await go(hash);assert.deepEqual(await active(),[panel],hash);
    assert.equal(await page.evaluate(()=>window.CWLCloudStats.getSection()),panel);
@@ -992,7 +992,8 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:spieler"]').getAttribute("aria-selected"),"true");
   assert.equal(await page.locator('#app-shell-root [data-key="stats-second:form"]').getAttribute("aria-pressed"),"true");
   await page.locator('#app-shell-root [data-key="stats-second:spieler"]').click();await page.evaluate(()=>window.__planner.whenIdle());
-  assert.deepEqual(await active(),["players"]);
+  assert.equal(await page.evaluate(()=>window.__planner.store.get().sub),"spieler");
+  assert.equal(await page.locator("#app-shell-root .app").count(),0,"Spieler und Spielerform sind nativ (keine Altansicht im Rahmen)");
   await go("#/statistik/ranked");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-second:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Verlauf & Kriegsarchiv","Ranked"]);
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:verlauf"]').getAttribute("aria-selected"),"true");
@@ -1052,6 +1053,141 @@ test("Statistik Ueberblick nativ: Kacheln, Verlaufspunkte und Spieler im Fokus =
   assert.deepEqual(nat.points.slice().sort(),old.points.slice().sort(),"jeder Verlaufspunkt mit Beschriftung");
   assert.equal(await page.locator("#app-shell-root .app").count(),0,"der Ueberblick laeuft ohne die Altansicht im Rahmen");
   assert.ok(!/NaN|undefined/.test(await page.locator("#app-shell-root .pl-main").textContent()));
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+const legacyList=(page,panel)=>page.evaluate(id=>{
+ window.CWLCloudStats.setSection(id);
+ const root=document.querySelector("#sx-"+id);
+ const rows=[...root.querySelectorAll(".sxList .sxRow:not(.sxHead)")].map(b=>{
+  const label=b.querySelector(".sxPlayerLabel");const small=label.querySelector("small").textContent.trim();
+  const name=[...label.childNodes].filter(n=>n.nodeType===3).map(n=>n.textContent).join("").trim();
+  return{name,small,cells:[...b.children].slice(1).map(c=>c.textContent.replace(/\s+/g," ").trim())};
+ });
+ const kpi=[...root.querySelectorAll(".sxKpi > div")].map(d=>[...d.querySelectorAll("small,strong")].map(x=>x.textContent.trim()).filter(Boolean));
+ const foot=root.querySelector("footer")?.textContent.replace(/\s+/g," ").trim()||"";
+ return{rows,kpi,foot};
+},panel);
+const nativeList=page=>page.evaluate(()=>{
+ const root=document.querySelector("#app-shell-root");
+ const rows=[...root.querySelectorAll('[data-key^="player:"]')].map(w=>({title:w.querySelector(".pl-row-title").textContent,sub:w.querySelector(".pl-row-sub").textContent,main:w.querySelector(".pl-statcell b").textContent,trend:w.querySelector(".pl-trend")?.textContent||null,note:w.querySelector(".pl-hint")?.textContent||""}));
+ const kpi=[...root.querySelectorAll('[data-key="stats-kpis"] .pl-kpi')].map(d=>[d.querySelector("span").textContent,d.querySelector("b").textContent]);
+ const pager=root.querySelector('[data-key="stats-pager"]')?.textContent.replace(/\s+/g," ").trim()||"";
+ return{rows,kpi,pager};
+});
+test("Statistik Spieler nativ: CW & CWL und Spielerform = Altpanels (Zeilen, Kennzahlen, Seiten) bei Standard, Filter, Sortierung, Suche und CWL-Zeitraum",{timeout:400000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
+  await page.evaluate(async src=>{
+   const {members,sb}=new Function("return ("+src+")()")();
+   const {createCloudStats}=await import("./cwl-stats.mjs");
+   document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");
+   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",clanTag:null,clanName:"Sternenbund",memberTags:members.map(m=>m.playerTag),memberProfiles:members.map(m=>({playerTag:m.playerTag,name:m.name,townHall:m.townHall}))}),notify:()=>{},confirmAction:async()=>false});
+   await window.testStats.load();
+  },statsFixtureScript.toString());
+  // set one control in the old panel
+  const oldSet=async(section,field,value)=>{await page.evaluate(([sec,f,v])=>{window.CWLCloudStats.setSection(sec);const el=document.querySelector(`#sx-${sec} [data-field="${f}"]`);el.value=v;el.dispatchEvent(new Event(f==="search"?"input":"change",{bubbles:true}))},[section,field,value])};
+  const oldClick=async(section,sel)=>{await page.evaluate(([sec,s])=>{window.CWLCloudStats.setSection(sec);document.querySelector(`#sx-${sec} ${s}`).click()},[section,sel])};
+  const natSet=async(key,value)=>{const el=page.locator(`#app-shell-root [data-key="stats-${key}"]`).first();
+   if(key==="search")await el.fill(value);else await el.selectOption(value);await page.evaluate(()=>window.__planner.whenIdle())};
+  const goNative=async sub=>{await page.evaluate(h=>{location.hash=h},"#/statistik/"+sub);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForSelector('#app-shell-root [data-key="stats-kpis"]',{timeout:15000}).catch(async e=>{console.log("DEBUG",await page.evaluate(()=>({main:document.querySelector("#app-shell-root .pl-main")?.innerText.slice(0,500),hash:location.hash,m:(m=>({ready:m.ready,loading:m.loading,err:m.error,ver:m.version}))(window.CWLCloudStats.getModel())})),page.errors);throw e})};
+  const expectPlayers=(o,n,label)=>{
+   assert.equal(n.rows.length,o.rows.length,label+": Zeilenzahl");assert.ok(o.rows.length>0,label+": Zeilen vorhanden");
+   o.rows.forEach((r,i)=>{
+    const c=r.cells; // AG, Dreier, 3★ (pct + bar), Ø★, Ø %, Verpasst
+    assert.equal(n.rows[i].title,r.name,label+" Name "+i);
+    assert.equal(n.rows[i].sub,`${r.small} · ${c[0]} AG · ${c[1]} Dreier · Ø ${c[3]} ★ · Ø ${c[4]} % · Verpasst ${c[5]}`,label+" Zeile "+i);
+    assert.equal(n.rows[i].main,c[2],label+" Dreierquote "+i);
+   });
+   assert.deepEqual(n.kpi.map(([l,v])=>[l,v]),o.kpi.map(([l,v])=>[l,v]).map(x=>x),label+" Kennzahlen");
+  };
+  // --- CW & CWL ---
+  await goNative("spieler");
+  let o=await legacyList(page,"players");let n=await nativeList(page);
+  // old kpi: [label,value] order is small(label),strong(value)
+  o.kpi=o.kpi.map(([a,b])=>[a,b]);
+  expectPlayers(o,n,"Standard");
+  if(process.env.CWL_SHOT){await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-tokens.css"),"utf8")+"body>.app,body>nav.bottomnav{display:none!important}"});await page.screenshot({path:process.env.CWL_SHOT+"-list.png",fullPage:true})}
+  // sort ascending by attacks, CWL only, 90 days, search
+  for(const [f,v] of [["type","cwl"],["period","90"],["sort","attacks"]]){
+   if(f==="type"){await oldClick("players",'[data-key="type"][data-val="cwl"]');await page.locator('#app-shell-root [data-key="stats-type:cwl"]').click();await page.evaluate(()=>window.__planner.whenIdle())}
+   else{await oldSet("players",f,v);await natSet(f,v)}
+  }
+  await oldClick("players",'[data-action="asc"]');await page.locator('#app-shell-root [data-key="stats-asc"]').click();await page.evaluate(()=>window.__planner.whenIdle());
+  o=await legacyList(page,"players");n=await nativeList(page);expectPlayers(o,n,"CWL/90/Anzahl aufsteigend");
+  // a single CWL run (period = run id) switches to CWL in both panels
+  const runId=await page.evaluate(()=>{const o=[...document.querySelectorAll('#sx-players [data-field="period"] option')].map(x=>x.value).find(v=>!["30","90","180","365","all","last"].includes(v));return o||null});
+  assert.ok(runId,"Fixture enthaelt einen CWL-Durchgang");
+  await oldClick("players",'[data-key="type"][data-val="all"]');await page.locator('#app-shell-root [data-key="stats-type:all"]').click();await page.evaluate(()=>window.__planner.whenIdle());
+  await oldSet("players","period",runId);await natSet("period",runId);
+  assert.equal(await page.locator('#app-shell-root [data-key="stats-type:cwl"]').getAttribute("aria-pressed"),"true","ein CWL-Durchgang stellt die Kriegsart auf CWL");
+  o=await legacyList(page,"players");n=await nativeList(page);expectPlayers(o,n,"CWL-Durchgang");
+  await oldSet("players","search","a");await natSet("search","a");
+  o=await legacyList(page,"players");n=await nativeList(page);expectPlayers(o,n,"Suche");
+  assert.equal(/\d+ \/ \d+/.test(n.pager),/\d+ \/ \d+/.test(o.foot),"Seitenleiste nur wenn mehrere Seiten");
+  // --- Spielerform ---
+  await goNative("form");
+  let of=await legacyList(page,"form");let nf=await nativeList(page);
+  assert.equal(nf.rows.length,of.rows.length);assert.ok(of.rows.length>0,"Form: Zeilen vorhanden");
+  of.rows.forEach((r,i)=>{const c=r.cells; // relevante AG, Form (+bar), Trend
+   assert.equal(nf.rows[i].title,r.name);assert.equal(nf.rows[i].sub,`${r.small} · ${c[0]} relevante AG`);assert.equal(nf.rows[i].main,c[1],"Formwert "+r.name);assert.equal(nf.rows[i].trend,"Trend "+c[2],"Trend "+r.name);
+  });
+  assert.deepEqual(nf.kpi,of.kpi.map(([a,b])=>[a,b]),"Form: Kennzahlen");
+  assert.ok(!/NaN|undefined/.test(await page.locator("#app-shell-root .pl-main").textContent()));
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+test("Statistik Spielerprofil nativ: Kennzahlen, Angriffshistorie und Form = Altprofil (Ueberblick, CW & CWL, Spielerform)",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
+  await page.evaluate(async src=>{
+   const {members,sb}=new Function("return ("+src+")()")();
+   const {createCloudStats}=await import("./cwl-stats.mjs");
+   document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");
+   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",clanTag:null,clanName:"Sternenbund",memberTags:members.map(m=>m.playerTag),memberProfiles:members.map(m=>({playerTag:m.playerTag,name:m.name,townHall:m.townHall}))}),notify:()=>{},confirmAction:async()=>false});
+   await window.testStats.load();window.CWLCloudStats.setSection("players");
+  },statsFixtureScript.toString());
+  const tag=await page.evaluate(()=>document.querySelector('#sx-players .sxList .sxRow[data-tag]').dataset.tag);
+  const readOld=()=>page.evaluate(()=>{const d=document.querySelector("#sx-profile");
+   return{name:d.querySelector("header h3").textContent.trim(),kpis:[...d.querySelectorAll(".sxKpi > div")].map(x=>[...x.querySelectorAll("small,strong")].map(y=>y.textContent.trim()).filter(Boolean)),
+    history:[...d.querySelectorAll("button.sxFocus[data-war]")].map(b=>({title:b.querySelector("span").firstChild.textContent.trim(),sub:b.querySelector("small").textContent.trim(),value:b.querySelector(":scope > b").textContent.trim()}))}});
+  const readNew=()=>page.evaluate(()=>{const d=document.querySelector('[data-key="stats-profile"]');
+   return{name:document.querySelector("dialog.pl-dialog h2").textContent.trim(),kpis:[...d.querySelectorAll('[data-key="profile-kpis"] .pl-kpi')].map(x=>[x.querySelector("span").textContent.trim(),x.querySelector("b").textContent.trim(),x.querySelectorAll("span")[1]?.textContent.trim()].filter(Boolean)),
+    history:[...d.querySelectorAll('[data-key^="hit:"]')].map(r=>({title:r.querySelector(".pl-row-title").textContent.trim(),sub:r.querySelector(".pl-row-sub").textContent.trim(),value:r.querySelector(".pl-num").textContent.trim()}))}});
+  // the old profile opens from a list row on the tab of that list (CW & CWL)
+  await page.evaluate(t=>document.querySelector(`#sx-players .sxRow[data-tag="${t}"]`).click(),tag);
+  await page.waitForSelector("#sx-profile[open]");
+  let o=await readOld();
+  await page.evaluate(()=>document.querySelector('#sx-profile [data-action="close"]').click());
+  await page.waitForTimeout(400); // the old profile pops its own history entry on close: let it settle before the shell route changes
+  await page.evaluate(h=>{location.hash=h},"#/statistik/spieler");await page.evaluate(()=>window.__planner.whenIdle());
+  await page.waitForSelector('#app-shell-root [data-key="stats-kpis"]',{timeout:15000}).catch(async e=>{console.log("DEBUG",await page.evaluate(()=>({main:document.querySelector("#app-shell-root .pl-main")?.innerText.slice(0,400),hash:location.hash,model:{ready:window.CWLCloudStats.getModel().ready,loading:window.CWLCloudStats.getModel().loading,err:window.CWLCloudStats.getModel().error,ver:window.CWLCloudStats.getModel().version}})),page.errors);throw e});
+  await page.locator(`#app-shell-root [data-key="open:${tag}"]`).click();await page.waitForSelector('[data-key="stats-profile"]');
+  let n=await readNew();
+  const norm=k=>k.map(a=>a.map(x=>x.replace(/\s+/g," ")));
+  const kp=x=>norm(x.kpis.map(([l,v,s])=>s===undefined?[l,v]:[l,v,s]));
+  if(process.env.CWL_SHOT)await page.screenshot({path:process.env.CWL_SHOT+"-profile.png"});
+  assert.equal(n.name,o.name,"Name");
+  assert.deepEqual(kp(n),kp(o),"Kennzahlen CW & CWL");
+  assert.ok(o.history.length>=10);assert.deepEqual(n.history,o.history,"Angriffshistorie Seite 1");
+  // Ueberblick tab
+  await page.evaluate(t=>{window.CWLCloudStats.setSection("players");document.querySelector(`#sx-players .sxRow[data-tag="${t}"]`).click();document.querySelector('#sx-profile [data-key="tab"][data-val="overview"]').click()},tag);
+  await page.locator('[data-key="profile-tab:overview"]').evaluate(e=>e.click());
+  o=await readOld();n=await readNew();
+  assert.deepEqual(kp(n),kp(o),"Kennzahlen Ueberblick");assert.equal(o.history.length,4);assert.deepEqual(n.history,o.history,"letzte Angriffe");
+  // Form tab
+  await page.locator('[data-key="profile-tab:form"]').evaluate(e=>e.click());
+  await page.evaluate(()=>document.querySelector('#sx-profile [data-key="tab"][data-val="form"]').click());
+  o=await readOld();n=await readNew();
+  assert.deepEqual(kp(n),kp(o),"Kennzahlen Form");
+  const pts=await page.evaluate(()=>({o:[...document.querySelectorAll('#sx-profile .sxPlot circle[aria-label]')].map(c=>c.getAttribute("aria-label")),n:[...document.querySelectorAll('[data-key="stats-profile"] circle[aria-label]')].map(c=>c.getAttribute("aria-label"))}));
+  assert.deepEqual(pts.n.slice().sort(),pts.o.slice().sort(),"Formverlauf: jeder Punkt");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

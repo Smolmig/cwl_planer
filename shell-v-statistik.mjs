@@ -95,7 +95,7 @@ const tileRow = (label, value) => h("span", {}, label + " ", h("b", { text: Stri
 async function liveStatistik(ctx, page) {
   const { state } = ctx, stats = ctx.source.stats, model = stats.model();
   page.append(statsTabs(ctx, state.sub));
-  if (state.sub) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
+  if (state.sub && !["spieler", "form"].includes(state.sub)) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
   if (!model.active) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", iconName: "statistik" })); return page; }
   if (!model.ready) {
     if (model.error && !model.loading) page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => stats.load(true) }));
@@ -103,9 +103,12 @@ async function liveStatistik(ctx, page) {
     return page;
   }
   if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" })); return page; }
-  live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0")]).then(([m, c]) => ({ ...m, evidenceFor: m.createEvidenceCache(), statChart: c.statChart }));
+  live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0"), import("./shell-c-stats-players.mjs?v=1.74.0"), import("./shell-c-stats-profile.mjs?v=1.74.0")])
+    .then(([m, c, pl, pr]) => ({ ...m, evidenceFor: m.createEvidenceCache(), statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, queries: { clanId: null, ...m.playerQueries() } }));
   const { pct, stars, overviewView, evidenceFor, statChart } = live;
-  const view = overviewView(evidenceFor(model, ctx.now()));
+  const evidence = evidenceFor(model, ctx.now());
+  if (state.sub) return playersView(ctx, page, model, evidence);
+  const view = overviewView(evidence);
   if (model.collector?.text) page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
   page.append(
     surface({ title: "Clan im Überblick", actions: chip("Letzte 30 Tage", "") }, h("div", { class: "pl-pair", "data-key": "stats-tiles" }, view.tiles.map(t =>
@@ -114,5 +117,24 @@ async function liveStatistik(ctx, page) {
     surface({ title: "Dreierquote je Krieg" }, statChart(view.series)),
     surface({ title: "Spieler im Fokus", flush: true }, view.focus.length ? list(view.focus.map(f => row({ title: f.name, sub: f.label, trail: h("b", { class: "pl-num", text: f.value }), key: "focus:" + f.tag }))) : h("p", { class: "pl-muted", style: "padding:12px 16px", text: "Noch keine sechs Angriffe pro Spieler belegt." }), ),
     surface({ title: "Ranked" }, h("p", { class: "pl-muted", text: "Teilnahme, Ligen und Wochenleistung findest du im Reiter Verlauf unter Ranked." }), button("Zu Ranked", { variant: "quiet", key: "stats-to-ranked", onClick: () => ctx.navigate("statistik", "ranked") })));
+  return page;
+}
+
+const rerender = ctx => ctx.set(s => ({ stats: { ...s.stats, rev: (s.stats?.rev || 0) + 1 } }));
+function playersView(ctx, page, model, evidence) {
+  const { state } = ctx, stats = ctx.source.stats, form = state.sub === "form";
+  const L = live;
+  if (L.queries.clanId !== model.clanId) Object.assign(L.queries, L.playerQueries(), { clanId: model.clanId }); // never carry filters of another clan
+  const q = L.queries[form ? "form" : "players"];
+  const size = L.playerPageSize(globalThis.innerWidth || 390);
+  const view = L.playersView(evidence, q, form, size);
+  const on = {
+    change: (key, value) => { L.applyListChange(evidence, q, key, value); rerender(ctx); },
+    toggleFilter: () => { q.filter = !q.filter; rerender(ctx); }, clear: () => { L.clearListFilters(q, form); q.page = 1; rerender(ctx); },
+    asc: () => { q.asc = !q.asc; q.page = 1; rerender(ctx); }, page: n => { q.page = n; rerender(ctx); },
+    filterActive: L.filterActive(q, form),
+    open: tag => L.openStatsProfile({ getEvidence: () => { const m = stats.model(); return m.ready && m.wars.length ? L.evidenceFor(m, ctx.now()) : null; }, tag, tab: form ? "form" : "players", query: { ...q, page: 1 } }),
+  };
+  page.append(L.playersPanel(view, q, L.PLAYER_KINDS[form ? "form" : "players"], on));
   return page;
 }

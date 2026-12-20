@@ -95,7 +95,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  */
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
-  statistik: { spieler: "stats", form: "stats", vergleich: "stats", verlauf: "stats", ranked: "stats" },
+  statistik: { vergleich: "stats", verlauf: "stats", ranked: "stats" },
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
   hilfe: { alt: "help" }, kader: { alle: "members" }, einsaetze: { alle: "summary" }, plan: { saison: "season" },

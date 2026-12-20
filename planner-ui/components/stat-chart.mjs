@@ -19,6 +19,7 @@ export function chartGeometry(series, { width = 600, height = 150, pad = 16 } = 
 }
 
 export function statChart(series, { height = 150 } = {}) {
+  const plain = series.every(x => x.unit === "");
   const geo = chartGeometry(series, { height });
   const known = geo.reduce((n, g) => n + g.known, 0);
   const wrap = h("div", { class: "pl-statchart" });
@@ -41,7 +42,7 @@ export function statChart(series, { height = 150 } = {}) {
       });
       for (const v of run) {
         const c = document.createElementNS(NS, "circle"); c.setAttribute("cx", v.px.toFixed(1)); c.setAttribute("cy", v.py.toFixed(1)); c.setAttribute("r", run.length > 1 ? 2.5 : 3.5); c.setAttribute("style", `fill:${COLORS[i % 2]}`);
-        const label = `${g.label} · ${date(v.t)} · ${pct(v.y)} · ${v.n} AG`;
+        const label = `${g.label} · ${date(v.t)} · ${plain ? v.y.toLocaleString("de-AT", { maximumFractionDigits: 2 }) + " P" : pct(v.y)} · ${v.n} AG`;
         c.setAttribute("aria-label", label); c.setAttribute("role", "img");
         const t = document.createElementNS(NS, "title"); t.textContent = label;
         c.append(t); svg.append(c);

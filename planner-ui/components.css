@@ -271,3 +271,14 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--pl-muted)}
 .pl-legend-item{display:inline-flex;align-items:center;gap:6px}.pl-legend-item i{width:10px;height:10px;border-radius:50%;display:inline-block}
 @media(max-width:360px){.pl-pair{grid-template-columns:1fr}}
+/* Statistik: Spielerlisten und Profil (nativ) */
+.pl-statcontrols{gap:12px}
+.pl-statrow{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-end}
+.pl-statrow .pl-statsel{flex:1 1 130px;min-width:0}.pl-statrow .pl-statsearch{flex:2 1 160px}
+.pl-statcontrols .pl-kpis{grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.pl-statcontrols .pl-kpi b{font-size:20px}.pl-statcontrols .pl-kpi{padding:4px 0}
+.pl-statcell{display:grid;gap:4px;min-width:84px;text-align:right;justify-items:end}.pl-statcell .pl-meter{width:84px}
+.pl-trend{font-size:12px}.pl-trend.up{color:var(--pl-good)}.pl-trend.down{color:var(--pl-bad)}.pl-trend.neutral{color:var(--pl-muted)}
+.pl-statplayer .pl-hint{padding:0 16px 10px;margin:-4px 0 0}.pl-statplayer.thin .pl-row-title{opacity:.85}
+.pl-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
+.pl-dialog .pl-list{list-style:none;margin:0;padding:0}.pl-dialog .pl-list li{border-top:1px solid var(--pl-line)}.pl-dialog .pl-list li:first-child{border-top:0}
+.pl-dialog .pl-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
