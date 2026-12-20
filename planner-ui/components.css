@@ -94,7 +94,7 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-iconbtn:hover{background:var(--pl-glass-line);color:var(--pl-gold-text)}
 .pl-iconbtn[aria-expanded=true]{color:var(--pl-gold)}
 .pl-field{display:grid;gap:6px}
-.pl-field>label,.pl-label{font-size:12px;color:var(--pl-muted);font-weight:600}
+.pl-field>label,.pl-field.pl-statsel>span,.pl-label{font-size:12px;color:var(--pl-muted);font-weight:600}
 .pl-input,.pl-select{width:100%;min-width:0;min-height:var(--pl-touch);padding:10px 12px;background:var(--pl-bg);border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);color:var(--pl-text)}
 .pl-input:hover,.pl-select:hover{border-color:var(--pl-line-strong)}
 .pl-input[aria-invalid=true]{border-color:var(--pl-bad)}
@@ -282,3 +282,20 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-pager{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 16px}
 .pl-dialog .pl-list{list-style:none;margin:0;padding:0}.pl-dialog .pl-list li{border-top:1px solid var(--pl-line)}.pl-dialog .pl-list li:first-child{border-top:0}
 .pl-dialog .pl-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+/* Einsätze-Details (nativ) */
+.pl-sumlist .pl-list{list-style:none;margin:0;padding:0}
+.pl-sumrow{display:grid;gap:8px;padding:12px var(--pl-pad);border-top:1px solid var(--pl-line)}
+.pl-sumlist .pl-list>div:first-child .pl-sumrow,.pl-sumrow:first-child{border-top:0}
+.pl-sum-toggle{display:grid;gap:2px;text-align:left;background:none;border:0;color:inherit;font:inherit;padding:4px 0;min-height:var(--pl-touch);cursor:pointer;border-radius:var(--pl-radius-ctl)}
+.pl-sum-toggle:focus-visible{outline:2px solid var(--pl-gold);outline-offset:2px}
+.pl-sum-numbers{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:baseline;font-size:13px;color:var(--pl-muted)}
+.pl-sum-total{color:var(--pl-text)}.pl-sum-dev{margin-left:auto;font-weight:650}
+.pl-sum-played{color:var(--pl-good)}.pl-sum-planned{color:var(--pl-gold-text)}
+.pl-sum-bar{display:flex;align-items:center;gap:10px}.pl-sum-bar .pl-meter{flex:1}.pl-sum-bar small{color:var(--pl-muted);font-size:12px}
+.pl-sum-insights{display:grid;gap:3px;font-size:12px;color:var(--pl-muted)}
+.pl-sum-goal.reached{color:var(--pl-good)}.pl-sum-goal.warning{color:var(--pl-warn)}
+.pl-sum-reserve{color:var(--pl-gold-text)}
+.pl-sum-days{display:flex;flex-wrap:wrap;gap:6px}
+.pl-sum-chip{display:inline-flex;flex-direction:column;background:var(--pl-raised);border:1px solid var(--pl-line);padding:4px 9px;border-radius:7px;font-size:12px;color:var(--pl-muted)}
+.pl-sum-chip.played{background:var(--pl-good-soft);border-color:transparent;color:var(--pl-good)}.pl-sum-chip small{font-size:11px;opacity:.9}
+.pl-medal-hint{margin-top:6px}.pl-medal-hint summary{cursor:pointer;color:var(--pl-gold-text)}

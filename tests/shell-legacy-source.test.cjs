@@ -684,8 +684,8 @@ test("3b-3: alle Spielerfelder (Kader), ausfuehrliche Einsaetze und CWL-Saison l
   assert.equal(await page.locator("#app-shell-root .app").count(),0,"Altansicht nach dem Zurueck wieder weg");
   // Einsaetze
   await go("#/einsaetze","einsaetze");await page.locator('#app-shell-root [data-key="einsaetze-all"]').click();
-  await page.waitForSelector("#app-shell-root #view-summary.active",{timeout:10000});
-  await page.locator('#app-shell-root [data-key="host-back"]').click();
+  await page.waitForSelector('#app-shell-root [data-key^="sum:"]',{timeout:10000});
+  await page.locator('#app-shell-root [data-key="ein-back"]').click();
   await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze"&&!window.__planner.store.get().sub);
   // CWL season: no link for the local profile (the existing app shows the entry only with live data), reachable by URL, back leads to the plan
   assert.equal(await page.locator('#app-shell-root [data-key="plan-season"]').count(),0);
@@ -1189,5 +1189,68 @@ test("Statistik Spielerprofil nativ: Kennzahlen, Angriffshistorie und Form = Alt
   const pts=await page.evaluate(()=>({o:[...document.querySelectorAll('#sx-profile .sxPlot circle[aria-label]')].map(c=>c.getAttribute("aria-label")),n:[...document.querySelectorAll('[data-key="stats-profile"] circle[aria-label]')].map(c=>c.getAttribute("aria-label"))}));
   assert.deepEqual(pts.n.slice().sort(),pts.o.slice().sort(),"Formverlauf: jeder Punkt");
   assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+// ---- Einsaetze-Details (nativ): Zeilen, Filter, Sortierung, Zielhinweise und Tages-Chips = bestehende Ansicht ----
+const SUMMARY_LEGACY_READ=()=>[...document.querySelectorAll("#summaryList .summary-compact-row")].map(r=>({id:r.dataset.memberId,name:r.querySelector(".summary-compact-name b")?.textContent,meta:r.querySelector(".summary-compact-meta")?.textContent,
+ nums:[...r.querySelectorAll(".summary-stat")].map(e=>e.textContent),dev:r.querySelector(".summary-compact-deviation")?.textContent,bar:r.querySelector(".summary-progress small")?.textContent,
+ ins:[...r.querySelectorAll(".summary-compact-insights > span")].map(e=>e.textContent),chips:[...r.querySelectorAll(".summary-day-chip")].map(e=>e.textContent)}));
+const SUMMARY_NATIVE_READ=()=>[...document.querySelectorAll('#app-shell-root [data-key^="sum:"]')].map(r=>({id:r.dataset.key.slice(4),name:r.querySelector(".pl-sum-toggle .pl-row-title")?.textContent,meta:r.querySelector(".pl-sum-toggle .pl-row-sub")?.textContent,
+ nums:[...r.querySelectorAll(".pl-sum-played,.pl-sum-planned,.pl-sum-total")].map(e=>e.textContent),dev:r.querySelector(".pl-sum-dev")?.textContent,bar:r.querySelector(".pl-sum-bar small")?.textContent,
+ ins:[...r.querySelectorAll(".pl-sum-insights > span")].map(e=>e.textContent),chips:[...r.querySelectorAll(".pl-sum-chip")].map(e=>e.textContent)}));
+async function summaryCompare(page,label,opts,legacyBefore=""){
+ const key=JSON.stringify(opts);
+ const legacy=await page.evaluate(([o,read,pre])=>{summarySearch=o.query||"";summaryFilter=o.legacy||"all";Object.assign(summaryAdvanced,{group:o.group||"all",progress:o.progress||"all",medal:o.medal||"all",sort:o.sort||"default"});summaryOpenMemberId=o.open||null;
+  renderSummary();return eval("("+read+")")()},[opts,SUMMARY_LEGACY_READ.toString(),legacyBefore]);
+ await page.evaluate(o=>window.__planner.store.set(s=>({einsaetze:{...s.einsaetze,query:"",legacy:"all",group:"all",progress:"all",medal:"all",sort:"default",open:null,...o}})),opts);
+ await page.evaluate(()=>window.__planner.whenIdle());
+ const nat=await page.evaluate(read=>eval("("+read+")")(),SUMMARY_NATIVE_READ.toString());
+ if(!opts.query&&!opts.progress&&!opts.medal&&!opts.legacy)assert.ok(legacy.length>0,label+": Altliste nicht leer "+key);
+ assert.deepEqual(nat,legacy,label+": native Zeilen = Altliste "+key);
+ return legacy;
+}
+test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise und Tages-Chips = bestehende Ansicht (Cloud und lokal)",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  // --- Cloud-Modus mit belegten Angriffen ---
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{getObservedCwlAttackResults:()=>{const m=window.CWLLegacy.getProfile().members.filter(x=>x.participating);return {1:{[m[2].playerTag]:{stars:3,percent:100,state:'warEnded'},[m[3].playerTag]:{stars:2,percent:80,state:'warEnded'},[m[4].playerTag]:{missed:true,state:'warEnded'}},2:{[m[2].playerTag]:{stars:1,percent:55,state:'warEnded'}}}}}");
+  await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/einsaetze/alle"});await page.waitForFunction(()=>{const st=window.__planner.store.get();return st.route==="einsaetze"&&st.sub==="alle"},null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  assert.equal(await page.locator("#app-shell-root #view-summary").count(),0,"keine Altansicht im Rahmen");
+  const base=await summaryCompare(page,"cloud",{});
+  assert.ok(base.some(r=>r.ins.some(t=>/3★-Quote|noch keine Angriffe/.test(t))),"CWL-Zeile je Spieler");
+  assert.ok(base.some(r=>/Ausgeführt [1-9]/.test(r.nums[0])),"belegte Angriffe zaehlen als ausgefuehrt");
+  for(const o of [{group:"rotation"},{progress:"target-open"},{progress:"target-met"},{medal:"open"},{medal:"reached"},{sort:"name"},{sort:"open-desc"},{sort:"open-asc"},{sort:"hit-desc"},{sort:"avg-desc"},{sort:"attacks-desc"},{sort:"stars-asc"},{sort:"stars-desc"},{query:"Spieler 1"},{group:"rotation",sort:"hit-desc",query:"Spieler"}])await summaryCompare(page,"cloud",o);
+  const openId=base[3].id;const withDays=await summaryCompare(page,"cloud-chips",{open:openId});
+  assert.ok(withDays.find(r=>r.id===openId).chips.length>0,"Tages-Chips des aufgeklappten Spielers");
+  if(process.env.CWL_SHOT){ // Sichtpruefung (kein Teil der Zusicherung): dunkel/hell, 390/1440/2560 px
+   await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-tokens.css"),"utf8")+fs.readFileSync(path.join(root,"shell-components.css"),"utf8")+"body>.app,body>nav.bottomnav{display:none!important}"});
+   for(const [w,h2] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h2});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.evaluate(()=>window.__planner.store.set(s=>({einsaetze:{...s.einsaetze,open:null}})));await page.evaluate(id=>window.__planner.store.set(s=>({einsaetze:{...s.einsaetze,open:id}})),openId);await page.evaluate(()=>window.__planner.whenIdle());await page.screenshot({path:`${process.env.CWL_SHOT}-einsaetze-${w}-${th}.png`,fullPage:w===390})}
+  }
+  // Banner/Rotation/Legende = Texte der Altansicht
+  const txt=await page.evaluate(()=>{renderSummary();return {fair:document.getElementById("fairBadge").textContent,rot:document.getElementById("rotationSummary").textContent,legend:document.getElementById("summaryLegend").textContent,banner:document.getElementById("summaryMedalOverview").firstChild?.textContent||"",
+   nat:{rot:document.querySelector('#app-shell-root [data-key="ein-rotation"]')?.textContent,legend:document.querySelector('#app-shell-root [data-key="ein-legend"]')?.textContent,banner:document.querySelector('#app-shell-root [data-key="ein-banner"] p')?.textContent,chip:document.querySelector("#app-shell-root .pl-sechead .pl-chip")?.textContent}}});
+  assert.equal(txt.nat.rot,txt.rot);assert.equal(txt.nat.legend,txt.legend);assert.equal(txt.nat.banner,txt.banner);assert.equal(txt.nat.chip,txt.fair);
+  // Bedienung: Filter ueber die Oberflaeche setzt den gleichen Zustand, Zuruecksetzen leert ihn
+  await page.locator('#app-shell-root [data-key="ein-sort"]').selectOption("name");
+  await page.waitForFunction(()=>window.__planner.store.get().einsaetze.sort==="name");await page.evaluate(()=>window.__planner.whenIdle());
+  await page.locator('#app-shell-root [data-key="sum-toggle:'+openId+'"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().einsaetze.open===null);await page.evaluate(()=>window.__planner.whenIdle());
+  assert.equal(await page.locator('#app-shell-root [data-key="sum-toggle:'+openId+'"]').getAttribute("aria-expanded"),"false","zweiter Tipp klappt die Tage wieder zu");
+  await page.locator('#app-shell-root [data-key="sum-toggle:'+openId+'"]').click();
+  await page.waitForFunction(id=>window.__planner.store.get().einsaetze.open===id,openId);await page.evaluate(()=>window.__planner.whenIdle());
+  assert.equal(await page.locator('#app-shell-root [data-key="sum-toggle:'+openId+'"]').getAttribute("aria-expanded"),"true");
+  await page.locator('#app-shell-root [data-key="ein-reset"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().einsaetze.sort==="default");
+  await page.locator('#app-shell-root [data-key="ein-back"]').click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze"&&!window.__planner.store.get().sub);
+  assert.deepEqual(page.errors,[]);
+  // --- lokaler Modus (ohne Cloud): einfache Filter ---
+  const local=await withMounted(browser,s.address().port);await mountShell(local);
+  await local.evaluate(()=>{location.hash="#/einsaetze/alle"});await local.waitForFunction(()=>{const st=window.__planner.store.get();return st.route==="einsaetze"&&st.sub==="alle"},null,{timeout:10000});await local.evaluate(()=>window.__planner.whenIdle());
+  for(const o of [{},{legacy:"zero"},{legacy:"played"},{legacy:"future"},{query:"Spieler 2"}])await summaryCompare(local,"lokal",o);
+  assert.deepEqual(local.errors,[]);
  }finally{await browser.close();s.close()}
 });

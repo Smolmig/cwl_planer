@@ -4,8 +4,9 @@ import { planModel } from "./plan.mjs";
 import { participants } from "../plan-adapter.mjs";
 
 const num = v => (v == null ? "–" : v); // unknown stays unknown
-export function renderEinsaetze(ctx) {
+export async function renderEinsaetze(ctx) {
   const { state } = ctx;
+  if (state.sub === "alle" && ctx.source.summaryDetail) { const { renderEinsaetzeDetails } = await import("./einsaetze-details.mjs"); return renderEinsaetzeDetails(ctx); }
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Einsätze" }), h("h1", { text: "Einsatzverteilung" }),
     h("p", { class: "pl-sub", text: "Wie oft jeder Spieler spielt und noch eingeplant ist." })), h("div", { class: "pl-actions" }, ctx.helpButton("einsaetze"))));
@@ -26,7 +27,7 @@ export function renderEinsaetze(ctx) {
   page.append(surface({ title: "Fairness", actions: chip(spread <= 1 ? "sehr fair" : spread === 2 ? "fair" : "ungleich", spread <= 1 ? "good" : spread === 2 ? "gold" : "warn") },
     h("p", { class: "pl-muted", text: `Unterschied: ${spread} Einsatz${spread === 1 ? "" : "e"} zwischen meisten und wenigsten.` }),
     h("div", { style: "margin-top:12px" }, field({ label: "Spieler suchen", id: "ein-q", value: state.einsaetze.query, placeholder: "Name", key: "ein-q", onInput: v => ctx.set(s => ({ einsaetze: { ...s.einsaetze, query: v } })) }))));
-  if (ctx.source.host) page.append(surface({ flush: true, title: "Weitere Ansichten" }, list([row({ title: "Filter, Sortierung und Spielerdetails", sub: "Ausführliche Einsatzübersicht der bestehenden Ansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("einsaetze", "alle"), key: "einsaetze-all" })])));
+  if (ctx.source.summaryDetail) page.append(surface({ flush: true, title: "Weitere Ansichten" }, list([row({ title: "Filter, Sortierung und Spielerdetails", sub: "Ausführliche Einsatzübersicht der bestehenden Ansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("einsaetze", "alle"), key: "einsaetze-all" })])));
   page.append(surface({ flush: true, title: `${rows.length} Spieler` }, list(rows.map(r => {
     const extra = [r.unknown ? `${r.unknown} unbekannt` : null, r.missed ? `${r.missed} verpasst` : null].filter(Boolean).join(" · ");
     return h("div", { class: "pl-fair", "data-key": "fair:" + r.id }, h("div", { class: "pl-fair-top" }, h("span", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-num pl-muted", text: `${num(r.played)} gespielt · ${num(r.open)} geplant · ${num(r.count)}/${days}` + (extra ? " · " + extra : "") })), meter(Math.min(1, (r.count ?? 0) / days)));

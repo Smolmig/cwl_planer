@@ -37,6 +37,28 @@ export function summaryFromLegacy(rows) {
     count: n(r.count), played: n(r.played), open: n(r.open), unknown: n(r.unknown) || 0, missed: n(r.missed) || 0, fromAttacks: r.fromAttacks === true }));
 }
 
+/**
+ * Full read model of the Einsätze view (CWLLegacy.getSummaryDetail): filters, sort, banner, rows with chips; the old view renders from the same
+ * functions. Every number the app does not know stays null (never 0); texts come from the app unchanged.
+ */
+export function summaryDetailFromLegacy(v) {
+  if (!v || typeof v !== "object" || !Array.isArray(v.rows)) return null;
+  const n = x => (Number.isFinite(x) ? x : null), t = x => (x == null ? "" : String(x));
+  const chip = c => ({ day: n(c?.day), played: c?.played === true, status: t(c?.status), resultLabel: t(c?.resultLabel), title: t(c?.title) });
+  return {
+    cloud: v.cloud === true, total: n(v.total) ?? v.rows.length, compactFilters: v.compactFilters === true, days: n(v.days), offseason: v.offseason === true,
+    banner: v.banner && typeof v.banner.text === "string" ? { text: v.banner.text, suggestion: v.banner.suggestion ? { day: n(v.banner.suggestion.day), summary: t(v.banner.suggestion.summary), body: t(v.banner.suggestion.body) } : null } : null,
+    legend: t(v.legend), rotation: { badge: t(v.rotation?.badge) || "–", kind: ["ok", "warn", "err"].includes(v.rotation?.kind) ? v.rotation.kind : "ok", text: t(v.rotation?.text) },
+    rows: v.rows.filter(r => r && r.id != null).map(r => ({
+      id: String(r.id), name: t(r.name), townHall: n(r.townHall), fixed: r.fixed === true, rotationLabel: t(r.rotationLabel), active: r.active === true, available: n(r.available), deviation: t(r.deviation),
+      played: n(r.played), open: n(r.open), count: n(r.count), unknown: n(r.unknown) || 0, missed: n(r.missed) || 0,
+      current: r.current && typeof r.current === "object" ? { executed: n(r.current.executed) ?? 0, hitRate: n(r.current.hitRate), threes: n(r.current.threes), averageStars: n(r.current.averageStars) } : null,
+      target: r.target && typeof r.target === "object" ? { exact: n(r.target.exact), status: t(r.target.status), source: t(r.target.source) } : null,
+      goal: r.goal && typeof r.goal === "object" ? { status: t(r.goal.status), label: t(r.goal.label), tone: t(r.goal.tone), unknown: r.goal.unknown === true, stars: n(r.goal.stars), attackCount: n(r.goal.attackCount), futureAttacks: n(r.goal.futureAttacks) } : null,
+      reserve: r.reserve === true, chips: Array.isArray(r.chips) ? r.chips.map(chip) : [] })),
+  };
+}
+
 /** Cloud save badge and the open Vize draft of the existing app. Absent = null (the shell then shows nothing, never "saved"). */
 export function reviewFromLegacy(r) {
   if (!r || typeof r !== "object") return null;
@@ -98,7 +120,7 @@ const HOSTED = {
   statistik: { vergleich: "stats", verlauf: "stats", ranked: "stats" },
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
-  hilfe: { alt: "help" }, kader: { alle: "members" }, einsaetze: { alle: "summary" }, plan: { saison: "season" },
+  hilfe: { alt: "help" }, kader: { alle: "members" }, plan: { saison: "season" },
   "clan-konto": { "": "account", altdaten: "account" },
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
@@ -138,6 +160,8 @@ export function createLegacySource(win = globalThis) {
     },
     /** Data fields only (never view state), for in-place refresh after the existing app changed. */
     memberDetail: id => win.CWLLegacy?.getMemberDetail?.(id) ?? null,
+    /** Einsätze details (filters, sort, 8★ goal, current CWL, day chips) from the same model as the existing view. */
+    summaryDetail: opts => summaryDetailFromLegacy(win.CWLLegacy?.getSummaryDetail?.(opts || {})),
     readWorkspace: read,
     // Besides the app's render feed: the cold start can end without any render (expired session, no session, watchdog),
     // so the "loading" flag of <html> is watched directly. A start that ends must always release the shell.

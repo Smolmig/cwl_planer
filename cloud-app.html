@@ -6159,38 +6159,143 @@ function renderSummary(){
     document.activeElement?.matches?.(".summary-player-toggle")
      ?document.activeElement.dataset.memberId:null;
   summaryRoot.dataset.profileContext=summaryContext;
+  const M=summaryDetailModel({query:summarySearch,legacy:summaryFilter,advanced:summaryAdvanced});
+  const {rows,progress,cloudProgress,dayResults,avg,goalByTag,visible,useCompactCloudFilters}=M;
+  const goalBanner=document.getElementById("summaryMedalOverview");
+  if(goalBanner){
+    goalBanner.hidden=!window.CWLCloud?.active;
+    goalBanner.textContent=M.banner.text;
+    if(M.banner.suggestion){
+      const hint=document.createElement("details");
+      hint.className="summary-medal-suggestion";
+      const summary=document.createElement("summary");
+      summary.textContent=M.banner.suggestion.summary;
+      const body=document.createElement("p");
+      body.textContent=M.banner.suggestion.body;
+      hint.append(summary,body);goalBanner.append(hint);
+    }
+  }
+  const cloudFilters=document.getElementById("summaryCloudFilters");
+  if(cloudFilters)cloudFilters.hidden=!useCompactCloudFilters;
+  if(typeof renderSummaryFilterChips==="function")renderSummaryFilterChips();
+  const filter=document.getElementById("summaryFilter");
+  filter.hidden=useCompactCloudFilters;
+  filter.closest(".summary-tools")?.classList.toggle("cloud-filter-mode",useCompactCloudFilters);
+  const reset=document.getElementById("summaryResetFilters");
+  if(reset)reset.hidden=!useCompactCloudFilters||
+    !(summarySearch.trim()||summaryAdvanced.group!=="all"||
+      summaryAdvanced.progress!=="all"||summaryAdvanced.medal!=="all"||
+      summaryAdvanced.sort!=="default");
+  filter.querySelector('[value="played"]').textContent=cloudProgress?"Bereits angegriffen":"Bereits gespielt";
+  filter.querySelector('[value="future"]').textContent=cloudProgress?"Noch offen/geplant":"Noch geplant";
+  const legend=document.getElementById("summaryLegend");
+  if(legend)legend.textContent=summaryLegendText(cloudProgress);
+  document.getElementById("summaryVisibleCount").textContent=`${visible.length} von ${rows.length} Spielern`;
+  const progressSignature=cloudProgress?JSON.stringify([...progress]):"offline";
+  const sameSummaryContext=previousSummaryContext===summaryContext;
+  const backgroundProgressUpdate=sameSummaryContext&&
+    summaryRoot.dataset.progressSignature!==undefined&&
+    summaryRoot.dataset.progressSignature!==progressSignature&&
+    document.getElementById("view-summary").classList.contains("active");
+  let summaryAnchor=null;
+  if(backgroundProgressUpdate){
+    const top=Math.max(0,document.querySelector(".topbar")?.getBoundingClientRect().bottom||0)+4;
+    const row=[...summaryRoot.querySelectorAll(".summary-compact-row")].find(el=>{
+      const rect=el.getBoundingClientRect();
+      return rect.bottom>top&&rect.top<window.innerHeight-24;
+    });
+    if(row)summaryAnchor={id:row.dataset.memberId,top:row.getBoundingClientRect().top};
+  }
+  summaryRoot.dataset.progressSignature=progressSignature;
+  summaryRoot.innerHTML=visible.map(x=>{
+    const {active,deviation,available,playerTag,goal,goalLabel,goalClass,reserveAvailable}=summaryRowView(x,M);
+    const daysExpanded=summaryOpenMemberId===x.m.id;
+    const daysLabel="Einsatztage für "+displayMemberName(x.m)+
+      (daysExpanded?" schließen":" anzeigen");
+    return `<div class="summary-compact-row" data-member-id="${esc(x.m.id)}">
+      <button type="button" class="summary-compact-name summary-player-toggle" data-member-id="${esc(x.m.id)}" aria-expanded="${daysExpanded}" ${daysExpanded?`aria-controls="summary-days-${esc(x.m.id)}"`:""} aria-label="${esc(daysLabel)}" title="${esc(daysLabel)}"><b title="${esc(displayMemberName(x.m))}">${esc(displayMemberName(x.m))}</b>
+        <span class="summary-compact-meta">${x.m.townHall?`RH${x.m.townHall} · `:""}${x.m.fixed?"Fix":esc(rotationWeightLabel(x.m))}${active?` · ${available} von ${state.config.days} Tagen verfügbar`:""}</span>
+      </button>
+      <div class="summary-compact-numbers" aria-label="${cloudProgress?x.played+" Angriffe ausgeführt, "+x.open+" offen":x.played+" gespielt, "+x.open+" geplant"}, ${x.count} gesamt">
+        <span class="summary-stat played" title="${cloudProgress?"CWL-Angriffe tatsächlich ausgeführt":"Tatsächlich gespielt"}">${cloudProgress?"Ausgeführt":"Gespielt"} ${x.played}</span>
+        <span class="summary-stat planned" title="${cloudProgress?"Geplante Einsätze ohne bestätigten Angriff":"Noch geplant"}">${cloudProgress?"Offen":"Geplant"} ${x.open}</span>
+        <b class="summary-stat total" title="Gesamt: dokumentierte Einsätze und aktuelle Planung">${x.count} gesamt</b>
+      </div>
+      <span class="summary-compact-deviation" title="Abweichung vom Durchschnitt der Rotationsspieler">${deviation}</span>
+      <div class="summary-progress" role="img" aria-label="${cloudProgress?x.played+" Angriffe ausgeführt, "+x.open+" offen, "+x.unknown+" ungeklärt":x.count+" von "+state.config.days+" Kriegstagen eingeplant"}">
+        <div class="summary-progress-track"><span class="summary-progress-played" style="width:${Math.min(100,x.played/state.config.days*100)}%"></span><span class="summary-progress-future" style="width:${Math.min(100,x.open/state.config.days*100)}%"></span></div>
+        <small>${x.count}/${state.config.days}</small>
+      </div>
+      ${goal||reserveAvailable||cloudProgress?`<div class="summary-compact-insights" aria-label="Aktuelle CWL-Angriffe, 8-Sterne-Ziel und Reserve">
+        ${cloudProgress?`<span class="summary-current-cwl" title="Nur belegte Angriffe dieser CWL, Stand des letzten Clash-Abgleichs; unvollständige Daten bleiben möglich">${x.progress?.executed?
+          "CWL bisher · 3★-Quote: "+x.progress.hitRate+" % ("+x.progress.threes+"/"+x.progress.executed+" AG) · Ø "+x.progress.averageStars.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2})+" ★":
+          "CWL bisher · noch keine Angriffe belegt"}${x.unknown?" · "+x.unknown+" beendete Tage ohne Angriffsbeleg":""}${x.missed?" · "+x.missed+" bestätigte Ausfälle":""}</span>`:""}
+        ${cloudProgress&&x.exact!==null?`<span class="summary-target-note">${x.targetStatus==="unknown"?"Einsatzstand · Daten unklar":(x.targetSource==="planned"?"Im Plan: ":"Ziel: ")+x.played+"/"+x.exact+" Einsätze · "+(x.targetStatus==="reached"?"erledigt":"offen")}</span>`:""}
+        ${goal?`<span class="summary-goal ${goalClass}">CWL: ${goal.unknown?"mind. ":""}${goal.stars}/8 ★ · ${esc(goalLabel)}</span>
+        <span>${goal.attackCount} Angriffe erfasst · ${goal.futureAttacks} offen/geplant</span>`:""}
+        ${reserveAvailable&&goal?.status!=="reached"?`<span class="summary-reserve" title="Ein vierter Einsatz erfordert bei einem festen Ziel eine Anpassung und einen manuellen Tausch">Tag 7 als mögliche 8★-Reserve frei</span>`:""}
+      </div>`:""}
+      ${daysExpanded?'<div id="summary-days-'+esc(x.m.id)+'" class="summary-player-days">'+
+        (summaryDayChips(x,M,playerTag).map(chip=>'<span class="summary-day-chip'+(chip.played?' played':'')+
+            '" title="'+chip.title+'">Tag '+chip.day+chip.status+
+            (chip.resultLabel?'<small class="summary-day-result">'+esc(chip.resultLabel)+'</small>':"")+'</span>').join("")||
+          '<span class="statusline">Keine Einsätze geplant</span>')+'</div>':""}
+    </div>`;
+  }).join("")||'<div class="empty">Keine Spieler für diese Auswahl. Suche oder Filter anpassen.</div>';
+  if(focusedSummaryId){
+    const replacement=[...summaryRoot.querySelectorAll(".summary-player-toggle")]
+      .find(button=>button.dataset.memberId===focusedSummaryId);
+    replacement?.focus({preventScroll:true});
+  }
+  if(summaryAnchor?.id){
+    const next=[...summaryRoot.querySelectorAll(".summary-compact-row")]
+      .find(row=>row.dataset.memberId===summaryAnchor.id);
+    if(next)window.scrollBy(0,next.getBoundingClientRect().top-summaryAnchor.top);
+  }
+  const badge=document.getElementById("fairBadge"),rot=summaryRotationModel();
+  badge.textContent=rot.badge;badge.className="badge "+rot.kind;
+  document.getElementById("rotationSummary").textContent=rot.text;
+
+}
+// ---- Einsätze details: one read model for the old view and the app shell (same numbers, same texts, same filters) ----
+function summaryBannerModel(goalState,medal){
+  let text;
+  if(!medal?.rows?.length){
+    text="8-Sterne-Ziel · Noch nicht genug bestätigte CWL-Angriffe für eine Bewertung. Die geplanten Einsätze bleiben sichtbar.";
+  }else{
+    const dataState=goalState.fresh?"aktuell aus Clash":goalState.partial?"unvollständiger bzw. gespeicherter Stand":"gespeicherter Stand – bitte aktualisieren";
+    text="8-Sterne-Ziel · "+medal.reached+"/"+medal.rows.length+
+      " Spieler sicher am Ziel · "+medal.notReachable+" rechnerisch gefährdet · Datenstand: "+dataState+
+      ". Offene Angriffe sind Chancen, keine zugesicherten Sterne.";
+  }
+  const suggestion=goalState?.suggestion;
+  return{text,suggestion:suggestion&&goalState?.fresh?{day:suggestion.day,
+    summary:"Mögliche 8★-Reserve für Tag "+suggestion.day+" prüfen",
+    body:suggestion.inName+" statt "+suggestion.outName+"? "+suggestion.reason+
+      " Unverbindliche Prüfidee. Kein automatischer Wechsel; Vorgaben und Fixspieler bleiben verbindlich."}:null};
+}
+function summaryLegendText(cloudProgress){
+  return cloudProgress?
+    "Grün = in Clash bestätigte Angriffe · Gold = noch offene Einsätze · Grau = kein geplanter Einsatz. Ein beendeter Krieg allein beweist keinen Angriff.":
+    "Grün = bereits gespielt · Gold = noch geplant · Grau = kein Einsatz. Gesamt zählt beide zusammen.";
+}
+function summaryRotationModel(){
+  const rotStats=rotationStats();
+  if(rotStats)return{badge:lastPlan.ok===false?"Konflikt":rotStats.spread<=1?"sehr fair":rotStats.spread<=2?"okay":"ungleich",
+    kind:lastPlan.ok===false?"err":rotStats.spread<=1?"ok":"warn",
+    text:`Einsätze: ${rotStats.min}–${rotStats.max} pro Rotationsspieler · Unterschied: ${rotStats.spread} (Verfügbarkeit nicht berücksichtigt)`+(lastPlan.ok===false?" · Planung nicht vollständig":lastPlan.notices?.length?" · "+lastPlan.notices.join(" "):"")};
+  return{badge:lastPlan.ok===false?"Konflikt":"–",kind:lastPlan.ok===false?"err":"ok",
+    text:lastPlan.ok===false?"Planung nicht vollständig – bitte Vorgaben prüfen.":"Noch keine Rotation berechnet"};
+}
+function summaryDetailModel({query="",legacy="all",advanced={}}={}){
+  const adv={group:"all",progress:"all",medal:"all",sort:"default",...advanced};
   const {rows,progress,cloudProgress,dayResults}=summaryRowsData();
   const rot=rows.filter(x=>state.members.includes(x.m)&&x.m.participating&&!x.m.fixed),
     avg=rot.length?rot.reduce((sum,x)=>sum+x.count,0)/rot.length:0;
   const goalState=window.CWLCloud?.getMedalOverview?.();
   const medal=goalState?.assessment;
   const goalByTag=new Map((medal?.rows||[]).map(row=>[normalizePlayerTag(row.playerTag),row]));
-  const goalBanner=document.getElementById("summaryMedalOverview");
-  if(goalBanner){
-    goalBanner.hidden=!window.CWLCloud?.active;
-    if(!medal?.rows?.length){
-      goalBanner.textContent="8-Sterne-Ziel · Noch nicht genug bestätigte CWL-Angriffe für eine Bewertung. Die geplanten Einsätze bleiben sichtbar.";
-    }else{
-      const dataState=goalState.fresh?"aktuell aus Clash":goalState.partial?"unvollständiger bzw. gespeicherter Stand":"gespeicherter Stand – bitte aktualisieren";
-      goalBanner.textContent="8-Sterne-Ziel · "+medal.reached+"/"+medal.rows.length+
-        " Spieler sicher am Ziel · "+medal.notReachable+" rechnerisch gefährdet · Datenstand: "+dataState+
-        ". Offene Angriffe sind Chancen, keine zugesicherten Sterne.";
-    }
-    const suggestion=goalState?.suggestion;
-    if(suggestion&&goalState?.fresh){
-      const hint=document.createElement("details");
-      hint.className="summary-medal-suggestion";
-      const summary=document.createElement("summary");
-      summary.textContent="Mögliche 8★-Reserve für Tag "+suggestion.day+" prüfen";
-      const body=document.createElement("p");
-      body.textContent=suggestion.inName+" statt "+suggestion.outName+"? "+suggestion.reason+
-        " Unverbindliche Prüfidee. Kein automatischer Wechsel; Vorgaben und Fixspieler bleiben verbindlich.";
-      hint.append(summary,body);goalBanner.append(hint);
-    }
-  }
-  const cloudFilters=document.getElementById("summaryCloudFilters");
   const useCompactCloudFilters=cloudProgress&&!!window.CWLDeploymentFilters;
-  if(cloudFilters)cloudFilters.hidden=!useCompactCloudFilters;
   const tagCounts=new Map();
   for(const member of [...(state.members||[]),...(state.archivedMembers||[])]){
     const tag=normalizePlayerTag(member.playerTag);
@@ -6222,134 +6327,57 @@ function renderSummary(){
       medalFresh:goalState?.fresh===true
     });
   });
-  if(typeof renderSummaryFilterChips==="function")renderSummaryFilterChips();
   const visible=selectors.filterDeploymentRows(classified,{
-    query:summarySearch,legacy:useCompactCloudFilters?"all":summaryFilter,
-    group:cloudProgress?summaryAdvanced.group:"all",
-    progress:cloudProgress?summaryAdvanced.progress:"all",
-    medal:cloudProgress?summaryAdvanced.medal:"all",
-    sort:cloudProgress?summaryAdvanced.sort:"default"
+    query,legacy:useCompactCloudFilters?"all":legacy,
+    group:cloudProgress?adv.group:"all",
+    progress:cloudProgress?adv.progress:"all",
+    medal:cloudProgress?adv.medal:"all",
+    sort:cloudProgress?adv.sort:"default"
   });
-  const filter=document.getElementById("summaryFilter");
-  filter.hidden=useCompactCloudFilters;
-  filter.closest(".summary-tools")?.classList.toggle("cloud-filter-mode",useCompactCloudFilters);
-  const reset=document.getElementById("summaryResetFilters");
-  if(reset)reset.hidden=!useCompactCloudFilters||
-    !(summarySearch.trim()||summaryAdvanced.group!=="all"||
-      summaryAdvanced.progress!=="all"||summaryAdvanced.medal!=="all"||
-      summaryAdvanced.sort!=="default");
-  filter.querySelector('[value="played"]').textContent=cloudProgress?"Bereits angegriffen":"Bereits gespielt";
-  filter.querySelector('[value="future"]').textContent=cloudProgress?"Noch offen/geplant":"Noch geplant";
-  const legend=document.getElementById("summaryLegend");
-  if(legend)legend.textContent=cloudProgress?
-    "Grün = in Clash bestätigte Angriffe · Gold = noch offene Einsätze · Grau = kein geplanter Einsatz. Ein beendeter Krieg allein beweist keinen Angriff.":
-    "Grün = bereits gespielt · Gold = noch geplant · Grau = kein Einsatz. Gesamt zählt beide zusammen.";
-  document.getElementById("summaryVisibleCount").textContent=`${visible.length} von ${rows.length} Spielern`;
-  const progressSignature=cloudProgress?JSON.stringify([...progress]):"offline";
-  const sameSummaryContext=previousSummaryContext===summaryContext;
-  const backgroundProgressUpdate=sameSummaryContext&&
-    summaryRoot.dataset.progressSignature!==undefined&&
-    summaryRoot.dataset.progressSignature!==progressSignature&&
-    document.getElementById("view-summary").classList.contains("active");
-  let summaryAnchor=null;
-  if(backgroundProgressUpdate){
-    const top=Math.max(0,document.querySelector(".topbar")?.getBoundingClientRect().bottom||0)+4;
-    const row=[...summaryRoot.querySelectorAll(".summary-compact-row")].find(el=>{
-      const rect=el.getBoundingClientRect();
-      return rect.bottom>top&&rect.top<window.innerHeight-24;
-    });
-    if(row)summaryAnchor={id:row.dataset.memberId,top:row.getBoundingClientRect().top};
-  }
-  summaryRoot.dataset.progressSignature=progressSignature;
-  summaryRoot.innerHTML=visible.map(x=>{
-    const active=state.members.includes(x.m)&&x.m.participating,d=x.m.fixed?0:x.count-avg,
-      deviation=!active?"PAUSE":x.m.fixed?"FIX":`${d>=0?"+":""}${d.toFixed(1)}`,
-      available=active?Array.from({length:state.config.days},(_,i)=>i).filter(day=>effectiveStatus(x.m,day)!=="out").length:0;
-    // Use this player's verified Clash tag for played-day results. The detail
-    // disclosure must not reference an unbound identifier when API data exists.
-    const playerTag=normalizePlayerTag(x.m.playerTag);
-    const goal=goalByTag.get(playerTag);
-    const goalLabel=goal?.status==="reached"?"8★ erreicht":
-      goal?.status==="not-reachable"?"8★ mit aktuellem Plan nicht erreichbar":
-      goal?.status==="uncertain"?"8★-Stand unvollständig":"8★ rechnerisch möglich";
-    const goalClass=goal?.status==="reached"?"reached":
-      goal?.status==="not-reachable"?"warning":"";
-    const daySeven=lastPlan.dayPlans[6];
-    const reserveAvailable=state.config.days===7&&x.count===3&&
-      !daySeven?.locked&&!daySeven?.lineup?.includes(x.m.id)&&
-      !x.m.fixed&&active&&effectiveStatus(x.m,6)!=="out"&&
-      lastPlan.dayPlans.slice(0,6).filter(dp=>dp.lineup.includes(x.m.id)).length===3;
-    const daysExpanded=summaryOpenMemberId===x.m.id;
-    const daysLabel="Einsatztage für "+displayMemberName(x.m)+
-      (daysExpanded?" schließen":" anzeigen");
-    return `<div class="summary-compact-row" data-member-id="${esc(x.m.id)}">
-      <button type="button" class="summary-compact-name summary-player-toggle" data-member-id="${esc(x.m.id)}" aria-expanded="${daysExpanded}" ${daysExpanded?`aria-controls="summary-days-${esc(x.m.id)}"`:""} aria-label="${esc(daysLabel)}" title="${esc(daysLabel)}"><b title="${esc(displayMemberName(x.m))}">${esc(displayMemberName(x.m))}</b>
-        <span class="summary-compact-meta">${x.m.townHall?`RH${x.m.townHall} · `:""}${x.m.fixed?"Fix":esc(rotationWeightLabel(x.m))}${active?` · ${available} von ${state.config.days} Tagen verfügbar`:""}</span>
-      </button>
-      <div class="summary-compact-numbers" aria-label="${cloudProgress?x.played+" Angriffe ausgeführt, "+x.open+" offen":x.played+" gespielt, "+x.open+" geplant"}, ${x.count} gesamt">
-        <span class="summary-stat played" title="${cloudProgress?"CWL-Angriffe tatsächlich ausgeführt":"Tatsächlich gespielt"}">${cloudProgress?"Ausgeführt":"Gespielt"} ${x.played}</span>
-        <span class="summary-stat planned" title="${cloudProgress?"Geplante Einsätze ohne bestätigten Angriff":"Noch geplant"}">${cloudProgress?"Offen":"Geplant"} ${x.open}</span>
-        <b class="summary-stat total" title="Gesamt: dokumentierte Einsätze und aktuelle Planung">${x.count} gesamt</b>
-      </div>
-      <span class="summary-compact-deviation" title="Abweichung vom Durchschnitt der Rotationsspieler">${deviation}</span>
-      <div class="summary-progress" role="img" aria-label="${cloudProgress?x.played+" Angriffe ausgeführt, "+x.open+" offen, "+x.unknown+" ungeklärt":x.count+" von "+state.config.days+" Kriegstagen eingeplant"}">
-        <div class="summary-progress-track"><span class="summary-progress-played" style="width:${Math.min(100,x.played/state.config.days*100)}%"></span><span class="summary-progress-future" style="width:${Math.min(100,x.open/state.config.days*100)}%"></span></div>
-        <small>${x.count}/${state.config.days}</small>
-      </div>
-      ${goal||reserveAvailable||cloudProgress?`<div class="summary-compact-insights" aria-label="Aktuelle CWL-Angriffe, 8-Sterne-Ziel und Reserve">
-        ${cloudProgress?`<span class="summary-current-cwl" title="Nur belegte Angriffe dieser CWL, Stand des letzten Clash-Abgleichs; unvollständige Daten bleiben möglich">${x.progress?.executed?
-          "CWL bisher · 3★-Quote: "+x.progress.hitRate+" % ("+x.progress.threes+"/"+x.progress.executed+" AG) · Ø "+x.progress.averageStars.toLocaleString("de-AT",{minimumFractionDigits:2,maximumFractionDigits:2})+" ★":
-          "CWL bisher · noch keine Angriffe belegt"}${x.unknown?" · "+x.unknown+" beendete Tage ohne Angriffsbeleg":""}${x.missed?" · "+x.missed+" bestätigte Ausfälle":""}</span>`:""}
-        ${cloudProgress&&x.exact!==null?`<span class="summary-target-note">${x.targetStatus==="unknown"?"Einsatzstand · Daten unklar":(x.targetSource==="planned"?"Im Plan: ":"Ziel: ")+x.played+"/"+x.exact+" Einsätze · "+(x.targetStatus==="reached"?"erledigt":"offen")}</span>`:""}
-        ${goal?`<span class="summary-goal ${goalClass}">CWL: ${goal.unknown?"mind. ":""}${goal.stars}/8 ★ · ${esc(goalLabel)}</span>
-        <span>${goal.attackCount} Angriffe erfasst · ${goal.futureAttacks} offen/geplant</span>`:""}
-        ${reserveAvailable&&goal?.status!=="reached"?`<span class="summary-reserve" title="Ein vierter Einsatz erfordert bei einem festen Ziel eine Anpassung und einen manuellen Tausch">Tag 7 als mögliche 8★-Reserve frei</span>`:""}
-      </div>`:""}
-      ${daysExpanded?'<div id="summary-days-'+esc(x.m.id)+'" class="summary-player-days">'+
-        (Array.from(new Set([
-          ...lastPlan.dayPlans.filter(dp=>dp.lineup.includes(x.m.id)).map(dp=>dp.day),
-          ...Object.keys(dayResults).map(Number).filter(day=>
-            Number.isInteger(day)&&day>=1&&day<=state.config.days&&
-            dayResults[day]?.[playerTag]&&!dayResults[day][playerTag].missed)
-        ])).sort((a,b)=>a-b).map(day=>lastPlan.dayPlans[day-1]||{day,locked:false}).map(dp=>{
-          const trulyPlayed=!!state.locks[dp.day-1]?.locked;
-          const fixedInClash=dp.locked&&!trulyPlayed;
-          const result=dayResults[dp.day]?.[playerTag]||null;
-          const executed=!!result&&!result.missed&&Number.isInteger(result.stars);
-          const resultLabel=executed?" · Angriff erfolgt: "+result.stars+"★"+
-            (Number.isFinite(result.percent)?" ("+result.percent+" %)":""):
-            result?.missed?" · kein Angriff nach Clash-Kriegsende":"";
-          const status=trulyPlayed?" · gespielt":
-            result?.state==="warEnded"?" · laut Clash beendet":
-            fixedInClash?" · in Clash fix":
-            executed?" · Angriff erfasst":" · geplant";
-          return '<span class="summary-day-chip'+(trulyPlayed?' played':'')+
-            '" title="'+(result?"Beobachtung aus der aktuellen CWL in Clash":"Planungsstand, Ergebnis unbekannt")+
-            '">Tag '+dp.day+status+
-            (resultLabel?'<small class="summary-day-result">'+esc(resultLabel)+'</small>':"")+'</span>';
-        }).join("")||
-          '<span class="statusline">Keine Einsätze geplant</span>')+'</div>':""}
-    </div>`;
-  }).join("")||'<div class="empty">Keine Spieler für diese Auswahl. Suche oder Filter anpassen.</div>';
-  if(focusedSummaryId){
-    const replacement=[...summaryRoot.querySelectorAll(".summary-player-toggle")]
-      .find(button=>button.dataset.memberId===focusedSummaryId);
-    replacement?.focus({preventScroll:true});
-  }
-  if(summaryAnchor?.id){
-    const next=[...summaryRoot.querySelectorAll(".summary-compact-row")]
-      .find(row=>row.dataset.memberId===summaryAnchor.id);
-    if(next)window.scrollBy(0,next.getBoundingClientRect().top-summaryAnchor.top);
-  }
-  const badge=document.getElementById("fairBadge"),rotStats=rotationStats();
-  if(rotStats){
-    badge.textContent=lastPlan.ok===false?"Konflikt":rotStats.spread<=1?"sehr fair":rotStats.spread<=2?"okay":"ungleich";
-    badge.className="badge "+(lastPlan.ok===false?"err":rotStats.spread<=1?"ok":"warn");
-    document.getElementById("rotationSummary").textContent=`Einsätze: ${rotStats.min}–${rotStats.max} pro Rotationsspieler · Unterschied: ${rotStats.spread} (Verfügbarkeit nicht berücksichtigt)`+(lastPlan.ok===false?" · Planung nicht vollständig":lastPlan.notices?.length?" · "+lastPlan.notices.join(" "):"");
-  }else{
-    badge.textContent=lastPlan.ok===false?"Konflikt":"–";badge.className="badge "+(lastPlan.ok===false?"err":"ok");
-    document.getElementById("rotationSummary").textContent=lastPlan.ok===false?"Planung nicht vollständig – bitte Vorgaben prüfen.":"Noch keine Rotation berechnet";
-  }
+  return{rows,progress,cloudProgress,dayResults,avg,goalState,medal,goalByTag,useCompactCloudFilters,visible,banner:summaryBannerModel(goalState,medal)};
+}
+function summaryRowView(x,M){
+  const active=state.members.includes(x.m)&&x.m.participating,d=x.m.fixed?0:x.count-M.avg,
+    deviation=!active?"PAUSE":x.m.fixed?"FIX":`${d>=0?"+":""}${d.toFixed(1)}`,
+    available=active?Array.from({length:state.config.days},(_,i)=>i).filter(day=>effectiveStatus(x.m,day)!=="out").length:0;
+  // Use this player's verified Clash tag for played-day results. The detail
+  // disclosure must not reference an unbound identifier when API data exists.
+  const playerTag=normalizePlayerTag(x.m.playerTag);
+  const goal=M.goalByTag.get(playerTag);
+  const goalLabel=goal?.status==="reached"?"8★ erreicht":
+    goal?.status==="not-reachable"?"8★ mit aktuellem Plan nicht erreichbar":
+    goal?.status==="uncertain"?"8★-Stand unvollständig":"8★ rechnerisch möglich";
+  const goalClass=goal?.status==="reached"?"reached":
+    goal?.status==="not-reachable"?"warning":"";
+  const daySeven=lastPlan.dayPlans[6];
+  const reserveAvailable=state.config.days===7&&x.count===3&&
+    !daySeven?.locked&&!daySeven?.lineup?.includes(x.m.id)&&
+    !x.m.fixed&&active&&effectiveStatus(x.m,6)!=="out"&&
+    lastPlan.dayPlans.slice(0,6).filter(dp=>dp.lineup.includes(x.m.id)).length===3;
+  return{active,deviation,available,playerTag,goal,goalLabel,goalClass,reserveAvailable};
+}
+function summaryDayChips(x,M,playerTag){
+  const dayResults=M.dayResults;
+  return Array.from(new Set([
+    ...lastPlan.dayPlans.filter(dp=>dp.lineup.includes(x.m.id)).map(dp=>dp.day),
+    ...Object.keys(dayResults).map(Number).filter(day=>
+      Number.isInteger(day)&&day>=1&&day<=state.config.days&&
+      dayResults[day]?.[playerTag]&&!dayResults[day][playerTag].missed)
+  ])).sort((a,b)=>a-b).map(day=>lastPlan.dayPlans[day-1]||{day,locked:false}).map(dp=>{
+    const trulyPlayed=!!state.locks[dp.day-1]?.locked;
+    const fixedInClash=dp.locked&&!trulyPlayed;
+    const result=dayResults[dp.day]?.[playerTag]||null;
+    const executed=!!result&&!result.missed&&Number.isInteger(result.stars);
+    const resultLabel=executed?" · Angriff erfolgt: "+result.stars+"★"+
+      (Number.isFinite(result.percent)?" ("+result.percent+" %)":""):
+      result?.missed?" · kein Angriff nach Clash-Kriegsende":"";
+    const status=trulyPlayed?" · gespielt":
+      result?.state==="warEnded"?" · laut Clash beendet":
+      fixedInClash?" · in Clash fix":
+      executed?" · Angriff erfasst":" · geplant";
+    return{day:dp.day,played:trulyPlayed,status,resultLabel,
+      title:result?"Beobachtung aus der aktuellen CWL in Clash":"Planungsstand, Ergebnis unbekannt"};
+  });
 }
 // Rows of the Einsätze view (shared by the view and the new shell): played = confirmed attacks with Cloud data, else locked lineups; unknown stays unknown.
 function summaryRowsData(){
@@ -8207,6 +8235,23 @@ window.CWLLegacy={
    dayRules:Array.from({length:days},(_,d)=>({day:d+1,status:effectiveStatus(m,d),played:!!state.locks[d]?.locked})),
    availability:availabilityLabel(m)||null}
  },
+ // Full read model of the Einsätze view (filters, 8★ goal, current CWL, day chips); the old view renders from the same functions.
+ getSummaryDetail:(opts={})=>{
+  const oneOf=(v,list,d)=>list.includes(v)?v:d;
+  const M=summaryDetailModel({query:String(opts.query||"").slice(0,80),legacy:oneOf(opts.legacy,["all","zero","played","future","fixed"],"all"),
+   advanced:{group:oneOf(opts.group,["all","rotation"],"all"),progress:oneOf(opts.progress,["all","target-open","target-met"],"all"),
+    medal:oneOf(opts.medal,["all","open","reached"],"all"),sort:oneOf(opts.sort,["default","open-desc","open-asc","stars-asc","stars-desc","hit-desc","avg-desc","attacks-desc","name"],"default")}});
+  const days=state.config.days;
+  return{cloud:M.cloudProgress,total:M.rows.length,compactFilters:M.useCompactCloudFilters,days,
+   offseason:!!document.querySelector("#view-plan.plan-postseason-mode,#view-plan.plan-between-cwl-mode"),
+   banner:window.CWLCloud?.active?M.banner:null,legend:summaryLegendText(M.cloudProgress),rotation:summaryRotationModel(),
+   rows:M.visible.map(x=>{const v=summaryRowView(x,M);
+    return{id:x.m.id,name:displayMemberName(x.m),townHall:x.m.townHall||null,fixed:!!x.m.fixed,rotationLabel:rotationWeightLabel(x.m),
+     active:v.active,available:v.available,deviation:v.deviation,played:x.played,open:x.open,count:x.count,unknown:x.unknown,missed:x.missed,
+     current:M.cloudProgress?(x.progress?.executed?{executed:x.progress.executed,hitRate:x.progress.hitRate,threes:x.progress.threes,averageStars:x.progress.averageStars}:{executed:0}):null,
+     target:M.cloudProgress&&x.exact!==null&&x.exact!==undefined?{exact:x.exact,status:x.targetStatus,source:x.targetSource}:null,
+     goal:v.goal?{status:v.goal.status,label:v.goalLabel,tone:v.goalClass,unknown:!!v.goal.unknown,stars:v.goal.stars,attackCount:v.goal.attackCount,futureAttacks:v.goal.futureAttacks}:null,
+     reserve:!!(v.reserveAvailable&&v.goal?.status!=="reached"),chips:summaryDayChips(x,M,v.playerTag)}})}},
  getSummary:()=>{const d=summaryRowsData();return d.rows.map(x=>({id:x.m.id,name:x.m.name,current:state.members.includes(x.m),participating:!!x.m.participating,fixed:!!x.m.fixed,count:x.count,played:x.played,open:x.open,unknown:x.unknown,missed:x.missed,fromAttacks:!!x.progress}))},
  getPlan:()=>{if(!lastPlan)return null;try{return structuredClone({ok:lastPlan.ok!==false,conflicts:lastPlan.conflicts||[],notices:lastPlan.notices||[],counts:lastPlan.counts||{},playedCounts:lastPlan.playedCounts||{},dayPlans:lastPlan.dayPlans||[]})}catch{return null}},
  copyText:(value,message)=>copyText(value,message||"Text kopiert ✓"),
