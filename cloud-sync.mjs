@@ -1555,8 +1555,10 @@ cloud.embed={
 };
 currentWarOverview=createCurrentWarOverview({
  context:()=>({active:cloud.active,clanId,hasClanTag:!!clans.find(c=>c.id===clanId)?.clash_tag}),
- refresh:()=>live.refresh()
+ refresh:()=>live.refresh(),
+ onChange:()=>window.dispatchEvent(new Event("cwl:currentwar"))
 });
+cloud.currentWar={model:()=>currentWarOverview.model(),refresh:()=>currentWarOverview.refresh()};
 /* Delegate to the persistent list, not individual cards. Search, filters and
    expanding a card re-create card DOM without re-running the cloud bootstrap. */
 function installNameEditors(){

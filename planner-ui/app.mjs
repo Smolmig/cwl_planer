@@ -61,6 +61,8 @@ export function initialState(opts = {}, source = createEmptySource()) {
     season: source.season?.model?.() ?? null,
     // Archive of past CWLs (seasons with group table, rounds, players, deployments); null for sources without it.
     archive: source.archive?.model?.() ?? null,
+    // Current normal clan war (card on the Plan page); null without a running/prepared war or for sources without it.
+    currentWar: source.currentWar?.model?.() ?? null,
   };
 }
 
@@ -390,6 +392,7 @@ export async function mountPlanner(root, opts = {}) {
   source.live?.subscribe?.(() => store.set({ live: source.live.model() }));
   source.season?.subscribe?.(() => store.set({ season: source.season.model() }));
   source.archive?.subscribe?.(() => store.set({ archive: source.archive.model() }));
+  source.currentWar?.subscribe?.(() => store.set({ currentWar: source.currentWar.model() }));
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

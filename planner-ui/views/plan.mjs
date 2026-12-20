@@ -8,6 +8,7 @@ import { draftBanner, reviewPanel } from "../components/save-status.mjs";
 import { liveDaySection, liveSelectedView, clashLineupItems } from "../components/live-day.mjs";
 import { liveOverview } from "../components/live-overview.mjs";
 import { recapSection } from "../components/season-views.mjs";
+import { currentWarSection } from "../components/current-war.mjs";
 import { planToolsModel, planToolsPanel, planPerformance, copyChangesButton, whyButton } from "../components/plan-tools.mjs";
 
 export const planModel = state => {
@@ -18,6 +19,13 @@ export const planModel = state => {
 };
 
 export function renderPlan(ctx) {
+  const page = planPage(ctx), war = currentWarSection(ctx);
+  // Like the old page: the clan-war card sits at the top while a war is on (or the next one follows a CWL), otherwise at the end of the page.
+  if (war && ctx.state.clan) { if (ctx.state.currentWar.placement === "top") { const head = page.querySelector(".pl-pagehead"); head ? head.after(war) : page.prepend(war); } else page.append(war); }
+  return page;
+}
+
+function planPage(ctx) {
   const { state } = ctx;
   if (!state.clan) return renderOnboarding(ctx);
   let plan = planModel(state);

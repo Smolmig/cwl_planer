@@ -995,3 +995,44 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-app .pl-arch-evidence{display:flex;flex-direction:column;gap:8px}
 .pl-app .pl-arch-evidence h3{margin:0;font-size:15px}
 .pl-app .pl-arch-danger{display:flex;justify-content:flex-end;padding-top:6px}
+
+/* Current clan war (plan page): score, key figures and both teams; groups by spacing and hairlines, no boxes around the figures */
+.pl-app .pl-cw>[data-key="cw-now"]{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pl-app .pl-cw-status{margin:0}
+.pl-app .pl-cw-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
+.pl-app .pl-cw-clan{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;overflow-wrap:anywhere;font-size:13px}
+.pl-app .pl-cw-badge,.pl-app .pl-cw-shield{width:44px;height:44px;object-fit:contain;display:flex;align-items:center;justify-content:center;font-size:30px}
+.pl-app .pl-cw-score{display:flex;align-items:baseline;justify-content:center;flex-wrap:wrap;gap:0 8px;font-size:clamp(26px,6vw,38px);font-weight:800;font-variant-numeric:tabular-nums;letter-spacing:-.03em}
+.pl-app .pl-cw-score i{font-style:normal;color:var(--pl-muted)}
+.pl-app .pl-cw-score small{width:100%;text-align:center;font-size:10px;color:var(--pl-muted);font-weight:500;letter-spacing:0}
+.pl-app .pl-cw-kpis{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px 0;border-top:1px solid var(--pl-line);border-bottom:1px solid var(--pl-line)}
+.pl-app .pl-cw-kpi{display:flex;flex-direction:column;gap:3px;padding:10px 10px 10px 0;min-width:0}
+.pl-app .pl-cw-kpi+.pl-cw-kpi{padding-left:10px;border-left:1px solid var(--pl-line)}
+.pl-app .pl-cw-kpi small,.pl-app .pl-cw-top small{font-size:11px;color:var(--pl-muted)}
+.pl-app .pl-cw-kpi b{font-size:clamp(14px,2.2vw,18px);font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.pl-app .pl-cw-kpi span{font-size:11px;color:var(--pl-muted);line-height:1.5}
+.pl-app .pl-cw-highlights{display:flex;align-items:center;flex-wrap:wrap;gap:4px 18px}
+.pl-app .pl-cw-highlights .pl-cw-kpi,.pl-app .pl-cw-highlights .pl-cw-kpi+.pl-cw-kpi{padding:4px 0;border-left:0}
+.pl-app .pl-cw-top{flex:1 1 220px;min-width:0;display:flex;flex-direction:column;gap:3px}
+.pl-app .pl-cw-top b{font-size:13px;line-height:1.6;overflow-wrap:anywhere}
+.pl-app .pl-cw-stars{color:#e7ad32}
+.pl-app .pl-cw-det{border-top:1px solid var(--pl-line)}
+.pl-app .pl-cw-det>summary{cursor:pointer;min-height:44px;display:flex;align-items:center;justify-content:space-between;gap:10px;font-size:14px;font-weight:600;list-style:none}
+.pl-app .pl-cw-det>summary::-webkit-details-marker{display:none}
+.pl-app .pl-cw-det>summary::after{content:"▾";color:var(--pl-muted);font-size:12px;flex:none}
+.pl-app .pl-cw-det[open]>summary::after{content:"▴"}
+.pl-app .pl-cw-det[open]>summary{margin-bottom:4px}
+.pl-app .pl-cw-player{display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--pl-line);font-size:13px;line-height:1.6}
+.pl-app .pl-cw-pname{flex:1 1 40%;min-width:0;overflow-wrap:anywhere}
+.pl-app .pl-cw-pdata{flex:1 1 55%;min-width:0;text-align:right}
+.pl-app .pl-cw-player small{color:var(--pl-muted)}
+.pl-app .pl-cw-pdata>small{display:block}
+.pl-app .pl-cw-attack{font-size:12px;color:var(--pl-muted);line-height:1.65;overflow-wrap:anywhere}
+.pl-app .pl-cw-attack b{color:var(--pl-text)}
+.pl-app .pl-cw-events{margin:2px 0 6px;padding-left:22px;font-size:13px;line-height:1.6}
+.pl-app .pl-cw-events li{padding:6px 0;border-top:1px solid var(--pl-line)}
+.pl-app .pl-cw-events li:first-child{border-top:0}
+.pl-app .pl-cw-events small{color:var(--pl-muted);font-weight:600}
+@media(max-width:560px){.pl-app .pl-cw-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+ .pl-app .pl-cw-kpi:nth-child(3){padding-left:0;border-left:0;border-top:1px solid var(--pl-line)}
+ .pl-app .pl-cw-kpi:nth-child(4){border-top:1px solid var(--pl-line)}}

@@ -203,6 +203,25 @@ export function seasonPageFromLegacy(v) {
   return { state, connected: v.connected === true, caption: t(v.caption), message: t(v.message), shortcut: v.shortcut === true, hint: t(v.hint), fresh: v.fresh === true, season: t(v.season),
     tabs: (Array.isArray(v.tabs) ? v.tabs : []).map(x => ({ id: t(x.id), label: t(x.label) })), views: state === "ready" ? seasonViewsFromLegacy(v.views) : null };
 }
+/** Current normal clan war (Plan page card) as cwl-current-war.mjs describes it. Unknown values stay "–"/text; badge URLs are https only. */
+export function currentWarFromLegacy(m) {
+  if (!m || typeof m !== "object" || !["preparation", "inWar", "warEnded"].includes(m.state)) return null;
+  const t = x => (x == null ? "" : String(x)), arr = a => (Array.isArray(a) ? a : []);
+  const badge = u => (typeof u === "string" && /^https:\/\//i.test(u) ? u : null);
+  const kpi = k => ({ name: t(k?.name), value: t(k?.value), description: t(k?.description) });
+  const star = n => (Number.isInteger(n) && n >= 0 && n <= 3 ? n : 0);
+  const attack = a => ({ stars: star(a?.stars), text: t(a?.text) });
+  const side = x => ({ name: t(x?.name), badgeUrl: badge(x?.badgeUrl) });
+  const hl = m.highlights;
+  return { key: t(m.key), state: m.state, placement: m.placement === "top" ? "top" : "bottom", title: t(m.title), status: t(m.status),
+    head: { clan: side(m.head?.clan), opponent: side(m.head?.opponent), clanStars: t(m.head?.clanStars), opponentStars: t(m.head?.opponentStars), scoreLabel: t(m.head?.scoreLabel) },
+    kpis: arr(m.kpis).map(kpi),
+    highlights: hl && typeof hl === "object" ? { kpis: arr(hl.kpis).map(kpi), topLabel: t(hl.topLabel), top: hl.top ? attack(hl.top) : null, topEmpty: t(hl.topEmpty) } : null,
+    events: m.events && typeof m.events === "object" ? { summary: t(m.events.summary), items: arr(m.events.items).map(e => ({ side: t(e?.side), order: Number.isInteger(e?.order) ? e.order : null, attack: attack(e?.attack) })) } : null,
+    teams: arr(m.teams).map(x => ({ key: t(x?.key), summary: t(x?.summary), empty: t(x?.empty), entries: arr(x?.entries).map(e => ({ position: Number.isInteger(e?.position) ? e.position : null, name: t(e?.name), townHall: t(e?.townHall), count: t(e?.count), note: t(e?.note),
+      attacks: arr(e?.attacks).map(a => ({ label: t(a?.label), stars: a?.stars === null || a?.stars === undefined ? null : star(a.stars), percent: a?.percent == null ? null : t(a.percent), target: t(a?.target) })) })) })),
+    info: { summary: t(m.info?.summary), text: t(m.info?.text) } };
+}
 /** Archive of past CWLs (cwl-group-archive.mjs model): seasons with four panes each. Unknown stays text/"–", never a number. */
 function archiveEvidenceFromLegacy(e) {
   const t = x => (x == null ? "" : String(x)), arr = a => (Array.isArray(a) ? a : []);
@@ -392,6 +411,12 @@ export function createLegacySource(win = globalThis) {
       open: () => { win.CWLCloud?.archive?.open?.(); },
       refresh: async () => (await win.CWLCloud?.archive?.commands?.refresh?.()) ?? { ok: false, reason: "unavailable" },
       deletePlan: async id => (await win.CWLCloud?.archive?.commands?.deletePlan?.(id)) ?? { ok: false, reason: "unavailable" },
+    },
+    /** Current normal clan war (card on the Plan page): same model the existing card draws from; refresh is the same button action. */
+    currentWar: {
+      model: () => currentWarFromLegacy(win.CWLCloud?.currentWar?.model?.()),
+      subscribe: cb => { win.addEventListener?.("cwl:currentwar", cb); return () => win.removeEventListener?.("cwl:currentwar", cb); },
+      refresh: () => { if (!win.CWLCloud?.currentWar?.refresh) return { ok: false, reason: "unavailable" }; win.CWLCloud.currentWar.refresh(); return { ok: true }; },
     },
     /** Season page (Plan → CWL aktuell): same model function as the existing page draws from; refresh is the same button action. */
     season: {
