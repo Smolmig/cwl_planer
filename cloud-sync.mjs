@@ -83,6 +83,7 @@ window.CWLPortableBackupUI=portableBackupUI;
 
 let planReview=null,planSuggestions=[],rawSavedProfile=null,rosterApiFailed=false;
 let lastSaveStatus={text:"",error:false,conflict:false};
+let lastReviewNotice="";
 let planReviewPeople=new Map();
 function manualRosterPending(){return !!storage.getProfile()?.cocManualEmergency?.pending;}
 function refreshRosterEmergencyUI(){
@@ -245,6 +246,8 @@ function renderMembersReview(){
    (pending?pending+" offene Vorschläge prüfen":locked?"Freigabe verwalten":"Planfreigabe ansehen"):"Meine Vorschläge ansehen";
 }
 function renderPlanReview(){
+ // The new shell shows the same release state and suggestions; tell it when they change.
+ try{const sig=JSON.stringify(cloud.getReviewDraft?.()||null);if(sig!==lastReviewNotice){lastReviewNotice=sig;window.CWLLegacy?.notify?.()}}catch{}
  const panel=$("planReviewPanel");if(!panel)return;
  const active=cloud.active&&!!clanId&&role!=="viewer";
  const paused=isConfirmedReviewPause();
@@ -1233,9 +1236,23 @@ const cloud={
   const editor=role==="editor",locked=planIsLocked(),draft=this.active&&editor&&locked&&!!changedSerial;
   let changes=[];
   if(draft){try{changes=suggestionChanges({suggested_profile:buildSuggestionProposal()})}catch{changes=["Vorgeschlagene Planänderung"]}}
-  return {isEditor:this.active&&editor,planReleased:locked,hasDraft:draft,changes,
-   planningOk:storage.getPlanningState?.()?.ok!==false,
+  const owner=this.active&&role==="owner",inSeason=planReview?.season===currentSeason();
+  // Same list the plan panel shows: the owner sees the open suggestions, a Vize sees their own (with status).
+  const visible=!this.active||!clanId||!["owner","editor"].includes(role)||!inSeason?[]:
+   planSuggestions.filter(x=>owner?x.status==="pending":x.author_id===user?.id).slice(0,20).map(x=>{
+    let lines=[];try{lines=suggestionChanges(x)}catch{lines=["Vorgeschlagene Planänderung"]}
+    return {id:x.id,status:x.status,author:owner?(planReviewPeople.get(x.author_id)||"Vize"):null,submittedAt:x.submitted_at,changes:lines}});
+  return {isEditor:this.active&&editor,isOwner:owner,paused:this.active&&isConfirmedReviewPause(),planReleased:locked,hasDraft:draft,changes,
+   planningOk:storage.getPlanningState?.()?.ok!==false,suggestions:visible,
    pending:planSuggestions.filter(x=>x.status==="pending"&&x.author_id===user?.id&&x.cycle_id===planReview?.cycle_id).length};
+ },
+ // Same functions as the plan panel buttons (the confirmation of the existing app is shown on top of the new surface).
+ async toggleReviewRelease(){
+  try{await togglePlanLock();return{ok:true}}catch(err){return{ok:false,reason:"failed",message:String(err?.message||err)}}
+ },
+ async decideSuggestion(id,action){
+  if(!["accept","reject","withdraw"].includes(action))return{ok:false,reason:"unknown_action"};
+  try{await decidePlanSuggestion(id,action);return{ok:true}}catch(err){return{ok:false,reason:"failed",message:String(err?.message||err)}}
  },
  // Same function as the "Vorschlag einreichen" button; the shell asks for confirmation in its own dialog first.
  async submitSuggestion({confirmed=false}={}){

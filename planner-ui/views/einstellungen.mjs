@@ -1,5 +1,5 @@
 import { h } from "../dom.mjs";
-import { surface, list, row, segmented, button, chip } from "../components/ui.mjs";
+import { surface, list, row, segmented, button, chip, isUnwired } from "../components/ui.mjs";
 import { extensionsSurface } from "../components/extension-list.mjs";
 
 export const THEME_OPTIONS = [{ value: "dark", label: "Dunkel" }, { value: "light", label: "Hell" }, { value: "system", label: "System" }];
@@ -27,7 +27,7 @@ export function renderEinstellungen(ctx) {
       row({ title: "Hilfe und Fragen", sub: "Anleitungen, FAQ, Installation", lead: "help", chevron: true, onClick: () => ctx.navigate("hilfe"), key: "set-help" }),
       row({ title: "Als App installieren", sub: "iPhone, Android und PC ohne App Store", lead: "install", chevron: true, onClick: () => ctx.navigate("install"), key: "set-install" }),
       row({ title: "Update-Verlauf", sub: "Was ist neu? Alle Änderungen bis heute", lead: "info", chevron: true, onClick: () => ctx.navigate("updates"), key: "set-updates" }),
-      row({ title: "Problem melden", sub: "Privat, mit Vorschau der Angaben", lead: "flag", chevron: true, onClick: ctx.openReport, key: "set-report" })])),
+      ...(isUnwired(ctx.source, "report") ? [] : [row({ title: "Problem melden", sub: "Privat, mit Vorschau der Angaben", lead: "flag", chevron: true, onClick: ctx.openReport, key: "set-report" })])])),
     ...(state.variant === "B" ? [extensionsSurface(ctx)].filter(Boolean) : []), // variant A lists extensions under "Mehr"
     surface({ title: "Version" }, h("p", { class: "pl-muted", "data-key": "app-version", text: ctx.source.version ? `CWL Planer ${ctx.source.version}. Die Versionsnotizen stehen im Update-Verlauf.` : "Vorschau der neuen App-Shell. Die Versionsnotizen der Cloud-App stehen im Update-Verlauf." })))));
   return page;

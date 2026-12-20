@@ -255,3 +255,4 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 /* Bestehende Ansichten im Shell-Rahmen: Kopfzeile der Altoberfläche entfällt, die Ansicht füllt den Inhaltsbereich */
 .pl-legacy-host .app.shell-hosted{display:block;max-width:none;margin:0;padding:0}
 .pl-legacy-host .app.shell-hosted>.topbar{display:none}
+.pl-suggestion{padding:12px 0;border-top:1px solid var(--pl-line,rgba(255,255,255,.08))}.pl-suggestion:first-child{border-top:0;padding-top:0}.pl-suggestion .pl-steps{margin:8px 0}

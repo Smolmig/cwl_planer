@@ -341,7 +341,11 @@ test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik und Konto laufe
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").evaluate(e=>e.querySelector(".pl-empty,.pl-state")?.textContent||""),/Noch keine Kriegsdaten/);
   await go("#/clan-konto","clan-konto");await page.waitForSelector("#app-shell-root #view-account.active",{timeout:10000});
   await go("#/clan-tools","clan-tools");
-  assert.ok(await page.locator('#app-shell-root [data-key="unwired"]').count()>=1,"Handlungsbedarf ist ehrlich nicht angebunden");
+  assert.equal(await page.locator('#app-shell-root [data-key="act-open"]').count(),1,"Handlungsbedarf fuehrt in die bestehende Clanverwaltung statt leer zu sein");
+  assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").innerText(),/noch nicht angebunden/);
+  await page.locator('#app-shell-root [data-key="act-open"]').click();
+  await page.waitForSelector("#app-shell-root #view-clan-management.active",{timeout:10000}).catch(()=>{});
+  await go("#/plan","plan");
   assert.equal(await page.locator("#app-shell-root .app").count(),0,"Altansicht ist nach dem Verlassen zurueck");
  }finally{await browser.close();s.close()}
 });
@@ -690,5 +694,72 @@ test("3b-3: alle Spielerfelder (Kader), ausfuehrliche Einsaetze und CWL-Saison l
   await page.locator("#app-shell-root #cwlSeasonBack").click();
   await page.waitForFunction(()=>window.__planner.store.get().route==="plan"&&!window.__planner.store.get().sub);
   assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("3c: Problem melden und sein Hilfethema fehlen, solange es keinen Sendeweg gibt; ausfuehrliche Alt-Hilfe im Rahmen mit Zurueck",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await mountShell(page);
+  const go=async(hash,route,sub=null)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(([r,u])=>{const st=window.__planner.store.get();return st.route===r&&(st.sub||null)===u},[route,sub],{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle?.())};
+  await go("#/hilfe","hilfe");
+  assert.equal(await page.locator('#app-shell-root [data-key="help-report"]').count(),0,"kein Knopf ohne Sendeweg");
+  assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").innerText(),/Problem privat melden/,"kein Hilfethema zu einer fehlenden Funktion");
+  await go("#/einstellungen","einstellungen");
+  assert.equal(await page.locator('#app-shell-root [data-key="set-report"]').count(),0);
+  await go("#/hilfe","hilfe");
+  await page.locator('#app-shell-root [data-key="help-legacy"]').click();
+  await page.waitForSelector("#app-shell-root #view-help.active",{timeout:10000});
+  await page.locator("#app-shell-root #helpClose").click();
+  await page.waitForFunction(()=>window.__planner.store.get().route==="hilfe"&&!window.__planner.store.get().sub);
+  assert.equal(await page.locator("#app-shell-root .app").count(),0);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("3c: Planfreigabe und Vorschlaege in der Shell: Owner uebernimmt/lehnt ab/gibt frei, Vize zieht zurueck, Beobachter sieht nichts, Konflikte sperren die Freigabe",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const base=(extra)=>"{isPlanLocked:()=>true,getSaveStatus:()=>({text:'Cloud: gespeichert'}),calls:[],"+extra+"}";
+  const sug="[{id:'s1',status:'pending',author:'Vize Anna',submittedAt:'2026-12-19T10:00:00Z',changes:['Tag 2: Max statt Tom']},{id:'s2',status:'accepted',author:null,submittedAt:null,changes:[]}]";
+  const scenario=async(role,review,expected)=>{
+   const page=await withMounted(browser,s.address().port);
+   await installCloud(page,"{isPlanLocked:()=>true,isOwner:()=>"+(role==="owner")+",isViewer:()=>"+(role==="viewer")+",getSaveStatus:()=>({text:'Cloud: gespeichert'}),calls:[],getReviewDraft:()=>("+review+"),toggleReviewRelease:async function(){this.calls.push('toggle');return{ok:true}},decideSuggestion:async function(id,a){this.calls.push(a+':'+id);return a==='accept'?{ok:false,reason:'failed',message:'Vorschlag veraltet'}:{ok:true}}}");
+   await mountShell(page);
+   await page.evaluate(()=>{location.hash="#/plan"});await page.waitForFunction(()=>window.__planner.store.get().route==="plan");await page.evaluate(()=>window.__planner.whenIdle?.());
+   return page;
+  };
+  // owner
+  let page=await scenario("owner","{isEditor:false,isOwner:true,paused:false,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:0,suggestions:"+sug+"}");
+  assert.equal(await page.locator('#app-shell-root [data-key="sug:s1"]').count(),1);
+  assert.match(await page.locator('#app-shell-root [data-key="sug-changes:s1"]').innerText(),/Max statt Tom/);
+  assert.match(await page.locator('#app-shell-root [data-key="release-toggle"]').innerText(),/Plan wieder öffnen/);
+  await page.locator('#app-shell-root [data-key="sug-reject:s1"]').click();
+  await page.locator('#app-shell-root [data-key="release-toggle"]').click();
+  await page.locator('#app-shell-root [data-key="sug-accept:s1"]').click();
+  await page.waitForFunction(()=>document.querySelector(".pl-toast,[data-key=toast],[role=status]")&&/veraltet/.test(document.body.innerText),null,{timeout:5000});
+  assert.deepEqual(await page.evaluate(()=>window.CWLCloud.calls),["reject:s1","toggle","accept:s1"],"genau die Funktionen der bestehenden App, mit der Vorschlags-ID");
+  assert.equal(await page.locator('#app-shell-root [data-key="sug:s2"] button').count(),0,"nur offene Vorschlaege haben Knoepfe");
+  await page.context().close();
+  // owner with planning conflict: release (not locked) is blocked
+  page=await scenario("owner","{isEditor:false,isOwner:true,paused:false,planReleased:false,hasDraft:false,changes:[],planningOk:false,pending:0,suggestions:[]}");
+  assert.equal(await page.locator('#app-shell-root [data-key="release-toggle"]').isDisabled(),true);
+  await page.context().close();
+  // Vize: own suggestion, withdraw only
+  page=await scenario("editor","{isEditor:true,isOwner:false,paused:false,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:1,suggestions:[{id:'s9',status:'pending',author:null,submittedAt:null,changes:['Tag 1: A statt B']}]}");
+  assert.equal(await page.locator('#app-shell-root [data-key="release-toggle"]').count(),0,"Vize geben nicht frei");
+  assert.equal(await page.locator('#app-shell-root [data-key="sug-accept:s9"]').count(),0);
+  await page.locator('#app-shell-root [data-key="sug-withdraw:s9"]').click();
+  await page.waitForFunction(()=>window.CWLCloud.calls.length===1);
+  assert.deepEqual(await page.evaluate(()=>window.CWLCloud.calls),["withdraw:s9"]);
+  await page.context().close();
+  // viewer / paused: no panel
+  page=await scenario("viewer","{isEditor:false,isOwner:false,paused:false,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:0,suggestions:[]}");
+  assert.equal(await page.locator('#app-shell-root [data-key="review-hint"]').count(),0);
+  await page.context().close();
+  page=await scenario("owner","{isEditor:false,isOwner:true,paused:true,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:0,suggestions:[]}");
+  assert.equal(await page.locator('#app-shell-root [data-key="review-hint"]').count(),0,"nach CWL-Ende pausiert die Freigabe");
+  await page.context().close();
  }finally{await browser.close();s.close()}
 });

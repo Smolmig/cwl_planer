@@ -41,7 +41,9 @@ export function summaryFromLegacy(rows) {
 export function reviewFromLegacy(r) {
   if (!r || typeof r !== "object") return null;
   return { isEditor: r.isEditor === true, planReleased: r.planReleased === true, hasDraft: r.hasDraft === true, planningOk: r.planningOk !== false,
-    changes: Array.isArray(r.changes) ? r.changes.map(String) : [], pending: Number.isInteger(r.pending) ? r.pending : 0 };
+    changes: Array.isArray(r.changes) ? r.changes.map(String) : [], pending: Number.isInteger(r.pending) ? r.pending : 0,
+    isOwner: r.isOwner === true, paused: r.paused === true,
+    suggestions: Array.isArray(r.suggestions) ? r.suggestions.filter(x => x && typeof x.id === "string").map(x => ({ id: x.id, status: String(x.status || ""), author: x.author ? String(x.author) : null, submittedAt: x.submittedAt || null, changes: Array.isArray(x.changes) ? x.changes.map(String) : [] })) : [] };
 }
 export function saveStatusFromLegacy(v) {
   if (!v || typeof v !== "object" || !String(v.text || "").trim()) return null;
@@ -89,7 +91,7 @@ const HOSTED = {
   statistik: { "": "stats" },
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
-  kader: { alle: "members" }, einsaetze: { alle: "summary" }, plan: { saison: "season" },
+  hilfe: { alt: "help" }, kader: { alle: "members" }, einsaetze: { alle: "summary" }, plan: { saison: "season" },
   "clan-konto": { "": "account", altdaten: "account" },
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
@@ -101,7 +103,7 @@ export function createLegacySource(win = globalThis) {
   return {
     kind: "cloud", hosted: hostedViewFor,
     get host() { return win.CWLLegacy?.host || null; },
-    get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["actions"], // not connected yet: views say so instead of showing empty/0
+    get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["actions", "report"], // not connected yet: views say so instead of showing empty/0
     roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
     initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : { ...emptyWorkspace(), loading: Boolean(d.loading) }; },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },
@@ -109,6 +111,8 @@ export function createLegacySource(win = globalThis) {
     commands: {
       confirmDay: (day, ids) => win.CWLLegacy?.commands?.confirmDay?.(day, ids) ?? { ok: false, reason: "unavailable" },
       unlockDay: day => win.CWLLegacy?.commands?.unlockDay?.(day) ?? { ok: false, reason: "unavailable" },
+      toggleRelease: () => win.CWLLegacy?.commands?.toggleRelease?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      decideSuggestion: (id, action) => win.CWLLegacy?.commands?.decideSuggestion?.(id, action) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       submitDraft: opts => win.CWLLegacy?.commands?.submitDraft?.(opts) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       updateMember: (id, patch) => win.CWLLegacy?.commands?.updateMember?.(id, patch) ?? { ok: false, reason: "unavailable" },
     },

@@ -52,7 +52,7 @@ export const TOPICS = Object.freeze([
     summary: "Du kannst dein altes Backup einmalig als Gast-Entwurf öffnen. Nichts wird gelöscht oder hochgeladen.", steps: ["Alte Backup-Datei auswählen.", "Profil prüfen und als Entwurf öffnen.", "Der Entwurf bleibt in diesem Browser. In ein Konto wird nichts automatisch übernommen."], keywords: ["offline", "altdaten", "backup", "übernehmen"], requires: [] },
   { id: "install", section: "Installation", status: "existing", title: "Als App installieren", context: ["einstellungen"],
     summary: "Der Planer lässt sich ohne App Store auf iPhone, Android und PC installieren.", steps: ["iPhone: Safari, Teilen, „Zum Home-Bildschirm“.", "Android: Browsermenü, „App installieren“.", "PC: Installationssymbol in der Adresszeile."], keywords: ["installieren", "pwa", "home-bildschirm"], requires: ['id="view-install"'] },
-  { id: "report", section: "Fragen & Antworten", status: "new-shell", title: "Problem privat melden", context: ["hilfe", "einstellungen"],
+  { id: "report", feature: "report", section: "Fragen & Antworten", status: "new-shell", title: "Problem privat melden", context: ["hilfe", "einstellungen"],
     summary: "Meldungen gehen privat an die Entwicklung. Du siehst vorher genau, was mitgesendet wird.", steps: ["Beschreibe das Problem.", "Wähle freiwillig Ansicht und Gerätetyp.", "Prüfe die Vorschau und sende."], keywords: ["problem", "fehler", "melden", "bug"], requires: [] },
 ]);
 
@@ -70,4 +70,6 @@ export function searchHelp(query, topics = TOPICS) {
 }
 
 export const topicsForContext = (route, topics = TOPICS) => topics.filter(t => t.context.includes(route));
+/** Topics of functions the connected source does not offer yet (`source.unwired`) are left out, never described as working. */
+export const topicsFor = source => TOPICS.filter(t => !(t.feature && Array.isArray(source?.unwired) && source.unwired.includes(t.feature)));
 export const topicById = id => TOPICS.find(t => t.id === id) || null;

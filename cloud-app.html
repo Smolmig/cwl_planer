@@ -8017,6 +8017,21 @@ window.CWLLegacy={
   },
   // "Vorschlag einreichen" of a Vize (same function as the button of the existing app). The shell shows the changes in its own
   // dialog first, because the confirmation of the existing app would be invisible under the shell.
+  // Release / reopen the plan (owner) and decide or withdraw suggestions: the same cloud functions as the plan panel buttons.
+  toggleRelease:async()=>{
+   {const g=shellGate();if(g)return{ok:false,reason:g}}
+   const cloud=window.CWLCloud;
+   if(!cloud?.active||!cloud.isOwner?.())return{ok:false,reason:"owner_only"};
+   return cloud.toggleReviewRelease();
+  },
+  decideSuggestion:async(id,action)=>{
+   {const g=shellGate();if(g)return{ok:false,reason:g}}
+   const cloud=window.CWLCloud,rv=cloud?.getReviewDraft?.();
+   if(!cloud?.active||!rv)return{ok:false,reason:"unavailable"};
+   if(action==="withdraw"?!rv.isEditor:!rv.isOwner)return{ok:false,reason:action==="withdraw"?"read_only":"owner_only"};
+   if(!rv.suggestions?.some(s=>s.id===id&&s.status==="pending"))return{ok:false,reason:"unknown_suggestion"};
+   return cloud.decideSuggestion(id,action);
+  },
   submitDraft:async({confirmed}={})=>{
    {const g=shellGate();if(g)return{ok:false,reason:g}}
    const cloud=window.CWLCloud,rv=cloud?.getReviewDraft?.();
@@ -8113,7 +8128,7 @@ window.CWLLegacy={
  // container, only the requested view is active; the existing module does all the work (same code, same data, same rules).
  host:(()=>{
   let anchor=null,opened=null;
-  const views={stats:"view-stats",management:"view-clan-management",goldpass:"view-goldpass","activity-goldpass":"view-activity-goldpass",archive:"view-archive",account:"view-account",members:"view-members",summary:"view-summary",season:"view-cwl-season",
+  const views={stats:"view-stats",management:"view-clan-management",goldpass:"view-goldpass","activity-goldpass":"view-activity-goldpass",archive:"view-archive",account:"view-account",members:"view-members",summary:"view-summary",help:"view-help",season:"view-cwl-season",
    backup:"view-more-settings",rules:"view-more-settings",appearance:"view-more-settings","local-profiles":"view-more-settings"};
   const openers={
    stats:()=>document.querySelector('[data-view="stats"]')?.click(),
@@ -8121,7 +8136,7 @@ window.CWLLegacy={
    goldpass:()=>openGoldpassPreview(),
    "activity-goldpass":()=>openActivityGoldpass(),
    archive:()=>{showPlannerView("archive");window.CWLGroupArchive?.open?.()},
-   account:()=>showPlannerView("account"),members:()=>showPlannerView("members"),summary:()=>showPlannerView("summary"),
+   account:()=>showPlannerView("account"),help:()=>{window.__previousPlannerView="more";openHelpPage()},members:()=>showPlannerView("members"),summary:()=>showPlannerView("summary"),
    season:()=>{showPlannerView("cwl-season");window.CWLSeasonView?.render?.()},
    backup:()=>openMoreSettings("backup"),rules:()=>openMoreSettings("rules"),appearance:()=>openMoreSettings("appearance"),
    "local-profiles":()=>openMoreSettings("profiles")};
