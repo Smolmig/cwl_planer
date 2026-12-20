@@ -50,6 +50,13 @@ export function saveStatusFromLegacy(v) {
   return { text: String(v.text), error: v.error === true, conflict: v.conflict === true, offline: v.offline === true };
 }
 
+/** Local browser storage trouble of the existing app (null = fine). Only the safe actions are offered. */
+export function storageIssueFromLegacy(v) {
+  if (!v || typeof v !== "object" || !String(v.kind || "")) return null;
+  const allowed = ["export", "retry", "accept", "import"];
+  return { kind: String(v.kind), message: String(v.message || ""), actions: Array.isArray(v.actions) ? v.actions.filter(a => allowed.includes(a)) : [] };
+}
+
 /** One line per archived plan (no player data); details stay in the existing app. */
 export function archivesFromLegacy(list) {
   return (Array.isArray(list) ? list : []).filter(a => a && typeof a === "object").map(a => ({
@@ -57,7 +64,7 @@ export function archivesFromLegacy(list) {
     playedCount: Number.isInteger(a.playedCount) ? a.playedCount : null, complete: a.complete === true, sourceSeason: a.sourceSeason || null, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : null }));
 }
 
-export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, loading = false } = {}) {
+export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, storageIssue, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
   const locks = Array.isArray(profile.locks) ? profile.locks : [];
@@ -75,7 +82,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
     days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
-    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus),
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus), storageIssue: storageIssueFromLegacy(storageIssue),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -98,7 +105,7 @@ const HOSTED = {
 export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? (route === "clan-konto" ? "account" : null);
 
 export function createLegacySource(win = globalThis) {
-  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
+  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
     kind: "cloud", hosted: hostedViewFor,
@@ -111,6 +118,8 @@ export function createLegacySource(win = globalThis) {
     commands: {
       confirmDay: (day, ids) => win.CWLLegacy?.commands?.confirmDay?.(day, ids) ?? { ok: false, reason: "unavailable" },
       unlockDay: day => win.CWLLegacy?.commands?.unlockDay?.(day) ?? { ok: false, reason: "unavailable" },
+      openConflict: () => win.CWLLegacy?.commands?.openConflict?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      recovery: action => win.CWLLegacy?.commands?.recovery?.(action) ?? { ok: false, reason: "unavailable" },
       toggleRelease: () => win.CWLLegacy?.commands?.toggleRelease?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       decideSuggestion: (id, action) => win.CWLLegacy?.commands?.decideSuggestion?.(id, action) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       submitDraft: opts => win.CWLLegacy?.commands?.submitDraft?.(opts) ?? Promise.resolve({ ok: false, reason: "unavailable" }),

@@ -322,9 +322,9 @@ test("P2-4/P2-5: ausgetretene Mitglieder, Offline und Entwurf eines Vize bei fre
   // a Vize edits a released plan: the change is only a draft, and the shell says so
   await installCloud(page,"{isOwner:()=>false,isPlanLocked:()=>true}");
   await mountShell(page);
-  const r3=await page.evaluate(async()=>{const direct=window.CWLLegacy.commands.updateMember("m0",{fixed:false});window.__planner.ctx.updateMember("m1",{fixed:false});await new Promise(r=>setTimeout(r,100));return {direct,toast:document.querySelector(".pl-toast")?.textContent}});
+  const r3=await page.evaluate(async()=>{const direct=window.CWLLegacy.commands.updateMember("m0",{fixed:false});window.__planner.ctx.updateMember("m1",{fixed:false});await new Promise(r=>setTimeout(r,100));return {direct,toast:document.getElementById("toast")?.textContent,shellToast:document.querySelector(".pl-toast")?.textContent||""}});
   assert.equal(r3.direct.ok,true);assert.equal(r3.direct.draft,true);
-  assert.match(r3.toast,/Entwurf/);assert.doesNotMatch(r3.toast,/gespeichert/);
+  assert.match(r3.toast,/Entwurf/);assert.doesNotMatch(r3.toast,/gespeichert/);assert.equal(r3.shellToast,"","keine zweite Meldung der Shell neben dem Toast der bestehenden App");
   // owner: no draft
   await installCloud(page);
   assert.equal((await page.evaluate(()=>window.CWLLegacy.commands.updateMember("m2",{fixed:false}))).draft,false);
@@ -761,5 +761,76 @@ test("3c: Planfreigabe und Vorschlaege in der Shell: Owner uebernimmt/lehnt ab/g
   page=await scenario("owner","{isEditor:false,isOwner:true,paused:true,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:0,suggestions:[]}");
   assert.equal(await page.locator('#app-shell-root [data-key="review-hint"]').count(),0,"nach CWL-Ende pausiert die Freigabe");
   await page.context().close();
+ }finally{await browser.close();s.close()}
+});
+
+test("Review 4: Speicherstatus steht im Shell-Kopf jeder Ansicht (auch eingebettet), folgt Wechseln ohne renderAll, Konflikt ist loesbar, Speicherproblem sichtbar",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{getSaveStatus:()=>window.__ss,calls:[],openConflict:async function(){this.calls.push('conflict');return{ok:true}}}");
+  await page.evaluate(()=>{window.__ss={text:"Cloud: gespeichert",error:false,conflict:false,offline:false}});
+  await mountShell(page);
+  const go=async(hash,route,sub=null)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(([r,u])=>{const st=window.__planner.store.get();return st.route===r&&(st.sub||null)===u},[route,sub],{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle?.())};
+  const chip=()=>page.locator('#app-shell-root [data-key="save-status"] .pl-chip');
+  const flush=async()=>{await page.evaluate(()=>window.CWLLegacy.notify());await page.waitForTimeout(150)};
+  // visible on a native view, on an embedded view and on the Einstellungen
+  for(const [h,r,u] of [["#/plan","plan",null],["#/kader/alle","kader","alle"],["#/einstellungen/regeln","einstellungen","regeln"],["#/statistik","statistik",null]]){
+   await go(h,r,u);await flush();
+   assert.match(await chip().innerText(),/gespeichert/,h);
+   assert.match(await chip().getAttribute("class"),/good/,h+": gespeichert ist gruen");
+  }
+  // status changes WITHOUT any render of the existing app (only the notify of status()) reach the shell
+  await go("#/kader/alle","kader","alle");
+  await page.evaluate(()=>{window.__ss={text:"Cloud: Speichern fehlgeschlagen",error:true,conflict:false,offline:false}});await flush();
+  assert.match(await chip().innerText(),/fehlgeschlagen/);assert.match(await chip().getAttribute("class"),/warn/,"Fehler ist ein Warnton");
+  await page.evaluate(()=>{window.__ss={text:"Cloud: Konflikt – neu laden",error:true,conflict:true,offline:false}});await flush();
+  await page.locator('#app-shell-root [data-key="conflict-open"]').click();
+  assert.deepEqual(await page.evaluate(()=>window.CWLCloud.calls),["conflict"],"Konflikt-Knopf ruft dieselbe Pruefung wie das Badge");
+  await page.evaluate(()=>{window.__ss={text:"Cloud: gespeichert",error:false,conflict:false,offline:false}});await flush();
+  assert.equal(await page.locator('#app-shell-root [data-key="conflict-open"]').count(),0,"nach Loesung kein Konfliktknopf");
+  await page.evaluate(()=>{window.__ss={text:"Cloud: gespeichert",error:false,conflict:false,offline:true}});await flush();
+  assert.match(await chip().innerText(),/Offline/);assert.match(await chip().getAttribute("class"),/warn/);
+  // local storage trouble: banner with the safe actions of the existing app, resolves when the app resolves it
+  await page.evaluate(()=>{startupStorageIssue="save";renderRecoveryBanner()});await page.waitForTimeout(200);
+  assert.equal(await page.locator('#app-shell-root [data-key="storage-export"]').count(),1);
+  assert.equal(await page.locator('#app-shell-root [data-key="storage-retry"]').count(),1);
+  assert.equal(await page.locator('#app-shell-root [data-key="storage-accept"]').count(),0,"Uebernehmen nur beim Wiederherstellungsfall");
+  assert.match(await page.locator("#app-shell-root .pl-statusbar").innerText(),/Speicher/);
+  await page.locator('#app-shell-root [data-key="storage-retry"]').click();await page.waitForTimeout(300);
+  assert.equal(await page.locator('#app-shell-root [data-key="storage-retry"]').count(),0,"Banner verschwindet nach erfolgreichem Speichern");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Review 4 P3: Befehle pruefen die Rolle selbst, Entwurf muss dem gezeigten entsprechen, Archiv ist fuer jede Rolle offen",async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  const run=(cloud,body)=>page.evaluate(async([c,b])=>{window.CWLCloud=Object.assign({active:true,isOwner:()=>false,isViewer:()=>false,isPlanLocked:()=>true,calls:[]},eval("("+c+")"));return await eval("(async()=>{"+b+"})()")},[cloud,body]);
+  // Vize: neither release nor accept; viewer: nothing
+  let r=await run("{getReviewDraft:()=>({isEditor:true,isOwner:false,suggestions:[{id:'s',status:'pending'}]}),toggleReviewRelease:async()=>{throw Error('darf nicht')},decideSuggestion:async()=>{throw Error('darf nicht')}}",
+   "const c=window.CWLLegacy.commands;return [await c.toggleRelease(),await c.decideSuggestion('s','accept'),await c.decideSuggestion('s','reject'),await c.decideSuggestion('x','withdraw')]");
+  assert.deepEqual(r.map(x=>x.reason),["owner_only","owner_only","owner_only","unknown_suggestion"]);
+  assert.equal(r.some(x=>x.ok),false);
+  r=await run("{isViewer:()=>true,getReviewDraft:()=>({isEditor:false,isOwner:false,suggestions:[{id:'s',status:'pending'}]})}","const c=window.CWLLegacy.commands;return [await c.toggleRelease(),await c.decideSuggestion('s','withdraw')]");
+  assert.deepEqual(r.map(x=>x.reason),["read_only","read_only"]);
+  // owner may decide, withdraw is not an owner action
+  r=await run("{isOwner:()=>true,getReviewDraft:()=>({isEditor:false,isOwner:true,suggestions:[{id:'s',status:'pending'}]}),decideSuggestion:async function(i,a){this.calls.push(a);return{ok:true}}}","const c=window.CWLLegacy.commands;return [await c.decideSuggestion('s','accept'),await c.decideSuggestion('s','withdraw'),window.CWLCloud.calls]");
+  assert.equal(r[0].ok,true);assert.equal(r[1].reason,"read_only");assert.deepEqual(r[2],["accept"]);
+  // draft: what the dialog showed must be what is submitted
+  r=await run("{getReviewDraft:()=>({isEditor:true,isOwner:false,planReleased:true,hasDraft:true,planningOk:true,changes:['A','B'],suggestions:[]}),submitSuggestion:async function(o){this.calls.push(o);return{ok:true}}}",
+   "const c=window.CWLLegacy.commands;return [await c.submitDraft({confirmed:true,expectedChanges:['A']}),await c.submitDraft({confirmed:true,expectedChanges:['A','B']}),window.CWLCloud.calls.length]");
+  assert.equal(r[0].reason,"draft_changed");assert.equal(r[1].ok,true);assert.equal(r[2],1,"nur der passende Entwurf wurde eingereicht");
+  await page.context().close();
+  // archive route is open for guest and viewer (capability planDraft), not a clan tool
+  const {buildNavigation,ROUTES}=await imp("nav-config.mjs");
+  const {can}=await imp("permissions.mjs");
+  assert.equal(ROUTES.archiv.capability,"planDraft");
+  for(const role of ["guest","viewer","editor","owner"]){
+   const nav=buildNavigation("A",role);const all=JSON.stringify(nav);
+   assert.match(all,/archiv/,role+": Archiv im Menue");
+   assert.equal(can(role,ROUTES.archiv.capability),true,role+": Archiv nicht gesperrt");
+  }
  }finally{await browser.close();s.close()}
 });

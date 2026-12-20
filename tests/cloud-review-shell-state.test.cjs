@@ -38,3 +38,44 @@ test("Pause nach CWL-Ende und Planungskonflikte werden gemeldet",()=>{
  assert.equal(make({...base,role:"owner",paused:true}).getReviewDraft().paused,true);
  assert.equal(make({...base,role:"owner",planningOk:false}).getReviewDraft().planningOk,false);
 });
+
+// --- Notifications to the shell: every save status change and every review change must reach it, also without a render of the app.
+function fnSource(name){
+ const i=src.indexOf("function "+name+"(");assert.ok(i>=0,name);
+ let depth=0,j=src.indexOf("{",i);const start=j;
+ for(;j<src.length;j++){const c=src[j];if(c==="{")depth++;else if(c==="}"){depth--;if(depth===0)break}}
+ return src.slice(i,j+1);
+}
+test("status() meldet jeden Speicherstatus an die Shell (ohne renderAll), Fehler und Konflikt werden gesetzt",()=>{
+ const body=fnSource("status");
+ const nodes={saveBadge:{className:"",title:"",textContent:""}};
+ const notes=[];
+ const f=new Function("S",`let lastSaveStatus={text:"",error:false,conflict:false};const notes=S.notes,nodes=S.nodes;
+  const window={CWLLegacy:{notify:()=>notes.push(JSON.stringify(lastSaveStatus))}};
+  const text=(id,v)=>{nodes[id].textContent=v},$=id=>nodes[id];
+  with(S){${body}}
+  return {status:(...a)=>{with(S){return status(...a)}},get last(){return lastSaveStatus}};`);
+ const S={blocked:false,remotePending:false,notes,nodes};
+ const m=f(S);
+ m.status("Cloud: gespeichert");m.status("Cloud: Speichern fehlgeschlagen",true);
+ S.blocked=true;m.status("Cloud: Konflikt – neu laden",true);
+ assert.equal(notes.length,3,"jeder Wechsel wird gemeldet");
+ assert.deepEqual(notes.map(n=>JSON.parse(n)),[{text:"Cloud: gespeichert",error:false,conflict:false},{text:"Cloud: Speichern fehlgeschlagen",error:true,conflict:false},{text:"Cloud: Konflikt – neu laden",error:true,conflict:true}]);
+ assert.match(nodes.saveBadge.className,/cloud-conflict-link/);
+});
+test("renderPlanReview meldet Freigabe-/Vorschlagswechsel (z. B. per Realtime) einmal je Aenderung an die Shell",()=>{
+ const i=src.indexOf("function renderPlanReview(){"),j=src.indexOf('const panel=$("planReviewPanel")',i);
+ const head=src.slice(i,j);
+ assert.match(head,/getReviewDraft/);assert.match(head,/notify/);
+ const notes=[];let state={locked:false,n:0};
+ const run=new Function("S",`let lastReviewNotice="";const cloud={getReviewDraft:()=>({planReleased:S.state.locked,n:S.state.n})};const window={CWLLegacy:{notify:()=>S.notes.push(1)}};
+  ${head} return;}
+  return renderPlanReview;`.replace("return;}\n  return renderPlanReview;","}\n  return renderPlanReview;").replace("const panel=","const panel="));
+ const S={state,notes};
+ const render=new Function("S",`let lastReviewNotice="";const cloud={getReviewDraft:()=>({planReleased:S.state.locked,n:S.state.n})};const window={CWLLegacy:{notify:()=>S.notes.push(1)}};
+  ${head} }
+  return renderPlanReview;`)(S);
+ render();render();assert.equal(notes.length,1,"unveraendert: keine Doppelmeldung");
+ S.state={locked:true,n:0};render();assert.equal(notes.length,2,"Freigabe geaendert");
+ S.state={locked:true,n:1};render();assert.equal(notes.length,3,"neuer Vorschlag");
+});

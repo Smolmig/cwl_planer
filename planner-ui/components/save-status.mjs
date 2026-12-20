@@ -5,10 +5,23 @@ import { banner, button, chip, surface } from "./ui.mjs";
 
 export const saveTone = s => s.error || s.conflict || s.offline ? "warn" : /gespeichert$/.test(s.text) ? "good" : "info";
 
+/** Save state of the existing app, shown in the shell frame on every view (also the embedded ones). Conflict gets the same action as the badge. */
 export function saveStatusLine(ctx) {
   const s = ctx.state.saveStatus;
   if (!s) return null;
-  return h("div", { class: "pl-savestatus", role: "status", "aria-live": "polite", "data-key": "save-status" }, chip(s.offline && !s.error ? "Offline" : s.text, saveTone(s), s.error || s.conflict ? "alert" : null));
+  const label = s.offline && !s.error ? "Offline" : s.text;
+  return h("div", { class: "pl-savestatus", role: "status", "aria-live": "polite", "data-key": "save-status" },
+    chip(label, saveTone(s), s.error || s.conflict || s.offline ? "alert" : null),
+    s.conflict ? button("Konflikt prüfen", { key: "conflict-open", variant: "quiet", onClick: ctx.openConflict }) : null);
+}
+
+const ISSUE_BUTTON = { export: ["JSON-Backup jetzt sichern", "primary"], retry: ["Speichern erneut versuchen", ""], accept: ["Wiederhergestellten Stand übernehmen", "primary"], import: ["Backup wiederherstellen", ""] };
+/** Browser storage trouble (data may exist only in the open window): same warning and safe actions as the existing app. */
+export function storageIssueBanner(ctx) {
+  const i = ctx.state.storageIssue;
+  if (!i) return null;
+  return banner({ title: "Lokaler Speicher benötigt Aufmerksamkeit", text: i.message, tone: "warn", iconName: "alert",
+    actions: i.actions.map(a => button(ISSUE_BUTTON[a][0], { variant: ISSUE_BUTTON[a][1], key: "storage-" + a, onClick: () => ctx.recoveryAction(a) })) });
 }
 
 /** Banner for a Vize with an open draft on a released plan, with the own submit dialog (never the hidden confirmation of the existing app). */

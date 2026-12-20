@@ -5,7 +5,7 @@ import { computePlan, participants, planToText, lineupPlayer } from "./shell-pla
 import { can, planEditable } from "./shell-permissions.mjs?v=1.74.0";
 import { renderOnboarding } from "./shell-v-onboarding.mjs?v=1.74.0";
 import { guestBanner } from "./shell-c-guest-notice.mjs?v=1.74.0";
-import { saveStatusLine, draftBanner, reviewPanel } from "./shell-c-save-status.mjs?v=1.74.0";
+import { draftBanner, reviewPanel } from "./shell-c-save-status.mjs?v=1.74.0";
 
 export const planModel = state => {
   // Live app: the plan is exactly the one the existing app computed (API locks, strategic plan, 1 to 7 days). Never recomputed here.
@@ -24,7 +24,7 @@ export function renderPlan(ctx) {
     h("div", {}, h("span", { class: "pl-eyebrow", text: "Planung" }), h("h1", { text: "CWL-Plan" }),
       h("p", { class: "pl-sub", text: `${state.clan.name} · ${state.playedDays.length}/${state.days ?? 7} gespielt` })),
     h("div", { class: "pl-actions" }, ctx.helpButton("plan"))));
-  page.append(...[saveStatusLine(ctx), draftBanner(ctx), reviewPanel(ctx), guestBanner(ctx)].filter(Boolean));
+  page.append(...[draftBanner(ctx), reviewPanel(ctx), guestBanner(ctx)].filter(Boolean));
 
   if (plan.status === "provisional") {
     page.append(surface({ title: "Vorläufige Teilnehmerplanung" },

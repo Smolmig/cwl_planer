@@ -6714,9 +6714,10 @@ function syncConfigInputs(){const apiLinked=!!window.CWLCloud?.active&&!!window.
 async function changeDays(newDays){if(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()){showToast("Die CWL-Kriegszahl kommt automatisch aus Clash.");syncConfigInputs();return}if(playedCount()){showToast("Während einer laufenden CWL sind die Grunddaten gesperrt");syncConfigInputs();return}const old=state.config.days;if(newDays===old)return;if(newDays<old&&!await confirmInline(`Einstellungen für Tag ${newDays+1} bis ${old} werden entfernt.`,{title:`Kriegsanzahl von ${old} auf ${newDays} reduzieren?`,confirmText:"Kriegsanzahl reduzieren",danger:true})){syncConfigInputs();return}state.config.days=newDays;if(newDays<old){for(let d=newDays;d<7;d++){state.dayGoals[d]=emptyDayGoal();state.locks[d]={locked:false,lineup:[]}}for(const m of state.members){for(let d=newDays;d<7;d++)m.statuses[d]="auto";if(m.firstDay&&m.firstDay>newDays)m.firstDay=null;if(m.outFromDay&&m.outFromDay>newDays)m.outFromDay=null}}renderAll("Kriegsanzahl gespeichert · Plan aktualisiert ✓")}
 function setSlots(value){if(window.CWLCloud?.active&&window.CWLCloud?.hasApiClan?.()){showToast("Die CWL-Kriegsgröße kommt automatisch aus Clash.");syncConfigInputs();return}if(playedCount()){showToast("Während einer laufenden CWL ist die Kriegsgröße gesperrt");syncConfigInputs();return}state.config.slots=Math.max(1,Math.min(50,Number(value)||15));renderAll("Kriegsgröße gespeichert · Plan aktualisiert ✓")}
 function applyTheme(){const pref=uiSettings.theme,resolved=pref==="system"?(matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"):pref;document.documentElement.dataset.theme=resolved;const meta=document.querySelector('meta[name="theme-color"]');if(meta)meta.content=resolved==="cyber"?"#03050b":resolved==="cyberlight"?"#eaf8fb":resolved==="arena"?"#151a20":resolved==="dark"?"#0f172a":"#f4f7fb"}
+const getStorageIssueActions=()=>window.CWLLegacy?.getStorageIssue?.()?.actions||[];
 function renderRecoveryBanner(){
   const box=document.getElementById("recoveryBanner");box.classList.toggle("hidden",!startupStorageIssue);
-  if(!startupStorageIssue)return;
+  if(!startupStorageIssue){try{window.CWLLegacy?.notify?.()}catch{}return}
   document.getElementById("recoveryMessage").textContent=
     startupStorageIssue==="recovery"?"Die aktuellen lokalen Daten waren nicht lesbar. Ein vorheriger funktionierender Stand wurde geladen. Automatisches Speichern bleibt pausiert, bis du ihn übernimmst.":
     startupStorageIssue==="save"?"Der Browser konnte die Änderungen nicht mehr speichern (z. B. zu wenig Speicherplatz). Deine aktuellen Änderungen sind nur im offenen Fenster vorhanden. Bitte zuerst ein vollständiges JSON-Backup exportieren. Danach kannst du Speicherplatz freigeben und das Speichern erneut versuchen.":
@@ -6725,6 +6726,7 @@ function renderRecoveryBanner(){
   document.getElementById("recoveryAcceptBtn").classList.toggle("hidden",startupStorageIssue!=="recovery");
   document.getElementById("recoveryRetryBtn").classList.toggle("hidden",startupStorageIssue!=="save");
   document.getElementById("recoveryExportBtn").classList.toggle("hidden",startupStorageIssue!=="save");
+  try{window.CWLLegacy?.notify?.()}catch{}
 }
 async function checkForUpdate(){if(!navigator.onLine){showToast("Offline · Update derzeit nicht möglich");return}try{if(!swRegistration&&"serviceWorker" in navigator)swRegistration=await navigator.serviceWorker.getRegistration();if(swRegistration)await swRegistration.update();showToast("Update geprüft · App wird neu geladen");setTimeout(()=>location.reload(),650)}catch(e){showToast("Update-Prüfung fehlgeschlagen")}}
 
@@ -8018,6 +8020,9 @@ window.CWLLegacy={
   // "Vorschlag einreichen" of a Vize (same function as the button of the existing app). The shell shows the changes in its own
   // dialog first, because the confirmation of the existing app would be invisible under the shell.
   // Release / reopen the plan (owner) and decide or withdraw suggestions: the same cloud functions as the plan panel buttons.
+ openConflict:()=>{const c=window.CWLCloud;return c?.active&&c.openConflict?c.openConflict():Promise.resolve({ok:false,reason:"no_conflict"})},
+  // Buttons of the recovery banner (the "start with an empty profile" button stays in the existing app on purpose).
+  recovery:action=>{const id={export:"recoveryExportBtn",retry:"recoveryRetryBtn",accept:"recoveryAcceptBtn",import:"recoveryImportBtn"}[action];if(!id||!startupStorageIssue)return{ok:false,reason:"no_issue"};if(action!=="import"&&!getStorageIssueActions().includes(action))return{ok:false,reason:"not_offered"};document.getElementById(id).click();return{ok:true}},
   toggleRelease:async()=>{
    {const g=shellGate();if(g)return{ok:false,reason:g}}
    const cloud=window.CWLCloud;
@@ -8032,13 +8037,15 @@ window.CWLLegacy={
    if(!rv.suggestions?.some(s=>s.id===id&&s.status==="pending"))return{ok:false,reason:"unknown_suggestion"};
    return cloud.decideSuggestion(id,action);
   },
-  submitDraft:async({confirmed}={})=>{
+  submitDraft:async({confirmed,expectedChanges}={})=>{
    {const g=shellGate();if(g)return{ok:false,reason:g}}
    const cloud=window.CWLCloud,rv=cloud?.getReviewDraft?.();
    if(!rv?.isEditor||!rv.planReleased)return{ok:false,reason:"no_draft"};
    if(!rv.hasDraft)return{ok:false,reason:"no_draft"};
    if(!rv.planningOk)return{ok:false,reason:"planning_conflict"};
    if(confirmed!==true)return{ok:false,reason:"not_confirmed"};
+   // What the dialog showed must be what gets submitted (an automatic roster sync may change the draft meanwhile).
+   if(Array.isArray(expectedChanges)&&JSON.stringify(rv.changes)!==JSON.stringify(expectedChanges))return{ok:false,reason:"draft_changed"};
    const r=await cloud.submitSuggestion({confirmed:true});
    return r.ok?{ok:true}:{ok:false,reason:"submit_failed",message:r.message};
   },
@@ -8152,7 +8159,10 @@ window.CWLLegacy={
    detach(){const a=app();if(!a)return;a.classList.remove("shell-hosted");a.style.display="none";if(anchor?.parentNode)anchor.after(a);opened=null},
    get opened(){return opened}};
  })(),
- getSaveStatus:()=>window.CWLCloud?.active?window.CWLCloud.getSaveStatus?.()||null:null,
+ // Cloud badge in a Cloud clan, the local save badge of the profile otherwise (never an invented "saved").
+ getSaveStatus:()=>{if(window.CWLCloud?.active)return window.CWLCloud.getSaveStatus?.()||null;const b=document.getElementById("saveBadge"),t=(b?.textContent||"").trim();return t?{text:t,error:b.classList.contains("err"),conflict:false,offline:false}:null},
+ // Local storage trouble (unreadable/unsaveable browser storage): the shell shows the same warning with the same safe actions.
+ getStorageIssue:()=>{if(!startupStorageIssue)return null;const m=document.getElementById("recoveryMessage");return{kind:startupStorageIssue,message:(m?.textContent||"").trim(),actions:["save"===startupStorageIssue?"export":null,"save"===startupStorageIssue?"retry":null,"recovery"===startupStorageIssue?"accept":null,"import"].filter(Boolean)}},
  getReview:()=>window.CWLCloud?.active?window.CWLCloud.getReviewDraft?.()||null:null,
  getSummary:()=>{const d=summaryRowsData();return d.rows.map(x=>({id:x.m.id,name:x.m.name,current:state.members.includes(x.m),participating:!!x.m.participating,fixed:!!x.m.fixed,count:x.count,played:x.played,open:x.open,unknown:x.unknown,missed:x.missed,fromAttacks:!!x.progress}))},
  getPlan:()=>{if(!lastPlan)return null;try{return structuredClone({ok:lastPlan.ok!==false,conflicts:lastPlan.conflicts||[],notices:lastPlan.notices||[],counts:lastPlan.counts||{},playedCounts:lastPlan.playedCounts||{},dayPlans:lastPlan.dayPlans||[]})}catch{return null}},

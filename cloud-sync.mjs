@@ -1231,7 +1231,13 @@ const cloud={
  getObservedCwlAttackResults:()=>live.getObservedCwlAttackResults(),
  isPlanLocked:()=>planIsLocked(),
  // Read-only status for the new shell: what the save badge says and the open draft of a Vize (never mutates).
- getSaveStatus:()=>({...lastSaveStatus,offline:!navigator.onLine}),
+ getSaveStatus:()=>({...lastSaveStatus,conflict:!!(blocked||remotePending),offline:!navigator.onLine}),
+ // Same as a tap on the save badge while a Cloud conflict is pending (the shell has no badge).
+ async openConflict(){
+  if(!blocked&&!remotePending)return{ok:false,reason:"no_conflict"};
+  try{showChangeToast("Ein neuer Cloud-Stand liegt vor. Prüfe die betroffenen Änderungen, bevor du neu lädst.",true);await showRemoteChangeDetails();return{ok:true}}
+  catch(err){error(err);return{ok:false,reason:"failed",message:String(err?.message||err)}}
+ },
  getReviewDraft(){
   const editor=role==="editor",locked=planIsLocked(),draft=this.active&&editor&&locked&&!!changedSerial;
   let changes=[];

@@ -3,7 +3,7 @@ import { h } from "./shell-dom.mjs?v=1.74.0";
 import { surface, list, row, chip, check, segmented, field, banner, emptyState, button } from "./shell-c-ui.mjs?v=1.74.0";
 import { can } from "./shell-permissions.mjs?v=1.74.0";
 import { participants } from "./shell-plan-adapter.mjs?v=1.74.0";
-import { saveStatusLine, draftBanner } from "./shell-c-save-status.mjs?v=1.74.0";
+import { draftBanner } from "./shell-c-save-status.mjs?v=1.74.0";
 
 // Cloud profiles mark left players; the existing app locks their switches, so does the shell.
 const former = m => m.cocSyncState === "former";
@@ -17,7 +17,7 @@ export function renderKader(ctx) {
     (state.kader.filter === "all" || (state.kader.filter === "in" ? m.participating : !m.participating)));
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Kader" }), h("h1", { text: "Kader" }),
     h("p", { class: "pl-sub", text: `${participants(state.members).length} von ${state.members.length} im Plan` })), h("div", { class: "pl-actions" }, ctx.helpButton("kader"))));
-  page.append(...[saveStatusLine(ctx), draftBanner(ctx)].filter(Boolean));
+  page.append(...[draftBanner(ctx)].filter(Boolean));
   if (!editable) page.append(banner({ title: "Nur lesen", text: "Den Kader ändern Vize und Eigentümer.", tone: "info", iconName: "lock" }));
   const tools = h("div", { class: "pl-searchbar" },
     field({ label: "Spieler suchen", id: "kader-q", value: state.kader.query, placeholder: "Name oder Tag", key: "kader-q", onInput: v => ctx.set(s => ({ kader: { ...s.kader, query: v } })) }),

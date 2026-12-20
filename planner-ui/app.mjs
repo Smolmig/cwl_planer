@@ -39,7 +39,7 @@ export function commandMessage(reason, size) {
   return ({ read_only: "Nur lesen: Mit deiner Rolle kannst du das nicht ändern.", vize_released: "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich",
     war_not_finished: "Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.", previous_days_first: "Spiele zuerst die davor liegenden Tage ab.",
     lineup_size: "Die Aufstellung muss genau " + size + " Spieler enthalten.", not_last_day: "Nur der zuletzt bestätigte Tag kann entsperrt werden",
-    unknown_member: "Dieses Mitglied gibt es nicht mehr.", owner_only: "Das kann nur der Clanführer.", unknown_suggestion: "Diesen Vorschlag gibt es nicht mehr. Bitte aktualisieren.", unavailable: "Das ist gerade nicht verfügbar.", no_draft: "Es gibt keinen offenen Entwurf.", planning_conflict: "Bitte beheb zuerst die Konflikte in der Planung.", not_confirmed: "Der Vorschlag wurde nicht bestätigt.", submit_failed: "Der Vorschlag konnte nicht eingereicht werden.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
+    unknown_member: "Dieses Mitglied gibt es nicht mehr.", draft_changed: "Der Entwurf hat sich geändert. Bitte prüfe die Änderungen und reiche erneut ein.", no_conflict: "Es liegt kein Cloud-Konflikt vor.", no_issue: "Es gibt kein Speicherproblem mehr.", not_offered: "Diese Aktion ist hier nicht möglich.", owner_only: "Das kann nur der Clanführer.", unknown_suggestion: "Diesen Vorschlag gibt es nicht mehr. Bitte aktualisieren.", unavailable: "Das ist gerade nicht verfügbar.", no_draft: "Es gibt keinen offenen Entwurf.", planning_conflict: "Bitte beheb zuerst die Konflikte in der Planung.", not_confirmed: "Der Vorschlag wurde nicht bestätigt.", submit_failed: "Der Vorschlag konnte nicht eingereicht werden.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
 }
 
 export function initialState(opts = {}, source = createEmptySource()) {
@@ -178,6 +178,17 @@ export async function mountPlanner(root, opts = {}) {
       }
       ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
     },
+    /** Cloud conflict: same check as a tap on the save badge of the existing app. */
+    async openConflict() {
+      if (!source.commands?.openConflict) { ctx.toast(commandMessage("unavailable")); return; }
+      const res = await source.commands.openConflict();
+      if (!res.ok) ctx.toast(res.message || commandMessage(res.reason));
+    },
+    /** Local storage trouble: the safe buttons of the recovery banner of the existing app. */
+    recoveryAction(action) {
+      const res = source.commands?.recovery?.(action) ?? { ok: false, reason: "unavailable" };
+      if (!res.ok) ctx.toast(commandMessage(res.reason));
+    },
     /** Owner: release / reopen the plan; the existing app asks for the confirmation itself (its dialog is shown on top of the shell). */
     async toggleRelease() {
       if (!source.commands?.toggleRelease) { ctx.toast(commandMessage("unavailable")); return; }
@@ -201,7 +212,7 @@ export async function mountPlanner(root, opts = {}) {
         more > 0 ? h("p", { class: "pl-hint", text: `und ${more} weitere` }) : null,
         h("div", { class: "pl-actions" }, button("Vorschlag einreichen", { variant: "primary", key: "draft-confirm", onClick: async () => {
           if (busy) return; busy = true;
-          const res = await source.commands.submitDraft({ confirmed: true });
+          const res = await source.commands.submitDraft({ confirmed: true, expectedChanges: shown.concat(more > 0 ? r.changes.slice(12) : []) });
           dlg.close();
           ctx.toast(res.ok ? "Änderungsvorschlag eingereicht" : (res.message || commandMessage(res.reason)));
         } }), button("Abbrechen", { variant: "quiet", key: "draft-cancel", onClick: () => dlg.close() })));
@@ -226,7 +237,7 @@ export async function mountPlanner(root, opts = {}) {
     },
     updateMember(id, patch) {
       if (!can(store.get().role, "kaderEdit")) { ctx.toast("Den Kader ändern Vize und Eigentümer."); return; }
-      if (source.commands) { const r = source.commands.updateMember(id, patch); if (!r.ok) ctx.toast(commandMessage(r.reason)); else if (r.draft) ctx.toast(DRAFT_NOTE); return; } // the live app saves and re-renders, the shell follows
+      if (source.commands) { const r = source.commands.updateMember(id, patch); if (!r.ok) ctx.toast(commandMessage(r.reason)); return; } // success message and draft note come from the existing app's own toast (no second one) // the live app saves and re-renders, the shell follows
       store.set(cur => ({ members: cur.members.map(m => m.id === id ? { ...m, ...patch } : m) }));
     },
     /** Lineup dialog of the existing app ("Manuell als gespielt bestätigen" / "Gespielte Aufstellung ändern"): pick exactly `slots` players. */
@@ -260,7 +271,7 @@ export async function mountPlanner(root, opts = {}) {
       if (source.commands) {
         const c = source.commands.confirmDay(day, r.entry.lineup);
         if (!c.ok) { ctx.toast(commandMessage(c.reason, s.cwl.size)); return; }
-        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) }); ctx.toast(c.draft ? DRAFT_NOTE : `Tag ${day} bestätigt`); return;
+        store.set({ selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) }); if (!live) ctx.toast(c.draft ? DRAFT_NOTE : `Tag ${day} bestätigt`); return;
       }
       store.set({ lockedLineups: { ...s.lockedLineups, [day]: [...r.entry.lineup] }, lockedSnapshots: { ...s.lockedSnapshots, [day]: r.entry.snapshots }, selectedDay: r.edit ? day : Math.min(day + 1, s.days ?? 7) });
       ctx.toast(`Tag ${day} gespeichert`);
@@ -276,7 +287,7 @@ export async function mountPlanner(root, opts = {}) {
           dlg.close();
           const cur = store.get(), l = { ...cur.lockedLineups }, sn = { ...cur.lockedSnapshots };
           if (!getRules().canUnlockDay(profileOf(cur), day - 1, rulesContext(cur)).ok) return; // state moved while the dialog was open
-          if (source.commands) { const c = source.commands.unlockDay(day); if (!c.ok) ctx.toast(commandMessage(c.reason)); else { store.set({ selectedDay: day }); if (c.draft) ctx.toast(DRAFT_NOTE); } return; }
+          if (source.commands) { const c = source.commands.unlockDay(day); if (!c.ok) ctx.toast(commandMessage(c.reason)); else { store.set({ selectedDay: day }); } return; }
           delete l[day]; delete sn[day]; store.set({ lockedLineups: l, lockedSnapshots: sn, selectedDay: day });
         } }), button("Abbrechen", { variant: "quiet", key: "unlock-cancel", onClick: () => dlg.close() }))) });
     },
@@ -297,9 +308,10 @@ export async function mountPlanner(root, opts = {}) {
   // Existing views inside the shell frame (source.host): one persistent container, the existing module does the work.
   const hostEl = h("div", { class: "pl-legacy-host", "data-key": "legacy-host" });
   let hosted = null, hostResult = null;
+  const BACK_IDS = ["activityGoldpassBack", "clanManagementBack", "cloudAccountBack", "cwlArchiveBack", "cwlSeasonBack", "goldpassBack", "installBack", "moreSettingsBack", "updatesBack", "helpClose"].map(i => "#" + i).join(",");
   const BACK = { einstellungen: "einstellungen", plan: "plan", hilfe: "hilfe" };
   hostEl.addEventListener("click", e => { // the "Zurück zu Mehr" buttons of the existing views lead back inside the shell, not to the hidden existing menu
-    const back = e.target.closest?.('[id$="Back"], #helpClose'); if (!back || !hostEl.contains(back)) return;
+    const back = e.target.closest?.(BACK_IDS); if (!back || !hostEl.contains(back)) return;
     e.preventDefault(); e.stopImmediatePropagation();
     const st = store.get(); ctx.navigate(BACK[st.route] || (st.route === "clan-tools" && st.variant === "B" ? "clan-tools" : "mehr"));
   }, true);

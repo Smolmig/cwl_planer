@@ -256,3 +256,4 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-legacy-host .app.shell-hosted{display:block;max-width:none;margin:0;padding:0}
 .pl-legacy-host .app.shell-hosted>.topbar{display:none}
 .pl-suggestion{padding:12px 0;border-top:1px solid var(--pl-line,rgba(255,255,255,.08))}.pl-suggestion:first-child{border-top:0;padding-top:0}.pl-suggestion .pl-steps{margin:8px 0}
+.pl-statusbar{width:100%;max-width:calc(var(--pl-content-max) + 2*var(--pl-pad));margin:0 auto;padding:8px max(var(--pl-pad),env(safe-area-inset-right)) 0 max(var(--pl-pad),env(safe-area-inset-left));display:grid;gap:8px}.pl-statusbar[hidden]{display:none}.pl-statusbar .pl-savestatus{margin:0;display:flex;gap:8px;align-items:center;flex-wrap:wrap}

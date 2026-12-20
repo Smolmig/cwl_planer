@@ -7,6 +7,7 @@ import { describeFreshness, worstLevel, manualRefreshPolicy } from "./data-statu
 import { THEME_OPTIONS } from "./views/einstellungen.mjs";
 import { ROLE_LABEL } from "./permissions.mjs";
 import { extensionsSurface } from "./components/extension-list.mjs";
+import { saveStatusLine, storageIssueBanner } from "./components/save-status.mjs";
 
 const LEVEL_TEXT = { fresh: "Aktuell", aging: "Etwas älter", stale: "Veraltet", error: "Fehler beim Abruf", unknown: "Stand unbekannt" };
 
@@ -24,9 +25,10 @@ function statusRow(f) {
 export function createShell(root, ctx) {
   const state0 = ctx.state;
   const header = h("header", { class: "pl-header" });
+  const statusbar = h("div", { class: "pl-statusbar", "data-key": "statusbar" });
   const main = h("main", { class: "pl-main", id: "pl-main", tabindex: "-1" });
   const bottom = h("nav", { class: "pl-bottomnav", "aria-label": "Hauptnavigation mobil" });
-  root.replaceChildren(h("div", { class: "pl-app" }, header, main, bottom));
+  root.replaceChildren(h("div", { class: "pl-app" }, header, statusbar, main, bottom));
 
   const navButton = (item, current, cls = "") => {
     const b = h("button", { class: "pl-navbtn " + cls, type: "button", "data-key": "nav:" + item.id, "data-route": item.id, "aria-current": item.id === current ? "page" : null, onClick: () => ctx.navigate(item.id) },
@@ -52,6 +54,9 @@ export function createShell(root, ctx) {
       h("nav", { class: "pl-nav", "aria-label": "Hauptnavigation" }, h("ul", {}, nav.primary.map(i => h("li", {}, navButton(i, current))))),
       h("span", { class: "pl-spacer" }), ...right));
     bottom.replaceChildren(h("ul", {}, nav.primary.map(i => h("li", {}, navButton(i, current)))));
+    const bar = [storageIssueBanner(ctx), saveStatusLine(ctx)].filter(Boolean);
+    statusbar.replaceChildren(...bar);
+    statusbar.hidden = !bar.length;
     root.dataset.variant = state.variant;
   }
 
