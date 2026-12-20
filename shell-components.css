@@ -813,3 +813,15 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-app .pl-surface>.pl-field{margin-top:14px}
 .pl-app .pl-surface>.pl-hint,.pl-app .pl-surface>p.pl-hint{margin-top:12px}
 /* <<< Einstellungen: Abstände */
+
+/* Kader: Sortierung, Mehrfachauswahl, Mitglieder hinzufügen */
+.pl-app .pl-sortbar{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:10px;margin-top:12px}
+.pl-app .pl-sortbar:empty{display:none}
+.pl-app .pl-textarea{resize:vertical;min-height:9em;font-family:inherit;line-height:1.45}
+.pl-app .pl-bulk-group{display:grid;gap:6px;padding:10px 0;border-top:1px solid var(--pl-line)}
+.pl-app .pl-bulk-group:first-of-type{border-top:0;padding-top:0}
+.pl-app .pl-bulk-group .pl-select{max-width:360px}
+.pl-app .pl-row-main .pl-check{margin-right:8px}
+.pl-app .pl-member .pl-row-pick{display:flex;align-items:center;gap:8px;min-width:0}
+.pl-app .pl-member .pl-row-text{display:grid;min-width:0}
+@media (max-width:520px){.pl-app .pl-member{grid-template-columns:minmax(0,1fr)}.pl-app .pl-member .pl-ctl{justify-content:flex-start}}

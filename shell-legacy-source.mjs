@@ -106,7 +106,23 @@ export function archivesFromLegacy(list) {
     playedCount: Number.isInteger(a.playedCount) ? a.playedCount : null, complete: a.complete === true, sourceSeason: a.sourceSeason || null, createdAt: Number.isFinite(a.createdAt) ? a.createdAt : null }));
 }
 
-export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, storageIssue, loading = false } = {}) {
+/** Order, sort choices, row metrics and tool access of the Kader list as the existing app computes them (CWLLegacy.getMembersView). Unknown stays unknown. */
+export function memberViewFromLegacy(v) {
+  if (!v || typeof v !== "object" || !Array.isArray(v.order)) return null;
+  const t = x => (x == null ? "" : String(x)), opts = a => (Array.isArray(a) ? a : []).filter(o => o && o.value != null).map(o => ({ value: String(o.value), label: t(o.label) }));
+  const perf = {};
+  for (const [id, p] of Object.entries(v.perf && typeof v.perf === "object" ? v.perf : {})) {
+    if (!p || typeof p !== "object") continue;
+    perf[id] = p.local === true ? { local: true, label: t(p.label) }
+      : { local: false, title: t(p.title), tone: ["good", "medium", "low", "unknown"].includes(p.tone) ? p.tone : "unknown", score: t(p.score), unitText: t(p.unitText), qualityNote: t(p.qualityNote), basis: t(p.basis), source: t(p.source), basisDetail: t(p.basisDetail) };
+  }
+  return { cloud: v.cloud === true, viewer: v.viewer === true, restricted: v.restricted === true, strengthManual: v.strengthManual === true, sort: t(v.sort), sortOptions: opts(v.sortOptions),
+    metric: v.metric == null ? null : t(v.metric), metricOptions: opts(v.metricOptions), coverage: t(v.coverage),
+    bulk: { rotation: opts(v.bulk?.rotation), townHall: (Array.isArray(v.bulk?.townHall) ? v.bulk.townHall : []).filter(Number.isInteger), strength: opts(v.bulk?.strength) },
+    order: v.order.map(String), perf };
+}
+
+export function workspaceFromLegacy({ profile, cloud, plan, summary, review, saveStatus, storageIssue, memberView, loading = false } = {}) {
   if (!profile || typeof profile !== "object") return emptyWorkspace();
   const role = roleOf(cloud), slots = profile.config?.slots;
   const locks = Array.isArray(profile.locks) ? profile.locks : [];
@@ -124,7 +140,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
     // The existing plan always runs with the configured slot count; it counts as the size in use (source: config).
     cwl: seasonState(Number.isInteger(slots) && slots > 0 ? { size: slots, confirmed: true } : null),
     days: Number.isInteger(profile.config?.days) && profile.config.days >= 1 && profile.config.days <= 7 ? profile.config.days : 7,
-    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus), storageIssue: storageIssueFromLegacy(storageIssue),
+    planSource: "app", plan: planFromLegacy(plan), loading: Boolean(loading), archives: archivesFromLegacy(profile.archives), summary: summaryFromLegacy(summary), review: reviewFromLegacy(review), saveStatus: saveStatusFromLegacy(saveStatus), storageIssue: storageIssueFromLegacy(storageIssue), memberView: memberViewFromLegacy(memberView),
     lockedLineups, lockedSnapshots,
     planLocked: Boolean(cloud?.active && cloud.isPlanLocked?.()),
     localProfile: !cloud?.active,
@@ -145,7 +161,7 @@ const ACCOUNT_COMMANDS = ["selectClan", "refresh", "logout", "saveAlias", "creat
 const INACTIVE_STATS = Object.freeze({ ready: false, loading: false, active: false, clanId: null, version: 0, error: null, wars: [], attacks: [], missedEvents: [], groups: [], conflicts: [], memberTags: [], memberProfiles: [], collector: null });
 
 export function createLegacySource(win = globalThis) {
-  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
+  const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), memberView: win.CWLLegacy?.getMembersView?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
     kind: "cloud", hosted: hostedViewFor,
@@ -221,6 +237,19 @@ export function createLegacySource(win = globalThis) {
       localProfile: (action, arg) => win.CWLLegacy?.commands?.localProfile?.(action, arg) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       importBackup: file => win.CWLLegacy?.commands?.importBackup?.(file) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       backup: elements => win.CWLCloud?.embed?.backup?.(elements) ?? null,
+    },
+    /** Roster tools of the Kader page: add, many, import, template, selection tools (local lists), remove, display sort/metric; same functions as the buttons of the existing page. */
+    members: {
+      add: name => win.CWLLegacy?.commands?.members?.add?.(name) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      addMany: text => win.CWLLegacy?.commands?.members?.addMany?.(text) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      importFile: file => win.CWLLegacy?.commands?.members?.importFile?.(file) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      template: () => win.CWLLegacy?.commands?.members?.template?.() ?? { ok: false, reason: "unavailable" },
+      bulk: (field, value, ids) => win.CWLLegacy?.commands?.members?.bulk?.(field, value, ids) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      removeSelected: ids => win.CWLLegacy?.commands?.members?.removeSelected?.(ids) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      removeAll: () => win.CWLLegacy?.commands?.members?.removeAll?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      removeOne: id => win.CWLLegacy?.commands?.members?.removeOne?.(id) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
+      setSort: value => win.CWLLegacy?.commands?.members?.setSort?.(value) ?? { ok: false, reason: "unavailable" },
+      setMetric: value => win.CWLLegacy?.commands?.members?.setMetric?.(value) ?? { ok: false, reason: "unavailable" },
     },
     /** Einsätze details (filters, sort, 8★ goal, current CWL, day chips) from the same model as the existing view. */
     summaryDetail: opts => summaryDetailFromLegacy(win.CWLLegacy?.getSummaryDetail?.(opts || {})),

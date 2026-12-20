@@ -213,7 +213,7 @@ test("Form 2.0 member cards use actual rendering and selected metric at desktop 
    .replace('function getVisibleMembers(){return state.members}','function getVisibleMembers(){return getDisplayMembers()}')
    .replace('function memberTownHallMarkup(m){return "RH "+(m.townHall||"–")}','')
    .replace('function memberPerformance(){return "Noch keine Angriffe erfasst"}','')
-   +formHelpers+th+form+"\n"+binding+"\n"+`
+   +formHelpers+th+form+"\n"+html.slice(html.indexOf("function applyMemberMetric("),html.indexOf("// Member removal flows"))+"\n"+binding+"\n"+`
  let preference="performance",metricPreference="cw";
  const models={};
  window.CWLCloud={active:true,getActiveClanId:()=>"fixture",hasApiClan:()=>true,isViewer:()=>false,getMemberSortPreference:()=>preference,setMemberSortPreference:v=>{preference=v},getMemberMetricPreference:()=>metricPreference,setMemberMetricPreference:v=>{metricPreference=v}};

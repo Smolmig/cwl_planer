@@ -16,7 +16,7 @@ test("Member sort exposes five Cloud modes and a separate personal metric",()=>{
  for(const metric of ["cw","cwl","combined","stars","triples","reliability"])assert.ok(select.includes('value="'+metric+'"'));
  assert.match(sync,/getMemberSortPreference/);assert.match(sync,/setMemberSortPreference/);
  assert.match(sync,/getMemberMetricPreference/);assert.match(sync,/setMemberMetricPreference/);
- assert.match(html,/setMemberMetricPreference\?\.\(e\.target\.value\);renderMembers\(\)/);
+ assert.match(html,/setMemberMetricPreference\?\.\((e\.target\.)?value\);renderMembers\(\)/);
 });
 test("Member badge follows selected metric, does not rank historical or missing evidence",()=>{
  const helper=html.slice(html.indexOf("function memberViewSort(){"),html.indexOf("function availabilityLabel("));

@@ -99,7 +99,7 @@ test("Regeln: Kriegsgroesse und Kriegszahl wie die Felder der bestehenden Seite 
   await legacy.evaluate(()=>setSlots(99));
   assert.equal((await cfg(shell)).config.slots,(await cfg(legacy)).config.slots);assert.equal((await cfg(shell)).config.slots,50);
   // Grenzen der Kriegszahl wie der Feld-Handler der bestehenden Seite: 1 bis 7, leer/0 gilt als 7
-  for(const [typed,expectDays] of [["-3",1],["99",7]]){
+  for(const [typed,expectDays] of [["-3",1],["0",7],["99",7]]){
    await shell.locator(key("cfg-days")).fill(typed);await shell.locator(key("cfg-days")).press("Tab");
    if(expectDays<(await cfg(shell)).config.days||typed==="-3")await ask(shell,"confirm");await shell.evaluate(()=>window.__planner.whenIdle());
    await legacy.evaluate(async t=>{await changeDays(Math.max(1,Math.min(7,Number(t)||7)))},typed);
@@ -342,6 +342,7 @@ test("Plan-Datei uebernehmen: gleiche Pruefungen, gleiche Bestaetigung, gleicher
    if(kind==="shell"){await click();await page.waitForSelector('[data-key="ask:cancel"]');r.dialog=norm(await page.locator("dialog[open], .pl-dialog").first().textContent());await ask(page,"cancel");}
    else{await page.evaluate(()=>{window.CWLShellDialogs={ask:async()=>({value:"cancel",input:""})}});await click();await page.waitForTimeout(500);await autoAnswer(page,"confirm")}
    r.afterCancel=await saved();
+   if(kind==="shell")r.statusAfterCancel=norm(await status());
    await page.locator(file).setInputFiles({name:"p.json",mimeType:"application/json",buffer:Buffer.from(JSON.stringify(plan))});
    await click();if(kind==="shell")await ask(page,"confirm");
    await page.waitForFunction(()=>window.__FAKE.db.cwl_cloud_profiles.find(p=>p.clan_id==="c1").profile_json.members.length===3,null,{timeout:15000});
@@ -362,6 +363,7 @@ test("Plan-Datei uebernehmen: gleiche Pruefungen, gleiche Bestaetigung, gleicher
   assert.equal(shell.badProfile,"Kein gültiges CWL-Profil in dieser Datei.");
   assert.deepEqual([shell.afterCancel,shell.after],[shell.before,["Spieler 7","Spieler 8","Spieler 9"]],"Abbruch aendert nichts, Bestaetigung ersetzt den Plan");
   assert.deepEqual([legacy.afterCancel,legacy.after],[legacy.before,["Spieler 7","Spieler 8","Spieler 9"]]);
+  assert.equal(shell.statusAfterCancel,"","Abbruch meldet keinen Erfolg (Review 9, P2): der Plan wurde nicht ersetzt");
   assert.match(shell.dialog,/Gemeinsamen Plan ersetzen\?.*Dieses Backup ersetzt den aktuellen gemeinsamen Clanplan für alle Mitglieder\..*Plan ersetzen/);
   assert.deepEqual(shell.afterSwitch,{options:1,status:"",open:false},"nichts vom alten Clan bleibt sichtbar");
  }finally{await browser.close();s.close()}

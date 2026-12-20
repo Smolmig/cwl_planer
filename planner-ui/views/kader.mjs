@@ -3,6 +3,7 @@ import { surface, list, row, chip, check, segmented, field, banner, emptyState, 
 import { can } from "../permissions.mjs";
 import { participants } from "../plan-adapter.mjs";
 import { draftBanner } from "../components/save-status.mjs";
+import { manageSurface, bulkBar, sortControls, performanceChip, selectBox, MEMBER_COPY } from "../components/member-tools.mjs";
 
 // Cloud profiles mark left players; the existing app locks their switches, so does the shell.
 const former = m => m.cocSyncState === "former";
@@ -12,23 +13,34 @@ export function renderKader(ctx) {
   if (!state.clan) return page.appendChild(emptyState({ title: "Noch kein Clan", message: "Lade zuerst einen Clan über seinen Tag.", action: button("Clan wählen", { onClick: () => ctx.navigate("plan"), variant: "primary" }) })) && page;
   const editable = can(state.role, "kaderEdit");
   const q = state.kader.query.trim().toLowerCase();
-  const rows = state.members.filter(m => (!q || m.name.toLowerCase().includes(q) || m.playerTag.toLowerCase().includes(q)) &&
-    (state.kader.filter === "all" || (state.kader.filter === "in" ? m.participating : !m.participating)));
+  const view = state.memberView, tools = ctx.source.members && view ? ctx.source.members : null, selectionTools = Boolean(tools) && !view.cloud && editable, canAdd = Boolean(tools) && editable && !view.restricted;
+  const rank = new Map((view?.order || []).map((id, i) => [id, i]));
+  const ordered = rank.size ? [...state.members].sort((a, b) => (rank.get(a.id) ?? 1e9) - (rank.get(b.id) ?? 1e9)) : state.members;
+  const rows = ordered.filter(m => (!q || m.name.toLowerCase().includes(q) || m.playerTag.toLowerCase().includes(q)) &&
+    (state.kader.filter === "all" || (state.kader.filter === "in" ? m.participating : state.kader.filter === "fixed" ? m.fixed : !m.participating)));
+  const selecting = selectionTools && state.kader.selecting, selected = new Set(state.kader.selected);
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Kader" }), h("h1", { text: "Kader" }),
     h("p", { class: "pl-sub", text: `${participants(state.members).length} von ${state.members.length} im Plan` })), h("div", { class: "pl-actions" }, ctx.helpButton("kader"))));
   page.append(...[draftBanner(ctx)].filter(Boolean));
   if (!editable) page.append(banner({ title: "Nur lesen", text: "Den Kader ändern Vize und Eigentümer.", tone: "info", iconName: "lock" }));
-  const tools = h("div", { class: "pl-searchbar" },
+  const searchbar = h("div", { class: "pl-searchbar" },
     field({ label: "Spieler suchen", id: "kader-q", value: state.kader.query, placeholder: "Name oder Tag", key: "kader-q", onInput: v => ctx.set(s => ({ kader: { ...s.kader, query: v } })) }),
-    h("div", { class: "pl-field" }, h("span", { class: "pl-label", text: "Anzeigen" }), segmented([{ value: "all", label: "Alle" }, { value: "in", label: "Dabei" }, { value: "out", label: "Nicht dabei" }], state.kader.filter, v => ctx.set(s => ({ kader: { ...s.kader, filter: v } })), { label: "Filter", key: "kader-f" })));
+    h("div", { class: "pl-field" }, h("span", { class: "pl-label", text: "Anzeigen" }), segmented([{ value: "all", label: "Alle" }, { value: "in", label: "Dabei" }, { value: "out", label: "Nicht dabei" }, ...(tools ? [{ value: "fixed", label: "Fix" }] : [])], state.kader.filter, v => ctx.set(s => ({ kader: { ...s.kader, filter: v } })), { label: "Filter", key: "kader-f" })));
   const items = rows.map(m => h("div", { class: "pl-member" },
-    h("span", { class: "pl-row-main" }, h("span", { class: "pl-row-title", text: m.name }),
-      h("span", { class: "pl-row-sub" }, `RH${m.townHall ?? "?"} · ${m.playerTag}`)),
+    h("span", { class: "pl-row-main pl-row-pick" }, selecting ? selectBox(ctx, m, selected.has(m.id)) : null, h("span", { class: "pl-row-text" }, h("span", { class: "pl-row-title", text: m.name }),
+      h("span", { class: "pl-row-sub" }, [`RH${m.townHall ?? "?"}`, m.playerTag].filter(Boolean).join(" · ")))),
     h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null,
+      performanceChip(view, m.id),
       check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v }), { disabled: !editable || former(m), key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
       ctx.source.memberDetail ? button("Details", { variant: "quiet", key: "detail:" + m.id, onClick: () => ctx.openMemberDetail(m.id), title: `Details zu ${m.name}` }) : null,
       check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || former(m), key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
-  if (ctx.source.host) page.append(surface({ flush: true, title: "Mitglieder verwalten" }, list([row({ title: "Hinzufügen, Importieren, Löschen", sub: "Mitglieder hinzufügen oder importieren, Reihenfolge, Mehrfachauswahl und Entfernen in der bestehenden Mitgliederansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("kader", "alle"), key: "kader-all" })])));
-  page.append(surface({}, tools), surface({ flush: true, title: `${rows.length} Spieler` }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: "Kein Spieler entspricht dem Filter." })));
+  if (ctx.source.host && !selectionTools) page.append(surface({ flush: true, title: "Mitglieder verwalten" }, list([row({ title: "Hinzufügen, Importieren, Löschen", sub: "Mitglieder hinzufügen oder importieren, Reihenfolge, Mehrfachauswahl und Entfernen in der bestehenden Mitgliederansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("kader", "alle"), key: "kader-all" })])));
+  const sorter = tools ? sortControls(ctx) : null;
+  if (canAdd) page.append(manageSurface(ctx));
+  page.append(surface({}, searchbar, sorter, view?.coverage ? h("p", { class: "pl-hint", role: "status", text: view.coverage }) : null));
+  const selectToggle = selectionTools && state.members.length ? button(selecting ? "☑ Auswahl aktiv" : "☑ Mehrfachauswahl", { variant: selecting ? "primary" : "quiet", key: "m-select", title: selecting ? "Mehrfachauswahl verlassen" : "Mehrere Spieler auswählen",
+    onClick: () => ctx.set(s => ({ kader: { ...s.kader, selecting: !s.kader.selecting, selected: [] } })) }) : null;
+  if (selecting) page.append(bulkBar(ctx, rows.map(m => m.id)));
+  page.append(surface({ flush: true, title: `${rows.length} Spieler`, actions: selectToggle }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: state.members.length ? "Kein Spieler entspricht dem Filter." : "Noch keine Mitglieder. " + (selectionTools ? MEMBER_COPY.emptyLocal : "") })));
   return page;
 }

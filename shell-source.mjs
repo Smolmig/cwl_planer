@@ -17,6 +17,7 @@
 //   host, hosted(route, sub)   optional: existing views shown inside the shell frame (host.attach(el), host.open(name) -> {ok, reason?}, host.detach()); hosted() names the view for a route or null
 //   unwired                    optional: parts the source does not connect yet ("stats"|"access"|"actions"); views say so instead of showing empty/0
 //   stats                      optional: { model(), subscribe(cb), load(force) } read model of the statistics of the existing app (clan war history, same rows as its panels)
+//   members                    optional: { add(name), addMany(text), importFile(file), template(), bulk(field,value,ids), removeSelected(ids), removeAll(), removeOne(id), setSort(v), setMetric(v) } roster tools of the Kader page; same functions as the buttons of the existing page
 //   settings                   optional: { config(), setConfig(field,value), profiles(), localProfile(action,arg), importBackup(file), backup(elements) } settings pages (CWL base data, local profiles, backup); same functions as the existing settings
 //   subscribe(cb)              optional: cb() after the data behind readWorkspace() changed; returns an unsubscribe function
 import { emptyWorkspace } from "./shell-workspace.mjs?v=1.74.0";

@@ -1524,7 +1524,8 @@ cloud.embed={
    listSnapshots:()=>run(()=>snapshots.list()),
    downloadSnapshot:()=>run(()=>snapshots.download()),
    restoreSnapshot:()=>run(()=>snapshots.restore()),
-   importPlan:input=>run(()=>importCloud(input)),
+   // false = cancelled in the confirmation (or the clan changed meanwhile): nothing was replaced, so no success message
+   importPlan:async input=>{try{return await importCloud(input)?{ok:true}:{ok:false,reason:"cancelled",message:""}}catch(e){console.warn("Cloud Planner:",e);return{ok:false,message:e?.message||String(e)}}},
    exportPlan:()=>run(()=>exportCloud())}},
  async activityMembers(){const module=await import("./cwl-activity-member-view.mjs?v=1.74.0");
   return {create:options=>module.createActivityMemberView({...options,api:request=>cloud.activityMemberRequest(request)})}}
@@ -3264,7 +3265,7 @@ async function importCloud(input=$("cloudImportFile")){
  const p=b.kind==="cwl-profile"?b.profile:b.kind==="cwl-app-backup"?(b.app?.profiles?.find(x=>x.id===b.app?.activeProfileId)||b.app?.profiles?.[0]):null;
  if(!p||!Array.isArray(p.members)||!Array.isArray(p.locks)||!Array.isArray(p.archives))throw Error("Kein gültiges CWL-Profil in dieser Datei.");
  await ensureSaved();requireContext();
- if(!await storage.confirmAction("Dieses Backup ersetzt den aktuellen gemeinsamen Clanplan für alle Mitglieder.",{title:"Gemeinsamen Plan ersetzen?",confirmText:"Plan ersetzen",danger:true}))return;
+ if(!await storage.confirmAction("Dieses Backup ersetzt den aktuellen gemeinsamen Clanplan für alle Mitglieder.",{title:"Gemeinsamen Plan ersetzen?",confirmText:"Plan ersetzen",danger:true}))return false;
  requireContext();
  if(changedSerial||saving||blocked)throw Error("Es sind neue Änderungen offen. Bitte zuerst speichern und erneut prüfen.");
  hydrating=true;
@@ -3272,7 +3273,8 @@ async function importCloud(input=$("cloudImportFile")){
  cloud.onLocalChange();
  await writeCloud();
  await ensureSaved();
- if(clanId===expected.clanId&&accountEpoch===expected.epoch){input.value="";if(input===$("cloudImportFile"))close()}
+ if(clanId===expected.clanId&&accountEpoch===expected.epoch){input.value="";if(input===$("cloudImportFile"))close();return true}
+ return false;
 }
 function bind(id,event,handler){$(id).addEventListener(event,async(e)=>{try{e.preventDefault();await handler(e)}catch(err){error(err)}})}
 bind("planReviewToggle","click",togglePlanLock);

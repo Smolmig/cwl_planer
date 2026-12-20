@@ -5860,12 +5860,15 @@ function memberViewSort(){
  return ["manual","coc-order","name","th-desc","performance"].includes(raw)?raw:"coc-order";
 }
 function syncMemberSortOptions(select){
- const cloud=!!window.CWLCloud?.active;
- const choices=[["manual","Eigene Reihenfolge"],["coc-order","Clash-Reihenfolge"],["name","Name A–Z"],["th-desc","Rathaus ↓"],...(cloud?[["performance","Leistung ↓"]]:[["th-asc","Rathaus ↑"],["priority","Rotation"],["strength","3★-Stärke"],["participating","Teilnahme"]])];
+ const choices=memberSortChoices();
  if(select.options.length!==choices.length||choices.some(([key,label],i)=>select.options[i]?.value!==key||select.options[i]?.textContent!==label)){
   select.replaceChildren(...choices.map(([key,label])=>{const option=select.ownerDocument.createElement("option");option.value=key;option.textContent=label;return option}));
  }
  select.value=memberViewSort();
+}
+function memberSortChoices(){
+ const cloud=!!window.CWLCloud?.active;
+ return [["manual","Eigene Reihenfolge"],["coc-order","Clash-Reihenfolge"],["name","Name A–Z"],["th-desc","Rathaus ↓"],...(cloud?[["performance","Leistung ↓"]]:[["th-asc","Rathaus ↑"],["priority","Rotation"],["strength","3★-Stärke"],["participating","Teilnahme"]])];
 }
 function memberMetric(){const cloud=window.CWLCloud;return window.CWLPlanRules.memberMetric({metric:cloud?.getMemberMetricPreference?.(),sort:cloud?.getMemberSortPreference?.(),configSort:state.config.memberSort})}
 function memberFormMode(metric=memberMetric()){return window.CWLPlanRules.memberFormMode(metric)}
@@ -5982,7 +5985,17 @@ function refreshPlanMetric(){
  syncPlanMetricControl();
 }
 function memberPerformance(m){
- if(!window.CWLCloud?.active)return esc(STRENGTH_SHORT[m.threeStar]||"3★ ?");
+ const p=memberPerformanceModel(m);
+ if(p.local)return esc(p.label);
+ return "<span class='member-form-summary member-metric' data-metric-tone='"+p.tone+"' title='"+esc(p.title+" · "+p.source)+"' aria-label='"+esc(p.title+" "+p.score+(p.value===null?"":p.unit)+" · "+p.source)+"'>"+
+ "<span class='member-form-main'><strong>"+esc(p.score)+"</strong><small class='member-metric-unit'>"+esc(p.unitText)+"</small></span>"+
+ (p.qualityNote?"<small class='member-metric-quality'>"+esc(p.qualityNote)+"</small>":"")+
+ (p.basis?"<small class='member-metric-basis'>"+esc(p.basis)+"</small>":"")+
+ "<small class='member-form-source'>"+esc(p.title+" · "+[p.source,p.basisDetail].filter(Boolean).join(" · "))+"</small></span>";
+}
+// One model, two views: the markup of the existing list and the row chip of the shell (same numbers, same texts).
+function memberPerformanceModel(m){
+ if(!window.CWLCloud?.active)return{local:true,label:STRENGTH_SHORT[m.threeStar]||"3★ ?"};
  const metric=memberMetric(),kind=memberFormMode(metric),b=memberSelectedForm(m,metric),value=memberMetricValue(b,metric);
  const title={cw:"CW-Form",cwl:"CWL-Form",combined:"Kombi-Form",stars:"Ø Sterne",triples:"3★-Quote",reliability:"Zuverlässigkeit"}[metric];
  const period=kind==="cwl"?(b?.season||"Letzte dokumentierte Liga"):kind==="combined"?"CW 30 Tage"+(b?.season?" · CWL "+b.season:"")+(b?.activeSeason&&b.activeSeason!==b.season?" · laufend "+b.activeSeason:""):"30 Tage";
@@ -6000,11 +6013,8 @@ function memberPerformance(m){
  const historical=b?.historical;
  const sample=metric==="reliability"?"Belegte Teilnahme":value!==null?(b?.attacks||0)+" AG":"";
  const source=[period,sample,quality,performanceOnly?"Nur Leistung – Zuverlässigkeit nicht ausreichend belegt":"",basis,historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");
- return "<span class='member-form-summary member-metric' data-metric-tone='"+tone+"' title='"+esc(title+" · "+source)+"' aria-label='"+esc(title+" "+score+(value===null?"":unit)+" · "+source)+"'>"+
- "<span class='member-form-main'><strong>"+esc(score)+"</strong><small class='member-metric-unit'>"+esc(value===null?missing:unit)+"</small></span>"+
- (provisional&&value!==null?"<small class='member-metric-quality'>"+esc(performanceOnly?"Nur Leistung":metric!=="reliability"&&b?.attacks<6?"Kleine Stichprobe":"Vorläufig")+"</small>":"")+
- (basis?"<small class='member-metric-basis'>"+esc(basis)+"</small>":"")+
- "<small class='member-form-source'>"+esc(title+" · "+[source,basisDetail].filter(Boolean).join(" · "))+"</small></span>";
+ const qualityNote=provisional&&value!==null?(performanceOnly?"Nur Leistung":metric!=="reliability"&&b?.attacks<6?"Kleine Stichprobe":"Vorläufig"):"";
+ return{local:false,title,tone,score,value,unit,unitText:value===null?missing:unit,qualityNote,basis,source,basisDetail};
 }
 window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary()};
 async function editMemberNote(m){
@@ -6148,6 +6158,11 @@ function removeMembers(ids){if([...ids].some(id=>apiManagedRosterMember(state.me
  return {archived:0,removed:0,blocked:true};
 }if(reviewLockedForVize()){showToast("Plan freigegeben – Änderungen bitte als Vorschlag einreichen");return {archived:0,removed:0,blocked:true}}let archived=0,removed=0;for(const id of [...ids]){const m=state.members.find(x=>x.id===id);if(!m)continue;if(usedInLockedDay(id)){if(!state.archivedMembers.some(x=>x.id===id))state.archivedMembers.push({...m,statuses:[...m.statuses],participating:false});archived++}else removed++;state.members=state.members.filter(x=>x.id!==id);openRulePanels.delete(id);selectedMembers.delete(id)}return{archived,removed}}
 async function deleteMember(id){if(reviewLockedForVize()){showToast("Plan freigegeben – Spieler nicht löschen, stattdessen Teilnahme ändern");return}const m=memberById(id);if(!m)return;if(apiManagedRosterMember(m)){showToast("Aktive Clanmitglieder werden über Clash verwaltet");return}const used=usedInLockedDay(id),msg=used?`„${m.name}“ wurde bereits an einem gespielten Tag eingesetzt. Aus der aktuellen CWL entfernen? Vergangene gespielte Line-ups und Einsätze bleiben erhalten.`:`${m.name||"Mitglied"} wirklich löschen?`;if(!await confirmInline(msg,{title:used?"Spieler aus aktueller CWL entfernen":"Mitglied löschen",confirmText:used?"Aus CWL entfernen":"Löschen",danger:true}))return;const r=removeMembers(new Set([id]));if(r.blocked)return;renderAll(r.archived?"Spieler aus aktueller CWL entfernt · Historie bleibt erhalten ✓":"Mitglied gelöscht ✓")}
+function applyMemberMetric(value){if(window.CWLCloud?.active){window.CWLCloud.setMemberMetricPreference?.(value);renderMembers()}}
+function applyMemberSort(value){if(window.CWLCloud?.active){const legacy={"form-cw":"cw","form-cwl":"cwl","form-combined":"combined","recent-stars":"stars"}[value];window.CWLCloud.setMemberMetricPreference?.(legacy||memberMetric());window.CWLCloud.setMemberSortPreference?.(legacy?"performance":value);renderMembers();return}state.config.memberSort=value;renderAll("Sortierung gespeichert ✓")}
+// Member removal flows (buttons of the existing page and commands of the shell run the same function).
+async function deleteMembersFlow(ids){const set=new Set(ids||[]);if(!set.size)return{ok:false,reason:"no_selection"};const used=[...set].filter(usedInLockedDay).length,msg=used?`${used} davon wurden bereits eingesetzt; ihre gespielten Line-ups bleiben erhalten.`:"Diese Aktion entfernt die ausgewählten Spieler aus der aktuellen Mitgliederliste.";if(!await confirmInline(msg,{title:`${set.size} Mitglieder entfernen?`,confirmText:"Mitglieder entfernen",danger:true}))return{ok:false,reason:"cancelled"};const r=removeMembers(new Set(set));if(r.blocked)return{ok:false,reason:"blocked"};selectedMembers.clear();renderAll(r.archived?`${r.archived} historische Spieler erhalten · Mitglieder entfernt ✓`:"Mitglieder gelöscht ✓");return{ok:true}}
+async function deleteAllMembersFlow(){if(!state.members.length)return{ok:false,reason:"no_members"};if(!await confirmInline("Spieler aus bereits gespielten Tagen bleiben in der Historie erhalten.",{title:`Alle ${state.members.length} aktuellen Mitglieder entfernen?`,confirmText:"Alle entfernen",danger:true}))return{ok:false,reason:"cancelled"};const r=removeMembers(new Set(state.members.map(m=>m.id)));if(r.blocked)return{ok:false,reason:"blocked"};selectedMembers.clear();renderAll(r.archived?"Aktuelle Mitglieder entfernt · gespielte Historie erhalten ✓":"Alle Mitglieder gelöscht ✓");return{ok:true}}
 function renderSummary(){
   const summaryRoot=document.getElementById("summaryList");
   const previousSummaryContext=summaryRoot.dataset.profileContext;
@@ -6723,7 +6738,9 @@ function closeBulkModal(){closeModalById("bulkModal")}
 function addMany(text){if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return 0}const names=text.split(/\r?\n/).map(x=>x.trim()).filter(Boolean);for(const name of names)state.members.push(freshMember(name));return names.length}
 function openInlineMemberAdd(scroll=false){if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return}const box=document.getElementById("inlineMemberAdd"),input=document.getElementById("inlineMemberName");box.classList.remove("hidden");input.value="";if(scroll)box.scrollIntoView({behavior:"smooth",block:"center"});setTimeout(()=>input.focus(),80)}
 function closeInlineMemberAdd(){document.getElementById("inlineMemberAdd").classList.add("hidden");document.getElementById("inlineMemberName").value=""}
-function commitInlineMemberAdd(){if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return}const input=document.getElementById("inlineMemberName"),name=input.value.trim();if(!name){showToast("Bitte zuerst einen Namen eingeben");input.focus();return}state.members.push(freshMember(name));state.config.memberSort="manual";closeInlineMemberAdd();renderAll("Mitglied hinzugefügt · Plan aktualisiert ✓")}
+function commitInlineMemberAdd(){const input=document.getElementById("inlineMemberName"),r=addMemberByName(input.value);if(r.reason==="no_name")input.focus();if(r.ok)closeInlineMemberAdd()}
+function addMemberByName(raw){if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return{ok:false,reason:"roster_managed"}}const name=String(raw||"").trim();if(!name){showToast("Bitte zuerst einen Namen eingeben");return{ok:false,reason:"no_name"}}state.members.push(freshMember(name));state.config.memberSort="manual";renderAll("Mitglied hinzugefügt · Plan aktualisiert ✓");return{ok:true}}
+function addManyByText(text){if(!String(text||"").trim()){showToast("Bitte mindestens einen Spielernamen eingeben");return{ok:false,reason:"no_name"}}const added=addMany(String(text));if(!added){showToast("Es wurden keine Mitglieder hinzugefügt");return{ok:false,reason:"none_added"}}renderAll(added+" Mitglieder hinzugefügt · Plan aktualisiert ✓");return{ok:true,added}}
 function addSingleMember(){openInlineMemberAdd()}
 function downloadFile(name,text,type="application/json"){const blob=new Blob([text],{type}),a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
 function safeName(s){return(s||"Profil").replace(/[^a-z0-9äöüß_-]+/gi,"_").replace(/^_+|_+$/g,"")||"Profil"}
@@ -6738,10 +6755,12 @@ function cloneProfile(p,newName){const map=new Map(),members=p.members.map(m=>{c
   }).filter(([id,snapshot])=>id&&snapshot))
 })),archives=JSON.parse(JSON.stringify(p.archives||[]));return normalizeProfile({id:uid("p"),name:newName,config:{...p.config},members,archivedMembers,dayGoals,locks,archives,...(p.cocManualEmergency?.pending?{cocManualEmergency:{pending:true,since:Number(p.cocManualEmergency.since)||Date.now()}}:{}),updatedAt:Date.now()})}
 function resetProfileCompletely(){state.config={slots:15,days:7,memberSort:"manual"};state.members=[];state.archivedMembers=[];state.dayGoals=Array.from({length:7},()=>emptyDayGoal());state.locks=Array.from({length:7},()=>({locked:false,lineup:[]}));state.archives=[];openRulePanels.clear();openDuplicatePanels.clear();selectionMode=false;selectedMembers.clear();}
+async function importMembersFile(f){if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return{ok:false,reason:"roster_managed"}}try{const choice=await askInlineAction({title:"Mitglieder importieren",message:"Wie sollen die importierten Spieler angelegt werden?",buttons:[{value:"participating",text:"Als Dabei importieren",primary:true},{value:"paused",text:"Auf Pause importieren"},{value:"cancel",text:"Abbrechen"}]});if(choice.value==="cancel")return{ok:false,reason:"cancelled"};const res=importMemberText(await f.text(),choice.value==="participating");renderAll(`${res.added} Mitglieder importiert · Plan aktualisiert ✓`);if(res.duplicateGroups)showToast(`${res.duplicateGroups} Namensdopplung(en) markiert · Player-Tag empfohlen`);return{ok:true,added:res.added,duplicateGroups:res.duplicateGroups}}catch(err){showToast("Mitgliederliste konnte nicht importiert werden");return{ok:false,reason:"import_failed"}}}
 function downloadTemplate(){const text="\ufeff"+["# CWL Planer – Mitgliederliste","# Pro Zeile genau EINEN Spielernamen eintragen.","# Gleiche Namen sind in Clash erlaubt und werden importiert.","# Player-Tags können bei Namensdopplungen später optional in der App ergänzt werden.","# Zeilen mit # werden ignoriert.","Mitglied"].join("\r\n");downloadFile("CWL_Mitgliederliste_Vorlage.csv",text,"text/csv;charset=utf-8")}
 function importMemberText(text,participating=false){if(manualRosterRestricted())throw Error("Clash-Kader nur über API aktualisieren");const lines=text.replace(/^\uFEFF/,"").split(/\r?\n/).map(x=>x.trim()).filter(x=>x&&!x.startsWith("#")),names=[];for(let line of lines){const first=line.split(/[;,]/)[0].trim().replace(/^"|"$/g,"");if(!first)continue;const low=first.toLowerCase();if(["mitglied","name","spieler","spielername"].includes(low))continue;names.push(first)}const before=duplicateNameKeys();for(const name of names){const m=freshMember(name);m.participating=participating;state.members.push(m)}const after=duplicateNameKeys();return{added:names.length,duplicateGroups:[...after].filter(k=>!before.has(k)||state.members.filter(m=>m.name.trim().toLocaleLowerCase("de")===k).length>1).length}}
 function buildBugUrl(){const participants=state.members.filter(m=>m.participating).length,fixed=state.members.filter(m=>m.participating&&m.fixed).length,body=["**Was ist passiert?**","Bitte beschreiben…","","**Schritte zum Nachstellen**","1. ","2. ","3. ","","**Technische Infos**",`- App: ${APP_VERSION}`,`- Datenformat: ${DATA_VERSION}`,`- Profile: ${app.profiles.length}`,`- Teilnehmer im aktiven Profil: ${participants}`,`- Fixspieler: ${fixed}`,`- Kriegsgröße: ${state.config.slots}`,`- Kriege: ${state.config.days}`,`- Gerät/Browser: ${navigator.userAgent}`].join("\n");return BUG_URL+"?title="+encodeURIComponent("[Bug] ")+"&body="+encodeURIComponent(body)}
-function applyBulkValue(field,value){if(field==="threeStar"&&!manualStrengthAllowed()){showToast("Leistungswerte kommen aus der Statistik.");return}if(!selectedMembers.size){showToast("Bitte zuerst Mitglieder auswählen");return}if(field==="townHall"&&[...selectedMembers].some(id=>apiManagedRosterMember(memberById(id)))){showToast("Rathaus kommt aus Clash – für Korrekturen die Notfallbearbeitung aktivieren.");return}for(const id of selectedMembers){const m=state.members.find(x=>x.id===id);if(m&&!(field==="rotationWeight"&&m.fixed)){markRosterAbsenceEdit(m,field);m[field]=value}}renderAll(`${selectedMembers.size} Mitglieder geändert · Plan aktualisiert ✓`)}
+function applyBulkValue(field,value){return applyBulkValueTo(selectedMembers,field,value)}
+function applyBulkValueTo(ids,field,value){const set=ids instanceof Set?ids:new Set(ids||[]);if(field==="threeStar"&&!manualStrengthAllowed()){showToast("Leistungswerte kommen aus der Statistik.");return false}if(!set.size){showToast("Bitte zuerst Mitglieder auswählen");return false}if(field==="townHall"&&[...set].some(id=>apiManagedRosterMember(memberById(id)))){showToast("Rathaus kommt aus Clash – für Korrekturen die Notfallbearbeitung aktivieren.");return false}for(const id of set){const m=state.members.find(x=>x.id===id);if(m&&!(field==="rotationWeight"&&m.fixed)){markRosterAbsenceEdit(m,field);m[field]=value}}renderAll(`${set.size} Mitglieder geändert · Plan aktualisiert ✓`);return true}
 async function createProfilePrompt(){const raw=await promptInline("Neues Profil / Clan","Profilname","Neuer Clan"),name=(raw||"").trim();if(!name){renderProfileUI();return}if(profileNameExists(name)){showToast("Ein Profil mit diesem Namen existiert bereits");renderProfileUI();return}const p=freshProfile(name);app.profiles.push(p);setActiveProfile(p.id)}
 function syncConfigInputs(){const apiLinked=!!window.CWLCloud?.active&&!!window.CWLCloud?.hasApiClan?.(),locked=playedCount()>0,preset=document.getElementById("slotsPreset"),custom=document.getElementById("slotsCustomInput");preset.value=[15,30].includes(state.config.slots)?String(state.config.slots):"custom";custom.value=state.config.slots;custom.classList.toggle("hidden",preset.value!=="custom");preset.disabled=locked||apiLinked;custom.disabled=locked||apiLinked;document.getElementById("daysInput").value=state.config.days;document.getElementById("daysInput").disabled=locked||apiLinked;
  const lockNote=document.getElementById("configLockNote");lockNote.classList.toggle("hidden",!locked&&!apiLinked);
@@ -7937,10 +7956,10 @@ document.getElementById("summaryList").addEventListener("click",event=>{
  renderSummary();
 });
 document.getElementById("planMetricSelect").onchange=e=>{if(window.CWLCloud?.active){window.CWLCloud.setPlanMetricPreference?.(e.target.value);refreshPlanMetric()}};
-document.getElementById("memberMetricSelect").onchange=e=>{if(window.CWLCloud?.active){window.CWLCloud.setMemberMetricPreference?.(e.target.value);renderMembers()}};
-document.getElementById("memberSortSelect").onchange=e=>{if(window.CWLCloud?.active){const legacy={"form-cw":"cw","form-cwl":"cwl","form-combined":"combined","recent-stars":"stars"}[e.target.value];window.CWLCloud.setMemberMetricPreference?.(legacy||memberMetric());window.CWLCloud.setMemberSortPreference?.(legacy?"performance":e.target.value);renderMembers();return}state.config.memberSort=e.target.value;renderAll("Sortierung gespeichert ✓")};
+document.getElementById("memberMetricSelect").onchange=e=>applyMemberMetric(e.target.value);
+document.getElementById("memberSortSelect").onchange=e=>applyMemberSort(e.target.value);
 document.getElementById("helpBtn").onclick=openHelpPage;
-const bulkTh=document.getElementById("bulkTownHallSelect");for(let v=19;v>=3;v--){const o=document.createElement("option");o.value=String(v);o.textContent=`RH ${v}`;bulkTh.appendChild(o)}document.getElementById("bulkRotationSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("rotationWeight",e.target.value);e.target.value=""}};document.getElementById("bulkTownHallSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("townHall",e.target.value==="none"?null:Number(e.target.value));e.target.value=""}};document.getElementById("bulkTownHallPicker").onclick=()=>openTownHallPicker(null,value=>applyBulkValue("townHall",value));document.getElementById("bulkStrengthSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("threeStar",e.target.value);e.target.value=""}};document.getElementById("selectAllBtn").onclick=()=>{getVisibleMembers().forEach(m=>selectedMembers.add(m.id));renderMembers()};document.getElementById("selectNoneBtn").onclick=()=>{selectedMembers.clear();renderMembers()};document.getElementById("bulkParticipatingOnBtn").onclick=()=>applyBulkValue("participating",true);document.getElementById("bulkParticipatingOffBtn").onclick=()=>applyBulkValue("participating",false);document.getElementById("bulkFixedOnBtn").onclick=()=>applyBulkValue("fixed",true);document.getElementById("bulkFixedOffBtn").onclick=()=>applyBulkValue("fixed",false);document.getElementById("deleteSelectedBtn").onclick=async()=>{if(!selectedMembers.size)return;const used=[...selectedMembers].filter(usedInLockedDay).length,msg=used?`${used} davon wurden bereits eingesetzt; ihre gespielten Line-ups bleiben erhalten.`:"Diese Aktion entfernt die ausgewählten Spieler aus der aktuellen Mitgliederliste.";if(!await confirmInline(msg,{title:`${selectedMembers.size} Mitglieder entfernen?`,confirmText:"Mitglieder entfernen",danger:true}))return;const r=removeMembers(new Set(selectedMembers));if(r.blocked)return;selectedMembers.clear();renderAll(r.archived?`${r.archived} historische Spieler erhalten · Mitglieder entfernt ✓`:"Mitglieder gelöscht ✓")};document.getElementById("deleteAllBtn").onclick=async()=>{if(!state.members.length)return;if(!await confirmInline("Spieler aus bereits gespielten Tagen bleiben in der Historie erhalten.",{title:`Alle ${state.members.length} aktuellen Mitglieder entfernen?`,confirmText:"Alle entfernen",danger:true}))return;const r=removeMembers(new Set(state.members.map(m=>m.id)));if(r.blocked)return;selectedMembers.clear();renderAll(r.archived?"Aktuelle Mitglieder entfernt · gespielte Historie erhalten ✓":"Alle Mitglieder gelöscht ✓")};
+const bulkTh=document.getElementById("bulkTownHallSelect");for(let v=19;v>=3;v--){const o=document.createElement("option");o.value=String(v);o.textContent=`RH ${v}`;bulkTh.appendChild(o)}document.getElementById("bulkRotationSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("rotationWeight",e.target.value);e.target.value=""}};document.getElementById("bulkTownHallSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("townHall",e.target.value==="none"?null:Number(e.target.value));e.target.value=""}};document.getElementById("bulkTownHallPicker").onclick=()=>openTownHallPicker(null,value=>applyBulkValue("townHall",value));document.getElementById("bulkStrengthSelect").onchange=e=>{if(e.target.value!==""){applyBulkValue("threeStar",e.target.value);e.target.value=""}};document.getElementById("selectAllBtn").onclick=()=>{getVisibleMembers().forEach(m=>selectedMembers.add(m.id));renderMembers()};document.getElementById("selectNoneBtn").onclick=()=>{selectedMembers.clear();renderMembers()};document.getElementById("bulkParticipatingOnBtn").onclick=()=>applyBulkValue("participating",true);document.getElementById("bulkParticipatingOffBtn").onclick=()=>applyBulkValue("participating",false);document.getElementById("bulkFixedOnBtn").onclick=()=>applyBulkValue("fixed",true);document.getElementById("bulkFixedOffBtn").onclick=()=>applyBulkValue("fixed",false);document.getElementById("deleteSelectedBtn").onclick=()=>deleteMembersFlow(selectedMembers);document.getElementById("deleteAllBtn").onclick=()=>deleteAllMembersFlow();
 // Profiles
 document.getElementById("newProfileBtn").onclick=createProfilePrompt;document.getElementById("copyProfileBtn").onclick=async()=>{const raw=await promptInline("Profil duplizieren","Name der vollständigen Profilkopie",state.name+" – Kopie"),name=(raw||"").trim();if(!name)return;if(profileNameExists(name)){showToast("Ein Profil mit diesem Namen existiert bereits");return}const p=cloneProfile(state,name);app.profiles.push(p);setActiveProfile(p.id)};document.getElementById("renameProfileBtn").onclick=async()=>{const raw=await promptInline("Profil umbenennen","Neuer Profilname",state.name),name=(raw||"").trim();if(!name)return;if(profileNameExists(name,state.id)){showToast("Ein Profil mit diesem Namen existiert bereits");return}state.name=name;renderAll("Profil umbenannt ✓")};document.getElementById("deleteProfileBtn").onclick=async()=>{if(!await confirmInline(`Das Profil „${state.name}“ inklusive aktueller CWL und Archive wird gelöscht.`,{title:"Profil wirklich löschen?",confirmText:"Profil löschen",danger:true}))return;app.profiles=app.profiles.filter(p=>p.id!==state.id);if(!app.profiles.length)app.profiles.push(freshProfile());app.activeProfileId=app.profiles[0].id;state=app.profiles[0];openRulePanels.clear();openDuplicatePanels.clear();selectedMembers.clear();selectionMode=false;renderAll("Profil gelöscht ✓")};
 // Settings / backups
@@ -7950,19 +7969,16 @@ document.getElementById("syncInfoClose").onclick=()=>closeModalById("syncInfoMod
 document.getElementById("themeSelect").onchange=e=>{uiSettings.theme=e.target.value;saveUiSettings();applyTheme();showToast(`Darstellung: ${e.target.options[e.target.selectedIndex].text} ✓`)};document.getElementById("updateAppBtn").onclick=checkForUpdate;document.getElementById("exportProfileBtn").onclick=exportActiveProfile;document.getElementById("exportAllBtn").onclick=exportAllProfiles;document.getElementById("importBtn").onclick=()=>document.getElementById("importFile").click();document.getElementById("resetBtn").onclick=async()=>{if(await confirmInline(`Mitglieder, Regeln, gespielte Tage und CWL-Archive von „${state.name}“ werden gelöscht.`,{title:"Profil vollständig zurücksetzen?",confirmText:"Profil zurücksetzen",danger:true})){resetProfileCompletely();renderAll("Profil vollständig zurückgesetzt ✓")}};document.getElementById("reportBugBtn").onclick=()=>window.open(buildBugUrl(),"_blank");
 async function importBackupFile(f){try{const obj=JSON.parse(await f.text()),dv=Number(obj.dataVersion||obj.version||0);if(dv>DATA_VERSION)throw new Error("newer");if(obj.kind==="cwl-app-backup"&&obj.app){if(!await confirmInline(`Deine aktuell gespeicherten ${app.profiles.length} Profile werden durch den Backup-Stand ersetzt. Empfehlung: vorher ein aktuelles Backup erstellen.`,{title:"Komplettes Backup wiederherstellen?",confirmText:"Backup wiederherstellen",danger:true}))return{ok:false,reason:"cancelled"};app=normalizeApp(obj.app);state=app.profiles.find(p=>p.id===app.activeProfileId)||app.profiles[0];startupStorageIssue=null;suspendWrites=false;renderAll("Komplettes Backup wiederhergestellt ✓");return{ok:true,kind:"all"}}else if(obj.kind==="cwl-profile"&&obj.profile){const name=uniqueProfileName(obj.profile.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj.profile),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Profil als neues Profil importiert ✓");return{ok:true,kind:"profile"}}else if(obj.members||obj.config){const name=uniqueProfileName(obj.name||"Importiertes Profil"),p=cloneProfile(normalizeProfile(obj),name);app.profiles.push(p);startupStorageIssue=null;suspendWrites=false;setActiveProfile(p.id);showToast("Älteres Backup als neues Profil importiert ✓");return{ok:true,kind:"legacy"}}else throw new Error("unknown")}catch(err){showToast(err.message==="newer"?"Backup ist neuer als diese App – zuerst App aktualisieren":"Backup konnte nicht gelesen werden");return{ok:false,reason:err.message==="newer"?"newer":"unreadable"}}}
 document.getElementById("importFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;await importBackupFile(f);e.target.value=""};
-document.getElementById("membersFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");e.target.value="";return}try{const choice=await askInlineAction({title:"Mitglieder importieren",message:"Wie sollen die importierten Spieler angelegt werden?",buttons:[{value:"participating",text:"Als Dabei importieren",primary:true},{value:"paused",text:"Auf Pause importieren"},{value:"cancel",text:"Abbrechen"}]});if(choice.value==="cancel"){e.target.value="";return}const res=importMemberText(await f.text(),choice.value==="participating");renderAll(`${res.added} Mitglieder importiert · Plan aktualisiert ✓`);if(res.duplicateGroups)showToast(`${res.duplicateGroups} Namensdopplung(en) markiert · Player-Tag empfohlen`)}catch(err){showToast("Mitgliederliste konnte nicht importiert werden")}e.target.value=""};
+document.getElementById("membersFile").onchange=async e=>{const f=e.target.files?.[0];if(!f)return;await importMembersFile(f);e.target.value=""};
 // Modals / help
 document.getElementById("cloudAccountBack").onclick=returnFromAccount;
 document.getElementById("helpClose").onclick=returnFromHelp;document.getElementById("modalClose").onclick=closeLineupModal;document.getElementById("modalCancel").onclick=closeLineupModal;document.getElementById("lineupSearch").oninput=renderModalList;document.getElementById("townHallPickerClose").onclick=closeTownHallPicker;
 bindModalBackdropClose("townHallPickerModal",closeTownHallPicker);
 document.getElementById("whyClose").onclick=()=>closeModalById("whyModal");bindModalBackdropClose("whyModal",()=>closeModalById("whyModal"));
 document.getElementById("modalSave").onclick=()=>{if(modalDay==null||modalSelection.size!==state.config.slots)return;const d=modalDay,ids=[...modalSelection];closeLineupModal();commitLineup(d,ids)};bindModalBackdropClose("lineupModal",closeLineupModal);document.getElementById("bulkNames").addEventListener("input",countBulkNames);document.getElementById("bulkClose").onclick=closeBulkModal;document.getElementById("bulkCancel").onclick=closeBulkModal;document.getElementById("bulkSave").onclick=()=>{
- const input=document.getElementById("bulkNames");
- if(!input.value.trim()){showToast("Bitte mindestens einen Spielernamen eingeben");input.focus();return}
- const added=addMany(input.value);
- if(!added){showToast("Es wurden keine Mitglieder hinzugefügt");return}
- closeBulkModal();
- renderAll(added+" Mitglieder hinzugefügt · Plan aktualisiert ✓");
+ const input=document.getElementById("bulkNames"),r=addManyByText(input.value);
+ if(r.reason==="no_name")input.focus();
+ if(r.ok)closeBulkModal();
 };bindModalBackdropClose("bulkModal",closeBulkModal);document.getElementById("archiveClose").onclick=()=>{window.CWLArchivedRecap?.close?.();closeModalById("archiveModal")};bindModalBackdropClose("archiveModal",()=>closeModalById("archiveModal"));
 // Recovery
 document.getElementById("recoveryAcceptBtn").onclick=()=>{suspendWrites=false;startupStorageIssue=null;saveApp();renderAll("Wiederhergestellter Stand übernommen ✓")};document.getElementById("recoveryImportBtn").onclick=()=>document.getElementById("importFile").click();document.getElementById("recoveryEmptyBtn").onclick=async()=>{if(!await confirmInline("Die beschädigten lokalen Daten bleiben dadurch nicht erhalten.",{title:"Mit leerem Profil starten?",confirmText:"Leeres Profil starten",danger:true}))return;app=defaultApp();state=app.profiles[0];suspendWrites=false;startupStorageIssue=null;localStorage.removeItem(STORAGE_KEY);renderAll("Leeres Profil gestartet ✓")};
@@ -8074,6 +8090,47 @@ window.CWLLegacy={
    if(msg===null)return{ok:true,unchanged:true};
    renderAll(msg);return{ok:true,draft:shellDraft()};
   },
+ // Roster management of the Kader page (local lists; in a Clash-linked clan only what the page itself allows). Same functions as the buttons.
+ members:{
+  add:name=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   const r=addMemberByName(name);return r.ok?{...r,draft:shellDraft()}:r},
+  addMany:text=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(manualRosterRestricted()){showToast("Mitglieder werden über Clash aktualisiert");return{ok:false,reason:"roster_managed"}}
+   const r=addManyByText(text);return r.ok?{...r,draft:shellDraft()}:r},
+  importFile:async file=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(!file)return{ok:false,reason:"no_file"};
+   const r=await importMembersFile(file);return r.ok?{...r,draft:shellDraft()}:r},
+  template:()=>{downloadTemplate();return{ok:true}},
+  // Selection tools exist only for local lists (the page hides them in a Clash clan). field: participating | fixed | rotationWeight | townHall | threeStar
+  bulk:(field,value,ids)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
+   const known=new Set(state.members.map(m=>m.id)),list=(Array.isArray(ids)?ids:[]).filter(id=>known.has(id));
+   if(!list.length)return{ok:false,reason:"no_selection"};
+   const okValue=field==="participating"||field==="fixed"?typeof value==="boolean":field==="rotationWeight"?["preferred","balanced","less"].includes(value):
+    field==="townHall"?value===null||(Number.isInteger(value)&&value>=3&&value<=19):field==="threeStar"?value in STRENGTH_LABELS:false;
+   if(!okValue)return{ok:false,reason:"invalid_value"};
+   return applyBulkValueTo(new Set(list),field,value)?{ok:true,draft:shellDraft()}:{ok:false,reason:"refused"}},
+  removeSelected:async ids=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
+   const known=new Set(state.members.map(m=>m.id)),list=(Array.isArray(ids)?ids:[]).filter(id=>known.has(id));
+   const r=await deleteMembersFlow(list);return r.ok?{...r,draft:shellDraft()}:r},
+  removeAll:async()=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(window.CWLCloud?.active)return{ok:false,reason:"cloud_active"};
+   const r=await deleteAllMembersFlow();return r.ok?{...r,draft:shellDraft()}:r},
+  // One player (also a former Clash member): same prompt and rules as the delete button of the member card.
+  removeOne:async id=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
+   if(!memberById(id))return{ok:false,reason:"unknown_member"};
+   await deleteMember(id);
+   return state.members.some(m=>m.id===id)?{ok:false,reason:"not_removed"}:{ok:true,draft:shellDraft()}},
+  // Display preferences: the Clash view keeps them per person (a viewer may set them), a local list stores the order in the profile.
+  setSort:value=>{if(document.documentElement.classList.contains("cloud-startup-pending"))return{ok:false,reason:"loading"};
+   if(!memberSortChoices().some(([k])=>k===value))return{ok:false,reason:"invalid_value"};
+   if(!window.CWLCloud?.active){const g=shellGate();if(g)return{ok:false,reason:g}}
+   applyMemberSort(value);return{ok:true}},
+  setMetric:value=>{if(!window.CWLCloud?.active)return{ok:false,reason:"local_list"};
+   if(!["cwl","cw","combined","stars","triples","reliability"].includes(value))return{ok:false,reason:"invalid_value"};
+   applyMemberMetric(value);return{ok:true}}
+ },
  // War size and number of wars (rules section of the settings): the same functions and locks as the two fields (`setSlots`, `changeDays`),
  // plus the field locks of cloud-sync.mjs (viewer; editor while the plan is released) that the page applies by disabling the inputs.
  setConfig:async(field,value)=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
@@ -8250,6 +8307,17 @@ window.CWLLegacy={
  // Local storage trouble (unreadable/unsaveable browser storage): the shell shows the same warning with the same safe actions.
  getStorageIssue:()=>{if(!startupStorageIssue)return null;const m=document.getElementById("recoveryMessage");return{kind:startupStorageIssue,message:(m?.textContent||"").trim(),actions:["save"===startupStorageIssue?"export":null,"save"===startupStorageIssue?"retry":null,"recovery"===startupStorageIssue?"accept":null,"import"].filter(Boolean)}},
  getReview:()=>window.CWLCloud?.active?window.CWLCloud.getReviewDraft?.()||null:null,
+ // Order, sort choices, row metrics and tool access of the Kader page (read-only); the order is the one of the existing list (display sort, former Clash members last).
+ getMembersView:()=>{const c=window.CWLCloud,active=!!c?.active,former=m=>active&&m.cocSyncState==="former";
+  const order=getDisplayMembers().sort((a,b)=>active?Number(former(a))-Number(former(b)):0).map(m=>m.id);
+  const partial=active&&state.members.some(m=>m.playerTag&&window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.historyPartial);
+  return{cloud:active,viewer:active&&!!c.isViewer?.(),restricted:manualRosterRestricted(),strengthManual:manualStrengthAllowed(),sort:memberViewSort(),
+   sortOptions:memberSortChoices().map(([value,label])=>({value,label})),
+   metric:active?memberMetric():null,metricOptions:active?[["cwl","CWL-Form"],["cw","CW-Form"],["combined","Kombi-Form"],["stars","Ø Sterne"],["triples","3★-Quote"],["reliability","Zuverlässigkeit"]].map(([value,label])=>({value,label})):[],
+   coverage:partial?"Formdaten teilweise unvollständig: nicht sicher abgleichbare oder nicht abrufbare Clanquellen sind ausgelassen.":"",
+   bulk:{rotation:[["preferred","Bevorzugt berücksichtigen"],["balanced","Ausgewogen"],["less","Seltener berücksichtigen"]].map(([value,label])=>({value,label})),
+    townHall:Array.from({length:17},(_,i)=>19-i),strength:Object.entries(STRENGTH_LABELS).map(([value,label])=>({value,label}))},
+   order,perf:Object.fromEntries(state.members.map(m=>[m.id,memberPerformanceModel(m)]))}},
  // Everything the member card shows for one player (read-only), so the shell can offer the same fields with the same options and limits.
  getMemberDetail:id=>{
   const m=memberById(id);if(!m)return null;

@@ -69,6 +69,12 @@ export function openMemberDetail(ctx, id) {
       const nm = h("input", { class: "pl-input", id: "md-name", value: d.name, "data-key": "md-name", maxlength: "40", "aria-label": "Spielername" });
       root.append(h("div", { class: "pl-field" }, h("label", { for: "md-name", text: "Name" }), nm, h("div", { class: "pl-actions" }, button("Namen speichern", { key: "md-name-save", onClick: () => edit("name", nm.value) }))));
     }
+    // Remove the player (same prompt and rules as the delete button of the member card); a former Clash member may be removed for good.
+    const mayRemove = ctx.source.members?.removeOne && ctx.state.role !== "viewer" && (!d.apiManaged || d.former);
+    if (mayRemove) root.append(h("div", { class: "pl-actions" }, button(d.former ? "Ausgetretenen Spieler dauerhaft entfernen" : "Spieler entfernen", { variant: "danger", key: "md-remove", onClick: async () => {
+      const r = await ctx.source.members.removeOne(id);
+      if (r.ok) dlg.close(); else if (!["cancelled", "not_removed", "blocked"].includes(r.reason)) ctx.toast(r.message || ctx.commandMessage(r.reason));
+    } })));
     return root;
   };
   const paint = () => { const body = dlg.querySelector(".pl-dialog-body"); const next = render(); if (next) body.replaceChildren(next); };
