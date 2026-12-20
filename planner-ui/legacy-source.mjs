@@ -136,7 +136,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  */
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
-  "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
+  "clan-tools": { goldpass: "goldpass", backup: "backup" },
   kader: { alle: "members" },
   einstellungen: { regeln: "rules", profile: "local-profiles", backup: "backup" },
 };
@@ -189,6 +189,19 @@ export function createLegacySource(win = globalThis) {
     embed: {
       season: els => win.CWLCloud?.embed?.season?.(els) ?? null,
       archive: els => win.CWLCloud?.embed?.archive?.(els) ?? null,
+    },
+    /**
+     * Clanverwaltung (owner of a clan linked to Clash): the same data functions, rules and review logic as the existing page. Access is decided
+     * by the existing cloud module; `context()` is null whenever the page would not offer the view.
+     */
+    management: {
+      context() { const c = win.CWLCloud; return c?.active && c.isOwner?.() && c.hasApiClan?.() ? { owner: true, clanId: c.getActiveClanId(), clanTag: c.getActiveClanTag?.(), session: c.getActivitySession?.() } : null; },
+      fetchRoster: () => win.CWLCloud.fetchManagementRoster(),
+      saveReview: (...a) => win.CWLCloud.saveManagementReview(...a),
+      saveRules: (...a) => win.CWLCloud.saveManagementRules(...a),
+      logic: () => ({ cm: win.CWLClanManagement, rules: win.CWLPlanRules, missed: win.CWLClanMissedReview }),
+      normalCw: els => win.CWLNormalCwUI?.create?.(els) ?? null,
+      activityMembers: () => win.CWLCloud.embed.activityMembers(),
     },
     /** Einsätze details (filters, sort, 8★ goal, current CWL, day chips) from the same model as the existing view. */
     summaryDetail: opts => summaryDetailFromLegacy(win.CWLLegacy?.getSummaryDetail?.(opts || {})),

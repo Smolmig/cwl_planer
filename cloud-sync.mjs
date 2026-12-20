@@ -1500,7 +1500,10 @@ cloud.embed={
  season(elements){const view=createCwlSeasonView({...seasonViewOptions,elements});embeddedViews.season.add(view);view.render();
   return {...view,destroy(){embeddedViews.season.delete(view)}}},
  archive(elements){const view=createCwlGroupArchiveView({...groupArchiveOptions,elements});embeddedViews.archive.add(view);
-  return {...view,destroy(){embeddedViews.archive.delete(view)}}}
+  return {...view,destroy(){embeddedViews.archive.delete(view)}}},
+ /* Discord and multi-account attributes of the clan management: the same view module as the existing page, created into a container of the shell. */
+ async activityMembers(){const module=await import("./cwl-activity-member-view.mjs?v=1.74.0");
+  return {create:options=>module.createActivityMemberView({...options,api:request=>cloud.activityMemberRequest(request)})}}
 };
 currentWarOverview=createCurrentWarOverview({
  context:()=>({active:cloud.active,clanId,hasClanTag:!!clans.find(c=>c.id===clanId)?.clash_tag}),

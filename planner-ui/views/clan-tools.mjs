@@ -2,6 +2,7 @@ import { h, icon } from "../dom.mjs";
 import { surface, list, row, chip, button, segmented, lockedPanel, banner, isUnwired, unwiredNote } from "../components/ui.mjs";
 import { can, lockReason } from "../permissions.mjs";
 import { CLAN_TOOL_ENTRIES, EXISTING_APP_URL } from "../nav-config.mjs";
+import { managementPanel } from "../components/clan-management.mjs";
 
 const LEGACY_LINK = EXISTING_APP_URL;
 const levelTone = { warn: "warn", info: "" };
@@ -40,6 +41,7 @@ export function renderClanTools(ctx) {
 function toolBody(id, ctx) {
   const bridge = text => banner({ title: "Bestehendes Modul", iconName: "info", tone: "info", text,
     actions: [h("a", { class: "pl-btn", href: LEGACY_LINK, "data-key": "legacy-open" }, icon("link"), h("span", { text: "Bestehende Ansicht öffnen" }))] });
+  if (id === "verwaltung") { const panel = managementPanel(ctx); if (panel) return h("div", { class: "pl-stack" }, surface({}, panel)); }
   if (id === "verwaltung") return h("div", { class: "pl-stack" }, surface({ title: "Handlungsbedarf", flush: true }, isUnwired(ctx.source, "actions") ? unwiredNote("Der Handlungsbedarf", LEGACY_LINK) : list(ctx.source.actions.map(a => row({ title: a.title, sub: a.detail, lead: a.level === "warn" ? "alert" : "info", trail: chip(a.level === "warn" ? "Prüfen" : "Hinweis", levelTone[a.level]) })))),
     bridge("Rangprüfung, Rückkehrer und Mitgliedsmerkmale laufen unverändert im bestehenden Modul. Es wird nichts automatisch befördert oder entfernt."));
   if (id === "goldpass") return h("div", { class: "pl-stack" }, surface({ title: "Ein Einstieg, zwei Bereiche" }, segmented([{ value: "cwl", label: "CWL" }, { value: "grind", label: "Grind" }], ctx.state.goldpassTab, v => ctx.set({ goldpassTab: v }), { label: "Goldpass-Bereich", key: "gp-tab" }),

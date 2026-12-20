@@ -501,3 +501,153 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-help-sec>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--pl-muted);border-bottom:2px solid var(--pl-muted);transform:rotate(45deg);transition:transform var(--pl-fast)}
 .pl-help-sec[open]>summary::after{transform:rotate(225deg)}
 .pl-help-sec[open]>summary{border-bottom:1px solid var(--pl-line)}
+
+/* >>> Clanverwaltung (erzeugt aus den Regeln der bestehenden Seite, auf .pl-lp begrenzt) */
+.pl-lp button.primary,.pl-lp .btn.primary{background:linear-gradient(180deg,#ffd45c,var(--pl-gold));border-color:transparent;color:var(--pl-gold-ink);font-weight:700}
+.pl-lp button[disabled]{opacity:.5;cursor:not-allowed}
+.pl-lp input:not([type=checkbox]):not([type=radio]),.pl-lp select{min-height:var(--pl-touch);padding:6px 10px;border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);font:inherit;min-width:0;max-width:100%}
+.pl-lp input[type=checkbox]{width:20px;height:20px;accent-color:var(--pl-gold)}
+.pl-lp h3,.pl-lp h4{color:var(--pl-text);letter-spacing:-.01em}
+.pl-lp .small{font-size:12.5px;color:var(--pl-muted)}
+.pl-lp .subtle{color:var(--pl-muted)}
+.pl-lp .activity-member-toolbar,.pl-lp .activity-member-head{display:grid;grid-template-columns:minmax(0,1fr) minmax(100px,160px);gap:10px;align-items:center}
+.pl-lp .activity-member-row{border-top:1px solid var(--line);padding:12px 0;min-width:0}
+.pl-lp .activity-member-row strong,.pl-lp .activity-member-row small{display:block;overflow-wrap:anywhere}
+.pl-lp .activity-member-row details summary{cursor:pointer;min-height:44px;display:flex;align-items:center}
+.pl-lp .activity-member-row select,.pl-lp .activity-member-toolbar input,.pl-lp .activity-member-toolbar select{max-width:100%;width:100%;min-height:44px}
+.pl-lp .activity-member-row details button{margin-top:8px;min-height:44px}
+.pl-lp .activity-member-linked{border-top:1px solid var(--line);margin-top:16px;padding-top:12px;display:grid;gap:8px;min-width:0}
+.pl-lp .activity-member-linked-row{display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+.pl-lp .activity-member-linked-row>div{min-width:0;flex:1}
+.pl-lp .activity-member-linked-row button{flex:none}
+.pl-lp .activity-member-linked .goldpass-field{margin-top:4px}
+.pl-lp .cm-members .goldpass-field{display:flex;flex-direction:column;gap:4px;min-width:0}
+.pl-lp .cm-members :is(input[type="search"],select){padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text);font:inherit;min-width:0}
+.pl-lp .cm-members select[data-discord="confirmed"]{color:var(--green);font-weight:700}
+.pl-lp .cm-members-content button{min-height:44px}
+.pl-lp .cm-members :is(input,select,button,summary):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pl-lp .cm-members .activity-member-toolbar{max-width:600px;margin-top:12px}
+.pl-lp .cm-members .activity-member-matches{margin:6px 0}
+.pl-lp .cm-members .activity-member-row details{max-width:460px}
+.pl-lp .cm-members .activity-member-row details>summary{list-style:none;font-size:12px;font-weight:700;gap:10px}
+.pl-lp .cm-members .activity-member-row details>summary::-webkit-details-marker{display:none}
+.pl-lp .cm-members .activity-member-row details>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+.pl-lp .cm-members .activity-member-row details[open]>summary::after{transform:rotate(225deg)}
+@media(max-width:360px){.pl-lp .cm-members .activity-member-toolbar{grid-template-columns:1fr}.pl-lp .cm-members .activity-member-head{grid-template-columns:minmax(0,1fr) minmax(95px,120px)}}
+.pl-lp .management-workspace-nav,.pl-lp .management-source-nav{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin:12px 0}
+.pl-lp .management-source-nav{grid-template-columns:repeat(4,minmax(0,1fr));margin:8px 0 16px}
+.pl-lp .management-workspace-nav .btn,.pl-lp .management-source-nav .btn{min-height:44px;min-width:0;white-space:normal;padding:8px 5px;overflow-wrap:anywhere}
+.pl-lp .management-workspace-nav .btn[aria-pressed="true"],.pl-lp .management-source-nav .btn[aria-pressed="true"]{border-color:var(--primary);color:var(--primary);background:var(--card);box-shadow:inset 0 -2px var(--primary)}
+.pl-lp .management-label-short{display:none}
+@media(max-width:480px){.pl-lp .management-label-wide{display:none}.pl-lp .management-label-short{display:inline}.pl-lp .management-workspace-nav .btn,.pl-lp .management-source-nav .btn{overflow-wrap:normal;word-break:normal;font-size:12px;padding-inline:4px}}
+.pl-lp .management-workspace-nav .btn:focus-visible,.pl-lp .management-source-nav .btn:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pl-lp .management-workspace-panel[hidden],.pl-lp .management-source-panel[hidden]{display:none!important}
+.pl-lp .management-search{display:grid;gap:4px;max-width:360px;margin:12px 0}
+.pl-lp .management-search[hidden]{display:none!important}
+.pl-lp .management-search label{font-size:12px;font-weight:700;color:var(--muted)}
+.pl-lp .management-search input{width:100%;min-height:44px;padding:8px 10px;border:1px solid var(--line);border-radius:10px;background:var(--card);color:var(--text)}
+.pl-lp .management-search input:focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pl-lp .management-search .statusline:empty{display:none}
+.pl-lp .management-case-actions .btn{min-height:44px;white-space:normal;max-width:100%;overflow-wrap:anywhere}
+.pl-lp .clan-management-person-status[data-review="positive"]{color:var(--green)}
+.pl-lp .clan-management-person-status[data-review="severe"]{color:var(--red)}
+.pl-lp .clan-management-person-status[data-review="warning"]{color:var(--amber)}
+.pl-lp .clan-management-person-status[data-review="unknown"]{color:var(--muted)}
+.pl-lp .management-workspace-panel{min-width:0}
+.pl-lp .management-workspace-panel>h3,.pl-lp .management-source-panel>h4{margin:10px 0 6px;font-size:15px}
+.pl-lp .clan-management-criteria>summary{list-style:none;justify-content:space-between}
+.pl-lp .clan-management-criteria>summary::-webkit-details-marker{display:none}
+.pl-lp .clan-management-criteria>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 4px 4px auto}
+.pl-lp .clan-management-criteria[open]>summary::after{transform:rotate(225deg);margin-bottom:0}
+@media(max-width:430px){.pl-lp .management-workspace-nav .btn{font-size:12px}.pl-lp .management-source-nav .btn{font-size:11px}}
+.pl-lp .clan-management-actions{display:flex;align-items:center;flex-wrap:wrap;gap:10px;margin:8px 0 16px}
+.pl-lp .clan-management-criteria{margin:5px 0 18px;border-bottom:1px solid var(--line);padding-bottom:14px}
+.pl-lp .clan-management-criteria>summary{font-size:14px;font-weight:800;cursor:pointer;min-height:44px;display:flex;align-items:center;gap:5px}
+.pl-lp .clan-management-criteria .subtle{font-weight:500;color:var(--muted)}
+.pl-lp .clan-management-criteria form{max-width:720px;padding:3px 0 0 4px}
+.pl-lp .clan-management-criteria p{font-size:12px;line-height:1.6;color:var(--muted);margin:5px 0 12px}
+.pl-lp .semantic-text[data-tone="positive"],.pl-lp .clan-rule-path-state[data-tone="positive"],.pl-lp .cm-rules-status[data-tone="positive"]{color:var(--green)}
+.pl-lp .semantic-text[data-tone="warning"],.pl-lp .clan-rule-path-state[data-tone="warning"],.pl-lp .cm-rules-status[data-tone="warning"]{color:var(--amber)}
+.pl-lp .semantic-text[data-tone="negative"],.pl-lp .cm-rules-status[data-tone="negative"]{color:var(--red)}
+.pl-lp .clan-rule-path-state[data-tone="neutral"],.pl-lp .cm-rules-status[data-tone="neutral"]{color:var(--muted)}
+.pl-lp .clan-rule-group-heading{display:flex;align-items:baseline;flex-wrap:wrap;gap:8px;justify-content:space-between;margin:12px 0 4px}
+.pl-lp .clan-rule-group-heading h4,.pl-lp .clan-rule-policy h4{margin:0;font-size:14px}
+.pl-lp .clan-rule-path-state{font-size:12px;font-weight:750}
+.pl-lp .clan-rule-policy{margin-top:18px;padding-top:14px;border-top:1px solid var(--line)}
+.pl-lp .clan-rule-draft-summary[data-tone="warning"]{color:var(--amber)}
+.pl-lp .clan-rule-draft-summary{max-width:680px;border-top:1px solid var(--line);padding-top:12px;margin-top:16px!important}
+.pl-lp .cm-rules-form{max-width:760px}
+.pl-lp .cm-rules-form .clan-rule-fields{max-width:640px}
+.pl-lp .cm-rules-form .clan-rule-fields input{max-width:100%;font-size:14px}
+.pl-lp .cm-rules-form .clan-rule-future>summary{min-height:44px;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;list-style:none}
+.pl-lp .cm-rules-form .clan-rule-future>summary::-webkit-details-marker{display:none}
+.pl-lp .cm-rules-form .clan-rule-future>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin-right:4px}
+.pl-lp .cm-rules-form .clan-rule-future[open]>summary::after{transform:rotate(225deg)}
+.pl-lp .cm-rules-form :is(input,button,summary):focus-visible{outline:2px solid var(--primary);outline-offset:2px}
+.pl-lp .cm-rules-form .clan-rule-toggle{min-height:44px}
+.pl-lp .cm-rules-form .clan-rule-toggle input{width:22px;height:22px;flex:none}
+.pl-lp .clan-rule-toggle{font-size:13px;font-weight:700;display:flex;gap:9px;align-items:center;margin:4px 0 15px}
+.pl-lp .clan-rule-toggle input{width:18px;height:18px;accent-color:var(--primary)}
+.pl-lp .clan-rule-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px 16px}
+.pl-lp .clan-rule-fields label{font-size:12px;font-weight:650;color:var(--muted);display:grid;gap:6px;min-width:0}
+.pl-lp .clan-rule-fields input{width:100%;max-width:210px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--card);color:var(--text)}
+.pl-lp .clan-rule-future{margin:13px 0 2px;padding:12px 0;border-top:1px solid var(--line)}
+.pl-lp .clan-rule-future>summary{font-size:12px;color:var(--muted);font-weight:700;cursor:pointer;min-height:36px}
+.pl-lp .clan-rule-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:13px}
+.pl-lp .cm-rules-status{color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:430px){.pl-lp .clan-rule-fields{grid-template-columns:1fr}.pl-lp .clan-rule-fields input{max-width:none}.pl-lp .clan-rule-actions{align-items:stretch;flex-direction:column}}
+.pl-lp .clan-management-actions button{min-height:44px}
+.pl-lp .clan-management-actions .statusline{font-size:12px}
+.pl-lp .clan-management-summary{font-size:13px;font-weight:750;color:var(--text);line-height:1.6;margin:4px 0 12px}
+.pl-lp .clan-management-disclaimer{font-size:12px;color:var(--muted);line-height:1.65;border-top:1px solid var(--line);padding:13px 0;margin:0}
+.pl-lp .clan-management-list{display:grid;min-width:0}
+.pl-lp .clan-management-person{min-width:0;padding:14px 1px 12px;border-bottom:1px solid var(--line)}
+.pl-lp .clan-management-person-head{display:flex;align-items:baseline;justify-content:space-between;gap:12px;min-width:0}
+.pl-lp .clan-management-person-head strong{font-size:15px;overflow-wrap:anywhere;min-width:0}
+.pl-lp .clan-management-person small{font-size:12px;font-weight:500;color:var(--muted);display:block;margin-top:4px;line-height:1.5}
+.pl-lp .clan-management-rank{flex:0 0 auto;color:var(--muted);font-size:12px}
+.pl-lp .clan-management-person-status{font-size:13px;font-weight:780;margin-top:7px}
+.pl-lp .clan-management-person-status[data-review="open"]{color:var(--primary)}
+.pl-lp .clan-management-person-status[data-review="unknown"]{color:var(--muted)}
+.pl-lp .clan-management-filter{display:flex;align-items:center;flex-wrap:wrap;gap:8px;margin:7px 0 11px}
+.pl-lp .clan-management-filter[hidden]{display:none!important}
+.pl-lp .clan-management-filter button{min-height:44px;padding:9px 13px;border:1px solid var(--line);border-radius:10px;background:transparent;color:var(--text);font-weight:700}
+.pl-lp .clan-management-filter button[aria-pressed="true"]{border-color:var(--primary);background:var(--bluebg)}
+.pl-lp .clan-management-filter button:focus-visible,.pl-lp .clan-management-evidence>summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.pl-lp .clan-management-empty{padding:12px 0;color:var(--muted);font-size:13px;line-height:1.6}
+.pl-lp .clan-management-progress{border:1px solid var(--line);border-radius:12px;padding:12px;margin:6px 0 16px;min-width:0}
+.pl-lp .clan-management-progress h3{margin:0 0 4px;font-size:14px;line-height:1.4;color:var(--text)}
+.pl-lp .clan-management-progress p{margin:6px 0 0;font-size:12px;line-height:1.5;color:var(--muted)}
+.pl-lp .clan-management-progress dl{margin:8px 0 0}
+.pl-lp .clan-management-progress dl>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;padding:8px 0;border-top:1px solid var(--line);align-items:baseline}
+.pl-lp .clan-management-progress dt{font-size:12px;color:var(--text);overflow-wrap:anywhere}
+.pl-lp .clan-management-progress dd{margin:0;font-size:13px;font-weight:750;font-variant-numeric:tabular-nums;white-space:nowrap;color:var(--text)}
+.pl-lp .clan-management-criteria>summary{flex-wrap:wrap}
+.pl-lp .clan-management-criteria>summary:focus-visible{outline:2px solid var(--primary);outline-offset:3px}
+.pl-lp .clan-management-evidence{margin-top:5px;min-width:0}
+.pl-lp .clan-management-evidence>summary{display:flex;align-items:center;gap:8px;min-height:44px;cursor:pointer;color:var(--text);font-size:12px;font-weight:720;list-style:none}
+.pl-lp .clan-management-evidence>summary::-webkit-details-marker{display:none}
+.pl-lp .clan-management-evidence>summary::after{content:"";width:8px;height:8px;flex:none;border-right:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg);margin:0 3px 4px 0;transition:transform .16s}
+.pl-lp .clan-management-evidence[open]>summary::after{transform:rotate(225deg);margin-top:6px;margin-bottom:0}
+.pl-lp .clan-management-evidence-body{border-top:1px solid var(--line);padding:8px 0 10px}
+.pl-lp .clan-management-evidence-body p{margin:8px 0;font-size:12px;line-height:1.55;color:var(--muted)}
+.pl-lp .clan-management-evidence-body p strong{font-size:12px;color:var(--text)}
+.pl-lp .clan-management-evidence-empty{font-style:italic}
+@media(prefers-reduced-motion:reduce){.pl-lp .clan-management-evidence>summary::after{transition:none}}
+.pl-lp .clan-management-review-actions{display:flex;align-items:center;flex-wrap:wrap;gap:5px 8px;margin-top:7px;font-size:11px;font-weight:550;color:var(--muted);line-height:1.5}
+.pl-lp .clan-management-review-actions button{min-height:44px;padding:5px 9px;font-size:11px;white-space:normal}
+.pl-lp .clan-management-review-actions .review-label{font-weight:750;color:var(--text)}
+.pl-lp .clan-management-review-actions .review-state{font-weight:700}
+.pl-lp .clan-management-review-actions .review-error{color:var(--danger,#bf3947)}
+@media(max-width:430px){.pl-lp .clan-management-review-actions{gap:6px 7px}.pl-lp .clan-management-review-actions button{min-height:44px}}
+@media(max-width:430px){.pl-lp .clan-management-person{padding:12px 0}.pl-lp .clan-management-rank{font-size:11px}.pl-lp .clan-management-filter button{flex:1 1 auto;min-width:0}}
+.pl-lp .clan-management-cw-incident{border-bottom:1px solid var(--line);padding:12px 0;min-width:0}
+.pl-lp .clan-management-cw-incident:last-child{border-bottom:0}
+.pl-lp .clan-management-cw-incident>strong{font-size:12px;color:var(--text)}
+.pl-lp .clan-management-cw-incident>small{display:block;color:var(--muted);font-size:12px;margin:5px 0}
+.pl-lp .clan-management-cw-note{max-width:225px;min-width:130px;flex:1 1 145px;min-height:44px;border:1px solid var(--line);border-radius:10px;padding:9px;background:var(--card);color:var(--text)}
+.pl-lp .clan-management-cw-history{margin:4px 0 8px;color:var(--muted);font-size:12px}
+.pl-lp .clan-management-cw-history>summary{display:flex;align-items:center;min-height:44px;cursor:pointer}
+.pl-lp .clan-management-cw-history>p{margin:6px 0 6px 9px;line-height:1.6;overflow-wrap:anywhere}
+@media(max-width:430px){.pl-lp .clan-management-cw-note{flex-basis:100%;max-width:100%;width:100%}}
+/* <<< Clanverwaltung */
