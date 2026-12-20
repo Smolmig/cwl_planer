@@ -118,6 +118,7 @@ export function createLegacySource(win = globalThis) {
     commands: {
       confirmDay: (day, ids) => win.CWLLegacy?.commands?.confirmDay?.(day, ids) ?? { ok: false, reason: "unavailable" },
       unlockDay: day => win.CWLLegacy?.commands?.unlockDay?.(day) ?? { ok: false, reason: "unavailable" },
+      editMember: (id, field, value) => win.CWLLegacy?.commands?.editMember?.(id, field, value) ?? { ok: false, reason: "unavailable" },
       openConflict: () => win.CWLLegacy?.commands?.openConflict?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       recovery: action => win.CWLLegacy?.commands?.recovery?.(action) ?? { ok: false, reason: "unavailable" },
       toggleRelease: () => win.CWLLegacy?.commands?.toggleRelease?.() ?? Promise.resolve({ ok: false, reason: "unavailable" }),
@@ -126,6 +127,7 @@ export function createLegacySource(win = globalThis) {
       updateMember: (id, patch) => win.CWLLegacy?.commands?.updateMember?.(id, patch) ?? { ok: false, reason: "unavailable" },
     },
     /** Data fields only (never view state), for in-place refresh after the existing app changed. */
+    memberDetail: id => win.CWLLegacy?.getMemberDetail?.(id) ?? null,
     readWorkspace: read,
     // Besides the app's render feed: the cold start can end without any render (expired session, no session, watchdog),
     // so the "loading" flag of <html> is watched directly. A start that ends must always release the shell.

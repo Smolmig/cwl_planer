@@ -834,3 +834,118 @@ test("Review 4 P3: Befehle pruefen die Rolle selbst, Entwurf muss dem gezeigten 
   }
  }finally{await browser.close();s.close()}
 });
+
+// ---- Kader-Details nativ: Paritaet gegen die Bedienelemente der bestehenden Mitgliederkarte ----
+const EDITS=[
+ ["targetDays","3",".member-target-days",el=>{el.value="3"}],
+ ["rotationWeight","less",".member-rotation-weight",el=>{el.value="less"}],
+ ["townHall","15",".member-th",el=>{el.value="15"}],
+ ["threeStar","low",".member-strength",el=>{el.value="low"}],
+ ["name","Neuer Name",".member-name",el=>{el.value="Neuer Name"}],
+ ["statusDay",3,null,null],
+];
+async function member7(page){return page.evaluate(()=>JSON.stringify(window.CWLLegacy.getProfile().members.find(m=>m.id==="m7")))}
+test("Kader-Details: jede Aenderung der Shell ergibt exakt dasselbe Mitglied und dieselbe Meldung wie das Bedienelement der bestehenden Karte",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  for(const [field,value,sel,apply] of EDITS){
+   // existing control
+   let page=await withMounted(browser,s.address().port);
+   const legacy=await page.evaluate(async([field,sel,applySrc])=>{
+    const card=document.querySelector('.member[data-id="m7"]');
+    if(field==="statusDay"){card.querySelector('.rulebtn[data-day="2"]').click()}
+    else{const el=card.querySelector(sel);(0,eval)("("+applySrc+")")(el);el.dispatchEvent(new Event("change"))}
+    await new Promise(r=>setTimeout(r,60));
+    return {toast:document.getElementById("toast").textContent}
+   },[field,sel,apply?apply.toString():null]);
+   const legacyMember=await member7(page);await page.context().close();
+   // shell command
+   page=await withMounted(browser,s.address().port);
+   const res=await page.evaluate(async([field,value])=>{const r=window.CWLLegacy.commands.editMember("m7",field,value);await new Promise(r=>setTimeout(r,60));return {r,toast:document.getElementById("toast").textContent}},[field,value]);
+   const shellMember=await member7(page);await page.context().close();
+   assert.equal(res.r.ok,true,field);
+   assert.equal(shellMember,legacyMember,field+": gleiches Mitglied wie ueber die bestehende Karte");
+   assert.equal(res.toast,legacy.toast,field+": gleiche Meldung");
+  }
+ }finally{await browser.close();s.close()}
+});
+
+test("Kader-Details: Grenzen der bestehenden Karte gelten auch in der Shell (Fixspieler, Beobachter, gespielter Tag, API-Mitglied, ungueltige Werte)",{timeout:120000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const seed=seedWith(p=>{p.locks[0]={locked:true,lineup:["m7"],snapshots:{m7:{id:"m7",name:"Spieler 7"}}}});
+  const page=await withMounted(browser,s.address().port,{seed});
+  const ed=(id,f,v)=>page.evaluate(([id,f,v])=>window.CWLLegacy.commands.editMember(id,f,v),[id,f,v]);
+  assert.equal((await ed("m0","rotationWeight","less")).reason,"fixed_player","Fixspieler haben keine Rotation");
+  assert.equal((await ed("m0","targetDays","2")).reason,"fixed_player");
+  assert.equal((await ed("m7","statusDay",1)).reason,"day_played","gespielter Tag");
+  assert.equal((await ed("m7","targetDays","7")).reason,"invalid_value","Ziel muss unter der Kriegszahl liegen");
+  assert.equal((await ed("m7","rotationWeight","bogus")).reason,"invalid_value");
+  assert.equal((await ed("m7","townHall","99")).reason,"invalid_value");
+  assert.equal((await ed("m7","threeStar","bogus")).reason,"invalid_value");
+  assert.equal((await ed("m7","name","  ")).reason,"name_refused");
+  assert.equal((await ed("m7","priority","3")).reason,"field_not_allowed");
+  assert.equal((await ed("nope","note","x")).reason,"unknown_member");
+  assert.equal((await ed("m7","note","  ")).unchanged,true,"leere Notiz bei leerer Notiz = keine Aenderung");
+  // read model: same options as the card
+  const d=await page.evaluate(()=>window.CWLLegacy.getMemberDetail("m7"));
+  assert.deepEqual(d.targetOptions,[1,2,3,4,5,6]);assert.equal(d.dayRules[0].played,true);assert.equal(d.dayRules.length,7);
+  assert.deepEqual(d.rotationOptions.map(o=>o.value),["preferred","balanced","less"]);
+  assert.equal(d.thEditable,true);assert.equal(d.strengthEditable,true);assert.equal(d.readOnly,false);
+  // viewer and API-managed: nothing editable
+  await installCloud(page,"{isOwner:()=>false,isViewer:()=>true}");
+  assert.equal((await ed("m7","note","x")).reason,"read_only");
+  assert.equal(await page.evaluate(()=>window.CWLLegacy.getMemberDetail("m7").readOnly),true);
+  await installCloud(page);
+  await page.evaluate(()=>{const m=window.CWLLegacy.getProfile().members.find(x=>x.id==="m8");m.cocOrder=3;m.cocSyncState="current"});
+  assert.equal((await ed("m8","townHall","12")).reason,"api_managed");
+  assert.equal((await ed("m8","name","Neu")).reason,"name_refused");
+  await page.evaluate(()=>{const m=window.CWLLegacy.getProfile().members.find(x=>x.id==="m9");m.cocOrder=4;m.cocSyncState="former"});
+  assert.equal((await ed("m9","note","x")).reason,"former_member");
+ }finally{await browser.close();s.close()}
+});
+
+test("Kader-Details im Shell-Dialog: Felder, Optionen und Aenderungen gehen durch die bestehende App; Beobachter und API-Mitglieder sehen nur lesen",{timeout:120000},async()=>{
+ const {detailFields}=await imp("components/member-detail.mjs");
+ const base={id:"x",name:"X",readOnly:false,thEditable:true,townHall:15,thOptions:[19,18],strengthEditable:true,strengthAuto:null,threeStar:"high",strengthOptions:[{value:"high",label:"Oft 3★"}],fixed:false,rotationWeight:"__legacy__",legacyPriority:2,rotationOptions:[{value:"balanced",label:"Ausgewogen"}],targetDays:null,targetOptions:[1,2],legacyTarget:7};
+ let f=detailFields(base);
+ assert.equal(f.rotation.options[0].value,"__legacy__");assert.equal(f.rotation.options[0].disabled,true,"alte Prio wird beibehalten, nicht waehlbar");
+ assert.equal(f.target.options.find(o=>o.value==="7").disabled,true,"altes Ziel nur anzeigen");
+ f=detailFields({...base,fixed:true});assert.equal(f.target,null);assert.equal(f.rotation.editable,false);
+ f=detailFields({...base,thEditable:false,strengthEditable:false,strengthAuto:"3★-Werte aus Statistik"});assert.match(f.townHall.text,/aus Clash/);assert.equal(f.strength.text,"3★-Werte aus Statistik");
+ f=detailFields({...base,readOnly:true});assert.equal(f.townHall.editable,false);assert.equal(f.rotation.editable,false);assert.match(f.townHall.text,/Rathaus: /);assert.ok(Object.values(f).every(x=>!x||x.editable||x.text),"kein leerer Text im Lesemodus");
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await mountShell(page);
+  await page.evaluate(()=>{location.hash="#/kader"});await page.waitForFunction(()=>window.__planner.store.get().route==="kader");await page.evaluate(()=>window.__planner.whenIdle?.());
+  await page.locator('#app-shell-root [data-key="detail:m7"]').click();
+  await page.waitForSelector('dialog [data-key="member-detail"]');
+  await page.selectOption('dialog [data-key="md-tgt"]',"3");
+  await page.waitForFunction(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").targetDays===3);
+  await page.selectOption('dialog [data-key="md-rot"]',"less");
+  await page.waitForFunction(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").rotationWeight==="less");
+  await page.locator('dialog [data-key="md-day:2"]').click();
+  await page.waitForFunction(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").statuses[1]==="must");
+  assert.match(await page.locator('dialog [data-key="md-day:2"]').innerText(),/MUSS/,"Dialog zeigt den neuen Stand");
+  await page.fill('dialog [data-key="md-note"]',"Nur abends");await page.locator('dialog [data-key="md-note-save"]').click();
+  await page.waitForFunction(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").note==="Nur abends");
+  await page.fill('dialog [data-key="md-name"]',"Spieler Sieben");await page.locator('dialog [data-key="md-name-save"]').click();
+  await page.waitForFunction(()=>window.CWLLegacy.getProfile().members.find(m=>m.id==="m7").name==="Spieler Sieben");
+  await page.keyboard.press("Escape");
+  assert.match(await page.locator('#app-shell-root [data-key="kader-q"]').evaluate(()=>document.body.innerText),/Spieler Sieben/,"Liste im Shell-Rahmen folgt");
+  // fixed player: no rotation/target controls
+  await page.locator('#app-shell-root [data-key="detail:m0"]').click();
+  await page.waitForSelector('dialog [data-key="member-detail"]');
+  assert.equal(await page.locator('dialog [data-key="md-rot"]').count(),0);assert.equal(await page.locator('dialog [data-key="md-tgt"]').count(),0);
+  await page.keyboard.press("Escape");
+  // viewer: read only
+  await installCloud(page,"{isOwner:()=>false,isViewer:()=>true}");await page.waitForTimeout(200);
+  await page.locator('#app-shell-root [data-key="detail:m7"]').click();
+  await page.waitForSelector('dialog [data-key="member-detail"]');
+  assert.equal(await page.locator('dialog [data-key="md-tgt"]').count(),0,"Beobachter bekommt keine Eingabefelder");
+  assert.equal(await page.locator('dialog [data-key="md-note-save"]').count(),0);
+  assert.equal(await page.locator('dialog [data-key^="md-day:"]').first().isDisabled(),true);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});

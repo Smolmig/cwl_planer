@@ -27,8 +27,9 @@ export function renderKader(ctx) {
       h("span", { class: "pl-row-sub" }, `RH${m.townHall ?? "?"} · ${m.playerTag}`)),
     h("span", { class: "pl-ctl" }, m.fixed && m.participating ? chip("Fix", "gold") : null,
       check("Dabei", m.participating, v => ctx.updateMember(m.id, { participating: v }), { disabled: !editable || former(m), key: "in:" + m.id, ariaLabel: `${m.name}: dabei` }),
+      ctx.source.memberDetail ? button("Details", { variant: "quiet", key: "detail:" + m.id, onClick: () => ctx.openMemberDetail(m.id), title: `Details zu ${m.name}` }) : null,
       check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || former(m), key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
-  if (ctx.source.host) page.append(surface({ flush: true, title: "Weitere Angaben" }, list([row({ title: "Alle Spielerfelder bearbeiten", sub: "Rotation, Zieltage, Tagesregeln, Rathaus, Notizen, Reihenfolge, Hinzufügen und Entfernen", lead: "tools", chevron: true, onClick: () => ctx.navigate("kader", "alle"), key: "kader-all" })])));
+  if (ctx.source.host) page.append(surface({ flush: true, title: "Mitglieder verwalten" }, list([row({ title: "Hinzufügen, Importieren, Löschen", sub: "Mitglieder hinzufügen oder importieren, Reihenfolge, Mehrfachauswahl und Entfernen in der bestehenden Mitgliederansicht", lead: "tools", chevron: true, onClick: () => ctx.navigate("kader", "alle"), key: "kader-all" })])));
   page.append(surface({}, tools), surface({ flush: true, title: `${rows.length} Spieler` }, rows.length ? list(items) : h("p", { class: "pl-muted", style: "padding:14px", text: "Kein Spieler entspricht dem Filter." })));
   return page;
 }

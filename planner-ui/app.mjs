@@ -39,7 +39,7 @@ export function commandMessage(reason, size) {
   return ({ read_only: "Nur lesen: Mit deiner Rolle kannst du das nicht ändern.", vize_released: "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich",
     war_not_finished: "Dieser Krieg ist noch nicht beendet. Clash übernimmt die Aufstellung nach Kriegsende.", previous_days_first: "Spiele zuerst die davor liegenden Tage ab.",
     lineup_size: "Die Aufstellung muss genau " + size + " Spieler enthalten.", not_last_day: "Nur der zuletzt bestätigte Tag kann entsperrt werden",
-    unknown_member: "Dieses Mitglied gibt es nicht mehr.", draft_changed: "Der Entwurf hat sich geändert. Bitte prüfe die Änderungen und reiche erneut ein.", no_conflict: "Es liegt kein Cloud-Konflikt vor.", no_issue: "Es gibt kein Speicherproblem mehr.", not_offered: "Diese Aktion ist hier nicht möglich.", owner_only: "Das kann nur der Clanführer.", unknown_suggestion: "Diesen Vorschlag gibt es nicht mehr. Bitte aktualisieren.", unavailable: "Das ist gerade nicht verfügbar.", no_draft: "Es gibt keinen offenen Entwurf.", planning_conflict: "Bitte beheb zuerst die Konflikte in der Planung.", not_confirmed: "Der Vorschlag wurde nicht bestätigt.", submit_failed: "Der Vorschlag konnte nicht eingereicht werden.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
+    unknown_member: "Dieses Mitglied gibt es nicht mehr.", fixed_player: "Fixspieler werden an allen verfügbaren Tagen gesetzt.", api_managed: "Das kommt aus dem verknüpften Clash-Clan.", strength_automatic: "Die 3★-Stärke wird automatisch aus den Statistiken ermittelt.", day_played: "Tag abgeschlossen – für Änderungen die Aufstellung im Plan öffnen.", invalid_value: "Dieser Wert ist nicht erlaubt.", field_not_allowed: "Dieses Feld lässt sich hier nicht ändern.", draft_changed: "Der Entwurf hat sich geändert. Bitte prüfe die Änderungen und reiche erneut ein.", no_conflict: "Es liegt kein Cloud-Konflikt vor.", no_issue: "Es gibt kein Speicherproblem mehr.", not_offered: "Diese Aktion ist hier nicht möglich.", owner_only: "Das kann nur der Clanführer.", unknown_suggestion: "Diesen Vorschlag gibt es nicht mehr. Bitte aktualisieren.", unavailable: "Das ist gerade nicht verfügbar.", no_draft: "Es gibt keinen offenen Entwurf.", planning_conflict: "Bitte beheb zuerst die Konflikte in der Planung.", not_confirmed: "Der Vorschlag wurde nicht bestätigt.", submit_failed: "Der Vorschlag konnte nicht eingereicht werden.", loading: "Der Clan wird noch geladen. Bitte einen Moment warten.", former_member: "Ehemalige Mitglieder lassen sich nicht ändern.", offline: "Du bist offline. Bearbeiten ist erst wieder mit Verbindung möglich.", unavailable: "Diese Änderung ist in dieser Version noch nicht angeschlossen." })[reason] || "Das konnte gerade nicht gespeichert werden.";
 }
 
 export function initialState(opts = {}, source = createEmptySource()) {
@@ -177,6 +177,15 @@ export async function mountPlanner(root, opts = {}) {
         return;
       }
       ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
+    },
+    async openMemberDetail(id) { const { openMemberDetail } = await import("./components/member-detail.mjs"); openMemberDetail(ctx, id); },
+    /** Player details of the live app (read model) and their edits (same functions as the member card). */
+    memberDetail(id) { return source.memberDetail?.(id) ?? null; },
+    async editMember(id, field, value) {
+      if (!source.commands?.editMember) { ctx.toast(commandMessage("unavailable")); return { ok: false }; }
+      const res = await source.commands.editMember(id, field, value);
+      if (!res.ok) ctx.toast(res.message || commandMessage(res.reason));
+      return res;
     },
     /** Cloud conflict: same check as a tap on the save badge of the existing app. */
     async openConflict() {
