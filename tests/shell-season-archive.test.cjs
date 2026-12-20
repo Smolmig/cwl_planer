@@ -165,3 +165,22 @@ test("Saison und Archiv: ohne verbundenen Clan dieselben Hinweise wie die besteh
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);assert.deepEqual(c.errors,[]);
  }finally{await browser.close();s.close()}
 });
+
+// Bilder fuer die Abnahme (nur mit CWL_SHOT=<Pfadpraefix>): Saison und Archiv, dunkel/hell, 390/1440/2560 px
+test("Bilder: Saison und Archiv im Rahmen der Shell",{timeout:300000,skip:!process.env.CWL_SHOT},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await open(browser,s.address().port);await mountShell(page);
+  await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});
+  const shot=async(name)=>{for(const [w,h] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(250);await page.screenshot({path:process.env.CWL_SHOT+"-"+name+"-"+w+"-"+th+".png",fullPage:w===390})}};
+  await go(page,"#/plan/saison",'[data-key="season-panel"]');
+  if(process.env.CWL_DBG)console.log("DBG",await page.evaluate(()=>{const b=document.querySelector('[data-key="season-refresh"]'),c=getComputedStyle(b);return JSON.stringify({bg:c.backgroundColor,br:c.borderRadius,bd:c.border,pl:!!b.closest(".pl-lp"),raised:getComputedStyle(document.documentElement).getPropertyValue("--pl-raised"),rad:getComputedStyle(b).getPropertyValue("--pl-radius-ctl")})}));
+  await shot("saison");
+  await page.locator('#app-shell-root [data-key="season-tab:players"]').click();await shot("saison-clan");
+  await go(page,"#/archiv",'[data-key="archive-panel"]');await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root details.season-archive-item').length>=3);
+  await page.evaluate(()=>{const d=document.querySelector('#app-shell-root details.season-archive-item');d.open=true});await shot("archiv");
+  await go(page,"#/hilfe",'[data-key^="topic:"]');
+  if(process.env.CWL_DBG)console.log("DBG2",await page.evaluate(()=>{const d=document.querySelector('#app-shell-root .pl-help-sec'),sm=d.querySelector("summary"),c=getComputedStyle(sm);const found=[];const walk=(rules,dep)=>{for(const r of rules){if(r.selectorText&&/pl-help-sec/.test(r.selectorText))found.push(dep+":"+r.selectorText);if(r.cssRules)walk(r.cssRules,dep+1)}};for(const sh of document.styleSheets)try{walk(sh.cssRules,0)}catch{};return JSON.stringify({cls:d.className,h:c.minHeight,found})}));
+  await shot("hilfe");
+ }finally{await browser.close();s.close()}
+});

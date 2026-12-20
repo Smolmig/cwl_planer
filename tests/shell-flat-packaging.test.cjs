@@ -39,3 +39,19 @@ test("Loader-Hook: Cache-Schluessel und Host-Begrenzung entsprechen dem Release-
  for(const m of hook.matchAll(/shell-[a-z-]+\.(?:mjs|css)\?v=([0-9.]+)/g))assert.equal(m[1],version,"Hook nutzt den Release-Cache-Schluessel");
  assert.match(hook,/"cwl-planer-test\.github\.io","localhost","127\.0\.0\.1","\[::1\]"/,"?shell= wirkt nur auf TEST-/lokalen Hosts");
 });
+
+test("Shell-CSS ist wohlgeformt: Klammern ausgeglichen, Auswahllisten nicht zerschnitten (sonst verschluckt der Browser alle folgenden Regeln)",()=>{
+ const fs=require("node:fs"),path=require("node:path");
+ for(const f of ["shell-tokens.css","shell-components.css"]){
+  const css=fs.readFileSync(path.join(__dirname,"..",f),"utf8").replace(/\/\*[\s\S]*?\*\//g,"");
+  let depth=0,paren=0,head="";
+  for(const ch of css){
+   if(ch==="("){paren++}else if(ch===")"){paren--;assert.ok(paren>=0,f+": ueberzaehlige Klammer zu")}
+   if(ch==="{"){assert.equal(paren,0,f+": offene Klammer vor { in: "+head.trim().slice(-80));depth++;head=""}
+   else if(ch==="}"){depth--;assert.ok(depth>=0,f+": ueberzaehlige }");head=""}
+   else if(ch===";"){head=""}
+   else head+=ch;
+  }
+  assert.equal(depth,0,f+": Klammern nicht ausgeglichen");assert.equal(paren,0);
+ }
+});

@@ -308,7 +308,7 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 
 /* Bridge for the existing statistics panels (Vergleich, Verlauf, Ranked) that run a second time inside the shell: the old colour tokens map onto the Obsidian
    tokens, controls take the shell's shape. The module's markup stays the single source; only appearance is adapted here. */
-.pl-sxembed{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
+.pl-sxembed,.pl-lp{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
   display:grid;gap:var(--pl-gap);min-width:0;color:var(--pl-text)}
 .pl-sxembed>section{background:var(--pl-panel);border:1px solid var(--pl-line);border-radius:var(--pl-radius);padding:var(--pl-pad);min-width:0}
 .pl-sxembed>section[hidden]{display:none}
@@ -326,8 +326,8 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 
 /* ---- Saison und Archiv: dieselben Ansichtsfunktionen wie die bestehende Seite (cwl-season-view.mjs, cwl-group-archive.mjs), im Rahmen der Shell.
    Die Regeln stammen aus dem Stil der bestehenden Seite (Auszug, auf .pl-lp begrenzt) und nutzen die Obsidian-Werte ueber die Bruecke. ---- */
-.pl-lp{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
 .pl-lp{color:var(--pl-text);font-size:14px;min-width:0}
+.pl-lp>*{min-width:0;max-width:100%}
 .pl-lp .statusline,.pl-lp small{color:var(--pl-muted);font-size:12.5px;line-height:1.45}
 .pl-lp .season-empty{color:var(--pl-muted);padding:14px 0;margin:0}
 .pl-lp button,.pl-lp .btn{border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);min-height:var(--pl-touch);font:inherit;padding:6px 12px;cursor:pointer}
@@ -407,17 +407,17 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-lp .season-opponent small{margin-top:3px;color:var(--muted);font-size:11px}
 .pl-lp .season-player-scroll{overflow-x:auto;border:1px solid var(--line);border-radius:12px;overscroll-behavior-x:contain}
 .pl-lp .season-player-table{width:100%;border-collapse:collapse;min-width:420px;text-align:right;font-size:12px;font-variant-numeric:tabular-nums}
-.pl-lp .season-player-table :is(th{padding:12px 10px;border-bottom:1px solid var(--line)}
+.pl-lp .season-player-table :is(th,td){padding:12px 10px;border-bottom:1px solid var(--line)}
 .pl-lp .season-player-table tr:last-child td{border-bottom:0}
 .pl-lp .season-player-table th{background:var(--card);color:var(--muted);font-size:11px}
-.pl-lp .season-player-table :is(th{text-align:left;min-width:130px}
+.pl-lp .season-player-table :is(th,td):first-child{text-align:left;min-width:130px}
 .pl-lp .season-player-table td strong,.pl-lp .season-player-table td small{display:block}
 .pl-lp .season-player-table td small{font-size:10px;color:var(--muted)}
 @media(max-width:520px){.pl-lp .season-page,.pl-lp .archive-page{padding:14px}.pl-lp .season-round{padding:10px}.pl-lp .season-round-match{grid-template-columns:minmax(0,1fr) 53px minmax(0,1fr);gap:4px}.pl-lp .season-score{font-size:15px}.pl-lp .season-badge,.pl-lp .season-badge-fallback{width:26px;height:26px}.pl-lp .season-clan{gap:4px;font-size:11px}.pl-lp .season-round-meta{font-size:10px}.pl-lp .season-segments button{font-size:12px;min-height:40px}}
 .pl-lp .season-group-scroll{width:100%;max-width:100%;overflow-x:auto;overscroll-behavior-x:contain;border-radius:13px;border:1px solid var(--line)}
 .pl-lp .season-group-table{width:100%;min-width:480px;border-collapse:collapse;font-variant-numeric:tabular-nums;font-size:12px}
-.pl-lp .season-group-table :is(th{padding:11px 9px;text-align:right;border-bottom:1px solid var(--line)}
-.pl-lp .season-group-table :is(th{text-align:left}
+.pl-lp .season-group-table :is(th,td){padding:11px 9px;text-align:right;border-bottom:1px solid var(--line)}
+.pl-lp .season-group-table :is(th,td):nth-child(2){text-align:left}
 .pl-lp .season-group-table th{color:var(--muted);font-weight:800;font-size:11px;background:var(--card);white-space:nowrap}
 .pl-lp .season-group-table td .season-clan{font-size:12px}
 .pl-lp .season-group-table td small{display:block;color:var(--muted);font-size:10px;margin-top:2px}
@@ -431,7 +431,7 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-lp .season-group-score{text-align:center;font-variant-numeric:tabular-nums;white-space:nowrap}
 .pl-lp .season-group-score b{display:block;font-size:14px}
 .pl-lp .season-group-score small{display:block;font-size:10px;color:var(--muted);margin-top:3px}
-@media(max-width:520px){.pl-lp .season-group-table{min-width:420px;font-size:11px}.pl-lp .season-group-table :is(th{padding:10px 7px}.pl-lp .season-group-table .season-badge,.pl-lp .season-group-table .season-badge-fallback{width:25px;height:25px}.pl-lp .season-group-match{grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:4px;padding:8px 5px}.pl-lp .season-group-match .season-badge,.pl-lp .season-group-match .season-badge-fallback{width:22px;height:22px}.pl-lp .season-group-match .season-clan{font-size:10px;overflow-wrap:anywhere}.pl-lp .season-group-score b{font-size:12px}.pl-lp .season-group-score small{font-size:9px}}
+@media(max-width:520px){.pl-lp .season-group-table{min-width:420px;font-size:11px}.pl-lp .season-group-table :is(th,td){padding:10px 7px}.pl-lp .season-group-table .season-badge,.pl-lp .season-group-table .season-badge-fallback{width:25px;height:25px}.pl-lp .season-group-match{grid-template-columns:minmax(0,1fr) 54px minmax(0,1fr);gap:4px;padding:8px 5px}.pl-lp .season-group-match .season-badge,.pl-lp .season-group-match .season-badge-fallback{width:22px;height:22px}.pl-lp .season-group-match .season-clan{font-size:10px;overflow-wrap:anywhere}.pl-lp .season-group-score b{font-size:12px}.pl-lp .season-group-score small{font-size:9px}}
 .pl-lp .season-group-archive-list{display:grid;gap:9px}
 .pl-lp .season-archive-item{border:1px solid var(--line);border-radius:13px;min-width:0;overflow:hidden}
 .pl-lp .season-archive-item>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:13px 14px}
@@ -495,5 +495,8 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 @media(max-width:520px){.pl-lp .season-archive-roster{grid-template-columns:1fr;padding:8px}.pl-lp .season-archive-lineup>summary{align-items:flex-start;flex-wrap:wrap}.pl-lp .season-archive-lineup>summary small{max-width:100%;text-align:left}.pl-lp .season-archive-player{padding:8px 10px}}
 
 .pl-help-sec{padding:0}
-.pl-help-sec>summary{cursor:pointer;min-height:var(--pl-touch);display:flex;align-items:center;padding:0 var(--pl-pad);font-weight:600;color:var(--pl-text)}
+.pl-help-sec>summary{cursor:pointer;min-height:52px;display:flex;align-items:center;gap:8px;padding:0 var(--pl-pad);font-weight:600;color:var(--pl-text);list-style:none}
+.pl-help-sec>summary::-webkit-details-marker{display:none}
+.pl-help-sec>summary::after{content:"";margin-left:auto;width:8px;height:8px;border-right:2px solid var(--pl-muted);border-bottom:2px solid var(--pl-muted);transform:rotate(45deg);transition:transform var(--pl-fast)}
+.pl-help-sec[open]>summary::after{transform:rotate(225deg)}
 .pl-help-sec[open]>summary{border-bottom:1px solid var(--pl-line)}
