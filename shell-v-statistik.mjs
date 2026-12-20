@@ -5,6 +5,7 @@ import { can, lockReason } from "./shell-permissions.mjs?v=1.74.0";
 import { EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
 import { buildOverview, weeklyHitRate, duel } from "./shell-stats-adapter.mjs?v=1.74.0";
 import { statsTabs } from "./shell-c-stats-tabs.mjs?v=1.74.0";
+import { embeddedPanel, EMBED_SECTION } from "./shell-c-stats-embedded.mjs?v=1.74.0";
 
 // Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
 // trend; "Ranked" stays in its existing module until the v1.74.0 device acceptance (#213) is done.
@@ -95,14 +96,17 @@ const tileRow = (label, value) => h("span", {}, label + " ", h("b", { text: Stri
 async function liveStatistik(ctx, page) {
   const { state } = ctx, stats = ctx.source.stats, model = stats.model();
   page.append(statsTabs(ctx, state.sub));
-  if (state.sub && !["spieler", "form"].includes(state.sub)) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
+  const embedded = stats.mountEmbedded ? EMBED_SECTION[state.sub] : null;
+  if (state.sub && !embedded && !["spieler", "form"].includes(state.sub)) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
   if (!model.active) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", iconName: "statistik" })); return page; }
+  if (embedded === "ranked") return embeddedPage(ctx, page, model, embedded); // Ranked has its own loading and empty states
   if (!model.ready) {
     if (model.error && !model.loading) page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => stats.load(true) }));
     else { if (!model.loading) Promise.resolve().then(() => stats.load(false)); page.append(loadingState(5)); }
     return page;
   }
   if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" })); return page; }
+  if (embedded) return embeddedPage(ctx, page, model, embedded);
   live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0"), import("./shell-c-stats-players.mjs?v=1.74.0"), import("./shell-c-stats-profile.mjs?v=1.74.0")])
     .then(([m, c, pl, pr]) => ({ ...m, evidenceFor: m.createEvidenceCache(), statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, queries: { clanId: null, ...m.playerQueries() } }));
   const { pct, stars, overviewView, evidenceFor, statChart } = live;
@@ -136,5 +140,12 @@ function playersView(ctx, page, model, evidence) {
     open: tag => L.openStatsProfile({ getEvidence: () => { const m = stats.model(); return m.ready && m.wars.length ? L.evidenceFor(m, ctx.now()) : null; }, tag, tab: form ? "form" : "players", query: { ...q, page: 1 } }),
   };
   page.append(L.playersPanel(view, q, L.PLAYER_KINDS[form ? "form" : "players"], on));
+  return page;
+}
+
+function embeddedPage(ctx, page, model, section) {
+  if (model.collector?.text && section !== "ranked") page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
+  const panel = embeddedPanel(ctx, section);
+  page.append(panel || emptyState({ title: "Diese Ansicht ist gerade nicht verfügbar", message: "Bitte lade die Seite neu.", iconName: "statistik" }));
   return page;
 }

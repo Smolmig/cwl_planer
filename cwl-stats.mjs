@@ -119,7 +119,52 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     // Read model for the app shell: the same reconciled, authorized rows the panels use (never a second query or calculation).
     getModel:()=>readModel(),
     subscribe:fn=>{modelListeners.add(fn);return()=>modelListeners.delete(fn)},
-    load:force=>load(force===true)};
+    load:force=>load(force===true),
+    // Second instance of the same panels for the app shell (own container, no ids; same module, same reconciled model, no second calculation).
+    mountEmbedded:(root,opts={})=>mountEmbedded(root,opts)};
+  function mountEmbedded(root,{navigate,openRanked}={}){
+    const doc=root.ownerDocument;
+    const mk=(tag,attrs={})=>{const el=doc.createElement(tag);for(const[k,v]of Object.entries(attrs))el.setAttribute(k,v);return el};
+    root.classList.add("active");
+    const panels={};
+    const dialog=mk("dialog",{class:"sx","data-sx-host":"profile","aria-label":"Spielerprofil"});
+    root.replaceChildren(dialog);
+    for(const k of ["overview","players","form","compare","history"]){
+      const panel=mk("section",{"data-embedded-panel":k});panel.hidden=true;
+      panel.append(mk("div",{class:"sx","data-sx-host":k}));root.append(panel);panels[k]=panel;
+    }
+    // The Ranked panel is a copy of the existing page's markup (one markup, no second copy to maintain).
+    const source=$("statsRanked"),rankedPanel=mk("section",{"data-embedded-panel":"ranked"});
+    if(source){for(const child of source.children)rankedPanel.append(child.cloneNode(true));rankedPanel.querySelectorAll("[id]").forEach(e=>e.removeAttribute("id"))}
+    rankedPanel.hidden=true;root.append(rankedPanel);panels.ranked=rankedPanel;
+    let ws=null,rv=null,rvImport=null,alive=true,wanted="overview";
+    const model=()=>{const m=readModel();return m.ready&&m.active?m:null};
+    const ensureWorkspace=()=>{ws??=mountStatistics({root,sb,readRanked,context,
+      navigate:next=>navigate?.(next),openRanked:(row,back)=>openRanked?.(row,back)});return ws};
+    const showPanels=section=>{for(const[k,p]of Object.entries(panels))p.hidden=k!==section};
+    async function ensureRanked(){
+      if(rv||!source)return rv;
+      rvImport??=import("./cwl-ranked-view.mjs?v=1.74.0").then(({createRankedView})=>{
+        if(!alive)return null;
+        rv=createRankedView({root:rankedPanel,sb,context,readRanked,onProfile:row=>ws?.openRankedProfile(row),onSeason:rows=>ws?.historicalRows(rows)});return rv;
+      }).catch(()=>{rvImport=null;const status=rankedPanel.querySelector(".ranked-list-status");if(status)status.textContent="Ranked konnte nicht geöffnet werden.";return null});
+      return rvImport;
+    }
+    return{
+      /** Shows one of the panels (overview|players|form|compare|history|ranked) and feeds it from the shared read model. */
+      show(section){
+        wanted=section;showPanels(section);
+        if(section==="ranked"){const c=context();if(!c.active||!c.clanId)return false;ensureWorkspace();void ensureRanked().then(v=>{if(v&&wanted==="ranked"&&alive)v.show()});return true}
+        const m=model(),w=ensureWorkspace();
+        if(!m){w?.reset();return false}
+        w?.render(section,{wars:m.wars,attacks:m.attacks,missedEvents:m.missedEvents,groups:m.groups,conflicts:m.conflicts},null);
+        return true;
+      },
+      openRankedPlayer(row,back){return ensureRanked().then(v=>{if(v)v.openPlayer(row,back)})},
+      reset(){ws?.reset();rv?.reset()},
+      destroy(){alive=false;ws?.reset();rv?.reset();root.replaceChildren()},
+    };
+  }
   let rankedView,rankedImport,overviewMemo;
   const rankSnapshots=new Map();
   function readRanked(season=null){

@@ -499,7 +499,7 @@ const pager = (result, total) =>
     : `<footer><small>${total} Einträge</small><button data-page="${result.page - 1}" ${result.page <= 1 ? "disabled" : ""} aria-label="Vorige Seite">‹</button> ${result.page} / ${result.pages} <button data-page="${result.page + 1}" ${result.page === result.pages ? "disabled" : ""} aria-label="Nächste Seite">›</button></footer>`;
 
 export function mountStatistics({ root, sb, readRanked, context, navigate, openRanked }) {
-  const host = (id) => root.querySelector("#sx-" + id),
+  const host = (id) => root.querySelector("#sx-" + id + ",[data-sx-host=\"" + id + "\"]"), // the 2nd instance in the app shell has no ids (they would clash with the existing page)
     dialog = host("profile");
   if (!dialog) return;
   const views = analysis(statsUI),

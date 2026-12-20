@@ -137,7 +137,6 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  */
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
-  statistik: { vergleich: "stats", verlauf: "stats", ranked: "stats" },
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
   hilfe: { alt: "help" }, kader: { alle: "members" }, plan: { saison: "season" },
@@ -163,6 +162,8 @@ export function createLegacySource(win = globalThis) {
       model: () => win.CWLCloudStats?.getModel?.() ?? INACTIVE_STATS,
       subscribe: cb => { win.addEventListener?.("cwl:stats-model", cb); return () => win.removeEventListener?.("cwl:stats-model", cb); },
       load: force => win.CWLCloudStats?.load?.(force === true) ?? Promise.resolve(),
+      /** Second instance of the existing comparison/history/ranked panels in a container of the shell (same module and model). */
+      mountEmbedded: (root, opts) => win.CWLCloudStats?.mountEmbedded?.(root, opts) ?? null,
     },
     initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : { ...emptyWorkspace(), loading: Boolean(d.loading) }; },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },

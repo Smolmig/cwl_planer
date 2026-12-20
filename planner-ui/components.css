@@ -305,3 +305,21 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{display:none!important}
 .pl-minor>summary{cursor:pointer;color:var(--pl-gold-text);padding:6px 0}
 .pl-audit{border-top:1px solid var(--pl-line);padding:8px 0}.pl-audit ul{margin:6px 0 0 18px;padding:0;color:var(--pl-muted);font-size:13px}.pl-audit summary{cursor:pointer}
+
+/* Bridge for the existing statistics panels (Vergleich, Verlauf, Ranked) that run a second time inside the shell: the old colour tokens map onto the Obsidian
+   tokens, controls take the shell's shape. The module's markup stays the single source; only appearance is adapted here. */
+.pl-sxembed{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
+  display:grid;gap:var(--pl-gap);min-width:0;color:var(--pl-text)}
+.pl-sxembed>section{background:var(--pl-panel);border:1px solid var(--pl-line);border-radius:var(--pl-radius);padding:var(--pl-pad);min-width:0}
+.pl-sxembed>section[hidden]{display:none}
+.pl-sxembed .sx{--sxBg:var(--pl-raised);font-size:14px}
+.pl-sxembed .sx button,.pl-sxembed .sx select,.pl-sxembed .sx input,.pl-sxembed button,.pl-sxembed select,.pl-sxembed input{border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);min-height:var(--pl-touch);font:inherit;transition:border-color var(--pl-fast),background var(--pl-fast),color var(--pl-fast)}
+.pl-sxembed .sx button:hover,.pl-sxembed button:hover{border-color:var(--pl-gold-line);background:var(--pl-hover)}
+.pl-sxembed .sx button[aria-pressed="true"],.pl-sxembed button[aria-pressed="true"],.pl-sxembed [aria-current="true"]{border-color:var(--pl-gold-line);background:var(--pl-gold-soft);color:var(--pl-gold-text)}
+.pl-sxembed .sx :focus-visible,.pl-sxembed :focus-visible{outline:2px solid var(--pl-gold);outline-offset:2px}
+.pl-sxembed .sx a,.pl-sxembed .sx button.sxLink,.pl-sxembed [data-action="open"]{color:var(--pl-gold-text)}
+.pl-sxembed .sx small,.pl-sxembed small,.pl-sxembed .stats-note{color:var(--pl-muted)}
+.pl-sxembed .sx h3,.pl-sxembed .sx h4,.pl-sxembed h3{font-size:16px;letter-spacing:-.02em;color:var(--pl-text)}
+.pl-sxembed .sx dialog,.pl-sxembed dialog.sx{background:var(--pl-panel);color:var(--pl-text);border:1px solid var(--pl-line-strong);border-radius:18px;box-shadow:0 30px 90px #000a}
+.pl-sxembed dialog.sx::backdrop{background:var(--pl-backdrop)}
+.pl-sxembed .sx select{padding-right:34px}

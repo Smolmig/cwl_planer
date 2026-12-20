@@ -337,7 +337,8 @@ test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik laeuft in der b
   const page=await withMounted(browser,s.address().port);
   await installCloud(page);await mountShell(page);
   const go=async(hash,route)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle())};
-  await go("#/statistik/vergleich","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  await go("#/statistik/vergleich","statistik");await page.waitForSelector('#app-shell-root [data-key="stats-tab:vergleich"]',{timeout:10000});
+  assert.equal(await page.locator("#app-shell-root #view-stats").count(),0,"Vergleich läuft nicht mehr im Alt-Rahmen");
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").evaluate(e=>e.querySelector(".pl-empty,.pl-state")?.textContent||""),/Noch keine Kriegsdaten/);
   await go("#/clan-konto","clan-konto");await page.waitForFunction(()=>/Clan & Konto/.test(document.querySelector("#app-shell-root .pl-main")?.textContent||""),null,{timeout:10000});
   assert.equal(await page.locator("#app-shell-root #view-account").count(),0,"Clan & Konto ist nativ und nicht mehr eingebettet");
@@ -609,7 +610,7 @@ test("Bestehende Ansichten im Shell-Rahmen: Einstellungen/Regeln laeuft im Shell
  }finally{await browser.close();s.close()}
 });
 
-test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet statt leer gezeigt; Statistik laeuft in der Altansicht",{timeout:180000},async()=>{
+test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet statt leer gezeigt; Vergleich im Shell-Rahmen",{timeout:180000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await withMounted(browser,s.address().port);
@@ -618,7 +619,8 @@ test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet
   assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Gerade nicht verfügbar/);
   assert.equal(await page.locator("#app-shell-root .app").count(),0);
   await page.evaluate(()=>{location.hash="#/statistik/vergleich"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
-  await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  await page.waitForSelector('#app-shell-root [data-key="stats-tab:vergleich"]',{timeout:10000});
+  assert.equal(await page.locator("#app-shell-root #view-stats").count(),0);
   assert.equal(await page.evaluate(()=>window.__planner.store.get().route),"statistik");
  }finally{await browser.close();s.close()}
 });
@@ -962,27 +964,18 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
  assert.equal(parseHash("#/statistik/unbekannt").sub,null);
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
-  const page=await withMounted(browser,s.address().port);
-  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
-  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
-  // the real statistics module of the existing app (empty clan data) provides the panels and the section switch
-  await page.evaluate(async()=>{
-   const {createCloudStats}=await import("./cwl-stats.mjs");
-   const sb={from(){return{select(){return this},eq(){return this},order(){return this},limit(){return Promise.resolve({data:[],error:null})},range(){return Promise.resolve({data:[],error:null})}}},async rpc(){return{data:{rows:[],seasons:[],sync:{}}}}};
-   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",memberTags:[]}),notify:()=>{},confirmAction:async()=>false});
-   await window.testStats.load();
-  });
+  const page=await statsEmbeddedSetup(browser,s.address().port); // real statistics module with fixture war data
   const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle())};
-  const active=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-stats-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.statsPanel));
-  await go("#/statistik/vergleich");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
-  assert.deepEqual(await active(),["compare"]);
-  assert.equal(await page.locator("#app-shell-root #statsSectionTabs").isVisible(),false,"die sechs Alt-Reiter sind verborgen, die Shell stellt vier");
+  const embedded=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-embedded-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.embeddedPanel));
+  await go("#/statistik/vergleich");await page.waitForSelector("#app-shell-root .pl-sxembed",{timeout:10000});
+  assert.deepEqual(await embedded(),["compare"]);
+  assert.equal(await page.locator("#app-shell-root #statsSectionTabs").count(),0,"die sechs Alt-Reiter fehlen, die Shell stellt vier");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
   const expect={"#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked"};
   for(const [hash,panel] of Object.entries(expect)){
-   await go(hash);assert.deepEqual(await active(),[panel],hash);
-   assert.equal(await page.evaluate(()=>window.CWLCloudStats.getSection()),panel);
-   assert.equal(await page.locator("#app-shell-root #view-stats.active").count(),1,"die Statistik bleibt aktiv beim Wechsel des Reiters (kein neues Öffnen)");
+   await go(hash);assert.deepEqual(await embedded(),[panel],hash);
+   assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1,"eine Instanz bleibt beim Wechsel des Reiters bestehen");
+   assert.equal(await page.locator("#app-shell-root .app").count(),0);
   }
   // Ueberblick is native (no old view in the frame); the old panels are only mounted for the other tabs
   await go("#/statistik");assert.equal(await page.locator("#app-shell-root .app").count(),0);
@@ -999,7 +992,7 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-second:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Verlauf & Kriegsarchiv","Ranked"]);
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:verlauf"]').getAttribute("aria-selected"),"true");
   await page.locator('#app-shell-root [data-key="stats-tab:vergleich"]').click();await page.evaluate(()=>window.__planner.whenIdle());
-  assert.deepEqual(await active(),["compare"]);
+  assert.deepEqual(await embedded(),["compare"]);
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
@@ -1253,5 +1246,91 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
   await local.evaluate(()=>{location.hash="#/einsaetze/alle"});await local.waitForFunction(()=>{const st=window.__planner.store.get();return st.route==="einsaetze"&&st.sub==="alle"},null,{timeout:10000});await local.evaluate(()=>window.__planner.whenIdle());
   for(const o of [{},{legacy:"zero"},{legacy:"played"},{legacy:"future"},{query:"Spieler 2"}])await summaryCompare(local,"lokal",o);
   assert.deepEqual(local.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+const statsEmbeddedSetup=async(browser,port)=>{
+ const page=await withMounted(browser,port);
+ await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+ await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-tokens.css"),"utf8")+fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
+ await page.evaluate(async src=>{
+  const {members,sb}=new Function("return ("+src+")()")();
+  const sideA={count:22,limit:24,complete:true,hasLog:true,trophies:263,totalTrophies:285,averageTrophies:263/22,averageDestruction:84,destructionSamples:22,averageStars:2.1,starSamples:22,tripleRate:3/22,triples:3,tripleSamples:22,trophySamples:22,creditTrophies:22,unloggedCredit:22,unloggedCreditSlots:2};
+  const summary={seasonId:"1796014800",groupTag:"#Q9QL",source:"leaguegroup",phase:"finished",name:"Beispiel mit längerem Spielernamen",tierName:"Legend League III",tierId:105000034,mode:"legend_modified",placement:29,totalTrophies:1014,townHallLevel:18,attack:{...sideA,count:24,trophies:729,averageTrophies:729/24,tripleRate:8/24,triples:8,tripleSamples:24},defense:sideA};
+  const row={player_tag:"#8PYL",summary,active:false};
+  const roster=[row,...["Beispiel Zwei","Beispiel Drei","Beispiel Vier","Beispiel Fünf"].map((name,i)=>({...row,player_tag:"#22"+i,summary:{...summary,name,totalTrophies:998-i*17,townHallLevel:19}}))];
+  const log=(scores,key)=>scores.map((trophies,i)=>({kind:"battle",opponent:"Testgegner "+key+(i?" "+i:""),stars:2,destruction:80,trophies,at:"2026-11-30T12:15:00Z"}));
+  sb.rpc=async(name,args)=>{
+   if(name==="cwl_ranked_overview")return{data:{rows:roster,seasons:[summary.seasonId],sync:{last_success_at:new Date().toISOString(),errors:0}}};
+   return{data:{history:[row],detail:{...row,attack_rows:log([15,28,26,40],"A"),defense_rows:log([13,9,18],"B")}}};
+  };
+  const {createCloudStats}=await import("./cwl-stats.mjs");
+  document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");
+  window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",clanTag:null,clanName:"Sternenbund",memberTags:members.map(m=>m.playerTag),memberProfiles:members.map(m=>({playerTag:m.playerTag,name:m.name,townHall:m.townHall}))}),notify:()=>{},confirmAction:async()=>false});
+  await window.testStats.load();
+ },statsFixtureScript.toString());
+ return page;
+};
+test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel (Anzeige, Umschalter, Auswahl, Profil), eine Berechnung",{timeout:300000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await statsEmbeddedSetup(browser,s.address().port);
+  const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(300)};
+  const norm=html=>html.replace(/\s+/g," ").trim();
+  // legacy panel markup of a section (the old page keeps working next to the shell)
+  const legacy=(section,host)=>page.evaluate(([section,host])=>{window.CWLCloudStats.setSection(section);return document.getElementById(host).innerHTML},[section,host]);
+  const embedded=host=>page.evaluate(host=>document.querySelector('#app-shell-root [data-sx-host="'+host+'"]')?.innerHTML??null,host);
+  await go("#/statistik/vergleich");
+  assert.equal(await page.locator("#app-shell-root .app").count(),0,"keine Altansicht im Rahmen");
+  assert.equal(await page.locator("#app-shell-root #view-stats").count(),0,"kein Alt-Statistikrahmen");
+  assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1);
+  const leg=await legacy("compare","sx-compare"),emb=await embedded("compare");
+  assert.ok(emb&&emb.length>500,"Vergleich zeigt etwas");assert.equal(norm(emb),norm(leg),"Vergleich: gleiche Anzeige wie das Altpanel");
+  // same operations in both: mode switch, form period, swap
+  const clickNth=(scope,n)=>page.evaluate(([scope,n])=>{const root=scope==="legacy"?document.getElementById("sx-compare"):document.querySelector('#app-shell-root [data-sx-host="compare"]');root.querySelector(".sxTabs").querySelectorAll("button")[n].click()},[scope,n]);
+  const nModes=await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="compare"] .sxTabs').querySelectorAll("button").length);
+  assert.ok(nModes>=4,"vier Vergleichsarten");
+  for(let n=1;n<nModes;n++){
+   await clickNth("legacy",n);await clickNth("shell",n);await page.waitForTimeout(150);
+   assert.equal(norm(await embedded("compare")),norm(await page.evaluate(()=>document.getElementById("sx-compare").innerHTML)),"Vergleichsart "+n);
+  }
+  // history
+  await go("#/statistik/verlauf");
+  const legH=await legacy("history","sx-history"),embH=await embedded("history");
+  assert.ok(embH&&embH.length>500);assert.equal(norm(embH),norm(legH),"Verlauf: gleiche Anzeige wie das Altpanel");
+  const archiveBtn='.sxTabs button:nth-child(2)';
+  await page.evaluate(()=>document.querySelector('#sx-history .sxTabs button:nth-child(2)').click());await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="history"] .sxTabs button:nth-child(2)').click());await page.waitForTimeout(200);
+  const a1=await page.evaluate(()=>document.getElementById("sx-history").innerHTML),a2=await embedded("history");
+  assert.equal(norm(a2),norm(a1),"Kriegsarchiv: gleiche Anzeige wie das Altpanel");assert.ok(/Team \d+/.test(a2),"Archiv listet Kriege");
+  // Ranked: same module, a second instance with the same list and detail as the old panel
+  await go("#/statistik/ranked");
+  await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root .ranked-leaderboard li').length>0,null,{timeout:15000});
+  await page.evaluate(()=>window.CWLCloudStats.setSection("ranked"));
+  await page.waitForFunction(()=>document.querySelectorAll('#statsRanked .ranked-leaderboard li').length>0,null,{timeout:15000});
+  const rk=()=>page.evaluate(()=>{const g=r=>({list:r.querySelector(".ranked-results").innerHTML,status:r.querySelector(".ranked-list-status").textContent,sync:r.querySelector(".ranked-sync").textContent,modes:r.querySelector(".ranked-modes").innerHTML,detailHidden:r.querySelector(".ranked-detail").hidden});return{old:g(document.getElementById("statsRanked")),shell:g(document.querySelector('#app-shell-root [data-embedded-panel="ranked"]'))}});
+  let r=await rk();assert.deepEqual(r.shell,r.old,"Ranked: Liste, Status, Umschalter wie im Altpanel");assert.ok(/Beispiel Zwei/.test(r.shell.list));
+  await page.evaluate(()=>{document.querySelector('#statsRanked .ranked-leaderboard [data-ranked-action="tournament"]').click();document.querySelector('#app-shell-root [data-embedded-panel="ranked"] .ranked-leaderboard [data-ranked-action="tournament"]').click()});
+  await page.waitForTimeout(500);
+  const det=()=>page.evaluate(()=>{const g=r=>({hidden:r.querySelector(".ranked-detail").hidden,name:r.querySelector(".ranked-detail-name").textContent,metrics:r.querySelector(".ranked-headline-metrics").innerHTML,body:r.querySelector(".ranked-detail-body").innerHTML});return{old:g(document.getElementById("statsRanked")),shell:g(document.querySelector('#app-shell-root [data-embedded-panel="ranked"]'))}});
+  await page.waitForFunction(()=>!document.querySelector('#app-shell-root [data-embedded-panel="ranked"] .ranked-detail').hidden,null,{timeout:8000}).catch(()=>{});let d=await det();assert.deepEqual([d.old.hidden,d.shell.hidden],[false,false],JSON.stringify([d.old.name,d.shell.name]));assert.deepEqual(d.shell,d.old,"Ranked: Spielerdetail wie im Altpanel");
+  assert.equal(await page.locator("#app-shell-root #statsRanked").count(),0,"keine doppelte Kennung im Rahmen");
+  // player profile opens in the shell instance (dialog of the shell container), not in the hidden old page
+  await go("#/statistik/vergleich");await clickNth("shell",0);await page.waitForTimeout(150);
+  await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="compare"] button.sxTile[data-tag]').click());await page.waitForTimeout(400);
+  const open=await page.evaluate(()=>({shell:document.querySelector('#app-shell-root dialog[data-sx-host="profile"]')?.open,old:document.getElementById("sx-profile").open}));
+  assert.deepEqual(open,{shell:true,old:false},"Profil öffnet in der Shell-Instanz");
+  await page.evaluate(()=>document.querySelector('#app-shell-root dialog[data-sx-host="profile"] [data-action="close"]')?.click());
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+test("Statistik Vergleich/Verlauf: zweite Instanz im Shell-Rahmen (Sicht)",{timeout:240000},async()=>{ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await statsEmbeddedSetup(browser,s.address().port);
+  const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(300)};
+  if(process.env.CWL_SHOT){
+   await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});
+   for(const sub of ["vergleich","verlauf","ranked"]){await go("#/statistik/"+sub);
+    for(const [w,h2] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h2});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(200);await page.screenshot({path:`${process.env.CWL_SHOT}-${sub}-${w}-${th}.png`,fullPage:w===390})}}
+  }
  }finally{await browser.close();s.close()}
 });
