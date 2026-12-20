@@ -58,6 +58,8 @@ export function initialState(opts = {}, source = createEmptySource()) {
     notifications: source.notifications?.model?.() ?? null,
     // Live CWL workspace of the existing app (war days, Clash comparison); null for sources without it.
     live: source.live?.model?.() ?? null,
+    // Season page and plan shortcut of the existing app (group table, rounds, players); null for sources without it.
+    season: source.season?.model?.() ?? null,
   };
 }
 
@@ -384,6 +386,7 @@ export async function mountPlanner(root, opts = {}) {
   }
   source.notifications?.subscribe?.(() => store.set({ notifications: source.notifications.model() }));
   source.live?.subscribe?.(() => store.set({ live: source.live.model() }));
+  source.season?.subscribe?.(() => store.set({ season: source.season.model() }));
   const { route, sub } = parseHash(location.hash);
   store.set({ route, sub });
   enableSpotlight(document.body);

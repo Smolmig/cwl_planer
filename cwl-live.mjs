@@ -2,7 +2,7 @@ import { reconcileCwl, sanitizeSnapshot, tagOf, safeBadgeUrl, cwlAttackRows, rev
 import { evaluateEightStarGoals, findReadOnlyMedalSwap } from "./cwl-medal-goals.mjs?v=1.27.0";
 import { previewVerifiedCwlPause } from "./cwl-verified-pause.mjs?v=1.27.0";
 import { assessCwlLifecycle, preservedCwlRound, normalWarPreparationWindow, hasPriorNormalWar, normalWarAboveRecap } from "./cwl-season-lifecycle.mjs?v=1.31.2";
-import { renderInlineCwlPostseason } from "./cwl-season-view.mjs?v=1.27.0";
+import { renderRecapHtml, postseasonRecapModel } from "./cwl-season-view.mjs?v=1.27.0";
 
 const esc=s=>String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 const statusLabel={preparation:"Vorbereitung",inWar:"Krieg läuft",warEnded:"Beendet"};
@@ -393,6 +393,29 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       clanTag:ctx.clanTag,now:Date.now()
     });
   };
+  // What the Plan shows after a CWL or in a confirmed CWL pause, as plain data (legacy DOM and app shell both draw from it).
+  const monthLabel=season=>{
+    const m=/^(20\d\d)-(0[1-9]|1[0-2])$/.exec(season||"");
+    return m?new Date(Date.UTC(+m[1],+m[2]-1,1)).toLocaleDateString("de-AT",{month:"long",year:"numeric",timeZone:"UTC"}):"Letzte Liga";
+  };
+  function postseasonModel(){
+    const ctx=context(),lc=getLifecycle();
+    const transition=ctx.active&&lc.mode==="transition";
+    const postseason=ctx.active&&(lc.mode==="postseason"||transition);
+    const between=ctx.active&&lc.mode==="idle"&&confirmedNoCwl;
+    if(between&&!postseason)return {kind:"between",scope:ctx.clanId+"|between",summary:"CWL-Pause",title:"Gerade keine CWL",
+      text:"Der nächste CWL-Plan startet automatisch, sobald Clash die neue Liga meldet. Ein laufender Clankrieg wird hier separat angezeigt."};
+    if(!postseason)return null;
+    const season=lc.season||lc.oldSeason||lc.snapshot?.season;
+    const group=lastKnownGroup?.season===season&&lastKnownGroup.clanTag===lc.snapshot?.clanTag?lastKnownGroup:null;
+    const battleOngoing=!!normalWarAboveRecap(current?.currentWar,normalWarPriority);
+    const recap=postseasonRecapModel(ctx.profile,lc.snapshot,group,{...lc,mode:"postseason",season,savedDays:lc.savedDays??0});
+    return {kind:"postseason",scope:ctx.clanId+"|"+season,season,warMode:battleOngoing?"battle":"preparation",battleOngoing,
+      summary:"Letzte CWL · "+monthLabel(season),
+      transition:transition?"Eine neue CWL wurde erkannt. Der vorherige Saisonstand bleibt erhalten, bis der neue Plan sicher übernommen ist.":"",
+      recap,tabKey:{mode:lc.mode,season,warCount:lc.warCount,verifiedAll:lc.verifiedAll,verifiedSeven:lc.verifiedSeven,
+        savedDays:lc.savedDays,rounds:lc.snapshot?.rounds,group:group||null}};
+  }
   // Keep the chosen CWL tab stable across live refreshes and re-renders.
   // A new clan/season resets the disclosure only once, not every API poll.
   const postseasonTabByScope=new Map();
@@ -402,10 +425,8 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
       body=document.getElementById("planCwlPostseasonContent"),
       summary=document.getElementById("planCwlPostseasonSummary");
     if(!view||!host||!body||!summary)return false;
-    const ctx=context(),model=getLifecycle();
-    const transition=ctx.active&&model.mode==="transition";
-    const postseason=ctx.active&&(model.mode==="postseason"||transition);
-    const between=ctx.active&&model.mode==="idle"&&confirmedNoCwl;
+    const ctx=context(),model=getLifecycle(),pm=postseasonModel();
+    const postseason=pm?.kind==="postseason",between=pm?.kind==="between";
     view.classList.toggle("plan-postseason-mode",!!postseason);
     view.classList.toggle("plan-between-cwl-mode",!!between);
     // Transition may already carry a new CWL. Keep its warnings visible.
@@ -425,25 +446,20 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     if(between){
       summary.hidden=true;
       host.open=true;
-      const scope=ctx.clanId+"|between";
+      const scope=pm.scope;
       if(host.dataset.scope!==scope){
         host.dataset.scope=scope;host.open=true;host.dataset.renderKey="";
       }
-      summary.textContent="CWL-Pause";
+      summary.textContent=pm.summary;
       if(host.dataset.renderKey!==scope){
         body.innerHTML='<div class="plan-postseason-results">'+
-          '<h3>Gerade keine CWL</h3>'+
-          '<p class="plan-postseason-hint">Der nächste CWL-Plan startet automatisch, sobald Clash die neue Liga meldet. Ein laufender Clankrieg wird hier separat angezeigt.</p></div>';
+          '<h3>'+pm.title+'</h3>'+
+          '<p class="plan-postseason-hint">'+pm.text+'</p></div>';
         host.dataset.renderKey=scope;
       }
       return true;
     }
-    const season=model.season||model.oldSeason||model.snapshot?.season;
-    const scope=ctx.clanId+"|"+season;
-    const group=lastKnownGroup?.season===season&&
-      lastKnownGroup.clanTag===model.snapshot?.clanTag?lastKnownGroup:null;
-    const battleOngoing=normalWarAboveRecap(current?.currentWar,normalWarPriority);
-    const warMode=battleOngoing?"battle":"preparation";
+    const scope=pm.scope,battleOngoing=pm.battleOngoing,warMode=pm.warMode;
     summary.hidden=!battleOngoing;
     if(host.dataset.scope!==scope){
       host.dataset.scope=scope;
@@ -459,25 +475,14 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     // An earlier manual collapse must not survive after the normal CW
     // disappears. Otherwise the entire Plan page could look empty.
     if(!battleOngoing)host.open=true;
-    const dateMatch=/^(20\d\d)-(0[1-9]|1[0-2])$/.exec(season||"");
-    const date=dateMatch?new Date(Date.UTC(+dateMatch[1],+dateMatch[2]-1,1)):null;
-    const label=date?date.toLocaleDateString("de-AT",{
-      month:"long",year:"numeric",timeZone:"UTC"}):"Letzte Liga";
-    summary.textContent="Letzte CWL · "+label;
+    summary.textContent=pm.summary;
     const tab=postseasonTabByScope.get(scope)||"rounds";
-    const key=ctx.clanId+"|"+JSON.stringify({
-      mode:model.mode,season,warCount:model.warCount,verifiedAll:model.verifiedAll,verifiedSeven:model.verifiedSeven,
-      savedDays:model.savedDays,rounds:model.snapshot?.rounds,
-      group:group||null,tab
-    });
+    const key=ctx.clanId+"|"+JSON.stringify({...pm.tabKey,tab});
     if(host.dataset.renderKey!==key){
       const priorFocus=body.contains(document.activeElement)?
         document.activeElement.closest("[data-postseason-tab]")?.dataset.postseasonTab:null;
-      body.innerHTML=(transition?
-        '<p class="plan-postseason-hint">Eine neue CWL wurde erkannt. Der vorherige Saisonstand bleibt erhalten, bis der neue Plan sicher übernommen ist.</p>':'')+
-        renderInlineCwlPostseason(ctx.profile,model.snapshot,group,{
-         ...model,mode:"postseason",season,savedDays:model.savedDays??0
-        },tab);
+      body.innerHTML=(pm.transition?'<p class="plan-postseason-hint">'+pm.transition+'</p>':'')+
+        renderRecapHtml(pm.recap,tab);
       if(priorFocus)body.querySelector('[data-postseason-tab="'+priorFocus+'"]')
         ?.focus({preventScroll:true});
       host.dataset.renderKey=key;
@@ -1275,8 +1280,10 @@ export function createCwlLive({sb,context,storage,notify,onStatus,onSnapshot,onI
     const base={fetching,offlineReason:offlineReason||"",days:{}};
     if(!ctx.active||!ctx.clanId||!ctx.hasClanTag)return {...base,mode:"off"};
     const lc=getLifecycle();
-    if(lc.mode==="postseason"||lc.mode==="transition")return {...base,mode:"postseason"};
-    if(lc.mode==="idle"&&confirmedNoCwl)return {...base,mode:"between"};
+    if(lc.mode==="postseason"||lc.mode==="transition"||(lc.mode==="idle"&&confirmedNoCwl)){
+      const {tabKey,...rest}=postseasonModel()||{};
+      return {...base,mode:lc.mode==="idle"?"between":"postseason",recap:rest.kind?rest:null};
+    }
     const info=effective();
     if(!info)return {...base,mode:"empty"};
     const fresh=isFresh(ctx,info);

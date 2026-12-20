@@ -5,7 +5,7 @@ import { createCloudPortableBackupUI } from "./cloud-portable-backup-ui.mjs?v=1.
 import { createCwlLive } from "./cwl-live.mjs?v=1.74.0";
 import { createCloudStats } from "./cwl-stats.mjs?v=1.74.0";
 import { createCurrentWarOverview } from "./cwl-current-war.mjs?v=1.74.0";
-import { createCwlSeasonView } from "./cwl-season-view.mjs?v=1.74.0";
+import { createCwlSeasonView, seasonPageModel } from "./cwl-season-view.mjs?v=1.74.0";
 import { createCwlGroupArchiveView } from "./cwl-group-archive.mjs?v=1.74.0";
 import { createArchivedCwlRecapView } from "./cwl-archive-recap.mjs?v=1.74.0";
 
@@ -1501,15 +1501,15 @@ const seasonViewOptions={
  refresh:()=>live.refresh()
 };
 // Second instances of the same views in containers of the new app shell (same functions and data, no ids of the old page).
-const embeddedViews={season:new Set(),archive:new Set()};
+const embeddedViews={archive:new Set()};
 const legacyGroupArchive=createCwlGroupArchiveView(groupArchiveOptions);
 window.CWLGroupArchive={...legacyGroupArchive,
  invalidate(){legacyGroupArchive.invalidate();for(const view of embeddedViews.archive)view.invalidate()}};
 const legacySeasonView=createCwlSeasonView(seasonViewOptions);
-window.CWLSeasonView={...legacySeasonView,render(){legacySeasonView.render();for(const view of embeddedViews.season)view.render()}};
+window.CWLSeasonView={...legacySeasonView,render(){legacySeasonView.render();window.dispatchEvent(new Event("cwl:season"))}};
+// Read model of the season page for the app shell (same function as the old page draws from); refresh is the same button action.
+cloud.season={model:()=>seasonPageModel(seasonViewOptions),refresh:()=>{if(seasonViewOptions.isConnected())seasonViewOptions.refresh?.()}};
 cloud.embed={
- season(elements){const view=createCwlSeasonView({...seasonViewOptions,elements});embeddedViews.season.add(view);view.render();
-  return {...view,destroy(){embeddedViews.season.delete(view)}}},
  archive(elements){const view=createCwlGroupArchiveView({...groupArchiveOptions,elements});embeddedViews.archive.add(view);
   return {...view,destroy(){embeddedViews.archive.delete(view)}}},
  /* Discord and multi-account attributes of the clan management: the same view module as the existing page, created into a container of the shell. */

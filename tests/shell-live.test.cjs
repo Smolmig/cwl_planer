@@ -405,3 +405,21 @@ test("Warnungen und Kriegstag-Auswahl der Pruefung: Datenluecken, Verbindungsfeh
   assert.deepEqual([two.errors,partial.errors,dead.errors],[[],[],[]]);
  }finally{await browser.close();s.close()}
 });
+
+test("Plan: Einstieg „CWL aktuell“ zeigt denselben Hinweistext wie die Altseite und fuehrt zur nativen Saison",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await openLive(browser,s.address().port);
+  const legacy=await page.evaluate(()=>({hidden:document.getElementById("planCwlSeasonEntry").hidden,hint:document.getElementById("planCwlSeasonHint").textContent}));
+  assert.equal(legacy.hidden,false);assert.match(legacy.hint,/^[A-ZÄÖÜ][a-zäöü]+ 20\d\d · \d+ von 7 Gegnern bekannt$|^[A-ZÄÖÜ][a-zäöü]+ 20\d\d · \d+ Clans/,"Monat Jahr · Stand (absolut)");
+  await mountShell(page);await gotoPlan(page);
+  assert.equal(norm(await page.locator(key("plan-season")).textContent()),norm("Gruppenstand und Runden"+legacy.hint),"Hinweistext wie die Altseite");
+  await page.locator(key("plan-season")).click();await page.waitForSelector(key("season-caption"));await idle(page);
+  assert.match(norm(await page.locator(key("season-caption")).textContent()),/aus Clash abgerufen/);
+  // the old page hides the entry once the season is ignored; the shell follows the model
+  await page.evaluate(()=>{const st=window.__planner.store.get().season;window.__planner.store.set({season:{...st,shortcut:false}})});
+  await page.evaluate(()=>{location.hash="#/plan"});await page.waitForSelector(bare("day:1"));await idle(page);
+  assert.equal(await page.locator(key("plan-season")).count(),0,"Einstieg nur wenn das Modell ihn vorsieht");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});

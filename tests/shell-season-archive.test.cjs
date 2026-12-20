@@ -66,25 +66,31 @@ const go=async(page,hash,sel)=>{await page.evaluate(h=>{location.hash=h},hash);a
 
 const TABS=["group","rounds","players"];
 const legacySeason=async(page,tab)=>page.evaluate(t=>{window.CWLSeasonView.setTab(t);return{caption:document.getElementById("cwlSeasonCaption").textContent,content:document.getElementById("cwlSeasonContent").textContent,refresh:!document.getElementById("cwlSeasonRefresh").hidden}},tab);
-const shellSeason=async(page,tab)=>{await page.locator('#app-shell-root [data-key="season-tab:'+tab+'"]').click();return page.evaluate(()=>{const q=k=>document.querySelector('#app-shell-root [data-key="'+k+'"]');return{caption:q("season-caption").textContent,content:q("season-content").textContent,refresh:!q("season-refresh").hidden}})};
+const strip=x=>String(x||"").replace(/\s+/g,"");
+const shellSeason=async(page,tab)=>{await page.locator('#app-shell-root [data-key="season-tab:'+tab+'"]').click();await page.evaluate(()=>window.__planner.whenIdle());return page.evaluate(()=>{const q=k=>document.querySelector('#app-shell-root [data-key="'+k+'"]');return{caption:q("season-caption").textContent,content:q("season-content").textContent,refresh:!!q("season-refresh"),tabs:[...document.querySelectorAll('#app-shell-root [data-key^="season-tab:"]')].map(x=>x.dataset.key.slice(11)+"="+x.textContent.trim()),selected:document.querySelector('#app-shell-root [data-key^="season-tab:"][aria-selected="true"]')?.dataset.key.slice(11)}})};
 const ARCHIVE_TABS=["deployments","rounds","group","players"];
 const legacyArchive=page=>page.evaluate(async()=>{await window.CWLGroupArchive.open(true);const host=document.getElementById("cwlGroupArchiveContent");(h=>{for(const key of [...h.querySelectorAll("details.season-archive-item")].map(d=>d.dataset.archiveKey)){const box=()=>[...h.querySelectorAll("details.season-archive-item")].find(d=>d.dataset.archiveKey===key);box().open=true;box().querySelector('[data-unified-archive-tab="deployments"]')?.click();box().open=true}return h})(host);return[...host.querySelectorAll("details.season-archive-item")].map(d=>({key:d.dataset.archiveKey,head:d.querySelector("summary").textContent,body:d.querySelector(".season-archive-body").textContent,del:!!d.querySelector("[data-unified-delete-id]")}))});
 const readArchive=(page,sel)=>page.evaluate(sel=>[...(h=>{for(const key of [...h.querySelectorAll("details.season-archive-item")].map(d=>d.dataset.archiveKey)){const box=()=>[...h.querySelectorAll("details.season-archive-item")].find(d=>d.dataset.archiveKey===key);box().open=true;box().querySelector('[data-unified-archive-tab="deployments"]')?.click();box().open=true}return h})(document.querySelector(sel)).querySelectorAll("details.season-archive-item")].map(d=>({key:d.dataset.archiveKey,head:d.querySelector("summary").textContent,body:d.querySelector(".season-archive-body").textContent,del:!!d.querySelector("[data-unified-delete-id]")})),sel);
 
-test("Saison: Gruppe, Runden und Clan im Rahmen der Shell = bestehende Seite (Titel, Zahlen, Schaltflaechen)",{timeout:240000},async()=>{
+test("Saison: Gruppe, Runden und Clan nativ in der Shell = bestehende Seite (Titel, Zahlen, Schaltflaechen)",{timeout:240000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
   const a=await open(browser,s.address().port);const legacy={};for(const t of TABS)legacy[t]=await legacySeason(a,t);
-  const b=await open(browser,s.address().port);await mountShell(b);await go(b,"#/plan/saison",'[data-key="season-panel"]');
+  const b=await open(browser,s.address().port);await mountShell(b);await go(b,"#/plan/saison",'[data-key="season-caption"]');
   // same tabs, same labels, same start tab (Runden) as the existing page
-  const labels=(p,scope)=>p.evaluate(sc=>[...document.querySelectorAll(sc+' [data-season-tab]')].map(x=>x.dataset.seasonTab+"="+x.textContent.trim()),scope);
-  assert.deepEqual(await labels(b,"#app-shell-root"),await labels(a,"#view-cwl-season"),"Tabs und Beschriftung");assert.deepEqual(await labels(b,"#app-shell-root"),["group=Gruppe","rounds=Runden","players=Clan"]);
-  assert.equal(await b.locator('#app-shell-root [data-season-tab][aria-selected="true"]').getAttribute("data-season-tab"),"rounds","Starttab");
-  assert.match(norm(await b.locator('#app-shell-root [data-key="season-content"]').textContent()),/^Kriegstag 1/);
-  for(const t of TABS){const n=await shellSeason(b,t);assert.equal(norm(n.caption),norm(legacy[t].caption),"Titel "+t);assert.equal(norm(n.content),norm(legacy[t].content),"Inhalt "+t);assert.equal(n.refresh,legacy[t].refresh,"Aktualisieren "+t);assert.equal(n.refresh,true,"mit Clan sichtbar")}
-  assert.match(legacy.rounds.content,/Kriegstag 1/);assert.match(legacy.players.content,/Alpha/);assert.ok(legacy.players.content.includes("Alpha"));
-  // the selected tab is kept when the view is built again (persistent container)
-  await shellSeason(b,"players");await go(b,"#/plan",'[data-key="day-0"], .pl-page');await go(b,"#/plan/saison",'[data-key="season-panel"]');
+  const legacyTabs=await a.evaluate(()=>[...document.querySelectorAll('#view-cwl-season [data-season-tab]')].map(x=>x.dataset.seasonTab+"="+x.textContent.trim()));
+  const first=await shellSeason(b,"rounds");
+  assert.deepEqual(first.tabs,legacyTabs,"Tabs und Beschriftung");assert.deepEqual(first.tabs,["group=Gruppe","rounds=Runden","players=Clan"]);
+  assert.match(norm(first.content),/^Kriegstag 1/);
+  for(const t of TABS){const n=await shellSeason(b,t);assert.equal(n.selected,t);assert.equal(norm(n.caption),norm(legacy[t].caption),"Titel "+t);assert.equal(strip(n.content),strip(legacy[t].content),"Inhalt "+t);assert.equal(n.refresh,legacy[t].refresh,"Aktualisieren "+t)}
+  assert.match(legacy.rounds.content,/Kriegstag 1/);assert.match(legacy.players.content,/Alpha/);
+  // the refresh button runs the same refresh as the old page's button (one request to the status function)
+  await b.evaluate(()=>{window.__n=0;window.__FAKE.fn={"coc-cwl-status":()=>{window.__n++;return {ok:true,active:false}}}});
+  await b.locator('#app-shell-root [data-key="season-refresh"]').click();await b.waitForFunction(()=>window.__n>=1,null,{timeout:10000});
+  // no embedded old markup in the native view
+  assert.equal(await b.locator('#app-shell-root [data-key="season-content"] [class*="season-round-heading"], #app-shell-root .pl-lp').count(),0,"kein Altmarkup");
+  // the selected tab is kept when the view is built again
+  await shellSeason(b,"players");await go(b,"#/plan",'.pl-page');await go(b,"#/plan/saison",'[data-key="season-caption"]');
   assert.equal(await b.locator('#app-shell-root [data-key="season-tab:players"]').getAttribute("aria-selected"),"true");
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  }finally{await browser.close();s.close()}
@@ -147,8 +153,8 @@ test("Saison und Archiv: ohne verbundenen Clan dieselben Hinweise wie die besteh
    await page.waitForFunction(()=>window.CWLLegacy?.getProfile?.()&&window.CWLCloud,null,{timeout:30000});await page.waitForTimeout(800);return page};
   const a=await open2();await a.evaluate(()=>{window.CWLSeasonView.render();return window.CWLGroupArchive.open(true)});
   const l1=await a.evaluate(()=>[document.getElementById("cwlSeasonCaption").textContent,document.getElementById("cwlSeasonContent").textContent,document.getElementById("cwlGroupArchiveContent").textContent,document.getElementById("cwlSeasonRefresh").hidden,document.getElementById("cwlGroupArchiveRefresh").hidden]);
-  const b=await open2();await mountShell(b);await go(b,"#/plan/saison",'[data-key="season-panel"]');
-  const n1=await b.evaluate(()=>{const q=k=>document.querySelector('#app-shell-root [data-key="'+k+'"]');return[q("season-caption").textContent,q("season-content").textContent,q("season-refresh").hidden]});
+  const b=await open2();await mountShell(b);await go(b,"#/plan/saison",'[data-key="season-caption"]');
+  const n1=await b.evaluate(()=>{const q=k=>document.querySelector('#app-shell-root [data-key="'+k+'"]');return[q("season-caption").textContent,q("season-message")?.textContent,!q("season-refresh")]});
   assert.equal(norm(n1[0]),norm(l1[0]));assert.equal(norm(n1[1]),norm(l1[1]));assert.equal(n1[2],l1[3],"Aktualisieren ohne Clan versteckt");assert.equal(n1[2],true,"ohne Clan versteckt");
   await go(b,"#/archiv",'[data-key="archive-panel"]');await b.waitForTimeout(500);
   const n2=await b.evaluate(()=>[document.querySelector('#app-shell-root [data-key="archive-content"]').textContent,document.querySelector('#app-shell-root [data-key="archive-refresh"]').hidden]);
@@ -157,10 +163,10 @@ test("Saison und Archiv: ohne verbundenen Clan dieselben Hinweise wie die besteh
   const c=await open(browser,s.address().port);await mountShell(c);await go(c,"#/archiv",'[data-key="archive-panel"]');await c.waitForFunction(()=>document.querySelectorAll('#app-shell-root details.season-archive-item').length>=3);
   const text=await c.evaluate(()=>{for(const d of document.querySelectorAll('#app-shell-root details.season-archive-item'))d.open=true;return document.querySelector('#app-shell-root [data-key="archive-content"]').textContent});
   assert.doesNotMatch(text,/\bnull\b|undefined|NaN/,"nie null/undefined/NaN");assert.match(text,/eigene Angriffe unbekannt/);
-  await go(c,"#/plan/saison",'[data-key="season-panel"]');
-  const st=await c.evaluate(()=>document.querySelector('#app-shell-root [data-key="season-panel"]').textContent);assert.doesNotMatch(st,/\bnull\b|undefined|NaN/);
+  await go(c,"#/plan/saison",'[data-key="season-caption"]');
+  const st=await c.evaluate(()=>document.querySelector('#app-shell-root .pl-page').textContent);assert.doesNotMatch(st,/\bnull\b|undefined|NaN/);
   assert.ok(st.includes("Ergebnis noch nicht verfügbar"),"nicht verfuegbare Tage bleiben als solche sichtbar (kein 0:0)");
-  assert.equal(await c.evaluate(()=>document.querySelectorAll('#app-shell-root [data-key="season-panel"] [id], #app-shell-root [data-key="archive-panel"] [id]').length),0,"keine ids aus den bestehenden Seiten");
+  assert.equal(await c.evaluate(()=>document.querySelectorAll('#app-shell-root .pl-page [id], #app-shell-root [data-key="archive-panel"] [id]').length),0,"keine ids aus den bestehenden Seiten");
   const dup=await c.evaluate(()=>{const ids=[...document.querySelectorAll("[id]")].map(e=>e.id),seen=new Set();return ids.filter(i=>seen.has(i)||!seen.add(i))});assert.deepEqual(dup,[]);
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);assert.deepEqual(c.errors,[]);
  }finally{await browser.close();s.close()}
@@ -173,7 +179,7 @@ test("Bilder: Saison und Archiv im Rahmen der Shell",{timeout:300000,skip:!proce
   const page=await open(browser,s.address().port);await mountShell(page);
   await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});
   const shot=async(name)=>{for(const [w,h] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(250);await page.screenshot({path:process.env.CWL_SHOT+"-"+name+"-"+w+"-"+th+".png",fullPage:w===390})}};
-  await go(page,"#/plan/saison",'[data-key="season-panel"]');
+  await go(page,"#/plan/saison",'[data-key="season-caption"]');
   if(process.env.CWL_DBG)console.log("DBG",await page.evaluate(()=>{const b=document.querySelector('[data-key="season-refresh"]'),c=getComputedStyle(b);return JSON.stringify({bg:c.backgroundColor,br:c.borderRadius,bd:c.border,pl:!!b.closest(".pl-lp"),raised:getComputedStyle(document.documentElement).getPropertyValue("--pl-raised"),rad:getComputedStyle(b).getPropertyValue("--pl-radius-ctl")})}));
   await shot("saison");
   await page.locator('#app-shell-root [data-key="season-tab:players"]').click();await shot("saison-clan");

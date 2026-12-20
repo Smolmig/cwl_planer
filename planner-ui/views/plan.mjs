@@ -7,6 +7,7 @@ import { guestBanner } from "../components/guest-notice.mjs";
 import { draftBanner, reviewPanel } from "../components/save-status.mjs";
 import { liveDaySection, liveSelectedView, clashLineupItems } from "../components/live-day.mjs";
 import { liveOverview } from "../components/live-overview.mjs";
+import { recapSection } from "../components/season-views.mjs";
 import { planToolsModel, planToolsPanel, planPerformance, copyChangesButton, whyButton } from "../components/plan-tools.mjs";
 
 export const planModel = state => {
@@ -28,6 +29,9 @@ export function renderPlan(ctx) {
     h("div", {}, h("span", { class: "pl-eyebrow", text: "Planung" }), h("h1", { text: "CWL-Plan" }),
       h("p", { class: "pl-sub", text: `${state.clan.name} · ${state.playedDays.length}/${state.days ?? 7} gespielt` })),
     h("div", { class: "pl-actions" }, ctx.helpButton("plan"))));
+  // After a CWL and in a confirmed CWL pause the old page shows only the recap (or the pause note): the overview with its buttons, day cards, day bar and review panel are hidden.
+  const recap = recapSection(ctx);
+  if (recap) { page.append(...[draftBanner(ctx), guestBanner(ctx)].filter(Boolean), recap); return page; }
   page.append(...[draftBanner(ctx), reviewPanel(ctx), guestBanner(ctx)].filter(Boolean));
 
   if (plan.status === "provisional") {
@@ -92,7 +96,7 @@ export function renderPlan(ctx) {
     h("div", { class: "pl-kpis" }, kpi(part.length, "Teilnehmer"), kpi(state.members.filter(m => m.fixed && m.participating).length, "Fixspieler"), kpi(state.cwl.size, "pro Krieg"), kpi(rotation(part.length, state.cwl.size, state.days ?? 7), "Rotation")),
     h("p", { class: "pl-hint", style: "margin-top:6px", text: state.planSource === "app" ? "Die Teamgröße kommt aus den Einstellungen dieses Plans." : "Größe laut Clash-Saisondaten bestätigt (Vorschau: Fixture). Sie lässt sich nicht manuell ändern." }));
 
-  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, liveOverview(ctx), surface({}, daybar), ...dayCards), h("div", { class: "pl-stack" }, side, planToolsPanel(ctx), !state.localProfile && ctx.source.embed?.season ? surface({ flush: true, title: "CWL aktuell" }, list([row({ title: "Gruppenstand und Runden", sub: "Aktuelle Liga im Überblick (bestehende Ansicht)", lead: "archive", chevron: true, onClick: () => ctx.navigate("plan", "saison"), key: "plan-season" })])) : null, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
+  page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" }, liveOverview(ctx), surface({}, daybar), ...dayCards), h("div", { class: "pl-stack" }, side, planToolsPanel(ctx), !state.localProfile && state.season?.state === "ready" && state.season.shortcut ? surface({ flush: true, title: "CWL aktuell" }, list([row({ title: "Gruppenstand und Runden", sub: state.season.hint, lead: "archive", chevron: true, onClick: () => ctx.navigate("plan", "saison"), key: "plan-season" })])) : null, state.role !== "guest" ? null : lockedPanel({ title: "Intelligenter Planer", reason: "Mit Konto und verbundenem Clan verfügbar." }))));
   return page;
 }
 

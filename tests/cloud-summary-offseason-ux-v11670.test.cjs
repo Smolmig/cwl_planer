@@ -80,8 +80,8 @@ test("off-season archive button navigates to the real group and plan archives wi
   dom.window.document.getElementById("summaryOpenArchive").click();
   assert.deepEqual(calls,["view:archive","load-archive"],"safe fallback for cached module");
   const live=read("cwl-live.mjs");
-  assert.match(live,/const postseason=ctx\.active&&\(model\.mode==="postseason"\|\|transition\)/);
-  assert.match(live,/const between=ctx\.active&&model\.mode==="idle"&&confirmedNoCwl/);
+  assert.match(live,/const postseason=ctx\.active&&\(lc\.mode==="postseason"\|\|transition\)/);
+  assert.match(live,/const between=ctx\.active&&lc\.mode==="idle"&&confirmedNoCwl/);
   assert.match(live,/view\.classList\.toggle\("plan-postseason-mode",!!postseason\)/);
   assert.match(live,/view\.classList\.toggle\("plan-between-cwl-mode",!!between\)/);
   assert.match(app,/#view-plan\.plan-postseason-mode ~ #view-summary \.summary-live-card/);

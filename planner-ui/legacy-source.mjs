@@ -171,13 +171,45 @@ export function liveOverviewFromLegacy(o) {
     jumps: (Array.isArray(o.jumps) ? o.jumps : []).map(j => ({ phase: t(j.phase), label: t(j.label), day: num(j.day), visible: j.visible === true })),
   };
 }
+/** Season/recap view models of cwl-season-view.mjs (group table or opponents, rounds, players). Unknown values stay as text, never numbers. */
+function seasonViewsFromLegacy(v) {
+  const t = x => (x == null ? "" : String(x)), side = s => ({ badge: t(s?.badge), name: t(s?.name) });
+  const arr = a => (Array.isArray(a) ? a : []);
+  const g = v?.group, r = v?.rounds, p = v?.players;
+  const group = g?.kind === "table" ? { kind: "table", title: t(g.title), summary: t(g.summary), explainTitle: t(g.explainTitle), explainText: t(g.explainText), headers: arr(g.headers).map(t),
+      rows: arr(g.rows).map(x => ({ position: t(x.position), tag: t(x.tag), own: x.own === true, badge: t(x.badge), name: t(x.name), wins: t(x.wins), stars: t(x.stars), bonusStars: Number.isInteger(x.bonusStars) ? x.bonusStars : 0, destruction: t(x.destruction) })) }
+    : { kind: "opponents", title: t(g?.title), summary: t(g?.summary), explainTitle: t(g?.explainTitle), explainText: t(g?.explainText), empty: t(g?.empty), opponents: arr(g?.opponents).map(x => ({ badge: t(x.badge), name: t(x.name), label: t(x.label) })) };
+  const rounds = r?.kind === "group" ? { kind: "group", intro: t(r.intro), rounds: arr(r.rounds).map(x => ({ heading: t(x.heading), known: t(x.known), empty: t(x.empty),
+      matches: arr(x.matches).map(m => (m.available === true ? { available: true, own: m.own === true, clan: side(m.clan), score: t(m.score), state: t(m.state), opponent: side(m.opponent) } : { available: false, text: t(m.text) })) })) }
+    : { kind: "own", rounds: arr(r?.rounds).map(x => (x.available === true ? { available: true, heading: t(x.heading), state: t(x.state), stateLabel: t(x.stateLabel), own: side(x.own), score: t(x.score), opponent: side(x.opponent), teamSize: t(x.teamSize), attacks: t(x.attacks) } : { available: false, heading: t(x.heading), text: t(x.text) })) };
+  const players = p?.kind === "table" ? { kind: "table", intro: t(p.intro), explainTitle: t(p.explainTitle), explainText: t(p.explainText), headers: arr(p.headers).map(t), rows: arr(p.rows).map(x => ({ name: t(x.name), rh: t(x.rh), days: t(x.days), attacks: t(x.attacks), stars: t(x.stars), average: t(x.average) })) } : { kind: "empty", text: t(p?.text) };
+  return { group, rounds, players };
+}
+/** Post-CWL recap (Plan page) or CWL pause as the existing cwl-live module describes it. */
+function recapFromLegacy(r) {
+  if (!r || typeof r !== "object") return null;
+  const t = x => (x == null ? "" : String(x));
+  if (r.kind === "between") return { kind: "between", scope: t(r.scope), summary: t(r.summary), title: t(r.title), text: t(r.text) };
+  if (r.kind !== "postseason") return null;
+  const c = r.recap && typeof r.recap === "object" ? r.recap : null;
+  return { kind: "postseason", scope: t(r.scope), season: t(r.season), warMode: r.warMode === "battle" ? "battle" : "preparation", battleOngoing: r.battleOngoing === true, summary: t(r.summary), transition: t(r.transition),
+    recap: c ? { kicker: t(c.kicker), title: t(c.title), status: t(c.status), complete: c.complete === true, hint: t(c.hint), tabs: (Array.isArray(c.tabs) ? c.tabs : []).map(x => ({ id: t(x.id), label: t(x.label) })), views: seasonViewsFromLegacy(c.views) } : null };
+}
+/** Season page (Plan → CWL aktuell): caption, hint for the Plan shortcut and the three views. */
+export function seasonPageFromLegacy(v) {
+  const none = { state: "offline", connected: false, caption: "", message: "", shortcut: false, hint: "", tabs: [], views: null, fresh: false };
+  if (!v || typeof v !== "object") return none;
+  const t = x => (x == null ? "" : String(x)), state = ["offline", "empty", "ready"].includes(v.state) ? v.state : "offline";
+  return { state, connected: v.connected === true, caption: t(v.caption), message: t(v.message), shortcut: v.shortcut === true, hint: t(v.hint), fresh: v.fresh === true, season: t(v.season),
+    tabs: (Array.isArray(v.tabs) ? v.tabs : []).map(x => ({ id: t(x.id), label: t(x.label) })), views: state === "ready" ? seasonViewsFromLegacy(v.views) : null };
+}
 export function liveFromLegacy(v) {
-  const none = { mode: "off", fetching: false, offlineReason: "", season: "", fresh: false, active: false, days: {}, overview: null };
+  const none = { mode: "off", fetching: false, offlineReason: "", season: "", fresh: false, active: false, days: {}, overview: null, recap: null };
   if (!v || typeof v !== "object") return none;
   const days = {};
   for (const [k, d] of Object.entries(v.days && typeof v.days === "object" ? v.days : {})) { const n = Number(k); if (Number.isInteger(n) && n >= 1) days[n] = liveDayFromLegacy(d); }
   return { mode: ["postseason", "between", "empty", "live"].includes(v.mode) ? v.mode : "off", fetching: v.fetching === true, offlineReason: v.offlineReason ? String(v.offlineReason) : "",
-    season: v.season ? String(v.season) : "", fresh: v.fresh === true, active: v.active === true, days, overview: liveOverviewFromLegacy(v.overview) };
+    season: v.season ? String(v.season) : "", fresh: v.fresh === true, active: v.active === true, days, overview: liveOverviewFromLegacy(v.overview), recap: recapFromLegacy(v.recap) };
 }
 
 /** Notifications (bell + dialog) as the existing app's model gives them (CWLCloud.notifications). Authorized, ID-only read markers stay in the existing module. */
@@ -286,7 +318,6 @@ export function createLegacySource(win = globalThis) {
     },
     /** Second instances of existing views (season, archive of past CWL seasons) in containers of the shell: same functions, same data path. */
     embed: {
-      season: els => win.CWLCloud?.embed?.season?.(els) ?? null,
       archive: els => win.CWLCloud?.embed?.archive?.(els) ?? null,
     },
     /** CWL-Goldpass and Grind raffles: same view modules, requests and access rule as the existing page (owner of a Clash-linked clan). Nothing is drawn by the shell itself. */
@@ -321,6 +352,12 @@ export function createLegacySource(win = globalThis) {
     },
     /** Clash comparison of the Kader page on the shell's own nodes (same functions as the existing page: compare, apply, emergency editing, automatic comparison). */
     rosterSync: { embed: els => win.CWLCloud?.embed?.roster?.(els) ?? null },
+    /** Season page (Plan → CWL aktuell): same model function as the existing page draws from; refresh is the same button action. */
+    season: {
+      model: () => seasonPageFromLegacy(win.CWLCloud?.season?.model?.()),
+      subscribe: cb => { win.addEventListener?.("cwl:season", cb); return () => win.removeEventListener?.("cwl:season", cb); },
+      refresh: () => { if (!win.CWLCloud?.season?.refresh) return { ok: false, reason: "unavailable" }; win.CWLCloud.season.refresh(); return { ok: true }; },
+    },
     /** Notifications of the header bell: same model and commands as the dialog of the existing page (changes of other members, proposals to review). */
     live: {
       model: () => liveFromLegacy(win.CWLCloud?.live?.model?.()),
