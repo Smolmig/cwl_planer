@@ -92,6 +92,14 @@ Zu beachten: private Repos sind weiterhin ein Drittanbieter (GitHub), die Kopie 
 
 Alternativen: (b) nur die vorhandene generische Boolean-Benachrichtigung plus Owner-Auswertung (kostet wieder manuelle Abfragen, nicht empfohlen); (c) Discord-Webhook in einen privaten Kanal (neuer Drittanbieter, Schlüssel, schwerer zu durchsuchen).
 
+**Entschieden (Oliver, 20.12.2026):** separates privates Meldungs-Repository ist der Weg. Das Repo wird **noch nicht angelegt**; Umsetzung nachrangig, Fokus bleibt auf der vollständig integrierten neuen TEST-App.
+
+**Auswertung durch berechtigte Agenten (später):** Berechtigte Agenten (Zugriff nur nach ausdrücklicher Freigabe, nur lesend/kommentierend im privaten Repo) dürfen Meldungen sichten und bestehenden Entwicklungsissues im Quellrepo zuordnen. Regeln dafür:
+- Die Zuordnung ist ein Vorschlag mit privatem Verweis; die öffentliche Seite bekommt nur bereinigte, neu formulierte Sachaussagen (technischer Befund, Version, Ansicht), **nie** Freitext, Namen, Tags, Clan-/Konto-IDs, Receipts oder wörtliche Zitate.
+- Ein Verweis vom öffentlichen Issue auf das private ist nur die Nummer (bei Fremden ohne Zugriff nicht auflösbar), kein Inhalt.
+- Vertrauliche Bereiche (Spielerdaten, Konto, Missbrauch) werden nie einem öffentlichen Issue zugeordnet, nur intern zusammengefasst.
+- Zuordnung und Veröffentlichung bleiben Entwickler-/Reviewer-Entscheidung, keine unbeaufsichtigte Automatik; ein Test/Checklistenpunkt prüft vor jedem öffentlichen Kommentar auf Tag-/E-Mail-/Token-Muster.
+
 Grind-Meldungen bleiben wie bisher in ihrer eigenen Inbox (#466).
 
 ## 8. Spam-Schutz
@@ -145,7 +153,7 @@ Aufwandsschätzung: Phasen 2–4 grob 6–9 Tage Entwicklung (inkl. privates Rep
 3. **Captcha** erst bei tatsächlichem Missbrauch.
 4. **Alte Meldefunktion** datensparsamer gestalten, sofern ohne nennenswerte Verzögerung der App-Integration möglich, sonst vorübergehend deaktivieren. Prüfung: Konflikt mit #496 (Abschnitt 11), daher erst nach der Integration; jetzt keine Änderung.
 5. **GitHub-App** (nur Issues, nur die nötigen Repos) und Label `user-report`; öffentliche Issues im Quellrepo.
-6. **Privater Betreiberzugang** ohne Verwaltung im Planer und ohne SQL: Vorschlag privates Meldungs-Repo (Abschnitt 7a). **Noch offen:** Zustimmung zu diesem Weg und zum Anlegen des Repos.
+6. **Privater Betreiberzugang** ohne Verwaltung im Planer und ohne SQL: Vorschlag privates Meldungs-Repo (Abschnitt 7a). **Entschieden:** privates Meldungs-Repo, noch nicht angelegt, Umsetzung nachrangig; Auswertung durch berechtigte Agenten siehe 7a.
 7. **Duplikate** dürfen verschiedene Fehler nie zusammenfassen (Abschnitt 7).
 8. Entwicklungsfokus bleibt auf der App-Architektur (#496); Umsetzung danach.
 
