@@ -1,8 +1,9 @@
 import { h, icon, fmtNum, fmtPct } from "../dom.mjs";
-import { surface, list, chip, segmented, lockedPanel, isUnwired, unwiredNote, loadingState, errorState, emptyState, button, meter, banner } from "../components/ui.mjs";
+import { surface, list, row, chip, segmented, lockedPanel, isUnwired, unwiredNote, loadingState, errorState, emptyState, button, meter, banner } from "../components/ui.mjs";
 import { can, lockReason } from "../permissions.mjs";
 import { EXISTING_APP_URL } from "../nav-config.mjs";
 import { buildOverview, weeklyHitRate, duel } from "../stats-adapter.mjs";
+import { statsTabs } from "../components/stats-tabs.mjs";
 
 // Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
 // trend; "Ranked" stays in its existing module until the v1.74.0 device acceptance (#213) is done.
@@ -20,6 +21,7 @@ export function renderStatistik(ctx) {
   }
   if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", action: button("Clan wählen", { variant: "primary", onClick: () => ctx.navigate("plan"), key: "stat-clan" }), iconName: "statistik" })); return page; }
   if (isUnwired(ctx.source, "stats")) { page.append(unwiredNote("Die Statistik", EXISTING_APP_URL)); return page; }
+  if (ctx.source.stats) return liveStatistik(ctx, page);
   const ds = state.stats.dataState;
   if (ds === "loading") { page.append(loadingState(5)); return page; }
   if (ds === "error") { page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => ctx.set(s => ({ stats: { ...s.stats, dataState: "ready" } })) })); return page; }
@@ -83,4 +85,33 @@ function spark(series, height = 120) {
     svg.insertAdjacentHTML("beforeend", `<path class="area" d="${d} L${x(run.at(-1).i).toFixed(1)} ${height - pad} L${x(run[0].i).toFixed(1)} ${height - pad}Z"/><path class="line" d="${d}"/>`);
   }
   return svg;
+}
+
+// ---- Live data (existing app): the numbers come from the statistics module of the existing app, computed by its own functions. ----
+let live = null; // loaded only for the existing app (needs its statistics modules); the preview and fixture sources never load them
+const tileRow = (label, value) => h("span", {}, label + " ", h("b", { text: String(value) }));
+
+async function liveStatistik(ctx, page) {
+  const { state } = ctx, stats = ctx.source.stats, model = stats.model();
+  page.append(statsTabs(ctx, state.sub));
+  if (state.sub) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
+  if (!model.active) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", iconName: "statistik" })); return page; }
+  if (!model.ready) {
+    if (model.error && !model.loading) page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => stats.load(true) }));
+    else { if (!model.loading) Promise.resolve().then(() => stats.load(false)); page.append(loadingState(5)); }
+    return page;
+  }
+  if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" })); return page; }
+  live ??= await Promise.all([import("../stats-model.mjs"), import("../components/stat-chart.mjs")]).then(([m, c]) => ({ ...m, evidenceFor: m.createEvidenceCache(), statChart: c.statChart }));
+  const { pct, stars, overviewView, evidenceFor, statChart } = live;
+  const view = overviewView(evidenceFor(model, ctx.now()));
+  if (model.collector?.text) page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
+  page.append(
+    surface({ title: "Clan im Überblick", actions: chip("Letzte 30 Tage", "") }, h("div", { class: "pl-pair", "data-key": "stats-tiles" }, view.tiles.map(t =>
+      h("div", { class: "pl-stattile" }, h("b", { text: t.label }), h("strong", { text: pct(t.hitRate) }), h("span", { class: "pl-muted", text: "Dreierquote" }), meter((t.hitRate ?? 0) / 100),
+        tileRow("Angriffe", t.attacks), tileRow("Ø Sterne", stars(t.averageStars)), tileRow(t.unit, t.wars))))),
+    surface({ title: "Dreierquote je Krieg" }, statChart(view.series)),
+    surface({ title: "Spieler im Fokus", flush: true }, view.focus.length ? list(view.focus.map(f => row({ title: f.name, sub: f.label, trail: h("b", { class: "pl-num", text: f.value }), key: "focus:" + f.tag }))) : h("p", { class: "pl-muted", style: "padding:12px 16px", text: "Noch keine sechs Angriffe pro Spieler belegt." }), ),
+    surface({ title: "Ranked" }, h("p", { class: "pl-muted", text: "Teilnahme, Ligen und Wochenleistung findest du im Reiter Verlauf unter Ranked." }), button("Zu Ranked", { variant: "quiet", key: "stats-to-ranked", onClick: () => ctx.navigate("statistik", "ranked") })));
+  return page;
 }

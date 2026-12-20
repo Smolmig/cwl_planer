@@ -337,7 +337,7 @@ test("P2-6: nicht angebundene Teile sagen das ehrlich; Statistik und Konto laufe
   const page=await withMounted(browser,s.address().port);
   await installCloud(page);await mountShell(page);
   const go=async(hash,route)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(r=>window.__planner.store.get().route===r,route,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle())};
-  await go("#/statistik","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  await go("#/statistik/spieler","statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").evaluate(e=>e.querySelector(".pl-empty,.pl-state")?.textContent||""),/Noch keine Kriegsdaten/);
   await go("#/clan-konto","clan-konto");await page.waitForSelector("#app-shell-root #view-account.active",{timeout:10000});
   await go("#/clan-tools","clan-tools");
@@ -616,7 +616,7 @@ test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet
   await page.evaluate(()=>{location.hash="#/clan-tools/verwaltung"});await page.waitForFunction(()=>window.__planner.store.get().sub==="verwaltung",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Gerade nicht verfügbar/);
   assert.equal(await page.locator("#app-shell-root .app").count(),0);
-  await page.evaluate(()=>{location.hash="#/statistik"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
+  await page.evaluate(()=>{location.hash="#/statistik/spieler"});await page.waitForFunction(()=>window.__planner.store.get().route==="statistik",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
   assert.equal(await page.evaluate(()=>window.__planner.store.get().route),"statistik");
  }finally{await browser.close();s.close()}
@@ -973,17 +973,20 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   });
   const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle())};
   const active=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-stats-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.statsPanel));
-  await go("#/statistik");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
-  assert.deepEqual(await active(),["overview"]);
+  await go("#/statistik/spieler");await page.waitForSelector("#app-shell-root #view-stats.active",{timeout:10000});
+  assert.deepEqual(await active(),["players"]);
   assert.equal(await page.locator("#app-shell-root #statsSectionTabs").isVisible(),false,"die sechs Alt-Reiter sind verborgen, die Shell stellt vier");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
-  assert.equal(await page.locator('#app-shell-root [data-key^="stats-second:"]').count(),0,"Überblick hat keine zweite Ebene");
-  const expect={"#/statistik/spieler":"players","#/statistik/form":"form","#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked","#/statistik":"overview"};
+  const expect={"#/statistik/spieler":"players","#/statistik/form":"form","#/statistik/vergleich":"compare","#/statistik/verlauf":"history","#/statistik/ranked":"ranked"};
   for(const [hash,panel] of Object.entries(expect)){
    await go(hash);assert.deepEqual(await active(),[panel],hash);
    assert.equal(await page.evaluate(()=>window.CWLCloudStats.getSection()),panel);
    assert.equal(await page.locator("#app-shell-root #view-stats.active").count(),1,"die Statistik bleibt aktiv beim Wechsel des Reiters (kein neues Öffnen)");
   }
+  // Ueberblick is native (no old view in the frame); the old panels are only mounted for the other tabs
+  await go("#/statistik");assert.equal(await page.locator("#app-shell-root .app").count(),0);
+  assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:ueberblick"]').getAttribute("aria-selected"),"true");
+  assert.equal(await page.locator('#app-shell-root [data-key^="stats-second:"]').count(),0,"Überblick hat keine zweite Ebene");
   await go("#/statistik/form");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-second:"]').evaluateAll(b=>b.map(x=>x.textContent)),["CW & CWL","Spielerform"]);
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:spieler"]').getAttribute("aria-selected"),"true");
@@ -995,6 +998,60 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:verlauf"]').getAttribute("aria-selected"),"true");
   await page.locator('#app-shell-root [data-key="stats-tab:vergleich"]').click();await page.evaluate(()=>window.__planner.whenIdle());
   assert.deepEqual(await active(),["compare"]);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+const statsFixtureScript=()=>{
+ const names="Orion Nova Luna Echo Maple Flint Ruby Amber Pixel Atlas Juno Vega Sky Rocky Raven Jade Sunny Tiger Frost Forest Comet Blitz Coco Thor Ace Hugo".split(" ");
+ const members=names.map((name,i)=>({name,playerTag:"#PYL"+"0289PYLQGRJCUV"[Math.floor(i/14)]+"0289PYLQGRJCUV"[i%14],townHall:i%4?19:18}));
+ const tags=members.map(m=>m.playerTag);
+ const wars=Array.from({length:44},(_,i)=>({war_key:"w"+i,war_type:i%20<7?"cwl":"normal",started_at:new Date(Date.now()-(i+1)*1.4*86400000).toISOString(),team_size:26,source:"import",finalized:true,missed_log_complete:i%5!==0,roster_tags:tags,opponent_name:"Team "+(i+1)}));
+ const attacks=wars.flatMap((w,i)=>members.flatMap((m,j)=>Array.from({length:w.war_type==="cwl"?1:2},(_,k)=>{
+  if(i%11===3&&j%6===0)return null; // undocumented attacks stay unknown, never 0
+  const th=i>12&&j%3===0?18:m.townHall,stars=(j*7+i*3+k)%13<(i%4)+(j%5)?2:3;
+  return{war_key:w.war_key,attacker_tag:m.playerTag,defender_tag:"#Q"+j,defender_name:"Rival "+(j+1),attacker_name:m.name,attacker_th:th,defender_th:(i+j)%7===0?th+1:th,stars,destruction:stars===3?100:80+(j%19),attack_order:k+1}}).filter(Boolean)));
+ const sb={rpc:async()=>({data:{rows:[],seasons:[],sync:{}}}),from(name){const rows=name==="cwl_stat_wars"?wars:name==="cwl_stat_attacks"?attacks:[];return{select(){return this},eq(){return this},order(){return this},limit(){return Promise.resolve({data:[],error:null})},range(a,b){return Promise.resolve({data:rows.slice(a,b+1),error:null})}}}};
+ return{members,wars,attacks,sb};
+};
+test("Statistik Ueberblick nativ: Kacheln, Verlaufspunkte und Spieler im Fokus = Altpanel mit denselben Daten; Unbekanntes bleibt '–'",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ try{
+  const page=await withMounted(browser,s.address().port);
+  await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
+  await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-components.css"),"utf8")});
+  await page.evaluate(async src=>{
+   const {members,sb}=new Function("return ("+src+")()")();
+   const {createCloudStats}=await import("./cwl-stats.mjs");
+   // the old panels need an active #view-stats to draw (they only render when visible)
+   document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");
+   window.testStats=createCloudStats({sb,context:()=>({active:true,clanId:"c1",role:"owner",clanTag:null,clanName:"Sternenbund",memberTags:members.map(m=>m.playerTag),memberProfiles:members.map(m=>({playerTag:m.playerTag,name:m.name,townHall:m.townHall}))}),notify:()=>{},confirmAction:async()=>false});
+   await window.testStats.load();window.CWLCloudStats.setSection("overview");
+  },statsFixtureScript.toString());
+  // legacy panel: what the old view shows
+  const old=await page.evaluate(()=>{
+   const root=document.querySelector("#sx-overview");
+   const tiles=[...root.querySelectorAll(".sxPair .sxTile")].map(t=>({title:t.querySelector("b").textContent.replace(/\s*↗$/,""),rate:t.querySelector("strong").textContent,lines:[...t.querySelectorAll(":scope > span")].map(x=>x.textContent.replace(/\s+/g," ").trim())}));
+   const focus=[...root.querySelectorAll(".sxFocus")].map(b=>({name:b.querySelector("span").firstChild.textContent,label:b.querySelector("small").textContent,value:b.querySelector(":scope > b").textContent.replace(/\s*›$/,"")}));
+   const points=[...root.querySelectorAll(".sxPlot circle[aria-label]")].map(c=>c.getAttribute("aria-label"));
+   return{tiles,focus,points};
+  });
+  assert.equal(old.tiles.length,2);assert.ok(old.focus.length>0,"Fixture muss Spieler im Fokus liefern");assert.ok(old.points.length>10);
+  await page.evaluate(()=>{window.CWLCloud.getRoleLabel=()=>"Besitzer";location.hash="#/statistik"});
+  await page.evaluate(()=>window.__planner.whenIdle());
+  await page.waitForSelector('#app-shell-root [data-key="stats-tiles"]',{timeout:15000});
+  const nat=await page.evaluate(()=>{
+   const root=document.querySelector("#app-shell-root");
+   const tiles=[...root.querySelectorAll('[data-key="stats-tiles"] .pl-stattile')].map(t=>({title:t.querySelector(":scope > b").textContent,rate:t.querySelector("strong").textContent,lines:[...t.querySelectorAll(":scope > span:not(.pl-muted)")].map(x=>x.textContent.replace(/\s+/g," ").trim())}));
+   const focus=[...root.querySelectorAll('[data-key^="focus:"]')].map(r=>({name:r.querySelector(".pl-row-title").textContent,label:r.querySelector(".pl-row-sub").textContent,value:r.querySelector(".pl-num").textContent}));
+   const points=[...root.querySelectorAll(".pl-statchart circle[aria-label]")].map(c=>c.getAttribute("aria-label"));
+   return{tiles,focus,points};
+  });
+  if(process.env.CWL_SHOT){await page.addStyleTag({content:fs.readFileSync(path.join(root,"shell-tokens.css"),"utf8")+"body>.app,body>nav.bottomnav{display:none!important}"});await page.screenshot({path:process.env.CWL_SHOT,fullPage:true})}
+  assert.deepEqual(nat.tiles,old.tiles,"Kacheln");
+  assert.deepEqual(nat.focus,old.focus,"Spieler im Fokus");
+  assert.deepEqual(nat.points.slice().sort(),old.points.slice().sort(),"jeder Verlaufspunkt mit Beschriftung");
+  assert.equal(await page.locator("#app-shell-root .app").count(),0,"der Ueberblick laeuft ohne die Altansicht im Rahmen");
+  assert.ok(!/NaN|undefined/.test(await page.locator("#app-shell-root .pl-main").textContent()));
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

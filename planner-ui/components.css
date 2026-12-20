@@ -261,3 +261,13 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 /* Statistik im Shell-Rahmen: die vier Reiter (Überblick, Spieler, Vergleich, Verlauf) stellt die Shell; die sechs alten Reiter bleiben als Auswahl der Panels verborgen. */
 .pl-legacy-host .app.shell-hosted #statsSectionTabs{display:none}
 .pl-statsframe{margin-bottom:10px}
+/* Statistik Überblick (nativ) */
+.pl-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.pl-stattile{display:grid;gap:6px;align-content:start;padding:2px 0}
+.pl-stattile>b{font-size:13px;color:var(--pl-muted);font-weight:600}
+.pl-stattile>strong{font-size:30px;letter-spacing:-.04em;font-variant-numeric:tabular-nums;line-height:1.1}
+.pl-stattile>span{font-size:13px;color:var(--pl-muted)}.pl-stattile>span b{color:var(--pl-text);font-variant-numeric:tabular-nums}
+.pl-statchart .pl-spark path.line{stroke-width:2}
+.pl-legend{display:flex;flex-wrap:wrap;gap:6px 14px;margin-top:8px;font-size:12px;color:var(--pl-muted)}
+.pl-legend-item{display:inline-flex;align-items:center;gap:6px}.pl-legend-item i{width:10px;height:10px;border-radius:50%;display:inline-block}
+@media(max-width:360px){.pl-pair{grid-template-columns:1fr}}

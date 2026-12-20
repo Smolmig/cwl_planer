@@ -246,6 +246,29 @@ export function highlights(rows, day, forms = [], group) {
   }
   return out;
 }
+/** The numbers of the statistics overview (two tiles, hit-rate series, "Spieler im Fokus"). The legacy panel and the app shell render the same model. */
+export function overviewModel(data, group = null) {
+  const summaries = ["normal", "cwl"].map((type) => data.performance({ type }));
+  const day = Math.floor(Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(data.now)) / DAY);
+  const focus = highlights(data.performance().rows, day, data.ranking(30, "all"), group);
+  const series = summaries.map((s, i) => ({
+    label: i ? "CWL" : "CW",
+    unit: " %",
+    values: s.selected
+      .slice()
+      .reverse()
+      .map((w) => {
+        const hits = s.byWar.get(w.war_key) || [];
+        return {
+          t: Date.parse(w.started_at),
+          keys: [w.war_key],
+          n: hits.length,
+          y: hits.length ? Math.round((100 * hits.filter((a) => a.stars === 3).length) / hits.length) : null,
+        };
+      }),
+  }));
+  return { summaries, focus, series };
+}
 export function sortRows(rows, key, asc = false) {
   if (key === "formIndex" && rows.length && rows[0].windows) {
     const ordered = sortPlayerFormRows(rows, rows[0].days);
@@ -283,6 +306,8 @@ const stars = (n) =>
     ? n.toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : "–";
 const size = () => (globalThis.innerWidth <= 620 ? 6 : globalThis.innerWidth <= 1024 ? 8 : 10);
+/** Number formats of the statistics panels (de-AT, "–" for unknown); the app shell uses the same ones. */
+export const statFormat = { fmt: (n, end = "") => fmt(n, end), pct: (n) => fmt(n, " %"), stars: (n) => stars(n), date: (t) => date(t) };
 const pct = (n) => fmt(n, " %"),
   typeName = (t) => ({ normal: "CW", cwl: "CWL", all: "CW & CWL" })[t];
 const delta = (n) => (n == null ? "–" : (n > 0 ? "+" : "") + n);
@@ -566,33 +591,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const projection=rankProjection();
     const strict=projection.model?.groups || [];
     const selected=strict.find(g=>g.key===states.overview.groups.current) || strict[0];
-    const summaries = ["normal", "cwl"].map((type) => data.performance({ type }));
-    const focus = highlights(
-      data.performance().rows,
-      Math.floor(
-        Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(data.now)) / DAY,
-      ),
-      data.ranking(30, "all"),
-      selected?.comparable ? selected : null,
-    );
-    const series = summaries.map((s, i) => ({
-      label: i ? "CWL" : "CW",
-      unit: " %",
-      values: s.selected
-        .slice()
-        .reverse()
-        .map((w) => {
-          const hits = s.byWar.get(w.war_key) || [];
-          return {
-            t: Date.parse(w.started_at),
-            keys: [w.war_key],
-            n: hits.length,
-            y: hits.length
-              ? Math.round((100 * hits.filter((a) => a.stars === 3).length) / hits.length)
-              : null,
-          };
-        }),
-    }));
+    const { summaries, focus, series } = overviewModel(data, selected?.comparable ? selected : null);
     return `<header><h3>Clan im Überblick</h3><small>Letzte 30 Tage</small></header><div class="sxPair">${summaries.map((s, i) => `<button class="sxTile" data-go="${i ? "cwl" : "normal"}"><b>${i ? "CWL" : "Clankriege"} ↗</b><strong>${pct(s.hitRate)}</strong><small>Dreierquote</small>${bar(s.hitRate)}<span>Angriffe <b>${s.attacks}</b></span><span>Ø Sterne <b>${stars(s.averageStars)}</b></span><span>${i ? "Kriegstage" : "Kriege"} <b>${s.wars}</b></span></button>`).join("")}</div>
  <div class="sxDash"><div class="sxTile"><header><b>Dreierquote je Krieg</b><button data-go="history">Verlauf ↗</button></header>${chart(series)}</div>
  <div class="sxTile"><header><b>Spieler im Fokus</b>${hint("Auswahl", "Beste belegte Leistung ab sechs Angriffen. Bei Gleichstand wechselt die Auswahl täglich.")}</header>

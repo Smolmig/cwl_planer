@@ -95,7 +95,7 @@ export function workspaceFromLegacy({ profile, cloud, plan, summary, review, sav
  */
 /** Which existing view shows which shell route while there is no native shell view for it. Never fakes data: the existing module runs. */
 const HOSTED = {
-  statistik: { "": "stats", spieler: "stats", form: "stats", vergleich: "stats", verlauf: "stats", ranked: "stats" },
+  statistik: { spieler: "stats", form: "stats", vergleich: "stats", verlauf: "stats", ranked: "stats" },
   "clan-tools": { verwaltung: "management", goldpass: "goldpass", backup: "backup" },
   archiv: { "": "archive" },
   hilfe: { alt: "help" }, kader: { alle: "members" }, einsaetze: { alle: "summary" }, plan: { saison: "season" },
@@ -104,6 +104,8 @@ const HOSTED = {
 };
 export const hostedViewFor = (route, sub) => HOSTED[route]?.[sub ?? ""] ?? (route === "clan-konto" ? "account" : null);
 
+const INACTIVE_STATS = Object.freeze({ ready: false, loading: false, active: false, clanId: null, version: 0, error: null, wars: [], attacks: [], missedEvents: [], groups: [], conflicts: [], memberTags: [], memberProfiles: [], collector: null });
+
 export function createLegacySource(win = globalThis) {
   const read = () => workspaceFromLegacy({ profile: win.CWLLegacy?.getProfile?.(), cloud: win.CWLCloud, plan: win.CWLLegacy?.getPlan?.(), summary: win.CWLLegacy?.getSummary?.(), review: win.CWLLegacy?.getReview?.(), saveStatus: win.CWLLegacy?.getSaveStatus?.(), storageIssue: win.CWLLegacy?.getStorageIssue?.(), loading: win.document?.documentElement?.classList?.contains("cloud-startup-pending") });
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
@@ -111,7 +113,15 @@ export function createLegacySource(win = globalThis) {
     kind: "cloud", hosted: hostedViewFor,
     get host() { return win.CWLLegacy?.host || null; },
     get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["actions", "report"], // not connected yet: views say so instead of showing empty/0
-    roster: createUnavailableRosterSource(), refresher: createUnavailableRefreshSource(),
+    roster: createUnavailableRosterSource(),
+    // "Aktualisieren" on the statistics reloads the clan's war history through the existing statistics module (same query, same reconciliation).
+    refresher: { kind: "cloud", async run(mode) { const api = win.CWLCloudStats; if (mode !== "db" || !api?.load) throw new Error("refresh_unavailable"); await api.load(true); return { at: Date.now(), ids: [] }; } },
+    /** Read model of the statistics module of the existing app (statistics tab of the shell); absent when that module is not there. */
+    stats: {
+      model: () => win.CWLCloudStats?.getModel?.() ?? INACTIVE_STATS,
+      subscribe: cb => { win.addEventListener?.("cwl:stats-model", cb); return () => win.removeEventListener?.("cwl:stats-model", cb); },
+      load: force => win.CWLCloudStats?.load?.(force === true) ?? Promise.resolve(),
+    },
     initialWorkspace() { const d = read(); return d.clan ? withViewState(d) : { ...emptyWorkspace(), loading: Boolean(d.loading) }; },
     switchWorkspace() { const d = read(); return d.clan ? withViewState(d) : emptyWorkspace(); },
     /** Writes go through the existing app (same rules, same save path); every call answers {ok, reason?}. */

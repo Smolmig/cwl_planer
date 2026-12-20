@@ -52,7 +52,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   let memberFormHistory=null,strategicSnapshot=null;
   let scope=null,wars=[],attacks=[],missedEvents=[],collectorHealth=null,loading=false,loadingClan=null,importing=false,version=0,lastCapture=new Set();
   let sourceReconciliation={deduplicatedWars:0,deduplicatedAttacks:0,conflicts:[]};
-  let section="overview",groups=[],lastMembersNotifiedVersion=-1;
+  let section="overview",groups=[],lastMembersNotifiedVersion=-1,loadError=null;
   const importNotice=(message,kind="status")=>{
     const e=$("statsFeedback");if(!e)return;
     e.textContent=message||"";
@@ -92,9 +92,34 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
   function getComparablePlayerStats(tag){return scope===context().clanId?comparableProfiles.get(cleanTag(tag))||null:null}
   function getMemberForm(tag){return scope===context().clanId?cachedMemberForms.get(cleanTag(tag))||null:null}
   function getMemberFormV2(tag){return scope===context().clanId?cachedMemberFormsV2.get(cleanTag(tag))||null:null}
+  const modelListeners=new Set();let lastModelKey="";
+  function readModel(){
+    const ctx=context(),ready=scope!==null&&scope===ctx.clanId&&!!ctx.active;
+    return{
+      ready,loading:loading&&loadingClan===ctx.clanId,active:!!ctx.active&&!!ctx.clanId,clanId:ctx.clanId||null,version,
+      clanTag:ctx.clanTag||null,clanName:ctx.clanName||null,role:ctx.role||null,
+      memberTags:ctx.memberTags||[],memberProfiles:ctx.memberProfiles||[],
+      wars:ready?wars:[],attacks:ready?attacks:[],missedEvents:ready?missedEvents:[],groups:ready?groups:[],
+      conflicts:ready?sourceReconciliation.conflicts:[],deduplicatedWars:ready?sourceReconciliation.deduplicatedWars:0,
+      collectorHealth:ready?collectorHealth:null,
+      error:ready?null:loadError,
+      collector:collectorHealthDisplay(collectorHealth,!!ctx.active&&!!ctx.clanId)};
+  }
+  function notifyModel(){
+    const m=readModel(),key=[m.clanId,m.ready,m.loading,m.version,m.memberTags.length].join("|");
+    if(key===lastModelKey)return;
+    lastModelKey=key;
+    for(const fn of [...modelListeners])try{fn(m)}catch(error){console.warn(error)}
+    // Window event as well: the app shell can start before or after this module.
+    try{window.dispatchEvent(new CustomEvent("cwl:stats-model"))}catch{}
+  }
   window.CWLCloudStats={getPlayerStats,getRecentPlayerStats,getComparablePlayerStats,getMemberForm,getMemberFormV2,compareMemberFormV2,onUpdate:()=>window.CWLRefreshMembers?.(),
     // Used by the app shell: it shows its own four tabs and switches the existing panels (same module, same data).
-    getSection:()=>section,setSection:next=>{setStatsSection(next);if(section!=="ranked")render();return section}};
+    getSection:()=>section,setSection:next=>{setStatsSection(next);if(section!=="ranked")render();return section},
+    // Read model for the app shell: the same reconciled, authorized rows the panels use (never a second query or calculation).
+    getModel:()=>readModel(),
+    subscribe:fn=>{modelListeners.add(fn);return()=>modelListeners.delete(fn)},
+    load:force=>load(force===true)};
   let rankedView,rankedImport,overviewMemo;
   const rankSnapshots=new Map();
   function readRanked(season=null){
@@ -159,7 +184,8 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     if(section==="ranked")showRanked();
   }
   let manual;
-  function render(){
+  function render(){try{renderPanels()}finally{notifyModel()}}
+  function renderPanels(){
     setStatsSection(section);
     const ctx=context(),view=$("view-stats");
     if(!view)return;
@@ -260,7 +286,8 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     const epoch=++version;
     const run=manual?.epoch===epoch?manual:null;
     strategicSnapshot=null;
-    loading=true;loadingClan=id;
+    loading=true;loadingClan=id;loadError=null;
+    notifyModel();
     if(scope!==id){
       // An initial load has nothing to clear. Rendering an EMPTY initial
       // table too early would prime the row caches and suppress the first
@@ -419,8 +446,9 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
         if(!scope)for(const k of ["overview","players","form","compare","history"]){
           const host=$("sx-"+k);if(host)host.textContent="Keine Statistik verfügbar. Bitte erneut aktualisieren.";
         }
+        loadError=String(e.message||e);
         if(run)run.errors.add("Kriegshistorie");
-        else notice("Fehler beim Laden der Statistik: "+String(e.message||e),"error");
+        else{notice("Fehler beim Laden der Statistik: "+String(e.message||e),"error")}
       }
     }finally{if(epoch===version){loading=false;loadingClan=null;render()}}
   }

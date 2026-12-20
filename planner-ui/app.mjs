@@ -4,8 +4,9 @@ import { createStore } from "./store.mjs";
 import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
-import { openDialog, button, enableSpotlight, iconButton, emptyState, segmented } from "./components/ui.mjs";
-import { STATS_TABS, STATS_SECOND, STATS_SECTION, statsTabFor } from "./stats-frame.mjs";
+import { openDialog, button, enableSpotlight, iconButton, emptyState } from "./components/ui.mjs";
+import { STATS_SECTION } from "./stats-frame.mjs";
+import { statsTabs } from "./components/stats-tabs.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicsFor, topicById } from "./help-content.mjs";
 import { createEmptySource, assertSource } from "./source.mjs";
@@ -326,12 +327,8 @@ export async function mountPlanner(root, opts = {}) {
     const st = store.get(); ctx.navigate(BACK[st.route] || (st.route === "clan-tools" && st.variant === "B" ? "clan-tools" : "mehr"));
   }, true);
   const SUB_BACK = { kader: ["kader", "Zurück zum Kader"], einsaetze: ["einsaetze", "Zurück zu Einsätzen"] }; // the existing views of these two have no back button of their own
-  const statsFrame = () => { const s = store.get(), tab = statsTabFor(s.sub), second = STATS_SECOND[tab];
-    return h("div", { class: "pl-stack pl-statsframe" },
-      segmented(STATS_TABS.map(([value, label]) => ({ value, label })), tab, v => ctx.navigate("statistik", STATS_TABS.find(t => t[0] === v)[2]), { label: "Statistikbereich", key: "stats-tab" }),
-      second ? segmented(second.map(([value, label]) => ({ value, label })), s.sub || tab, v => ctx.navigate("statistik", v), { label: "Ansicht", key: "stats-second", role: "group" }) : null); };
   const hostedPage = () => { const s = store.get(), b = s.sub === "alle" ? SUB_BACK[s.route] : null;
-    return h("div", { class: "pl-page" }, b ? h("div", { class: "pl-actions", style: "margin-bottom:10px" }, button("‹ " + b[1], { variant: "quiet", key: "host-back", onClick: () => ctx.navigate(b[0]) })) : null, s.route === "statistik" ? statsFrame() : null, hostEl); };
+    return h("div", { class: "pl-page" }, b ? h("div", { class: "pl-actions", style: "margin-bottom:10px" }, button("‹ " + b[1], { variant: "quiet", key: "host-back", onClick: () => ctx.navigate(b[0]) })) : null, s.route === "statistik" ? statsTabs(ctx, s.sub) : null, hostEl); };
   // Runs AFTER the page is in the document: the existing views look their elements up by id.
   function activateHost(name) {
     if (hosted === name) return;
@@ -350,9 +347,11 @@ export async function mountPlanner(root, opts = {}) {
     const fn = await VIEW_LOADERS[s.route]();
     if (token !== renderToken) return;
     const snap = captureUi(shell.main);
-    const hostName = source.host && source.hosted ? source.hosted(s.route, s.sub) : null;
+    let hostName = source.host && source.hosted ? source.hosted(s.route, s.sub) : null;
+    if (hostName && s.route === "statistik" && (!can(s.role, "statsPrivate") || !s.clan)) hostName = null; // locked or clan-less: the shell says so itself instead of the old copy
     if (!hostName) leaveHost();
-    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : hostName ? hostedPage() : fn(ctx);
+    const page = s.loading ? h("div", { class: "pl-stack", role: "status", "data-key": "startup-loading" }, h("p", { text: "Dein Clan wird geladen …" })) : hostName ? hostedPage() : await fn(ctx);
+    if (token !== renderToken) return;
     const sameRoute = lastRoute === s.route + "/" + s.sub;
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
@@ -364,6 +363,8 @@ export async function mountPlanner(root, opts = {}) {
   }
   const rerender = () => { shell.renderChrome(); return renderRoute(); };
   store.subscribe(() => { rerender(); });
+  // The statistics module of the existing app loads its data on its own schedule: the native Statistik follows it.
+  source.stats?.subscribe?.(() => { if (store.get().route === "statistik") renderRoute(); });
 
   // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).
   let lastSaved = null;
