@@ -1,10 +1,10 @@
 // GENERIERT aus planner-ui/stats-model.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Statistics for the app shell: the model comes from the existing statistics module (window.CWLCloudStats.getModel, same reconciled and
 // authorized rows as the old panels); every number below is computed by the SAME functions as the old panels (createEvidence, overviewModel).
-import { createEvidence, overviewModel, statFormat, listModel, rowNote, periodOptions, baseQuery, thresholds, paginate } from "./cwl-stats-workspace.mjs?v=1.74.0";
+import { createEvidence, overviewModel, statFormat, listModel, rowNote, periodOptions, baseQuery, historyQuery, thresholds, paginate, archiveFor, timelineModel, rankedSummaryModel, selectHistoryMode } from "./cwl-stats-workspace.mjs?v=1.74.0";
 
 export const { fmt, pct, stars, date, miss, delta, typeName } = statFormat;
-export { baseQuery, periodOptions };
+export { baseQuery, historyQuery, periodOptions, selectHistoryMode };
 
 /** One evidence snapshot per data version (the evidence memoizes its own queries). Never reused across clans or versions. */
 export function createEvidenceCache() {
@@ -20,6 +20,9 @@ export function createEvidenceCache() {
   };
 }
 
+/** The ONE evidence snapshot of the shell (statistics page, profile and war dialogs read the same data version). */
+export const sharedEvidence = createEvidenceCache();
+
 /** Plain view model of the overview tab; unknown stays null/"–", never 0. */
 export function overviewView(evidence) {
   const m = overviewModel(evidence);
@@ -34,7 +37,7 @@ export function overviewView(evidence) {
 export const playerPageSize = width => (width <= 620 ? 6 : width <= 1024 ? 8 : 10);
 export const PLAYER_KINDS = Object.freeze({ players: [["all", "Alle"], ["normal", "CW"], ["cwl", "CWL"]], form: [["all", "CW + CWL"], ["cwl", "CWL"]] });
 /** Fresh query state of the two player lists (same defaults as the old panels). */
-export const playerQueries = () => ({ players: baseQuery(), form: { ...baseQuery(), sort: "formIndex", membership: "current" } });
+export const playerQueries = () => ({ players: baseQuery(), form: { ...baseQuery(), sort: "formIndex", membership: "current" }, history: historyQuery() });
 
 /** Plain view model of "CW & CWL" (form=false) and "Spielerform" (form=true): the old panel's list logic (listModel) with the old texts. */
 export function playersView(evidence, q, form, pageSize) {
@@ -65,6 +68,7 @@ export function playersView(evidence, q, form, pageSize) {
 export function applyListChange(evidence, q, key, value) {
   q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+value) || 1)) : value;
   if (key === "period" && evidence.runs.some(r => r.id === q.period)) q.type = "cwl";
+  if (key === "type" && value !== "cwl" && evidence.runs.some(r => r.id === q.period)) q.period = "30"; // a single CWL run only fits the war kind CWL
   if (!["search", "th"].includes(key)) q.cell = "";
   if (key === "sort") q.asc = false;
   q.page = 1;
@@ -73,22 +77,27 @@ export function applyListChange(evidence, q, key, value) {
 export const clearListFilters = (q, form) => Object.assign(q, { membership: form ? "current" : "", th: "", match: "" });
 export const filterActive = (q, form) => Boolean(q.match || q.th || q.membership !== (form ? "current" : ""));
 
-export const PROFILE_TABS = Object.freeze([["overview", "Überblick"], ["players", "CW & CWL"], ["form", "Spielerform"]]);
+export const PROFILE_TABS = Object.freeze([["overview", "Überblick"], ["players", "CW & CWL"], ["form", "Spielerform"], ["ranked", "Ranked"], ["trend", "Verlauf"]]);
 /** Plain view model of one player profile (same selections and texts as the old profile drawer, tabs Überblick / CW & CWL / Spielerform). */
-export function profileView(evidence, tag, tab, query = {}) {
+export function profileView(evidence, tag, tab, query = {}, ranked = { row: null, loading: false }) {
   const q = { ...baseQuery(), ...query, page: Number(query.page) || 1 };
   if (tab === "form" && !thresholds[q.period]) q.period = "30";
   const form = tab === "form", days = ["30", "90", "180"].includes(q.period) ? q.period : "30";
   const member = evidence.current.get(tag);
-  const f = evidence.ranking(days, form ? q.type : "all").find(p => p.tag === tag);
-  const p = form ? null : evidence.performance(q).rows.find(r => r.tag === tag);
+  const noStats = tab === "ranked";
+  const f = noStats ? null : evidence.ranking(days, form ? q.type : "all").find(p => p.tag === tag);
+  const p = form || noStats ? null : evidence.performance(q).rows.find(r => r.tag === tag);
   const hits = p?.hits || [];
-  const name = member?.name || p?.name || f?.name || tag;
+  const rs = ranked.row?.summary;
+  const name = member?.name || p?.name || f?.name || rs?.name || tag;
   const out = {
     tag, tab, q, days, name,
-    sub: `${tag} · RH ${member?.townHall || p?.th || "–"} · ${evidence.members.has(tag) ? "Im Clan" : evidence.members.size ? "Ehemalig" : "Status offen"}`,
+    sub: `${tag} · RH ${member?.townHall || p?.th || rs?.townHallLevel || "–"} · ${evidence.members.has(tag) ? "Im Clan" : evidence.members.size ? "Ehemalig" : "Status offen"}`,
     kinds: PLAYER_KINDS[form ? "form" : "players"], periods: form ? periodOptions(evidence, true) : periodOptions(evidence, false),
   };
+  out.hideControls = tab === "ranked";
+  if (tab === "ranked") { out.ranked = rankedSummaryModel(ranked.row, ranked.loading); out.rankedRow = ranked.row; return out; }
+  if (tab === "trend") { out.timeline = timelineModel(evidence, q, tag); return out; }
   if (form) {
     out.kpis = [[f?.formProvisional ? "Vorläufig" : "Formwert", fmt(f?.formIndex), f?.qualified ? "Trend " + delta(f.delta) : "Ohne Rang"], ["Leistung", fmt(f?.performanceIndex), fmt(f?.attacks) + " relevante AG"],
       ["Zuverlässigkeit", pct(f?.reliability), f?.reliabilityProvisional ? "Vorläufig" : f?.reliabilityComplete ? "Bestätigt" : "Offen"]];
@@ -100,7 +109,7 @@ export function profileView(evidence, tag, tab, query = {}) {
   }
   out.kpis = [["Angriffe", fmt(p?.attacks), typeName(q.type)], ["Dreierquote", pct(p?.hitRate), fmt(p?.threes) + " Dreier"], ["Ø Sterne", stars(p?.averageStars), pct(p?.destruction) + " Zerstörung"], ["Verpasst", String(miss(p)), ""]];
   out.notes = [p && !p.missedComplete ? "Offene Slots – nur bestätigte Ausfälle zählen. Sie gelten für alle Gegner-RH." : "", p && p.desSamples < p.attacks ? `Zerstörung für ${p.desSamples} von ${p.attacks} Angriffen bekannt.` : "", p && p.attacks < 6 ? "Wenige Angriffe – Quote nur bedingt aussagekräftig." : ""].filter(Boolean);
-  if (tab === "overview") out.form = { label: (f?.formProvisional ? "Vorläufige Form" : "Form") + " · " + days + " Tage", value: fmt(f?.formIndex) + " · Trend " + delta(f?.delta) };
+  if (tab === "overview") { out.form = { label: (f?.formProvisional ? "Vorläufige Form" : "Form") + " · " + days + " Tage", value: fmt(f?.formIndex) + " · Trend " + delta(f?.delta) }; out.ranked = rankedSummaryModel(ranked.row, ranked.loading); }
   else {
     const breakdown = new Map();
     for (const a of hits) {
@@ -118,3 +127,13 @@ export function profileView(evidence, tag, tab, query = {}) {
   });
   return out;
 }
+
+/** Plain view model of "Verlauf & Kriegsarchiv" (q = the history query): the curve (mode curve) or the archive list (mode archive); same models as the old page. */
+export function historyView(evidence, q, pageSize) {
+  const out = { mode: q.mode, modes: [["curve", "Verlauf"], ["archive", "Kriegsarchiv"]], q };
+  if (q.mode === "curve") return { ...out, kinds: PLAYER_KINDS.players, periods: periodOptions(evidence, false), timeline: timelineModel(evidence, q) };
+  return { ...out, ...archiveFor(() => pageSize).historyList(evidence, q) };
+}
+/** War report dialog and CWL season dialog: same models as the old dialogs. */
+export const reportView = (evidence, detail, pageSize) => archiveFor(() => pageSize).reportModel(evidence, detail);
+export const seasonView = (evidence, runId, pageSize) => archiveFor(() => pageSize).seasonModel(evidence.archive.runs.find(r => r.id === runId));

@@ -385,6 +385,8 @@ export function createRankedView({root,sb,context,readRanked,onProfile,onSeason}
       void loadPlayer(row,"overview",true);
       return row;
     },
+    /** The raw Ranked row of a list entry (profile dialog "Ranked"): a copy, never the live row. */
+    rowOf(key){const row=visibleRows.find(r=>rowKey(r)===key);return row?JSON.parse(JSON.stringify(row)):null;},
     back(){returnToList();},
     setDetailView(next){if(!detailLabels[next])return;view=next;renderDetail();},
     setSide(next){if(!["attack","defense"].includes(next))return;side=next;renderDetail();},

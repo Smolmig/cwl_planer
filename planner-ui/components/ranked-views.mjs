@@ -3,6 +3,7 @@
 // (cwl-ranked-view.mjs, `source.ranked`); the shell draws them and calls the same commands as the old page.
 import { h } from "../dom.mjs";
 import { button, surface, segmented, emptyState } from "./ui.mjs";
+import { openProfileDialog } from "./stats-open.mjs";
 
 const cmd = (ctx, name, ...args) => ctx.source.ranked.command(name, ...args);
 const seg = (items, onPick, label, key) => segmented(items.map(x => ({ value: x.id, label: x.label })), (items.find(x => x.pressed) || {}).id, onPick, { label, key, role: "group" });
@@ -13,15 +14,23 @@ function select(label, key, items, onChange) {
       items.map(o => { const n = h("option", { value: o.value, text: o.label }); if (o.selected) n.selected = true; return n; })));
 }
 
+// "Profil von …": the profile dialog of the statistics on its Ranked tab, with the row of this list entry (same as the old page).
+function openProfile(ctx, key) {
+  const row = cmd(ctx, "rowOf", key);
+  if (row) void openProfileDialog(ctx, { tag: row.player_tag, tab: "ranked", rankedRow: row });
+}
+
 function leaderboard(ctx, m) {
   const l = m.list;
   const search = h("input", { class: "pl-input", type: "search", placeholder: "Name oder Spieler-Tag", "aria-label": "Spielersuche", "data-key": "ranked-search", autocomplete: "off" });
   search.value = m.search;
   search.addEventListener("input", () => cmd(ctx, "setSearch", search.value));
   const rows = l.rows.map(r => h("li", { class: "pl-rk-row", "data-key": "ranked-row:" + r.key },
-    h("button", { type: "button", class: "pl-rk-main", "data-key": "ranked-open:" + r.key, "aria-label": "Turnier von " + r.name, onClick: () => cmd(ctx, "openRow", r.key, "tournament") },
+    h("button", { type: "button", class: "pl-rk-player", "data-key": "ranked-player:" + r.key, "aria-label": "Profil von " + r.name, onClick: () => openProfile(ctx, r.key) },
       h("span", { class: "pl-rk-pos", "aria-label": "Clanrang " + r.position, text: String(r.position) }),
-      h("span", { class: "pl-rk-name" }, h("b", { text: r.name }), h("small", { text: r.context })),
+      h("span", { class: "pl-rk-name" }, h("b", { text: r.name }))),
+    h("button", { type: "button", class: "pl-rk-main", "data-key": "ranked-open:" + r.key, "aria-label": "Turnier von " + r.name, onClick: () => cmd(ctx, "openRow", r.key, "tournament") },
+      h("span", { class: "pl-rk-context", text: r.context }),
       h("span", { class: "pl-rk-stats" }, r.stats.map(x => h("span", { class: "pl-rk-stat" }, h("small", { text: x.label }), h("b", { text: x.value })))),
       h("span", { class: "pl-rk-chev", "aria-hidden": "true", text: "›" }))));
   return [

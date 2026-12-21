@@ -156,6 +156,32 @@ export function aggregate(hits) {
     averageStars: n ? stars / n : null,
   };
 }
+export const timelineUnits = [
+  ["day", "Täglich"],
+  ["week", "Wöchentlich"],
+  ["month", "Monatlich"],
+];
+/** Series of the performance curve (CW / CWL) for the old chart and the app shell: one point per day/week/month, unknown periods stay gaps. */
+export function timelineModel(data, q, tag) {
+  const rows = trend(data, q, tag),
+    step = { day: day, week: 7 * day, month: 31 * day }[q.unit];
+  return {
+    metrics,
+    units: timelineUnits,
+    metric: q.metric,
+    unit: q.unit,
+    step,
+    series: ["normal", "cwl"]
+      .filter((t) => q.type === "all" || q.type === t)
+      .map((t) => ({
+        label: t === "normal" ? "CW" : "CWL",
+        step,
+        values: rows
+          .filter((r) => r[t].attacks)
+          .map((r) => ({ t: Date.parse(r.key), y: r[t][q.metric], n: r[t].attacks, keys: r[t].keys })),
+      })),
+  };
+}
 export function analysis(ui) {
   const {
     esc,
@@ -176,26 +202,10 @@ export function analysis(ui) {
   } = ui;
   const metric = (q) => choose("metric", "Kennzahl", q.metric, metrics);
   function timeline(data, q, tag) {
-    const rows = trend(data, q, tag),
-      step = { day: day, week: 7 * day, month: 31 * day }[q.unit];
+    const m = timelineModel(data, q, tag);
     return (
-      `<div class="sxControls">${metric(q)}${choose("unit", "Gruppierung", q.unit, [
-        ["day", "Täglich"],
-        ["week", "Wöchentlich"],
-        ["month", "Monatlich"],
-      ])}</div>` +
-      chart(
-        ["normal", "cwl"]
-          .filter((t) => q.type === "all" || q.type === t)
-          .map((t) => ({
-            label: t === "normal" ? "CW" : "CWL",
-            step,
-            values: rows
-              .filter((r) => r[t].attacks)
-              .map((r) => ({ t: Date.parse(r.key), y: r[t][q.metric], n: r[t].attacks, keys: r[t].keys })),
-          })),
-        q.metric,
-      ) +
+      `<div class="sxControls">${metric(q)}${choose("unit", "Gruppierung", q.unit, m.units)}</div>` +
+      chart(m.series, q.metric) +
       "<small>Zeitraumbeginn in UTC · gestrichelt über Messlücken. Punkte zeigen die Stichprobe.</small>"
     );
   }

@@ -1,5 +1,5 @@
 import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.74.0";
-import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.74.0";
+import { archiveModel, archiveModels, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.74.0";
 import {
   sortPlayerFormRows,
   computeWarStats,
@@ -375,6 +375,40 @@ const stars = (n) =>
     : "–";
 const size = () => (globalThis.innerWidth <= 620 ? 6 : globalThis.innerWidth <= 1024 ? 8 : 10);
 /** Number formats of the statistics panels (de-AT, "–" for unknown); the app shell uses the same ones. */
+/** Default query of "Verlauf & Kriegsarchiv". */
+export const historyQuery = () => ({ ...baseQuery(), mode: "curve", side: "normal", result: "", span: "all" });
+/** Archive models (list, season, war report) for the app shell; page size as passed (the old page uses the window width). */
+export const archiveFor = (pageSize) => archiveModels({ fmt, date, pct, paginate, size: pageSize });
+export { timelineModel } from "./cwl-stats-analysis.mjs?v=1.74.0";
+export { readReport };
+/** Switching between "Verlauf" and "Kriegsarchiv": the archive starts on the war kind and period of the curve (same rule for the old page and the app shell). */
+export function selectHistoryMode(q, val) {
+  q.mode = val;
+  if (val === "archive") {
+    q.side = q.type === "cwl" ? "cwl" : "normal";
+    q.span = thresholds[q.period] || q.period === "365" ? q.period : "all";
+  }
+  return q;
+}
+/** Ranked summary of one player (profile tab "Ranked" and overview): plain model for the old profile and the app shell. */
+export function rankedSummaryModel(rr, loading) {
+  const s = rr?.summary;
+  if (!s) return { text: loading ? "Ranked wird geladen …" : "Kein Turnier verfügbar." };
+  return {
+    title: league(s) + " · " + tournament(s),
+    status:
+      (rr.active ? "Laufend" : s.phase === "finished" ? "Abgeschlossen" : "Stand offen") +
+      " · " + fmt(s.totalTrophies) + " Trophäen · " +
+      (s.placement ? "Platz " + fmt(s.placement) : s.calculatedPlacement ? "Gruppenrang " + fmt(s.calculatedPlacement) : "Platz offen"),
+    rows: [s.attack, s.defense].map((x, i) => ({
+      label: i ? "DEF" : "AG",
+      count: fmt(x?.count),
+      triple: pct(x?.tripleRate == null ? null : 100 * x.tripleRate),
+      stars: stars(x?.averageStars),
+      destruction: fmt(x?.averageDestruction),
+    })),
+  };
+}
 export const statFormat = { fmt: (n, end = "") => fmt(n, end), pct: (n) => fmt(n, " %"), stars: (n) => stars(n), date: (t) => date(t), miss: (p) => miss(p), delta: (n) => delta(n), typeName: (t) => typeName(t) };
 const pct = (n) => fmt(n, " %"),
   typeName = (t) => ({ normal: "CW", cwl: "CWL", all: "CW & CWL" })[t];
@@ -521,7 +555,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     states = {
       overview: {week:null,groups:{}},
       compare: { ...baseQuery(), mode: "duel", match: "same" },
-      history: { ...baseQuery(), mode: "curve", side: "normal", result: "", span: "all" },
+      history: historyQuery(),
       players: baseQuery(),
       form: { ...baseQuery(), sort: "formIndex", membership: "current" },
     };
@@ -758,9 +792,10 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const p = form || tab === "ranked" ? null : data.performance(q).rows.find((p) => p.tag === tag),
       hits = p?.hits || [];
     const name = member?.name || p?.name || f?.name || s?.name || tag;
-    const rankedSummary = s
-      ? `<h4>${esc(league(s))} · ${esc(tournament(s))}</h4><small>${rr.active ? "Laufend" : s.phase === "finished" ? "Abgeschlossen" : "Stand offen"} · ${fmt(s.totalTrophies)} Trophäen · ${s.placement ? "Platz " + fmt(s.placement) : s.calculatedPlacement ? "Gruppenrang " + fmt(s.calculatedPlacement) : "Platz offen"}</small><table><thead><tr><th>Bereich</th><th>Anzahl</th><th>3 ★</th><th>Ø ★</th><th>Ø %</th></tr></thead><tbody>${[s.attack, s.defense].map((x, i) => `<tr><th>${i ? "DEF" : "AG"}</th><td>${fmt(x?.count)}</td><td>${pct(x?.tripleRate == null ? null : 100 * x.tripleRate)}</td><td>${stars(x?.averageStars)}</td><td>${fmt(x?.averageDestruction)}</td></tr>`).join("")}</tbody></table>`
-      : `<p>${request ? "Ranked wird geladen …" : "Kein Turnier verfügbar."}</p>`;
+    const rankedModel = rankedSummaryModel(rr, !!request);
+    const rankedSummary = rankedModel.text
+      ? `<p>${rankedModel.text}</p>`
+      : `<h4>${esc(rankedModel.title)}</h4><small>${rankedModel.status}</small><table><thead><tr><th>Bereich</th><th>Anzahl</th><th>3 ★</th><th>Ø ★</th><th>Ø %</th></tr></thead><tbody>${rankedModel.rows.map((x) => `<tr><th>${x.label}</th><td>${x.count}</td><td>${x.triple}</td><td>${x.stars}</td><td>${x.destruction}</td></tr>`).join("")}</tbody></table>`;
     let content = "";
     if (tab === "ranked")
       content =
@@ -1156,11 +1191,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         states.compare = compareStates[val] || { ...baseQuery(), mode: val, match: val === "duel" ? "same" : "" };
         return update();
       }
-      q.mode = val;
-      if (val === "archive") {
-        q.side = q.type === "cwl" ? "cwl" : "normal";
-        q.span = thresholds[q.period] || q.period === "365" ? q.period : "all";
-      }
+      selectHistoryMode(q, val);
     }
     if (["view", "direction", "team", "side"].includes(key)) q[key] = val;
     if (action === "reverse") q.reverse = !q.reverse;

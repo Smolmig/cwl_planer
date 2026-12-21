@@ -98,8 +98,9 @@ const tileRow = (label, value) => h("span", {}, label + " ", h("b", { text: Stri
 async function liveStatistik(ctx, page) {
   const { state } = ctx, stats = ctx.source.stats, model = stats.model();
   page.append(statsTabs(ctx, state.sub));
-  const embedded = stats.mountEmbedded ? EMBED_SECTION[state.sub] : null;
-  if (state.sub && !embedded && !["spieler", "form"].includes(state.sub)) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
+  const nativeHistory = state.sub === "verlauf" && !!stats.loadReport; // "Verlauf & Kriegsarchiv" is drawn natively (the second instance only remains as a fallback without the reading functions)
+  const embedded = stats.mountEmbedded && !nativeHistory ? EMBED_SECTION[state.sub] : null;
+  if (state.sub && !embedded && !["spieler", "form"].includes(state.sub) && !nativeHistory) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
   if (!model.active) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", iconName: "statistik" })); return page; }
   if (embedded === "ranked") { if (ctx.source.ranked) { page.append(...rankedPanel(ctx)); return page; } return embeddedPage(ctx, page, model, embedded); } // Ranked has its own loading and empty states (native with the Ranked port, otherwise the second instance)
   if (!model.ready) {
@@ -109,10 +110,11 @@ async function liveStatistik(ctx, page) {
   }
   if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" }), ...(state.sub ? [] : [importSurface(ctx)])); return page; } // the first import must be possible without any war
   if (embedded) return embeddedPage(ctx, page, model, embedded);
-  live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0"), import("./shell-c-stats-players.mjs?v=1.74.0"), import("./shell-c-stats-profile.mjs?v=1.74.0")])
-    .then(([m, c, pl, pr]) => ({ ...m, evidenceFor: m.createEvidenceCache(), statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, queries: { clanId: null, ...m.playerQueries() } }));
+  live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0"), import("./shell-c-stats-players.mjs?v=1.74.0"), import("./shell-c-stats-profile.mjs?v=1.74.0"), import("./shell-c-stats-history.mjs?v=1.74.0"), import("./shell-c-stats-open.mjs?v=1.74.0")])
+    .then(([m, c, pl, pr, hi, op]) => ({ ...m, evidenceFor: m.sharedEvidence, statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, historyPanel: hi.historyPanel, ...op, queries: { clanId: null, ...m.playerQueries() } }));
   const { pct, stars, overviewView, evidenceFor, statChart } = live;
   const evidence = evidenceFor(model, ctx.now());
+  if (nativeHistory) return historyPage(ctx, page, model, evidence);
   if (state.sub) return playersView(ctx, page, model, evidence);
   const view = overviewView(evidence);
   if (model.collector?.text) page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
@@ -140,9 +142,25 @@ function playersView(ctx, page, model, evidence) {
     toggleFilter: () => { q.filter = !q.filter; rerender(ctx); }, clear: () => { L.clearListFilters(q, form); q.page = 1; rerender(ctx); },
     asc: () => { q.asc = !q.asc; q.page = 1; rerender(ctx); }, page: n => { q.page = n; rerender(ctx); },
     filterActive: L.filterActive(q, form),
-    open: tag => L.openStatsProfile({ getEvidence: () => { const m = stats.model(); return m.ready && m.wars.length ? L.evidenceFor(m, ctx.now()) : null; }, tag, tab: form ? "form" : "players", query: { ...q, page: 1 }, actions: stats.currentProfile && stats.linkedClans ? { currentProfile: stats.currentProfile, linkedClans: stats.linkedClans } : null }),
+    open: tag => L.openProfileDialog(ctx, { tag, tab: form ? "form" : "players", query: { ...q, page: 1 } }),
   };
   page.append(L.playersPanel(view, q, L.PLAYER_KINDS[form ? "form" : "players"], on));
+  return page;
+}
+
+function historyPage(ctx, page, model, evidence) {
+  const L = live;
+  if (L.queries.clanId !== model.clanId) Object.assign(L.queries, L.playerQueries(), { clanId: model.clanId });
+  const q = L.queries.history;
+  const view = L.historyView(evidence, q, L.playerPageSize(globalThis.innerWidth || 390));
+  if (model.collector?.text) page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
+  page.append(L.historyPanel(view, q, {
+    mode: v => { L.selectHistoryMode(q, v); q.page = 1; rerender(ctx); },
+    change: (key, value) => { L.applyListChange(evidence, q, key, value); rerender(ctx); },
+    page: n => { q.page = n; rerender(ctx); },
+    toArchive: () => { L.selectHistoryMode(q, "archive"); q.page = 1; rerender(ctx); },
+    openWar: key => L.openWarDialog(ctx, key), openSeason: id => L.openSeasonDialog(ctx, id),
+  }));
   return page;
 }
 

@@ -365,6 +365,11 @@ export function createLegacySource(win = globalThis) {
       /** Current API profile of a player and other accessible clans (profile dialog): same requests and texts as the buttons of the existing profile; null = nothing to show (clan or session changed). */
       currentProfile: tag => win.CWLCloudStats?.currentProfile?.(tag) ?? Promise.resolve({ ok: false, text: "Aktuelle Profile sind hier nicht verfügbar." }),
       linkedClans: tag => win.CWLCloudStats?.linkedClans?.(tag) ?? Promise.resolve({ ok: false, text: "Weitere Clan-Daten derzeit nicht abrufbar. Bitte Anmeldung und Berechtigungen prüfen." }),
+      /** War report of the archive (same read and consistency check as the old report dialog); rejects when it is not readable. */
+      loadReport: w => win.CWLCloudStats?.loadReport?.(w) ?? Promise.reject(new Error("report_unavailable")),
+      /** Current Ranked row of a player (profile tab "Ranked") and "Turnier & Kampflog" (opens the Ranked tournament of that row). */
+      rankedRow: tag => win.CWLCloudStats?.rankedRow?.(tag) ?? Promise.resolve(null),
+      openRankedPlayer: row => win.CWLCloudStats?.openRankedPlayer?.(row),
       /** Second instance of the existing comparison/history/ranked panels in a container of the shell (same module and model). */
       mountEmbedded: (root, opts) => win.CWLCloudStats?.mountEmbedded?.(root, opts) ?? null,
     },

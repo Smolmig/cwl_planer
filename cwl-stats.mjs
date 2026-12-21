@@ -1,4 +1,4 @@
-import {mountStatistics} from "./cwl-stats-workspace.mjs?v=1.74.0";
+import {mountStatistics,readReport} from "./cwl-stats-workspace.mjs?v=1.74.0";
 import {validateHistoryFile,computeWarStats,computeRecentAttackStats,computeMemberFormSummary,computeMemberFormV2,compareMemberFormV2,cleanTag} from "./cwl-stats-core.mjs?v=1.74.0";
 import {loadMemberFormClans,mergeMemberFormClans} from "./cwl-member-form-history.mjs?v=1.74.0";
 import {loadAccessiblePlayerHistory} from "./cwl-player-linked-history.mjs?v=1.21.0";
@@ -130,6 +130,11 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     currentProfile:tag=>currentProfileOf(tag),linkedClans:tag=>linkedClansOf(tag),
     // Second instance of the same panels for the app shell (own container, no ids; same module, same reconciled model, no second calculation).
     mountEmbedded:(root,opts={})=>mountEmbedded(root,opts),
+    // War report of the archive for the app shell: the same read (and the same consistency check against the loaded war) as the old report dialog.
+    loadReport:w=>loadWarReport(w),
+    // Current Ranked row of one player (profile tab "Ranked") and "Turnier & Kampflog": the same read and the same Ranked view as the old page.
+    rankedRow:tag=>rankedRowOf(tag),
+    openRankedPlayer:async row=>{showRanked(true);await rankedImport;rankedView?.openPlayer(row)},
     // Ranked tab for the app shell: model (leaderboard, filters, tournament detail) and commands of the ONE Ranked view of this module.
     ranked:{
       model:()=>rankedView?.model()??{active:!!context().active&&!!context().clanId,loaded:false,selected:false,list:null,detail:null,search:"",backLabel:""},
@@ -180,6 +185,28 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
     };
   }
   let rankedView,rankedImport,overviewMemo;
+  const reportReads=new Map();
+  function loadWarReport(w){
+    const clan=context().clanId;
+    if(!clan||!w?.war_key)return Promise.reject(Error("report_unavailable"));
+    const key=[clan,w.war_key,w.updated_at].join("|");
+    if(!reportReads.has(key)){
+      const pending=readReport(sb,clan,w);
+      pending.catch(()=>reportReads.delete(key));
+      reportReads.set(key,pending);
+    }
+    return reportReads.get(key);
+  }
+  async function rankedRowOf(tag){
+    const clan=context().clanId;
+    if(!clan||!sb.rpc)return null;
+    try{
+      const result=await readRanked();
+      if(context().clanId!==clan||result?.error||!Array.isArray(result?.data?.rows))return null;
+      const wanted=cleanTag(tag);
+      return result.data.rows.find(r=>cleanTag(r.player_tag)===wanted)||null;
+    }catch{return null}
+  }
   const rankSnapshots=new Map();
   function readRanked(season=null){
     const clan=context().clanId;
@@ -211,7 +238,7 @@ export function createCloudStats({sb,context,notify,confirmAction,askAction}) {
       const clan=context().clanId;
       rankedImport?.then(()=>{if(section==="ranked" && context().active && context().clanId===clan)rankedView?.openPlayer(row,back)});
     }});
-  function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=null;rankSnapshots.clear();importInfo.coverage="";importInfo.reconciliation="";emitImportInfo();for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
+  function clearWorkspace(){workspace?.reset();groups=[];overviewMemo=null;rankSnapshots.clear();reportReads.clear();importInfo.coverage="";importInfo.reconciliation="";emitImportInfo();for(const id of ["statsReconciliationNote","statsMissedCoverage"])if($(id))$(id).textContent=""}
 
   const rankedListeners=new Set();
   const notifyRanked=()=>{for(const fn of [...rankedListeners])try{fn()}catch(error){console.warn(error)}try{window.dispatchEvent(new Event("cwl:ranked"))}catch{}};

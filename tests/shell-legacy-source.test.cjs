@@ -958,12 +958,14 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   assert.deepEqual(await embedded(),["compare"]);
   assert.equal(await page.locator("#app-shell-root #statsSectionTabs").count(),0,"die sechs Alt-Reiter fehlen, die Shell stellt vier");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
-  const expect={"#/statistik/vergleich":"compare","#/statistik/verlauf":"history"};
+  const expect={"#/statistik/vergleich":"compare"};
   for(const [hash,panel] of Object.entries(expect)){
    await go(hash);assert.deepEqual(await embedded(),[panel],hash);
    assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1,"eine Instanz bleibt beim Wechsel des Reiters bestehen");
    assert.equal(await page.locator("#app-shell-root .app").count(),0);
   }
+  // Verlauf & Kriegsarchiv is native since package 19b (tests/shell-stats-history.test.cjs); no second instance of the old panel
+  await go("#/statistik/verlauf");assert.deepEqual(await embedded(),[],"Verlauf laeuft nicht mehr als zweite Instanz der Altansicht");assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),0);
   // Ranked is native since package 19a (list, filters, tournament detail: tests/shell-ranked.test.cjs); no second instance of the old panel
   await go("#/statistik/ranked");assert.deepEqual(await embedded(),[],"Ranked laeuft nicht mehr als zweite Instanz der Altansicht");
   assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),0);assert.equal(await page.locator("#app-shell-root .ranked-leaderboard").count(),0);
@@ -1383,15 +1385,8 @@ test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel
    await clickNth("legacy",n);await clickNth("shell",n);await page.waitForTimeout(150);
    assert.equal(norm(await embedded("compare")),norm(await page.evaluate(()=>document.getElementById("sx-compare").innerHTML)),"Vergleichsart "+n);
   }
-  // history
-  await go("#/statistik/verlauf");
-  assert.deepEqual(await visible(),["history"],"nur der Verlauf ist sichtbar");
-  const legH=await legacy("history","sx-history"),embH=await embedded("history");
-  assert.ok(embH&&embH.length>500);assert.equal(norm(embH),norm(legH),"Verlauf: gleiche Anzeige wie das Altpanel");
-  const archiveBtn='.sxTabs button:nth-child(2)';
-  await page.evaluate(()=>document.querySelector('#sx-history .sxTabs button:nth-child(2)').click());await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="history"] .sxTabs button:nth-child(2)').click());await page.waitForTimeout(200);
-  const a1=await page.evaluate(()=>document.getElementById("sx-history").innerHTML),a2=await embedded("history");
-  assert.equal(norm(a2),norm(a1),"Kriegsarchiv: gleiche Anzeige wie das Altpanel");assert.ok(/Team \d+/.test(a2),"Archiv listet Kriege");
+  // Verlauf & Kriegsarchiv: native (tests/shell-stats-history.test.cjs compares curve, archive, season and war report with the old panels)
+  await go("#/statistik/verlauf");assert.deepEqual(await visible(),[],"Verlauf ist nicht mehr eingebettet");
   // Ranked is native (tests/shell-ranked.test.cjs compares list and tournament detail with the old panel)
   assert.equal(await page.locator("#app-shell-root #statsRanked").count(),0,"keine doppelte Kennung im Rahmen");
   // player profile opens in the shell instance (dialog of the shell container), not in the hidden old page

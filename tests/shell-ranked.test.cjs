@@ -80,7 +80,7 @@ const shellList=page=>page.evaluate(()=>({
  modes:[...document.querySelectorAll('#app-shell-root [data-key^="ranked-mode:"]')].map(b=>b.textContent+"="+b.getAttribute("aria-pressed")),
  filters:Object.fromEntries(["season","tier","townhall","sort"].map(k=>[k==="townhall"?"townHall":k,[...document.querySelectorAll('#app-shell-root [data-key="ranked-'+k+'"] option')].map(o=>o.value+"|"+o.textContent+"|"+o.selected)])),
  rows:[...document.querySelectorAll('#app-shell-root .pl-rk-row')].map(li=>({pos:li.querySelector(".pl-rk-pos").textContent,name:li.querySelector(".pl-rk-name b").textContent.trim(),
-  context:li.querySelector(".pl-rk-name small").textContent.trim(),stats:[...li.querySelectorAll(".pl-rk-stat")].map(x=>x.querySelector("small").textContent+"="+x.querySelector("b").textContent)}))}));
+  context:li.querySelector(".pl-rk-context").textContent.trim(),stats:[...li.querySelectorAll(".pl-rk-stat")].map(x=>x.querySelector("small").textContent+"="+x.querySelector("b").textContent)}))}));
 const legacyDetail=page=>page.evaluate(()=>({name:document.querySelector("#statsRanked .ranked-detail-name").textContent,context:document.querySelector("#statsRanked .ranked-detail-context").textContent,
  headline:[...document.querySelectorAll("#statsRanked .ranked-headline-metrics > div")].map(d=>d.querySelector("dt").textContent+"="+d.querySelector("dd").textContent),
  tabs:[...document.querySelectorAll("#statsRanked .ranked-detail-tabs button")].map(b=>b.textContent+"="+b.getAttribute("aria-pressed")),
