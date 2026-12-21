@@ -2,6 +2,7 @@
 // Roster tools of the Kader page: display order and performance chip, adding (one, many, list file, template), selection tools and removal.
 // Everything writes through the SAME functions as the buttons of the existing page (source.members -> CWLLegacy.commands.members): rules, texts,
 // confirmation prompts and the save path are those of the existing app. The shell only shows the controls and passes ids/values.
+import { openChoiceDialog } from "./shell-c-choice-picker.mjs?v=1.74.0";
 import { h } from "./shell-dom.mjs?v=1.74.0";
 import { surface, button, chip, check } from "./shell-c-ui.mjs?v=1.74.0";
 import { can } from "./shell-permissions.mjs?v=1.74.0";
@@ -103,8 +104,8 @@ export function manageSurface(ctx) {
   return surface({ title: view?.cloud ? "Spieler manuell hinzufügen" : "Mitglieder hinzufügen" }, h("div", { class: "pl-actions" }, acts));
 }
 
-const selectOf = (label, key, placeholder, options, onPick, disabled) => {
-  const sel = h("select", { class: "pl-select", "aria-label": label, "data-key": key, disabled }, h("option", { value: "", text: placeholder }), ...options.map(o => h("option", { value: o.value, text: o.label })));
+const selectOf = (label, key, placeholder, options, onPick, disabled, cls = "") => {
+  const sel = h("select", { class: "pl-select " + cls, "aria-label": label, "data-key": key, disabled }, h("option", { value: "", text: placeholder }), ...options.map(o => h("option", { value: o.value, text: o.label })));
   sel.value = "";
   sel.addEventListener("change", () => { const v = sel.value; sel.value = ""; if (v !== "") onPick(v); });
   return sel;
@@ -127,7 +128,8 @@ export function bulkBar(ctx, shown, filtered) {
       group(MEMBER_COPY.part, button(MEMBER_COPY.partOn, { key: "bulk-part-on", disabled: off, onClick: () => run("participating", true) }), button(MEMBER_COPY.partOff, { key: "bulk-part-off", disabled: off, onClick: () => run("participating", false) })),
       group(MEMBER_COPY.fix, button(MEMBER_COPY.fixOn, { key: "bulk-fix-on", disabled: off, onClick: () => run("fixed", true) }), button(MEMBER_COPY.fixOff, { key: "bulk-fix-off", disabled: off, onClick: () => run("fixed", false) })),
       group(MEMBER_COPY.rotation, selectOf(MEMBER_COPY.rotationLabel, "bulk-rotation", MEMBER_COPY.rotationPlaceholder, view?.bulk.rotation || [], v => run("rotationWeight", v), off)),
-      group(MEMBER_COPY.townHall, selectOf("Rathaus für ausgewählte Spieler", "bulk-th", MEMBER_COPY.townHallPlaceholder, th, v => run("townHall", v === "none" ? null : Number(v)), off)),
+      group(MEMBER_COPY.townHall, selectOf("Rathaus für ausgewählte Spieler", "bulk-th", MEMBER_COPY.townHallPlaceholder, th, v => run("townHall", v === "none" ? null : Number(v)), off, "pl-choice-select"),
+        button("RH auswählen …", { key: "bulk-th-picker", disabled: off, variant: "pl-choice-open", onClick: () => openChoiceDialog({ title: "Rathaus auswählen", options: [{ value: "none", label: "RH –" }, ...th.slice(1)], current: null, onPick: v => run("townHall", v === "none" ? null : Number(v)) }) })),
       ...(view?.strengthManual === false ? [] : [group(MEMBER_COPY.strength, selectOf("3★-Stärke für ausgewählte Spieler", "bulk-strength", MEMBER_COPY.strengthPlaceholder, view?.bulk.strength || [], v => run("threeStar", v), off))]),
       group(MEMBER_COPY.del,
         button(MEMBER_COPY.delSelected, { variant: "danger", key: "bulk-del", disabled: off, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeSelected(sel)); if (r.ok) setSel([]); } }),

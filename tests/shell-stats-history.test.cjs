@@ -99,7 +99,7 @@ const L={
 };
 const N={
  tab:async(page,key,val)=>{await page.locator(S+'[data-key="'+key+':'+val+'"]').click();await idle(page)},
- set:async(page,key,val)=>{const el=page.locator(S+'[data-key="hist-'+key+'"]');if(await el.evaluate(e=>e.tagName)==="SELECT")await el.selectOption(String(val));else await el.fill(String(val));await idle(page)},
+ set:async(page,key,val)=>{const el=page.locator(S+'[data-key="hist-'+key+'"]');if(await el.evaluate(e=>e.tagName)==="SELECT")await el.selectOption(String(val));else{await el.fill(String(val));await el.blur()}await idle(page)}, // a number field reports its change on blur (like the old panel): blur explicitly, never rely on a re-render taking the focus away
  circles:page=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root .pl-statchart circle[aria-label]")].map(c=>c.getAttribute("aria-label")+"|"+c.getAttribute("data-wars"))),
  rows:page=>page.evaluate(()=>[...document.querySelectorAll('#app-shell-root [data-key^="hist-war:"],#app-shell-root [data-key^="hist-run:"]')].map(b=>b.textContent)),
 };
@@ -127,7 +127,7 @@ test("Verlauf: Kurve (Kriegsart, Zeitraum, Kennzahl, Gruppierung) nativ = Altpan
    await cmp(label);
   }
   assert.deepEqual((await selected(b)).filter(x=>/period|metric|unit/.test(x)),["hist-period=last","hist-metric=hitRate","hist-unit=day"],"Auswahl bleibt nach dem Neuzeichnen");
-  await L.set(a,"limit","3");await b.locator(S+'[data-key="hist-limit"]').fill("3");await idle(b);await cmp("Limit 3");
+  await L.set(a,"limit","3");const lim=b.locator(S+'[data-key="hist-limit"]');await lim.fill("3");await lim.blur();await idle(b);await cmp("Limit 3");
   assert.ok((await N.circles(b)).length<=3,"höchstens drei Kriege");
   // Skala: Ø Sterne laeuft bis 3, die Hoehe der Punkte folgt dem Wert (Dreierquote bis 100 %)
   await L.set(a,"metric","averageStars");await N.set(b,"metric","averageStars");

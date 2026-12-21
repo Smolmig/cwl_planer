@@ -1110,3 +1110,14 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-cmp-choice small{display:block;color:var(--pl-muted);font-size:12px}.pl-cmp-choice:hover{border-color:var(--pl-gold-line)}
 @media (max-width:520px){.pl-cmp-mirror{grid-template-columns:minmax(40px,auto) 1fr minmax(64px,auto) 1fr minmax(40px,auto);gap:6px}}
 .pl-seg.pl-cmp-modes{flex-wrap:wrap;overflow:visible}.pl-cmp-modes button{flex:1 1 auto}
+
+/* Auswahl per Raster (Rathaus, 3★-Stärke) wie in der bestehenden Mitgliederkarte: unter 700 px statt des Auswahlfelds, die 3★-Stärke immer */
+.pl-choice-open{display:none;width:100%;justify-content:space-between}
+.pl-choice-select.always-picker{display:none}.pl-choice-open.always-picker{display:inline-flex}
+@media (max-width:699px),(orientation:landscape) and (max-height:540px) and (max-width:1100px){.pl-choice-select{display:none}.pl-choice-open{display:inline-flex}}
+.pl-choice-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}
+.pl-choice-grid.wide{grid-template-columns:repeat(2,minmax(0,1fr))}
+.pl-choice{min-width:0;min-height:var(--pl-touch);padding:8px 4px;border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);font:inherit;text-align:center;cursor:pointer;white-space:nowrap}
+.pl-choice-grid.wide .pl-choice{white-space:normal;overflow-wrap:anywhere;min-height:48px}
+.pl-choice:hover{border-color:var(--pl-gold-line)}
+.pl-choice.chosen{background:var(--pl-gold-soft);border-color:var(--pl-gold);color:var(--pl-gold-text);font-weight:650;box-shadow:inset 0 0 0 1px var(--pl-gold)}

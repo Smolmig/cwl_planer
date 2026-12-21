@@ -2,6 +2,7 @@
 // Read model and every edit come from the source (`memberDetail`, `commands.editMember`): the existing app applies its own rules and limits.
 import { h } from "../dom.mjs";
 import { openDialog, button, chip, banner } from "./ui.mjs";
+import { choiceField } from "./choice-picker.mjs";
 
 const DAY_LABEL = { auto: "AUTO", must: "MUSS", out: "RAUS" };
 const selectField = ({ id, label, value, options, onChange, disabled = false, key, hint = null }) => {
@@ -10,6 +11,12 @@ const selectField = ({ id, label, value, options, onChange, disabled = false, ke
   sel.value = value ?? "";
   sel.addEventListener("change", () => onChange(sel.value));
   return h("div", { class: "pl-field" }, h("label", { for: id, text: label }), sel, hint ? h("span", { class: "pl-hint", text: hint }) : null);
+};
+
+// Rathaus and 3★ strength: select on wide screens, grid picker (like the existing member card) on narrow ones; 3★ strength always uses the picker.
+const choiceRow = ({ id, label, value, options, key, onPick, always = false, title }) => {
+  const [sel, btn] = choiceField({ label, id, value, options, onPick, key, always, title });
+  return h("div", { class: "pl-field" }, h("label", { for: id, text: label }), sel, btn);
 };
 
 /** Pure: the field rows of a detail model (what is editable and with which options). Used by the dialog and testable without a browser. */
@@ -50,8 +57,8 @@ export function openMemberDetail(ctx, id) {
     root.append(h("div", {}, h("b", { text: d.name }), d.former ? chip("Ausgetreten", "warn") : null, d.fixed ? chip("Fix", "gold") : null, h("span", { class: "pl-muted", text: d.participating ? " · Dabei" : " · Pause" })));
     if (ro) root.append(banner({ title: "Nur lesen", text: d.former ? "Ausgetretene Spieler lassen sich nicht ändern." : "Den Kader ändern Vize und Eigentümer.", tone: "info", iconName: "lock" }));
     const row = (spec, mk) => spec.editable ? mk() : h("p", { class: "pl-muted", text: spec.text });
-    if (f.townHall.editable || f.townHall.text) root.append(row(f.townHall, () => selectField({ id: "md-th", label: "Rathaus", value: f.townHall.value, options: f.townHall.options, key: "md-th", onChange: v => edit("townHall", v) })));
-    root.append(row(f.strength, () => selectField({ id: "md-str", label: "3★-Stärke", value: f.strength.value, options: f.strength.options, key: "md-str", onChange: v => edit("threeStar", v) })));
+    if (f.townHall.editable || f.townHall.text) root.append(row(f.townHall, () => choiceRow({ id: "md-th", label: "Rathaus", value: f.townHall.value, options: f.townHall.options, key: "md-th", onPick: v => edit("townHall", v), title: "Rathaus auswählen" })));
+    root.append(row(f.strength, () => choiceRow({ id: "md-str", label: "3★-Stärke", value: f.strength.value, options: f.strength.options, key: "md-str", onPick: v => edit("threeStar", v), always: ctx.state.memberView?.cloud === true, title: "3★-Stärke auswählen" })));
     root.append(row(f.rotation, () => selectField({ id: "md-rot", label: "Rotation", value: f.rotation.value, options: f.rotation.options, key: "md-rot", hint: "Beeinflusst die Verteilung freier Einsätze, niemals ein genaues Einsatzziel.", onChange: v => v !== "__legacy__" && edit("rotationWeight", v) })));
     if (f.target) root.append(row(f.target, () => selectField({ id: "md-tgt", label: "Einsatzziel", value: f.target.value, options: f.target.options, key: "md-tgt", hint: "Genau so viele Einsätze über die gesamte CWL – der Planer verteilt die Tage automatisch.", onChange: v => edit("targetDays", v) })));
     root.append(h("div", { class: "pl-field" }, h("span", { class: "pl-label", text: "Tagesregeln" }),
