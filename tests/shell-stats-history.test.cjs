@@ -18,6 +18,8 @@ function serve(){
  });
 }
 const css=["shell-tokens.css","shell-components.css"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
+// one fixed sync time for both pages (a minute boundary between two pages made the data-stand line differ)
+const SYNC=new Date(Date.now()-3600000).toISOString();
 const DAY=86400000,NOW=Date.now();
 const OWN="#2PQ";
 const CH="0289PYLQGRJCUV",tg=i=>"#Q"+CH[i%14]+CH[(i*3+1)%14]; // valid Clash tag alphabet
@@ -49,27 +51,27 @@ const missed=[{clan_id:"c1",war_key:"w1",player_tag:"#PY8",player_name:"Bravo",m
 const summary=(o={})=>({seasonId:"1796014800",groupTag:"#Q9QL",source:"leaguegroup",phase:"finished",name:"Alpha",tierName:"Legend League III",tierId:105000034,mode:"legend_modified",placement:29,totalTrophies:1014,townHallLevel:17,
  attack:{count:24,limit:24,complete:true,hasLog:true,trophies:729,tripleRate:8/24,averageStars:2.2,averageDestruction:88},defense:{count:22,limit:24,complete:true,hasLog:true,trophies:285,tripleRate:3/22,averageStars:2.1,averageDestruction:84},...o});
 const RANKED=PLAYERS.slice(0,3).map(([tag,name],i)=>({player_tag:tag,active:false,observed_at:"2026-12-01T10:00:00Z",summary:summary({name,totalTrophies:1100-i*40})}));
-const world=()=>({
+const world=(extraWars=[])=>({
  session:{user:{id:"u1",email:"u1@example.invalid"}},
  users:[{id:"u1",email:"u1@example.invalid",password:"geheim123"}],
  db:{
   cwl_clans:[{id:"c1",name:"Testclan",clash_tag:OWN,owner_user_id:"u9"}],
   cwl_clan_memberships:[{clan_id:"c1",user_id:"u1",role:"owner",display_name:"Olli",joined_at:"2026-01-01T00:00:00Z"}],
   cwl_cloud_profiles:[{clan_id:"c1",revision:1,profile_json:{id:"p1",name:"Testclan",config:{slots:15,days:7},members:PLAYERS.map(([tag,name],i)=>({id:"m"+i,name,tag,townHall:17,active:true}))}}],
-  cwl_stat_wars:[...normalWars,...cwlWars],cwl_stat_attacks:attacks,cwl_stat_missed:missed,cwl_group_archives:[groupRow],cwl_stat_collector_status:[],
+  cwl_stat_wars:[...normalWars,...cwlWars,...extraWars],cwl_stat_attacks:attacks,cwl_stat_missed:missed,cwl_group_archives:[groupRow],cwl_stat_collector_status:[],
   cwl_own_lineup_archives:[],cwl_change_events:[],cwl_plan_review_state:[],cwl_plan_suggestions:[],cwl_clan_presence:[],cwl_clan_invites:[],cwl_access_blocks:[]}
 });
-async function open(browser,port){
+async function open(browser,port,extraWars=[]){
  const ctx=await browser.newContext({viewport:{width:390,height:844}});
  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
  await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
- await fake.install(page,world());
- await page.addInitScript(({RANKED})=>{
+ await fake.install(page,world(extraWars));
+ await page.addInitScript(({RANKED,SYNC})=>{
   const t=setInterval(()=>{if(!window.__FAKE)return;clearInterval(t);
-   window.__FAKE.rpc.cwl_ranked_overview=()=>({rows:RANKED,seasons:[RANKED[0].summary.seasonId],sync:{last_success_at:new Date().toISOString(),errors:0}});
+   window.__FAKE.rpc.cwl_ranked_overview=()=>({rows:RANKED,seasons:[RANKED[0].summary.seasonId],sync:{last_success_at:SYNC,errors:0}});
    window.__FAKE.rpc.cwl_ranked_player=a=>{const row=RANKED.find(r=>r.player_tag===a.p_player)||RANKED[0];return {history:[row],detail:{...row,attack_rows:[],defense_rows:[]}}};
   },2);
- },{RANKED});
+ },{RANKED,SYNC});
  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>0&&window.CWLCloudStats,null,{timeout:30000});
  await page.evaluate(()=>window.CWLCloudStats.load(false));
@@ -127,7 +129,7 @@ test("Verlauf: Kurve (Kriegsart, Zeitraum, Kennzahl, Gruppierung) nativ = Altpan
    await cmp(label);
   }
   assert.deepEqual((await selected(b)).filter(x=>/period|metric|unit/.test(x)),["hist-period=last","hist-metric=hitRate","hist-unit=day"],"Auswahl bleibt nach dem Neuzeichnen");
-  await L.set(a,"limit","3");const lim=b.locator(S+'[data-key="hist-limit"]');await lim.fill("3");await lim.blur();await idle(b);await cmp("Limit 3");
+  await L.set(a,"limit","3");const lim=b.locator(S+'[data-key="hist-limit"]');await lim.fill("3");await lim.blur();await idle(b);await b.waitForFunction(()=>document.querySelectorAll("#app-shell-root .pl-statchart circle[aria-label]").length<=3,null,{timeout:10000});await cmp("Limit 3");
   assert.ok((await N.circles(b)).length<=3,"höchstens drei Kriege");
   // Skala: Ø Sterne laeuft bis 3, die Hoehe der Punkte folgt dem Wert (Dreierquote bis 100 %)
   await L.set(a,"metric","averageStars");await N.set(b,"metric","averageStars");
@@ -295,6 +297,37 @@ test("Spielerprofil: Reiter Ranked und Verlauf, Ranked-Block im Überblick, Krie
   await b.locator(S+'[data-key^="ranked-player:"]').nth(1).click();await b.waitForSelector('[data-key="profile-ranked"] table',{timeout:15000});
   assert.equal(await b.locator('dialog.pl-dialog .pl-dialog-head h2').last().textContent(),"Bravo");
   assert.equal(await b.locator('[data-key="profile-tab:ranked"]').last().getAttribute("aria-selected"),"true");
+  assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+// Unbekanntes bleibt "–" (nie 0): Krieg ohne Ergebnis, Bericht ohne Angriffslog, Gegner ohne Profil-Link. Absolute Erwartungen (Altseite und Shell teilen die Modelle).
+const unknownWar=(()=>{const w1=normalWars[1];
+ return {...w1,war_key:"wx",started_at:new Date(NOW-3*DAY).toISOString(),end_time:new Date(NOW-3*DAY+86000000).toISOString(),opponent_tag:tg(20),opponent_name:"Unbekannt X",result:null,ours:null,theirs:null,own_pct:null,enemy_pct:null,missed_log_complete:false,
+  report:{...w1.report,own:{...w1.report.own,stars:null,destruction:null},enemy:{...w1.report.enemy,name:"Unbekannt X",stars:null,destruction:null},orders:{},defenses:[]}}})();
+test("Unbekanntes bleibt – statt 0: Archivzeile ohne Kriegsstand, Bericht ohne Angriffslog, Gegner ohne Profil-Link",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const a=await open(browser,s.address().port,[unknownWar]);await legacyOpen(a);
+  const b=await open(browser,s.address().port,[unknownWar]);await mountShell(b);await b.evaluate(()=>{location.hash="#/statistik/verlauf"});await b.waitForSelector(S+".pl-statchart",{timeout:20000});await idle(b);
+  await L.tab(a,"mode","archive");await N.tab(b,"hist-mode","archive");await L.set(a,"search","Unbekannt X");await N.set(b,"search","Unbekannt X");
+  const rowsB=(await N.rows(b)).map(strip),rowsA=(await L.rows(a)).map(strip);assert.deepEqual(rowsB,rowsA);
+  assert.equal(rowsB.length,1);assert.match(rowsB[0],/–:–★/,"unbekannter Kriegsstand als – : – ★");assert.doesNotMatch(rowsB[0],/0:0|Sieg|Niederlage/);
+  await a.evaluate(()=>document.querySelector('#sx-history [data-war="wx"]').click());await b.locator(S+'[data-key="hist-war:wx"]').click();
+  await b.waitForSelector('[data-key="war-report"]');await a.waitForFunction(()=>!/lädt/.test(document.querySelector("#sx-profile").textContent));await b.waitForFunction(()=>!/lädt/.test(document.querySelector('[data-key="war-report"]').textContent));
+  const cells=async()=>b.evaluate(()=>[...document.querySelectorAll('[data-key="war-report"] tr')].map(tr=>[...tr.children].map(c=>c.textContent.replace(/\s+/g," ").trim())));
+  let t=await cells();const row=name=>t.find(r=>r[1]===name);
+  assert.deepEqual(row("Im Log"),["–","Im Log","–"],"kein Angriffslog: –, nicht 0");
+  for(const n of [3,2,1,0])assert.deepEqual(row(n+" ★"),["–",n+" ★","–"],"Sternverteilung ohne Log: –");
+  assert.match((await b.locator('[data-key="war-score"]').textContent()).replace(/\s+/g," "),/– : – ★/,"Kriegsstand im Bericht");assert.match(await b.locator('[data-key="war-head"]').textContent(),/Ergebnis nicht erfasst/);
+  assert.equal(strip(await b.evaluate(()=>{const d=document.querySelector('[data-key="war-report"]').cloneNode(true);d.querySelector('[data-key="war-gaps"]')?.remove();return d.textContent})),strip(await a.evaluate(()=>[...document.querySelector("#sx-profile").children].filter(c=>c.tagName!=="HEADER").map(c=>c.textContent).join(""))),"Bericht = Altdialog");
+  await noNull(b,"Bericht ohne Log");
+  // Profil-Links nur fuer erfasste Mitglieder: eigene Spieler ja, Gegner nie
+  await b.locator('[data-key="war-view:line"]').click();await b.locator('[data-key="war-team:own"]').click();
+  assert.ok(await b.locator('[data-key="war-player:#PL2"]').count()>=1,"eigenes Mitglied verlinkt");
+  await b.locator('[data-key="war-team:enemy"]').click();
+  assert.ok((await b.locator('[data-key="war-report"]').textContent()).includes("Feind Eins"),"Gegner sichtbar");
+  assert.equal(await b.locator('[data-key^="war-player:#QG"]').count(),0,"Gegner ohne Profil-Link");
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  }finally{await browser.close();s.close()}
 });

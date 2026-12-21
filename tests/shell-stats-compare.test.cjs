@@ -18,6 +18,8 @@ function serve(){
  });
 }
 const css=["shell-tokens.css","shell-components.css"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
+// one fixed sync time for both pages (a minute boundary between two pages made the data-stand line differ)
+const SYNC=new Date(Date.now()-3600000).toISOString();
 const DAY=86400000,NOW=Date.now();
 const OWN="#2PQ";
 const CH="0289PYLQGRJCUV",tg=i=>"#Q"+CH[i%14]+CH[(i*3+1)%14]; // valid Clash tag alphabet
@@ -66,12 +68,12 @@ async function open(browser,port){
  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
  await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
  await fake.install(page,world());
- await page.addInitScript(({RANKED})=>{
+ await page.addInitScript(({RANKED,SYNC})=>{
   const t=setInterval(()=>{if(!window.__FAKE)return;clearInterval(t);
-   window.__FAKE.rpc.cwl_ranked_overview=()=>({rows:RANKED,seasons:[RANKED[0].summary.seasonId],sync:{last_success_at:new Date().toISOString(),errors:0}});
+   window.__FAKE.rpc.cwl_ranked_overview=()=>({rows:RANKED,seasons:[RANKED[0].summary.seasonId],sync:{last_success_at:SYNC,errors:0}});
    window.__FAKE.rpc.cwl_ranked_player=a=>{const row=RANKED.find(r=>r.player_tag===a.p_player)||RANKED[0];return {history:[row],detail:{...row,attack_rows:[],defense_rows:[]}}};
   },2);
- },{RANKED});
+ },{RANKED,SYNC});
  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>0&&window.CWLCloudStats,null,{timeout:30000});
  await page.evaluate(()=>window.CWLCloudStats.load(false));

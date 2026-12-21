@@ -462,6 +462,12 @@ test("Review 12 P2: am laufenden Clash-Kriegstag kein „Manuell als gespielt be
   // the running war day itself (day 2): never offered as manual
   const d2=await shell(2);assert.equal(d2.lock,false,"laufender Kriegstag 2 ohne Handbestaetigung");assert.equal(d2.hint,HINT);
   assert.match(await page.locator(S+".pl-surface:has([data-key=\"clash-fixed:2\"])").first().textContent(),/Aufstellung in Clash fix/,"Statuszeile nennt die Clash-Sperre");
+  // Review 13 P3: Tag 3 (naechster Krieg) traegt wie in der Altseite den Hinweis zum Clash-Abgleich, nicht „Spiele zuerst …"
+  const legacyNext=await page.evaluate(()=>[...document.querySelectorAll("#day-cards .day-card, [id^=day-card-]")].map(c=>[c.id,[...c.querySelectorAll(".statusline")].map(x=>x.textContent.replace(/\s+/g," ").trim()).find(x=>/Nächster Krieg/.test(x))||null]));
+  const nextDay=legacyNext.findIndex(x=>x[1]);assert.ok(nextDay>=0,"Altseite zeigt den Hinweis auf einem Tag");
+  await page.locator(key("day:"+(nextDay+1))).click();await idle(page);
+  assert.equal(norm(await page.locator(S+'[data-key="next-war"]').textContent()),legacyNext[nextDay][1],"Hinweis wie Altseite");
+  for(let d=1;d<=3;d++)if(d!==nextDay+1){await page.locator(key("day:"+d)).click();await idle(page);assert.equal(await page.locator(S+'[data-key="next-war"]').count(),0,"Tag "+d+": kein Hinweis")}
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

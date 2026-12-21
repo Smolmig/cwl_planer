@@ -60,6 +60,7 @@ function planPage(ctx) {
   const byId = new Map(state.members.map(m => [m.id, m]));
   const editable = planEditable(state); // guests never get a "played" state: that is a cloud-clan record; a released plan locks Vize out
   const lastPlayed = state.playedDays.length ? Math.max(...state.playedDays) : 0;
+  const nextUnfixed = plan.days.findIndex(p => !p.locked); // same rule as the existing day cards (API-fixed days count as locked)
   const tools = planToolsModel(state, ctx.source), allDays = tools?.dayView === "all";
 
   const daybar = h("div", { class: "pl-daybar", role: "group", "aria-label": "Kriegstag wählen" });
@@ -97,7 +98,7 @@ function planPage(ctx) {
         fixedFromApi ? h("p", { class: "pl-hint", "data-key": "clash-fixed:" + day, text: "Aufstellung durch Clash bestätigt · Krieg läuft. Als gespielt wird der Tag erst nach Kriegsende übernommen." })
         : editable ? (played ? [button("Gespielte Aufstellung ändern", { onClick: () => ctx.openLineupEditor(day, state.lockedLineups[day]), key: "edit-day" }),
                               day === lastPlayed ? button("Tag entsperren", { onClick: () => ctx.unlockDay(day), key: "unlock" }) : h("p", { class: "pl-hint", text: "Nur der zuletzt gespielte Tag lässt sich wieder entsperren." })]
-                         : day === lastPlayed + 1 ? button("Manuell als gespielt bestätigen", { variant: "primary", onClick: () => ctx.openLineupEditor(day, d.lineup), key: "lock", iconName: "check" }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
+                         : day === lastPlayed + 1 ? button("Manuell als gespielt bestätigen", { variant: "primary", onClick: () => ctx.openLineupEditor(day, d.lineup), key: "lock", iconName: "check" }) : day - 1 === nextUnfixed && tools?.apiLinked && nextUnfixed > lastPlayed ? h("p", { class: "pl-hint", "data-key": "next-war", text: "Nächster Krieg · aktuelle Wechsel bitte im Clash-Abgleich prüfen." }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
                  : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : state.planLocked && can(state.role, "planEdit") ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich." : "Aufstellungen speichern Vize und Eigentümer." }),
         copyChangesButton(ctx, day),
         allDays && day < days ? null : button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name, state.lockedSnapshots)), iconName: "share", key: "copy" })));

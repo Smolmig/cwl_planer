@@ -8,6 +8,7 @@ const http=require("node:http");
 const {chromium}=require("playwright");
 const fake=require("./helpers/fake-supabase.cjs");
 const root=path.join(__dirname,"..");
+const SYNC=new Date(Date.now()-3600000).toISOString(); // one fixed sync time for both pages (a minute boundary made the data-stand line differ)
 
 function serve(){
  return http.createServer((req,res)=>{
@@ -45,15 +46,15 @@ async function open(browser,port,w=world()){
  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
  await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
  await fake.install(page,w);
- await page.addInitScript(({ROWS,OLD,att,def})=>{
+ await page.addInitScript(({ROWS,OLD,att,def,SYNC})=>{
   const t=setInterval(()=>{if(!window.__FAKE)return;clearInterval(t);
-   window.__FAKE.rpc.cwl_ranked_overview=a=>a.p_season===OLD.seasonId?{rows:[{player_tag:"#P1",active:false,observed_at:"2026-11-01T10:00:00Z",summary:OLD}],seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:new Date().toISOString(),errors:0}}
-     :{rows:ROWS,seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:new Date().toISOString(),errors:0}};
+   window.__FAKE.rpc.cwl_ranked_overview=a=>a.p_season===OLD.seasonId?{rows:[{player_tag:"#P1",active:false,observed_at:"2026-11-01T10:00:00Z",summary:OLD}],seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:SYNC,errors:0}}
+     :{rows:ROWS,seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:SYNC,errors:0}};
    window.__FAKE.rpc.cwl_ranked_player=a=>{const row=ROWS.find(r=>r.player_tag===a.p_player)||ROWS[0];const hist=a.p_group==="";
     return {history:[row,{player_tag:row.player_tag,active:false,observed_at:"2026-11-01T10:00:00Z",summary:OLD}],detail:hist?{player_tag:row.player_tag,observed_at:"2026-11-01T10:00:00Z",summary:OLD,attack_rows:null,defense_rows:null}
      :{...row,attack_rows:att,defense_rows:def}}};
   },2);
- },{ROWS,OLD,att:log([15,28,40,26],"A"),def:log([13,0,18],"B")});
+ },{ROWS,OLD,SYNC,att:log([15,28,40,26],"A"),def:log([13,0,18],"B")});
  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members!==undefined&&window.CWLCloudStats,null,{timeout:30000});
  return page;
