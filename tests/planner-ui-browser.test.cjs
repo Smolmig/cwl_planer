@@ -19,7 +19,7 @@ function serve(extraHeaders={}){
     const s=http.createServer((req,res)=>{
       const name=decodeURIComponent((req.url||"/").split("?")[0]);
       const file=path.join(root,name);
-      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs|cloud-release-history\.mjs)$/.test(name);
+      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs|cloud-release-history\.mjs|cwl-strategic-pilot-(?:model|controller)\.mjs)$/.test(name);
       if(!allowed||!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
       res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store",...extraHeaders});
       res.end(fs.readFileSync(file));
