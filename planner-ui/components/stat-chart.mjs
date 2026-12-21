@@ -13,24 +13,26 @@ export function metricScale(metric, series) {
   return { high, format };
 }
 
-export function chartGeometry(series, { width = 600, height = 150, pad = 16, high = 100 } = {}) {
+export function chartGeometry(series, { width = 600, height = 150, pad = 16, high = 100, domain = null } = {}) {
   const all = series.flatMap(s => s.values.map(v => v.t).filter(Number.isFinite));
-  const t0 = Math.min(...all), t1 = Math.max(...all);
+  const t0 = domain ? domain[0] : Math.min(...all), t1 = domain ? domain[1] : Math.max(...all); // the period comparison fixes the scale of both periods (day 1 to day 30)
   const x = t => all.length < 2 || t1 === t0 ? width / 2 : pad + (width - 2 * pad) * (t - t0) / (t1 - t0);
   const y = v => pad + (height - 2 * pad) * (1 - v / high);
   return series.map(s => {
     const runs = []; let cur = [];
     for (const v of s.values) { if (v.y === null || v.y === undefined || !Number.isFinite(v.y)) { if (cur.length) runs.push(cur); cur = []; } else cur.push({ ...v, px: x(v.t), py: y(v.y) }); }
     if (cur.length) runs.push(cur);
-    return { label: s.label, runs, known: runs.flat().length, total: s.values.length };
+    return { label: s.label, step: s.step || null, runs, known: runs.flat().length, total: s.values.length };
   });
 }
 
-/** opts: {height, metric (default: percent, "form" for the form curve when every series has unit ""), title, openWar(key)}; a point shows its note and the wars behind it. */
-export function statChart(series, { height = 150, metric = null, title = "Dreierquote je Krieg", openWar = null } = {}) {
+/** opts: {height, metric (default: percent, "form" for the form curve when every series has unit ""), title, openWar(key), relative}; a point shows its note and the wars behind it.
+ *  relative (period comparison): both periods share one scale from day 1 to day 30 of the period (labels "Tag N", like the old chart). */
+export function statChart(series, { height = 150, metric = null, title = "Dreierquote je Krieg", openWar = null, relative = false } = {}) {
   const kind = metric || (series.every(x => x.unit === "") ? "form" : "hitRate");
   const { high, format } = metricScale(kind, series);
-  const geo = chartGeometry(series, { height, high });
+  const start = relative ? series[0].start : null, domain = relative ? [start, start + 29 * series[0].step] : null;
+  const geo = chartGeometry(series, { height, high, domain });
   const known = geo.reduce((n, g) => n + g.known, 0);
   const wrap = h("div", { class: "pl-statchart" });
   if (!known) { wrap.append(h("p", { class: "pl-muted", text: "Noch keine Kriege mit belegten Angriffen." })); return wrap; }
@@ -47,7 +49,7 @@ export function statChart(series, { height = 150, metric = null, title = "Dreier
         if (!k) return;
         const prev = run[k - 1], p = document.createElementNS(NS, "path");
         p.setAttribute("class", "line"); p.setAttribute("style", `stroke:${COLORS[i % 2]}`);
-        if (v.t - prev.t > GAP) p.setAttribute("stroke-dasharray", "5 5");
+        if (v.t - prev.t > (g.step || GAP)) p.setAttribute("stroke-dasharray", "5 5");
         p.setAttribute("d", `M${prev.px.toFixed(1)} ${prev.py.toFixed(1)} L${v.px.toFixed(1)} ${v.py.toFixed(1)}`); svg.append(p);
       });
       for (const v of run) {
@@ -59,6 +61,7 @@ export function statChart(series, { height = 150, metric = null, title = "Dreier
       }
     }
   });
+  const axis = t => "Tag " + (1 + Math.round((t - start) / 86400000));
   const note = h("output", { class: "pl-chartnote", "data-key": "chart-note" });
   const show = c => {
     note.replaceChildren(c.getAttribute("data-note") + " ");
@@ -66,6 +69,7 @@ export function statChart(series, { height = 150, metric = null, title = "Dreier
   };
   svg.addEventListener("click", e => { const c = e.target.closest?.("circle[data-note]"); if (c) show(c); });
   svg.addEventListener("keydown", e => { if (["Enter", " "].includes(e.key) && e.target.matches?.("circle[data-note]")) { e.preventDefault(); show(e.target); } });
-  wrap.append(svg, h("div", { class: "pl-legend" }, geo.map((g, i) => h("span", { class: "pl-legend-item" }, h("i", { style: `background:${COLORS[i % 2]}` }), `${g.label} · ${g.known}/${g.total}`)), h("span", { class: "pl-legend-item", "data-key": "chart-scale", text: "Skala bis " + format(high) })), note);
+  wrap.append(svg, h("div", { class: "pl-legend" }, geo.map((g, i) => h("span", { class: "pl-legend-item" }, h("i", { style: `background:${COLORS[i % 2]}` }), `${g.label} · ${g.known}/${g.total}`)), h("span", { class: "pl-legend-item", "data-key": "chart-scale", text: "Skala bis " + format(high) }),
+    relative ? h("span", { class: "pl-legend-item", "data-key": "chart-axis", text: axis(start) + " – " + axis(domain[1]) }) : null), note);
   return wrap;
 }

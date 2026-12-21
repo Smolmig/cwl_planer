@@ -5,12 +5,11 @@ import { can, lockReason } from "./shell-permissions.mjs?v=1.74.0";
 import { EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
 import { buildOverview, weeklyHitRate, duel } from "./shell-stats-adapter.mjs?v=1.74.0";
 import { statsTabs } from "./shell-c-stats-tabs.mjs?v=1.74.0";
-import { embeddedPanel, EMBED_SECTION } from "./shell-c-stats-embedded.mjs?v=1.74.0";
 import { rankedPanel } from "./shell-c-ranked-views.mjs?v=1.74.0";
 import { importSurface } from "./shell-c-stats-import.mjs?v=1.74.0";
 
-// Statistik: 4 groups instead of 6 tabs. "Verlauf" folds the old Verlauf & Kriegsarchiv view into the overview
-// trend; "Ranked" stays in its existing module until the v1.74.0 device acceptance (#213) is done.
+// Statistik: 4 groups instead of 6 tabs. Every group is drawn natively (overview, players, comparison, history & war archive, Ranked);
+// the numbers come from the models of the existing statistics module (one calculation, two views).
 export const STAT_TABS = [{ value: "ueberblick", label: "Überblick" }, { value: "spieler", label: "Spieler" }, { value: "vergleich", label: "Vergleich" }, { value: "verlauf", label: "Verlauf" }];
 
 export function renderStatistik(ctx) {
@@ -98,23 +97,22 @@ const tileRow = (label, value) => h("span", {}, label + " ", h("b", { text: Stri
 async function liveStatistik(ctx, page) {
   const { state } = ctx, stats = ctx.source.stats, model = stats.model();
   page.append(statsTabs(ctx, state.sub));
-  const nativeHistory = state.sub === "verlauf" && !!stats.loadReport; // "Verlauf & Kriegsarchiv" is drawn natively (the second instance only remains as a fallback without the reading functions)
-  const embedded = stats.mountEmbedded && !nativeHistory ? EMBED_SECTION[state.sub] : null;
-  if (state.sub && !embedded && !["spieler", "form"].includes(state.sub) && !nativeHistory) { page.append(emptyState({ title: "Diese Ansicht läuft noch in der bestehenden Statistik", message: "Sie ist gerade nicht verfügbar. Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
+  const sub = state.sub, native = { spieler: true, form: true, verlauf: !!stats.loadReport, vergleich: !!stats.rankedRows, ranked: !!ctx.source.ranked }; // the reading functions of the statistics module this view needs
+  if (sub && !native[sub]) { page.append(emptyState({ title: "Diese Ansicht ist gerade nicht verfügbar", message: "Bitte lade die Seite neu.", iconName: "statistik" })); return page; }
   if (!model.active) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade oder verbinde zuerst einen Clan. Ohne Clan gibt es keine Statistik.", iconName: "statistik" })); return page; }
-  if (embedded === "ranked") { if (ctx.source.ranked) { page.append(...rankedPanel(ctx)); return page; } return embeddedPage(ctx, page, model, embedded); } // Ranked has its own loading and empty states (native with the Ranked port, otherwise the second instance)
+  if (sub === "ranked") { page.append(...rankedPanel(ctx)); return page; } // Ranked has its own loading and empty states
   if (!model.ready) {
     if (model.error && !model.loading) page.append(errorState({ title: "Statistik nicht geladen", message: "Die letzten bekannten Werte bleiben unverändert. Versuche es erneut.", onRetry: () => stats.load(true) }));
     else { if (!model.loading) Promise.resolve().then(() => stats.load(false)); page.append(loadingState(5)); }
     return page;
   }
   if (!model.wars.length) { page.append(emptyState({ title: "Noch keine Kriegsdaten", message: "Nach dem ersten erfassten Krieg erscheinen hier die Werte. Bis dahin bleibt alles leer statt 0.", iconName: "statistik" }), ...(state.sub ? [] : [importSurface(ctx)])); return page; } // the first import must be possible without any war
-  if (embedded) return embeddedPage(ctx, page, model, embedded);
-  live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0"), import("./shell-c-stats-players.mjs?v=1.74.0"), import("./shell-c-stats-profile.mjs?v=1.74.0"), import("./shell-c-stats-history.mjs?v=1.74.0"), import("./shell-c-stats-open.mjs?v=1.74.0")])
-    .then(([m, c, pl, pr, hi, op]) => ({ ...m, evidenceFor: m.sharedEvidence, statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, historyPanel: hi.historyPanel, ...op, queries: { clanId: null, ...m.playerQueries() } }));
+  live ??= await Promise.all([import("./shell-stats-model.mjs?v=1.74.0"), import("./shell-c-stat-chart.mjs?v=1.74.0"), import("./shell-c-stats-players.mjs?v=1.74.0"), import("./shell-c-stats-profile.mjs?v=1.74.0"), import("./shell-c-stats-history.mjs?v=1.74.0"), import("./shell-c-stats-open.mjs?v=1.74.0"), import("./shell-c-stats-compare.mjs?v=1.74.0")])
+    .then(([m, c, pl, pr, hi, op, cm]) => ({ ...m, evidenceFor: m.sharedEvidence, statChart: c.statChart, playersPanel: pl.playersPanel, openStatsProfile: pr.openStatsProfile, historyPanel: hi.historyPanel, comparePanel: cm.comparePanel, ...op, queries: { clanId: null, ...m.playerQueries() } }));
   const { pct, stars, overviewView, evidenceFor, statChart } = live;
   const evidence = evidenceFor(model, ctx.now());
-  if (nativeHistory) return historyPage(ctx, page, model, evidence);
+  if (sub === "verlauf") return historyPage(ctx, page, model, evidence);
+  if (sub === "vergleich") return comparePage(ctx, page, model, evidence);
   if (state.sub) return playersView(ctx, page, model, evidence);
   const view = overviewView(evidence);
   if (model.collector?.text) page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
@@ -164,9 +162,36 @@ function historyPage(ctx, page, model, evidence) {
   return page;
 }
 
-function embeddedPage(ctx, page, model, section) {
-  if (model.collector?.text && section !== "ranked") page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
-  const panel = embeddedPanel(ctx, section);
-  page.append(panel || emptyState({ title: "Diese Ansicht ist gerade nicht verfügbar", message: "Bitte lade die Seite neu.", iconName: "statistik" }));
+// Ranked rows of the clan for the Ranked duel: read once per clan (the statistics module caches the read for 5 minutes), shown as loading/failed instead of an empty duel.
+const rankCache = { clanId: null, state: "loading", rows: null, pending: null, at: 0 };
+function ensureRankRows(ctx, model) {
+  if (rankCache.clanId !== model.clanId) Object.assign(rankCache, { clanId: model.clanId, state: "loading", rows: null, pending: null, at: 0 });
+  if (rankCache.pending || (rankCache.state === "ready" && Date.now() - rankCache.at < 300000)) return;
+  const clanId = model.clanId;
+  rankCache.pending = ctx.source.stats.rankedRows().then(r => {
+    if (rankCache.clanId !== clanId) return;
+    rankCache.pending = null; rankCache.at = Date.now();
+    if (r?.ok) Object.assign(rankCache, { state: "ready", rows: r.rows }); else if (!rankCache.rows) rankCache.state = "failed";
+    rerender(ctx);
+  }, () => { if (rankCache.clanId !== clanId) return; rankCache.pending = null; if (!rankCache.rows) rankCache.state = "failed"; rerender(ctx); });
+}
+
+function comparePage(ctx, page, model, evidence) {
+  const L = live;
+  if (L.queries.clanId !== model.clanId) Object.assign(L.queries, L.playerQueries(), { clanId: model.clanId });
+  const q = L.queries.compare;
+  if (q.mode === "rank") ensureRankRows(ctx, model);
+  if (model.collector?.text) page.append(h("p", { class: "pl-hint", "data-key": "stats-collector", "data-health": model.collector.state, text: model.collector.text }));
+  const view = L.compareView(evidence, q, q.mode === "rank" ? rankCache : null, L.playerPageSize(globalThis.innerWidth || 390));
+  const act = fn => (...a) => { fn(...a); rerender(ctx); };
+  page.append(L.comparePanel(view, q, {
+    mode: v => { if (v === q.mode) return; L.queries.compare = L.switchCompareMode(L.queries.compareMemory, q, v); rerender(ctx); },
+    change: (key, value) => { L.applyListChange(evidence, q, key, value); rerender(ctx); },
+    pick: act(slot => L.compareActions.pick(q, slot)), select: act(tag => L.compareActions.select(q, tag)), swap: act(() => L.compareActions.swap(q)),
+    cell: act(key => L.compareActions.cell(q, key)), match: act(v => L.compareActions.match(q, v)), page: n => { q.page = n; rerender(ctx); },
+    openPlayer: (tag, entry) => L.openProfileDialog(ctx, { tag, tab: entry === "ranked" ? "ranked" : entry === "players" ? "players" : "overview", query: { ...q, page: 1 } }),
+    openWar: key => L.openWarDialog(ctx, key),
+  }));
   return page;
 }
+

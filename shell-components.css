@@ -303,23 +303,10 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-minor>summary{cursor:pointer;color:var(--pl-gold-text);padding:6px 0}
 .pl-audit{border-top:1px solid var(--pl-line);padding:8px 0}.pl-audit ul{margin:6px 0 0 18px;padding:0;color:var(--pl-muted);font-size:13px}.pl-audit summary{cursor:pointer}
 
-/* Bridge for the existing statistics panels (Vergleich, Verlauf, Ranked) that run a second time inside the shell: the old colour tokens map onto the Obsidian
+/* Styling bridge for the existing panels that still run inside the shell (Goldpass, Clanverwaltung): the old colour tokens map onto the Obsidian
    tokens, controls take the shell's shape. The module's markup stays the single source; only appearance is adapted here. */
-.pl-sxembed,.pl-lp{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
+.pl-lp{--bg:var(--pl-bg);--card:var(--pl-panel);--text:var(--pl-text);--muted:var(--pl-muted);--line:var(--pl-line);--primary:var(--pl-gold);--green:var(--pl-good);--greenbg:var(--pl-good-soft);--red:var(--pl-bad);--redbg:var(--pl-bad-soft);--amber:var(--pl-warn);--amberbg:var(--pl-warn-soft);--bluebg:var(--pl-raised);--sxOther:var(--pl-info);--shadow:none;--control-height:var(--pl-touch);
   display:grid;gap:var(--pl-gap);min-width:0;color:var(--pl-text)}
-.pl-sxembed>section{background:var(--pl-panel);border:1px solid var(--pl-line);border-radius:var(--pl-radius);padding:var(--pl-pad);min-width:0}
-.pl-sxembed>section[hidden]{display:none}
-.pl-sxembed .sx{--sxBg:var(--pl-raised);font-size:14px}
-.pl-sxembed .sx button,.pl-sxembed .sx select,.pl-sxembed .sx input,.pl-sxembed button,.pl-sxembed select,.pl-sxembed input{border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);min-height:var(--pl-touch);font:inherit;transition:border-color var(--pl-fast),background var(--pl-fast),color var(--pl-fast)}
-.pl-sxembed .sx button:hover,.pl-sxembed button:hover{border-color:var(--pl-gold-line);background:var(--pl-hover)}
-.pl-sxembed .sx button[aria-pressed="true"],.pl-sxembed button[aria-pressed="true"],.pl-sxembed [aria-current="true"]{border-color:var(--pl-gold-line);background:var(--pl-gold-soft);color:var(--pl-gold-text)}
-.pl-sxembed .sx :focus-visible,.pl-sxembed :focus-visible{outline:2px solid var(--pl-gold);outline-offset:2px}
-.pl-sxembed .sx a,.pl-sxembed .sx button.sxLink,.pl-sxembed [data-action="open"]{color:var(--pl-gold-text)}
-.pl-sxembed .sx small,.pl-sxembed small,.pl-sxembed .stats-note{color:var(--pl-muted)}
-.pl-sxembed .sx h3,.pl-sxembed .sx h4,.pl-sxembed h3{font-size:16px;letter-spacing:-.02em;color:var(--pl-text)}
-.pl-sxembed .sx dialog,.pl-sxembed dialog.sx{background:var(--pl-panel);color:var(--pl-text);border:1px solid var(--pl-line-strong);border-radius:18px;box-shadow:0 30px 90px #000a}
-.pl-sxembed dialog.sx::backdrop{background:var(--pl-backdrop)}
-.pl-sxembed .sx select{padding-right:34px}
 
 /* ---- Saison und Archiv: dieselben Ansichtsfunktionen wie die bestehende Seite (cwl-season-view.mjs, cwl-group-archive.mjs), im Rahmen der Shell.
    Die Regeln stammen aus dem Stil der bestehenden Seite (Auszug, auf .pl-lp begrenzt) und nutzen die Obsidian-Werte ueber die Bruecke. ---- */
@@ -1094,3 +1081,33 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-statchart circle[data-note]{cursor:pointer}
 .pl-statchart circle[data-note]:focus-visible{outline:2px solid var(--pl-gold);outline-offset:2px}
 .pl-seg+.pl-seg{margin-top:10px}
+
+/* Statistik · Vergleich (native): Spielerduell, Angriffe nach Rathaus, Ranked-Duell, Zeitraumvergleich */
+.pl-cmp-h{margin:10px 0 2px;font-size:13px;font-weight:700;color:var(--pl-muted);letter-spacing:.02em}
+.pl-cmp-body{gap:10px}
+.pl-cmp-versus{display:grid;grid-template-columns:1fr auto 1fr;gap:8px;align-items:start}
+.pl-cmp-head{display:grid;gap:6px;min-width:0}
+.pl-cmp-player{display:grid;gap:2px;text-align:left;padding:10px 12px;border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);font:inherit;cursor:pointer;min-height:var(--pl-touch);min-width:0}
+.pl-cmp-player b{overflow-wrap:anywhere}.pl-cmp-player small{color:var(--pl-muted);font-size:12px}
+.pl-cmp-player:hover{border-color:var(--pl-gold-line)}
+.pl-cmp-mirror{display:grid;grid-template-columns:minmax(44px,auto) 1fr minmax(78px,auto) 1fr minmax(44px,auto);align-items:center;gap:8px;padding:5px 0}
+.pl-cmp-mirror>b:first-child{text-align:right}.pl-cmp-mirror>span{text-align:center;color:var(--pl-muted);font-size:12px}
+.pl-cmp-rtl{direction:rtl}
+.pl-cmp-match{display:grid;grid-template-columns:minmax(64px,auto) 1fr minmax(96px,auto);align-items:center;gap:8px;padding:4px 0}
+.pl-cmp-match>span{text-align:right;font-size:12px;color:var(--pl-muted)}
+.pl-cmp-scroll{overflow-x:auto;-webkit-overflow-scrolling:touch}
+.pl-cmp-table{border-collapse:separate;border-spacing:3px;width:100%}
+.pl-cmp-table th{font-size:12px;color:var(--pl-muted);font-weight:600;padding:4px 6px;text-align:center}
+.pl-cmp-table thead th:first-child,.pl-cmp-table tbody th{position:sticky;left:0;background:var(--pl-panel);z-index:1}
+.pl-cmp-table td{padding:0;text-align:center;color:var(--pl-muted)}
+.pl-cmp-table:not(.pl-cmp-matrix) td{padding:6px 8px;text-align:right}.pl-cmp-table:not(.pl-cmp-matrix) td:first-child{text-align:left}
+.pl-cmp-cell{display:grid;gap:1px;justify-items:center;width:100%;min-width:56px;min-height:46px;padding:4px;border:1px solid transparent;border-radius:var(--pl-radius-ctl);color:var(--pl-text);font:inherit;cursor:pointer;background:color-mix(in srgb,var(--pl-gold) var(--heat,4%),var(--pl-raised))}
+.pl-cmp-cell small{font-size:11px;color:var(--pl-muted)}
+.pl-cmp-table td.same .pl-cmp-cell{border-color:var(--pl-muted)}
+.pl-cmp-cell[aria-pressed="true"]{border-color:var(--pl-gold);box-shadow:0 0 0 1px var(--pl-gold)}
+.pl-cmp-hit{display:flex;flex-wrap:wrap;gap:6px;align-items:center;justify-content:space-between}
+.pl-cmp-list{display:grid;gap:6px}
+.pl-cmp-choice{display:flex;justify-content:space-between;align-items:center;gap:10px;text-align:left;padding:10px 12px;border:1px solid var(--pl-line);border-radius:var(--pl-radius-ctl);background:var(--pl-raised);color:var(--pl-text);font:inherit;cursor:pointer;min-height:var(--pl-touch)}
+.pl-cmp-choice small{display:block;color:var(--pl-muted);font-size:12px}.pl-cmp-choice:hover{border-color:var(--pl-gold-line)}
+@media (max-width:520px){.pl-cmp-mirror{grid-template-columns:minmax(40px,auto) 1fr minmax(64px,auto) 1fr minmax(40px,auto);gap:6px}}
+.pl-seg.pl-cmp-modes{flex-wrap:wrap;overflow:visible}.pl-cmp-modes button{flex:1 1 auto}

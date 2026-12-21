@@ -1,10 +1,10 @@
 // GENERIERT aus planner-ui/stats-model.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Statistics for the app shell: the model comes from the existing statistics module (window.CWLCloudStats.getModel, same reconciled and
 // authorized rows as the old panels); every number below is computed by the SAME functions as the old panels (createEvidence, overviewModel).
-import { createEvidence, overviewModel, statFormat, listModel, rowNote, periodOptions, baseQuery, historyQuery, thresholds, paginate, archiveFor, timelineModel, rankedSummaryModel, selectHistoryMode } from "./cwl-stats-workspace.mjs?v=1.74.0";
+import { createEvidence, overviewModel, statFormat, listModel, rowNote, periodOptions, baseQuery, historyQuery, thresholds, paginate, archiveFor, compareFor, applyQueryChange, compareActions, switchCompareMode, timelineModel, rankedSummaryModel, selectHistoryMode } from "./cwl-stats-workspace.mjs?v=1.74.0";
 
 export const { fmt, pct, stars, date, miss, delta, typeName } = statFormat;
-export { baseQuery, historyQuery, periodOptions, selectHistoryMode };
+export { baseQuery, historyQuery, periodOptions, selectHistoryMode, compareActions, switchCompareMode };
 
 /** One evidence snapshot per data version (the evidence memoizes its own queries). Never reused across clans or versions. */
 export function createEvidenceCache() {
@@ -37,7 +37,8 @@ export function overviewView(evidence) {
 export const playerPageSize = width => (width <= 620 ? 6 : width <= 1024 ? 8 : 10);
 export const PLAYER_KINDS = Object.freeze({ players: [["all", "Alle"], ["normal", "CW"], ["cwl", "CWL"]], form: [["all", "CW + CWL"], ["cwl", "CWL"]] });
 /** Fresh query state of the two player lists (same defaults as the old panels). */
-export const playerQueries = () => ({ players: baseQuery(), form: { ...baseQuery(), sort: "formIndex", membership: "current" }, history: historyQuery() });
+export const playerQueries = () => ({ players: baseQuery(), form: { ...baseQuery(), sort: "formIndex", membership: "current" }, history: historyQuery(),
+  compare: { ...baseQuery(), mode: "duel", match: "same" }, compareMemory: {} });
 
 /** Plain view model of "CW & CWL" (form=false) and "Spielerform" (form=true): the old panel's list logic (listModel) with the old texts. */
 export function playersView(evidence, q, form, pageSize) {
@@ -66,12 +67,8 @@ export function playersView(evidence, q, form, pageSize) {
 
 /** A control of the list changed: same rules as the old panel (limit clamp, a single CWL run implies CWL, a new sort starts descending, back to page 1). */
 export function applyListChange(evidence, q, key, value) {
-  q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+value) || 1)) : value;
-  if (key === "period" && evidence.runs.some(r => r.id === q.period)) q.type = "cwl";
+  applyQueryChange(evidence, q, key, value); // the shared rules of old panel and shell (limit clamp, run implies CWL, league cascade, sort, page 1)
   if (key === "type" && value !== "cwl" && evidence.runs.some(r => r.id === q.period)) q.period = "30"; // a single CWL run only fits the war kind CWL
-  if (!["search", "th"].includes(key)) q.cell = "";
-  if (key === "sort") q.asc = false;
-  q.page = 1;
   return q;
 }
 export const clearListFilters = (q, form) => Object.assign(q, { membership: form ? "current" : "", th: "", match: "" });
@@ -137,3 +134,12 @@ export function historyView(evidence, q, pageSize) {
 /** War report dialog and CWL season dialog: same models as the old dialogs. */
 export const reportView = (evidence, detail, pageSize) => archiveFor(() => pageSize).reportModel(evidence, detail);
 export const seasonView = (evidence, runId, pageSize) => archiveFor(() => pageSize).seasonModel(evidence.archive.runs.find(r => r.id === runId));
+
+/** Plain view model of "Vergleich" (q = the compare query, normalized in place like the old page does). rank = {state: "ready"|"loading"|"failed", rows} for the Ranked duel. */
+export function compareView(evidence, q, rank, pageSize) {
+  const ranked = q.mode === "rank";
+  if (ranked && rank?.state !== "ready") return { mode: q.mode, modes: COMPARE_MODES, controls: null, kinds: PLAYER_KINDS.players, periods: [], rank: { state: rank?.state || "loading" } };
+  const m = compareFor(() => pageSize).compareModel(evidence, q, ranked ? rank.rows : []);
+  return { ...m, kinds: PLAYER_KINDS.players, periods: m.controls ? periodOptions(evidence, m.controls.periodForm) : [] };
+}
+const COMPARE_MODES = [["duel", "Spielerduell"], ["matrix", "Angriffe nach Rathaus"], ["rank", "Ranked-Duell"], ["period", "Zeitraumvergleich"]];

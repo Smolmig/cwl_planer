@@ -954,16 +954,12 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   const page=await statsEmbeddedSetup(browser,s.address().port); // real statistics module with fixture war data
   const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle())};
   const embedded=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-embedded-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.embeddedPanel));
-  await go("#/statistik/vergleich");await page.waitForSelector("#app-shell-root .pl-sxembed",{timeout:10000});
-  assert.deepEqual(await embedded(),["compare"]);
+  // Vergleich is native since package 19c (tests/shell-stats-compare.test.cjs); no second instance of the old panel
+  await go("#/statistik/vergleich");await page.waitForSelector('#app-shell-root [data-key="cmp-mode:duel"]',{timeout:10000});
+  assert.deepEqual(await embedded(),[],"Vergleich laeuft nicht mehr als zweite Instanz der Altansicht");assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),0);
+  assert.equal(await page.evaluate(()=>typeof window.CWLCloudStats.mountEmbedded),"undefined","die Brücke zur zweiten Instanz gibt es nicht mehr");
   assert.equal(await page.locator("#app-shell-root #statsSectionTabs").count(),0,"die sechs Alt-Reiter fehlen, die Shell stellt vier");
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-tab:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Überblick","Spieler","Vergleich","Verlauf"]);
-  const expect={"#/statistik/vergleich":"compare"};
-  for(const [hash,panel] of Object.entries(expect)){
-   await go(hash);assert.deepEqual(await embedded(),[panel],hash);
-   assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1,"eine Instanz bleibt beim Wechsel des Reiters bestehen");
-   assert.equal(await page.locator("#app-shell-root .app").count(),0);
-  }
   // Verlauf & Kriegsarchiv is native since package 19b (tests/shell-stats-history.test.cjs); no second instance of the old panel
   await go("#/statistik/verlauf");assert.deepEqual(await embedded(),[],"Verlauf laeuft nicht mehr als zweite Instanz der Altansicht");assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),0);
   // Ranked is native since package 19a (list, filters, tournament detail: tests/shell-ranked.test.cjs); no second instance of the old panel
@@ -985,7 +981,7 @@ test("Statistik: vier Reiter der Shell (Ueberblick, Spieler, Vergleich, Verlauf)
   assert.deepEqual(await page.locator('#app-shell-root [data-key^="stats-second:"]').evaluateAll(b=>b.map(x=>x.textContent)),["Verlauf & Kriegsarchiv","Ranked"]);
   assert.equal(await page.locator('#app-shell-root [data-key="stats-tab:verlauf"]').getAttribute("aria-selected"),"true");
   await page.locator('#app-shell-root [data-key="stats-tab:vergleich"]').click();await page.evaluate(()=>window.__planner.whenIdle());
-  assert.deepEqual(await embedded(),["compare"]);
+  assert.deepEqual(await embedded(),[]);await page.waitForSelector('#app-shell-root [data-key="cmp-mode:duel"]',{timeout:10000});
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
@@ -1359,62 +1355,6 @@ const statsEmbeddedSetup=async(browser,port,fixtureSrc=statsFixtureScript.toStri
  },fixtureSrc);
  return page;
 };
-test("Statistik Vergleich und Verlauf: zweite Instanz im Shell-Rahmen = Altpanel (Anzeige, Umschalter, Auswahl, Profil), eine Berechnung",{timeout:300000},async()=>{
- const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
- try{
-  const page=await statsEmbeddedSetup(browser,s.address().port);
-  const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(300)};
-  const norm=html=>html.replace(/\s+/g," ").trim();
-  // legacy panel markup of a section (the old page keeps working next to the shell)
-  const legacy=(section,host)=>page.evaluate(([section,host])=>{window.CWLCloudStats.setSection(section);return document.getElementById(host).innerHTML},[section,host]);
-  const embedded=host=>page.evaluate(host=>document.querySelector('#app-shell-root [data-sx-host="'+host+'"]')?.innerHTML??null,host);
-  await go("#/statistik/vergleich");
-  assert.equal(await page.locator("#app-shell-root .app").count(),0,"keine Altansicht im Rahmen");
-  assert.equal(await page.locator("#app-shell-root #view-stats").count(),0,"kein Alt-Statistikrahmen");
-  assert.equal(await page.locator("#app-shell-root .pl-sxembed").count(),1);
-  const leg=await legacy("compare","sx-compare"),emb=await embedded("compare");
-  const visible=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root [data-embedded-panel]")].filter(p=>!p.hidden).map(p=>p.dataset.embeddedPanel));
-  assert.deepEqual(await visible(),["compare"],"nur der Vergleich ist sichtbar");
-  assert.deepEqual(await page.evaluate(()=>{const ids=[...document.querySelectorAll("#app-shell-root [id]")].map(e=>e.id).filter(id=>document.querySelectorAll("[id="+JSON.stringify(id)+"]").length>1);return ids}),[],"keine doppelten Kennungen zwischen Shell-Instanz und bestehender Seite");
-  assert.ok(emb&&emb.length>500,"Vergleich zeigt etwas");assert.equal(norm(emb),norm(leg),"Vergleich: gleiche Anzeige wie das Altpanel");
-  // same operations in both: mode switch, form period, swap
-  const clickNth=(scope,n)=>page.evaluate(([scope,n])=>{const root=scope==="legacy"?document.getElementById("sx-compare"):document.querySelector('#app-shell-root [data-sx-host="compare"]');root.querySelector(".sxTabs").querySelectorAll("button")[n].click()},[scope,n]);
-  const nModes=await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="compare"] .sxTabs').querySelectorAll("button").length);
-  assert.ok(nModes>=4,"vier Vergleichsarten");
-  for(let n=1;n<nModes;n++){
-   await clickNth("legacy",n);await clickNth("shell",n);await page.waitForTimeout(150);
-   assert.equal(norm(await embedded("compare")),norm(await page.evaluate(()=>document.getElementById("sx-compare").innerHTML)),"Vergleichsart "+n);
-  }
-  // Verlauf & Kriegsarchiv: native (tests/shell-stats-history.test.cjs compares curve, archive, season and war report with the old panels)
-  await go("#/statistik/verlauf");assert.deepEqual(await visible(),[],"Verlauf ist nicht mehr eingebettet");
-  // Ranked is native (tests/shell-ranked.test.cjs compares list and tournament detail with the old panel)
-  assert.equal(await page.locator("#app-shell-root #statsRanked").count(),0,"keine doppelte Kennung im Rahmen");
-  // player profile opens in the shell instance (dialog of the shell container), not in the hidden old page
-  await go("#/statistik/vergleich");await clickNth("shell",0);await page.waitForTimeout(150);
-  await page.evaluate(()=>document.querySelector('#app-shell-root [data-sx-host="compare"] button.sxTile[data-tag]').click());await page.waitForTimeout(400);
-  const open=await page.evaluate(()=>({shell:document.querySelector('#app-shell-root dialog[data-sx-host="profile"]')?.open,old:document.getElementById("sx-profile").open}));
-  assert.deepEqual(open,{shell:true,old:false},"Profil öffnet in der Shell-Instanz");
-  await page.evaluate(()=>document.querySelector('#app-shell-root dialog[data-sx-host="profile"] [data-action="close"]')?.click());
-  // Wegweiser der Panels: jeder Abschnitt fuehrt auf den Reiter der Shell mit demselben Inhalt
-  const nav=await page.evaluate(async()=>{const m=await import("./shell-c-stats-embedded.mjs?fresh="+Date.now());const calls=[];let opts=null;
-   const ctx={source:{stats:{mountEmbedded:(root,o)=>{opts=o;return{show(){return true},destroy(){},openRankedPlayer(){}}}}},navigate:(...a)=>calls.push(a)};
-   m.embeddedPanel(ctx,"compare");for(const k of ["overview","players","form","compare","history","ranked"])opts.navigate(k);opts.openRanked({},true);return calls});
-  assert.deepEqual(nav,[["statistik",null],["statistik","spieler"],["statistik","form"],["statistik","vergleich"],["statistik","verlauf"],["statistik","ranked"],["statistik","ranked"]],"Navigation der Panels");
-  assert.deepEqual(page.errors,[]);
- }finally{await browser.close();s.close()}
-});
-test("Statistik Vergleich/Verlauf: zweite Instanz im Shell-Rahmen (Sicht)",{timeout:240000},async()=>{ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
- try{
-  const page=await statsEmbeddedSetup(browser,s.address().port);
-  const go=async hash=>{await page.evaluate(h=>{location.hash=h},hash);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForTimeout(300)};
-  if(process.env.CWL_SHOT){
-   await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});
-   for(const sub of ["vergleich","verlauf","ranked"]){await go("#/statistik/"+sub);
-    for(const [w,h2] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await page.setViewportSize({width:w,height:h2});await page.evaluate(t=>{document.documentElement.dataset.theme=t},th);await page.waitForTimeout(200);await page.screenshot({path:`${process.env.CWL_SHOT}-${sub}-${w}-${th}.png`,fullPage:w===390})}}
-  }
- }finally{await browser.close();s.close()}
-});
-
 test("Unbekanntes bleibt unbekannt (Statistik): Luecken zeigen '–' oder '≥ n', nie 0",{timeout:240000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{

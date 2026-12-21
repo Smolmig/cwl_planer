@@ -1,4 +1,4 @@
-import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.74.0";
+import { analysis, compareModels, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.74.0";
 import { archiveModel, archiveModels, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.74.0";
 import {
   sortPlayerFormRows,
@@ -378,6 +378,7 @@ const size = () => (globalThis.innerWidth <= 620 ? 6 : globalThis.innerWidth <= 
 /** Default query of "Verlauf & Kriegsarchiv". */
 export const historyQuery = () => ({ ...baseQuery(), mode: "curve", side: "normal", result: "", span: "all" });
 /** Archive models (list, season, war report) for the app shell; page size as passed (the old page uses the window width). */
+export const compareFor = (pageSize) => compareModels({ ...statsUI, size: pageSize });
 export const archiveFor = (pageSize) => archiveModels({ fmt, date, pct, paginate, size: pageSize });
 export { timelineModel } from "./cwl-stats-analysis.mjs?v=1.74.0";
 export { readReport };
@@ -389,6 +390,31 @@ export function selectHistoryMode(q, val) {
     q.span = thresholds[q.period] || q.period === "365" ? q.period : "all";
   }
   return q;
+}
+/** A select/input of a panel changed: the shared rules of the old panels and the app shell (limit clamp, a single CWL run implies CWL, league cascade of the Ranked duel, a new sort starts descending, back to page 1). */
+export function applyQueryChange(data, q, key, value) {
+  q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+value) || 1)) : value;
+  if (key === "period" && data.runs.some((r) => r.id === q.period)) q.type = "cwl";
+  if (key === "season") q.tier = "";
+  if (key === "season" || key === "tier") q.group = "";
+  if (["season", "tier", "group"].includes(key)) q.a = q.b = q.pick = "";
+  if (!["search", "th"].includes(key)) q.cell = "";
+  if (key === "sort") q.asc = false;
+  q.page = 1;
+  return q;
+}
+/** Buttons of "Vergleich": choose a player for slot a/b (or close the chooser with ""), take over a player, swap, select a Rathaus pair; every action starts on page 1. */
+export const compareActions = {
+  pick(q, slot) { q.pick = slot; q.search = q.th = ""; q.page = 1; },
+  select(q, tag) { q[q.pick || "a"] = tag; q.pick = ""; q.page = 1; },
+  swap(q) { [q.a, q.b] = [q.b, q.a]; q.page = 1; },
+  cell(q, key) { q.cell = q.cell === key ? "" : key; q.page = 1; },
+  match(q, val) { q.match = val; q.page = 1; },
+};
+/** Switching between the four comparison modes: every mode remembers its own selections (`memory`), a new mode starts with the defaults of the old page. */
+export function switchCompareMode(memory, old, val) {
+  memory[old.mode] = old;
+  return memory[val] || { ...baseQuery(), mode: val, match: val === "duel" ? "same" : "" };
 }
 /** Ranked summary of one player (profile tab "Ranked" and overview): plain model for the old profile and the app shell. */
 export function rankedSummaryModel(rr, loading) {
@@ -1060,16 +1086,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     // Do not programmatically reopen a freshly replaced native iOS picker.
     if (input.tagName==="SELECT" && e.type==="change" && win.matchMedia?.("(pointer: coarse)").matches)
       input.blur();
-    q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+input.value) || 1)) : input.value;
-    if (key === "period" && data.runs.some((r) => r.id === q.period)) q.type = "cwl";
-    if (key === "season") q.tier = "";
-    if (key === "season" || key === "tier") q.group = "";
-    if (["season","tier","group"].includes(key)) {
-      q.a = q.b = q.pick = "";
-    }
-    if (!["search", "th"].includes(key)) q.cell = "";
-    if (key === "sort") q.asc = false;
-    q.page = 1;
+    applyQueryChange(data, q, key, input.value);
     profile ? drawProfile() : update();
   }
   root.addEventListener("input", change);
@@ -1186,27 +1203,19 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if (key === "mode" && q.mode === val) return;
     if (key === "mode") {
       if (section === "compare") {
-        const old = states.compare;
-        compareStates[old.mode] = old;
-        states.compare = compareStates[val] || { ...baseQuery(), mode: val, match: val === "duel" ? "same" : "" };
+        states.compare = switchCompareMode(compareStates, states.compare, val);
         return update();
       }
       selectHistoryMode(q, val);
     }
     if (["view", "direction", "team", "side"].includes(key)) q[key] = val;
     if (action === "reverse") q.reverse = !q.reverse;
-    if (ds.pick !== undefined) {
-      q.pick = ds.pick;
-      q.search = q.th = "";
-    }
-    if (ds.select !== undefined) {
-      q[q.pick || "a"] = ds.select;
-      q.pick = "";
-    }
-    if (ds.cell) q.cell = q.cell === ds.cell ? "" : ds.cell;
+    if (ds.pick !== undefined) compareActions.pick(q, ds.pick);
+    if (ds.select !== undefined) compareActions.select(q, ds.select);
+    if (ds.cell) compareActions.cell(q, ds.cell);
     if (ds.curve) q.curve = q.curve === ds.curve ? "" : ds.curve;
-    if (action === "swap") [q.a, q.b] = [q.b, q.a];
-    if (key === "match") q.match = val;
+    if (action === "swap") compareActions.swap(q);
+    if (key === "match") compareActions.match(q, val);
     if (key === "type") q.cell = "";
     if (key === "tab") {
       profile.tab = val;
