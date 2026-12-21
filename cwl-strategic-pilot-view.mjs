@@ -135,7 +135,7 @@ export function createStrategicPilotView({anchor,getContext,load,setMode,publish
  }
  function apply(s){
   if(s.epoch!==seenEpoch){seenEpoch=s.epoch;root.open=false;details.open=false;participation.open=false;answersKey=null;answersHost.replaceChildren();search.value=""}
-  if(s.hidden){applySteps(s);return}
+  if(s.hidden){applySteps(s);for(const node of [status,feedback,counts,countPreview])setText(node,"");status.removeAttribute("title");return}
   setText(summary,s.summary);
   draftFields.hidden=!s.draft.visible;draftFields.style.display=s.draft.visible?"grid":"none";
   renderAnswers(s);setText(counts,s.draft.countsText);

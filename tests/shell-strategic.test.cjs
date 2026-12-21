@@ -175,13 +175,21 @@ test("Kader-Phase: Kaderempfehlung nativ = bestehende Ansicht (Teilnahme, Vorsch
   await same("Planstand geändert",()=>L.text(a,"#strategicPilotStatus"),()=>b.locator(key("strat-status")).textContent());
   assert.equal(norm(await b.locator(key("strat-status")).textContent()),"Planstand geändert oder nicht verfügbar. Bitte neu berechnen.");
   assert.equal(await b.locator(key("strat-table")).count(),0,"Ergebnis verworfen");
+  // Verlust unmittelbar nach einer Statusmeldung: keine alte Meldung im ausgeblendeten DOM.
+  for(const p of [a,b])await setCtx(p,"S=>null");await idle(b);
+  assert.equal(await L.text(a,"#strategicPilotStatus"),"");
   // anderer Clan/Kontext: Eingaben und Ergebnis weg, Format neu aus dem Kontext
   for(const p of [a,b])await setCtx(p,"S=>S.roster({key:'k2',slots:30,days:5})");await idle(b);
   assert.equal(await b.locator(key("strat-format")).inputValue(),"30");assert.equal(await b.locator(key("strat-days")).inputValue(),"5");
   assert.equal(await b.locator(key("strat-counts")).textContent(),"0 zugesagt · 0 abgesagt · 18 offen","Antworten gehören zum alten Kontext");
   // Freigabe entzogen: der Bereich verschwindet ohne Neuladen
+  const cleared=["#strategicPilotStatus",".strategic-config-feedback",".strategic-participation-count","#planStrategicPilot .strategic-roster-fields details p[role=status], #planStrategicPilot .strategic-roster-participation-pane details p[role=status]"];
+  assert.match(await L.text(a,cleared[2]),/18 offen/,"Teilnahmezähler vor Kontextverlust befüllt");
   for(const p of [a,b])await setCtx(p,"S=>null");await idle(b);
   assert.equal(await b.locator(key("strategic")).count(),0,"Bereich weg");
+  assert.equal(await a.locator(L.root).isHidden(),true);
+  for(const selector of cleared)assert.equal(await L.text(a,selector),"","Altansicht leert "+selector);
+  assert.equal(await a.locator("#strategicPilotStatus").getAttribute("title"),null);
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
  }finally{await browser.close();s.close()}
 });
@@ -358,6 +366,50 @@ test("Veröffentlichte Begründung, Berechnung läuft, Fehler: wie die bestehend
   for(const p of [a,b])await setCtx(p,"S=>({...S.ctx,ready:true})");await idle(b);
   assert.equal(norm(await b.locator(key("strat-status")).textContent()),"","Hinweis verschwindet, sobald der Planstand bereit ist");
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Echte Cloud-Brücke: Beta-Freigabe ist clan- und rollenbezogen; fremder Kontext kann nicht schreiben",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  for(const scenario of [
+   {role:"owner",grant:{ok:true,enabled:false,clanTag:OWN}},
+   {role:"owner",grant:{ok:true,enabled:true,clanTag:"#P02"}},
+   {role:"viewer",grant:{ok:true,enabled:true,clanTag:OWN}},
+   {role:"guest",grant:{ok:true,enabled:true,clanTag:OWN}},
+   {role:"owner",grant:{ok:true,enabled:true,clanTag:OWN},allowed:true},
+   {role:"editor",grant:{ok:true,enabled:true,clanTag:OWN},allowed:true}
+  ]){
+   const ctx=await browser.newContext({viewport:{width:1280,height:900}}),page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
+   const w=world(scenario.role==="guest"?"owner":scenario.role);if(scenario.role==="guest")w.session=null;
+   await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());await fake.install(page,w);
+   await page.addInitScript(grant=>{
+    const seed=v=>{v.fn={"coc-cwl-strategy-beta":()=>grant,"coc-cwl-status":()=>({ok:true,active:false})};return v};
+    if(window.__FAKE)seed(window.__FAKE);
+    else{let state;Object.defineProperty(window,"__FAKE",{configurable:true,get:()=>state,set:v=>{state=seed(v)}})}
+   },scenario.grant);
+   await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
+   if(scenario.role==="guest")await page.waitForFunction(()=>window.CWLLegacy?.getProfile?.()&&window.CWLCloud?.strategic,null,{timeout:30000});
+   else{
+    await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>=18,null,{timeout:30000});
+    await page.evaluate(()=>window.CWLCloud.refreshLive());
+    if(scenario.role!=="viewer")await page.waitForFunction(()=>window.__FAKE.invokes?.some(x=>x.name==="coc-cwl-strategy-beta"&&x.body.action==="capability"));
+   }
+   if(scenario.allowed)await page.waitForFunction(()=>window.CWLCloud.strategic.context()?.phase==="roster",null,{timeout:30000});
+   else assert.equal(await page.evaluate(()=>window.CWLCloud.strategic.context()),null,JSON.stringify(scenario));
+   await mountShell(page);
+   for(const [hash,sel] of [["#/kader",'[data-key="kader-q"]'],["#/plan",'h1:has-text("CWL-Plan")']]){
+    await go(page,hash,sel);
+    assert.equal(await page.locator(key("strategic")).count(),scenario.allowed&&hash==="#/kader"?1:0,JSON.stringify(scenario)+" "+hash);
+   }
+   assert.deepEqual(await page.evaluate(async()=>{
+    const api=window.CWLCloud.strategic,expected={key:"fremder-clan",token:"fremd",settingsToken:"fremd",sharedMode:"balanced"};
+    const reject=call=>call().then(()=>"ok",e=>e.message);
+    return [await reject(()=>api.setMode("balanced",expected)),await reject(()=>api.publish({kind:"daily",mode:"balanced",expiresAt:Date.now()+60000,rest:{ok:true}},expected)),await reject(()=>api.load("balanced",expected,null))];
+   }),["strategic_mode_unavailable","strategic_publish_stale","strategic_context_changed"]);
+   assert.deepEqual(page.errors,[]);
+   await ctx.close();
+  }
  }finally{await browser.close();s.close()}
 });
 
