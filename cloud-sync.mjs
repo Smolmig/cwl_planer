@@ -491,6 +491,7 @@ async function openNewPlanCycle(){
 // Isolated staging-browser opt-in; never enabled by a URL or local storage.
 // Not an authorization mechanism. The ordinary app stays unchanged.
 const strategicPilotEnabled=globalThis.CWLStrategicStaging===true;
+const strategicListeners=new Set();
 let strategicPilot=null,strategicPilotLoading=null,strategicSuspended=false;
 const strategicPreviewWorkers=new Set();
 let betaGrant=null,betaProbe=null,autoAssignment=null,autoAssignmentLoading=null,autoAssignmentProbe=null;
@@ -1511,7 +1512,6 @@ window.CWLSeasonView={...legacySeasonView,render(){legacySeasonView.render();win
 cloud.season={model:()=>seasonPageModel(seasonViewOptions),refresh:()=>{if(seasonViewOptions.isConnected())seasonViewOptions.refresh?.()}};
 // Intelligenter Planer (Beta) for the app shell: the same context, load, setting and publish functions the existing view receives (no second path).
 // Listeners are told on every strategic sync; the shell reads nothing else.
-const strategicListeners=new Set();
 cloud.strategic={context:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,
  subscribe(fn){strategicListeners.add(fn);return()=>strategicListeners.delete(fn)}};
 cloud.embed={
