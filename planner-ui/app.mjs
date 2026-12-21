@@ -349,6 +349,9 @@ export async function mountPlanner(root, opts = {}) {
   store.subscribe(() => { rerender(); });
   // The statistics module of the existing app loads its data on its own schedule: the native Statistik follows it.
   source.stats?.subscribe?.(() => { if (store.get().route === "statistik") renderRoute(); });
+  // Intelligenter Planer (Beta): the panel appears or disappears with the existing app's release lock and CWL phase (the panel itself keeps its state).
+  let strategicSeen = null;
+  source.strategic?.subscribe?.(() => { const c = source.strategic.context(), key = c ? c.phase + "|" + c.role : ""; if (key !== strategicSeen) { strategicSeen = key; if (["kader", "plan"].includes(store.get().route)) renderRoute(); } });
   // A password never stays in the form after login/logout, and unsaved account input never follows into another clan or account (shared devices).
   const accountKey = () => { const m = source.account.model(); return { key: [m.signedIn, m.userId || "", m.clanId || ""].join("|"), clanId: m.clanId || "", userId: m.userId || "" }; };
   let seenAccount = source.account?.model ? accountKey() : null;

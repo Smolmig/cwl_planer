@@ -429,6 +429,14 @@ export function createLegacySource(win = globalThis) {
       importBackup: file => win.CWLLegacy?.commands?.importBackup?.(file) ?? Promise.resolve({ ok: false, reason: "unavailable" }),
       backup: elements => win.CWLCloud?.embed?.backup?.(elements) ?? null,
     },
+    /** Intelligenter Planer (Beta): the existing app's context, preview, setting and publish functions (same release lock, roles and guards); context() is null without a grant. */
+    strategic: {
+      context: () => win.CWLCloud?.strategic?.context?.() ?? null,
+      load: (...a) => win.CWLCloud?.strategic?.load?.(...a) ?? Promise.reject(new Error("strategic_unavailable")),
+      setMode: (...a) => win.CWLCloud?.strategic?.setMode?.(...a) ?? Promise.reject(new Error("strategic_unavailable")),
+      publish: (...a) => win.CWLCloud?.strategic?.publish?.(...a) ?? Promise.reject(new Error("strategic_unavailable")),
+      subscribe: cb => win.CWLCloud?.strategic?.subscribe?.(cb) ?? (() => {}),
+    },
     /** Clash comparison of the Kader page on the shell's own nodes (same functions as the existing page: compare, apply, emergency editing, automatic comparison). */
     rosterSync: { embed: els => win.CWLCloud?.embed?.roster?.(els) ?? null },
     /** Archive of past CWLs: the one instance of the existing archive module (model, load, refresh from Clash, delete a saved plan). */

@@ -750,6 +750,7 @@ async function loadStrategicPilot(mode,expected,draft,report=()=>{},allowRecentH
 }
 function strategicAnchor(c){return $(c?.phase==="roster"?"membersStrategicAnchor":"planCwlSeasonEntry")}
 function syncStrategicPilot(){
+ for(const fn of [...strategicListeners])try{fn()}catch{/* a listener must never break the sync */}
  if(!strategicPilotEnabled&&!betaAllowed()){strategicPilot?.sync();void refreshBetaGrant();return}
  const c=strategicContext(true);
  if(strategicPilot){if(c)strategicPilot.relocate(strategicAnchor(c));strategicPilot.sync();return}
@@ -1508,6 +1509,11 @@ const legacySeasonView=createCwlSeasonView(seasonViewOptions);
 window.CWLSeasonView={...legacySeasonView,render(){legacySeasonView.render();window.dispatchEvent(new Event("cwl:season"))}};
 // Read model of the season page for the app shell (same function as the old page draws from); refresh is the same button action.
 cloud.season={model:()=>seasonPageModel(seasonViewOptions),refresh:()=>{if(seasonViewOptions.isConnected())seasonViewOptions.refresh?.()}};
+// Intelligenter Planer (Beta) for the app shell: the same context, load, setting and publish functions the existing view receives (no second path).
+// Listeners are told on every strategic sync; the shell reads nothing else.
+const strategicListeners=new Set();
+cloud.strategic={context:()=>strategicContext(true),load:loadStrategicPilot,setMode:setSharedStrategicMode,publish:publishStrategicPlan,
+ subscribe(fn){strategicListeners.add(fn);return()=>strategicListeners.delete(fn)}};
 cloud.embed={
  /* Discord and multi-account attributes of the clan management: the same view module as the existing page, created into a container of the shell. */
  /* CWL-Goldpass and Grind raffles: the same view modules and requests as the existing page, created into containers of the shell.

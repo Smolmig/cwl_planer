@@ -4,6 +4,7 @@ import { can } from "../permissions.mjs";
 import { participants } from "../plan-adapter.mjs";
 import { draftBanner } from "../components/save-status.mjs";
 import { rosterPanel, ROSTER_COPY } from "../components/roster-panel.mjs";
+import { strategicPanel } from "../components/strategic-panel.mjs";
 import { manageSurface, bulkBar, sortControls, performanceChip, selectBox, orderButtons, MEMBER_COPY } from "../components/member-tools.mjs";
 
 // Cloud profiles mark left players; the existing app locks their switches, so does the shell.
@@ -37,6 +38,8 @@ export function renderKader(ctx) {
       check("Fix", m.fixed, v => ctx.updateMember(m.id, { fixed: v }), { disabled: !editable || former(m), key: "fix:" + m.id, ariaLabel: `${m.name}: fix gesetzt` }))));
   const sync = rosterPanel(ctx);
   if (sync) page.append(sync);
+  const strategic = strategicPanel(ctx, "kader"); // Intelligenter Planer (Beta): roster recommendations, only with the existing app's release lock
+  if (strategic) page.append(strategic);
   const sorter = tools ? sortControls(ctx) : null;
   if (canAdd) page.append(manageSurface(ctx));
   page.append(surface({}, searchbar, sorter, view?.coverage ? h("p", { class: "pl-hint", role: "status", text: view.coverage }) : null));

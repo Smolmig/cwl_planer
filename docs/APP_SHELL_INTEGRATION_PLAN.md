@@ -156,6 +156,7 @@ Nur TEST-Supabase `pstthfgrkoklqstyftnx` mit TEST-Labor-Daten; **keine Ziehung u
 5. **Service Worker nach Update:** `cwl-goldpass-confirms.mjs` und alle `shell-*` frisch geladen, kein Mischstand.
 6. **Cloud-Backup:** Export mit Serverbeleg, Prüfung und Wiederherstellung in einen neuen leeren Ersatzclan, Plan-Sicherungspunkt wiederherstellen (zweistufige Bestätigung), Plan-Datei übernehmen.
 7a. **Aus Delta-Review 9 (Shell-Wege gegen TEST, nicht Fake-Backend):** ClashPerk-Import über die Shell mit den vier Original-Exporten inkl. Serverbeleg `cwl_clashperk_batch`; „Plan-Datei übernehmen“ (Abbrechen/Bestätigen, Revision); Plan-Sicherungspunkt wiederherstellen (echte RPC/RLS); Regeln: Kriegszahl reduzieren mit Bestätigung, Vize mit freigegebenem Plan erzeugt Entwurf; Clash-Abgleich (Paket 13) mit echter Clan-Antwort und Entscheidung bei Spielern in der Aufstellung.
+7b. **Intelligenter Planer (Beta, Paket 19e):** echte Freigabe (Serverfreigabe bzw. Staging-Schalter) je Rolle gegen TEST: ohne Freigabe kein Bereich; Besitzer/Vize/Beobachter/Gast; Kaderphase und Tagesphase mit echter Vorschau (Edge `coc-cwl-strategy-beta`), Modus/Automatik speichern, „Übernehmen“ nur mit Recht; Clanwechsel während laufender Berechnung. Bisher nur Stubs.
 7. **Sperrkriterien 7c** (Weihnachts-Grind bis 28.12.2026 20:00 MEZ): auf TEST unbedenklich, für einen späteren LIVE-Release weiter offen.
 
 ## 7b. Verpflichtende automatisierte Gesamtprüfung (Soll-Ist-Kette)

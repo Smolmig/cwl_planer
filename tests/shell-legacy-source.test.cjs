@@ -205,6 +205,7 @@ test("P1-1: ein 5-Tage-Profil zeigt in der Shell 5 Tage, genau die Aufstellungen
   const page=await openSeeded(browser,s.address().port,seedWith(p=>{p.config.days=5;p.locks=p.locks.slice(0,5)}));
   await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});
   await page.waitForFunction(()=>window.__planner?.store.get().days===5,null,{timeout:15000});
+  await page.evaluate(()=>window.__planner.whenIdle());
   const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getPlan().dayPlans.map(d=>[d.day,[...d.lineup]]),shell:window.__planner.store.get().plan.days.map(d=>[d.day,[...d.lineup]]),buttons:document.querySelectorAll('#app-shell-root [data-key^="day:"]').length,head:document.querySelector("#app-shell-root .pl-sub")?.textContent}));
   assert.equal(r.legacy.length,5);assert.deepEqual(r.shell,r.legacy);assert.equal(r.buttons,5,"fuenf Tagesknoepfe, nicht sieben");assert.match(r.head,/0\/5 gespielt/);
  }finally{await browser.close();s.close()}
