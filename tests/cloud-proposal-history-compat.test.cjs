@@ -40,11 +40,27 @@ test("Editor proposal reuses original server-side played histories despite norma
 });
 test("Vize cannot delete played members or manually edit played days during approval",()=>{
  assert.match(html,/function reviewLockedForVize\(\)/);
- assert.match(html,/async function deleteMember\(id\)\{if\(reviewLockedForVize\(\)\)/);
+ assert.match(html,/async function deleteMember\(id\)\{(?:const sameScope=memberRemovalScope\(\);)?if\(reviewLockedForVize\(\)\)/);
  assert.match(html,/function openLineupModal\(day\)\{if\(reviewLockedForVize\(\)\)/);
  assert.match(html,/async function unlockDay\(day\)\{if\(reviewLockedForVize\(\)\)/);
  assert.match(sync,/const restricted=role==="editor"&&planIsLocked\(\)/);
  assert.match(sync,/rawSavedProfile=original/);
+});
+
+test("released plan blocks all Vize removal commands before confirmation or mutation",async()=>{
+ const grab=(from,to)=>html.slice(html.indexOf(from),html.indexOf(to,html.indexOf(from)));
+ const script=grab("function memberRemovalScope()","function removeMembers(ids)")+
+  grab("async function deleteMember(id)","function applyMemberMetric")+
+  grab("async function deleteMembersFlow(ids)","function renderSummary()");
+ for(const operation of ["deleteMember('m')","deleteMembersFlow(['m'])","deleteAllMembersFlow()"]){
+  const member={id:"m",name:"Test"};
+  const unexpected=()=>{throw Error("released plan must stop before confirmation or mutation")};
+  const context={state:{members:[member]},window:{CWLCloud:{active:true,getActiveClanId:()=>"clan"}},reviewLockedForVize:()=>true,showToast:()=>{},memberById:unexpected,confirmInline:unexpected,removeMembers:unexpected};
+  const result=await vm.runInNewContext(script+"\n"+operation,context);
+  if(operation.startsWith("deleteMember("))assert.equal(result,undefined);
+  else {assert.equal(result.ok,false);assert.equal(result.reason,"plan_released");}
+  assert.equal(context.state.members.length,1);
+ }
 });
 
 test("editor cannot rebind a reviewed draft to a different revision or discard newer draft",async()=>{
