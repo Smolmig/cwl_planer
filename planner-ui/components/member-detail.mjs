@@ -78,7 +78,8 @@ export function openMemberDetail(ctx, id) {
     }
     // Remove the player (same prompt and rules as the delete button of the member card); a former Clash member may be removed for good.
     const mayRemove = ctx.source.members?.removeOne && ctx.state.role !== "viewer" && (!d.apiManaged || d.former);
-    if (mayRemove) root.append(h("div", { class: "pl-actions" }, button(d.former ? "Ausgetretenen Spieler dauerhaft entfernen" : "Spieler entfernen", { variant: "danger", key: "md-remove", onClick: async () => {
+    if (mayRemove && ctx.state.role === "editor" && ctx.state.planLocked) root.append(h("p", { class: "pl-hint", text: "Plan freigegeben – Spieler nicht löschen, stattdessen Teilnahme ändern." }));
+    else if (mayRemove) root.append(h("div", { class: "pl-actions" }, button(d.former ? "Ausgetretenen Spieler dauerhaft entfernen" : "Spieler entfernen", { variant: "danger", key: "md-remove", onClick: async () => {
       const r = await ctx.source.members.removeOne(id);
       if (r.ok) dlg.close(); else if (!["cancelled", "not_removed", "blocked"].includes(r.reason)) ctx.toast(r.message || ctx.commandMessage(r.reason));
     } })));

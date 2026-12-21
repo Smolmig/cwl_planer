@@ -260,7 +260,8 @@ test("P1-2: beim Cloud-Start bleibt der Startbildschirm sichtbar, die Shell zeig
   const ctx=await browser.newContext({viewport:{width:390,height:844}});await ctx.route(/^https?:\/\/(?!127\.0\.0\.1)/,r=>r.abort());
   await ctx.addInitScript(v=>{try{localStorage.setItem("cwl_planer_mobile_v9",v);localStorage.setItem("sb-yjldnvfwposfwmzmcsow-auth-token","{}");localStorage.setItem("cwl_shell_ui_v1","1")}catch{}},JSON.stringify(seedApp()));
   const page=await ctx.newPage();await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html?shelldebug=1",{waitUntil:"domcontentloaded"});
-  await page.waitForSelector("#app-shell-root .pl-main",{timeout:30000});
+  // The outlet exists before the async route import has rendered its contents.
+  await page.waitForSelector('#app-shell-root [data-key="startup-loading"]',{timeout:10000});
   const r=await page.evaluate(async()=>{
    const before=JSON.stringify(window.CWLLegacy.getProfile().locks),planned=window.CWLLegacy.getPlannedLineups()[0].lineup;
    const splash=document.getElementById("cloudStartupSplash"),cs=splash?getComputedStyle(splash):null;

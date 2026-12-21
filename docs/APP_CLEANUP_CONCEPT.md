@@ -1,7 +1,9 @@
 # App-Cleanup-Konzept (Bestandsaufnahme und Empfehlungen)
 
 **Stand:** 17.12.2026 · Basis: main `f334b9b` (Cloud v1.74.0) · Auftrag: [#46](https://github.com/Smolmig/cwl_planer/issues/46) (Gesamtreview), [#226](https://github.com/Smolmig/cwl_planer/issues/226) (Verständlichkeit), [#356](https://github.com/Smolmig/cwl_planer/issues/356) (Gastmodus/Offline-Ablösung), [#213](https://github.com/Smolmig/cwl_planer/issues/213) (Abnahme).
-**Status 18.12.2026: Bestandsaufnahme abgeschlossen; Produktziel und wesentliche Richtungen entschieden, Umsetzung noch nicht begonnen.** Keine Funktion wurde entfernt, keine Produktion/DB/Testseite berührt. Laufende Arbeiten #492 und #495 sind nicht angefasst; dieses Dokument ändert keinen App-Code (kein App-Release).
+**Historischer Status 18.12.2026: Bestandsaufnahme abgeschlossen; Produktziel und wesentliche Richtungen entschieden, Umsetzung noch nicht begonnen.** Keine Funktion wurde entfernt, keine Produktion/DB/Testseite berührt. Laufende Arbeiten #492 und #495 sind nicht angefasst; dieses Dokument ändert keinen App-Code (kein App-Release).
+
+**Aktueller Status 21.12.:** Umsetzung der Shell in #496 weit fortgeschritten, gemeinsame TEST-Bereitstellung noch ausstehend; siehe [aktuellen Handoff](ACTIVE_PROJECT_HANDOFF.md). Die nachfolgende Bestandsaufnahme beschreibt v1.74.0, keine aktuelle Funktionsinventur. Keine Löschfreigabe, kein Merge, keine LIVE-Änderung.
 
 Führend bleibt GitHub: Anforderungen und Entscheidungen stehen in #46/#226/#356/#213, Prioritäten in #121. Dieses Dokument ist die **Befund- und Entscheidungsgrundlage**, keine zweite Roadmap.
 

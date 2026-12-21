@@ -116,7 +116,8 @@ export function bulkBar(ctx, shown, filtered) {
   const setSel = ids => ctx.set(st => ({ kader: { ...st.kader, selected: ids } }));
   const run = (field, value) => runMemberCommand(ctx, () => ctx.source.members.bulk(field, value, sel));
   const group = (label, ...kids) => h("div", { class: "pl-bulk-group" }, h("span", { class: "pl-label", text: label }), h("div", { class: "pl-actions" }, kids));
-  const off = n === 0;
+  const off = n === 0, deleteLocked = s.role === "editor" && s.planLocked;
+  const deleteHint = "Plan freigegeben – Spieler nicht löschen, stattdessen Teilnahme ändern.";
   const th = [{ value: "none", label: MEMBER_COPY.townHallNone }, ...(view?.bulk.townHall || []).map(v => ({ value: String(v), label: `RH ${v}` }))];
   const filterOn = s.kader.query.trim() !== "" || s.kader.filter !== "all";
   return surface({ title: MEMBER_COPY.bulkTitle, actions: button(MEMBER_COPY.bulkDone, { variant: "quiet", key: "bulk-done", onClick: () => ctx.set(st => ({ kader: { ...st.kader, selecting: false, selected: [] } })) }) },
@@ -131,8 +132,9 @@ export function bulkBar(ctx, shown, filtered) {
         button("RH auswählen …", { key: "bulk-th-picker", disabled: off, variant: "pl-choice-open", onClick: () => openChoiceDialog({ title: "Rathaus auswählen", options: [{ value: "none", label: "RH –" }, ...th.slice(1)], current: null, onPick: v => run("townHall", v === "none" ? null : Number(v)) }) })),
       ...(view?.strengthManual === false ? [] : [group(MEMBER_COPY.strength, selectOf("3★-Stärke für ausgewählte Spieler", "bulk-strength", MEMBER_COPY.strengthPlaceholder, view?.bulk.strength || [], v => run("threeStar", v), off))]),
       group(MEMBER_COPY.del,
-        button(MEMBER_COPY.delSelected, { variant: "danger", key: "bulk-del", disabled: off, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeSelected(sel)); if (r.ok) setSel([]); } }),
-        button(MEMBER_COPY.delAll, { variant: "danger", key: "bulk-del-all", disabled: filterOn || !s.members.length, title: filterOn ? MEMBER_COPY.delAllBlocked : null, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeAll()); if (r.ok) setSel([]); } }))));
+        button(MEMBER_COPY.delSelected, { variant: "danger", key: "bulk-del", disabled: off || deleteLocked, title: deleteLocked ? deleteHint : null, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeSelected(sel)); if (r.ok) setSel([]); } }),
+        button(MEMBER_COPY.delAll, { variant: "danger", key: "bulk-del-all", disabled: deleteLocked || filterOn || !s.members.length, title: deleteLocked ? deleteHint : filterOn ? MEMBER_COPY.delAllBlocked : null, onClick: async () => { const r = await runMemberCommand(ctx, () => ctx.source.members.removeAll()); if (r.ok) setSel([]); } }),
+        deleteLocked ? h("p", { class: "pl-hint", text: deleteHint }) : null)));
 }
 
 /** Sort (and, in a Clash clan, performance display) selects of the list toolbar. */

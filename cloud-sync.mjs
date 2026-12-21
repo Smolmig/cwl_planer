@@ -480,12 +480,16 @@ async function openNewPlanCycle(){
  if(!cloud.active)return;
  if(role!=="owner"&&planIsLocked())throw Error("Nur der Clanführer kann einen freigegebenen CWL-Plan zurücksetzen.");
  if(role!=="owner")return;
+ const expectedClan=clanId,expectedEpoch=accountEpoch,token=reviewCycleToken();
+ const same=()=>cloud.active&&role==="owner"&&clanId===expectedClan&&accountEpoch===expectedEpoch;
  await ensureSaved();
+ if(!same()||token.p_expected_cycle!==reviewCycleToken().p_expected_cycle||token.p_expected_season!==reviewCycleToken().p_expected_season)
+  throw Error("Clan oder Saison haben sich geändert. Bitte die Planung erneut öffnen.");
  const {error:err}=await sb.rpc("cwl_set_plan_lock_checked",{
-   p_clan:clanId,p_locked:false,p_new_cycle:true,...reviewCycleToken()
+   p_clan:expectedClan,p_locked:false,p_new_cycle:true,...token
  });
  if(err)throw reviewRpcError(err);
- await loadPlanReview();
+ if(same())await loadPlanReview(expectedClan);
 }
 
 // Isolated staging-browser opt-in; never enabled by a URL or local storage.

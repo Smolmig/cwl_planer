@@ -371,6 +371,17 @@ test("Mehrfachauswahl und Reihenfolge im Cloud- und Clash-Clan: gleiche Regeln w
   assert.equal(await e.locator(key("m-select")).count(),1);assert.equal(await e.locator(key("down:m1")).count(),1);
   const v=await open(world4("viewer",null));await mountShell(v);await go(v,"#/kader",bare("kader-q"));
   assert.equal(await v.locator(key("m-select")).count(),0);assert.equal(await v.locator(key("down:m1")).count(),0);
+  // Freigegebener Plan: Vize kann Teilnahme als Vorschlag ändern, aber keine Spieler löschen.
+  const lockedWorld=world4("editor",null);
+  lockedWorld.db.cwl_plan_review_state=[{clan_id:"c1",cycle_id:"locked",season:new Date().toISOString().slice(0,7),locked:true}];
+  const locked=await open(lockedWorld);await locked.waitForFunction(()=>window.CWLCloud.isPlanLocked());await mountShell(locked);await go(locked,"#/kader",bare("kader-q"));
+  await locked.locator(key("m-select")).click();await idle(locked);await sel(locked,["m1"]);
+  assert.equal(await locked.locator(key("bulk-del")).isDisabled(),true);
+  assert.equal(await locked.locator(key("bulk-del-all")).isDisabled(),true);
+  assert.equal(await locked.locator(key("bulk-part-off")).isEnabled(),true);
+  assert.match(await locked.locator(key("bulkbar")).textContent(),/Plan freigegeben/);
+  assert.equal((await locked.evaluate(()=>window.CWLLegacy.commands.members.removeAll())).reason,"plan_released");
+  assert.equal((await state_(locked)).length,4);
   // --- Clanwechsel: eine Auswahl gilt nie fuer den anderen Clan (gleiche IDs)
   const w=await open(world4("owner",null,{second:true}));await mountShell(w);await go(w,"#/kader",bare("kader-q"));
   await w.locator(key("m-select")).click();await idle(w);await sel(w,["m1","m2"]);
