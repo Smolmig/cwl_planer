@@ -123,7 +123,7 @@ test("responsive CWL uses actual content width and preserves planning controls d
   const page=await browser.newPage({viewport:{width,height:width>=1000&&width<=1366?768:900}});
   try{
    await page.setContent(clean,{waitUntil:"domcontentloaded"});
-   await page.addScriptTag({content:liveSource.slice(start,end).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace")+"\nwindow.syncWorkspace=syncLivePlanWorkspace;\n"+createStrategicPilotView.toString()+"\nwindow.createPilot=createStrategicPilotView;"});
+   await page.addScriptTag({content:liveSource.slice(start,end).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace")+"\nwindow.syncWorkspace=syncLivePlanWorkspace;\n"+["cwl-strategic-pilot-model.mjs","cwl-strategic-pilot-controller.mjs"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"")).join("\n")+"\n"+createStrategicPilotView.toString()+"\nwindow.createPilot=createStrategicPilotView;"});
    await page.evaluate(()=>{
     document.body.classList.add("cloud-mode");
     const plan=document.getElementById("view-plan"),root=document.getElementById("planDays");

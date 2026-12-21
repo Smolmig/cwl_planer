@@ -61,7 +61,7 @@ test("notification UI modules share the current release cache key and remain out
 });
 
 test("decision details release keeps current published evidence distinct from preview",()=>{
- const sync=read("cloud-sync.mjs"),view=read("cwl-strategic-pilot-view.mjs"),html=read("cloud-app.html");
+ const sync=read("cloud-sync.mjs"),view=read("cwl-strategic-pilot-model.mjs"),html=read("cloud-app.html");
  assert.ok(sync.includes("trace.baseRevision===revision"));
  assert.ok(sync.includes("trace.observedAt===published.observedAt"));
  assert.ok(view.includes("Für die veröffentlichte Aufstellung ist keine damalige Begründung gespeichert"));
