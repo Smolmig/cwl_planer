@@ -1,5 +1,8 @@
 # Aktiver Projektstand – 17.12.2026
 
+## 22.12.2026 · Grind-Finale (#431, #448)
+Branch feature/grind-finale auf main 1ce69ee0. Öffentliche Seite zeigt die gespeicherte aktuelle Ziehung beim ersten sichtbaren Abruf je Browser und Runde. Überspringen und Wiedergabe bleiben möglich. Freiwilliges Eventfeedback über die private allgemeine Meldung ohne Spielerauswahl, bestehende Limits und Deduplizierung, keine Umfragestatistik. Keine Änderung an Wertung, Ziehung oder DB. Browserprüfung mit simuliertem Beleg, CI und unabhängige Abnahme siehe PR. Kein Merge oder LIVE-Release freigegeben. iPhone und Praxisabnahme offen.
+
 ## 22.12.2026 · isolierter Hotfix #431 (Basis main f334b9b, unabhängig von #496)
 Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Ausnahme. Frische, Besuch, Zeitfenster und Spendenregeln bleiben bestehen. Kein automatischer Nachtrag bereits überschriebener Basiswerte. Bei Überschneidung hat der Hauptbeleg Vorrang, unsichere Restwerte separat prüfen. Migration 20261222081500 und Regression in Grind Raid UAT. Vor LIVE unabhängige Prüfung, CI, Freigabe und gesicherte Rückfallplanung. Keine Rückkehr zum alten CHECK bei langen Intervallen ohne Datenerhalt. Kein Deployment im Arbeitsauftrag. Fortlaufende TEST-Übergabe siehe #496.
 
