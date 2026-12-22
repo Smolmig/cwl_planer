@@ -14,3 +14,6 @@ test("Identitäten, Tokens, Secrets, Einladungen und Produktionsbezug werden blo
 test("Ausgabe enthält nie Rohwerte",()=>{
  const r=scan({members:[{n:"geheim@example.com"}]});assert.ok(!JSON.stringify(r).includes("geheim"));
 });
+test("Spiegel-Register, Lese-Export und TEST-Import stammen aus derselben Quelle",()=>{
+ require("node:child_process").execFileSync(process.execPath,["scripts/staging/mirror/build.cjs","--check"],{cwd:require("node:path").resolve(__dirname,"..")});
+});

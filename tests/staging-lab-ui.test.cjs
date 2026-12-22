@@ -28,6 +28,10 @@ window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthSta
   if(n==="cwl_lab_snapshots")return{data:[]};
   if(n==="cwl_lab_sync_status")return{data:{}};
   if(n==="cwl_lab_reset_preview")return{data:{rows:5,digest:"d1",keeps:"Konten bleiben",tables:[{table:"public.cwl_stat_wars",rows:5}]}};
+  if(n==="cwl_lab_mirror_status")return{data:window.mirrors||[]};
+  if(n==="cwl_lab_mirror_preview")return{data:{sourceCreatedAt:a.p_payload.createdAt,clans:[{tag:"#2PPP",name:"Quelle",unknown:window.unknownCols||[],tables:{"public.cwl_stat_wars":3,"public.cwl_stat_attacks":1200},existing:window.existing||null}]}};
+  if(n==="cwl_lab_mirror_apply"){window.mirrors=[{clanId:"m1",name:"Quelle (Spiegel)",tag:"#2PPP",changed:false,sourceCreatedAt:a.p_payload.createdAt,importedAt:a.p_payload.createdAt}];return{data:{ok:true,clans:[{clanId:"m1",tag:"#2PPP",rows:1203}]}}}
+  if(n==="cwl_lab_mirror_delete"){window.mirrors=[];return{data:{ok:true}}}
   if(n==="cwl_lab_reset_apply")return a.p_confirm_name==="Praxis Eins"?{data:{removedRows:5,afterRows:0}}:{error:{message:"Bestätigung: Clanname stimmt nicht"}};
   return{data:null}}};
 </script><script type="module" src="/cwl-test-lab.mjs"></script>`;
@@ -201,4 +205,28 @@ test("Einbindung: mit Erweiterungsregister der neuen Oberfläche wird keine Kach
  assert.equal(await p.evaluate(()=>getComputedStyle(document.getElementById("host")).position),"static","Container bleibt im Seitenfluss");
  await p.evaluate(()=>window.__cleanup());
  assert.equal(await p.evaluate(()=>document.getElementById("host").childElementCount),0,"Aufräumen leert den Container");
+});
+
+test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewusstes Ersetzen, Laden, Entfernen; nicht für das CI-Konto",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true));
+ await p.locator("#cwl-lab-tile").click();await p.getByRole("tab",{name:"LIVE-Spiegel"}).click();
+ const file=p.locator('[data-mirror="file"]'),payload={format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[]};
+ const put=(name,text)=>file.setInputFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
+ await put("falsch.json",'{"format":"cwl-planner-backup"}');await p.getByText("Das ist keine Spiegel-Datei").waitFor();
+ // CSV wie aus dem SQL-Editor (Spalte "mirror", Anführungszeichen verdoppelt)
+ await p.evaluate(()=>{window.existing={sourceCreatedAt:"2026-12-20T08:00:00Z",importedAt:"2026-12-20T09:00:00Z",changed:true}});
+ await put("mirror.csv",'mirror\n"'+JSON.stringify(payload).replaceAll('"','""')+'"\n');
+ await p.getByText("Quelle (#2PPP)").waitFor();await p.getByText("1.200").waitFor();
+ const apply=p.locator('[data-mirror="apply"]');assert.equal(await apply.isDisabled(),true,"geänderter Spiegel nur mit ausdrücklichem Verwerfen");
+ await p.locator('[data-mirror="discard"]').check();await apply.click();await p.getByText("Spiegel geladen").waitFor();
+ const call=(await p.evaluate(()=>window.calls)).find(c=>c[0]==="cwl_lab_mirror_apply");
+ assert.equal(call[1].p_confirm,"SPIEGELN");assert.equal(call[1].p_discard_changes,true);assert.equal(call[1].p_payload.format,"cwl-live-mirror");
+ // JSON-Export des SQL-Editors: [{"mirror": "..."}]; unbekannte Daten sperren das Laden
+ await p.evaluate(()=>{window.existing=null;window.unknownCols=["public.neu"]});
+ await put("mirror.json",JSON.stringify([{mirror:JSON.stringify(payload)}]));await p.getByText("noch nicht kennt").waitFor();assert.equal(await apply.isDisabled(),true);
+ p.once("dialog",d=>d.accept());await p.getByRole("button",{name:"Entfernen"}).click();await p.getByText("Spiegel entfernt.").waitFor();
+ assert.ok((await p.evaluate(()=>window.calls)).some(c=>c[0]==="cwl_lab_mirror_delete"&&c[1].p_confirm_name==="Quelle (Spiegel)"));
+ assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true,"kein Querscrollen am Telefon");
+ const ci=await open(t,code,page(true,"ci"));await ci.locator("#cwl-lab-tile").click();await ci.getByRole("tab",{name:"Übersicht"}).waitFor();
+ assert.equal(await ci.getByRole("tab",{name:"LIVE-Spiegel"}).count(),0);
 });

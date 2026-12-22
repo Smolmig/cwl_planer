@@ -1,0 +1,50 @@
+"use strict";
+// Register des LIVE-Spiegels (#494): EINE Quelle für den Lese-Export (live-export.sql) und den TEST-Import (lab-mirror.sql).
+// Reihenfolge = Einfügereihenfolge (Eltern vor Kindern). `actors` = Personenbezüge (werden nie exportiert, in TEST auf den
+// Testadmin gesetzt), `drop` = Spalten, die TEST selbst vergibt, `newerThanLive` = in der veröffentlichten Version noch nicht vorhanden.
+const byClan="t.clan_id=$CLAN", byCampaign="t.campaign_id in (select id from public.cwl_activity_campaigns where clan_id=$CLAN)";
+const T=(name,extra={})=>({name,where:byClan,actors:[],drop:["clan_id"],...extra});
+const own=(name,extra={})=>T(name,{where:byCampaign,drop:[],...extra});
+module.exports=[
+ T("public.cwl_cloud_profiles",{actors:["updated_by"]}),
+ T("public.cwl_clan_member_tenure"),
+ T("public.cwl_clan_absence_observations"),
+ T("public.cwl_clan_donation_observations"),
+ T("public.cwl_clan_review_decisions"),
+ T("public.cwl_stat_wars"),
+ T("public.cwl_stat_attacks"),
+ T("public.cwl_stat_missed"),
+ T("public.cwl_stat_collector_status"),
+ T("private.cwl_clashperk_evidence",{newerThanLive:true}),
+ T("private.cwl_ranked_tournament_facts"),
+ T("private.cwl_ranked_player_status"),
+ T("public.cwl_group_archives"),
+ T("public.cwl_own_lineup_archives"),
+ T("public.cwl_profile_snapshots",{drop:["clan_id","id"]}),
+ T("public.cwl_plan_review_state",{actors:["locked_by"]}),
+ T("public.cwl_plan_suggestions",{actors:["author_id","decided_by"]}),
+ T("public.cwl_strategic_assignments"),
+ T("public.cwl_strategic_manual_requests",{actors:["actor_id"]}),
+ T("public.cwl_change_events",{actors:["actor_id"],drop:["clan_id","id"]}),
+ T("public.cwl_clan_management_rules"),
+ T("public.cwl_clan_cw_missed_decisions",{actors:["actor_id"],drop:["clan_id","id"]}),
+ T("public.cwl_missed_owner_decisions",{actors:["actor_id"],drop:["clan_id","id"]}),
+ T("public.cwl_activity_campaigns"),
+ T("public.cwl_activity_account_links"),
+ T("public.cwl_activity_member_marks"),
+ T("public.cwl_goldpass_raffles",{actors:["updated_by"]}),
+ own("private.cwl_grind_player_exceptions"),
+ own("private.cwl_grind_exception_facts"),
+ own("private.cwl_grind_rule_changes",{actors:["actor"]}),
+ own("private.cwl_grind_publications",{drop:["public_id"]}),
+ own("private.cwl_grind_confirmed_reviews",{actors:["reviewed_by"]}),
+ T("private.cwl_grind_raid_observations"),
+ T("private.cwl_grind_battle_poll_observations"),
+ T("private.cwl_grind_battle_response_coverage"),
+ T("private.cwl_grind_battle_observations"),
+ T("private.cwl_grind_battle_poll_status"),
+ T("private.cwl_grind_battle_roster_points"),
+ T("private.cwl_grind_games_baseline"),
+ T("private.cwl_grind_games_deltas"),
+ T("private.cwl_grind_donation_samples"),
+];

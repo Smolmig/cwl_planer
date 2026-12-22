@@ -16,6 +16,8 @@ const JOBS=[
   head:"-- TEST-Migration 0011: Produkt-Migration 20261222080000_clashperk_import_timeout.sql, aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Funktionseinstellungen (Importzeitlimit), idempotent.\n",strip:true},
  {out:"0012_portable_restore_unused_plan.sql",src:"supabase/migrations/20261222120000_portable_restore_unused_plan.sql",
   head:"-- TEST-Migration 0012: Produkt-Migration 20261222120000_portable_restore_unused_plan.sql, aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Prüfbedingungen und Zeitlimits der Wiederherstellung, idempotent.\n",strip:true},
+ {out:"0013_live_mirror.sql",src:"scripts/staging/lab/lab-mirror.sql",
+  head:"-- TEST-Migration 0013: TEST-lokaler LIVE-Spiegel (#494), aus scripts/staging/lab/lab-mirror.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){

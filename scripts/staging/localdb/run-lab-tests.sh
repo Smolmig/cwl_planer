@@ -27,10 +27,11 @@ bundle dry-run | "${P[@]}" >/dev/null
 "${P[@]}" -At -c "select to_regclass('cwl_staging_pstthfgrkoklqstyftnx.applied_migrations') is null" | grep -q t || { echo "Dry-Run hat Migration verbucht"; exit 1; }
 bundle apply | "${P[@]}" >/dev/null
 after="$(fp)"; [ "$after" != "$before" ] || echo "Hinweis: 0003 änderte die Funktion nicht (bereits identisch)"
-for f in "$D"/mig/0003_*.sql "$D"/mig/0004_*.sql; do "${P[@]}" -f "$f" >/dev/null; done
+# 0011 setzt Funktionseinstellungen auf derselben Funktion, die "create or replace" (0003) zurücksetzt – deshalb mit erneut anwenden.
+for f in "$D"/mig/0003_*.sql "$D"/mig/0004_*.sql "$D"/mig/0011_*.sql; do "${P[@]}" -f "$f" >/dev/null; done
 [ "$(fp)" = "$after" ] || { echo "0003/0004 nicht idempotent"; exit 1; }
 echo "ok 0003/0004 dry-run/apply/idempotent"
 for t in "$repo"/scripts/staging/lab/tests/*.sql; do "${P[@]}" -f "$t" | grep -q "passed" && echo "ok $(basename "$t")" || { echo "FAIL $(basename "$t")"; exit 1; }; done
-LAB_DB_PORT="$PORT" node --test --test-concurrency=1 "$repo/tests/staging-lab-db-e2e.test.cjs" "$repo/tests/staging-lab-db-isolation.test.cjs" "$repo/tests/staging-lab-db-ranked.test.cjs" "$repo/tests/staging-lab-db-grind-battle.test.cjs" "$repo/tests/staging-lab-db-goldpass.test.cjs" "$repo/tests/staging-lab-db-profile.test.cjs" 2>&1 | tee "$D/e2e.log" | grep -E "^# (pass|fail|skipped)"
+LAB_DB_PORT="$PORT" node --test --test-concurrency=1 "$repo/tests/staging-lab-db-e2e.test.cjs" "$repo/tests/staging-lab-db-isolation.test.cjs" "$repo/tests/staging-lab-db-ranked.test.cjs" "$repo/tests/staging-lab-db-grind-battle.test.cjs" "$repo/tests/staging-lab-db-goldpass.test.cjs" "$repo/tests/staging-lab-db-profile.test.cjs" "$repo/tests/staging-lab-db-mirror.test.cjs" 2>&1 | tee "$D/e2e.log" | grep -E "^# (pass|fail|skipped)"
 grep -q "^# fail 0" "$D/e2e.log" && grep -q "^# skipped 0" "$D/e2e.log"
 echo "lab-db tests ok"

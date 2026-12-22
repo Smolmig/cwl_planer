@@ -7,6 +7,8 @@ on:
       - 'scripts/staging/lab/**'
       - 'scripts/staging/migrations/**'
       - 'scripts/staging/localdb/**'
+      - 'scripts/staging/mirror/**'
+      - 'tests/staging-lab-db-*.test.cjs'
       - 'supabase/migrations/**'
       - '.github/workflows/staging-lab-db.yml'
 permissions:
