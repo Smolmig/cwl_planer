@@ -36,7 +36,7 @@ if(ref===productionRef||stagingUrl===prodUrl)
  refuse("Produktives Supabase-Projekt darf niemals als Staging verwendet werden.");
 if(!/^sb_publishable_[A-Za-z0-9_-]{16,}$/.test(stagingKey)||stagingKey===prodKey)
  refuse("Eigenen öffentlichen Staging-Publishable-Key angeben; keine Secret-/Live-Keys.");
-const textExtensions=new Set([".mjs",".js",".svg",".webmanifest"]);
+const textExtensions=new Set([".mjs",".js",".css",".svg",".webmanifest"]);
 const staticExtensions=new Set([".png"]);
 const copyNames=fs.readdirSync(root,{withFileTypes:true})
  .filter(entry=>entry.isFile()&&(
