@@ -336,8 +336,12 @@ export async function exportOwnerCloudSnapshot({sb,clanIds}){
  if(before.error||!uuidPattern.test(user||""))
   reject("Bitte erneut anmelden.");
  const result=await sb.rpc("cwl_export_owned_backup",{p_clan_ids:clanIds});
+ // The server requires exactly one saved plan per clan. A clan that was just added has none until something is saved once.
+ if(String(result.error?.message||"").includes("requires exactly one clan profile"))
+  reject("Für mindestens einen ausgewählten Clan gibt es noch keinen gespeicherten Plan (zum Beispiel weil er gerade erst hinzugefügt wurde). Öffne diesen Clan, speichere dort einmal eine Änderung am Kader oder Plan und wiederhole den Schritt. Es wurden keine Daten geändert.");
  if(result.error||!record(result.data))
-  reject("Der vollständige Datenbank-Snapshot konnte nicht erstellt werden.");
+  reject("Der vollständige Datenbank-Snapshot konnte nicht erstellt werden."+
+   (/^[0-9A-Z]{5}$/.test(String(result.error?.code||""))?" (Diagnose: "+result.error.code+")":""));
  const payload=result.data;
  requireKeys(payload,["kind","format_version","created_at","consistency","clans"],"Server-Snapshot");
  if(payload.kind!==PORTABLE_CLOUD_BACKUP_KIND||

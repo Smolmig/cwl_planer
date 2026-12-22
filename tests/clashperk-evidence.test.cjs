@@ -261,10 +261,22 @@ test("Server refusals become actionable German text without raw SQL", async()=>{
  assert.match(refusalText({message:"Ambiguous weekend"}),/Nichts wurde übernommen.*Clankapital-Export/);
  assert.match(refusalText({message:"Unverified CWL ranking"}),/sieben gespeicherten Runden/);
  assert.equal(refusalText({message:"permission denied for table x"}),null);
+ // Refusals the migrations actually raise (no errcode: P0001) must reach the user as their own text, not as the generic one.
+ assert.match(refusalText({message:"API/ClashPerk overlap requires complete attack evidence"}),/noch lief.*weglassen/);
+ assert.match(refusalText({message:"API/ClashPerk identity is ambiguous or attacks differ; no changes saved"}),/nicht eindeutig/);
+ assert.match(refusalText({message:"Stored ClashPerk attack evidence differs in war x; no changes saved"}),/stimmt nicht mit diesem Export/);
+ assert.match(refusalText({message:"Not authorized"}),/Berechtigung/);
+ const {diagnosticCode}=await import("../cwl-clashperk-import-db.mjs");
+ assert.equal(diagnosticCode({code:"P0001",message:"secret detail"})," (Diagnose: P0001)");
+ assert.equal(diagnosticCode({code:"PGRST203"})," (Diagnose: PGRST203)");
+ assert.equal(diagnosticCode({code:"oops secret"}),"");
  const plan={conflicts:[],skip:[],insert:[],extend:[],review:{revision:"r",added:1,enriched:0},
   facts:[],wars:[],attacks:[],missed:[]};
  const sb={rpc:async()=>({data:null,error:{code:"P0001",message:"Ambiguous weekend"}})};
  // The payload builder needs at least one fact or war to reach the RPC; keep the call minimal.
  await assert.rejects(commitClashPerkMerge(sb,{...plan,facts:[{kind:"raid",scope:"2024-01-05",subject:"#QGL",data:{}}]},
   {clanId:"c",clanTag:"#QGL",assertCurrent:()=>true}),/Clankapital-Export/);
+ const unknown={rpc:async()=>({data:null,error:{code:"P0001",message:"something internal"}})};
+ await assert.rejects(commitClashPerkMerge(unknown,{...plan,facts:[{kind:"raid",scope:"2024-01-05",subject:"#QGL",data:{}}]},
+  {clanId:"c",clanTag:"#QGL",assertCurrent:()=>true}),e=>/Import nicht bestätigt.*\(Diagnose: P0001\)$/.test(e.message)&&!/something internal/.test(e.message));
 });
