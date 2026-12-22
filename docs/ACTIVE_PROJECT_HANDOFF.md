@@ -5,7 +5,21 @@ Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Aus
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 22.12.2026, 17:35 MEZ: Nachtest bestanden, TEST bereit für die Praxisabnahme (#496, Branch `claude/project-thread-mrqzje`, Draft)
+## Aktiver Stand – 22.12.2026 abends: simulierte CWL auf TEST und LIVE-Spiegel vorbereitet (#496, Branch `claude/project-thread-mrqzje`, Draft)
+
+**Olivers Entscheidungen (22.12., 17:31 MEZ):** Strategischer Planer bleibt vorerst Teil der Planansicht, Urteil erst anhand realistischer CWL-Szenarien. Alte Offline-Backups: Mitgliederübernahme reicht vorerst. Vollständige Cloud-Backups müssen vollständig wiederherstellbar bleiben. LIVE-Spiegel an der TEST-Labor-Vision (#494) ausrichten: langfristig per Klick laden, aktualisieren, zurücksetzen, zwischen Spiegel und Simulation wechseln, ohne SQL und Dateien. Vor seiner Praxisabnahme prüft die Entwicklung selbst mit realistischen Daten. Keine Freigabe zur Übertragung echter LIVE-Daten, LIVE bleibt unverändert.
+
+**Umgesetzt im Branch, noch nicht auf TEST:**
+- Simulationsclan liefert simulierte Clash-Antworten (nur TEST, `cwl-lab-clash.mjs`): Live-Ansicht, Angriffsstatus, „Aufstellung in Clash fix“ und strategische Vorschau sind damit bedienbar. Keine echten Clash-Aufrufe.
+- Behoben: leeres CWL-Archiv bei spätem Cloud-Start; „Planstand geändert“ vor der ersten Vorschau; „1 Angriffe“.
+- **Echter Fehler, auch für LIVE relevant:** Vollständige Cloud-Backups mit Planvorschlägen ließen sich nicht wiederherstellen (`stale_revision`). Behoben mit Migration `20261222180000` (gehört zum nächsten LIVE-Release). Nachgewiesen lokal: Backup aus der v1.74.0-Oberfläche, alle 17 Bereiche von zwei Clans nach der Wiederherstellung zeilengleich.
+- **LIVE-Spiegel** scheiterte aus demselben Grund an Planvorschlägen. Behoben (TEST-Migration 0016). Export → Vorschau → Laden → erneut Laden lokal mit LIVE-Schema und synthetischen Daten geprüft. Nicht mit echten Datenmengen geprüft.
+
+**Freigabe nötig:** TEST-Migrationen `0015` und `0016` (die Freigabe vom 22.12. umfasste nur 0011–0014) und, getrennt davon, die einmalige Übertragung echter LIVE-Daten.
+
+**LIVE-Spiegel, jetzt:** Oliver führt `scripts/staging/mirror/live-export.sql` (eine reine SELECT-Abfrage, nur Clans des eigenen Kontos) einmal im LIVE-SQL-Editor aus und lädt das Ergebnis im TEST-Labor unter „LIVE-Spiegel“. Die Entwicklung braucht keinen LIVE-Zugang. **Später (nach der Praxisabnahme, eigene LIVE-Freigabe):** Ein-Klick-Laden über eine kleine reine Lesefunktion in LIVE, ohne LIVE-Schlüssel im TEST-Client. Ein LIVE-Cloud-Backup lässt sich nicht in TEST einspielen (Wiederherstellung verlangt einen Nachweis derselben Datenbank).
+
+## Stand 22.12.2026, 17:35 MEZ: auf TEST veröffentlicht, Nachtest bestanden
 
 Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Nicht gemergt, LIVE unverändert, keine LIVE-Daten übertragen, noch keine Praxisabnahme.
 
@@ -27,8 +41,8 @@ Dazu zwei Wortfehler („Einsätze“, „1 Mitglied“).
 | Dunkel/Hell/System statt sechs Themes, Zahnrad-Menü, Aufbau Kader/Einsätze | Oliver |
 | Gastmodus nur im Browser, gesperrte Statistik, kein Demo-Clan, kein Offline-Kaltstart | Oliver |
 | „Problem melden“ vorerst ausgeblendet | Oliver |
-| Strategischer Planer als fester Bereich, kein Fokusmodus „Kriegstage“ (damit auch ohne „Standardplan aktiv · Intelligente Automatik aus“) | Entwicklung, **Entscheidung offen** |
-| Alt-Backup übernimmt nur Mitglieder | Entwicklung, **Entscheidung offen** |
+| Strategischer Planer als fester Bereich, kein Fokusmodus „Kriegstage“ (damit auch ohne „Standardplan aktiv · Intelligente Automatik aus“) | Oliver 22.12.: vorerst so, Urteil anhand realistischer Szenarien |
+| Alt-Backup übernimmt nur Mitglieder | Oliver 22.12.: reicht vorerst |
 | „CWL-Regeln & Grunddaten“ bei Clash-Clans und „Clanprofile“ bei Cloud-Konten ausgeblendet | Entwicklung (Felder dort auf LIVE nur lesbar), bei der Abnahme zeigen |
 | Freigabe-Aufhebung für Vize ohne bekannte Nutzer-ID strenger | Entwicklung (sichere Richtung) |
 | Links zum Passwort-Zurücksetzen und zur E-Mail-Bestätigung öffnen bis zum nächsten Start die bisherige Oberfläche | Entwicklung; auf TEST nicht prüfbar, weil dort gesperrt |
