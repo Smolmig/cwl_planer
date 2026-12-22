@@ -19,7 +19,12 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
    if(u.hostname==="grind.test"){
     const file=u.pathname.slice(1);return assets[file]?route.fulfill({contentType:assets[file],body:fs.readFileSync(path.join(root,file),"utf8")}):route.abort();
    }
-   if(u.pathname==="/rest/v1/rpc/cwl_grind_report_submit"){const headers={"access-control-allow-origin":"*","access-control-allow-headers":"apikey,content-type","access-control-allow-methods":"POST, OPTIONS"};if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});const body=req.postDataJSON();assert.equal(body.p_public,id);assert.equal(body.p_player,ref(0));assert.equal(body.p_area,"general");assert.equal(body.p_description,"Testmeldung für Fortschritt");assert.match(body.p_request,/^[0-9a-f-]{36}$/);return route.fulfill({status:200,headers,contentType:"application/json",body:JSON.stringify({status:"accepted",receipt:"f4500000-0000-4000-8000-000000000099"})});}
+   if(u.pathname==="/rest/v1/rpc/cwl_grind_report_submit"){const headers={"access-control-allow-origin":"*","access-control-allow-headers":"apikey,content-type","access-control-allow-methods":"POST, OPTIONS"};if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});const body=req.postDataJSON();assert.equal(body.p_public,id);if(body.p_description.startsWith("[Eventfeedback]")){
+    assert.equal(body.p_player,null);assert.equal(body.p_area,"general");
+    assert.equal(body.p_description,"[Eventfeedback] 5/5 Sterne Super!");
+    return route.fulfill({status:200,headers,contentType:"application/json",body:JSON.stringify({status:"accepted",receipt:"f4500000-0000-4000-8000-000000000098"})});
+   }
+   assert.equal(body.p_player,ref(0));assert.equal(body.p_area,"general");assert.equal(body.p_description,"Testmeldung für Fortschritt");assert.match(body.p_request,/^[0-9a-f-]{36}$/);return route.fulfill({status:200,headers,contentType:"application/json",body:JSON.stringify({status:"accepted",receipt:"f4500000-0000-4000-8000-000000000099"})});}
    if(u.pathname==="/rest/v1/rpc/cwl_grind_public_read"){
     const headers={"access-control-allow-origin":"*","access-control-allow-headers":"apikey,content-type","access-control-allow-methods":"POST, OPTIONS"};
     if(req.method()==="OPTIONS")return route.fulfill({status:204,headers});
@@ -162,7 +167,39 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   // A real public receipt fixture: existing ticket order, stored winner only.
   assert.equal(await page.getByRole("button",{name:"Ziehung ansehen"}).count(),0);
   data.official={winnerId:ref(1),ticket:7,drawnAt:new Date().toISOString(),pool:data.participants.filter(p=>p.tickets>0).map(p=>({id:p.id,name:p.name,tickets:p.tickets}))};
-  data.prizeStatus="pending";await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();assert.match(await page.locator(".official-result").innerText(),/Gewinnübergabe noch offen/);
+  data.prizeStatus="pending";
+  // Already watching: the next normal read must not spoil the result.
+  await page.evaluate(()=>document.dispatchEvent(new Event("visibilitychange")));
+  await page.locator("dialog[open] .draw-stage").waitFor();
+  assert.equal(await page.locator(".official-result").isVisible(),false);
+  assert.equal(await page.locator(".grind-invite").count(),0);
+  // Switching apps during the first showing must not consume this round.
+  await page.evaluate(()=>{
+   Object.defineProperty(document,"hidden",{configurable:true,value:true});
+   document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal(await page.locator("dialog[open],.draw-stage").count(),0);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("grind:reveal:"))),false);
+  assert.equal(await page.locator(".official-result").isVisible(),false);
+  await page.evaluate(()=>{
+   delete document.hidden;
+   document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.locator("dialog[open] .draw-stage").waitFor();
+  assert.equal(await page.locator(".official-result").isVisible(),false);
+  // A reload mid-animation still plays the reveal for a late arrival.
+  await page.reload();
+  await page.locator("dialog[open] .draw-stage").waitFor();
+  await page.getByRole("button",{name:"Ergebnis anzeigen",exact:true}).click();
+  await page.locator(".grind-invite").getByText("Feedback geben").click();
+  await page.getByRole("button",{name:"5 Sterne"}).click();
+  await page.locator("dialog textarea").fill("Super!");
+  await page.getByText("Feedback senden",{exact:true}).click();
+  await page.getByText("Danke für dein Feedback!").waitFor();
+  await page.reload();
+  await page.locator(".official-result").waitFor();
+  assert.equal(await page.locator("dialog[open],.grind-feedback").count(),0);
+  await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();assert.match(await page.locator(".official-result").innerText(),/Gewinnübergabe noch offen/);
   assert.equal(await page.locator(".event-status .live").innerText(),"GEZOGEN");
   assert.match(await page.locator(".event-result-stats").innerText(),/50[\s\S]*Teilnehmende Accounts/);
   assert.match(await page.locator(".event-result-stats").innerText(),/100[\s\S]*Lose · erste Ziehung/);
@@ -189,7 +226,10 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
   assert.equal(requests.length,before);
   data.replacementDraws=[{winnerId:ref(0),ticket:0,drawnAt:new Date().toISOString(),pool:data.official.pool.filter(p=>p.id!==ref(1))}];
-  await page.reload();await page.getByRole("button",{name:"Ziehung ansehen"}).waitFor();
+  await page.reload();
+  await page.locator("dialog[open] [data-raffle-winner]").waitFor();
+  assert.equal(await page.locator(".grind-invite").count(),0);
+  await page.locator("dialog").getByText("Schließen").click();
   assert.match(await page.locator(".official-result h2").innerText(),/Alpha/);
   assert.match(await page.locator(".official-result").innerText(),/Gewinnlos 1 von 95/);
   await page.getByText("Bisherige Ziehungen",{exact:true}).click();
@@ -204,7 +244,10 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.getByRole("button",{name:"Ziehung ansehen",exact:true}).click();
   assert.match(await page.locator("[data-raffle-winner]").innerText(),/Gewinn verfallen/);
   await page.locator("dialog").getByRole("button",{name:"Schließen",exact:true}).click();
-  data.prizeStatus="confirmed";await page.reload();await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
+  data.prizeStatus="confirmed";await page.reload();
+  await page.locator("dialog[open] [data-raffle-winner]").waitFor();
+  await page.locator("dialog").getByText("Schließen").click();
+  await page.getByText("Gewinnfreigabe bestätigt",{exact:true}).waitFor();
   assert.equal(await page.locator(".event-status .live").innerText(),"GEZOGEN");
   assert.match(await page.locator(".official-result").innerText(),/tatsächliche Goldpass-Übergabe noch nicht bestätigt/);
   data.prizeHandedAt=new Date(Date.now()+1000).toISOString();await page.reload();await page.getByText("Goldpass übergeben ·",{exact:false}).waitFor();
