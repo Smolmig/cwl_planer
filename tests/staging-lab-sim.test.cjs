@@ -118,3 +118,18 @@ test("cwl-mid: Planerprofil je Schritt – 20 Mitglieder, gesperrte Tage = beend
  assert.ok(last.members.slice(15).every(m=>!last.locks.some(l=>l.lineup.includes(m.id))),"Reserve war nie im Krieg");
  assert.ok(last.members.every(m=>m.statuses.length===7&&Number.isInteger(m.townHall)),"Mitgliederformat des Planers");
 });
+
+test("Simulationsclan: der automatische Mitgliederabgleich wird beim ersten Aufruf abgeschaltet, von Hand geht er weiter", async () => {
+  const { simInvoke } = await import("../scripts/staging/lab/sim/cwl-lab-clash.mjs");
+  const rows = { cwl_clans: { clash_tag: "#2PP0" }, cwl_cloud_profiles: { profile_json: { members: [{ playerTag: "#PY2", name: "Eins", townHall: 15 }] } } };
+  const sb = { from: t => { const q = { select: () => q, eq: () => q, order: () => q, limit: () => q, maybeSingle: async () => ({ data: rows[t], error: null }), then: r => r({ data: [], error: null }) }; return q; } };
+  const kept = new Map(), before = globalThis.localStorage;
+  globalThis.localStorage = { getItem: k => kept.has(k) ? kept.get(k) : null, setItem: (k, v) => kept.set(k, v) };
+  try {
+    const first = await simInvoke(sb, "coc-clan-members", { clanId: "c1" });
+    assert.equal(first.data, null);
+    assert.equal(kept.get("cwl_auto_roster_c1"), "off");
+    const second = await simInvoke(sb, "coc-clan-members", { clanId: "c1" });
+    assert.deepEqual(second.data.members.map(m => m.tag), ["#PY2"]);
+  } finally { globalThis.localStorage = before; }
+});
