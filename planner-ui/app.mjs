@@ -4,7 +4,7 @@ import { createStore } from "./store.mjs";
 import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
-import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
+import { openDialog, button, enableSpotlight, iconButton, keepEmailField } from "./components/ui.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicsFor, topicById, forRole } from "./help-content.mjs";
 import { createEmptySource, assertSource } from "./source.mjs";
@@ -443,14 +443,15 @@ export async function mountPlanner(root, opts = {}) {
 function captureUi(main) {
   const a = document.activeElement;
   const key = a && main.contains(a) ? a.getAttribute("data-key") : null;
-  return { key, start: key && "selectionStart" in a ? a.selectionStart : null, end: key && "selectionEnd" in a ? a.selectionEnd : null, scrollY: window.scrollY, listScroll: [...main.querySelectorAll(".pl-seg")].map(e => e.scrollLeft) };
+  return { key, node: key ? a : null, start: key && "selectionStart" in a ? a.selectionStart : null, end: key && "selectionEnd" in a ? a.selectionEnd : null, scrollY: window.scrollY, listScroll: [...main.querySelectorAll(".pl-seg")].map(e => e.scrollLeft) };
 }
 function restoreUi(main, snap, routeChanged) {
   if (routeChanged) { return; }
   window.scrollTo(0, snap.scrollY);
   main.querySelectorAll(".pl-seg").forEach((e, i) => { if (snap.listScroll[i]) e.scrollLeft = snap.listScroll[i]; });
   if (snap.key) {
-    const el = [...main.querySelectorAll("[data-key]")].find(e => e.getAttribute("data-key") === snap.key);
+    let el = [...main.querySelectorAll("[data-key]")].find(e => e.getAttribute("data-key") === snap.key);
+    if (el) el = keepEmailField(el, snap.node);
     if (el && !el.disabled) { el.focus({ preventScroll: true }); if (snap.start !== null && el.setSelectionRange) try { el.setSelectionRange(snap.start, snap.end); } catch { /* not a text field */ } }
   }
 }

@@ -7,6 +7,7 @@ on:
       - 'cwl-planning-core.js'
       - 'cwl-stats-core.mjs'
       - 'tests/planner-ui-*.test.cjs'
+      - 'tests/shell-account.test.cjs'
       - 'scripts/planner-ui-evidence.cjs'
       - '.github/workflows/planner-ui-webkit.yml'
 permissions:
@@ -23,7 +24,11 @@ jobs:
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.56.1
-      - run: npx playwright install --with-deps webkit
+      - run: npx playwright install --with-deps chromium webkit
       - run: node --test tests/planner-ui-core.test.cjs tests/planner-ui-browser.test.cjs
         env:
           CWL_TEST_BROWSER: webkit
+      # Sign-in form with real key presses in both engines (e-mail fields have no caret API).
+      - run: node --test --test-name-pattern="Anmeldeformular" tests/shell-account.test.cjs
+        env:
+          SHELL_ENGINES: webkit

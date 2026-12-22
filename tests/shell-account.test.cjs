@@ -207,6 +207,39 @@ const AUTH={
   legacy:async p=>{await p.evaluate(()=>document.getElementById("cloudOverlay").classList.add("open"));await p.locator("#cloudForgotPassword").click();await p.locator("#cloudRecoveryEmail").fill("u1@example.invalid");await p.locator("#cloudSendReset").click();await p.waitForFunction(()=>(window.__FAKE.resets||[]).length===1)},
   native:async p=>{await nat(p,"acc-forgot").click();await nat(p,"acc-forgot-email").fill("u1@example.invalid");await nat(p,"acc-forgot-send").click();await p.waitForFunction(()=>(window.__FAKE.resets||[]).length===1);await nat(p,"acc-reset-sent").waitFor()}},
 };
+// Real key presses, not fill(): e-mail fields expose no caret position, so a rebuild while typing reversed the address.
+const engines=()=>[chromium,...(/webkit/.test(process.env.SHELL_ENGINES||"")?[require("playwright").webkit]:[])];
+test("Anmeldeformular: Tippen, Korrektur in der Mitte, Einfügen und Passwort vergessen behalten Cursor und Werte",{timeout:200000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));
+ try{
+  for(const engine of engines()){
+   const browser=await engine.launch({headless:true,...(engine===chromium?{args:["--no-sandbox"]}:{})});
+   try{
+    const b=await openGuest(browser,s.address().port);await mountShell(b);await goNativeGuest(b);
+    const mail=nat(b,"acc-email"),pw=nat(b,"acc-password");
+    const refresh=()=>b.evaluate(()=>window.__planner.store.set({})); // a data update of the app rebuilds the page
+    await mail.click();await b.keyboard.type("u1@example.invalid");
+    assert.equal(await mail.inputValue(),"u1@example.invalid",engine.name()+" Tippen");
+    for(let i=0;i<8;i++)await b.keyboard.press("ArrowLeft");
+    await b.keyboard.type("QQ");await refresh();await b.keyboard.type("R");
+    assert.equal(await mail.inputValue(),"u1@exampleQQR.invalid",engine.name()+" Korrektur in der Mitte, auch nach Aktualisierung");
+    for(let i=0;i<3;i++)await b.keyboard.press("Backspace");
+    await pw.click();await b.keyboard.type("geheim");await refresh();await b.keyboard.type("123");
+    assert.equal(await pw.inputValue(),"geheim123");assert.equal(await mail.inputValue(),"u1@example.invalid");
+    await nat(b,"acc-login").click();await b.waitForFunction(()=>window.CWLCloud.active===true);
+    assert.deepEqual(b.errors,[]);await b.context().close();
+    const c=await openGuest(browser,s.address().port);await mountShell(c);await goNativeGuest(c);
+    await nat(c,"acc-forgot").click();await nat(c,"acc-forgot-email").click();
+    await c.keyboard.insertText("u1@example.inv");await c.keyboard.type("alid");
+    assert.equal(await nat(c,"acc-forgot-email").inputValue(),"u1@example.invalid",engine.name()+" Einfügen und Weitertippen");
+    await nat(c,"acc-forgot-send").click();await c.waitForFunction(()=>(window.__FAKE.resets||[]).length===1);
+    assert.match(JSON.stringify(await c.evaluate(()=>window.__FAKE.resets)),/u1@example\.invalid/);
+    assert.deepEqual(c.errors,[]);await c.context().close();
+   }finally{await browser.close()}
+  }
+ }finally{s.close()}
+});
+
 test("Anmelden, Registrieren, Passwort vergessen: nativ = alter Dialog (Sitzung, Aufrufe, Reaktion)",{timeout:300000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
