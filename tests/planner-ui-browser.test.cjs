@@ -42,7 +42,8 @@ async function open(browser,base,o,{width=390,height=844,scheme,reducedMotion}={
   page.ctx=ctx;
   return page;
 }
-const go=async(page,route)=>{await page.evaluate(r=>{location.hash="#/"+r},route);await page.waitForSelector(".pl-main .pl-page");await page.waitForTimeout(30)};
+// Views load on demand: the previous page stays until the new module arrived, so wait for the app's own render of the new route.
+const go=async(page,route)=>{await page.evaluate(r=>new Promise(done=>{const h="#/"+r;if(location.hash===h)return done();addEventListener("hashchange",()=>done(),{once:true});location.hash=h}),route);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForSelector(".pl-main .pl-page");await page.waitForTimeout(30)};
 const overflow=page=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
 const smallTargets=page=>page.evaluate(()=>{
   const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"};
