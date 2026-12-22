@@ -1425,3 +1425,11 @@ test("Unbekanntes bleibt unbekannt (Einsaetze): fehlende Zahlen und 8★-Ziel mi
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
+
+test("Cloud-Clan heißt wie in der Clanliste, auch wenn der Plan noch den Originalnamen trägt (Ersatz, Spiegel)",async()=>{
+ const {workspaceFromLegacy}=await imp("legacy-source.mjs");
+ const profile={name:"United Fighters",members:[],config:{},archives:[]};
+ const name=cloud=>workspaceFromLegacy({profile,cloud}).clan.name;
+ assert.equal(name({active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,getActiveClanTag:()=>"#2PQ",getActiveClanName:()=>"United Fighters (Spiegel)"}),"United Fighters (Spiegel)");
+ assert.equal(name({active:false,isOwner:()=>false,isViewer:()=>false,isPlanLocked:()=>false,getActiveClanTag:()=>null}),"United Fighters");
+});

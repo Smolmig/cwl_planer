@@ -46,10 +46,10 @@ const tagPattern = /^#[0289PYLQGRJCUV]{3,15}$/;
 function reject(message){throw new Error("Cloud-Backup: "+message);}
 function record(x){return x!==null && typeof x==="object" && !Array.isArray(x);}
 /** Why the database refused a rebuild, in the owner's words. */
+const FOREIGN_ORIGIN="Diese Sicherung wurde nicht hier mit deinem Konto erstellt (zum Beispiel eine Live-Sicherung auf der Testseite). Sie lässt sich nur dort wiederherstellen, wo sie entstanden ist.";
 function restoreRefusal(error,fallback){
  const message=String(error?.message||""),code=String(error?.code||"");
- if(/No original server witness/i.test(message))
-  return "Diese Sicherung wurde nicht hier mit deinem Konto erstellt (zum Beispiel eine Live-Sicherung auf der Testseite). Sie lässt sich nur dort wiederherstellen, wo sie entstanden ist.";
+ if(/No original server witness/i.test(message))return FOREIGN_ORIGIN;
  if(/unused replacement|non-creation audit|approval state|empty target|Target data changed|Target plan changed/i.test(message))
   return "Der Zielclan ist nicht mehr unbenutzt, zum Beispiel durch den automatischen Mitgliederabgleich. Wähle „Neuen leeren Ersatzclan anlegen“ und prüfe erneut.";
  if(/cannot safely be reconstructed/i.test(message))
@@ -640,6 +640,16 @@ export async function exportWitnessedOwnerCloudSnapshot({sb,clanIds}){
   clans:payload.clans,createdAt:payload.created_at,
   consistency:payload.consistency,serverReceipt:receipt
  });
+}
+
+/** Before anything is created: was this exact file issued here to the signed-in account? Needs no target clan.
+    Where the database does not offer the question yet, the later verification still decides. */
+export async function assertOwnBackupOrigin({sb,file}){
+ const verified=await verifyPortableCloudBackup(file),receipt=verified.server_receipt;
+ if(!sb?.rpc||!receipt)return;
+ const body={...verified};delete body.server_receipt;
+ const reply=await sb.rpc("cwl_has_owned_backup_witness",{p_receipt_id:receipt.id,p_payload:body});
+ if(!reply.error&&reply.data===false)reject(FOREIGN_ORIGIN);
 }
 
 export async function verifyWitnessedOwnerCloudBackup({sb,file,mapping}){

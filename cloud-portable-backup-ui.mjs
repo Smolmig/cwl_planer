@@ -7,6 +7,7 @@ import {
  exportWitnessedOwnerCloudSnapshot,
  verifyPortableCloudBackup,
  verifyWitnessedOwnerCloudBackup,
+ assertOwnBackupOrigin,
  previewWitnessedPristineClanRestore,
  applyWitnessedPristineClanRestore,
  previewWitnessedMultiClanRestore,
@@ -317,15 +318,15 @@ export function createCloudPortableBackupUI({
  async function createChosenTargets(identity,stamp){
   const wanted=file.clans.filter(c=>selected[c.source_clan_id]===NEW_TARGET);
   if(!wanted.length)return true;
-  // Where clans with these tags exist, let the server confirm the file's origin before creating anything.
+  // Let the server confirm the file's origin before creating anything.
   const probe={},used=new Set();
   for(const c of file.clans){
    const match=owned(ownerContext()).find(x=>x.clash_tag===c.clash_tag&&!used.has(x.id));
    if(match){used.add(match.id);probe[c.source_clan_id]=match.id;}
   }
-  if(Object.keys(probe).length===file.clans.length){
-   await verifyWitnessedOwnerCloudBackup({sb,file,mapping:probe});stable(identity,stamp);
-  }
+  if(Object.keys(probe).length===file.clans.length)await verifyWitnessedOwnerCloudBackup({sb,file,mapping:probe});
+  else await assertOwnBackupOrigin({sb,file});
+  stable(identity,stamp);
   const named=wanted.map(c=>({source:c.source_clan_id,tag:c.clash_tag,
    name:String(c.name||c.clash_tag).slice(0,80)+t().replacementSuffix}));
   const agreed=await confirmAction(t().createMessage.replace("{names}",named.map(c=>"„"+c.name+"“").join(", ")),

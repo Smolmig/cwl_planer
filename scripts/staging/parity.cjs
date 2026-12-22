@@ -22,7 +22,7 @@ const LINE_RULES={
 // Ersetzt statt verändert (bewusste Abweichung, im Bericht als Risiko ausgewiesen: TEST prüft diese Pfade NICHT wie LIVE).
 const REPLACED={"index.html":"Weiterleitung statt Offline-Planer","service-worker.js":"TEST-Service-Worker ohne Cache; LIVE-Cache-/Update-Verhalten wird in TEST nicht geprüft"};
 // Nur im TEST-Bundle vorhanden (Staging-Hilfen/Labor/Fixtures).
-const NEW_OK=[R("^(Aurora\\.zip|check\\.html|check\\.mjs|stand\\.json|SHA256SUMS|\\.nojekyll)$"),R("^cwl-lab-.*\\.mjs$"),R("^cwl-test-lab\\.mjs$")];
+const NEW_OK=[R("^(Aurora\\.zip|check\\.html|check\\.mjs|stand\\.json|SHA256SUMS|\\.nojekyll|live-export\\.sql)$"),R("^cwl-lab-.*\\.mjs$"),R("^cwl-test-lab\\.mjs$")];
 const multiset=(a,b)=>{const c=new Map();for(const l of a)c.set(l,(c.get(l)||0)+1);const add=[];for(const l of b){if(c.get(l)>0)c.set(l,c.get(l)-1);else add.push(l)}
  const rem=[];for(const [l,n] of c)for(let i=0;i<n;i++)rem.push(l);return {rem,add};};
 function compare(distDir,srcDir=root,{pwa=false}={}){

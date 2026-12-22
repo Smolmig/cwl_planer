@@ -949,6 +949,7 @@ const cloud={
   try{localStorage.setItem("cwl-plan-metric:"+user.id+":"+clanId,value)}catch{}
  },
  getActiveClanTag:()=>clans.find(c=>c.id===clanId)?.clash_tag||null,
+ getActiveClanName:()=>clans.find(c=>c.id===clanId)?.name||null,
  getActivitySession:()=>accountEpoch,
  async activityMemberRequest(request){
   const expected=clanId,epoch=accountEpoch,actor=user?.id,tag=this.getActiveClanTag();

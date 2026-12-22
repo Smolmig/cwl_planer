@@ -1,10 +1,17 @@
 -- LIVE-Spiegel: reiner LESE-Export (erzeugt von scripts/staging/mirror/build.cjs aus tables.cjs, nicht von Hand ändern).
 -- Führt NUR der Clanbesitzer selbst im SQL-Editor des Live-Projekts aus. Eine einzige SELECT-Anweisung: ändert nichts.
--- Vorher in der Zeile "wanted" die eigenen Clan-Tags eintragen. Ergebnis als JSON oder CSV speichern und NUR auf der
+-- Vorher in der Zeile "wanted" je Clan den Clan-Tag und die eigene Anmelde-E-Mail eintragen. Exportiert werden nur
+-- Clans, die diesem Konto gehören (gleiche Tags anderer Konten bleiben außen vor). Gibt es davon mehrere mit demselben
+-- Tag (z. B. einen Ersatzclan), zählt der mit den meisten Kriegen. Ergebnis als JSON oder CSV speichern und NUR auf der
 -- Testseite im TEST-Labor hochladen. Nicht in Chats, Tickets oder das Repository legen (private Clandaten).
 -- Nicht enthalten: Konten, E-Mail-Adressen, Mitgliedschaften, Einladungen, Sperren, Tokens, Problemmeldungen.
-with wanted(tag) as (values ('#DEIN_CLANTAG')),
-clans as (select c.id, c.name, c.clash_tag from public.cwl_clans c join wanted w on upper(c.clash_tag) = upper(w.tag)),
+with wanted(tag, owner_email) as (values ('#DEIN_CLANTAG', 'DEINE_LOGIN_EMAIL')),
+clans as (
+ select distinct on (upper(c.clash_tag)) c.id, c.name, c.clash_tag from public.cwl_clans c
+ join wanted w on upper(c.clash_tag) = upper(w.tag)
+ join auth.users u on u.id = c.owner_user_id and lower(u.email) = lower(w.owner_email)
+ order by upper(c.clash_tag), (select count(*) from public.cwl_stat_wars s where s.clan_id = c.id) desc, c.created_at, c.id
+),
 mirror as (
  select jsonb_build_object('format', 'cwl-live-mirror', 'version', 1, 'createdAt', now(), 'clans',
   coalesce((select jsonb_agg(jsonb_build_object('sourceClanId', c.id, 'name', c.name, 'tag', c.clash_tag, 'tables',
@@ -52,8 +59,9 @@ mirror as (
   ) order by c.name) from clans c), '[]'::jsonb)) as doc
 )
 -- Zur Sicherheit werden E-Mail-Adressen, Zugangstokens und der Live-Projektname auch in Freitexten geschwärzt.
+-- Ein JSON-Zeichen wie Zeilenumbruch direkt vor der Adresse bleibt stehen, damit die Datei gültig bleibt.
 select regexp_replace(regexp_replace(regexp_replace(doc::text,
-  '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', 'entfernt', 'g'),
+  '(\\u[0-9a-f]{4}|\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}', '\1entfernt', 'g'),
   'eyJ[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}\.[A-Za-z0-9_-]{8,}', 'entfernt', 'g'),
   'yjldnvfwposfwmzmcsow', 'live', 'g') as mirror
 from mirror;

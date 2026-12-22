@@ -75,3 +75,28 @@ BEGIN
   RAISE EXCEPTION 'Backup functions lack the 60s limit';
  END IF;
 END $limits$;
+
+-- The app asks before creating a replacement clan whether the file was issued here to this account.
+-- Rolled back: later checks count the receipts.
+BEGIN;
+DO $origin$
+DECLARE v_issued jsonb;v_receipt uuid;
+BEGIN
+ PERFORM set_config('request.jwt.claim.sub','33333333-3333-4333-8333-333333333333',true);
+ SET LOCAL ROLE authenticated;
+ v_issued:=public.cwl_issue_owned_backup_witness(ARRAY['11111111-1111-4111-8111-111111111111'::uuid]);
+ v_receipt:=(v_issued->'server_receipt'->>'id')::uuid;
+ IF NOT public.cwl_has_owned_backup_witness(v_receipt,v_issued->'snapshot') THEN
+  RAISE EXCEPTION 'Own unchanged backup was not recognised';END IF;
+ IF public.cwl_has_owned_backup_witness(v_receipt,jsonb_set(v_issued->'snapshot','{created_at}','"x"'))
+    OR public.cwl_has_owned_backup_witness('00000000-0000-4000-8000-000000000001',v_issued->'snapshot') THEN
+  RAISE EXCEPTION 'Changed or unknown backup was recognised';END IF;
+ PERFORM set_config('request.jwt.claim.sub','44444444-4444-4444-8444-444444444444',true);
+ IF public.cwl_has_owned_backup_witness(v_receipt,v_issued->'snapshot') THEN
+  RAISE EXCEPTION 'Another account learned about a foreign backup';END IF;
+ RESET ROLE;
+ IF has_function_privilege('anon','public.cwl_has_owned_backup_witness(uuid,jsonb)','execute') THEN
+  RAISE EXCEPTION 'anon may ask about backups';END IF;
+ RAISE NOTICE 'PASS: origin question answers only the own account';
+END $origin$;
+ROLLBACK;

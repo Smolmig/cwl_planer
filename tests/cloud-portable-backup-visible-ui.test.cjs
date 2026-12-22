@@ -229,6 +229,25 @@ test("a backup from another environment is refused before a replacement clan is 
   assert.match(document.getElementById("cloudPortableStatus").textContent,/nicht hier mit deinem Konto erstellt/);
  }finally{restore();}
 });
+test("without an own clan of that tag, a foreign backup is still refused before anything is created",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj}=mockUI(f,{confirmation:true}),created=[],asked=[];
+  const rpc=obj.sb.rpc,context=obj.context;
+  obj.sb.rpc=async(name,args)=>{asked.push(name);return name==="cwl_has_owned_backup_witness"?{data:false,error:null}:rpc(name,args)};
+  obj.context=()=>{const c=context();return {...c,clans:c.clans.map(x=>({...x,clash_tag:"#9QQ"}))}};
+  obj.createReplacementClan=async clan=>{created.push(clan);return TARGET;};
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"live.json",text:async()=>JSON.stringify(f.file)});
+  const select=document.querySelector("#cloudPortableTargets select");
+  select.value=[...select.options].at(-1).value;ui.targetChanged(select);
+  await ui.preview();
+  assert.deepEqual(asked,["cwl_has_owned_backup_witness"],"nothing else is asked and nothing changes");
+  assert.equal(created.length,0,"no empty replacement clan stays behind");
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/nicht hier mit deinem Konto erstellt/);
+ }finally{restore();}
+});
 test("tampered JSON or context switch aborts before any mutating RPC",async()=>{
  const {restore}=domSetup();
  try{

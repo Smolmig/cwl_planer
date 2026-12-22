@@ -9,7 +9,7 @@ const path=require("node:path");
 const root=path.resolve(__dirname,"..");
 const sw=fs.readFileSync(path.join(root,"service-worker.js"),"utf8");
 const re=eval(sw.match(/const cloudModule=(\/.*\/)\.test/)[1]);
-const KNOWN_UNCOVERED=new Set(["clan-management-core.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cwl-season-view.mjs","cwl-group-archive.mjs","cwl-archive-recap.mjs","cwl-group-core.mjs","cwl-season-core.mjs","cwl-unified-archive-core.mjs","cwl-archived-deployments-core.mjs","cwl-comparable-form.mjs","cwl-player-linked-history.mjs","cwl-season-lifecycle.mjs","cwl-verified-pause.mjs","cwl-medal-goals.mjs"]);
+const KNOWN_UNCOVERED=new Set(["clan-management-core.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cwl-group-core.mjs","cwl-season-core.mjs","cwl-archived-deployments-core.mjs","cwl-player-linked-history.mjs","cwl-verified-pause.mjs","cwl-medal-goals.mjs"]);
 
 function referenced(){
   const seen=new Set(),queue=[];

@@ -7,7 +7,7 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 
 ## Aktiver Stand – 22.12.2026: TEST-Kandidat in Arbeit (#496, Branch `claude/project-thread-mrqzje`)
 
-Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Status: **implementiert und lokal getestet; nicht unabhängig geprüft, nicht gemergt, nicht auf TEST, nicht auf LIVE**. TEST zeigt weiter App `84e52305` (Schema `20261218100000`). main-Hotfix #500 ist übernommen. Keine Supabase-Schreibzugriffe, keine Löschung von Projektdaten.
+Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Status: **implementiert, lokal getestet, einmal unabhängig geprüft (Befunde behoben, Nachprüfung läuft); nicht gemergt, nicht auf TEST, nicht auf LIVE**. TEST zeigt weiter App `84e52305` (Schema `20261218100000`). main-Hotfix #500 ist übernommen. Keine Supabase-Schreibzugriffe, keine Löschung von Projektdaten.
 
 **Abnahmeliste** (LIVE v1.74.0 ist die Referenz; „lokal“ = Chromium gegen eine lokale Datenbank mit den Produktmigrationen, ohne Edge-Funktionen und ohne WebKit):
 
@@ -24,9 +24,11 @@ Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull
 | Darstellung 320–2560, Dunkel/Hell | #46-Praxisfeedback | lokal in Chromium geprüft, Funde behoben | Commits `3371d126`…`baf2c99a` | iPhone Safari/PWA, WebKit nur per CI, Sichtprüfung durch Oliver |
 | LIVE-Spiegel (#494) | einseitig, temporär, keine Rückschreibung | lokal erfüllt (4 547 Zeilen in 1,3 s) | `a6fa5188`, `scripts/staging/mirror/` | TEST-Migration 0013; echte Datenübertragung nur mit eigener Freigabe |
 
-**LIVE-Spiegel in Kürze:** `scripts/staging/mirror/live-export.sql` ist eine einzige lesende Abfrage, die Oliver im SQL-Editor von LIVE mit dem eigenen Clantag ausführt; das Ergebnis lädt er im TEST-Labor unter „LIVE-Spiegel“ hoch (Vorschau, dann „SPIEGELN“). Gespiegelte Clans erfassen nichts selbst und können keine Ziehung auslösen.
+**LIVE-Spiegel in Kürze:** `scripts/staging/mirror/live-export.sql` ist eine einzige lesende Abfrage, die Oliver im SQL-Editor von LIVE mit dem eigenen Clantag und der eigenen Anmelde-E-Mail ausführt (nur Clans dieses Kontos); das Ergebnis lädt er im TEST-Labor unter „LIVE-Spiegel“ hoch (Vorschau, dann „SPIEGELN“). Gespiegelte Clans erfassen nichts selbst und können keine Ziehung auslösen.
 
-**Offene Gates:** (1) unabhängiges Delta-Review des Stands ab `db86bea4`; (2) Olivers Freigabe für TEST-Deployment inklusive TEST-Migrationen 0011–0014 (0014 = Clanspiele-Fix #500); (3) eigene Freigabe für die echte LIVE-Datenübertragung; (4) Gate 7b Freigabelauf auf TEST; (5) Praxisabnahme. Produktmigrationen `20261222100000`/`20261222120000` sind nirgends angewendet. Kein Merge/Release/LIVE ohne ausdrückliche Freigabe.
+**Unabhängiges Delta-Review 15** (`db86bea4..3fe617c9`, [Kommentar](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7947806858)): kein P0, P1-1, P2-1, P2-2, sieben P3. Behoben: Export nur noch eigene Clans (P1-1), Clanname im Kopf aus der Clanliste (P2-1), E-Mail nach Zeilenumbruch (P2-2), Laborlink, kein leerer Ersatzclan bei fremder Sicherung (neue Lesefunktion `cwl_has_owned_backup_witness` in Migration `20261222120000`), geänderte Module netzfrisch, Schema-Prüfung mit Fingerabdrücken, wiederholbarer Browserlauf `scripts/staging/localdb/browser-walk.cjs`, Rathausbilder in der TEST-CSP. Offen aus dem Review: Dauer der Wiederherstellung großer Bestände auf TEST messen (lokal 10 s bei 60 s Grenze); vor einem LIVE-Release die Modulversionen anheben.
+
+**Offene Gates:** (1) Nachprüfung der behobenen Review-Punkte; (2) Olivers Freigabe für TEST-Deployment inklusive TEST-Migrationen 0011–0014 (0014 = Clanspiele-Fix #500); (3) eigene Freigabe für die echte LIVE-Datenübertragung; (4) Gate 7b Freigabelauf auf TEST; (5) Praxisabnahme. Produktmigrationen `20261222100000`/`20261222120000` sind nirgends angewendet. Kein Merge/Release/LIVE ohne ausdrückliche Freigabe.
 
 Architektur-/Lastbewertung: `docs/APP_SHELL_ARCHITECTURE.md` §10.
 

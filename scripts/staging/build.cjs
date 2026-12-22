@@ -14,7 +14,8 @@ function edit(file,from,to){
  fs.writeFileSync(p,s.replace(from,()=>to));
 }
 const policy=["default-src 'none'","script-src 'self' 'unsafe-inline' https://esm.sh",
- "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob:","font-src 'self' data:",
+ // assets.clashk.ing: dieselben Rathausbilder wie LIVE (nur Bilder, ohne Referrer).
+ "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob: https://assets.clashk.ing","font-src 'self' data:",
  "manifest-src 'self'","worker-src 'self' blob:","form-action 'none'","base-uri 'none'",
  "connect-src 'self' "+target+"/rest/v1/ "+target+"/auth/v1/token "+target+"/auth/v1/user "+
  target+"/auth/v1/logout "+target+"/functions/v1/coc-lab-sync "+target.replace("https:","wss:")+"/realtime/v1/"].join("; ");
@@ -52,6 +53,8 @@ for(const file of ["check.html","check.mjs","Aurora.zip"])
 edit("check.mjs","__KEY__",process.env.CWL_STAGING_PUBLISHABLE_KEY);
 // TEST-Labor (#494): ausschließlich im Staging-Bundle, nie im Quell-Root/LIVE-Build.
 fs.copyFileSync(path.join(__dirname,"lab","cwl-test-lab.mjs"),path.join(out,"cwl-test-lab.mjs"));
+// LIVE-Spiegel: die Lese-Abfrage liegt bei der Testseite, damit der Link im Labor vor jedem Merge funktioniert.
+fs.copyFileSync(path.join(__dirname,"mirror","live-export.sql"),path.join(out,"live-export.sql"));
 // Simulations-Engine (#494 C): reine Funktionen; Importpfade auf gebündelte Kopien der Collector-Fachlogik umgeschrieben.
 {const coll=path.resolve(__dirname,"../../supabase/functions/coc-stats-collector");
  const mods=["collector-core","collector-roster","collector-ranked-snapshot","collector-grind-activity-sources","collector-grind-battle-normalizer"];

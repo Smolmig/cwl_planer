@@ -14,7 +14,9 @@ const SEED=`set local session_replication_role=replica;
 do $$ declare o uuid; begin select id into strict o from auth.users where email='${OWNER}';
 insert into public.cwl_clans(id,name,clash_tag,owner_user_id) values('${SRC}','Spiegelquelle','${TAG}',o);
 insert into public.cwl_clan_memberships(clan_id,user_id,role) values('${SRC}',o,'owner');
-insert into public.cwl_cloud_profiles(clan_id,updated_by,revision,profile_json) values('${SRC}',o,7,'{"id":"${SRC}","name":"Spiegelquelle","members":[{"tag":"#PY2","name":"Erfunden Eins","note":"mail quelle@example.com"}],"config":{"slots":15,"days":7},"locks":[]}');
+insert into public.cwl_clans(id,name,clash_tag,owner_user_id) select '33333333-2222-4333-8444-555555555555','Fremdclan','${TAG}',id from auth.users where email='${CI}';
+insert into public.cwl_cloud_profiles(clan_id,updated_by,revision,profile_json) select '33333333-2222-4333-8444-555555555555',id,1,'{"name":"Fremdclan","members":[{"tag":"#PY2","note":"FREMDE-NOTIZ"}],"config":{},"locks":[]}' from auth.users where email='${CI}';
+insert into public.cwl_cloud_profiles(clan_id,updated_by,revision,profile_json) values('${SRC}',o,7,'{"id":"${SRC}","name":"Spiegelquelle","members":[{"tag":"#PY2","name":"Erfunden Eins","note":"mail quelle@example.com\\nzeile@example.com"}],"config":{"slots":15,"days":7},"locks":[]}');
 insert into public.cwl_change_events(clan_id,actor_id,revision,event_type,details) values('${SRC}',o,7,'profile_updated','{"by":"quelle@example.com"}'),('${SRC}',o,6,'profile_updated','{}');
 insert into public.cwl_stat_wars(clan_id,war_key,war_type,started_at,team_size,source,source_clash_tag) values('${SRC}','cwl:2026-12:1','cwl','2026-12-02T10:00Z',15,'api','${TAG}'),('${SRC}','import:cw1','normal','2026-11-20T10:00Z',10,'import','${TAG}');
 insert into public.cwl_stat_attacks(clan_id,war_key,attacker_tag,attacker_name,attack_order,stars,destruction) values('${SRC}','cwl:2026-12:1','#PY2','Erfunden Eins',1,3,100),('${SRC}','import:cw1','#PY8','Erfunden Zwei',1,2,71);
@@ -33,10 +35,10 @@ insert into private.cwl_grind_donation_samples(clan_id,source_clash_tag,player_t
 insert into private.cwl_grind_games_baseline(clan_id,source_clash_tag,player_tag,observed_at,counter_value,visit_number) values('${SRC}','${TAG}','#PY2','2026-12-01',1000,1);
 end $$;
 set local session_replication_role=origin;`;
-const EXPORT=fs.readFileSync(path.join(root,"scripts/staging/mirror/live-export.sql"),"utf8").replace("'#DEIN_CLANTAG'",`'${TAG}'`);
+const EXPORT=fs.readFileSync(path.join(root,"scripts/staging/mirror/live-export.sql"),"utf8").replace("'#DEIN_CLANTAG'",`'${TAG}'`).replace("'DEINE_LOGIN_EMAIL'",`'${OWNER}'`);
 // Vergleichsform einer Registertabelle für einen Clan: ohne clan_id, Personenbezüge und von TEST vergebene Spalten.
 const shape=(t,clanExpr)=>{const skip=["clan_id",...t.drop,...t.actors,...(t.name.endsWith("publications")?["published"]:[])];
- return `select coalesce(md5(string_agg(x,'' order by x)),'leer')||':'||count(*) from (select regexp_replace(y,'[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}','entfernt','g') x from (select regexp_replace((to_jsonb(t) - array[${skip.map(s=>`'${s}'`).join(",")}]::text[])::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','ID','g') y from ${t.name} t where ${t.where.replace(/\$CLAN/g,clanExpr)}) r) s`};
+ return `select coalesce(md5(string_agg(x,'' order by x)),'leer')||':'||count(*) from (select regexp_replace(y,'(\\\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}','\\1entfernt','g') x from (select regexp_replace((to_jsonb(t) - array[${skip.map(s=>`'${s}'`).join(",")}]::text[])::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','ID','g') y from ${t.name} t where ${t.where.replace(/\$CLAN/g,clanExpr)}) r) s`};
 const NEW="(select (v->'clans'->0->>'clanId')::uuid from applied)";
 
 test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personenbezüge",async()=>{
@@ -44,7 +46,7 @@ test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personen
  assert.equal(fs.readFileSync(path.join(root,"scripts/staging/mirror/live-export.sql"),"utf8"),build.exportSql(),"live-export.sql veraltet");
  const body=build.exportSql().replace(/^--.*$/gm,"");
  assert.doesNotMatch(body,/\b(insert|update|delete|alter|drop|create|grant|truncate|call|do|set)\b/i,"nur SELECT");
- assert.doesNotMatch(body,/auth\.|cwl_clan_memberships|cwl_clan_invites|cwl_access_blocks|cwl_clan_presence|problem_reports|secret|witness|checkpoint/i);
+ assert.doesNotMatch(body,/auth\.(?!users u on)|u\.(?!id\b|email\b)\w|cwl_clan_memberships|cwl_clan_invites|cwl_access_blocks|cwl_clan_presence|problem_reports|secret|witness|checkpoint/i);
  assert.equal(body.trim().split(";").filter(s=>s.trim()).length,1,"genau eine Anweisung");
 });
 
@@ -94,7 +96,9 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   "select 'OUT='||jsonb_object_agg(k,v)::text from out;","rollback;"].join("\n"));
  const payload=out.find(l=>l.startsWith("PAYLOAD=")).slice(8),o=JSON.parse(out.find(l=>l.startsWith("OUT=")).slice(4));
  assert.doesNotMatch(payload,/quelle@example\.com|owner@cwl|yjldnvfwposfwmzmcsow/,"keine E-Mail im Export");
- assert.match(payload,/mail entfernt/,"Adresse im Freitext geschwärzt");
+ assert.match(payload,/mail entfernt\\nentfernt/,"Adressen im Freitext geschwärzt, auch direkt nach Zeilenumbruch");
+ assert.doesNotMatch(payload,/FREMDE-NOTIZ|Fremdclan/,"gleicher Tag bei fremdem Konto wird nicht exportiert");
+ assert.equal(JSON.parse(payload).clans.length,1);
  const owner=psql(`select id from auth.users where email='${OWNER}';`)[0];assert.ok(!payload.includes(owner),"keine Konto-ID im Export");
  const preview=JSON.parse(o.preview).clans[0];
  assert.deepEqual(preview.unknown,[]);assert.equal(preview.existing,null);assert.equal(preview.tables["public.cwl_stat_attacks"],2);

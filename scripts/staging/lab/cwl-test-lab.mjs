@@ -134,7 +134,7 @@ const areaRows=tables=>AREAS.map(([label,keys])=>[label,Object.entries(tables).r
 function mirrorTab(root){
  root.append(el("h3",{},"LIVE-Stand als private Kopie"),el("p",{},"Kopiert deinen Live-Clan einmalig in einen privaten Testclan. Nur in eine Richtung: Nichts gelangt zurück zu Live, und hier wird nichts weiter gesammelt."));
  if(state.mirrors===null){root.append(el("p",{class:"lab-meta"},"Der Spiegel ist in der Test-Datenbank noch nicht eingerichtet (Migration 0013)."));return}
- root.append(el("ol",{},el("li",{},"Im Live-Projekt die Lese-Abfrage ",el("a",{href:"https://github.com/Smolmig/cwl_planer/blob/main/scripts/staging/mirror/live-export.sql",target:"_blank",rel:"noopener"},"live-export.sql")," mit deinen Clan-Tags ausführen."),
+ root.append(el("ol",{},el("li",{},"Im Live-Projekt die Lese-Abfrage ",el("a",{href:"./live-export.sql",download:"live-export.sql"},"live-export.sql")," mit deinem Clan-Tag und deiner Anmelde-E-Mail ausführen."),
   el("li",{},"Ergebnis als JSON speichern. Es enthält private Clandaten: nicht weitergeben."),el("li",{},"Hier auswählen, Übersicht prüfen, laden.")));
  root.append(el("label",{},el("span",{},"Spiegel-Datei"),el("input",{type:"file",accept:".json,.csv,application/json,text/csv","data-mirror":"file",onchange:e=>{const f=e.target.files?.[0];if(!f)return;
   run(async()=>{state.mirrorPreview=null;const payload=parseMirrorFile(await f.text());state.mirrorPreview=await rpc("cwl_lab_mirror_preview",{p_payload:payload});state.mirrorPayload=payload;state.mirrorDiscard=false;state.msg="";state.err=false})}})));
