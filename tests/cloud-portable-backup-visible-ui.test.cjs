@@ -248,6 +248,23 @@ test("without an own clan of that tag, a foreign backup is still refused before 
   assert.match(document.getElementById("cloudPortableStatus").textContent,/nicht hier mit deinem Konto erstellt/);
  }finally{restore();}
 });
+test("a backup of all own clans first gives a never-edited clan its empty plan",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj}=mockUI(f),steps=[];
+  const rpc=obj.sb.rpc;
+  obj.sb.rpc=async(name,args)=>{
+   if(name!=="cwl_issue_owned_backup_witness")return rpc(name,args);
+   steps.push("export");return {data:null,error:{code:"P0001",message:"stop here"}};
+  };
+  obj.ensureEmptyPlan=async clan=>{steps.push(clan.id);};
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  document.getElementById("cloudPortableDownload").click();
+  for(let i=0;i<50&&!steps.includes("export");i++)await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(steps,[SOURCE,TARGET,OTHER,"export"]);
+ }finally{restore();}
+});
 test("tampered JSON or context switch aborts before any mutating RPC",async()=>{
  const {restore}=domSetup();
  try{

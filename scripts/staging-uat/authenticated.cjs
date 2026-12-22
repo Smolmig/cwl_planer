@@ -136,7 +136,8 @@ async function open(browser,request,login){
  await context.addInitScript(([k,v])=>{if(location.origin==="https://cwl-planer-test.github.io")localStorage.setItem(k,v)},["cwl-staging-auth-v1",JSON.stringify(s)]);
  const page=await context.newPage();
  const errors=[];page.on("pageerror",e=>errors.push(e.message));
- await page.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
+ // These scenarios drive the previous interface (still shipped as fallback); scripts/staging-uat/shell.cjs covers the new one.
+ await page.goto(ORIGIN+"/cloud-app.html?shell=0",{waitUntil:"load"});
  await page.locator("#statsNav:not([hidden])").waitFor({timeout:30000});
  await page.locator("#statsNav").click();
  await page.locator("#statsImportEntry").waitFor({state:"attached",timeout:15000});
