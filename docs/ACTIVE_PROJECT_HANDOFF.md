@@ -5,29 +5,40 @@ Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Aus
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 22.12.2026, 16:30 MEZ: Statistik vollständig, iPhone-Rückmeldung bearbeitet, auf TEST (#496, Branch `claude/project-thread-mrqzje`, Draft)
+## Aktiver Stand – 22.12.2026, 17:30 MEZ: Review-16-Punkte behoben, auf TEST, Nachtest offen (#496, Branch `claude/project-thread-mrqzje`, Draft)
 
 Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Nicht gemergt, LIVE unverändert, keine LIVE-Daten übertragen, noch keine Praxisabnahme.
 
-**Auf TEST veröffentlicht** (Olivers TEST-Freigabe vom 22.12., „Probleme eigenständig beheben“): App `8f49e76823dd6f0e6e9c4070f66deebc8d898d27`, Testrepo `ece720f`, Schema `20261222120000` (unverändert, keine neue Migration, Migrationsbaum `49ac54044907fcb9d3efa893be44949fe05aa19e`). 184 Dateien bytegleich geprüft. Rückfall: App `d5349581`, Testrepo `e1ae818`; davor `84e52305` / `30e11a82`.
+**Auf TEST veröffentlicht** (Olivers TEST-Freigabe vom 22.12., „Probleme eigenständig beheben“): App `7278edf613581bd1351ec5b442f086a218fa7129`, Testrepo `740e99b`, Schema `20261222120000` (unverändert, keine neue Migration, Migrationsbaum `49ac54044907fcb9d3efa893be44949fe05aa19e`). 184 Dateien bytegleich geprüft. Rückfall: App `8f49e768`, Testrepo `ece720f`; davor `d5349581` / `e1ae818`.
 
-**Geprüft an diesem Stand:**
-- CI grün (37 Erfolge, 1 übersprungen; zwei WebKit-Läufe hingen beim Installieren des Browsers und wurden neu gestartet).
-- [Angemeldeter Prüflauf auf TEST](https://github.com/Smolmig/cwl_planer/actions/runs/51084591485) (Chromium und WebKit, ohne Wiederherstellung): „keine Befunde“; [zweiter Lauf](https://github.com/Smolmig/cwl_planer/actions/runs/51089409153) ebenso, mit Bildschirmfotos von Plan, Kader und Statistik der Testseite angesehen.
-- [TEST-Labor-Prüflauf](https://github.com/Smolmig/cwl_planer/actions/runs/51088616298) bestanden.
-- Wiederherstellung zuletzt an `d5349581` geprüft ([Lauf](https://github.com/Smolmig/cwl_planer/actions/runs/51066656520)); der Code dafür ist seither unverändert.
+**Unabhängiges [Review 16](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7957056830)** (`c41cdda1..8f49e768`): kein P0/P1, drei P2. Behoben in `7278edf6`:
+1. Einladungslinks laden die neue Oberfläche (sie hat den Einladungsdialog selbst).
+2. Der Plan öffnet den nächsten offenen Kriegstag, markiert ihn und zeigt die Statuszeile der bestehenden Planseite; eine eigene Tageswahl bleibt, ein Clanwechsel setzt sie zurück.
+3. Der Datenstand nennt nur wirklich bekannte Abrufzeiten (Mitgliederliste, CWL, Kriegsdaten); „Aus Datenbank neu laden“ ist bei Cloud-Clans wieder möglich, „Bei Clash abrufen“ wird dort nicht mehr angeboten, weil diese Quelle es nicht ausführt.
+Dazu zwei Wortfehler („Einsätze“, „1 Mitglied“).
 
-**Neu seit `d5349581`:**
-- Statistik-Überblick hat wieder, was LIVE bietet: Ranked-Block (Teilnahme, Wochenwerte, bester Spieler), „N Kriege · Details“, Aktualisieren, Sprünge aus Kacheln und Verlauf, Fokus-Spieler öffnen das Profil. Ranked-Block und Texte kommen aus dem bestehenden Statistikmodul, keine zweite Berechnung.
-- [Kommentar 7952238231](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7952238231) und Rest aus 7950522894: Rathausbilder, Notiz-Hinweis im Kader, für alle Spieler eines Tages gleiche Fehlwerte nur einmal; Hilfe zeigt angemeldet zuerst Konto-Themen und bei der Suche die Fundstelle; Mehrfachauswahl kompakt, „ganzer Kader löschen“ getrennt; Einsätze nennen Angriffszahlen „ausgeführt/offen“; Zeitmarken im Verlauf; Werte und Einheiten bleiben zusammen; TEST erklärt, dass Clash-Abrufe dort gesperrt sind (nur TEST-Build, in `parity.cjs` erlaubt).
-- Abgleich der Seiten mit LIVE (Plan, Kader, Einsätze, Statistik, Konto, Einstellungen, Archiv, Hilfe): außer der Statistik keine weitere Lücke gefunden. „CWL-Regeln & Grunddaten“ ist bei Clash-verknüpften Clans bewusst ausgeblendet.
+**Geprüft an diesem Stand:** CI grün (37 Erfolge, 1 übersprungen). Lokal Shell-, Planner- und Cloud-Tests: 755, davon 738 bestanden, 15 übersprungen, 2 an die neue Vorgabe angepasst und einzeln grün. Auf der Testseite: [angemeldeter Prüflauf](https://github.com/Smolmig/cwl_planer/actions/runs/51102923490) (Chromium und WebKit, ohne Wiederherstellung) „keine Befunde“, Bildschirmfotos von Plan und Statistik angesehen; [TEST-Labor-Prüflauf](https://github.com/Smolmig/cwl_planer/actions/runs/51108158340) bestanden. Der Punkt im Kopf ist auf TEST rot („Fehler beim Abruf“), weil Clash-Abrufe dort gesperrt sind. Wiederherstellung zuletzt an `d5349581` geprüft ([Lauf](https://github.com/Smolmig/cwl_planer/actions/runs/51066656520)); der Code dafür ist seither unverändert. Stand vor dieser Korrektur (Statistik, iPhone-Rückmeldung 7952238231): [Kommentar](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7956423686).
+
+**Bewusste Abweichungen von LIVE v1.74.0 (eine Stelle):**
+
+| Abweichung | Entschieden von |
+|---|---|
+| Navigation je nach Rolle | Oliver |
+| Dunkel/Hell/System statt sechs Themes, Zahnrad-Menü, Aufbau Kader/Einsätze | Oliver |
+| Gastmodus nur im Browser, gesperrte Statistik, kein Demo-Clan, kein Offline-Kaltstart | Oliver |
+| „Problem melden“ vorerst ausgeblendet | Oliver |
+| Strategischer Planer als fester Bereich, kein Fokusmodus „Kriegstage“ (damit auch ohne „Standardplan aktiv · Intelligente Automatik aus“) | Entwicklung, **Entscheidung offen** |
+| Alt-Backup übernimmt nur Mitglieder | Entwicklung, **Entscheidung offen** |
+| „CWL-Regeln & Grunddaten“ bei Clash-Clans und „Clanprofile“ bei Cloud-Konten ausgeblendet | Entwicklung (Felder dort auf LIVE nur lesbar), bei der Abnahme zeigen |
+| Freigabe-Aufhebung für Vize ohne bekannte Nutzer-ID strenger | Entwicklung (sichere Richtung) |
+| Links zum Passwort-Zurücksetzen und zur E-Mail-Bestätigung öffnen bis zum nächsten Start die bisherige Oberfläche | Entwicklung; auf TEST nicht prüfbar, weil dort gesperrt |
 
 **Offen vor Olivers Praxisabnahme:**
-1. Unabhängiges Delta-Review für `c41cdda1..8f49e768` (zuletzt geprüft: `479fd7b9..c41cdda1`, [Nachtest](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7948287279)).
-2. Echte Geräte: installierte iPhone-App nach Anmeldung und Neustart, Safe Area (Inhalt hinter der Statusleiste), Tastatur/Zoom. Emulation ersetzt das nicht.
-3. Nicht bearbeitet: lange Hilfe-Sammelartikel nach Aufgaben gliedern (Texte stammen wörtlich aus LIVE). Gast per Clan-Tag (#356) ist auf TEST nicht prüfbar, weil TEST die Clash-Abrufe sperrt.
-4. Gate 7b (strategischer Plan, echter Freigabelauf): TEST hat die Edge-Funktion nicht. Dauer einer großen Wiederherstellung nur mit kleinen Daten gemessen.
-5. Echte LIVE-Daten auf TEST: eigene Freigabe nötig. Ablauf: `scripts/staging/mirror/live-export.sql` liest im LIVE-SQL-Editor nur die eigenen Clans, Upload im TEST-Labor unter „LIVE-Spiegel“ (Vorschau, dann „SPIEGELN“).
+1. Kurzer Nachtest der drei Review-16-Punkte.
+2. Gate 7b (strategischer Plan, echter Freigabelauf): TEST hat die Edge-Funktion nicht.
+3. Echte Geräte: installierte iPhone-App nach Anmeldung und Neustart, Safe Area, Tastatur/Zoom. Emulation ersetzt das nicht.
+4. Angriffsstatus zeigt auf TEST „unbekannt“, weil Clash-Abrufe gesperrt sind. Echte Werte erst mit dem LIVE-Spiegel (eigene Freigabe: `scripts/staging/mirror/live-export.sql` liest im LIVE-SQL-Editor nur die eigenen Clans, Upload im TEST-Labor unter „LIVE-Spiegel“, Vorschau, dann „SPIEGELN“).
+5. Nicht bearbeitet: lange Hilfe-Sammelartikel (Texte wörtlich aus LIVE); P3 aus Review 16 „0 ausgeführt“, „Mehr → …“-Verweise, „fair/okay“, gleichnamige Ersatzclans. Dauer einer großen Wiederherstellung nur mit kleinen Daten gemessen.
 
 Architektur-/Lastbewertung: `docs/APP_SHELL_ARCHITECTURE.md` §10.
 
