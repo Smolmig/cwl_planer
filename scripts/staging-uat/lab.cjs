@@ -99,7 +99,8 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
  // Fremder Clan: CI darf nicht in Aurora schreiben.
  const bad=await rpc(ctx,s,"cwl_lab_sim_record",{p_clan:"00000000-0000-4000-8000-000000000001",p_war:{},p_attacks:[],p_missed:[]});assert.notEqual(bad.status,200);
  if(process.env.API_ONLY==="1"){const m="\nNur API-Teil gegen die Test-DB ausgeführt (grün). Browserteil NICHT ausgeführt: der Kandidat ist (noch) nicht auf der Testseite bereitgestellt; er zählt nicht als bestanden. Vollständiger Lauf: Workflow manuell mit expected_sha.\n";fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY||"/dev/null",m);console.log("::notice::"+m.trim());return}
- // Browser: Labor-Kachel für CI-Identität sichtbar, Praxisbereich nicht; Simulation schreibt in den Simulationsclan.
+ // Browser: Das Labor ist in der neuen Oberfläche ein Eintrag (Erweiterung) für die CI-Identität, Praxisbereich nicht sichtbar;
+ // die Simulation schreibt in den Simulationsclan.
  for(const [name,type] of [["chromium",chromium],["webkit",webkit]]){
   const b=await type.launch();
   for(const vp of[{width:390,height:844},{width:820,height:1100},{width:1280,height:900},{width:2560,height:1200}]){
@@ -107,8 +108,10 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
    await c.addInitScript(([k,v])=>{if(location.origin==="https://cwl-planer-test.github.io")localStorage.setItem(k,v)},["cwl-staging-auth-v1",JSON.stringify(sess)]);
    const p=await c.newPage();const errs=[];p.on("pageerror",e=>errs.push(e.message));
    await p.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
-   await p.locator("#cwl-lab-tile").waitFor({state:"attached",timeout:45000});
-   await p.evaluate(()=>document.getElementById("cwl-lab-tile").click());
+   await p.locator("#app-shell-root .pl-main .pl-page").waitFor({timeout:45000});
+   await p.waitForFunction(()=>!!window.CWLShellExtensions?.get("test-lab"),null,{timeout:45000});
+   await p.evaluate(()=>{location.hash="#/mehr"});
+   await p.locator('#app-shell-root [data-key="ext:test-lab"]').click();
    await p.locator("text=Abnahme-Checkliste").waitFor({timeout:30000});
    // Übersicht: Szenario „CWL mitten drin“ per Klick aufbauen (echte Test-DB), danach Planerprofil des Simulationsclans lesen
    await p.locator('[data-scn="cwl-mid"] button:has-text("Aufbauen")').click();
@@ -120,7 +123,7 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
    assert.equal(await p.locator("text=Private Praxisclans").count(),0,"CI sieht keinen Praxisbereich");
    await p.selectOption('select[aria-label="Szenario"]',"cwl-7-days");await p.check("#cwl-lab-simwrite");await p.click("text=Alle Schritte");
    await p.waitForSelector("text=→ saved",{timeout:30000});
-   const over=await p.evaluate(()=>{const e=document.getElementById("cwl-lab-panel");return e.scrollWidth-e.clientWidth});assert.ok(over<=1,"Überlauf "+vp.width);
+   const over=await p.evaluate(()=>{const e=document.querySelector(".cwl-lab");return Math.max(e.scrollWidth-e.clientWidth,document.documentElement.scrollWidth-innerWidth)});assert.ok(over<=1,"Überlauf "+vp.width);
    assert.deepEqual(errs,[],"Seitenfehler");await c.close();
   }
   await b.close();log("Browser",name,"4 Viewports ok");
