@@ -54,6 +54,8 @@ test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personen
 test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geändert, ersetzen, entfernen; Quelle bleibt unberührt",{skip},()=>{
  const out=psql(["begin;",SEED,
   "create temp table ex as "+EXPORT,
+  "create temp table ex_all as "+EXPORT.replace(`('${TAG}', '${OWNER}')`,`('*', '${OWNER}')`),
+  "select 'ALL='||(select string_agg(c->>'tag',',') from jsonb_array_elements(mirror::jsonb->'clans') c) from ex_all;",
   "create temp table applied(v jsonb);create temp table out(k text,v text);grant select on ex to authenticated;grant all on applied,out to authenticated;",
   "create temp table before as "+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+";grant select on before to authenticated;",
   "select 'PAYLOAD='||mirror from ex;",
@@ -96,6 +98,7 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   "insert into out select 'left',(select count(*) from public.cwl_clans where id="+NEW+")::text;",
   "insert into out select 'source',(select string_agg(b.n,',') from before b join ("+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+") a on a.n=b.n where a.h<>b.h);",
   "select 'OUT='||jsonb_object_agg(k,v)::text from out;","rollback;"].join("\n"));
+ assert.equal(out.find(l=>l.startsWith("ALL=")),"ALL="+TAG,"ohne Clan-Tag nur die Clans des eigenen Kontos");
  const payload=out.find(l=>l.startsWith("PAYLOAD=")).slice(8),o=JSON.parse(out.find(l=>l.startsWith("OUT=")).slice(4));
  assert.doesNotMatch(payload,/quelle@example\.com|owner@cwl|yjldnvfwposfwmzmcsow/,"keine E-Mail im Export");
  assert.match(payload,/mail entfernt\\nentfernt/,"Adressen im Freitext geschwärzt, auch direkt nach Zeilenumbruch");

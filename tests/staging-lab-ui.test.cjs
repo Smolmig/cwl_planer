@@ -218,7 +218,18 @@ test("Einbindung: antwortet das Labor vor dem Start der neuen Oberfläche, warte
 
 test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewusstes Ersetzen, Laden, Entfernen; nicht für das CI-Konto",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
+ await p.evaluate(()=>{window.fetch=async()=>({ok:true,text:async()=>"select 1 -- values ('#DEIN_CLANTAG', 'DEINE_LOGIN_EMAIL')"});
+  Object.defineProperty(navigator,"clipboard",{configurable:true,value:{writeText:async v=>{window.copied=v},readText:async()=>window.clip}})});
  await p.locator("#cwl-lab-tile").click();await p.getByRole("tab",{name:"LIVE-Spiegel"}).click();
+ const copy=p.locator('[data-mirror="copy"]');
+ await copy.click();await p.getByText("Bitte die E-Mail eintragen").waitFor();assert.equal(await p.evaluate(()=>window.copied),undefined);
+ await p.locator('[data-mirror="mail"]').fill("o'x@example.invalid");await copy.click();await p.getByText("Abfrage kopiert").waitFor();
+ assert.equal(await p.evaluate(()=>window.copied),"select 1 -- values ('*', 'o''x@example.invalid')");
+ await p.getByText("Nur bestimmte Clans").click();await p.locator('[data-mirror="tags"]').fill("2ppp, #abc");await copy.click();
+ await p.waitForFunction(()=>window.copied.includes("#ABC"));
+ assert.equal(await p.evaluate(()=>window.copied),"select 1 -- values ('#2PPP', 'o''x@example.invalid'), ('#ABC', 'o''x@example.invalid')");
+ await p.evaluate(()=>{window.clip=JSON.stringify([{mirror:JSON.stringify({format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[]})}])});
+ await p.locator('[data-mirror="paste"]').click();await p.getByText("Quelle (#2PPP)").waitFor();
  const file=p.locator('[data-mirror="file"]'),payload={format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[]};
  const put=(name,text)=>file.setInputFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
  await put("falsch.json",'{"format":"cwl-planner-backup"}');await p.getByText("Das ist keine Spiegel-Datei").waitFor();
