@@ -1038,6 +1038,19 @@ test("Statistik Ueberblick nativ: Kacheln, Verlaufspunkte und Spieler im Fokus =
   assert.deepEqual(nat.points.slice().sort(),old.points.slice().sort(),"jeder Verlaufspunkt mit Beschriftung");
   assert.equal(await page.locator("#app-shell-root .app").count(),0,"der Ueberblick laeuft ohne die Altansicht im Rahmen");
   assert.ok(!/NaN|undefined/.test(await page.locator("#app-shell-root .pl-main").textContent()));
+  // Ranked block: the same texts as the existing overview, shown in the shell
+  const flat=sel=>page.evaluate(q=>document.querySelector(q)?.textContent.replace(/\s+/g," ").trim()??null,sel);
+  await page.waitForFunction(()=>{const t=q=>document.querySelector(q)?.textContent.replace(/\s+/g," ").trim();const a=t("#sx-overview .sxClanRank");return !!a&&a===t('#app-shell-root [data-key="stats-rankov"]')},null,{timeout:15000});
+  assert.ok((await flat('#app-shell-root [data-key="stats-rankov"]')).includes("Aktuelle Teilnahme"),"Ranked-Block");
+  // data details of the existing page are reachable
+  assert.equal(await page.locator('#app-shell-root [data-key="stats-details"] summary').count(),1,"Kriege · Details");
+  // a focus row opens the profile, a tile leads to the player list filtered like the existing view
+  await page.locator('#app-shell-root [data-key^="focus:"]').first().click();
+  await page.waitForSelector(".pl-dialog",{timeout:15000});
+  await page.keyboard.press("Escape");
+  await page.locator('#app-shell-root [data-key="stats-tile:cwl"]').click();
+  await page.waitForSelector('#app-shell-root [data-key^="player:"]',{timeout:15000});
+  assert.equal(await page.evaluate(()=>location.hash),"#/statistik/spieler");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

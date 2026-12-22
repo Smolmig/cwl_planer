@@ -41,20 +41,20 @@ const world=(role="owner")=>({
   cwl_cloud_profiles:[{clan_id:"c1",revision:1,profile_json:{id:"p1",name:"Testclan",config:{slots:15,days:7},members:[]}}],
   cwl_group_archives:[],cwl_own_lineup_archives:[],cwl_change_events:[],cwl_plan_review_state:[],cwl_plan_suggestions:[],cwl_clan_presence:[],cwl_clan_invites:[],cwl_access_blocks:[],cwl_stat_wars:[],cwl_stat_attacks:[]}
 });
-async function open(browser,port,w=world()){
+async function open(browser,port,w=world(),rows=ROWS,old=OLD){
  const ctx=await browser.newContext({viewport:{width:390,height:844}});
  const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));
  await page.route(/^https?:\/\/(?!127\.0\.0\.1|esm\.sh)/,r=>r.abort());
  await fake.install(page,w);
  await page.addInitScript(({ROWS,OLD,att,def,SYNC})=>{
   const t=setInterval(()=>{if(!window.__FAKE)return;clearInterval(t);
-   window.__FAKE.rpc.cwl_ranked_overview=a=>a.p_season===OLD.seasonId?{rows:[{player_tag:"#P1",active:false,observed_at:"2026-11-01T10:00:00Z",summary:OLD}],seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:SYNC,errors:0}}
+   window.__FAKE.rpc.cwl_ranked_overview=a=>a.p_season===OLD.seasonId?{rows:[{player_tag:"#P1",active:false,observed_at:OLD.observed||"2026-11-01T10:00:00Z",summary:OLD}],seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:SYNC,errors:0}}
      :{rows:ROWS,seasons:[ROWS[0].summary.seasonId,OLD.seasonId],sync:{last_success_at:SYNC,errors:0}};
    window.__FAKE.rpc.cwl_ranked_player=a=>{const row=ROWS.find(r=>r.player_tag===a.p_player)||ROWS[0];const hist=a.p_group==="";
     return {history:[row,{player_tag:row.player_tag,active:false,observed_at:"2026-11-01T10:00:00Z",summary:OLD}],detail:hist?{player_tag:row.player_tag,observed_at:"2026-11-01T10:00:00Z",summary:OLD,attack_rows:null,defense_rows:null}
      :{...row,attack_rows:att,defense_rows:def}}};
   },2);
- },{ROWS,OLD,SYNC,att:log([15,28,40,26],"A"),def:log([13,0,18],"B")});
+ },{ROWS:rows,OLD:old,SYNC,att:log([15,28,40,26],"A"),def:log([13,0,18],"B")});
  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members!==undefined&&window.CWLCloudStats,null,{timeout:30000});
  return page;
@@ -207,5 +207,34 @@ test("Bilder: Ranked im Rahmen der Shell",{timeout:420000,skip:!process.env.CWL_
   await b.locator(S+'[data-key="ranked-open:'+key.replace(/"/g,"\\\"")+'"]').click();await b.waitForFunction(()=>!document.querySelector('#app-shell-root [data-key="ranked-detail-status"]'),null,{timeout:15000});await idle(b);
   await shoot("turnier");
   await b.locator(S+'[data-key="ranked-detail:log"]').click();await idle(b);await shoot("kampflog");
+ }finally{await browser.close();s.close()}
+});
+
+test("Statistik Ueberblick: Ranked-Block = bestehende Seite (Teilnahme, Wochenwerte, Wochenwechsel, Spieler der Woche)",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  // the block only shows the running and the previous tournament week: move the fixture into those
+  const span=604800,current=1796014800+Math.floor((Date.now()/1000-1796014800)/span)*span,move=(x,season,o={})=>({...x,seasonId:String(season),...o});
+  const rows=ROWS.map(r=>({...r,active:true,observed_at:SYNC,summary:move(r.summary,current,{phase:"active"})})),old=move(OLD,current-span,{observed:new Date(Date.now()-60000).toISOString(),phase:"finished",attack:side({count:24,trophies:600,averageTrophies:25,tripleRate:.25,triples:6,tripleSamples:24}),defense:side()});
+  const squad=()=>{const w=world();w.db.cwl_cloud_profiles[0].profile_json.members=ROWS.map((r,i)=>({playerTag:r.player_tag,name:r.summary.name,townHall:r.summary.townHallLevel,position:i+1}));return w};
+  const a=await open(browser,s.address().port,squad(),rows,old);await a.evaluate(()=>{document.querySelectorAll(".view.active").forEach(e=>e.classList.remove("active"));document.getElementById("view-stats").classList.add("active");window.CWLCloudStats.setSection("overview")});
+  const b=await open(browser,s.address().port,squad(),rows,old);await mountShell(b);await b.evaluate(()=>{location.hash="#/statistik"});await idle(b);
+  const text=(page,sel)=>page.evaluate(q=>document.querySelector(q)?.textContent.replace(/\s+/g," ").trim()??"",sel);
+  const NEW=S+'[data-key="stats-rankov"]',OLDSEL="#sx-overview .sxClanRank";
+  const oldText=async()=>(await text(a,OLDSEL)+(await text(a,"#sx-overview .sxRankHonor")?" "+await text(a,"#sx-overview .sxRankHonor"):"")).trim();
+  await a.waitForFunction(q=>/Teilnehmer/.test(document.querySelector(q)?.textContent||""),OLDSEL,{timeout:20000});
+  // both pages load the week figures one after the other: compare once both have settled
+  const same=async label=>{let want="",got="";for(let n=0;n<30;n++){await b.waitForTimeout(500);const w=await oldText(),g=await text(b,NEW);if(w===g&&w===want)return w;want=w;got=g}assert.equal(got,want,label)};
+  const now=await same("aktuelle Woche");assert.match(now,/Aktuelle Teilnahme/);
+  const week=page=>page.locator((page===a?OLDSEL:NEW)+' [data-action="rank-week"][data-week="previous"]');
+  if(await week(b).getAttribute("aria-disabled")!=="true"){
+   await week(a).evaluate(e=>e.click());await week(b).click();await idle(b);
+   const prev=await same("Vorwoche");assert.notEqual(prev,now,"Wochenwechsel zeigt die Vorwoche");
+  }
+  const leader=b.locator(NEW+' [data-action="leader"]');
+  if(await leader.count()){await leader.first().click();await b.waitForSelector(S+".pl-rk-head h2",{timeout:15000});assert.equal(await b.evaluate(()=>location.hash),"#/statistik/ranked")}
+  if(process.env.CWL_SHOT){await b.evaluate(()=>{location.hash="#/statistik"});await idle(b);await b.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});await b.locator(NEW).screenshot({path:process.env.CWL_SHOT})}
+  console.log("RANKOV",now,"leader",await leader.count());
+  assert.deepEqual(b.errors,[]);
  }finally{await browser.close();s.close()}
 });

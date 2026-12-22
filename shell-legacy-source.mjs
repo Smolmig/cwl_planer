@@ -372,6 +372,9 @@ export function createLegacySource(win = globalThis) {
       /** Current Ranked row of a player (profile tab "Ranked") and "Turnier & Kampflog" (opens the Ranked tournament of that row). */
       rankedRow: tag => win.CWLCloudStats?.rankedRow?.(tag) ?? Promise.resolve(null),
       openRankedPlayer: row => win.CWLCloudStats?.openRankedPlayer?.(row),
+      overviewRanked: () => win.CWLCloudStats?.overviewRanked?.() ?? null,
+      overviewRankedWeek: week => win.CWLCloudStats?.overviewRankedWeek?.(week),
+      overviewRankedHonor: () => win.CWLCloudStats?.overviewRankedHonor?.() ?? null,
       /** All current Ranked rows of the clan (Ranked duel of the comparison): {ok, rows} or {ok:false}. */
       rankedRows: () => win.CWLCloudStats?.rankedRows?.() ?? Promise.resolve({ ok: false }),
     },
