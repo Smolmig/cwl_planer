@@ -24,13 +24,16 @@ edit("cloud-app.html","<head>",`<head>
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <script>if(location.origin!=="${origin}")location.replace("about:blank");
-window.CWLEnvironmentNotice="Testseite: Abrufe bei Clash sind hier gesperrt, deshalb ist „Abgleich fehlgeschlagen“ normal. Werte kommen aus der Labor-Simulation, einem Import oder deiner Eingabe.";</script>`);
+window.CWLEnvironmentNotice="Testseite: Abrufe bei Clash sind hier gesperrt, deshalb ist „Abgleich fehlgeschlagen“ bei echten Clans normal. Beim Simulationsclan antwortet die Labor-Simulation statt Clash; sonst kommen Werte aus einem Import oder deiner Eingabe.";</script>`);
 edit("cloud-sync.mjs","const sb=createClient",`if(location.origin!=="${origin}")throw Error("Falsche Testadresse");
 const sb=createClient`);
 edit("cloud-sync.mjs","detectSessionInUrl:true","detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'");
 edit("cloud-sync.mjs",'const $=id=>',`window.__cwlStagingSb=sb;
 for(const action of ["signUp","resetPasswordForEmail","updateUser"])
  sb.auth[action]=async()=>({data:{},error:new Error("In der Testumgebung gesperrt")});
+// Die CWL-Dienste gibt es in TEST nicht: für den Simulationsclan antwortet die Labor-Simulation, sonst läuft der normale Aufruf.
+{const real=sb.functions;Object.defineProperty(sb,"functions",{configurable:true,value:{invoke:async(name,options)=>
+ (/^coc-(cwl-status|cwl-strategy-beta|clan-members)$/.test(name)&&await (await import("./cwl-lab-clash.mjs")).simInvoke(sb,name,options?.body))||real.invoke(name,options)}})}
 const $=id=>`);
 fs.writeFileSync(path.join(out,"index.html"),'<!doctype html><meta charset=utf-8><title>CWL TEST</title><meta http-equiv="refresh" content="0;url=./cloud-app.html"><a href="./cloud-app.html">CWL TEST öffnen</a>');
 // PWA-Prüfmodus (#494): reguläre Service-Worker-/Offline-Planer-Logik unverändert, nur isolierte TEST-Konfiguration.
@@ -67,5 +70,17 @@ fs.copyFileSync(path.join(__dirname,"mirror","live-export.sql"),path.join(out,"l
  for(const m of mods)sim=sim.replace('"../../../../supabase/functions/coc-stats-collector/'+m+'.mjs"','"./cwl-lab-'+m+'.mjs"');
  if(/supabase\/functions/.test(sim))throw Error("Sim-Importe nicht umgeschrieben");
  fs.writeFileSync(path.join(out,"cwl-lab-sim.mjs"),sim);}
+fs.copyFileSync(path.join(__dirname,"lab","sim","cwl-lab-clash.mjs"),path.join(out,"cwl-lab-clash.mjs"));
+// Statuslogik des Servers (Liga, Kriege, strategische Projektion) unverändert für die Simulation: Teil bis zu den
+// Archiv-/HTTP-Funktionen; ihr Clash-Abruf wird durch die simulierten Antworten ersetzt.
+{const fn=path.resolve(__dirname,"../../supabase/functions/coc-cwl-status");
+ const src=fs.readFileSync(path.join(fn,"index.ts"),"utf8"),cut=src.indexOf("// After the official CWL leaguegroup drops");
+ if(cut<0||src.indexOf("async function loadStatus(")<0||src.indexOf("async function loadStatus(")>cut)throw Error("Status-Funktion anders aufgebaut");
+ const local=t=>t.replace(/from "\.\/(strategic-[a-z-]+)\.mjs"/g,'from "./cwl-lab-$1.mjs"');
+ const body=local(src.slice(0,cut)).split("\n").filter(l=>!/^import .*("npm:|final-round-recovery)/.test(l)).join("\n");
+ if(/from "(npm:|\.\/(?!cwl-lab-))/.test(body))throw Error("Unerwarteter Status-Import");
+ fs.writeFileSync(path.join(out,"cwl-lab-cwl-status.mjs"),'// Kopie aus supabase/functions/coc-cwl-status (nur TEST, für die Simulation).\nlet fetch=async()=>{throw Error("simulation_without_upstream")};\n'+body+"export function setUpstream(f){fetch=f;WAR_CACHE.clear();CACHE.clear()}\nexport{loadStatus};\n");
+ for(const m of ["projection","opponents","standings","league-rules","group-strength"])
+  fs.writeFileSync(path.join(out,"cwl-lab-strategic-"+m+".mjs"),local(fs.readFileSync(path.join(fn,"strategic-"+m+".mjs"),"utf8")));}
 edit("cloud-app.html","</body>",'<script type="module" src="./cwl-test-lab.mjs"></script>\n</body>');
 fs.writeFileSync(path.join(out,".nojekyll"),"");

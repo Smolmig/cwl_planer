@@ -1599,6 +1599,8 @@ currentWarOverview=createCurrentWarOverview({
  onChange:()=>window.dispatchEvent(new Event("cwl:currentwar"))
 });
 cloud.currentWar={model:()=>currentWarOverview.model(),refresh:()=>currentWarOverview.refresh()};
+// Die neue Oberfläche kann früher gestartet sein als dieses Modul: ab hier stehen alle Lese-Schnittstellen bereit.
+window.dispatchEvent(new Event("cwl:cloud-ready"));
 /* Delegate to the persistent list, not individual cards. Search, filters and
    expanding a card re-create card DOM without re-running the cloud bootstrap. */
 function installNameEditors(){

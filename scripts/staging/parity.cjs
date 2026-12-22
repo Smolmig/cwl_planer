@@ -18,7 +18,9 @@ const LINE_RULES={
  "cloud-manifest.webmanifest":{removed:[R("^\\s+\"(name|short_name|description)\":")],added:[R("^\\s+\"(name|short_name|description)\":")]},
  "cloud-sync.mjs":{removed:[R("^const SUPABASE_URL=\"https://yjldnvfwposfwmzmcsow"),R("^const SUPABASE_PUBLISHABLE_KEY="),R("detectSessionInUrl:true")],
   added:[R("^const SUPABASE_URL=\"https://pstthfgrkoklqstyftnx"),R("^const SUPABASE_PUBLISHABLE_KEY="),R("Falsche Testadresse"),R("detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'"),
-   R("^window\\.__cwlStagingSb=sb;$"),R("^for\\(const action of \\[\"signUp\",\"resetPasswordForEmail\",\"updateUser\"\\]\\)$"),R("In der Testumgebung gesperrt")]},
+   R("^window\\.__cwlStagingSb=sb;$"),R("^for\\(const action of \\[\"signUp\",\"resetPasswordForEmail\",\"updateUser\"\\]\\)$"),R("In der Testumgebung gesperrt"),
+   // test site only: the simulation answers the CWL functions that do not exist there (simulation clan only)
+   R("^// Die CWL-Dienste gibt es in TEST nicht"),R("^\\{const real=sb\\.functions;Object\\.defineProperty\\(sb,\"functions\""),R("^\\(/\\^coc-\\(cwl-status\\|cwl-strategy-beta\\|clan-members\\).*cwl-lab-clash\\.mjs")]},
  "grind-public-app.mjs":{removed:[R("^const base=\"https://yjldnvfwposfwmzmcsow"),R("^const publishableKey=")],added:[R("^const base=\"https://pstthfgrkoklqstyftnx"),R("^const publishableKey=")]},
 };
 // Ersetzt statt verändert (bewusste Abweichung, im Bericht als Risiko ausgewiesen: TEST prüft diese Pfade NICHT wie LIVE).

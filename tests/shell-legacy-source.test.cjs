@@ -43,6 +43,23 @@ test("createLegacySource: leere Teile sind ehrlich leer, Aenderungen kommen uebe
  assert.equal(createLegacySource({}).initialWorkspace().clan,null,"ohne bestehende App keine erfundenen Daten");
 });
 
+test("createLegacySource: startet die Oberfläche vor dem Cloud-Modul, werden Archiv und Planer-Beta nachgeholt",async()=>{
+ const {createLegacySource}=await imp("legacy-source.mjs");
+ const win=new EventTarget(),src=createLegacySource(win),seen={archive:0,strategic:0,opened:0,ranked:0};
+ const offArchive=src.archive.subscribe(()=>seen.archive++);src.strategic.subscribe(()=>seen.strategic++);src.archive.open();src.ranked.open();
+ const listeners={archive:new Set(),strategic:new Set()};
+ const api=name=>({subscribe:fn=>{listeners[name].add(fn);return()=>listeners[name].delete(fn)}});
+ win.CWLCloud={archive:{...api("archive"),open:()=>seen.opened++},strategic:api("strategic")};
+ win.CWLCloudStats={ranked:{open:()=>seen.ranked++}};
+ assert.deepEqual(seen,{archive:0,strategic:0,opened:0,ranked:0});
+ win.dispatchEvent(new Event("cwl:cloud-ready"));
+ assert.deepEqual(seen,{archive:1,strategic:1,opened:1,ranked:1},"Stand einmal übernehmen und Laden nachholen");
+ win.dispatchEvent(new Event("cwl:cloud-ready"));assert.equal(seen.opened,1,"nur einmal");
+ for(const fn of listeners.archive)fn();assert.equal(seen.archive,2);
+ offArchive();assert.equal(listeners.archive.size,0,"Abmelden entfernt auch die nachgeholte Anmeldung");
+ assert.match(fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8"),/dispatchEvent\(new Event\("cwl:cloud-ready"\)\)/);
+});
+
 // ---- real page: planned lineups of the existing app vs. the shell's data path ----
 const {chromium}=require("playwright");
 function serve(){
