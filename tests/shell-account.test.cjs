@@ -217,7 +217,11 @@ test("Anmelden, Registrieren, Passwort vergessen: nativ = alter Dialog (Sitzung,
    await a.context().close();await b.context().close();
   }
   // falsche Zugangsdaten: dieselbe Fehlermeldung wie im alten Dialog
-  const b=await openGuest(browser,s.address().port);await mountShell(b);await goNativeGuest(b);
+  const b=await openGuest(browser,s.address().port);await mountShell(b);
+  // "Anmelden" von jeder Stelle bleibt in der neuen Oberflaeche (kein Umweg ueber die bisherige)
+  await b.evaluate(()=>window.__planner.ctx.openAuth());
+  await b.waitForSelector('#app-shell-root [data-key="acc-login"]',{timeout:15000});
+  assert.match(b.url(),/#\/clan-konto/);assert.equal(await b.locator('dialog[open] [data-key="auth-go"]').count(),0);
   await shots(b,"anmelden");
   await nat(b,"acc-email").fill("u1@example.invalid");await nat(b,"acc-password").fill("falsch-falsch");await nat(b,"acc-login").click();
   await b.waitForFunction(()=>/Invalid login credentials/.test(document.querySelector(".pl-toast")?.textContent||""));

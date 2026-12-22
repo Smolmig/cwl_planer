@@ -1162,6 +1162,12 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-strat-issues{margin:0;padding-left:20px}
 .pl-strat [aria-pressed=true]{border-color:var(--pl-gold-line);background:var(--pl-gold-soft)}
 .pl-strat [hidden],.pl-strat[hidden]{display:none!important}
+/* "hidden" always wins over a layout rule (a collapsed lineup is a grid and stayed visible). */
+.pl-app [hidden],.pl-dialog [hidden],.pl-pop [hidden]{display:none!important}
+/* iOS zooms into fields with text below 16px and leaves the page shifted sideways; pinch zoom stays available. */
+@media (pointer:coarse){.pl-app input:not([type=checkbox]):not([type=radio]),.pl-app select,.pl-app textarea,.pl-dialog input:not([type=checkbox]):not([type=radio]),.pl-dialog select,.pl-dialog textarea{font-size:16px!important}}
+/* Installed app: an opaque strip behind the status bar, so scrolled content does not show through it. */
+.pl-header::before{content:"";position:absolute;left:0;right:0;top:0;height:env(safe-area-inset-top);background:var(--pl-bg)}
 /* Real app: the existing page styles stay loaded for its dialogs, so the shell states its own page background and link/focus styles once it is mounted. */
 html[data-shell="on"] body{background:radial-gradient(ellipse at 68% -12%,var(--pl-bg-glow),transparent 38%),var(--pl-bg);color:var(--pl-text)}
 html[data-shell="on"] #app-shell-root a.pl-brand{color:inherit;text-decoration:none}

@@ -149,7 +149,9 @@ test("Wechseltext, Tagesansicht und Einklappen: gleicher Text wie der Knopf der 
   assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),1);
   await page.locator(key("lineup-toggle:3")).click();await idle(page);
   assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),0);assert.equal(await page.locator(key("lineup-toggle:3")).getAttribute("aria-expanded"),"false");
+  assert.equal(await page.locator(S+".pl-lineup li").first().isVisible(),false,"eingeklappt ist auch wirklich unsichtbar (nicht nur das Attribut)");
   await page.locator(key("lineup-toggle:3")).click();await idle(page);assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),1);
+  assert.equal(await page.locator(S+".pl-lineup li").first().isVisible(),true);
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

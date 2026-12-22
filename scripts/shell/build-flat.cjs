@@ -35,7 +35,7 @@ function transform(rel, text, known) {
     return versioned("./" + flatName(resolved));
   };
   let out = text.replace(/(from\s+|import\s*\(\s*)(["'])(\.{1,2}\/[^"']+)\2/g, (m, pre, q, spec) => pre + q + target(spec) + q);
-  // The bridge back to the existing app also clears the shell switch (?shell=0), otherwise the link would reload the shell.
+  // The bridge back to the existing app also clears the shell switch (?shell=0, only for that page load), otherwise the link would reload the shell.
   out = out.replace('new URL("../cloud-app.html", import.meta.url)', 'new URL("./cloud-app.html?shell=0", import.meta.url)');
   return `// GENERIERT aus planner-ui/${rel} durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.\n` + out;
 }

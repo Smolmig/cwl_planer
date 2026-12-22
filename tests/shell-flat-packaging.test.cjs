@@ -30,7 +30,7 @@ test("gepacktes Bundle enthaelt keine Fixtures, keine Vorschau und nur aufloesba
 });
 test("die Bruecke zur bestehenden App zeigt im gepackten Modul auf das Wurzel-cloud-app.html",()=>{
  const t=build().get("shell-nav-config.mjs");
- assert.match(t,/new URL\("\.\/cloud-app\.html\?shell=0", import\.meta\.url\)/,"Bruecke loescht den Schalter");
+ assert.match(t,/new URL\("\.\/cloud-app\.html\?shell=0", import\.meta\.url\)/,"Bruecke oeffnet die bestehende Oberflaeche");
 });
 
 test("Loader-Hook: Cache-Schluessel und Host-Begrenzung entsprechen dem Release-Stand",()=>{
