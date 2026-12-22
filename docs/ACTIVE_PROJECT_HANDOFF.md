@@ -5,7 +5,7 @@ Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Aus
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 22.12.2026, 17:30 MEZ: Review-16-Punkte behoben, auf TEST, Nachtest offen (#496, Branch `claude/project-thread-mrqzje`, Draft)
+## Aktiver Stand – 22.12.2026, 17:35 MEZ: Nachtest bestanden, TEST bereit für die Praxisabnahme (#496, Branch `claude/project-thread-mrqzje`, Draft)
 
 Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Nicht gemergt, LIVE unverändert, keine LIVE-Daten übertragen, noch keine Praxisabnahme.
 
@@ -33,12 +33,16 @@ Dazu zwei Wortfehler („Einsätze“, „1 Mitglied“).
 | Freigabe-Aufhebung für Vize ohne bekannte Nutzer-ID strenger | Entwicklung (sichere Richtung) |
 | Links zum Passwort-Zurücksetzen und zur E-Mail-Bestätigung öffnen bis zum nächsten Start die bisherige Oberfläche | Entwicklung; auf TEST nicht prüfbar, weil dort gesperrt |
 
-**Offen vor Olivers Praxisabnahme:**
-1. Kurzer Nachtest der drei Review-16-Punkte.
-2. Gate 7b (strategischer Plan, echter Freigabelauf): TEST hat die Edge-Funktion nicht.
-3. Echte Geräte: installierte iPhone-App nach Anmeldung und Neustart, Safe Area, Tastatur/Zoom. Emulation ersetzt das nicht.
-4. Angriffsstatus zeigt auf TEST „unbekannt“, weil Clash-Abrufe gesperrt sind. Echte Werte erst mit dem LIVE-Spiegel (eigene Freigabe: `scripts/staging/mirror/live-export.sql` liest im LIVE-SQL-Editor nur die eigenen Clans, Upload im TEST-Labor unter „LIVE-Spiegel“, Vorschau, dann „SPIEGELN“).
-5. Nicht bearbeitet: lange Hilfe-Sammelartikel (Texte wörtlich aus LIVE); P3 aus Review 16 „0 ausgeführt“, „Mehr → …“-Verweise, „fair/okay“, gleichnamige Ersatzclans. Dauer einer großen Wiederherstellung nur mit kleinen Daten gemessen.
+**Unabhängiger [Nachtest](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7958878810)** (`892c9f77..7278edf6`, Browser lokal mit TEST-Build und simulierter Anmeldung): alle drei P2 behoben, keine neuen P0–P2. Technisch spricht nichts mehr gegen die Praxisabnahme auf TEST; ausgenommen echtes iPhone, echte LIVE-Daten und der strategische Planer. Die Praxisabnahme selbst hat noch nicht stattgefunden.
+
+**Bei der Praxisabnahme zu beachten:**
+1. Echte Geräte: installierte iPhone-App nach Anmeldung und Neustart, Safe Area, Tastatur/Zoom. Emulation ersetzt das nicht.
+2. Angriffsstatus zeigt auf TEST „unbekannt“ und der Punkt im Kopf ist rot, weil Clash-Abrufe gesperrt sind. Echte Werte erst mit dem LIVE-Spiegel (eigene Freigabe: `scripts/staging/mirror/live-export.sql` liest im LIVE-SQL-Editor nur die eigenen Clans, Upload im TEST-Labor unter „LIVE-Spiegel“, Vorschau, dann „SPIEGELN“).
+3. Der strategische Planer ist auf TEST nicht nutzbar (Edge-Funktion fehlt).
+
+**Vor einem LIVE-Release noch Pflicht:** Gate 7b (strategischer Plan, echter Freigabelauf); Links für Passwort und E-Mail-Bestätigung lösen oder bewusst entscheiden; die zwei offenen Entscheidungen aus der Tabelle (Oliver am 22.12. gefragt).
+
+**P3, kein Hindernis:** Datenstand-Fenster ohne den TEST-Hinweis; lange Hilfe-Sammelartikel (Texte wörtlich aus LIVE); „0 ausgeführt“, „Mehr → …“-Verweise, „fair/okay“, gleichnamige Ersatzclans. Dauer einer großen Wiederherstellung nur mit kleinen Daten gemessen.
 
 Architektur-/Lastbewertung: `docs/APP_SHELL_ARCHITECTURE.md` §10.
 
