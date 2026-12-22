@@ -208,6 +208,7 @@ const REFUSALS=[
  ["requires an authorized owner or editor","Importieren dürfen nur Besitzer und Vize. Nichts wurde übernommen."]
 ];
 export function refusalText(error){
+ if(error?.code==="57014")return "Der Server hat wegen Zeitüberschreitung abgebrochen. Es wurden keine Daten übernommen. Bitte erneut versuchen oder weniger Dateien auf einmal wählen. (Diagnose: 57014)";
  const m=String(error?.message||"");
  const hit=REFUSALS.find(([k])=>m.includes(k));
  return hit?hit[1]:null;

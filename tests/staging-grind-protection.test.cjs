@@ -3,7 +3,8 @@
 // Unabhängig von Git-Historie (Prüfsummen-Fixture), daher in CI ohne Tags lauffähig.
 const {test}=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,"..");const fx=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/staging-v1.74.0-protected.json"),"utf8"));
-const ALLOWED_NEW_MIGRATIONS=new Set(["20261215220000_clashperk_evidence.sql","20261215220100_clashperk_portable.sql","20261217101500_clashperk_undated.sql","20261217180000_clashperk_stored_context.sql","20261217190000_clashperk_cwl_ambiguity.sql","20261218100000_clashperk_cwl_ambiguity_v2.sql"]);
+const ALLOWED_NEW_MIGRATIONS=new Set(["20261215220000_clashperk_evidence.sql","20261215220100_clashperk_portable.sql","20261217101500_clashperk_undated.sql","20261217180000_clashperk_stored_context.sql","20261217190000_clashperk_cwl_ambiguity.sql","20261218100000_clashperk_cwl_ambiguity_v2.sql",
+ "20261222080000_clashperk_import_timeout.sql"]); // settings on two ClashPerk functions only
 test("v1.74.0-Schutzliste vollständig und plausibel",()=>{assert.equal(fx.tag,"v1.74.0");assert.ok(fx.count>=150,"Schutzliste zu klein: "+fx.count);assert.equal(Object.keys(fx.files).length,fx.count);
  assert.ok(Object.keys(fx.files).some(f=>/cwl-grind/.test(f))&&Object.keys(fx.files).some(f=>/cwl-activity/.test(f)),"Grind/Aktivität enthalten");});
 test("Geschützte Dateien (Grind, Aktivität, Collector, bestehende Migrationen) sind unverändert gegenüber LIVE v1.74.0",()=>{
