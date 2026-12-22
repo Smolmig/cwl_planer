@@ -228,6 +228,9 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 /* #46: the brand never overlaps the clan switch; where the top navigation needs the room, only the mark stays. */
 @media (min-width:900px){.pl-header-in{gap:8px}.pl-header-in .pl-navbtn{padding:8px 10px;gap:6px}}
 @media (min-width:900px) and (max-width:1279px){.pl-brand small,.pl-brand span:nth-child(2){display:none}.pl-header-in{gap:6px}}
+/* Keep the clan name readable: help and account stay reachable through the gear menu, the wordmark shortens. */
+@media (min-width:900px) and (max-width:1099px){.pl-header-in [data-key=hdr-help],.pl-header-in [data-key=hdr-account]{display:none}}
+@media (min-width:1280px) and (max-width:1799px){.pl-brand small{display:none}}
 .pl-sync{min-width:var(--pl-touch);justify-content:center}
 /* Seven day buttons stay >=44px wide: on very narrow phones the bar scrolls instead of shrinking the targets. */
 .pl-daybar{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(var(--pl-touch),1fr);overflow-x:auto;scrollbar-width:none;padding:2px}

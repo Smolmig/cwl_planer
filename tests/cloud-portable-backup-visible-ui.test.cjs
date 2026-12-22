@@ -190,8 +190,11 @@ test("restore can create the replacement clan itself: only after consent, unused
   const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
   const {obj,update}=mockUI(f,{typed:"WIEDERHERSTELLEN"});
   const steps=[];
+  // the replacement clan is only in the account's list once it has been created
+  const base=obj.context;let made=false;
+  obj.context=()=>{const x=base();return made?x:{...x,clans:x.clans.filter(c=>c.id!==TARGET),ownerClanIds:x.ownerClanIds.filter(i=>i!==TARGET)};};
   Object.assign(obj,{
-   createReplacementClan:async clan=>{steps.push(["create",clan.name,clan.tag]);return TARGET;},
+   createReplacementClan:async clan=>{steps.push(["create",clan.name,clan.tag]);made=true;return TARGET;},
    ensureEmptyPlan:async clan=>{steps.push(["plan",clan.id]);},
    restoreFinished:ids=>steps.push(["done",...ids])});
   const ui=m.createCloudPortableBackupUI(obj);ui.init();
@@ -206,6 +209,7 @@ test("restore can create the replacement clan itself: only after consent, unused
   await ui.preview();
   assert.deepEqual(steps,[["create","United Fighters (Ersatz)","#P8Y2"],["plan",TARGET]]);
   assert.equal(ui.inspect().previewReady,true);
+  assert.match(document.getElementById("cloudPortablePreviewResult").textContent,/United Fighters → Fresh replacement:/,"die Vorschau nennt den neuen Zielclan");
   await ui.apply();
   assert.deepEqual(steps.at(-1),["done",TARGET]);
   assert.match(document.getElementById("cloudPortableStatus").textContent,/abgeschlossen/);
