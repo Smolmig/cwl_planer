@@ -1187,7 +1187,7 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 /* One failure message is enough: the emergency line already says that the Clash comparison failed. */
 .pl-app [data-key="roster-panel"]:has([data-key="roster-emergency-status"]:not([hidden])) [data-key="roster-auto-status"]{display:none}
 /* #46: on small phones the clan name gets the room of the decorative swap icon. */
-@media (max-width:359px){.pl-header-in [data-key=hdr-account]{display:none}}
+@media (max-width:479px){.pl-header-in [data-key=hdr-account]{display:none}}
 @media (max-width:419px){.pl-header-in .pl-clanchip{padding:6px 8px}.pl-header-in .pl-clanchip:has(span:not(:empty)) svg{display:none}}
 /* Text in edge-to-edge list cards lines up with the card heading and the rows. */
 .pl-surface.pl-flush .pl-inset,.pl-inset{padding:12px var(--pl-pad)}
