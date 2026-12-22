@@ -104,3 +104,18 @@ test("Rollen x Routen: alles rendert, Sperrhinweise nur wo beschlossen, Navigati
   }
  }finally{await browser.close();s.close()}
 });
+
+test("Formwerte, die nach dem ersten Aufbau eintreffen, erscheinen auch im Kader der Shell",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await openCloud(browser,s.address().port,world("owner"));await mountShell(page);
+  await go(page,"#/kader",'[data-key="hdr-help"]');await page.waitForTimeout(400);
+  const chip=()=>page.locator(S+".pl-main").innerText();
+  assert.ok(!(await chip()).includes("77"),"vorher kein Formwert");
+  // Wie cwl-stats nach dem Laden: Formwerte sind jetzt da und die Anwendung meldet es.
+  await page.evaluate(()=>{const b={formIndex:77,performanceIndex:77,attacks:9,performed:9,season:"2026-11",formProvisional:false};
+   window.CWLCloudStats.getMemberFormV2=()=>({cw:b,cwl:b,combined:b,stars:b,triples:b,reliability:b});window.CWLRefreshMembers()});
+  await page.waitForFunction(()=>(document.querySelector("#app-shell-root .pl-main")?.innerText||"").includes("77"),null,{timeout:5000});
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});

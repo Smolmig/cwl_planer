@@ -6032,7 +6032,8 @@ function memberPerformanceModel(m){
  const qualityNote=provisional&&value!==null?(performanceOnly?"Nur Leistung":metric!=="reliability"&&b?.attacks<6?"Kleine Stichprobe":"Vorläufig"):"";
  return{local:false,title,tone,score,value,unit,unitText:value===null?missing:unit,qualityNote,basis,source,basisDetail};
 }
-window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary()};
+// Form and statistics arrive after the first render: the app shell has to hear about it too.
+window.CWLRefreshMembers=()=>{renderMembers.preserveNextViewport=true;renderMembers();if(lastPlan)renderPlan();renderSummary();window.CWLLegacy?.notify?.()};
 async function editMemberNote(m){
  if(window.CWLCloud?.active&&(document.body.classList.contains("cloud-role-viewer")||m.cocSyncState==="former"))return;
  const value=await promptInline("Spielernotiz",m.name+" · bis 200 Zeichen",m.note||"",200);
