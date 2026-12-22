@@ -280,3 +280,11 @@ test("Server refusals become actionable German text without raw SQL", async()=>{
  await assert.rejects(commitClashPerkMerge(unknown,{...plan,facts:[{kind:"raid",scope:"2024-01-05",subject:"#QGL",data:{}}]},
   {clanId:"c",clanTag:"#QGL",assertCurrent:()=>true}),e=>/Import nicht bestätigt.*\(Diagnose: P0001\)$/.test(e.message)&&!/something internal/.test(e.message));
 });
+
+test("zu große Importe werden schon vor der Vorschau abgelehnt, ohne Serveraufruf",async()=>{
+ const {previewClashPerkEvidence}=await import("../cwl-clashperk-import-db.mjs");
+ let calls=0;const sb={rpc:async()=>{calls++;return {data:null,error:null}}};
+ const facts=[{kind:"hit",scope:"cp:1",subject:"1",data:{note:"x".repeat(9000001)}}];
+ await assert.rejects(previewClashPerkEvidence(sb,"c","#GYY2LGQ",{insert:[],extend:[],attacks:[],missed:[],facts}),/Zu viele Daten/);
+ assert.equal(calls,0);
+});

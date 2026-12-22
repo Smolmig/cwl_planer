@@ -219,10 +219,19 @@ export function diagnosticCode(error){
  return /^[0-9A-Z]{5}$|^PGRST[0-9]{3}$/.test(c)?" (Diagnose: "+c+")":"";
 }
 
+// The server rejects oversized requests; say so before the preview instead of after it.
+function assertImportSize(payload){
+ if(payload.wars.length>1000||payload.attacks.length>20000||payload.missed.length>4000||
+    new TextEncoder().encode(JSON.stringify(payload)).byteLength>9000000)
+  throw Error("Zu viele Daten für einen sicheren Import. Bitte kleinere Clan-/Zeiträume einzeln exportieren.");
+}
+
 export async function previewClashPerkEvidence(sb,clanId,clanTag,plan){
  const {facts}=plan;
+ const payload=batchPayload(plan,clanTag);
+ assertImportSize(payload);
  const {data,error}=await sb.rpc("cwl_clashperk_batch",{
-  p_clan:clanId,p_payload:batchPayload(plan,clanTag),p_revision:null
+  p_clan:clanId,p_payload:payload,p_revision:null
  });
  if(error||!data||!data.revision||!["added","enriched","identical","conflicts"].every(k=>Number.isSafeInteger(data[k])&&data[k]>=0)||
     data.added+data.enriched+data.identical+data.conflicts!==facts.length)
@@ -245,10 +254,7 @@ export async function commitClashPerkMerge(sb,plan,{
   inserted:0,extended:0,skippedApi:plan.skip.length,attacks:0,missed:0,
   completeWars:0
  };
- if(payload.wars.length>1000||payload.attacks.length>20000||
-    payload.missed.length>4000||
-    new TextEncoder().encode(JSON.stringify(payload)).byteLength>9000000)
-  throw Error("Zu viele Daten für einen sicheren Import. Bitte kleinere Clan-/Zeiträume einzeln exportieren.");
+ assertImportSize(payload);
  onProgress("Alle geprüften Kriege werden gemeinsam gespeichert …");
  if(!assertCurrent())throw Error("Clan gewechselt oder Berechtigung geändert. Bitte Import neu starten.");
  const {data,error}=plan.review?await sb.rpc("cwl_clashperk_batch",{
