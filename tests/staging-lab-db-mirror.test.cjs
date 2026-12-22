@@ -34,12 +34,24 @@ insert into private.cwl_grind_publications(campaign_id,published,refreshed_at,pa
 insert into private.cwl_grind_battle_poll_observations(clan_id,source_clash_tag,player_tag,observed_at,quality,normalized_count,accepted_count) values('${SRC}','${TAG}','#PY2','2026-12-19','clean',0,0);
 insert into private.cwl_grind_donation_samples(clan_id,source_clash_tag,player_tag,read_started,recorded_at,visit_number,counter) values('${SRC}','${TAG}','#PY2','2026-12-19','2026-12-19',1,500);
 insert into private.cwl_grind_games_baseline(clan_id,source_clash_tag,player_tag,observed_at,counter_value,visit_number) values('${SRC}','${TAG}','#PY2','2026-12-01',1000,1);
+-- Abrufprotokolle: nur der Zeitraum eines beendeten, noch nicht abgeschlossenen Events zählt für die Datenabdeckung.
+insert into public.cwl_activity_campaigns(clan_id,clan_tag,title,start_date,end_date,start_at,end_at,rules) values('${SRC}','${TAG}','Beendet, offen','2026-12-18','2026-12-20','2026-12-18T00:00Z','2026-12-20T00:00Z','[]');
+insert into private.cwl_grind_battle_response_coverage(clan_id,source_clash_tag,player_tag,observed_at,read_started,received_at,raw_count,timed_count,paged) values('${SRC}','${TAG}','#PY2','2026-12-19','2026-12-19','2026-12-19',0,0,false);
+insert into private.cwl_grind_battle_poll_observations(clan_id,source_clash_tag,player_tag,observed_at,quality,normalized_count,accepted_count) values('${SRC}','${TAG}','#PY2','2026-11-01','clean',0,0);
+insert into private.cwl_grind_donation_samples(clan_id,source_clash_tag,player_tag,read_started,recorded_at,visit_number,counter) values('${SRC}','${TAG}','#PY2','2026-11-01','2026-11-01',1,5);
+-- Anwesenheit alle 5 Minuten, mit Austritt um 11:00 und Rückkehr um 11:30.
+insert into private.cwl_grind_battle_roster_points(clan_id,source_clash_tag,player_tag,observed_at,is_present,visit_number)
+ select '${SRC}','${TAG}','#PY2',g,not (g>='2026-12-19T11:00Z' and g<'2026-12-19T11:30Z'),case when g<'2026-12-19T11:30Z' then 1 else 2 end
+ from generate_series('2026-12-19T10:00Z'::timestamptz,'2026-12-19T12:55Z',interval '5 minutes') g;
 end $$;
 set local session_replication_role=origin;`;
 const EXPORT=fs.readFileSync(path.join(root,"scripts/staging/mirror/live-export.sql"),"utf8").replace("'#DEIN_CLANTAG'",`'${TAG}'`).replace("'DEINE_LOGIN_EMAIL'",`'${OWNER}'`);
 // Vergleichsform einer Registertabelle für einen Clan: ohne clan_id, Personenbezüge und von TEST vergebene Spalten.
-const shape=(t,clanExpr)=>{const skip=["clan_id",...t.drop,...t.actors,...(t.name.endsWith("publications")?["published"]:[])];
- return `select coalesce(md5(string_agg(x,'' order by x)),'leer')||':'||count(*) from (select regexp_replace(y,'(\\\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}','\\1entfernt','g') x from (select regexp_replace((to_jsonb(t) - array[${skip.map(s=>`'${s}'`).join(",")}]::text[])::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','ID','g') y from ${t.name} t where ${t.where.replace(/\$CLAN/g,clanExpr)}) r) s`};
+// `exported`: so, wie der LIVE-Export die Tabelle liest (Sammelprotokolle gekürzt).
+const shape=(t,clanExpr,exported=false)=>{const skip=["clan_id",...t.drop,...(t.helpers||[]),...t.actors,...(t.name.endsWith("publications")?["published"]:[])];
+ return `select coalesce(md5(string_agg(x,'' order by x)),'leer')||':'||count(*) from (select regexp_replace(y,'(\\\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}','\\1entfernt','g') x from (select regexp_replace((to_jsonb(t) - array[${skip.map(s=>`'${s}'`).join(",")}]::text[])::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','ID','g') y from ${(exported&&t.exportFrom||`${t.name} t where ${t.where}`).replace(/\$CLAN/g,clanExpr)}) r) s`};
+// Einordnung eines Angriffszeitpunkts (Wertungsgrundlage des Grind) über einen Vormittag.
+const membership=clanExpr=>`select string_agg(private.cwl_grind_battle_membership_at(${clanExpr},'${TAG}','#PY2',g),',' order by g) from generate_series('2026-12-19T06:00Z'::timestamptz,'2026-12-19T17:00Z',interval '37 seconds') g`;
 const NEW="(select (v->'clans'->0->>'clanId')::uuid from applied)";
 
 test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personenbezüge",async()=>{
@@ -57,7 +69,8 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   "create temp table ex_all as "+EXPORT.replace(`('${TAG}', '${OWNER}')`,`('*', '${OWNER}')`),
   "select 'ALL='||(select string_agg(c->>'tag',',') from jsonb_array_elements(mirror::jsonb->'clans') c) from ex_all;",
   "create temp table applied(v jsonb);create temp table out(k text,v text);grant select on ex to authenticated;grant all on applied,out to authenticated;",
-  "create temp table before as "+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+";grant select on before to authenticated;",
+  "create temp table before as "+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`,true)}) h`).join(" union all ")+";grant select on before to authenticated;",
+  "create temp table before_all as "+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+";",
   "select 'PAYLOAD='||mirror from ex;",
   as(ADMIN),
   "insert into out select 'preview',public.cwl_lab_mirror_preview((select mirror::jsonb from ex))::text;",
@@ -70,6 +83,8 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   `do $$ declare m text; begin begin update public.cwl_activity_campaigns set official='{"winnerTag":"#X"}' where clan_id=(select (v->'clans'->0->>'clanId')::uuid from applied); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('newDraw',m); end $$;`,
   "reset role;",
   ...tables.map(t=>`insert into out select 'cmp:${t.name}',(select h from before where n='${t.name}')||'|'||(${shape(t,NEW)});`),
+  `insert into out select 'membership',(${membership(`'${SRC}'::uuid`)});`,
+  `insert into out select 'membershipMirror',(${membership(NEW)});`,
   "insert into out select 'proposals',(select string_agg(coalesce(base_profile->>'name',jsonb_typeof(base_profile)),',' order by base_revision desc) from public.cwl_plan_suggestions where clan_id="+NEW+");",
   "insert into out select 'published',published::text from private.cwl_grind_publications where campaign_id in (select id from public.cwl_activity_campaigns where clan_id="+NEW+");",
   "insert into out select 'linked',(select count(*) from public.cwl_activity_campaigns c join private.cwl_grind_player_exceptions e on e.campaign_id=c.id join private.cwl_grind_publications p on p.campaign_id=c.id where c.clan_id="+NEW+" and c.id<>'"+CAMP+"')::text||':'||(select count(*) from public.cwl_activity_campaigns where id='"+CAMP+"')::text;",
@@ -96,7 +111,7 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   "insert into out select 'status3',public.cwl_lab_mirror_status()::text;",
   "reset role;",
   "insert into out select 'left',(select count(*) from public.cwl_clans where id="+NEW+")::text;",
-  "insert into out select 'source',(select string_agg(b.n,',') from before b join ("+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+") a on a.n=b.n where a.h<>b.h);",
+  "insert into out select 'source',(select string_agg(b.n,',') from before_all b join ("+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+") a on a.n=b.n where a.h<>b.h);",
   "select 'OUT='||jsonb_object_agg(k,v)::text from out;","rollback;"].join("\n"));
  assert.equal(out.find(l=>l.startsWith("ALL=")),"ALL="+TAG,"ohne Clan-Tag nur die Clans des eigenen Kontos");
  const payload=out.find(l=>l.startsWith("PAYLOAD=")).slice(8),o=JSON.parse(out.find(l=>l.startsWith("OUT=")).slice(4));
@@ -110,6 +125,12 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
  // Jede Tabelle: Inhalt gleich (bis auf clan_id, Personenbezüge, TEST-Spalten). Nicht befüllte Tabellen sind 'leer'.
  const filled=[];for(const t of tables){const [a,b]=o["cmp:"+t.name].split("|");assert.equal(b,a,t.name);if(!a.startsWith("leer"))filled.push(t.name)}
  assert.ok(filled.length>=17,"befüllte Bereiche: "+filled.length);
+ // Sammelprotokolle: nur Auswertbares kommt mit, die LIVE-Gesamtzahl steht daneben; die Einordnung bleibt Zeitpunkt für Zeitpunkt gleich.
+ const clan=JSON.parse(payload).clans[0],count=n=>[clan.tables["private.cwl_grind_"+n].length,clan.sourceRows["private.cwl_grind_"+n]];
+ assert.deepEqual(count("battle_roster_points"),[8,36],"erster und letzter Punkt je Stunde sowie jeder Wechsel");
+ assert.deepEqual(count("battle_poll_observations"),[1,2]);assert.deepEqual(count("donation_samples"),[1,2]);assert.deepEqual(count("battle_response_coverage"),[1,1]);
+ assert.equal(o.membershipMirror,o.membership,"gleiche Einordnung nach der Kürzung");
+ for(const k of ["unobserved","bracketed_present","bracketed_absent","transition"])assert.ok(o.membership.split(",").includes(k),k);
  const [profileId,revision,newId]=o.profile.split(" ");assert.equal(profileId,newId,"Clan-ID im Profil umgeschrieben");assert.ok(Number(revision)>=1);
  assert.equal(o.proposals,"Alter Ausgangsstand,null","Planvorschläge behalten ihren Ausgangsstand, ein fehlender wird nicht erfunden");
  assert.equal(o.linked,"1:1","Kampagne mit Ausnahmen und Veröffentlichung im Spiegel verbunden, neue Kennung");

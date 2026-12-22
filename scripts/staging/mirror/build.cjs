@@ -7,14 +7,31 @@ const exportPath=path.join(__dirname,"live-export.sql"),importPath=path.join(__d
 const BEGIN="-- <mirror-register> (erzeugt von scripts/staging/mirror/build.cjs)",END="-- </mirror-register>";
 const arr=a=>a.length?"array["+a.map(x=>`'${x}'`).join(",")+"]::text[]":"'{}'::text[]";
 
+// Schwärzung je Zeile statt über das ganze Dokument: E-Mail-Adressen, Zugangstokens, Live-Projektname.
+// Ein JSON-Zeichen wie Zeilenumbruch direkt vor der Adresse bleibt stehen, damit die Datei gültig bleibt.
+const redact=x=>`regexp_replace(regexp_replace(regexp_replace(${x},
+  '(\\\\u[0-9a-f]{4}|\\\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', '\\1entfernt', 'g'),
+  'eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}', 'entfernt', 'g'),
+  'yjldnvfwposfwmzmcsow', 'live', 'g')`;
+
+// Das Dokument entsteht aus vielen kleinen Textstücken (je Zeile eines) und wird genau EINMAL zusammengefügt
+// (string_agg mit Sortierung; die Sortierung lagert bei Bedarf auf die Platte aus). Ein großes jsonb-Dokument, verschachtelte
+// Zusammenfügungen oder eine Suche über den ganzen Text brauchen ein Vielfaches an Speicher und können eine kleine Datenbank abstürzen lassen.
 function exportSql(){
- const parts=tables.filter(t=>!t.newerThanLive).map(t=>{
+ const clanExpr=w=>w.replace(/\$CLAN/g,"c.id");
+ const lit=x=>`'${x.replace(/'/g,"''")}'`;
+ const exported=tables.filter(t=>!t.newerThanLive);
+ const parts=exported.map((t,i)=>{
   // Actor columns keep only "was set" (value "actor"), never who it was.
   const actors=t.actors.map(a=>` || jsonb_build_object('${a}', case when t.${a} is null then null else 'actor' end)`).join("");
-  return `    '${t.name}', (select coalesce(jsonb_agg(to_jsonb(t)${t.drop.length?" - "+arr(t.drop):""}${actors}), '[]'::jsonb) from ${t.name} t where ${t.where.replace(/\$CLAN/g,"c.id")})`;
+  const drop=[...t.drop,...t.helpers||[]],from=t.exportFrom||`${t.name} t where ${t.where}`,o=i+1;
+  return `  select c.n, ${o}, 0, ${lit(`${i?",":""}"${t.name}":[`)} from clans c
+  union all select c.n, ${o}, r.k, case when r.k > 1 then ',' else '' end || ${redact("r.j")} from clans c cross join lateral (
+   select row_number() over () k, (to_jsonb(t)${drop.length?" - "+arr(drop):""}${actors})::text j from ${clanExpr(from)}) r
+  union all select c.n, ${o}, 2000000000, ']' from clans c`;
  });
- // jsonb_build_object takes at most 100 arguments: build the table map in blocks.
- const blocks=[];for(let i=0;i<parts.length;i+=40)blocks.push("   jsonb_build_object(\n"+parts.slice(i,i+40).join(",\n")+")");
+ // Gesamtzahl in LIVE je gekürzter Tabelle, damit im Labor sichtbar ist, was nicht mitkommt.
+ const counts=exported.filter(t=>t.exportFrom).map(t=>`   '${t.name}', (select count(*) from ${t.name} t where ${clanExpr(t.where)})`);
  return `-- LIVE-Spiegel: reiner LESE-Export (erzeugt von scripts/staging/mirror/build.cjs aus tables.cjs, nicht von Hand ändern).
 -- Führt NUR der Clanbesitzer selbst im SQL-Editor des Live-Projekts aus. Eine einzige SELECT-Anweisung: ändert nichts.
 -- Vorher in der Zeile "wanted" den Clan-Tag (oder * für alle eigenen Clans) und die eigene Anmelde-E-Mail eintragen; das
@@ -22,26 +39,27 @@ function exportSql(){
 -- Tag (z. B. einen Ersatzclan), zählt der mit den meisten Kriegen. Ergebnis als JSON oder CSV speichern und NUR auf der
 -- Testseite im TEST-Labor hochladen. Nicht in Chats, Tickets oder das Repository legen (private Clandaten).
 -- Nicht enthalten: Konten, E-Mail-Adressen, Mitgliedschaften, Einladungen, Sperren, Tokens, Problemmeldungen.
+-- E-Mail-Adressen, Zugangstokens und der Live-Projektname werden auch in Freitexten geschwärzt.
 with wanted(tag, owner_email) as (values ('#DEIN_CLANTAG', 'DEINE_LOGIN_EMAIL')),
-clans as (
+picked as (
  select distinct on (upper(c.clash_tag)) c.id, c.name, c.clash_tag from public.cwl_clans c
  join wanted w on c.clash_tag is not null and (w.tag = '*' or upper(c.clash_tag) = upper(w.tag))
  join auth.users u on u.id = c.owner_user_id and lower(u.email) = lower(w.owner_email)
  order by upper(c.clash_tag), (select count(*) from public.cwl_stat_wars s where s.clan_id = c.id) desc, c.created_at, c.id
 ),
-mirror as (
- select jsonb_build_object('format', 'cwl-live-mirror', 'version', 1, 'createdAt', now(), 'clans',
-  coalesce((select jsonb_agg(jsonb_build_object('sourceClanId', c.id, 'name', c.name, 'tag', c.clash_tag, 'tables',
-${blocks.join("\n   ||\n")}
-  ) order by c.name) from clans c), '[]'::jsonb)) as doc
+clans as (select p.*, row_number() over (order by p.name, p.id) n from picked p),
+pieces(clan_no, table_no, row_no, piece) as (
+  select 0::bigint, 0, 0::bigint, concat('{"format":"cwl-live-mirror","version":1,"createdAt":', to_jsonb(now())::text, ',"clans":[')
+  union all select c.n, 0, 0, concat(case when c.n > 1 then ',' else '' end, '{"sourceClanId":', to_jsonb(c.id)::text,
+   ',"name":', ${redact("to_jsonb(c.name)::text")}, ',"tag":', to_jsonb(c.clash_tag)::text,
+   ',"sourceRows":', jsonb_build_object(
+${counts.join(",\n")})::text, ',"tables":{') from clans c
+  union all
+${parts.join("\n  union all\n")}
+  union all select c.n, 1000000, 0, '}}' from clans c
+  union all select 9000000000000, 0, 0, ']}'
 )
--- Zur Sicherheit werden E-Mail-Adressen, Zugangstokens und der Live-Projektname auch in Freitexten geschwärzt.
--- Ein JSON-Zeichen wie Zeilenumbruch direkt vor der Adresse bleibt stehen, damit die Datei gültig bleibt.
-select regexp_replace(regexp_replace(regexp_replace(doc::text,
-  '(\\\\u[0-9a-f]{4}|\\\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\\.[A-Za-z]{2,}', '\\1entfernt', 'g'),
-  'eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}', 'entfernt', 'g'),
-  'yjldnvfwposfwmzmcsow', 'live', 'g') as mirror
-from mirror;
+select string_agg(piece, '' order by clan_no, table_no, row_no) as mirror from pieces;
 `;
 }
 

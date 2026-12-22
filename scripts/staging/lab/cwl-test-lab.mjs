@@ -155,6 +155,9 @@ const AREAS=[["Kader & Plan",["cwl_cloud_profiles","cwl_profile_snapshots","cwl_
  ["Ranked",["cwl_ranked_tournament_facts","cwl_ranked_player_status"]],["Kampagnen & Goldpass",["cwl_activity_campaigns","cwl_goldpass_raffles","cwl_activity_member_marks","cwl_activity_account_links"]],
  ["Grind-Beobachtungen",["cwl_grind_"]],["Verwaltung & Verlauf",["cwl_clan_management_rules","cwl_clan_review_decisions","cwl_clan_cw_missed_decisions","cwl_missed_owner_decisions","cwl_change_events","cwl_stat_collector_status"]]];
 const areaRows=tables=>AREAS.map(([label,keys])=>[label,Object.entries(tables).reduce((n,[k,v])=>n+(keys.some(x=>k.split(".")[1].startsWith(x))?v:0),0)]).filter(x=>x[1]);
+// Sammelprotokolle, die die Abfrage nicht mitnimmt: LIVE-Gesamtzahl aus der Datei minus enthaltene Zeilen.
+const omittedRows=tag=>{const c=state.mirrorPayload?.clans?.find(c=>String(c.tag).toUpperCase()===tag);
+ return Object.entries(c?.sourceRows||{}).reduce((n,[k,v])=>n+Math.max(0,v-(c.tables?.[k]?.length||0)),0)};
 function mirrorTab(root){
  root.append(el("h3",{},"LIVE-Stand als private Kopie"),el("p",{},"Kopiert deinen Live-Clan einmalig in einen privaten Testclan. Nur in eine Richtung: Nichts gelangt zurück zu Live, und hier wird nichts weiter gesammelt."));
  if(state.mirrors===null){root.append(el("p",{class:"lab-meta"},"Der Spiegel ist in der Test-Datenbank noch nicht eingerichtet (Migration 0013)."));return}
@@ -179,6 +182,7 @@ function mirrorTab(root){
   root.append(el("p",{class:"lab-meta"},`Live-Stand vom ${fmt(p.sourceCreatedAt)}`));
   for(const c of p.clans)root.append(el("div",{class:"lab-scn"},el("b",{},`${c.name} (${c.tag})`),
    el("table",{},...areaRows(c.tables).map(([l,n])=>el("tr",{},el("td",{},l),el("td",{},n.toLocaleString("de-DE"))))),
+   omittedRows(c.tag)?el("p",{class:"lab-meta","data-mirror":"omitted"},`${omittedRows(c.tag).toLocaleString("de-DE")} Zeilen Sammelprotokolle bleiben in LIVE. Anzeige und Wertung sind dieselben. Nur für die Prüfung „Datenabdeckung“ eines jetzt noch laufenden Events nach dessen Ende neu spiegeln.`):null,
    c.existing?el("p",{class:"lab-meta"},`Ersetzt den Spiegel mit Live-Stand vom ${fmt(c.existing.sourceCreatedAt)}${c.existing.changed?". Dort wurden in TEST Daten geändert.":"."}`):null,
    c.unknown.length?el("p",{class:"msg err"},"Diese Datei enthält Daten, die TEST noch nicht kennt: "+c.unknown.join(", ")):null));
   if(changed)root.append(el("label",{},el("input",{type:"checkbox","data-mirror":"discard",checked:state.mirrorDiscard?"":null,onchange:e=>{state.mirrorDiscard=e.target.checked;render()}}),el("span",{},"Meine Änderungen im bisherigen Spiegel verwerfen")));

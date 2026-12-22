@@ -228,8 +228,9 @@ test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewus
  await p.getByText("Nur bestimmte Clans").click();await p.locator('[data-mirror="tags"]').fill("2ppp, #abc");await copy.click();
  await p.waitForFunction(()=>window.copied.includes("#ABC"));
  assert.equal(await p.evaluate(()=>window.copied),"select 1 -- values ('#2PPP', 'o''x@example.invalid'), ('#ABC', 'o''x@example.invalid')");
- await p.evaluate(()=>{window.clip=JSON.stringify([{mirror:JSON.stringify({format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[]})}])});
+ await p.evaluate(()=>{window.clip=JSON.stringify([{mirror:JSON.stringify({format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[{tag:"#2PPP",sourceRows:{"private.cwl_grind_donation_samples":1500},tables:{"private.cwl_grind_donation_samples":[{}]}}]})}])});
  await p.locator('[data-mirror="paste"]').click();await p.getByText("Quelle (#2PPP)").waitFor();
+ assert.match(await p.locator('[data-mirror="omitted"]').textContent(),/^1\.499 Zeilen Sammelprotokolle bleiben in LIVE/);
  const file=p.locator('[data-mirror="file"]'),payload={format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[]};
  const put=(name,text)=>file.setInputFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
  await put("falsch.json",'{"format":"cwl-planner-backup"}');await p.getByText("Das ist keine Spiegel-Datei").waitFor();
