@@ -9,7 +9,7 @@ on:
       - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
       - 'supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql'
-      - 'supabase/migrations/20261222080000_clashperk_import_timeout.sql'
+      - 'supabase/migrations/20261222100000_clashperk_import_timeout.sql'
       - 'tests/sql/clashperk-import-timeout-check.sql'
       - 'tests/sql/clashperk-cwl-ambiguity-check.sql'
       - 'tests/sql/clashperk-isolation-check.sql'
@@ -33,7 +33,7 @@ on:
       - 'tests/sql/clashperk-stored-context-check.sql'
       - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
       - 'supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql'
-      - 'supabase/migrations/20261222080000_clashperk_import_timeout.sql'
+      - 'supabase/migrations/20261222100000_clashperk_import_timeout.sql'
       - 'tests/sql/clashperk-import-timeout-check.sql'
       - 'tests/sql/clashperk-cwl-ambiguity-check.sql'
       - 'tests/sql/clashperk-isolation-check.sql'
@@ -129,7 +129,7 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql
           psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-cwl-ambiguity-check.sql
-          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222080000_clashperk_import_timeout.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222100000_clashperk_import_timeout.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-import-timeout-check.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-isolation-check.sql
           psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-volume-check.sql

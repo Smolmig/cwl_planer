@@ -1,5 +1,5 @@
 // Goldpass preview: evidence only, no plan mutations or official draw persistence.
-import {tagOf} from "./cwl-live-core.mjs?v=1.74.0";
+import {tagOf} from "./cwl-live-core.mjs?v=1.31.2";
 const validTag=t=>/^#[0289PYLQGRJCUV]{3,15}$/.test(t);
 const integer=(n,min,max)=>Number.isInteger(n)&&n>=min&&n<=max;
 export const DEFAULT_RAFFLE_RULES=Object.freeze({minimumType:"none",minimum:0,base:1,one:0,two:0,three:2,perStar:0,requireDiscord:false});

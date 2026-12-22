@@ -4,19 +4,22 @@
 const {test}=require("node:test");const assert=require("node:assert/strict");const fs=require("node:fs"),path=require("node:path"),crypto=require("node:crypto");
 const root=path.resolve(__dirname,"..");const fx=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/staging-v1.74.0-protected.json"),"utf8"));
 const ALLOWED_NEW_MIGRATIONS=new Set(["20261215220000_clashperk_evidence.sql","20261215220100_clashperk_portable.sql","20261217101500_clashperk_undated.sql","20261217180000_clashperk_stored_context.sql","20261217190000_clashperk_cwl_ambiguity.sql","20261218100000_clashperk_cwl_ambiguity_v2.sql",
- "20261222080000_clashperk_import_timeout.sql", // settings on two ClashPerk functions only
-  "20261222120000_portable_restore_unused_plan.sql"]); // owner backup/restore checks and time limits only
+ "20261222100000_clashperk_import_timeout.sql", // settings on two ClashPerk functions only
+  "20261222120000_portable_restore_unused_plan.sql"]);
+// Bewusste Grind-Änderungen, die bereits auf main liegen (dort geprüft, hier nur übernommen).
+const MAIN_GRIND_HOTFIXES=new Set(["20261222081500_grind_games_gaps.sql"]); // #500: Clanspiele nach Erfassungslücken (#431)
+const MAIN_HOTFIX_FILES={".github/workflows/grind-raid-evidence-uat.yml":"b78ba4f76dd4863e5b43a35e068d689170b87241b575ce5dc59409cfd638a757"}; // #500, CI only
 test("v1.74.0-Schutzliste vollständig und plausibel",()=>{assert.equal(fx.tag,"v1.74.0");assert.ok(fx.count>=150,"Schutzliste zu klein: "+fx.count);assert.equal(Object.keys(fx.files).length,fx.count);
  assert.ok(Object.keys(fx.files).some(f=>/cwl-grind/.test(f))&&Object.keys(fx.files).some(f=>/cwl-activity/.test(f)),"Grind/Aktivität enthalten");});
 test("Geschützte Dateien (Grind, Aktivität, Collector, bestehende Migrationen) sind unverändert gegenüber LIVE v1.74.0",()=>{
  const bad=[];for(const [f,h] of Object.entries(fx.files)){const p=path.join(root,f);
   if(!fs.existsSync(p)){bad.push("fehlt: "+f);continue}
-  if(crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")!==h)bad.push("geändert: "+f)}
+  if(crypto.createHash("sha256").update(fs.readFileSync(p)).digest("hex")!==(MAIN_HOTFIX_FILES[f]||h))bad.push("geändert: "+f)}
  assert.deepEqual(bad,[],"Weihnachts-Grind-Schutz verletzt:\n"+bad.join("\n"));});
 test("Neue Migrationen nur aus der Allowlist und ohne Grind-/Aktivitäts-/Raffle-/Goldpass-Bezug",()=>{
  const known=new Set(Object.keys(fx.files).filter(f=>f.startsWith("supabase/migrations/")).map(f=>path.basename(f)));
  const now=fs.readdirSync(path.join(root,"supabase/migrations")).filter(f=>f.endsWith(".sql"));
- const added=now.filter(f=>!known.has(f));
+ const added=now.filter(f=>!known.has(f)&&!MAIN_GRIND_HOTFIXES.has(f));
  assert.deepEqual(added.filter(f=>!ALLOWED_NEW_MIGRATIONS.has(f)),[],"Unbekannte neue Migration: erst Grind-/Rollover-Wirkung prüfen und bewusst in die Allowlist aufnehmen");
  for(const f of added){const t=fs.readFileSync(path.join(root,"supabase/migrations",f),"utf8");assert.doesNotMatch(t,/grind|cwl_activity|raffle|goldpass|campaign/i,f+" berührt Grind/Aktivität")}
 });

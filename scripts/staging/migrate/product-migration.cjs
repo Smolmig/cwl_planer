@@ -12,12 +12,14 @@ end $m$;
 const JOBS=[
  {out:"0003_clashperk_cwl_ambiguity_v2.sql",src:"supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql",
   head:"-- TEST-Migration 0003: Produkt-Migration 20261218100000_clashperk_cwl_ambiguity_v2.sql (#492), aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Idempotent (create or replace). 20261217190000 bleibt unverändert.\n",strip:true},
- {out:"0011_clashperk_import_timeout.sql",src:"supabase/migrations/20261222080000_clashperk_import_timeout.sql",
-  head:"-- TEST-Migration 0011: Produkt-Migration 20261222080000_clashperk_import_timeout.sql, aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Funktionseinstellungen (Importzeitlimit), idempotent.\n",strip:true},
+ {out:"0011_clashperk_import_timeout.sql",src:"supabase/migrations/20261222100000_clashperk_import_timeout.sql",
+  head:"-- TEST-Migration 0011: Produkt-Migration 20261222100000_clashperk_import_timeout.sql, aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Funktionseinstellungen (Importzeitlimit), idempotent.\n",strip:true},
  {out:"0012_portable_restore_unused_plan.sql",src:"supabase/migrations/20261222120000_portable_restore_unused_plan.sql",
   head:"-- TEST-Migration 0012: Produkt-Migration 20261222120000_portable_restore_unused_plan.sql, aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Prüfbedingungen und Zeitlimits der Wiederherstellung, idempotent.\n",strip:true},
  {out:"0013_live_mirror.sql",src:"scripts/staging/lab/lab-mirror.sql",
   head:"-- TEST-Migration 0013: TEST-lokaler LIVE-Spiegel (#494), aus scripts/staging/lab/lab-mirror.sql erzeugt. Idempotent.\n",strip:false},
+ {out:"0014_grind_games_gaps.sql",src:"supabase/migrations/20261222081500_grind_games_gaps.sql",
+  head:"-- TEST-Migration 0014: Produkt-Migration 20261222081500_grind_games_gaps.sql (#500, #431), aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Clanspiele-Differenzen nach Erfassungslücken.\n",strip:true},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){

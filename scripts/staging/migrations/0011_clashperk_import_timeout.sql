@@ -1,4 +1,4 @@
--- TEST-Migration 0011: Produkt-Migration 20261222080000_clashperk_import_timeout.sql, aus der Quelle erzeugt
+-- TEST-Migration 0011: Produkt-Migration 20261222100000_clashperk_import_timeout.sql, aus der Quelle erzeugt
 -- (scripts/staging/migrate/product-migration.cjs). Nur Funktionseinstellungen (Importzeitlimit), idempotent.
 do $m$ begin
  if to_regprocedure('cwl_staging_pstthfgrkoklqstyftnx.rotate_logins()') is null then
