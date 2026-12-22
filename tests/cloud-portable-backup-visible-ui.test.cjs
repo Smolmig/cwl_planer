@@ -74,7 +74,7 @@ function mockUI(f,options={}){
    if(name==="cwl_verify_owned_backup_witness"){
     return {error:null,data:{verified:true,scope:"server-origin-17-table-snapshot",
      receipt_id:RECEIPT,payload_sha256:"f".repeat(64),
-     source_clan_count:1,target_clan_ids:[TARGET]}};
+     source_clan_count:1,target_clan_ids:args.p_target_clan_ids}};
    }
    if(name==="cwl_restore_witnessed_pristine_clan"){
     return {error:null,data:{
@@ -209,6 +209,24 @@ test("restore can create the replacement clan itself: only after consent, unused
   await ui.apply();
   assert.deepEqual(steps.at(-1),["done",TARGET]);
   assert.match(document.getElementById("cloudPortableStatus").textContent,/abgeschlossen/);
+ }finally{restore();}
+});
+test("a backup from another environment is refused before a replacement clan is created",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj}=mockUI(f,{confirmation:true}),created=[];
+  const rpc=obj.sb.rpc;
+  obj.sb.rpc=async(name,args)=>name==="cwl_verify_owned_backup_witness"?
+   {data:null,error:{code:"42501",message:"No original server witness for owner"}}:rpc(name,args);
+  obj.createReplacementClan=async clan=>{created.push(clan);return TARGET;};
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"live.json",text:async()=>JSON.stringify(f.file)});
+  const select=document.querySelector("#cloudPortableTargets select");
+  select.value=[...select.options].at(-1).value;ui.targetChanged(select);
+  await ui.preview();
+  assert.equal(created.length,0);
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/nicht hier mit deinem Konto erstellt/);
  }finally{restore();}
 });
 test("tampered JSON or context switch aborts before any mutating RPC",async()=>{

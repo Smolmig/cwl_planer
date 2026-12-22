@@ -48,6 +48,8 @@ function record(x){return x!==null && typeof x==="object" && !Array.isArray(x);}
 /** Why the database refused a rebuild, in the owner's words. */
 function restoreRefusal(error,fallback){
  const message=String(error?.message||""),code=String(error?.code||"");
+ if(/No original server witness/i.test(message))
+  return "Diese Sicherung wurde nicht hier mit deinem Konto erstellt (zum Beispiel eine Live-Sicherung auf der Testseite). Sie lässt sich nur dort wiederherstellen, wo sie entstanden ist.";
  if(/unused replacement|non-creation audit|approval state|empty target|Target data changed|Target plan changed/i.test(message))
   return "Der Zielclan ist nicht mehr unbenutzt, zum Beispiel durch den automatischen Mitgliederabgleich. Wähle „Neuen leeren Ersatzclan anlegen“ und prüfe erneut.";
  if(/cannot safely be reconstructed/i.test(message))
@@ -660,7 +662,8 @@ export async function verifyWitnessedOwnerCloudBackup({sb,file,mapping}){
  const reply=await sb.rpc("cwl_verify_owned_backup_witness",{
   p_receipt_id:receipt.id,p_payload:body,p_target_clan_ids:targets
  });
- if(reply.error||!record(reply.data)||
+ if(reply.error)reject(restoreRefusal(reply.error,"Die Datenbank konnte die Originalherkunft der Sicherung nicht bestätigen."));
+ if(!record(reply.data)||
     reply.data.verified!==true||
     reply.data.scope!=="server-origin-17-table-snapshot"||
     reply.data.receipt_id!==receipt.id||
