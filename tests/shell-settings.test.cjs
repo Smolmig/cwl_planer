@@ -260,10 +260,10 @@ test("Cloud-Backup: Zweitinstanz des portablen Backups meldet dieselben Texte un
    if(role==="owner"){
     // ungueltige Datei, Download ohne Serverbeleg: gleiche Meldungen wie die bestehende Seite
     await page.locator(key("bk-file")).setInputFiles({name:"x.json",mimeType:"application/json",buffer:Buffer.from("kein json")});
-    await page.waitForFunction(()=>/Keine Daten geändert|ungültig|beschädigt/.test(document.querySelector('#app-shell-root [data-key="bk-status"]').textContent));
+    await page.waitForFunction(()=>/nicht verändert|ungültig|beschädigt/.test(document.querySelector('#app-shell-root [data-key="bk-status"]').textContent));
     await page.evaluate(()=>{document.getElementById("cloudPortableFile").value=""});
     await page.locator("#cloudPortableFile").setInputFiles({name:"x.json",mimeType:"application/json",buffer:Buffer.from("kein json")});
-    await page.waitForFunction(()=>/Keine Daten geändert|ungültig|beschädigt/.test(document.getElementById("cloudPortableStatus").textContent));
+    await page.waitForFunction(()=>/nicht verändert|ungültig|beschädigt/.test(document.getElementById("cloudPortableStatus").textContent));
     assert.equal(await portableText(page,"shell"),await portableText(page,"legacy"),"Dateifehler: gleiche Meldung");
     await page.locator(key("bk-download")).click();await page.waitForTimeout(800);
     const shellDl=await portableText(page,"shell");

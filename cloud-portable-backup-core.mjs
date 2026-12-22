@@ -45,6 +45,16 @@ const tagPattern = /^#[0289PYLQGRJCUV]{3,15}$/;
 
 function reject(message){throw new Error("Cloud-Backup: "+message);}
 function record(x){return x!==null && typeof x==="object" && !Array.isArray(x);}
+/** Why the database refused a rebuild, in the owner's words. */
+function restoreRefusal(error,fallback){
+ const message=String(error?.message||""),code=String(error?.code||"");
+ if(/unused replacement|non-creation audit|approval state|empty target|Target data changed|Target plan changed/i.test(message))
+  return "Der Zielclan ist nicht mehr unbenutzt, zum Beispiel durch den automatischen Mitgliederabgleich. Wähle „Neuen leeren Ersatzclan anlegen“ und prüfe erneut.";
+ if(/cannot safely be reconstructed/i.test(message))
+  return "Der Plan in dieser Sicherung hat ein Format, das der Server noch nicht wiederherstellen kann. (Diagnose: "+(code||"22023")+")";
+ if(code==="57014")return "Der Server hat wegen Zeitüberschreitung abgebrochen. Bitte erneut versuchen. (Diagnose: 57014)";
+ return fallback+(code?" (Diagnose: "+code+")":"");
+}
 function requireKeys(obj,allowed,label){
  if(!record(obj))reject(label+" muss ein Objekt sein.");
  for(const key of Object.keys(obj)){
@@ -771,7 +781,8 @@ function validatedReplacementSource(verified,sourceClanId,targetClanId){
 }
 function assertPristineReplacementResult(reply,{sourceClanId,targetClanId,apply}){
  const v=reply?.data;
- if(reply.error||!record(v)||
+ if(reply.error)reject(restoreRefusal(reply.error,"Der Server hat den Neuaufbau abgelehnt."));
+ if(!record(v)||
     v.scope!=="verified-pristine-new-clan-17-datasets"||
     v.source_clan_id!==sourceClanId||
     v.target_clan_id!==targetClanId||
@@ -870,7 +881,8 @@ function witnessedMultiMapping(verified,mapping){
 }
 function verifiedMultiPreviewResponse(reply,{sources,targets}){
  const v=reply?.data;
- if(reply?.error||!record(v)||
+ if(reply?.error)reject(restoreRefusal(reply.error,"Der Server hat den Neuaufbau abgelehnt."));
+ if(!record(v)||
     v.scope!=="verified-multi-pristine-clan-17-datasets"||
     v.applied!==false||v.mutation_permitted!==false||
     v.public_full_restore_available!==false||
@@ -894,7 +906,8 @@ function verifiedMultiPreviewResponse(reply,{sources,targets}){
 }
 function verifiedMultiApplyResponse(reply,{sources,targets}){
  const v=reply?.data;
- if(reply?.error||!record(v)||
+ if(reply?.error)reject(restoreRefusal(reply.error,"Der Server hat den Neuaufbau abgelehnt."));
+ if(!record(v)||
     v.scope!=="verified-multi-pristine-clan-17-datasets"||
     v.applied!==true||v.mutation_permitted!==false||
     v.public_full_restore_available!==false||

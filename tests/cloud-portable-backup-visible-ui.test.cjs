@@ -184,6 +184,33 @@ test("file checks, freshly mapped target preview, typed consent and single SQL a
   assert.match(document.getElementById("cloudPortableStatus").textContent,/abgeschlossen/);
  }finally{restore();}
 });
+test("restore can create the replacement clan itself: only after consent, unused plan first, sync released after success",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj,update}=mockUI(f,{typed:"WIEDERHERSTELLEN"});
+  const steps=[];
+  Object.assign(obj,{
+   createReplacementClan:async clan=>{steps.push(["create",clan.name,clan.tag]);return TARGET;},
+   ensureEmptyPlan:async clan=>{steps.push(["plan",clan.id]);},
+   restoreFinished:ids=>steps.push(["done",...ids])});
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"legit.json",text:async()=>JSON.stringify(f.file)});
+  const select=document.querySelector("#cloudPortableTargets select");
+  assert.equal([...select.options].at(-1).textContent,"Neuen leeren Ersatzclan anlegen");
+  select.value=[...select.options].at(-1).value;ui.targetChanged(select);
+  await ui.preview();
+  assert.deepEqual(steps,[],"abgelehnte Rückfrage legt nichts an");
+  assert.equal(update.calls.length,0);
+  update.setConfirmation(true);
+  await ui.preview();
+  assert.deepEqual(steps,[["create","United Fighters (Ersatz)","#P8Y2"],["plan",TARGET]]);
+  assert.equal(ui.inspect().previewReady,true);
+  await ui.apply();
+  assert.deepEqual(steps.at(-1),["done",TARGET]);
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/abgeschlossen/);
+ }finally{restore();}
+});
 test("tampered JSON or context switch aborts before any mutating RPC",async()=>{
  const {restore}=domSetup();
  try{

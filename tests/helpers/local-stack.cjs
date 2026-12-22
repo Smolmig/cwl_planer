@@ -137,6 +137,7 @@ class PgQ {
 async function install(page, stack, seed, calls = []) {
   const module = fake.MODULE
     .replace("from: t => new Q(t),", "from: t => new PgQ(t),")
+    .replace("auth: {", "auth: {\n      async getUser() { const s = session(); return s ? { data: { user: s.user }, error: null } : { data: { user: null }, error: { message: \"no session\" } }; },")
     .replace(/async rpc\(name, args\) \{ const f = F\(\);.*\n/, 'async rpc(name, args) { const r = await window.__pg({ uid: uid(), rpc: name, args: clone(args) || {} }); F().rpcs.push({ name, args: clone(args), error: r.error }); return r; },\n')
     + CLIENT;
   if (!module.includes("new PgQ") || !module.includes("window.__pg({ uid: uid(), rpc")) throw new Error("fake client changed");
