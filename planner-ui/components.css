@@ -1193,3 +1193,7 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 .pl-surface.pl-flush>.pl-inset:last-child{padding-bottom:var(--pl-pad)}
 /* Desktop: form controls in wide cards stay readable instead of stretching across the page. */
 @media (min-width:900px){.pl-surface .pl-lp :is(select,input[type=text],input[type=email]){max-width:34rem}}
+/* Phones: the back button keeps its name for screen readers but shows the arrow only, so the page text is not squeezed. */
+@media (max-width:519px){.pl-app .pl-pagehead [data-key=tools-back]{font-size:0;gap:0;min-width:var(--pl-touch);padding:0;justify-content:center}}
+.pl-app .pl-rk-filters{margin-top:12px}
+.pl-app .pl-rk-filters>:first-child{grid-column:1/-1}
