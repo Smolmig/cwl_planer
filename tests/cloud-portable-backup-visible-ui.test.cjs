@@ -201,7 +201,7 @@ test("restore can create the replacement clan itself: only after consent, unused
   select.value=[...select.options].at(-1).value;ui.targetChanged(select);
   await ui.preview();
   assert.deepEqual(steps,[],"abgelehnte Rückfrage legt nichts an");
-  assert.equal(update.calls.length,0);
+  assert.deepEqual(update.calls.map(c=>c.name),["cwl_verify_owned_backup_witness"],"vorher nur die lesende Herkunftsprüfung");
   update.setConfirmation(true);
   await ui.preview();
   assert.deepEqual(steps,[["create","United Fighters (Ersatz)","#P8Y2"],["plan",TARGET]]);
