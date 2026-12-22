@@ -207,6 +207,15 @@ test("Einbindung: mit Erweiterungsregister der neuen Oberfläche wird keine Kach
  assert.equal(await p.evaluate(()=>document.getElementById("host").childElementCount),0,"Aufräumen leert den Container");
 });
 
+test("Einbindung: antwortet das Labor vor dem Start der neuen Oberfläche, wartet der Eintrag in deren Warteschlange (Kachel bleibt für die bestehende)",async t=>{
+ const code=bundle(t),p=await open(t,code,page(true));
+ await p.waitForSelector("#cwl-lab-tile");
+ assert.deepEqual(await p.evaluate(()=>(window.CWLShellExtensionQueue||[]).map(e=>e.id)),["test-lab"]);
+ // die Oberfläche startet später und übernimmt die Warteschlange
+ const source=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","planner-ui","extensions.mjs"),"utf8").replace(/^import .*$/m,"const iconNames=[\"more\"];").replace(/^export /gm,"");
+ assert.deepEqual(await p.evaluate(src=>new Function(src+";return installRegistry(window).visibleFor(\"owner\").map(e=>e.id)")(),source),["test-lab"]);
+});
+
 test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewusstes Ersetzen, Laden, Entfernen; nicht für das CI-Konto",async t=>{
  const code=bundle(t),p=await open(t,code,page(true));
  await p.locator("#cwl-lab-tile").click();await p.getByRole("tab",{name:"LIVE-Spiegel"}).click();
