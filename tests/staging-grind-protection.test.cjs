@@ -5,7 +5,8 @@ const {test}=require("node:test");const assert=require("node:assert/strict");con
 const root=path.resolve(__dirname,"..");const fx=JSON.parse(fs.readFileSync(path.join(__dirname,"fixtures/staging-v1.74.0-protected.json"),"utf8"));
 const ALLOWED_NEW_MIGRATIONS=new Set(["20261215220000_clashperk_evidence.sql","20261215220100_clashperk_portable.sql","20261217101500_clashperk_undated.sql","20261217180000_clashperk_stored_context.sql","20261217190000_clashperk_cwl_ambiguity.sql","20261218100000_clashperk_cwl_ambiguity_v2.sql",
  "20261222100000_clashperk_import_timeout.sql", // settings on two ClashPerk functions only
-  "20261222120000_portable_restore_unused_plan.sql"]);
+  "20261222120000_portable_restore_unused_plan.sql",
+  "20261222180000_portable_restore_proposals.sql"]); // restore with plan proposals: suggestion base trigger and restore workers only
 // Bewusste Grind-Änderungen, die bereits auf main liegen (dort geprüft, hier nur übernommen).
 const MAIN_GRIND_HOTFIXES=new Set(["20261222081500_grind_games_gaps.sql"]); // #500: Clanspiele nach Erfassungslücken (#431)
 const MAIN_HOTFIX_FILES={".github/workflows/grind-raid-evidence-uat.yml":"b78ba4f76dd4863e5b43a35e068d689170b87241b575ce5dc59409cfd638a757"}; // #500, CI only

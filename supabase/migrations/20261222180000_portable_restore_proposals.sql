@@ -9,9 +9,10 @@ create or replace function private.cwl_capture_suggestion_base() returns trigger
 language plpgsql security definer set search_path='' as $$
 begin
  if current_setting('cwl.portable_restore_clan',true)=new.clan_id::text then
-  select profile_json into new.base_profile from public.cwl_profile_snapshots
-  where clan_id=new.clan_id and revision=new.base_revision order by created_at desc,id desc limit 1;
-  new.base_profile:=coalesce(new.base_profile,'null'::jsonb);
+  -- A baseline that the writer already carries over (TEST mirror) wins; backups contain none.
+  new.base_profile:=coalesce(new.base_profile,
+   (select profile_json from public.cwl_profile_snapshots
+    where clan_id=new.clan_id and revision=new.base_revision order by created_at desc,id desc limit 1),'null'::jsonb);
   return new;
  end if;
  select profile_json into new.base_profile from public.cwl_cloud_profiles

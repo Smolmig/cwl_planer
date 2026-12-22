@@ -25,6 +25,7 @@ insert into public.cwl_clan_member_tenure(clan_id,source_clash_tag,player_tag,fi
 insert into public.cwl_group_archives(clan_id,season,clan_tag,group_json) values('${SRC}','2026-12','${TAG}','{"season":"2026-12","clanTag":"${TAG}","clans":[{"tag":"${TAG}"},{"tag":"#2PQ0LYG"}],"rounds":[]}');
 insert into public.cwl_own_lineup_archives(clan_id,season,day,war_tag,state,team_size,lineup_json) values('${SRC}','2026-12',1,'#PY0','warEnded',1,'{"members":[{"tag":"#PY2"}]}');
 insert into public.cwl_plan_review_state(clan_id,cycle_id,locked_by) values('${SRC}',gen_random_uuid(),o);
+insert into public.cwl_plan_suggestions(clan_id,cycle_id,author_id,base_revision,suggested_profile,base_profile) values('${SRC}',gen_random_uuid(),o,5,'{"name":"Vorschlag"}','{"name":"Alter Ausgangsstand"}'),('${SRC}',gen_random_uuid(),o,3,'{"name":"Alt"}',null);
 insert into private.cwl_ranked_tournament_facts(clan_id,source_clash_tag,player_tag,season_id,group_tag,visit_number,observed_at,first_observed_at,summary) values('${SRC}','${TAG}','#PY2','28','',1,'2026-12-10','2026-12-10','{}');
 insert into public.cwl_activity_campaigns(id,clan_id,clan_tag,title,start_date,end_date,rules,official,replacement_draws) values('${CAMP}','${SRC}','${TAG}','Winter-Grind','2026-12-01','2026-12-28','[]','{"winnerTag":"#PY2"}','[{"winnerTag":"#PY8"}]');
 insert into public.cwl_goldpass_raffles(clan_id,season,clan_tag,rules,eligibility,organizer_confirmed,official,updated_by) values('${SRC}','2026-11','${TAG}','{}','{}',true,'{"winnerTag":"#PY2"}',o);
@@ -67,6 +68,7 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   `do $$ declare m text; begin begin update public.cwl_activity_campaigns set official='{"winnerTag":"#X"}' where clan_id=(select (v->'clans'->0->>'clanId')::uuid from applied); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('newDraw',m); end $$;`,
   "reset role;",
   ...tables.map(t=>`insert into out select 'cmp:${t.name}',(select h from before where n='${t.name}')||'|'||(${shape(t,NEW)});`),
+  "insert into out select 'proposals',(select string_agg(coalesce(base_profile->>'name',jsonb_typeof(base_profile)),',' order by base_revision desc) from public.cwl_plan_suggestions where clan_id="+NEW+");",
   "insert into out select 'published',published::text from private.cwl_grind_publications where campaign_id in (select id from public.cwl_activity_campaigns where clan_id="+NEW+");",
   "insert into out select 'linked',(select count(*) from public.cwl_activity_campaigns c join private.cwl_grind_player_exceptions e on e.campaign_id=c.id join private.cwl_grind_publications p on p.campaign_id=c.id where c.clan_id="+NEW+" and c.id<>'"+CAMP+"')::text||':'||(select count(*) from public.cwl_activity_campaigns where id='"+CAMP+"')::text;",
   "insert into out select 'actors',(select count(*) from public.cwl_change_events e join auth.users u on u.id=e.actor_id where e.clan_id="+NEW+" and u.email='"+ADMIN+"')::text;",
@@ -106,6 +108,7 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
  const filled=[];for(const t of tables){const [a,b]=o["cmp:"+t.name].split("|");assert.equal(b,a,t.name);if(!a.startsWith("leer"))filled.push(t.name)}
  assert.ok(filled.length>=17,"befüllte Bereiche: "+filled.length);
  const [profileId,revision,newId]=o.profile.split(" ");assert.equal(profileId,newId,"Clan-ID im Profil umgeschrieben");assert.ok(Number(revision)>=1);
+ assert.equal(o.proposals,"Alter Ausgangsstand,null","Planvorschläge behalten ihren Ausgangsstand, ein fehlender wird nicht erfunden");
  assert.equal(o.linked,"1:1","Kampagne mit Ausnahmen und Veröffentlichung im Spiegel verbunden, neue Kennung");
  assert.equal(JSON.parse(o.status1)[0].changed,false);assert.equal(JSON.parse(o.status1)[0].name,"Spiegelquelle (Spiegel)");
  assert.equal(o.role,"owner");assert.equal(o.clans,"mirror:Spiegelquelle (Spiegel)");

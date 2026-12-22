@@ -1,7 +1,7 @@
 "use strict";
 // Prüft die Ausgabe von schema-diff.sh. Erlaubt sind:
 //  - #492-Objekte (ClashPerk), neu gegenüber LIVE, nach Namen;
-//  - die bewusst geänderten Backup-/Restore-Funktionen (#46, Migration 20261222120000) und der auf main liegende
+//  - die bewusst geänderten Backup-/Restore-Funktionen (#46, Migrationen 20261222120000 und 20261222180000) und der auf main liegende
 //    Clanspiele-Hotfix #500, jeweils nur mit exakt festgehaltenem Fingerabdruck (alt und neu).
 // Alles andere, insbesondere Grind, Aktivität, Goldpass, Raffle, Kampagne und Collector, macht die Prüfung rot.
 // Nach einer beabsichtigten Änderung: schema-diff.sh ausführen und die betroffenen Zeilen hier ersetzen.
@@ -11,8 +11,8 @@ const PINNED=new Set([
  // #46 Wiederherstellung
  "fn|private.cwl_restore_witnessed_multi_member_worker(p_receipt_id uuid, p_payload jsonb, p_source_index integer, p_target_clan_ids uuid[], p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|02957a536d7ac96d8b8a0f95b5c6161f",
  "fn|private.cwl_restore_witnessed_pristine_clan_worker(p_receipt_id uuid, p_payload jsonb, p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|f3c9c2774fabfd1b23b739d414317815",
- "fn|private.cwl_restore_witnessed_multi_member_worker(p_receipt_id uuid, p_payload jsonb, p_source_index integer, p_target_clan_ids uuid[], p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|16f74e23b5100af59f9833bb8d60943d",
- "fn|private.cwl_restore_witnessed_pristine_clan_worker(p_receipt_id uuid, p_payload jsonb, p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|991e672ac1c8434c4dad38048cf1eb8e",
+ "fn|private.cwl_restore_witnessed_multi_member_worker(p_receipt_id uuid, p_payload jsonb, p_source_index integer, p_target_clan_ids uuid[], p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|9d8af87dd11a9be57408c115ad586f49",
+ "fn|private.cwl_restore_witnessed_pristine_clan_worker(p_receipt_id uuid, p_payload jsonb, p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|d0007a9baf803ebefbcac2d9b2d99f66",
  "fn|public.cwl_export_owned_backup(p_clan_ids uuid[])|40cc1ea44bbca931486596f10532d21d",
  "fn|public.cwl_export_owned_backup(p_clan_ids uuid[])|11af65479cddda23a55b8510e555cdd4",
  "fn|public.cwl_has_owned_backup_witness(p_receipt_id uuid, p_payload jsonb)|b323c816dd04bf81e33d6d7f8b2ed81f",
@@ -24,6 +24,11 @@ const PINNED=new Set([
  "fn|public.cwl_restore_witnessed_pristine_clan(p_receipt_id uuid, p_payload jsonb, p_target_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|1117537bcf6a044dd701a838147cc599",
  "fn|public.cwl_verify_owned_backup_witness(p_receipt_id uuid, p_payload jsonb, p_target_clan_ids uuid[])|aef0366b2ad763a106b0f712f4e588b4",
  "fn|public.cwl_verify_owned_backup_witness(p_receipt_id uuid, p_payload jsonb, p_target_clan_ids uuid[])|9034bb67de281042cf4969ae6cb522cc",
+ // #496 Wiederherstellung mit Planvorschlägen (Migration 20261222180000)
+ "fn|private.cwl_capture_suggestion_base()|d3dcc83edce1960910537d17b3a0caee",
+ "fn|private.cwl_capture_suggestion_base()|65955b9d37c6dedb5204022a07b492f6",
+ "fn|private.cwl_restore_witnessed_missing_history_worker(p_receipt_id uuid, p_payload jsonb, p_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|8079a16a9f06b519e9743ec74f62f874",
+ "fn|private.cwl_restore_witnessed_missing_history_worker(p_receipt_id uuid, p_payload jsonb, p_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|86c3b278e4d22b2480b9773aa02b90e7",
  // #500 (Migration 20261222081500)
  "con|private.cwl_grind_games_deltas.cwl_grind_games_deltas_check|465b076a5417869e63883896eb3651f4",
  "con|private.cwl_grind_games_deltas.cwl_grind_games_deltas_check|ebbb7f3ffe190c9306a791810cacdbea",
