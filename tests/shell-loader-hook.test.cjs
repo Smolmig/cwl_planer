@@ -110,6 +110,9 @@ test("TEST-Seite: Shell ist Standard, ?shell=0 gilt nur fuer den Aufruf, der Rue
   ({ctx,page}=await mk("cwl-planer-test.github.io"));
   await page.goto("http://cwl-planer-test.github.io/cloud-app.html?type=recovery",{waitUntil:"domcontentloaded"});await page.waitForTimeout(800);
   assert.equal(await page.locator("#app-shell-root").count(),0);
+  // an invitation link stays in the new interface (it has its own invitation dialog)
+  await page.goto("http://cwl-planer-test.github.io/cloud-app.html?invite="+"A".repeat(24),{waitUntil:"domcontentloaded"});
+  await page.waitForSelector("#app-shell-root .pl-main",{timeout:20000});
   await ctx.close();
   // LIVE host and unknown hosts: never, not even with the switch
   for(const host of ["smolmig.github.io","example.com"]){

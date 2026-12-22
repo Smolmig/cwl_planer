@@ -260,6 +260,19 @@ test("Einladungslink: nativer Dialog = alter Dialog (Vorschau, Anmeldung, Beitri
   const sb=await sess(b);
   assert.deepEqual(sb,sa,"Sitzung, Serveraufrufe, Mitgliedschaft");assert.ok(sa.rpcs.some(r=>r.name==="cwl_redeem_reusable_invite"&&r.args.p_name==="Neuling"));
   assert.deepEqual(a.errors,[]);assert.deepEqual(b.errors,[]);
+  // Start ueber den Einladungslink: die neue Oberflaeche laedt selbst und bleibt nach dem Beitritt
+  const d=await openGuest(browser,s.address().port,"?shell=1&invite="+code);
+  const own=d.locator("dialog.pl-dialog[open]");await own.waitFor({timeout:30000});
+  assert.equal(await d.evaluate(()=>document.documentElement.dataset.shell),"on");
+  assert.equal(await d.evaluate(()=>getComputedStyle(document.getElementById("inviteWelcome")).display),"none","kein zweiter Dialog");
+  await own.locator('[data-key="invite-name"]').fill("Neuling");await own.locator('[data-key="invite-login"]').click();
+  await own.locator('[data-key="invite-email"]').fill("u1@example.invalid");await own.locator('[data-key="invite-password"]').fill("geheim123");await own.locator('[data-key="invite-auth-submit"]').click();
+  await own.locator('[data-key="invite-join"]').waitFor({timeout:15000});await own.locator('[data-key="invite-join"]').click();
+  await d.waitForFunction(()=>!document.querySelector("dialog.pl-dialog[open]"),null,{timeout:15000});await d.waitForTimeout(600);
+  assert.equal(await d.evaluate(()=>document.documentElement.dataset.shell),"on");
+  assert.equal(await d.locator("body > .app").isVisible(),false,"die bisherige Oberflaeche erscheint nicht");
+  assert.ok((await sess(d)).rpcs.some(r=>r.name==="cwl_redeem_reusable_invite"));
+  assert.deepEqual(d.errors,[]);
   // Schliessen verwirft die Einladung wie im alten Dialog
   const c=await openGuest(browser,s.address().port,"?invite="+code);await mountShell(c);await c.locator("dialog.pl-dialog[open]").waitFor({timeout:15000});
   await c.keyboard.press("Escape");await c.waitForFunction(()=>!document.getElementById("inviteWelcome").classList.contains("open")&&!document.querySelector("dialog.pl-dialog[open]"));

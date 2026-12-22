@@ -471,3 +471,26 @@ test("Review 12 P2: am laufenden Clash-Kriegstag kein „Manuell als gespielt be
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });
+
+test("Laufende CWL: Plan oeffnet den naechsten Kriegstag mit der Statuszeile der Altseite; Datenstand nennt nur echte Abrufe",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const port=s.address().port,page=await openLive(browser,port);await mountShell(page);await gotoPlan(page);
+  const legacy=()=>page.evaluate(()=>({status:document.getElementById("cwlStatus").textContent}));
+  const pressed=async()=>Number((await page.locator(S+'.pl-day[aria-pressed="true"] b').textContent()).trim());
+  const L=await legacy(),next=Number(/Nächster Krieg: Tag (\d)/.exec(L.status)?.[1]);assert.ok(next>1,"Szenario: CWL mitten drin ("+L.status+")");
+  assert.equal(await pressed(),next,"naechster offener Kriegstag ist geoeffnet");
+  assert.match(await page.locator(key("day:"+next)).getAttribute("aria-label"),/Team steht fest|nächster Krieg/);
+  assert.equal(norm(await page.locator(S+".pl-pagehead .pl-sub").textContent()),"Testclan · "+norm(L.status));
+  // eigene Wahl bleibt, auch wenn neue Clash-Daten kommen
+  await page.locator(key("day:1")).click();await idle(page);assert.equal(await pressed(),1);
+  await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForTimeout(800);await idle(page);assert.equal(await pressed(),1,"Auswahl bleibt");
+  // Datenstand
+  await page.locator(key("sync")).click();
+  const pop=norm(await page.locator(".pl-statusrow").allTextContents().then(a=>a.join(" | ")));
+  assert.match(pop,/CWL bei Clash ?Aktualisiert gerade eben/);assert.doesNotMatch(await page.locator("body").innerText(),/kein Clan geladen/);
+  assert.equal(await page.locator('[data-key="refresh-api"]').count(),0,"kein Knopf, den diese Quelle nicht ausfuehren kann");
+  assert.equal(await page.locator('[data-key="refresh-db"]').isEnabled(),true,"Neuladen ist moeglich");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});

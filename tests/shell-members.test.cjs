@@ -191,7 +191,7 @@ test("Mehrfachauswahl: Teilnahme, Fix, Rotation, Rathaus, 3-Stern-Staerke und Lo
   assert.match(await shell.locator(key("bulk-del-all")).getAttribute("title"),/Filter zurücksetzen/);
   assert.equal(norm(await shell.locator(key("bulk-all")).textContent()),"Alle gefilterten auswählen");
   await shell.locator(key("bulk-all")).click();await idle(shell);
-  assert.equal(norm(await shell.locator(key("bulk-count")).textContent()),"1 Mitglieder ausgewählt","nur die angezeigten werden markiert");
+  assert.equal(norm(await shell.locator(key("bulk-count")).textContent()),"1 Mitglied ausgewählt","nur die angezeigten werden markiert");
   await shell.locator(key("bulk-none")).click();await idle(shell);
   assert.equal(norm(await shell.locator(key("bulk-count")).textContent()),"0 Mitglieder ausgewählt");
   await shell.locator(key("kader-q")).fill("");await idle(shell);

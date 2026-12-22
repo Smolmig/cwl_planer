@@ -207,7 +207,7 @@ test("P1-1: ein 5-Tage-Profil zeigt in der Shell 5 Tage, genau die Aufstellungen
   await page.waitForFunction(()=>window.__planner?.store.get().days===5,null,{timeout:15000});
   await page.evaluate(()=>window.__planner.whenIdle());
   const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getPlan().dayPlans.map(d=>[d.day,[...d.lineup]]),shell:window.__planner.store.get().plan.days.map(d=>[d.day,[...d.lineup]]),buttons:document.querySelectorAll('#app-shell-root [data-key^="day:"]').length,head:document.querySelector("#app-shell-root .pl-sub")?.textContent}));
-  assert.equal(r.legacy.length,5);assert.deepEqual(r.shell,r.legacy);assert.equal(r.buttons,5,"fuenf Tagesknoepfe, nicht sieben");assert.match(r.head,/0\/5 gespielt/);
+  assert.equal(r.legacy.length,5);assert.deepEqual(r.shell,r.legacy);assert.equal(r.buttons,5,"fuenf Tagesknoepfe, nicht sieben");assert.match(r.head,/5 Kriegstage/); // status line of the existing plan page
  }finally{await browser.close();s.close()}
 });
 test("P1-1: laufender API-Krieg fixiert Tag 1 (Planungssperre); die Shell uebernimmt das statt neu zu rechnen",{timeout:120000},async()=>{
@@ -384,7 +384,7 @@ test("Testluecken: Kriegsende-Sperre, Snapshot gespielter Tage, Fix bleibt beim 
  }finally{await browser.close();s.close()}
 });
 
-test("P2-9/P2-10: kein Mount bei Anmelde- und Einladungslinks, ?shell= wirkt nur auf TEST-/lokalen Hosts, Mount-Fehler hinterlaesst nichts",{timeout:180000},async()=>{
+test("P2-9/P2-10: kein Mount bei Anmelde-Links (Einladungen oeffnet die Shell selbst), ?shell= wirkt nur auf TEST-/lokalen Hosts, Mount-Fehler hinterlaesst nichts",{timeout:180000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const port=s.address().port,base="http://127.0.0.1:"+port+"/cloud-app.html";
@@ -393,7 +393,7 @@ test("P2-9/P2-10: kein Mount bei Anmelde- und Einladungslinks, ?shell= wirkt nur
    await ctx.addInitScript(v=>{try{if(!localStorage.getItem("cwl_planer_mobile_v9"))localStorage.setItem("cwl_planer_mobile_v9",v)}catch{}},JSON.stringify(seedApp()));
    const page=await ctx.newPage();page.errors=[];page.on("pageerror",e=>page.errors.push(e.message));await page.goto(url,{waitUntil:"domcontentloaded"});await page.waitForTimeout(2500);return page;
   };
-  for(const q of ["?shell=1#type=recovery&access_token=x","?shell=1&invite=ABCD1234","?shell=1&type=recovery"]){
+  for(const q of ["?shell=1#type=recovery&access_token=x","?shell=1&type=recovery"]){
    const page=await open(base+q);
    assert.equal(await page.locator("#app-shell-root").count(),0,"kein Mount bei "+q);
    assert.equal(await page.evaluate(()=>document.documentElement.dataset.shell||null),null);
@@ -1446,4 +1446,13 @@ test("Cloud-Clan heißt wie in der Clanliste, auch wenn der Plan noch den Origin
  const name=cloud=>workspaceFromLegacy({profile,cloud}).clan.name;
  assert.equal(name({active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,getActiveClanTag:()=>"#2PQ",getActiveClanName:()=>"United Fighters (Spiegel)"}),"United Fighters (Spiegel)");
  assert.equal(name({active:false,isOwner:()=>false,isViewer:()=>false,isPlanLocked:()=>false,getActiveClanTag:()=>null}),"United Fighters");
+});
+
+test("Datenstand: nur wirklich bekannte Abrufzeiten, kein erfundener Zeitpunkt", async () => {
+  const { syncFromLegacy } = await import(require("node:url").pathToFileURL(require("node:path").join(__dirname, "..", "planner-ui", "legacy-source.mjs")));
+  const stats = health => ({ getModel: () => ({ collectorHealth: health }) });
+  assert.deepEqual(syncFromLegacy({ active: false }, stats(null)), []);
+  assert.deepEqual(syncFromLegacy({ active: true, getFetchTimes: () => ({ rosterAt: null, live: null }) }, stats(null)), []);
+  const out = syncFromLegacy({ active: true, getFetchTimes: () => ({ rosterAt: 1000, live: { at: null, error: "offline" } }) }, stats({ last_success_at: "2026-12-22T10:00:00Z", last_error: "x" }));
+  assert.deepEqual(out.map(e => [e.id, e.lastSuccessAt, Boolean(e.lastError), e.expectedIntervalMs]), [["roster", 1000, false, null], ["cwl", null, true, null], ["wars", "2026-12-22T10:00:00Z", true, null]]);
 });
