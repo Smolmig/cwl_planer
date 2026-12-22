@@ -75,12 +75,12 @@ async function visit(page,hash){
 }
 
 // Erwartete Sperrhinweise (Anzahl "pl-lockbox" im Hauptbereich) je Rolle; nicht genannte Routen duerfen KEINEN Sperrhinweis zeigen.
-// Gast: "#/plan" zeigt je Tageskarte "Nicht gespeichert" (Gast-Profil ohne Mitglieder = Plan nicht berechenbar: Tageskarten bleiben wie in der Altseite, Bestaetigen nur mit Konto).
+// Gast ohne Mitglieder: "#/plan" zeigt statt Tageskarten einen Leerzustand (Kader zuerst) und den Gast-Hinweis, daher kein Sperrhinweis.
 const LOCKS={
  owner:{},
  editor:{"#/clan-tools/backup":1},
  viewer:{"#/plan":1,"#/clan-tools":1,"#/clan-tools/verwaltung":1,"#/clan-tools/goldpass":1,"#/clan-tools/backup":1},
- guest:{"#/plan":1,"#/einsaetze":1,"#/statistik":1,"#/statistik/spieler":1,"#/statistik/form":1,"#/statistik/vergleich":1,"#/statistik/verlauf":1,"#/statistik/ranked":1,"#/clan-tools":1,"#/clan-tools/verwaltung":1,"#/clan-tools/goldpass":1,"#/clan-tools/backup":1},
+ guest:{"#/einsaetze":1,"#/statistik":1,"#/statistik/spieler":1,"#/statistik/form":1,"#/statistik/vergleich":1,"#/statistik/verlauf":1,"#/statistik/ranked":1,"#/clan-tools":1,"#/clan-tools/verwaltung":1,"#/clan-tools/goldpass":1,"#/clan-tools/backup":1},
 };
 // Navigation je Rolle (Entscheidung 18.12.): Eigentuemer/Vize mit Clan-Tools, Beobachter/Gast mit Mehr.
 const NAV={owner:["plan","kader","einsaetze","statistik","clan-tools"],editor:["plan","kader","einsaetze","statistik","clan-tools"],viewer:["plan","kader","einsaetze","statistik","mehr"],guest:["plan","kader","einsaetze","statistik","mehr"]};

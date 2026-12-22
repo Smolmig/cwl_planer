@@ -8,7 +8,7 @@ const http=require("node:http");
 const {chromium}=require("playwright");
 const {JSDOM}=require("jsdom");
 const fake=require("./helpers/fake-supabase.cjs");
-const {extract,render}=require("../scripts/shell/extract-help.cjs");
+const {extract,render,renameTabRefs}=require("../scripts/shell/extract-help.cjs");
 const root=path.join(__dirname,"..");
 const words=t=>String(t||"").match(/[\p{L}\p{N}]+/gu)||[];
 const segText=segs=>segs.map(x=>typeof x==="string"?x:x.b).join("");
@@ -25,7 +25,7 @@ test("Hilfetexte: kein Wort der bestehenden Hilfe geht verloren oder kommt dazu 
  const doc=legacyDoc(),view=doc.getElementById("view-help");
  view.innerHTML=view.innerHTML.replace(/<\/(?:b|strong|div|p|h4|span|button)>/g,m=>m+" ").split("\\n").join(" "); // Woerter nicht an Tag-Grenzen verkleben; ein verirrtes "\n" im Altmarkup (sichtbarer Fehler der Altseite) wird nicht uebernommen
  for(const sel of [".section-title","#helpInstallOpen"])view.querySelectorAll(sel).forEach(e=>e.remove()); // Seitenrahmen der Altseite (Titel, Zurueck, Installationsknopf)
- const legacy=words(view.textContent);
+ const legacy=words(renameTabRefs(view.textContent.replace(/\s+/g," ")));
  // headings of the old page that are not the title of a topic (they are the section names of the shell)
  const titles=new Set(LEGACY_HELP.filter(t=>!t.titleSynthetic).map(t=>words(t.title).join(" ")));
  const h4=[...view.querySelectorAll("h4")].map(e=>words(e.textContent).join(" ")).filter(x=>!titles.has(x));

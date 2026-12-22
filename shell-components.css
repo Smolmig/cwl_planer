@@ -191,7 +191,9 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-spark circle{fill:var(--pl-gold)}
 .pl-spark text{fill:var(--pl-faint);font-size:10px}
 .pl-helplayout{display:grid;gap:var(--pl-gap)}
-@media (min-width:900px){.pl-helplayout{grid-template-columns:260px minmax(0,1fr);align-items:start}}
+@media (min-width:900px){.pl-helplayout{grid-template-columns:260px minmax(0,1fr);align-items:start}
+  /* #46: the chosen article stays in view while the long topic list scrolls. */
+  .pl-helplayout>[data-key="help-content"]{position:sticky;top:96px;max-height:calc(100vh - 112px);overflow:auto}}
 .pl-steps{counter-reset:s;display:grid;gap:8px;padding:0;margin:0;list-style:none}
 .pl-steps li{counter-increment:s;display:flex;gap:10px;align-items:flex-start}
 .pl-steps li::before{content:counter(s);flex:none;width:24px;height:24px;border-radius:50%;background:var(--pl-gold-soft);border:1px solid var(--pl-gold-line);color:var(--pl-gold-text);display:grid;place-items:center;font-size:12px;font-weight:700;margin-top:1px}
@@ -221,7 +223,10 @@ button.pl-row:hover .pl-row-title,.pl-row:hover .pl-row-title{color:var(--pl-gol
 .pl-seg button{min-height:var(--pl-touch)}
 .pl-toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--pl-nav-h) + 20px + env(safe-area-inset-bottom));display:none;z-index:70;max-width:min(420px,calc(100vw - 24px));padding:12px 16px;background:var(--pl-panel);border:1px solid var(--pl-line-strong);border-radius:12px;box-shadow:0 16px 50px #0007;font-size:13px}
 @media (min-width:900px){.pl-toast{bottom:24px}}
-.pl-brand{min-height:var(--pl-touch);min-width:var(--pl-touch);padding:5px 0}
+.pl-brand{min-height:var(--pl-touch);min-width:var(--pl-touch);padding:5px 0;flex:none}
+/* #46: the brand never overlaps the clan switch; where the top navigation needs the room, only the mark stays. */
+@media (min-width:900px){.pl-header-in{gap:8px}.pl-header-in .pl-navbtn{padding:8px 10px;gap:6px}}
+@media (min-width:900px) and (max-width:1279px){.pl-brand small,.pl-brand span:nth-child(2){display:none}.pl-header-in{gap:6px}}
 .pl-sync{min-width:var(--pl-touch);justify-content:center}
 /* Seven day buttons stay >=44px wide: on very narrow phones the bar scrolls instead of shrinking the targets. */
 .pl-daybar{grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(var(--pl-touch),1fr);overflow-x:auto;scrollbar-width:none;padding:2px}
@@ -1170,3 +1175,16 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 .pl-msg-files summary{min-height:var(--pl-touch);display:flex;align-items:center;cursor:pointer}
 .pl-msg-files li{overflow-wrap:anywhere;padding:4px 0;border-top:1px solid var(--pl-line)}
 .pl-ask-actions{position:sticky;bottom:0;padding:10px 0;background:var(--pl-panel)}
+
+/* #46: quiet hover feedback on things that can be pressed (never on static cards); duration follows reduced motion. */
+@media (hover:hover){
+  button.pl-row{transition:color var(--pl-fast),background-color var(--pl-fast)}
+  button.pl-row:hover{background:var(--pl-hover)}
+  .pl-day{transition:background-color var(--pl-fast),border-color var(--pl-fast)}
+  .pl-day:hover:not([aria-pressed=true]){background:var(--pl-hover);border-color:var(--pl-line-strong)}
+}
+/* One failure message is enough: the emergency line already says that the Clash comparison failed. */
+.pl-app [data-key="roster-panel"]:has([data-key="roster-emergency-status"]:not([hidden])) [data-key="roster-auto-status"]{display:none}
+/* #46: on small phones the clan name gets the room of the decorative swap icon. */
+@media (max-width:359px){.pl-header-in [data-key=hdr-account]{display:none}}
+@media (max-width:419px){.pl-header-in .pl-clanchip{padding:6px 8px}.pl-header-in .pl-clanchip:has(span:not(:empty)) svg{display:none}}

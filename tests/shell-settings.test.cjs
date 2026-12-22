@@ -8,6 +8,7 @@ const path=require("node:path");
 const http=require("node:http");
 const {chromium}=require("playwright");
 const fake=require("./helpers/fake-supabase.cjs");
+const {renameTabRefs}=require("../scripts/shell/extract-help.cjs"); // Tabname "Mitglieder" heisst in der Shell "Kader"
 const root=path.join(__dirname,"..");
 
 function serve(){
@@ -61,10 +62,10 @@ test("Texte: Regel-, Profil- und Backuptexte stehen unveraendert in der bestehen
  const block=src.slice(src.indexOf("export const SETTINGS_COPY"),src.indexOf("const report"));
  const lits=[...block.matchAll(/:\s*"((?:[^"\\]|\\.)+)"/g)].map(m=>m[1].replace(/\\"/g,'"')).filter(t=>t.length>=14);
  assert.ok(lits.length>=14,"Texte gefunden: "+lits.length);
- const sources=html+fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8")+fs.readFileSync(path.join(root,"cloud-backups.mjs"),"utf8");
+ const sources=renameTabRefs((html+fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8")+fs.readFileSync(path.join(root,"cloud-backups.mjs"),"utf8")).replace(/\s+/g," "));
  for(const t of lits){
   // "🔒 " und Gedankenstrich-Varianten stehen in der Seite am Stueck; Zeilenumbrueche des Quelltexts ignorieren
-  assert.ok(sources.replace(/\s+/g," ").includes(t),"fehlt in der bestehenden Seite: "+t);
+  assert.ok(sources.includes(t),"fehlt in der bestehenden Seite: "+t);
  }
 });
 

@@ -2,17 +2,21 @@
 "use strict";
 // Extracts the help text of the existing app (#view-help in cloud-app.html) into planner-ui/help-legacy.mjs, so the shell shows the SAME
 // content natively (no embedded old page). The text stays word for word; tests compare it with the old page (drift = red).
+// Only exception: references to the old tab name "Mitglieder" read "Kader", the name of that tab in the shell (renameTabRefs).
 // Usage: node scripts/shell/extract-help.cjs [--check]   (needs jsdom, as the other test tools)
 const fs = require("node:fs");
 const path = require("node:path");
 const root = path.join(__dirname, "..", "..");
 const out = path.join(root, "planner-ui", "help-legacy.mjs");
 
+// Navigation references only; "Mitglieder" as the people of a clan stays.
+const renameTabRefs = s => s.replace(/„Mitglieder“/g, "„Kader“").replace(/Mitglieder(?=\s*→|-Tab\b)/g, "Kader").replace(/(Kaderempfehlungen unter )Mitglieder\b/g, "$1Kader");
+
 function extract() {
   const { JSDOM } = require("jsdom");
   const doc = new JSDOM(fs.readFileSync(path.join(root, "cloud-app.html"), "utf8")).window.document;
   const page = doc.querySelector("#view-help .help-page");
-  const sp = s => s.replace(/\s+/g, " ");
+  const sp = s => renameTabRefs(s.replace(/\s+/g, " "));
   // inline content: plain text and bold runs ({b})
   const segs = el => { const r = []; (function walk(n) { for (const c of n.childNodes) { if (c.nodeType === 3) r.push(sp(c.textContent)); else if (/^(B|STRONG)$/.test(c.tagName)) r.push({ b: sp(c.textContent) }); else walk(c); } })(el);
     const m = []; for (const x of r) { if (typeof x === "string" && typeof m[m.length - 1] === "string") m[m.length - 1] += x; else m.push(x); }
@@ -51,7 +55,7 @@ function extract() {
 }
 
 function render(topics) {
-  return `// GENERIERT aus #view-help in cloud-app.html durch scripts/shell/extract-help.cjs. Nicht von Hand ändern.\n// Hilfetexte der bestehenden App, wortgleich. Block: { p: Segmente } Absatz, { li: Segmente, n } Schritt; Segment: Text oder { b: Text } (fett).\nexport const LEGACY_HELP = Object.freeze(${JSON.stringify(topics, null, 1)});\n`;
+  return `// GENERIERT aus #view-help in cloud-app.html durch scripts/shell/extract-help.cjs. Nicht von Hand ändern.\n// Hilfetexte der bestehenden App, wortgleich (nur der Tabname „Mitglieder“ heißt hier „Kader“). Block: { p: Segmente } Absatz, { li: Segmente, n } Schritt; Segment: Text oder { b: Text } (fett).\nexport const LEGACY_HELP = Object.freeze(${JSON.stringify(topics, null, 1)});\n`;
 }
 
 if (require.main === module) {
@@ -59,4 +63,4 @@ if (require.main === module) {
   if (process.argv.includes("--check")) { if (!fs.existsSync(out) || fs.readFileSync(out, "utf8") !== text) { console.error("help-legacy.mjs weicht von #view-help ab. Bitte node scripts/shell/extract-help.cjs ausführen."); process.exit(1); } console.log("help-legacy.mjs aktuell."); }
   else { fs.writeFileSync(out, text); console.log("Geschrieben:", out, extract().length, "Themen"); }
 }
-module.exports = { extract, render };
+module.exports = { renameTabRefs, extract, render };

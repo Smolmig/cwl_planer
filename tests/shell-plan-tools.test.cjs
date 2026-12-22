@@ -285,7 +285,10 @@ test("Plan nicht berechenbar: Tagesleiste, Bestaetigen, Zuruecksetzen und Kopier
   assert.equal(await legacy.evaluate(()=>lastPlan.ok),false,"Altseite: Plan nicht berechenbar");
   const conflict=await legacy.evaluate(()=>lastPlan.conflicts[0]);assert.match(conflict,/^Tag 1: Nur 2 von 15 benötigten Spielern verfügbar\./);
   await clip(shell);await mountShell(shell);await gotoPlan(shell);
-  assert.match(norm(await shell.locator(S+".pl-banner").filter({hasText:"Plan nicht berechenbar"}).first().textContent()),new RegExp("Plan nicht berechenbar.*"+conflict.slice(0,20)));
+  assert.match(norm(await shell.locator(S+".pl-banner").filter({hasText:"Plan nicht berechenbar"}).first().textContent()),new RegExp("Plan nicht berechenbar.*Tag 1–7: "+conflict.replace(/^Tag 1: /,"").slice(0,20)));
+  // Gleicher Konflikt an mehreren Tagen steht einmal mit den Tagen, nicht je Tag wiederholt.
+  const {condenseDays}=await import("../planner-ui/views/plan.mjs");
+  assert.deepEqual(condenseDays(["Tag 2: A. Tag 3: A.","Tag 1: B.","Tag 5: A.","Sonstiges","Sonstiges"].map(m=>m)),["Tag 2 und 3, 5: A.","Tag 1: B.","Sonstiges"]);
   for(const k of ["day:1","day:7","plan-manage","dayview:all","lock","why:1","copy"])assert.equal(await shell.locator(key(k)).count(),1,"vorhanden: "+k);
   const legacyButtons=await legacy.evaluate(()=>[...document.querySelectorAll("#view-plan button")].filter(b=>b.offsetParent).map(b=>b.textContent.replace(/\s+/g," ").trim()));
   for(const label of ["Gesamtplan kopieren","↻ Planung zurücksetzen","Manuell als gespielt bestätigen"])assert.ok(legacyButtons.includes(label),"Altseite bietet: "+label);

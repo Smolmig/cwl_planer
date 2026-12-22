@@ -82,7 +82,7 @@ export function createShell(root, ctx) {
     const state = ctx.state;
     const body = h("div", { class: "pl-stack" }, h("div", { class: "pl-pop-title" }, h("b", { text: "Darstellung" })),
       h("div", { style: "padding:0 6px" }, segmented(THEME_OPTIONS, ctx.theme.mode, v => { ctx.theme.set(v); ctx.set({ themeMode: v }); pop.close(); }, { label: "Darstellung", key: "gear-theme", role: "group" })),
-      list([row({ title: "Clan wechseln", lead: "swap", onClick: () => { pop.close(); openClanSwitch(); }, key: "gear-clan" }), row({ title: "Hilfe", lead: "help", onClick: () => { pop.close(); ctx.navigate("hilfe"); }, key: "gear-help" }), row({ title: "Alle Einstellungen", lead: "gear", chevron: true, onClick: () => { pop.close(); ctx.navigate("einstellungen"); }, key: "gear-all" })]),
+      list([row({ title: "Clan wechseln", lead: "swap", onClick: () => { pop.close(); openClanSwitch(); }, key: "gear-clan" }), row({ title: "Clan & Konto", lead: "user", onClick: () => { pop.close(); ctx.navigate("clan-konto"); }, key: "gear-account" }), row({ title: "Hilfe", lead: "help", onClick: () => { pop.close(); ctx.navigate("hilfe"); }, key: "gear-help" }), row({ title: "Alle Einstellungen", lead: "gear", chevron: true, onClick: () => { pop.close(); ctx.navigate("einstellungen"); }, key: "gear-all" })]),
       h("div", { class: "pl-hint", style: "padding:0 10px 6px", text: state.role === "guest" ? "Gast" : ROLE_LABEL[state.role] + " · " + (state.clan?.name || "kein Clan") }));
     const pop = openPopover(anchor, body);
   }

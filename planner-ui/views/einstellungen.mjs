@@ -33,8 +33,12 @@ export function renderEinstellungen(ctx) {
     surface({ title: "Clan wechseln", flush: true }, state.role === "guest" ? h("p", { class: "pl-muted", style: "padding:14px", text: "Als Gast gibt es einen Clan pro Sitzung. Lade einen anderen Tag, um zu wechseln." }) : list(ctx.clanChoices().map(c => row({ title: c.name, sub: c.tag || "ohne Tag", lead: "tools", trail: c.active ? chip("Aktiv", "good", "check") : null, onClick: () => ctx.switchClanChoice(c), key: "sw:" + (c.tag || c.id) }))))),
     h("div", { class: "pl-stack" },
     ...(ctx.source.settings ? [surface({ title: "Plan und Daten", flush: true }, list([
-      row({ title: "CWL-Regeln & Grunddaten", sub: "Kriegsgröße, Anzahl der Tage, automatische Mitgliederpflege", lead: "gear", chevron: true, onClick: () => ctx.navigate("einstellungen", "regeln"), key: "set-rules" }),
-      row({ title: "Clanprofile", sub: "Lokale Clanprofile verwalten", lead: "tools", chevron: true, onClick: () => ctx.navigate("einstellungen", "profile"), key: "set-profiles" }),
+      row({ title: "Clan & Konto", sub: "Clans, Zugänge, Einladungen und Anmeldung", lead: "user", chevron: true, onClick: () => ctx.navigate("clan-konto"), key: "set-account" }),
+      // A Clash-linked clan gets war size and length from Clash; a signed-in cloud account has no local profiles to manage.
+      ...(ctx.source.settings.config?.()?.apiLinked ? [] : [
+      row({ title: "CWL-Regeln & Grunddaten", sub: "Kriegsgröße, Anzahl der Tage, automatische Mitgliederpflege", lead: "gear", chevron: true, onClick: () => ctx.navigate("einstellungen", "regeln"), key: "set-rules" })]),
+      ...(ctx.source.settings.profiles?.()?.cloud ? [] : [
+      row({ title: "Clanprofile", sub: "Lokale Clanprofile verwalten", lead: "tools", chevron: true, onClick: () => ctx.navigate("einstellungen", "profile"), key: "set-profiles" })]),
       row({ title: "Backup & Import", sub: "Daten sichern, wiederherstellen und Plan-Dateien einlesen.", lead: "backup", chevron: true, onClick: () => ctx.navigate("einstellungen", "backup"), key: "set-backup" })]))] : []),
     surface({ title: "Archiv, Hilfe und App", flush: true }, list([
       ...(state.variant === "B" ? [row({ title: "CWL-Archiv", sub: "Vergangene CWLs, Kriegstage und Einsätze", lead: "archive", chevron: true, onClick: () => ctx.navigate("archiv"), key: "set-archiv" })] : []), // variant A has it under "Mehr"
