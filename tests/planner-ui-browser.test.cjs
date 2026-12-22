@@ -677,7 +677,7 @@ test("played lineups keep their snapshot (rename, RH change, leaving), full size
     await p.locator('[data-key="day:2"]').click();await p.waitForSelector('[data-key="unlock"]');
     const shown=await p.locator(".pl-lineup").textContent();
     assert.ok(shown.includes(info.name)&&!shown.includes("Umbenannt"),"played day shows the frozen name");
-    assert.ok(shown.includes("RH"+info.th),"and the frozen town hall");
+    assert.ok(shown.includes("RH "+info.th),"and the frozen town hall");
     await go(p,"kader");assert.match(await p.locator("main").textContent(),/Umbenannt/,"the current roster shows the new name");
     // incomplete lineups are rejected
     const before=await p.evaluate(()=>window.__planner.store.get().playedDays.join());

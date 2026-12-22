@@ -23,7 +23,8 @@ edit("cloud-app.html","<head>",`<head>
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
-<script>if(location.origin!=="${origin}")location.replace("about:blank");</script>`);
+<script>if(location.origin!=="${origin}")location.replace("about:blank");
+window.CWLEnvironmentNotice="Testseite: Abrufe bei Clash sind hier gesperrt, deshalb ist „Abgleich fehlgeschlagen“ normal. Werte kommen aus der Labor-Simulation, einem Import oder deiner Eingabe.";</script>`);
 edit("cloud-sync.mjs","const sb=createClient",`if(location.origin!=="${origin}")throw Error("Falsche Testadresse");
 const sb=createClient`);
 edit("cloud-sync.mjs","detectSessionInUrl:true","detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'");

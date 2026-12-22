@@ -1,6 +1,6 @@
 import { h } from "../dom.mjs";
 import { surface, list, row, field, chip, button, check, banner, isUnwired } from "../components/ui.mjs";
-import { topicsFor, searchHelp, legacyTopics, sectionsOf, segmentsText } from "../help-content.mjs";
+import { topicsFor, searchHelp, legacyTopics, sectionsOf, segmentsText, matchSnippet, forRole } from "../help-content.mjs";
 import { LEGACY_HELP } from "../help-legacy.mjs";
 
 const runs = segs => (segs || []).map(x => (typeof x === "string" ? x : h("strong", { text: x.b })));
@@ -19,7 +19,7 @@ export function topicBody(t) {
 export function renderHilfe(ctx) {
   const { state } = ctx;
   const q = state.help.query;
-  const TOPICS = [...topicsFor(ctx.source), ...legacyTopics(LEGACY_HELP, { cloud: state.role !== "guest" && !state.localProfile })], topicById = id => TOPICS.find(t => t.id === id) || null;
+  const TOPICS = forRole([...topicsFor(ctx.source), ...legacyTopics(LEGACY_HELP, { cloud: state.role !== "guest" && !state.localProfile })], state.role), topicById = id => TOPICS.find(t => t.id === id) || null;
   const found = searchHelp(q, TOPICS);
   const page = h("div", { class: "pl-page" });
   page.append(h("div", { class: "pl-pagehead" }, h("div", {}, h("span", { class: "pl-eyebrow", text: "Hilfe" }), h("h1", { text: "Hilfe und Fragen" }), h("p", { class: "pl-sub", text: "Kurze Antworten zu dem, was du gerade tun willst." })),
@@ -28,7 +28,7 @@ export function renderHilfe(ctx) {
   const nav = h("div", { class: "pl-stack" }, surface({}, field({ label: "Hilfe durchsuchen", id: "help-q", value: q, placeholder: "z. B. Gast, Backup, Statistik", key: "help-q", onInput: v => ctx.set(s => ({ help: { ...s.help, query: v, topic: null } })) })),
     ...sectionsOf(TOPICS).map(sec => { const items = found.filter(t => t.section === sec); if (!items.length) return null;
       const choose = t => { ctx.set(s => ({ help: { ...s.help, topic: t.id } })); if (matchMedia?.("(max-width: 899px)").matches) requestAnimationFrame(() => document.querySelector('[data-key="help-content"]')?.scrollIntoView?.({ block: "start" })); };
-      const body = list(items.map(t => row({ title: t.title, onClick: () => choose(t), key: "topic:" + t.id, chevron: true })));
+      const body = list(items.map(t => row({ title: t.title, sub: q ? matchSnippet(t, q) || null : null, onClick: () => choose(t), key: "topic:" + t.id, chevron: true })));
       // long lists stay folded unless searched or holding the open topic
       const open = Boolean(q) || sec === selected.section || sec === sectionsOf(TOPICS)[0];
       return h("details", { class: "pl-surface pl-flush pl-help-sec", "data-key": "help-sec:" + sec, open: open || null }, h("summary", { class: "pl-help-sec-h", text: sec + " (" + items.length + ")" }), body); }),

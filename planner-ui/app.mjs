@@ -6,7 +6,7 @@ import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
 import { openDialog, button, enableSpotlight, iconButton } from "./components/ui.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
-import { topicsForContext, topicsFor, topicById } from "./help-content.mjs";
+import { topicsForContext, topicsFor, topicById, forRole } from "./help-content.mjs";
 import { createEmptySource, assertSource } from "./source.mjs";
 import { installRegistry, createExtensionHost } from "./extensions.mjs";
 import { manualRefreshPolicy, sameAutoRosterScope } from "./data-status.mjs";
@@ -152,7 +152,7 @@ export async function mountPlanner(root, opts = {}) {
     },
     async openHelpContext(route) {
       const { contextHelpBody } = await import("./views/hilfe.mjs");
-      const dlg = openDialog({ title: "Hilfe zu dieser Ansicht", body: contextHelpBody(topicsForContext(route, topicsFor(source)), () => { dlg.close(); ctx.navigate("hilfe"); }) });
+      const dlg = openDialog({ title: "Hilfe zu dieser Ansicht", body: contextHelpBody(topicsForContext(route, topicsFor(source)).filter(t => t.id !== "start-guest" || store.get().role === "guest"), () => { dlg.close(); ctx.navigate("hilfe"); }) });
     },
     openHelpTopic(id) { store.set(s => ({ help: { ...s.help, topic: id, query: "" } })); ctx.navigate("hilfe"); },
     async openReport() {

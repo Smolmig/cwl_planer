@@ -181,7 +181,9 @@ test("Clash-Clan: kein manueller Neustart, Plan-Rotation (ohne Clash), Leistungs
   const lines=async(metric)=>{await page.locator(key("plan-metric")).selectOption(metric);await idle(page);
    assert.equal(await page.evaluate(()=>CWLCloud.getPlanMetricPreference()),metric,"Einstellung gespeichert wie in der Altseite");
    assert.equal(await page.evaluate(()=>document.getElementById("planMetricSelect").value),metric,"Altseite zeigt dieselbe Auswahl");
-   const shellLines=(await page.locator(S+`[data-perf-id="${first}"] .pl-perf-line`).allTextContents()).map(norm);
+   // a "no data" line that is the same for everybody stands once above the lineup; with the player's own lines it is the legacy card again
+   const common=norm(await page.locator(S+'[data-key="perf-common:2"]').allTextContents().then(x=>x.join(""))).replace(/^Für alle Spieler dieses Tages: /,"");
+   const shellLines=[...(common?common.split(/ · (?=CWL aktuell:)/):[]),...(await page.locator(S+`[data-perf-id="${first}"] .pl-perf-line`).allTextContents()).map(norm)];
    const legacyLines=await page.evaluate(id=>[...document.querySelectorAll(`#planDays .day-card:nth-child(2) .plan-performance-value[data-plan-performance-id="${id}"] span`)].map(n=>n.textContent.replace(/\s+/g," ").trim()),first);
    assert.deepEqual(shellLines,legacyLines);return shellLines};
   const combined=await lines("combined"),current=await lines("current-cwl");

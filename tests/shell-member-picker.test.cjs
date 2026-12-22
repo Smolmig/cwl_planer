@@ -102,8 +102,8 @@ test("Mehrfachauswahl: Rathaus per Raster-Dialog (schmal) setzt oder entfernt be
  try{
   const page=await openAt(browser,s.address().port,{width:390,height:844});await mountShell(page);await go(page,"#/kader",bare("kader-q"));
   await page.locator(key("m-select")).click();await idle(page);
-  assert.equal(await page.locator(key("bulk-th")).isVisible(),false);assert.equal(await page.locator(key("bulk-th-picker")).isVisible(),true);assert.equal(await page.locator(key("bulk-th-picker")).isDisabled(),true,"ohne Auswahl gesperrt");
-  await page.locator(key("bulk-all")).click();await idle(page);assert.equal(await page.locator(key("bulk-th-picker")).isDisabled(),false);
+  assert.equal(await page.locator(key("bulk-th")).isVisible(),false);assert.equal(await page.locator(key("bulk-th-picker")).isVisible(),false,"ohne Auswahl ist die Aenderung ausgeblendet");assert.equal(await page.locator(key("bulk-th-picker")).isDisabled(),true,"ohne Auswahl gesperrt");
+  await page.locator(key("bulk-all")).click();await idle(page);assert.equal(await page.locator(key("bulk-th-picker")).isDisabled(),false);assert.equal(await page.locator(key("bulk-th-picker")).isVisible(),true);
   const legacyBulk=await page.evaluate(()=>{openTownHallPicker(null,()=>{});const l=[...document.querySelectorAll("#townHallPickerGrid .townhall-choice")].map(b=>b.textContent);closeTownHallPicker();return l});
   await page.locator(key("bulk-th-picker")).click();await page.waitForSelector(bare("choice-grid"));assert.deepEqual((await labels(page)).map(x=>x.replace("*","")),legacyBulk,"gleiche Optionen wie im Dialog der Altseite");
   await page.locator(bare("choice:16")).click();await page.waitForFunction(()=>!document.querySelector('[data-key="choice-grid"]'));await idle(page);

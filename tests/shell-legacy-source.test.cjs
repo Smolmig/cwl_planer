@@ -490,7 +490,8 @@ test("N-P2: Einsaetze der Shell = Zeilen der bestehenden Einsaetze-Ansicht (lauf
   await page.evaluate(()=>{location.hash="#/einsaetze"});await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getSummary(),shown:Object.fromEntries([...document.querySelectorAll('#app-shell-root [data-key^="fair:"]')].map(e=>[e.dataset.key.slice(5),e.textContent]))}));
   assert.ok(r.legacy.length>=15);
-  for(const row of r.legacy){const t=r.shown[row.id];assert.ok(t,"Zeile fuer "+row.name);assert.ok(t.includes(`${row.played} gespielt · ${row.open} geplant · ${row.count}/7`),t+" != "+JSON.stringify(row));}
+  for(const row of r.legacy){const t=r.shown[row.id];assert.ok(t,"Zeile fuer "+row.name);// numbers read from attacks are named as attacks (executed/open), others as days (played/planned)
+   assert.ok(t.includes(`${row.played} ${row.fromAttacks?"ausgeführt":"gespielt"} · ${row.open} ${row.fromAttacks?"offen":"geplant"} · ${row.count}/7`),t+" != "+JSON.stringify(row));}
   // the running war is NOT played yet: nobody shows a played count from the API lock alone
   assert.ok(r.legacy.every(x=>x.played===0)||r.legacy.some(x=>x.fromAttacks),"gespielt nur aus belegten Angriffen oder bestaetigten Tagen");
  }finally{await browser.close();s.close()}
@@ -643,7 +644,7 @@ test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version
   const summary=await page.evaluate(()=>window.CWLLegacy.getSummary());
   for(const r of summary.filter(x=>x.participating).slice(0,3)){
    const line=(await page.locator('#app-shell-root [data-key="fair:'+r.id+'"]').first().innerText()).replace(/\s+/g," ");
-   assert.ok(line.includes(`${r.played} gespielt`)&&line.includes(`${r.open} geplant`),line);
+   assert.ok(line.includes(`${r.played} ${r.fromAttacks?"ausgeführt":"gespielt"}`)&&line.includes(`${r.open} ${r.fromAttacks?"offen":"geplant"}`),line);
   }
   // unknown numbers are shown as dash, never as 0
   const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.74.0");return typeof renderEinsaetze});

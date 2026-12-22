@@ -150,6 +150,8 @@ test("Mehrfachauswahl: Teilnahme, Fix, Rotation, Rathaus, 3-Stern-Staerke und Lo
   assert.equal(await shell.locator(key("bulkbar")).count(),0,"Leiste erst nach Mehrfachauswahl");
   await shell.locator(key("m-select")).click();await idle(shell);
   assert.equal(await shell.locator(key("bulk-part-on")).isDisabled(),true,"ohne Auswahl sind die Aenderungen gesperrt");
+  assert.equal(await shell.locator(key("bulk-actions")).isVisible(),false,"ohne Auswahl nehmen die Aenderungen keinen Platz weg");
+  assert.equal(await shell.locator(key("bulk-del-all")).isVisible(),true,"den ganzen Kader loeschen steht getrennt darunter");
   assert.equal(norm(await shell.locator(key("bulk-count")).textContent()),"0 Mitglieder ausgewählt");
   await shell.locator(key("sel:a4")).check();await idle(shell);
   await shell.locator(key("m-select")).click();await idle(shell);await shell.locator(key("m-select")).click();await idle(shell);
