@@ -5,32 +5,26 @@ Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Aus
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 22.12.2026: TEST-Kandidat in Arbeit (#496, Branch `claude/project-thread-mrqzje`)
+## Aktiver Stand – 22.12.2026, 14:30 MEZ: neuer Stand auf TEST (#496, Branch `claude/project-thread-mrqzje`, Draft)
 
-Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Status: **implementiert, lokal getestet, einmal unabhängig geprüft (Befunde behoben, Nachprüfung läuft); nicht gemergt, nicht auf TEST, nicht auf LIVE**. TEST zeigt weiter App `84e52305` (Schema `20261218100000`). main-Hotfix #500 ist übernommen. Keine Supabase-Schreibzugriffe, keine Löschung von Projektdaten.
+Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Nicht gemergt, LIVE unverändert, keine LIVE-Daten übertragen, noch keine Praxisabnahme.
 
-**Abnahmeliste** (LIVE v1.74.0 ist die Referenz; „lokal“ = Chromium gegen eine lokale Datenbank mit den Produktmigrationen, ohne Edge-Funktionen und ohne WebKit):
+**Auf TEST veröffentlicht** (von Oliver am 22.12. freigegeben, inkl. Migrationen): App `d5349581876426a8a0f42b5411660d05436f1e6d`, Testrepo `e1ae818`, Schema `20261222120000` (Migrationen 0011–0014 angewendet, [Lauf](https://github.com/cwl-planer-test/cwl-planer-test.github.io/actions/runs/51046280730)), Migrationsbaum `49ac54044907fcb9d3efa893be44949fe05aa19e`. 185 Dateien bytegleich geprüft. Rückfall: App `84e52305`, Testrepo `30e11a82`.
 
-| Ablauf | Soll | Ergebnis | Nachweis | Offen |
-|---|---|---|---|---|
-| Clanwechsel | Auswahl erscheint, Daten wechseln | lokal erfüllt | `a8567f7c` | TEST |
-| ClashPerk-Import einzeln/mehrfach → Speichern → Statistik | wie Vorschau übernommen | lokal erfüllt mit echten Exporten (200 Kriege, 4 161 Angriffe); Ursache war ein Zeitlimit | `e19e674a`, Migration `20261222100000` | TEST-Migration 0011; TEST-Zeitverhalten |
-| Erneuter Import | keine Doppelten | lokal erfüllt (19 Dateien, Zahlen unverändert, „Keine neuen … Daten“) | lokaler Lauf 22.12. | TEST |
-| Backup → Wiederherstellen | nie bestehenden Clan überschreiben, Ziel unbenutzter/Ersatzclan | lokal erfüllt inkl. Herkunftsprüfung | `10fdca61`, `76378376`, Migration `20261222120000` | TEST-Migration 0012 |
-| Kader → Plan → Einsätze | wie LIVE | lokal erfüllt, alle Rollen | Shell-Tests, Rundgang | laufende CWL: erst TEST-Labor bzw. echte Januar-CWL |
-| CWL-Archiv | wie LIVE | nur leer bzw. mit Fixtures geprüft | `tests/shell-season-archive.test.cjs` | mit Spiegeldaten auf TEST |
-| Clanverwaltung, Goldpass, Grind | wie LIVE | Ansichten rendern, Logik unverändert | Shell-Tests, Rundgang | echte Auslosung nie produktiv testen; Clash-Ränge brauchen Edge-Funktion (TEST hat keine) |
-| Gast → Anmeldung → Clanwahl | lokaler Entwurf, gesperrte Statistik | lokal erfüllt | `tests/shell-roles.test.cjs`, Rundgang | echter Login auf TEST |
-| Darstellung 320–2560, Dunkel/Hell | #46-Praxisfeedback | lokal in Chromium geprüft, Funde behoben | Commits `3371d126`…`baf2c99a` | iPhone Safari/PWA, WebKit nur per CI, Sichtprüfung durch Oliver |
-| LIVE-Spiegel (#494) | einseitig, temporär, keine Rückschreibung | lokal erfüllt (4 547 Zeilen in 1,3 s) | `a6fa5188`, `scripts/staging/mirror/` | TEST-Migration 0013; echte Datenübertragung nur mit eigener Freigabe |
+**Geprüft an diesem Stand:**
+- CI grün (37 Erfolge, 1 übersprungen).
+- [Prüflauf auf TEST](https://github.com/Smolmig/cwl_planer/actions/runs/51066656520) (Chromium und WebKit): Ansichten je Rolle und Größe ohne Befunde, ClashPerk-Import in der neuen Oberfläche (8 Kriege, 8 Angriffe, 2 Missed, 44 Belege; 4,6 s / 6,1 s, zurückgelesen), Backup → Wiederherstellung 2,6 s. 80 absichtlich gesperrte Clash-Abrufe (Sicherheitsrichtlinie).
+- [TEST-Labor-Prüflauf](https://github.com/Smolmig/cwl_planer/actions/runs/51066661239) bestanden.
 
-**LIVE-Spiegel in Kürze:** `scripts/staging/mirror/live-export.sql` ist eine einzige lesende Abfrage, die Oliver im SQL-Editor von LIVE mit dem eigenen Clantag und der eigenen Anmelde-E-Mail ausführt (nur Clans dieses Kontos); das Ergebnis lädt er im TEST-Labor unter „LIVE-Spiegel“ hoch (Vorschau, dann „SPIEGELN“). Gespiegelte Clans erfassen nichts selbst und können keine Ziehung auslösen.
+**Seit dem ersten Deployment behoben** (Praxisfeedback [#46](https://github.com/Smolmig/cwl_planer/issues/46), PR-Kommentare 7949393158, 7950522894, 7950791042): Wahl der Oberfläche vor dem ersten Bild (kein Aufblitzen der alten); „Zur Anmeldung“ und „Clan verbinden“ bleiben in der neuen Oberfläche, `?shell=0` wird auf TEST nicht mehr gemerkt und ein gespeichertes `0` entfernt; eingeklappte Aufstellung wirklich unsichtbar; kein iOS-Zoom bei Eingaben; Start-/Wechselbildschirm im neuen Design; „Gesamtplan kopieren“ liefert denselben Text wie LIVE; Clanname in der Kopfzeile lesbar; Wiederherstellungs-Vorschau nennt den Zielclan; ruhigere Darstellung am großen Bildschirm, Notizfeld nicht mehr blau.
 
-**Unabhängiges Delta-Review 15** (`db86bea4..3fe617c9`, [Kommentar](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7947806858)): kein P0, P1-1, P2-1, P2-2, sieben P3. Behoben: Export nur noch eigene Clans (P1-1), Clanname im Kopf aus der Clanliste (P2-1), E-Mail nach Zeilenumbruch (P2-2), Laborlink, kein leerer Ersatzclan bei fremder Sicherung (neue Lesefunktion `cwl_has_owned_backup_witness` in Migration `20261222120000`), geänderte Module netzfrisch, Schema-Prüfung mit Fingerabdrücken, wiederholbarer Browserlauf `scripts/staging/localdb/browser-walk.cjs`, Rathausbilder in der TEST-CSP. Offen aus dem Review: Dauer der Wiederherstellung großer Bestände auf TEST messen (lokal 10 s bei 60 s Grenze); vor einem LIVE-Release die Modulversionen anheben.
-
-**Nachtest** (`479fd7b9..c41cdda1`, [Kommentar](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7948287279)): alle gemeldeten Punkte behoben. Neu war P1-A: `candidate.sh` kopierte `mirror/live-export.sql` nicht mit, der TEST-Kandidat ließ sich nicht bauen. Behoben (auch in der Builder-Prüfsumme), jetzt durch `tests/staging-candidate-script.test.cjs` abgesichert, das den echten Freigabebau offline ausführt. Laut Reviewer ist dafür kein weiterer Review nötig, aber ein erfolgreicher `candidate.sh`-Lauf und vollständig grüne CI am neuen Commit.
-
-**Offene Gates:** (1) `candidate.sh`-Lauf und grüne CI am neuesten Head (Ergebnis steht im PR); (2) Olivers Freigabe für TEST-Deployment inklusive TEST-Migrationen 0011–0014 (0014 = Clanspiele-Fix #500); (3) eigene Freigabe für die echte LIVE-Datenübertragung; (4) Gate 7b Freigabelauf auf TEST; (5) Praxisabnahme. Produktmigrationen `20261222100000`/`20261222120000` sind nirgends angewendet. Kein Merge/Release/LIVE ohne ausdrückliche Freigabe.
+**Offen vor Olivers Praxisabnahme:**
+1. iPhone-Rückmeldung [Kommentar 7952238231](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7952238231): Datenstatus verständlich (simuliert/fehlt/Abruf gescheitert), Hilfe-Reihenfolge und Suche (inkl. Zoom beim Tippen), Mehrfachauswahl im Kader, Text „bestehende Ansicht“ in Einsätze, Zeitmarken im Verlauf, Prozentzeichen-Umbruch, Inhalt hinter der Statusleiste. Noch nicht bearbeitet.
+2. Rest aus 7950522894: Spielersymbole/Bildausfall, fehlende Statistik und Angriffsstatus, wiederholte Leerhinweise, Rasterabstände. Gast per Clan-Tag (#356) ist auf TEST nicht prüfbar, weil TEST die Clash-Abrufe sperrt.
+3. Echte Geräte: installierte iPhone-App nach Anmeldung und Neustart, Safe Area, Tastaturverhalten. Emulation ersetzt das nicht.
+4. Unabhängiges Delta-Review für `c41cdda1..d5349581` (zuletzt geprüft: `479fd7b9..c41cdda1`, [Nachtest](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7948287279)).
+5. Gate 7b (strategischer Plan, echter Freigabelauf): TEST hat die Edge-Funktion nicht. Dauer einer großen Wiederherstellung nur mit kleinen Daten gemessen.
+6. Echte LIVE-Daten auf TEST: eigene Freigabe nötig. Ablauf: `scripts/staging/mirror/live-export.sql` liest im LIVE-SQL-Editor nur die eigenen Clans, Upload im TEST-Labor unter „LIVE-Spiegel“ (Vorschau, dann „SPIEGELN“).
 
 Architektur-/Lastbewertung: `docs/APP_SHELL_ARCHITECTURE.md` §10.
 
