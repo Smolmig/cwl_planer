@@ -144,9 +144,10 @@ function copyMirrorQuery(){
 // LIVE-Spiegel: Ergebnis aus scripts/staging/mirror/live-export.sql (JSON oder CSV aus dem SQL-Editor).
 export function parseMirrorFile(text){
  let t=String(text).replace(/^\uFEFF/,"").trim();
- if(/^"?mirror"?\r?\n/.test(t)){t=t.slice(t.indexOf("\n")+1).trim();if(t.startsWith('"'))t=t.slice(1,-1).replaceAll('""','"')}
- let v;try{v=JSON.parse(t)}catch{throw Error("Die Datei ist kein lesbares JSON oder CSV.")}
- if(Array.isArray(v))v=v[0]?.mirror;if(typeof v==="string")v=JSON.parse(v);
+ // Die Abfrage liefert das Dokument in Teilen: eine Zeile je Teil (CSV) oder ein Eintrag je Teil (JSON).
+ if(/^"?mirror"?\r?\n/.test(t))t=t.split(/\r?\n/).slice(1).filter(Boolean).map(l=>l.startsWith('"')?l.slice(1,-1).replaceAll('""','"'):l).join("");
+ const bad="Die Datei ist nicht vollständig oder kein lesbares JSON/CSV. Bitte alle Ergebniszeilen exportieren (Limit „No limit“).";
+ let v;try{v=JSON.parse(t);if(Array.isArray(v))v=v.every(r=>typeof r?.mirror==="string")?v.map(r=>r.mirror).join(""):v[0]?.mirror;if(typeof v==="string")v=JSON.parse(v)}catch{throw Error(bad)}
  if(v?.format!=="cwl-live-mirror")throw Error("Das ist keine Spiegel-Datei. Sie entsteht durch die Lese-Abfrage live-export.sql.");
  return v}
 const AREAS=[["Kader & Plan",["cwl_cloud_profiles","cwl_profile_snapshots","cwl_plan_review_state","cwl_plan_suggestions","cwl_strategic_assignments","cwl_strategic_manual_requests"]],

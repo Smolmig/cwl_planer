@@ -242,6 +242,12 @@ test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewus
  await p.locator('[data-mirror="discard"]').check();await apply.click();await p.getByText("Spiegel geladen").waitFor();
  const call=(await p.evaluate(()=>window.calls)).find(c=>c[0]==="cwl_lab_mirror_apply");
  assert.equal(call[1].p_confirm,"SPIEGELN");assert.equal(call[1].p_discard_changes,true);assert.equal(call[1].p_payload.format,"cwl-live-mirror");
+ // Ergebnis in Teilen (große Stände): JSON und CSV werden wieder zusammengesetzt, abgeschnittene Ergebnisse abgewiesen.
+ const whole=JSON.stringify({...payload,clans:[{tag:"#2PPP",name:'Teil "A", zwei'}]}),cut=[whole.slice(0,30),whole.slice(30,71),whole.slice(71)];
+ const parsed=await p.evaluate(async({whole,cut})=>{const{parseMirrorFile:f}=await import("./cwl-test-lab.mjs"),csv=rows=>"mirror\r\n"+rows.map(r=>'"'+r.replaceAll('"','""')+'"').join("\r\n")+"\r\n";
+  const short=(()=>{try{f(JSON.stringify(cut.slice(0,2).map(mirror=>({mirror}))));return""}catch(e){return e.message}})();
+  return[f(JSON.stringify(cut.map(mirror=>({mirror})))),f(csv(cut)),f(csv([whole])),f(whole)].map(v=>JSON.stringify(v)).concat(short)},{whole,cut});
+ assert.deepEqual(parsed.slice(0,4),[whole,whole,whole,whole]);assert.match(parsed[4],/nicht vollständig/);
  // JSON-Export des SQL-Editors: [{"mirror": "..."}]; unbekannte Daten sperren das Laden
  await p.evaluate(()=>{window.existing=null;window.unknownCols=["public.neu"]});
  await put("mirror.json",JSON.stringify([{mirror:JSON.stringify(payload)}]));await p.getByText("noch nicht kennt").waitFor();assert.equal(await apply.isDisabled(),true);

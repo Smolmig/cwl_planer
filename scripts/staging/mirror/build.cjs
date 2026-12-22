@@ -14,8 +14,8 @@ const redact=x=>`regexp_replace(regexp_replace(regexp_replace(${x},
   'eyJ[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}\\.[A-Za-z0-9_-]{8,}', 'entfernt', 'g'),
   'yjldnvfwposfwmzmcsow', 'live', 'g')`;
 
-// Das Dokument entsteht aus vielen kleinen Textstücken (je Zeile eines) und wird genau EINMAL zusammengefügt
-// (string_agg mit Sortierung; die Sortierung lagert bei Bedarf auf die Platte aus). Ein großes jsonb-Dokument, verschachtelte
+// Das Dokument entsteht aus vielen kleinen Textstücken (je Zeile eines) und wird in Teilen von rund 1 MB ausgegeben
+// (die Sortierung lagert bei Bedarf auf die Platte aus). Ein großes jsonb-Dokument, verschachtelte
 // Zusammenfügungen oder eine Suche über den ganzen Text brauchen ein Vielfaches an Speicher und können eine kleine Datenbank abstürzen lassen.
 function exportSql(){
  const clanExpr=w=>w.replace(/\$CLAN/g,"c.id");
@@ -59,7 +59,11 @@ ${parts.join("\n  union all\n")}
   union all select c.n, 1000000, 0, '}}' from clans c
   union all select 9000000000000, 0, 0, ']}'
 )
-select string_agg(piece, '' order by clan_no, table_no, row_no) as mirror from pieces;
+-- Das Ergebnis kommt in Teilen von rund 1 MB (Zeile für Zeile aneinandergehängt ergibt sie das Dokument), damit die
+-- Datenbank nie das ganze Dokument auf einmal im Speicher halten muss. Das TEST-Labor setzt die Teile wieder zusammen.
+select string_agg(piece, '' order by clan_no, table_no, row_no) as mirror
+from (select p.*, (sum(octet_length(p.piece)) over (order by p.clan_no, p.table_no, p.row_no)) / 1000000 part from pieces p) s
+group by part order by part;
 `;
 }
 

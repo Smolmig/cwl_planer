@@ -52,6 +52,8 @@ const shape=(t,clanExpr,exported=false)=>{const skip=["clan_id",...t.drop,...(t.
  return `select coalesce(md5(string_agg(x,'' order by x)),'leer')||':'||count(*) from (select regexp_replace(y,'(\\\\[bfnrt])?[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+[.][A-Za-z]{2,}','\\1entfernt','g') x from (select regexp_replace((to_jsonb(t) - array[${skip.map(s=>`'${s}'`).join(",")}]::text[])::text,'[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}','ID','g') y from ${(exported&&t.exportFrom||`${t.name} t where ${t.where}`).replace(/\$CLAN/g,clanExpr)}) r) s`};
 // Einordnung eines Angriffszeitpunkts (Wertungsgrundlage des Grind) über einen Vormittag.
 const membership=clanExpr=>`select string_agg(private.cwl_grind_battle_membership_at(${clanExpr},'${TAG}','#PY2',g),',' order by g) from generate_series('2026-12-19T06:00Z'::timestamptz,'2026-12-19T17:00Z',interval '37 seconds') g`;
+// Die Teile des Exports in Ausgabereihenfolge zusammensetzen, wie es das Labor tut.
+const joined=sql=>`select string_agg(mirror,'' order by i) as mirror from (select e.mirror, row_number() over () i from (${sql.trim().replace(/;$/,"")}) e) x;`;
 const NEW="(select (v->'clans'->0->>'clanId')::uuid from applied)";
 
 test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personenbezüge",async()=>{
@@ -65,8 +67,8 @@ test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personen
 
 test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geändert, ersetzen, entfernen; Quelle bleibt unberührt",{skip},()=>{
  const out=psql(["begin;",SEED,
-  "create temp table ex as "+EXPORT,
-  "create temp table ex_all as "+EXPORT.replace(`('${TAG}', '${OWNER}')`,`('*', '${OWNER}')`),
+  "create temp table ex as "+joined(EXPORT),
+  "create temp table ex_all as "+joined(EXPORT.replace(`('${TAG}', '${OWNER}')`,`('*', '${OWNER}')`)),
   "select 'ALL='||(select string_agg(c->>'tag',',') from jsonb_array_elements(mirror::jsonb->'clans') c) from ex_all;",
   "create temp table applied(v jsonb);create temp table out(k text,v text);grant select on ex to authenticated;grant all on applied,out to authenticated;",
   "create temp table before as "+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`,true)}) h`).join(" union all ")+";grant select on before to authenticated;",

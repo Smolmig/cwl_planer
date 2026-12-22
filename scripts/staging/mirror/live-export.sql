@@ -357,4 +357,8 @@ pieces(clan_no, table_no, row_no, piece) as (
   union all select c.n, 1000000, 0, '}}' from clans c
   union all select 9000000000000, 0, 0, ']}'
 )
-select string_agg(piece, '' order by clan_no, table_no, row_no) as mirror from pieces;
+-- Das Ergebnis kommt in Teilen von rund 1 MB (Zeile für Zeile aneinandergehängt ergibt sie das Dokument), damit die
+-- Datenbank nie das ganze Dokument auf einmal im Speicher halten muss. Das TEST-Labor setzt die Teile wieder zusammen.
+select string_agg(piece, '' order by clan_no, table_no, row_no) as mirror
+from (select p.*, (sum(octet_length(p.piece)) over (order by p.clan_no, p.table_no, p.row_no)) / 1000000 part from pieces p) s
+group by part order by part;
