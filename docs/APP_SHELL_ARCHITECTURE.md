@@ -132,3 +132,26 @@ Die isolierte Shell ist als Architekturgrundlage abgenommen, **nicht** für Inte
 - Light/Dark-Review der Ansichten Einsätze/Statistik/Clan-Tools nur teilweise visuell geprüft (Light: Plan, Statistik, Mehr, Kader).
 - A/B entschieden (rollenabhängig), Nutzerabnahme der Umsetzung offen; keine TEST-Bereitstellung; kein Merge/Release.
 - Nutzer-Abnahme (#213) steht aus.
+
+## 10. Kosten und Konsolidierung – Bewertung 22.12.2026
+
+Messung im lokalen Echt-Stack (Handybreite, 8 s nach Start, ohne Service Worker), Stand vor und nach der Zusammenführung doppelter Modul-URLs:
+
+| | Alte Oberfläche | Neue Oberfläche |
+|---|---|---|
+| Dateien | 51 → 44 | 90 → 82 |
+| Übertragen (gzip) | 545 → 499 KB | 687 → 634 KB |
+| JS-Speicher | 12–17 MB | 20 MB |
+| DOM-Knoten | 6 814 | 7 142 |
+| Datenbankabfragen beim Start | 42 | 42 |
+
+**Befund.** Die neue Oberfläche ist eine Darstellungsschicht über der bestehenden Logik (`window.CWLLegacy`). Sie fragt nichts zusätzlich ab und hat keine zweite Fachlogik (Planregeln `cwl-plan-rules.js`, Statistik `cwl-stats-core`, Import, Collector und Solver sind dieselben). Sie ist aber noch **zusätzlich**: die alte Oberfläche wird mitgeladen und im Hintergrund gezeichnet. Größter Posten ist `cloud-app.html` (778 KB roh, davon 356 KB CSS und 272 KB Inline-Skript). Erst das Entfernen der alten Darstellung macht das System insgesamt schlanker.
+
+**Erledigt:** jedes Modul unter genau einer URL (`tests/module-single-url.test.cjs`), gemeinsamer Kader-Leerzustand, Inline-Abstände durch eine Klasse ersetzt. `cwl-goldpass-core.mjs` bleibt bis zum Ende des Weihnachts-Grinds byte-identisch zu LIVE (lädt `cwl-live-core` beim Öffnen von Goldpass ein zweites Mal).
+
+**Stufenplan** (jede Stufe mit Löschungen braucht eine eigene Freigabe):
+
+1. Nach der LIVE-Umstellung und einer Beobachtungszeit: `?shell=0` und die alten Ansichten bereichsweise entfernen (Markup und CSS). Größter Hebel.
+2. Inline-Skript bereichsweise in Module überführen und die Brücke `window.CWLLegacy` durch Modulaufrufe ersetzen, je Bereich mit Paritätstest.
+3. `planner-ui/help-legacy.mjs` von der erzeugten Kopie zur einzigen Quelle der Hilfetexte machen.
+4. Startdaten: Alle Angriffe des aktiven Clans werden beim Start in Seiten zu 800 geladen, dazu die weiterer eigener Clans für die Formanzeige. Das ist heutiges LIVE-Verhalten; späteres Nachladen oder serverseitiges Zusammenfassen ist eine eigene fachlich zu prüfende Aufgabe.

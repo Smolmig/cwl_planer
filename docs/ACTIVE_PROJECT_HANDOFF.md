@@ -1,11 +1,36 @@
-# Aktiver Projektstand – 18.12.2026 (Konzeptbranch #496)
+# Aktiver Projektstand – 22.12.2026 (Entwicklungsbranch #496)
 
 ## 22.12.2026 · isolierter Hotfix #431 (Basis main f334b9b, unabhängig von #496)
 Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Ausnahme. Frische, Besuch, Zeitfenster und Spendenregeln bleiben bestehen. Kein automatischer Nachtrag bereits überschriebener Basiswerte. Bei Überschneidung hat der Hauptbeleg Vorrang, unsichere Restwerte separat prüfen. Migration 20261222081500 und Regression in Grind Raid UAT. Vor LIVE unabhängige Prüfung, CI, Freigabe und gesicherte Rückfallplanung. Keine Rückkehr zum alten CHECK bei langen Intervallen ohne Datenerhalt. Kein Deployment im Arbeitsauftrag. Fortlaufende TEST-Übergabe siehe #496.
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 21.12.2026 nach erster Nutzer-Praxisabnahme
+## Aktiver Stand – 22.12.2026: TEST-Kandidat in Arbeit (#496, Branch `claude/project-thread-mrqzje`)
+
+Auftrag: [#496 Arbeitsauftrag 22.12.](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7941369646). Status: **implementiert und lokal getestet; nicht unabhängig geprüft, nicht gemergt, nicht auf TEST, nicht auf LIVE**. TEST zeigt weiter App `84e52305` (Schema `20261218100000`). main-Hotfix #500 ist übernommen. Keine Supabase-Schreibzugriffe, keine Löschung von Projektdaten.
+
+**Abnahmeliste** (LIVE v1.74.0 ist die Referenz; „lokal“ = Chromium gegen eine lokale Datenbank mit den Produktmigrationen, ohne Edge-Funktionen und ohne WebKit):
+
+| Ablauf | Soll | Ergebnis | Nachweis | Offen |
+|---|---|---|---|---|
+| Clanwechsel | Auswahl erscheint, Daten wechseln | lokal erfüllt | `a8567f7c` | TEST |
+| ClashPerk-Import einzeln/mehrfach → Speichern → Statistik | wie Vorschau übernommen | lokal erfüllt mit echten Exporten (200 Kriege, 4 161 Angriffe); Ursache war ein Zeitlimit | `e19e674a`, Migration `20261222100000` | TEST-Migration 0011; TEST-Zeitverhalten |
+| Erneuter Import | keine Doppelten | lokal erfüllt (19 Dateien, Zahlen unverändert, „Keine neuen … Daten“) | lokaler Lauf 22.12. | TEST |
+| Backup → Wiederherstellen | nie bestehenden Clan überschreiben, Ziel unbenutzter/Ersatzclan | lokal erfüllt inkl. Herkunftsprüfung | `10fdca61`, `76378376`, Migration `20261222120000` | TEST-Migration 0012 |
+| Kader → Plan → Einsätze | wie LIVE | lokal erfüllt, alle Rollen | Shell-Tests, Rundgang | laufende CWL: erst TEST-Labor bzw. echte Januar-CWL |
+| CWL-Archiv | wie LIVE | nur leer bzw. mit Fixtures geprüft | `tests/shell-season-archive.test.cjs` | mit Spiegeldaten auf TEST |
+| Clanverwaltung, Goldpass, Grind | wie LIVE | Ansichten rendern, Logik unverändert | Shell-Tests, Rundgang | echte Auslosung nie produktiv testen; Clash-Ränge brauchen Edge-Funktion (TEST hat keine) |
+| Gast → Anmeldung → Clanwahl | lokaler Entwurf, gesperrte Statistik | lokal erfüllt | `tests/shell-roles.test.cjs`, Rundgang | echter Login auf TEST |
+| Darstellung 320–2560, Dunkel/Hell | #46-Praxisfeedback | lokal in Chromium geprüft, Funde behoben | Commits `3371d126`…`baf2c99a` | iPhone Safari/PWA, WebKit nur per CI, Sichtprüfung durch Oliver |
+| LIVE-Spiegel (#494) | einseitig, temporär, keine Rückschreibung | lokal erfüllt (4 547 Zeilen in 1,3 s) | `a6fa5188`, `scripts/staging/mirror/` | TEST-Migration 0013; echte Datenübertragung nur mit eigener Freigabe |
+
+**LIVE-Spiegel in Kürze:** `scripts/staging/mirror/live-export.sql` ist eine einzige lesende Abfrage, die Oliver im SQL-Editor von LIVE mit dem eigenen Clantag ausführt; das Ergebnis lädt er im TEST-Labor unter „LIVE-Spiegel“ hoch (Vorschau, dann „SPIEGELN“). Gespiegelte Clans erfassen nichts selbst und können keine Ziehung auslösen.
+
+**Offene Gates:** (1) unabhängiges Delta-Review des Stands ab `db86bea4`; (2) Olivers Freigabe für TEST-Deployment inklusive TEST-Migrationen 0011–0014 (0014 = Clanspiele-Fix #500); (3) eigene Freigabe für die echte LIVE-Datenübertragung; (4) Gate 7b Freigabelauf auf TEST; (5) Praxisabnahme. Produktmigrationen `20261222100000`/`20261222120000` sind nirgends angewendet. Kein Merge/Release/LIVE ohne ausdrückliche Freigabe.
+
+Architektur-/Lastbewertung: `docs/APP_SHELL_ARCHITECTURE.md` §10.
+
+## Stand 21.12.2026 nach erster Nutzer-Praxisabnahme (historisch)
 
 - **TEST veröffentlicht, aber Praxisabnahme nicht bestanden.** App `84e52305bcd37431d467a826333ec4a6de065a19`, Testrepo `30e11a82a261ac697e950d6e8b855403f178c90c`, Schema `20261218100000` (0001–0010), Migrationsbaum `f1fa0003f072447087fc784387063218d9b709d5`. Keine Migration zum Deployment. HTTPS-Stand und zehn Dateien bytegleich verifiziert. [CI](https://github.com/Smolmig/cwl_planer/actions/runs/50749394297) 24/24 Workflows, 1825 bestanden/0 Fehler/22 übersprungen; unabhängige Delta-Reviews ohne neue P0–P2 im geprüften Scope, keine reale Shell-DB-UAT. Historische technische Nachweise im [vorigen Handoff](https://github.com/Smolmig/cwl_planer/blob/1a7d17b92bd5ab584c537faf054b4cc95bc59ade/docs/ACTIVE_PROJECT_HANDOFF.md) und #496. Rückfall TEST `?shell=0` bzw. normaler Commit auf Basis vorheriger Testrepo-Version 70c9d5a (App ba0824a5). LIVE v1.74.0 unverändert.
 - **Erste Nutzerbefunde:** [#46 Zwischenfeedback](https://github.com/Smolmig/cwl_planer/issues/46) führend; Importvorschau funktioniert, Einzel-/Mehrfachübernahme scheitert laut Nutzer; LIVE-Backup erkannt, sichere Restore-Prüfung scheitert; Clanwechsel ohne erwartete Auswahl; unklare Datenanzeige/roster/Sync. Kein Datenverlust oder Ursache nachgewiesen. UI: bläulicher Hintergrund, unterstrichener Brandlink, fehlende/zu prüfende dezente Hover, zu große Leerflächen/Karten, wiederholte Planwarnungen, unformatierte Importvorschau, redundante Grunddaten/Clanprofile, unauffindbares Konto, Hilfe-Scroll/Layout/Artikel. Keine Freigabe zur LIVE-Umstellung.
