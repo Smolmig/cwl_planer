@@ -12,7 +12,9 @@ const LINE_RULES={
   added:[R("^<meta http-equiv=\"Content-Security-Policy\""),R("^<meta name=\"(referrer|robots)\""),R("cwl-planer-test\\.github\\.io\"\\)location\\.replace"),R("^<title>CWL Planer · TEST</title>$"),
    R("sb-pstthfgrkoklqstyftnx-auth-token"),R("^<meta property=\"og:title\" content=\"CWL TEST"),R("^<meta name=\"apple-mobile-web-app-title\" content=\"CWL TEST\">$"),
    R("^<style id=\"cwl-staging-style\">"),R("^<body><div id=\"cwl-staging-watermark\""),R("navigator\\.serviceWorker\\.register\\(\"\\./service-worker\\.js\""),
-   R("^<script type=\"module\" src=\"\\./cwl-test-lab\\.mjs\"></script>$")]},
+   R("^<script type=\"module\" src=\"\\./cwl-test-lab\\.mjs\"></script>$"),
+   // test site only: the one line that explains why Clash calls fail there
+   R("^window\\.CWLEnvironmentNotice=\"Testseite: ")]},
  "cloud-manifest.webmanifest":{removed:[R("^\\s+\"(name|short_name|description)\":")],added:[R("^\\s+\"(name|short_name|description)\":")]},
  "cloud-sync.mjs":{removed:[R("^const SUPABASE_URL=\"https://yjldnvfwposfwmzmcsow"),R("^const SUPABASE_PUBLISHABLE_KEY="),R("detectSessionInUrl:true")],
   added:[R("^const SUPABASE_URL=\"https://pstthfgrkoklqstyftnx"),R("^const SUPABASE_PUBLISHABLE_KEY="),R("Falsche Testadresse"),R("detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'"),
