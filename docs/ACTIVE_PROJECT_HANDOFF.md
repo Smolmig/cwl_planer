@@ -1,5 +1,8 @@
 # Aktiver Projektstand – 18.12.2026 (Konzeptbranch #496)
 
+## 22.12.2026 · isolierter Hotfix #431 (Basis main f334b9b, unabhängig von #496)
+Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Ausnahme. Frische, Besuch, Zeitfenster und Spendenregeln bleiben bestehen. Kein automatischer Nachtrag bereits überschriebener Basiswerte. Bei Überschneidung hat der Hauptbeleg Vorrang, unsichere Restwerte separat prüfen. Migration 20261222081500 und Regression in Grind Raid UAT. Vor LIVE unabhängige Prüfung, CI, Freigabe und gesicherte Rückfallplanung. Keine Rückkehr zum alten CHECK bei langen Intervallen ohne Datenerhalt. Kein Deployment im Arbeitsauftrag. Fortlaufende TEST-Übergabe siehe #496.
+
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
 ## Aktiver Stand – 21.12.2026 nach erster Nutzer-Praxisabnahme

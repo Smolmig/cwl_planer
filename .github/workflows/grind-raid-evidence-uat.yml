@@ -2,6 +2,8 @@ name: Grind Raid private evidence UAT
 on:
   pull_request:
     paths:
+      - 'supabase/migrations/20261222081500_grind_games_gaps.sql'
+      - 'tests/sql/cwl-grind-games-gaps.sql'
       - 'supabase/migrations/20261213220000_grind_public_player_tags.sql'
       - 'tests/sql/cwl-grind-public-player-tags.sql'
       - 'supabase/experimental/grind-event-names.sql'
@@ -243,6 +245,7 @@ jobs:
           # Local fixtures do not match the live event; do not install the production exception cron.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213010000_grind_player_exception.sql -f supabase/migrations/20261213015000_grind_live_target_adjustments.sql
           test "$(psql "$DB_URL" -X -qAt -v ON_ERROR_STOP=1 -c 'SELECT count(*) FROM private.cwl_grind_player_exceptions')" = 0
+          psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222081500_grind_games_gaps.sql -f tests/sql/cwl-grind-games-gaps.sql
           # Independently install the handover-only migration, preserving the disabled retention gate.
           psql "$DB_URL" -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261213110000_grind_prize_handover.sql -f tests/sql/cwl-grind-prize-handover-public.sql
           # Recheck original owner draw/ACL contract after extracting the evaluator.
