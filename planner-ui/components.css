@@ -1187,3 +1187,8 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 /* #46: on small phones the clan name gets the room of the decorative swap icon. */
 @media (max-width:359px){.pl-header-in [data-key=hdr-account]{display:none}}
 @media (max-width:419px){.pl-header-in .pl-clanchip{padding:6px 8px}.pl-header-in .pl-clanchip:has(span:not(:empty)) svg{display:none}}
+/* Text in edge-to-edge list cards lines up with the card heading and the rows. */
+.pl-surface.pl-flush .pl-inset,.pl-inset{padding:12px var(--pl-pad)}
+.pl-surface.pl-flush>.pl-inset:last-child{padding-bottom:var(--pl-pad)}
+/* Desktop: form controls in wide cards stay readable instead of stretching across the page. */
+@media (min-width:900px){.pl-surface .pl-lp :is(select,input[type=text],input[type=email]){max-width:34rem}}

@@ -8418,7 +8418,7 @@ window.CWLLegacy={
  rerender:()=>renderAll(),
  updateStrategicActivity:()=>updateStrategicActivity(),
  createPlanPlayerChip:member=>{const template=document.createElement("template");template.innerHTML=planLineupPlayerChip(member);return template.content.firstElementChild},
- refreshSummary:()=>{if(window.CWLCloud?.active&&lastPlan){renderKpis();renderPlan()}renderSummary()},
+ refreshSummary:()=>{if(window.CWLCloud?.active&&lastPlan){renderKpis();renderPlan()}renderSummary();window.CWLLegacy?.notify?.()},
  saveJson:()=>exportActiveProfile()
 };
 </script>
