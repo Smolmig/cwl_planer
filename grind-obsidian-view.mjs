@@ -34,7 +34,7 @@ export function mountObsidianPublic({root,read,submitReport=null,win=window,refr
  function endDialog(){
   if(dialog.open)return;
   if(dialogState?.kind==='replay'){
-   if(dialogState.auto)mark(dialogState.key);
+   if(dialogState.auto&&!document.hidden)mark(dialogState.key);
    dialog.replaceChildren();
   }
   dialogState=null;
@@ -55,7 +55,7 @@ export function mountObsidianPublic({root,read,submitReport=null,win=window,refr
   if(known(key)){main.style.visibility='';return}
   // Never discard an open report or run the first showing in a background tab.
   main.style.visibility='hidden';
-  if(document.hidden||dialog.open)return;
+  if(document.hidden||dialog.open||pending)return;
   replay(o,true);
  }
  function feedback(){
@@ -166,6 +166,7 @@ export function mountObsidianPublic({root,read,submitReport=null,win=window,refr
   dialogState=state;
   function onReveal(){
    if(dialogState!==state)return;
+   if(auto&&document.hidden){interruptReveal();return}
    if(auto){mark(key);main.style.visibility=''}
    if(auto&&!previous&&model.prizeStatus!=='unawarded'&&submitReport&&!known(feedbackKey())&&key===roundKey(latest())){
     const prompt=add(n('div','','grind-invite'),n('strong','Wie hat dir das Event gefallen?'),
@@ -236,9 +237,22 @@ export function mountObsidianPublic({root,read,submitReport=null,win=window,refr
  function schedule(){win.clearTimeout(timer);nextReadAt=null;if(!destroyed&&id&&!document.hidden&&!unavailable){nextReadAt=Date.now()+refreshMs;timer=win.setTimeout(refresh,refreshMs)}const label=dialog.querySelector('.next-read-label');if(label&&dialogState?.kind==='freshness')label.textContent=nextReadAt?'Nächster Seitenabruf: ca. '+date(new Date(nextReadAt).toISOString()):'Nächster Seitenabruf: sobald die Seite wieder aktiv ist.'}
  async function refresh(){if(!id||pending||destroyed)return;const current=generation;pending=true;failed=false;controller=new AbortController();if(!snapshot)render();else updateNotice();try{const x=await read(id,controller.signal);if(current!==generation||destroyed)return;if(x===null){snapshot=null;model=null;unavailable=true;closeDialog();render();return}const next=validatePublicSnapshot(x),nextModel=grindObsidianModel(next),changed=!snapshot||JSON.stringify(next)!==JSON.stringify(snapshot)||model?.phase!==nextModel.phase;snapshot=next;model=nextModel;unavailable=false;if(chosen&&!model.players.some(p=>p.id===chosen))remember(null);if(dialogState?.kind==='replay'&&dialogState.auto&&
     (!latest()||dialogState.key!==roundKey(latest())||model.prizeStatus==='unawarded'))closeDialog();
-  if(changed){render();if(dialogState?.kind==='player'){const p=model.players.find(p=>p.id===dialogState.id);if(p)inspect(p);else closeDialog()}else if(dialogState?.kind==='freshness')freshness()}autoReveal()}catch{if(current===generation&&!destroyed){failed=true;if(snapshot){const nextModel=grindObsidianModel(snapshot);if(nextModel.phase!==model?.phase){model=nextModel;render()}}}}finally{if(current===generation&&!destroyed){pending=false;if(!snapshot)render();else updateNotice();schedule()}}}
+  if(changed){render();if(dialogState?.kind==='player'){const p=model.players.find(p=>p.id===dialogState.id);if(p)inspect(p);else closeDialog()}else if(dialogState?.kind==='freshness')freshness()}}catch{if(current===generation&&!destroyed){failed=true;if(snapshot){const nextModel=grindObsidianModel(snapshot);if(nextModel.phase!==model?.phase){model=nextModel;render()}}}}finally{if(current===generation&&!destroyed){pending=false;if(!snapshot)render();else updateNotice();autoReveal();schedule()}}}
  function route(){generation++;controller?.abort();win.clearTimeout(timer);id=eventIdFromLocation(win.location);nextReadAt=null;snapshot=null;model=null;pending=false;failed=false;unavailable=false;active='overview';query='';filter=false;teamOffset=0;historyOpen=false;latestOpen=false;chosen=id?readChoice():null;closeDialog();render();if(id)refresh()}
- function visibility(){if(document.hidden){win.clearTimeout(timer);nextReadAt=null;}else if(id&&!unavailable){autoReveal();refresh()}}
+ function interruptReveal(){
+  if(dialogState?.kind!=='replay'||!dialogState.auto||known(dialogState.key))return;
+  // Detach the reel to invalidate its timers. This is not a user dismissal.
+  dialogState.auto=false;
+  closeDialog();
+  main.style.visibility='hidden';
+ }
+ function visibility(){
+  if(document.hidden){
+   win.clearTimeout(timer);
+   nextReadAt=null;
+   interruptReveal();
+  }else if(id&&!unavailable)refresh();
+ }
  function resize(){if(resizeFrame!==null)win.cancelAnimationFrame(resizeFrame);resizeFrame=win.requestAnimationFrame(()=>{resizeFrame=null;layoutTeam?.()})}
  win.addEventListener('resize',resize);win.addEventListener('hashchange',route);document.addEventListener('visibilitychange',visibility);route();
  return {refresh,destroy(){destroyed=true;generation++;layoutTeam=null;if(resizeFrame!==null)win.cancelAnimationFrame(resizeFrame);win.removeEventListener('resize',resize);controller?.abort();win.clearTimeout(timer);closeDialog();win.removeEventListener('hashchange',route);document.removeEventListener('visibilitychange',visibility)}};

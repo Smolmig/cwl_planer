@@ -173,6 +173,20 @@ test("Obsidian public browser: anonymous data, complete goal cards, fixed naviga
   await page.locator("dialog[open] .draw-stage").waitFor();
   assert.equal(await page.locator(".official-result").isVisible(),false);
   assert.equal(await page.locator(".grind-invite").count(),0);
+  // Switching apps during the first showing must not consume this round.
+  await page.evaluate(()=>{
+   Object.defineProperty(document,"hidden",{configurable:true,value:true});
+   document.dispatchEvent(new Event("visibilitychange"));
+  });
+  assert.equal(await page.locator("dialog[open],.draw-stage").count(),0);
+  assert.equal(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith("grind:reveal:"))),false);
+  assert.equal(await page.locator(".official-result").isVisible(),false);
+  await page.evaluate(()=>{
+   delete document.hidden;
+   document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await page.locator("dialog[open] .draw-stage").waitFor();
+  assert.equal(await page.locator(".official-result").isVisible(),false);
   // A reload mid-animation still plays the reveal for a late arrival.
   await page.reload();
   await page.locator("dialog[open] .draw-stage").waitFor();
