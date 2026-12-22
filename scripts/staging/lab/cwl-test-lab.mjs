@@ -131,9 +131,19 @@ export function buildMirrorQuery(sql,mail,tags){
  const rows=(list.length?list:["*"]).map(t=>`(${q(t)}, ${q(mail)})`).join(", "),slot="values ('#DEIN_CLANTAG', 'DEINE_LOGIN_EMAIL')";
  if(!sql.includes(slot))throw Error("Die Abfrage hat ein unerwartetes Format.");
  return sql.replace(slot,()=>"values "+rows)}
+// Pakete je Tabelle mit höchstens rund 800 kB: ein Upload am Stück überlastet die kleine Testdatenbank.
+export function mirrorParts(rows,max=800000){const parts=[];let part=[],size=0;
+ for(const row of rows){const n=new TextEncoder().encode(JSON.stringify(row)).length+1;
+  if(part.length&&(size+n>max||part.length>=2000)){parts.push(part);part=[];size=0}part.push(row);size+=n}
+ if(part.length)parts.push(part);return parts}
 async function previewMirror(text){
- state.mirrorPreview=null;const payload=parseMirrorFile(text);
- state.mirrorPreview=await rpc("cwl_lab_mirror_preview",{p_payload:payload});state.mirrorPayload=payload;state.mirrorDiscard=false;state.msg="";state.err=false}
+ state.mirrorPreview=state.mirrorUpload=null;const payload=parseMirrorFile(text);
+ const clans=payload.clans||[],jobs=clans.flatMap((c,n)=>Object.entries(c.tables||{}).flatMap(([table,rows])=>mirrorParts(rows).map((p,i)=>[n,table,i,p])));
+ const upload=await rpc("cwl_lab_mirror_upload_begin",{p_header:{...payload,clans:clans.map(c=>({...c,tables:{}}))}});
+ let done=0;for(const[n,table,i,rows]of jobs){
+  await rpc("cwl_lab_mirror_upload_part",{p_upload:upload,p_clan:n,p_table:table,p_part:i,p_rows:rows});
+  state.msg=`Datei wird hochgeladen … ${Math.round(100*++done/jobs.length)} %`;state.err=false;render()}
+ state.mirrorPreview=await rpc("cwl_lab_mirror_upload_preview",{p_upload:upload});state.mirrorUpload=upload;state.mirrorPayload=payload;state.mirrorDiscard=false;state.msg="";state.err=false}
 function copyMirrorQuery(){
  const mail=(state.mirrorMail||"").trim(),fail=m=>{state.msg=m;state.err=true;render()};
  if(!/^[^\s@]+@[^\s@]+$/.test(mail))return fail("Bitte die E-Mail eintragen, mit der du dich in der LIVE-App anmeldest.");
@@ -188,7 +198,7 @@ function mirrorTab(root){
    c.unknown.length?el("p",{class:"msg err"},"Diese Datei enthält Daten, die TEST noch nicht kennt: "+c.unknown.join(", ")):null));
   if(changed)root.append(el("label",{},el("input",{type:"checkbox","data-mirror":"discard",checked:state.mirrorDiscard?"":null,onchange:e=>{state.mirrorDiscard=e.target.checked;render()}}),el("span",{},"Meine Änderungen im bisherigen Spiegel verwerfen")));
   root.append(el("div",{class:"row"},el("button",{class:"primary","data-mirror":"apply",disabled:blocked||changed&&!state.mirrorDiscard?"":null,onclick:()=>run(async()=>{
-   const r=await rpc("cwl_lab_mirror_apply",{p_payload:state.mirrorPayload,p_confirm:"SPIEGELN",p_discard_changes:!!state.mirrorDiscard});
+   const r=await rpc("cwl_lab_mirror_upload_apply",{p_upload:state.mirrorUpload,p_confirm:"SPIEGELN",p_discard_changes:!!state.mirrorDiscard});
    state.mirrorPreview=state.mirrorPayload=null;
    // Kein automatischer Clash-Abgleich im Spiegel: TEST sammelt nichts nach.
    for(const c of r.clans)try{localStorage.setItem("cwl_auto_roster_"+c.clanId,"off")}catch{}

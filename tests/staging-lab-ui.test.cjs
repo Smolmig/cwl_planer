@@ -29,8 +29,10 @@ window.__cwlStagingSb={auth:{getSession:async()=>({data:{session:{}}}),onAuthSta
   if(n==="cwl_lab_sync_status")return{data:{}};
   if(n==="cwl_lab_reset_preview")return{data:{rows:5,digest:"d1",keeps:"Konten bleiben",tables:[{table:"public.cwl_stat_wars",rows:5}]}};
   if(n==="cwl_lab_mirror_status")return{data:window.mirrors||[]};
-  if(n==="cwl_lab_mirror_preview")return{data:{sourceCreatedAt:a.p_payload.createdAt,clans:[{tag:"#2PPP",name:"Quelle",unknown:window.unknownCols||[],tables:{"public.cwl_stat_wars":3,"public.cwl_stat_attacks":1200},existing:window.existing||null}]}};
-  if(n==="cwl_lab_mirror_apply"){window.mirrors=[{clanId:"m1",name:"Quelle (Spiegel)",tag:"#2PPP",changed:false,sourceCreatedAt:a.p_payload.createdAt,importedAt:a.p_payload.createdAt}];return{data:{ok:true,clans:[{clanId:"m1",tag:"#2PPP",rows:1203}]}}}
+  if(n==="cwl_lab_mirror_upload_begin"){window.header=a.p_header;return{data:"up1"}}
+  if(n==="cwl_lab_mirror_upload_part")return{data:null};
+  if(n==="cwl_lab_mirror_upload_preview")return{data:{sourceCreatedAt:window.header.createdAt,clans:[{tag:"#2PPP",name:"Quelle",unknown:window.unknownCols||[],tables:{"public.cwl_stat_wars":3,"public.cwl_stat_attacks":1200},existing:window.existing||null}]}};
+  if(n==="cwl_lab_mirror_upload_apply"){window.mirrors=[{clanId:"m1",name:"Quelle (Spiegel)",tag:"#2PPP",changed:false,sourceCreatedAt:window.header.createdAt,importedAt:window.header.createdAt}];return{data:{ok:true,clans:[{clanId:"m1",tag:"#2PPP",rows:1203}]}}}
   if(n==="cwl_lab_mirror_delete"){window.mirrors=[];return{data:{ok:true}}}
   if(n==="cwl_lab_reset_apply")return a.p_confirm_name==="Praxis Eins"?{data:{removedRows:5,afterRows:0}}:{error:{message:"Bestätigung: Clanname stimmt nicht"}};
   return{data:null}}};
@@ -231,6 +233,12 @@ test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewus
  await p.evaluate(()=>{window.clip=JSON.stringify([{mirror:JSON.stringify({format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[{tag:"#2PPP",sourceRows:{"private.cwl_grind_donation_samples":1500},tables:{"private.cwl_grind_donation_samples":[{}]}}]})}])});
  await p.locator('[data-mirror="paste"]').click();await p.getByText("Quelle (#2PPP)").waitFor();
  assert.match(await p.locator('[data-mirror="omitted"]').textContent(),/^1\.499 Zeilen Sammelprotokolle bleiben in LIVE/);
+ // Hochgeladen wird in Paketen: Kopf ohne Zeilen, dann je Tabelle höchstens 2000 Zeilen und rund 800 kB.
+ const sent=await p.evaluate(()=>({header:window.header,part:window.calls.find(c=>c[0]==="cwl_lab_mirror_upload_part")[1]}));
+ assert.deepEqual(sent.header.clans[0].tables,{});assert.deepEqual([sent.part.p_clan,sent.part.p_table,sent.part.p_part,sent.part.p_rows.length],[0,"private.cwl_grind_donation_samples",0,1]);
+ const sizes=await p.evaluate(async()=>{const{mirrorParts}=await import("./cwl-test-lab.mjs");const rows=Array.from({length:5000},(_,i)=>({i,pad:"ä".repeat(i<100?5000:10)}));
+  const parts=mirrorParts(rows);return{total:parts.flat().length,order:parts.flat().every((r,i)=>r.i===i),rows:Math.max(...parts.map(p=>p.length)),bytes:Math.max(...parts.map(p=>new TextEncoder().encode(JSON.stringify(p)).length))}});
+ assert.equal(sizes.total,5000);assert.ok(sizes.order&&sizes.rows<=2000&&sizes.bytes<=800002,JSON.stringify(sizes));
  const file=p.locator('[data-mirror="file"]'),payload={format:"cwl-live-mirror",version:1,createdAt:"2026-12-22T08:00:00Z",clans:[]};
  const put=(name,text)=>file.setInputFiles({name,mimeType:"text/plain",buffer:Buffer.from(text)});
  await put("falsch.json",'{"format":"cwl-planner-backup"}');await p.getByText("Das ist keine Spiegel-Datei").waitFor();
@@ -240,8 +248,8 @@ test("Labor-Reiter LIVE-Spiegel: Datei (JSON und CSV) prüfen, Übersicht, bewus
  await p.getByText("Quelle (#2PPP)").waitFor();await p.getByText("1.200").waitFor();
  const apply=p.locator('[data-mirror="apply"]');assert.equal(await apply.isDisabled(),true,"geänderter Spiegel nur mit ausdrücklichem Verwerfen");
  await p.locator('[data-mirror="discard"]').check();await apply.click();await p.getByText("Spiegel geladen").waitFor();
- const call=(await p.evaluate(()=>window.calls)).find(c=>c[0]==="cwl_lab_mirror_apply");
- assert.equal(call[1].p_confirm,"SPIEGELN");assert.equal(call[1].p_discard_changes,true);assert.equal(call[1].p_payload.format,"cwl-live-mirror");
+ const call=(await p.evaluate(()=>window.calls)).find(c=>c[0]==="cwl_lab_mirror_upload_apply");
+ assert.equal(call[1].p_confirm,"SPIEGELN");assert.equal(call[1].p_discard_changes,true);assert.equal(call[1].p_upload,"up1");
  // Ergebnis in Teilen (große Stände): JSON und CSV werden wieder zusammengesetzt, abgeschnittene Ergebnisse abgewiesen.
  const whole=JSON.stringify({...payload,clans:[{tag:"#2PPP",name:'Teil "A", zwei'}]}),cut=[whole.slice(0,30),whole.slice(30,71),whole.slice(71)];
  const parsed=await p.evaluate(async({whole,cut})=>{const{parseMirrorFile:f}=await import("./cwl-test-lab.mjs"),csv=rows=>"mirror\r\n"+rows.map(r=>'"'+r.replaceAll('"','""')+'"').join("\r\n")+"\r\n";

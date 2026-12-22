@@ -54,6 +54,20 @@ const shape=(t,clanExpr,exported=false)=>{const skip=["clan_id",...t.drop,...(t.
 const membership=clanExpr=>`select string_agg(private.cwl_grind_battle_membership_at(${clanExpr},'${TAG}','#PY2',g),',' order by g) from generate_series('2026-12-19T06:00Z'::timestamptz,'2026-12-19T17:00Z',interval '37 seconds') g`;
 // Die Teile des Exports in Ausgabereihenfolge zusammensetzen, wie es das Labor tut.
 const joined=sql=>`select string_agg(mirror,'' order by i) as mirror from (select e.mirror, row_number() over () i from (${sql.trim().replace(/;$/,"")}) e) x;`;
+// Wie das Labor: Kopf ohne Tabellen, dann je Tabelle Pakete (hier 3 Zeilen, damit mehrere entstehen).
+const UPLOAD=`create function pg_temp.upload(p jsonb) returns uuid language plpgsql as $f$
+declare u uuid; c record; t record; part record;
+begin
+ u:=public.cwl_lab_mirror_upload_begin(jsonb_set(p,'{clans}',coalesce((select jsonb_agg(jsonb_set(value,'{tables}','{}') order by ordinality) from jsonb_array_elements(p->'clans') with ordinality),'[]')));
+ for c in select value v,(ordinality-1)::int n from jsonb_array_elements(p->'clans') with ordinality loop
+  for t in select key,value from jsonb_each(c.v->'tables') loop
+   for part in select (i-1)/3 k,jsonb_agg(e order by i) r from jsonb_array_elements(t.value) with ordinality x(e,i) group by 1 order by 1 loop
+    perform public.cwl_lab_mirror_upload_part(u,c.n,t.key,part.k::int,part.r);
+   end loop;
+  end loop;
+ end loop;
+ return u;
+end $f$;`;
 const NEW="(select (v->'clans'->0->>'clanId')::uuid from applied)";
 
 test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personenbezüge",async()=>{
@@ -67,7 +81,7 @@ test("LIVE-Spiegel: Export ist eine reine Leseabfrage, aktuell und ohne Personen
 
 test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geändert, ersetzen, entfernen; Quelle bleibt unberührt",{skip},()=>{
  const out=psql(["begin;",SEED,
-  "create temp table ex as "+joined(EXPORT),
+  "create temp table ex as "+joined(EXPORT),UPLOAD,
   "create temp table ex_all as "+joined(EXPORT.replace(`('${TAG}', '${OWNER}')`,`('*', '${OWNER}')`)),
   "select 'ALL='||(select string_agg(c->>'tag',',') from jsonb_array_elements(mirror::jsonb->'clans') c) from ex_all;",
   "create temp table applied(v jsonb);create temp table out(k text,v text);grant select on ex to authenticated;grant all on applied,out to authenticated;",
@@ -75,8 +89,8 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   "create temp table before_all as "+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+";",
   "select 'PAYLOAD='||mirror from ex;",
   as(ADMIN),
-  "insert into out select 'preview',public.cwl_lab_mirror_preview((select mirror::jsonb from ex))::text;",
-  "insert into applied select public.cwl_lab_mirror_apply((select mirror::jsonb from ex),'SPIEGELN');",
+  "insert into out select 'preview',public.cwl_lab_mirror_upload_preview(pg_temp.upload((select mirror::jsonb from ex)))::text;",
+  "insert into applied select public.cwl_lab_mirror_upload_apply(pg_temp.upload((select mirror::jsonb from ex)),'SPIEGELN');",
   "insert into out select 'status1',public.cwl_lab_mirror_status()::text;",
   "insert into out select 'role',(select role from public.cwl_clan_memberships where clan_id="+NEW+" and user_id=auth.uid());",
   "insert into out select 'clans',(select string_agg(e->>'kind'||':'||(e->>'name'),',') from jsonb_array_elements(public.cwl_lab_list_clans()) e where e->>'kind'='mirror');",
@@ -96,22 +110,23 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
   "update public.cwl_cloud_profiles set profile_json=jsonb_set(profile_json,'{name}','\"In TEST geändert\"') where clan_id="+NEW+";",
   as(ADMIN),
   "insert into out select 'status2',public.cwl_lab_mirror_status()::text;",
-  `do $$ declare m text; begin begin perform public.cwl_lab_mirror_apply((select mirror::jsonb from ex),'SPIEGELN'); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('refresh',m); end $$;`,
+  `do $$ declare m text; begin begin perform public.cwl_lab_mirror_upload_apply(pg_temp.upload((select mirror::jsonb from ex)),'SPIEGELN'); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('refresh',m); end $$;`,
   "create temp table old as select "+NEW+" id;",
-  "update applied set v=public.cwl_lab_mirror_apply((select mirror::jsonb from ex),'SPIEGELN',true);",
+  "update applied set v=public.cwl_lab_mirror_upload_apply(pg_temp.upload((select mirror::jsonb from ex)),'SPIEGELN',true);",
   "reset role;",
   "insert into out select 'oldGone',(select count(*) from public.cwl_clans where id=(select id from old))::text||':'||(select count(*) from public.cwl_stat_wars where clan_id=(select id from old));",
   // Fremde und ungültige Dateien
   as(OWNER),
-  `do $$ declare m text; begin begin perform public.cwl_lab_mirror_apply('{}','SPIEGELN'); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('outsider',m); end $$;`,
+  `do $$ declare m text; begin begin perform public.cwl_lab_mirror_upload_begin('{}'); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('outsider',m); end $$;`,
   as(CI),
   `do $$ declare m text; begin begin perform public.cwl_lab_mirror_status(); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('ciScope',m); end $$;`,
   as(ADMIN),
-  ...["email:jsonb_set(mirror::jsonb,'{clans,0,name}','\"a@b.de\"')","unknown:jsonb_set(mirror::jsonb,'{clans,0,tables,public.cwl_clan_memberships}','[{\"x\":1}]')","column:jsonb_set(mirror::jsonb,'{clans,0,tables,public.cwl_stat_missed,0,neu}','1')","format:'{\"format\":\"x\"}'::jsonb"]
-   .map(x=>{const [k,...e]=x.split(":");return `do $$ declare m text; begin begin perform public.cwl_lab_mirror_apply((select ${e.join(":")} from ex),'SPIEGELN',true); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('bad-${k}',m); end $$;`}),
+  ...["email:jsonb_set(mirror::jsonb,'{clans,0,name}','\"a@b.de\"')","unknown:jsonb_set(mirror::jsonb,'{clans,0,tables,public.cwl_clan_memberships}','[{\"x\":1}]')","column:jsonb_set(mirror::jsonb,'{clans,0,tables,public.cwl_stat_missed,0,neu}','1')","rowmail:jsonb_set(mirror::jsonb,'{clans,0,tables,public.cwl_stat_missed,0,war_key}','\"x@y.de\"')","format:'{\"format\":\"x\"}'::jsonb"]
+   .map(x=>{const [k,...e]=x.split(":");return `do $$ declare m text; begin begin perform public.cwl_lab_mirror_upload_apply(pg_temp.upload((select ${e.join(":")} from ex)),'SPIEGELN',true); m:='accepted'; exception when others then m:=sqlerrm; end; insert into out values('bad-${k}',m); end $$;`}),
   `do $$ declare c jsonb; begin c:=public.cwl_lab_mirror_status()->0; perform public.cwl_lab_mirror_delete((c->>'clanId')::uuid,c->>'name'); end $$;`,
   "insert into out select 'status3',public.cwl_lab_mirror_status()::text;",
   "reset role;",
+  "insert into out select 'uploads',(select count(*) from cwl_staging_pstthfgrkoklqstyftnx.mirror_uploads)::text;",
   "insert into out select 'left',(select count(*) from public.cwl_clans where id="+NEW+")::text;",
   "insert into out select 'source',(select string_agg(b.n,',') from before_all b join ("+tables.map(t=>`select '${t.name}' n,(${shape(t,`'${SRC}'::uuid`)}) h`).join(" union all ")+") a on a.n=b.n where a.h<>b.h);",
   "select 'OUT='||jsonb_object_agg(k,v)::text from out;","rollback;"].join("\n"));
@@ -141,6 +156,6 @@ test("DB-E2E LIVE-Spiegel: Export → Vorschau → Laden → unverändert, geän
  assert.match(o.newDraw,/gesperrt/);assert.equal(o.published,"false","öffentliche Grind-Seite bleibt aus");assert.equal(o.actors,"2");
  assert.equal(JSON.parse(o.status2)[0].changed,true);assert.match(o.refresh,/Änderungen verwerfen/);assert.equal(o.oldGone,"0:0");
  assert.match(o.outsider,/keine Berechtigung/);assert.match(o.ciScope,/keine Berechtigung/,"CI-Konto ohne Praxisrechte");
- assert.match(o["bad-email"],/E-Mail/);assert.match(o["bad-unknown"],/noch nicht kennt/);assert.match(o["bad-column"],/noch nicht kennt/);assert.match(o["bad-format"],/Keine gültige/);
- assert.equal(o.status3,"[]");assert.equal(o.left,"0");assert.equal(o.source,null,"Quelldaten unverändert");
+ assert.match(o["bad-email"],/E-Mail/);assert.match(o["bad-rowmail"],/E-Mail/,"auch in den Paketen geprüft");assert.match(o["bad-unknown"],/noch nicht kennt/);assert.match(o["bad-column"],/noch nicht kennt/);assert.match(o["bad-format"],/Keine gültige/);
+ assert.equal(o.status3,"[]");assert.ok(Number(o.uploads)<=1,"höchstens der letzte abgebrochene Upload bleibt: "+o.uploads);assert.equal(o.left,"0");assert.equal(o.source,null,"Quelldaten unverändert");
 });

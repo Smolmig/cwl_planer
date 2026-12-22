@@ -24,6 +24,8 @@ const JOBS=[
   head:"-- TEST-Migration 0015: Produkt-Migration 20261222180000_portable_restore_proposals.sql, aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Nur Ausgangsstand von Planvorschlägen bei der Wiederherstellung, idempotent.\n",strip:true},
  {out:"0016_live_mirror_proposals.sql",src:"scripts/staging/lab/lab-mirror-proposals.sql",
   head:"-- TEST-Migration 0016: LIVE-Spiegel mit Planvorschlägen, aus scripts/staging/lab/lab-mirror-proposals.sql erzeugt. Idempotent.\n",strip:false},
+ {out:"0017_live_mirror_chunks.sql",src:"scripts/staging/lab/lab-mirror-chunks.sql",
+  head:"-- TEST-Migration 0017: LIVE-Spiegel in kleinen Paketen laden, aus scripts/staging/lab/lab-mirror-chunks.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){
