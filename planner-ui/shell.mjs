@@ -90,7 +90,7 @@ export function createShell(root, ctx) {
     const state = ctx.state;
     const body = state.role === "guest"
       ? h("div", { class: "pl-stack" }, h("p", { class: "pl-muted", text: "Als Gast hast du einen gespeicherten Clan in diesem Browser. Für einen anderen Tag setzt du den Entwurf bewusst zurück." }), button("Anderen Tag eingeben", { variant: "primary", key: "sw-guest", onClick: () => { dlg.close(); ctx.confirmResetGuest(); } }))
-      : h("div", { class: "pl-stack" }, list(state.clans.map(c => row({ title: c.name, sub: `${c.tag} · ${ROLE_LABEL[c.role]} · zuletzt ${c.lastSeen}`, lead: "tools", trail: c.tag === state.clan?.tag ? chip("Aktiv", "good", "check") : null, key: "sw:" + c.tag, onClick: () => { dlg.close(); ctx.switchClan(c.tag); } }))),
+      : h("div", { class: "pl-stack" }, list(ctx.clanChoices().map(c => row({ title: c.name, sub: [c.tag || "ohne Tag", ROLE_LABEL[c.role], c.lastSeen ? "zuletzt " + c.lastSeen : null].filter(Boolean).join(" · "), lead: "tools", trail: c.active ? chip("Aktiv", "good", "check") : null, key: "sw:" + (c.tag || c.id), onClick: () => { dlg.close(); ctx.switchClanChoice(c); } }))),
         button("Clan verbinden", { iconName: "link", key: "sw-connect", onClick: () => { dlg.close(); ctx.navigate("clan-konto"); } }));
     const dlg = openDialog({ title: "Clan wechseln", body });
   }

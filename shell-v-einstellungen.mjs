@@ -31,7 +31,7 @@ export function renderEinstellungen(ctx) {
   page.append(h("div", { class: "pl-split" }, h("div", { class: "pl-stack" },
     surface({ title: "Darstellung" }, h("p", { class: "pl-muted", style: "margin-bottom:10px", text: "System folgt der Einstellung deines Geräts. Animationen folgen „Bewegung reduzieren“ deines Geräts." }), themeControl(ctx),
       h("div", { style: "margin-top:12px" }, h("span", { class: "pl-chip", text: "Aktiv: " + (ctx.theme.resolved === "dark" ? "Dunkel" : "Hell") }))),
-    surface({ title: "Clan wechseln", flush: true }, state.role === "guest" ? h("p", { class: "pl-muted", style: "padding:14px", text: "Als Gast gibt es einen Clan pro Sitzung. Lade einen anderen Tag, um zu wechseln." }) : list(state.clans.map(c => row({ title: c.name, sub: c.tag, lead: "tools", trail: c.tag === state.clan?.tag ? chip("Aktiv", "good", "check") : null, onClick: () => ctx.switchClan(c.tag), key: "sw:" + c.tag }))))),
+    surface({ title: "Clan wechseln", flush: true }, state.role === "guest" ? h("p", { class: "pl-muted", style: "padding:14px", text: "Als Gast gibt es einen Clan pro Sitzung. Lade einen anderen Tag, um zu wechseln." }) : list(ctx.clanChoices().map(c => row({ title: c.name, sub: c.tag || "ohne Tag", lead: "tools", trail: c.active ? chip("Aktiv", "good", "check") : null, onClick: () => ctx.switchClanChoice(c), key: "sw:" + (c.tag || c.id) }))))),
     h("div", { class: "pl-stack" },
     ...(ctx.source.settings ? [surface({ title: "Plan und Daten", flush: true }, list([
       row({ title: "CWL-Regeln & Grunddaten", sub: "Kriegsgröße, Anzahl der Tage, automatische Mitgliederpflege", lead: "gear", chevron: true, onClick: () => ctx.navigate("einstellungen", "regeln"), key: "set-rules" }),
