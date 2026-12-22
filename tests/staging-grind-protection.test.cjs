@@ -9,7 +9,10 @@ const ALLOWED_NEW_MIGRATIONS=new Set(["20261215220000_clashperk_evidence.sql","2
   "20261222180000_portable_restore_proposals.sql"]); // restore with plan proposals: suggestion base trigger and restore workers only
 // Bewusste Grind-Änderungen, die bereits auf main liegen (dort geprüft, hier nur übernommen).
 const MAIN_GRIND_HOTFIXES=new Set(["20261222081500_grind_games_gaps.sql"]); // #500: Clanspiele nach Erfassungslücken (#431)
-const MAIN_HOTFIX_FILES={".github/workflows/grind-raid-evidence-uat.yml":"b78ba4f76dd4863e5b43a35e068d689170b87241b575ce5dc59409cfd638a757"}; // #500, CI only
+const MAIN_HOTFIX_FILES={"grind-obsidian-view.mjs":"b3459650ff80abc75eff904d4b58d14fa9580165f67c79fbf96145c86671919c", // #502, public Grind page only
+  "grind-obsidian.css":"b433062df747a49a7ed371c4a3a04c36b977aa5246513dd1782532d773440d0d", // #502, public Grind page only
+  "tests/grind-public-browser.test.cjs":"018ba5f08d6693c008a8a3fdd819e923d5f87cca711529e6a42a352201cbdec9", // #502, public Grind page only
+  ".github/workflows/grind-raid-evidence-uat.yml":"b78ba4f76dd4863e5b43a35e068d689170b87241b575ce5dc59409cfd638a757"}; // #500, CI only
 test("v1.74.0-Schutzliste vollständig und plausibel",()=>{assert.equal(fx.tag,"v1.74.0");assert.ok(fx.count>=150,"Schutzliste zu klein: "+fx.count);assert.equal(Object.keys(fx.files).length,fx.count);
  assert.ok(Object.keys(fx.files).some(f=>/cwl-grind/.test(f))&&Object.keys(fx.files).some(f=>/cwl-activity/.test(f)),"Grind/Aktivität enthalten");});
 test("Geschützte Dateien (Grind, Aktivität, Collector, bestehende Migrationen) sind unverändert gegenüber LIVE v1.74.0",()=>{
