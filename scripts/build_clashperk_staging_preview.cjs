@@ -57,12 +57,14 @@ for(const name of copyNames){
  src=src.replaceAll(prodUrl,stagingUrl).replaceAll(prodKey,stagingKey)
         .replaceAll(productionRef,ref);
  if(name==="cloud-app.html"){
-  const watermark='<style id="cwl-staging-style">#cwl-staging-watermark{position:fixed;z-index:2147483647;top:calc(4px + env(safe-area-inset-top));right:calc(4px + env(safe-area-inset-right));background:#7f1d1d;color:#fff;border:2px solid #fff;border-radius:7px;font:700 11px system-ui;padding:5px 7px;pointer-events:none;box-shadow:0 2px 8px #0007}</style>';
+  // Slim label in its own strip above the header, so it never covers header buttons. TEST can show a mirrored copy of real data,
+  // so it says what matters: nothing done here reaches Live.
+  const watermark='<style id="cwl-staging-style">#cwl-staging-watermark{position:fixed;z-index:2147483647;top:env(safe-area-inset-top);left:50%;transform:translateX(-50%);height:16px;line-height:16px;white-space:nowrap;background:#7f1d1d;color:#fff;border-radius:0 0 7px 7px;font:700 10px/16px system-ui;padding:0 9px;pointer-events:none}#app-shell-root .pl-header{padding-top:calc(env(safe-area-inset-top) + 14px)}</style>';
   if(!src.includes("</head>")||!src.includes("<body>"))
    refuse("Cloud HTML unerwartet; Testkennzeichnung kann nicht sicher eingefügt werden.");
   const pilotFlag=strategic?'<script>globalThis.CWLStrategicStaging=true;</script>':"";
   src=src.replace("</head>",watermark+pilotFlag+"</head>")
-   .replace("<body>",'<body><div id="cwl-staging-watermark" role="status">TESTUMGEBUNG · Keine Echtdaten</div>')
+   .replace("<body>",'<body><div id="cwl-staging-watermark" role="status">TESTUMGEBUNG · wirkt nicht auf Live</div>')
    .replace("<title>CWL Planer</title>","<title>CWL Planer · TEST</title>");
   // Production Cloud intentionally skips SW registration on cloud-app.html.
   // The isolated test PWA must register its OWN network-only worker so the
@@ -89,13 +91,13 @@ for(const name of copyNames){
   if(src.includes(liveSocial))
    refuse("Testseite enthält noch produktive Social-/Share-Links.");
   src=src.replace('<meta property="og:title" content="CWL Planer Cloud – Dein Clan. Deine Planung.">',
-   '<meta property="og:title" content="CWL TEST – Keine Echtdaten">');
+   '<meta property="og:title" content="CWL TEST – Testumgebung">');
  }
  if(name==="cloud-manifest.webmanifest"){
   const manifest=JSON.parse(src);
   manifest.name="CWL Planer – TESTUMGEBUNG";
   manifest.short_name="CWL TEST";
-  manifest.description="Isolierter ClashPerk-Test. Keine Echtdaten.";
+  manifest.description="Testumgebung des CWL Planers.";
   src=JSON.stringify(manifest,null,2)+"\n";
  }
  if(name==="service-worker.js"){

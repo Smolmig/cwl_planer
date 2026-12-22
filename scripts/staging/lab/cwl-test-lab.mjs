@@ -25,7 +25,8 @@ const css=`#cwl-lab-panel{position:fixed;inset:0;z-index:2147483000;overflow:aut
 .cwl-lab button.primary{background:#25405c;border-color:var(--lab-accent);font-weight:700}
 .cwl-lab button.danger{background:var(--lab-bad);border-color:#b91c1c}.cwl-lab button[disabled]{opacity:.45}
 .cwl-lab input[type=text]{min-height:44px;width:100%;border-radius:10px;border:1px solid var(--lab-line2);background:var(--lab-panel);color:inherit;padding:0 10px;font:inherit}
-.cwl-lab label{display:flex;gap:10px;align-items:flex-start;padding:8px 0}
+.cwl-lab label{display:flex;flex-wrap:wrap;gap:10px;align-items:flex-start;padding:8px 0;min-width:0}
+.cwl-lab input[type=file]{min-width:0;max-width:100%;width:100%;font:inherit}
 .cwl-lab table{width:100%;border-collapse:collapse;font-size:13px}.cwl-lab td{padding:3px 4px;border-bottom:1px solid var(--lab-line)}
 .cwl-lab .row{display:flex;gap:8px;flex-wrap:wrap;margin:8px 0}.cwl-lab .msg{margin:10px 0;padding:8px 10px;border-radius:8px;background:var(--lab-good)}
 .cwl-lab .msg.err{background:#3a1515}
@@ -147,7 +148,10 @@ function mirrorTab(root){
   if(changed)root.append(el("label",{},el("input",{type:"checkbox","data-mirror":"discard",checked:state.mirrorDiscard?"":null,onchange:e=>{state.mirrorDiscard=e.target.checked;render()}}),el("span",{},"Meine Änderungen im bisherigen Spiegel verwerfen")));
   root.append(el("div",{class:"row"},el("button",{class:"primary","data-mirror":"apply",disabled:blocked||changed&&!state.mirrorDiscard?"":null,onclick:()=>run(async()=>{
    const r=await rpc("cwl_lab_mirror_apply",{p_payload:state.mirrorPayload,p_confirm:"SPIEGELN",p_discard_changes:!!state.mirrorDiscard});
-   state.mirrorPreview=state.mirrorPayload=null;state.msg=`Spiegel geladen (${r.clans.map(c=>c.rows.toLocaleString("de-DE")+" Zeilen").join(", ")}). Nach dem Neuladen steht er im Clanwechsel.`;state.err=false;await reload()})},"Spiegel laden")));}
+   state.mirrorPreview=state.mirrorPayload=null;
+   // Kein automatischer Clash-Abgleich im Spiegel: TEST sammelt nichts nach.
+   for(const c of r.clans)try{localStorage.setItem("cwl_auto_roster_"+c.clanId,"off")}catch{}
+   state.msg=`Spiegel geladen (${r.clans.map(c=>c.rows.toLocaleString("de-DE")+" Zeilen").join(", ")}). Nach dem Neuladen steht er im Clanwechsel.`;state.err=false;await reload()})},"Spiegel laden")));}
  root.append(el("h3",{},"Vorhandene Spiegel"));
  if(!state.mirrors?.length)root.append(el("p",{class:"lab-meta"},"Noch keiner."));
  for(const m of state.mirrors||[])root.append(el("div",{class:"lab-scn"},el("b",{},m.name,m.changed?el("span",{class:"lab-chip"},"in TEST geändert"):null),
@@ -169,7 +173,7 @@ function render(){
  if(!panel)return;const c=sel();const root=el("div",{class:"lab-wrap"});
  if(!state.tab)state.tab="start";
  root.append(el("div",{class:"lab-banner"},"TEST-LABOR · nur Testprojekt · keine Produktivdaten"),
-  embedded?null:el("div",{class:"row"},el("h2",{},"TEST-Labor"),el("button",{onclick:()=>{panel.remove();panel=null}},"Schließen")),   // eingebettet: Titel liefert die Oberfläche
+  ...embedded?[]:[el("div",{class:"row"},el("h2",{},"TEST-Labor"),el("button",{onclick:()=>{panel.remove();panel=null}},"Schließen"))],   // eingebettet: Titel liefert die Oberfläche
   el("details",{class:"lab-meta"},el("summary",{},"Technische Angaben"),`Projekt pstthfgrkoklqstyftnx · Schema ${state.who?.schemaVersion||"?"} · App ${(state.stand?.app||"?").slice(0,8)}`));
  tabs(root);if(state.tab!=="start"&&state.tab!=="spiegel")sourceCard(root,c);
  if(state.msg)root.append(el("div",{class:"msg"+(state.err?" err":""),role:"status"},state.msg));
