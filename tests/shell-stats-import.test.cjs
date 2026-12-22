@@ -130,6 +130,27 @@ test("Import: Beobachter wird vom Statistikmodul abgelehnt (Befehl ohne Knopf)",
  }finally{await browser.close();s.close()}
 });
 
+test("Importvorschau am iPhone: Zahlen als Zeilen, Dateiliste eingeklappt, keine Zeile verloren, Knopf erreichbar",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await open(browser,s.address().port,"owner");await page.setViewportSize({width:390,height:740});await mountShell(page);
+  const files=Array.from({length:19},(_,i)=>"testclan_normal_war_attacks_2026_"+String(i+1).padStart(2,"0")+"_lange_dateibezeichnung.xlsx · Angriffe CW · 3 Kriege");
+  const message="Übersicht\nDateien: 19\n\nTestclan · 12 normale CWs · 14 CWL-Tage\nNeue Kriege: 4 · bereits vorhanden: 22\nKonflikte: 0\n\nGeprüfte Dateien\n"+files.join("\n")+"\n\nHinweis: Zeiträume bleiben getrennt.";
+  await page.evaluate(m=>{window.__answer=window.CWLShellDialogs.ask({title:"ClashPerk-Historie prüfen",message:m,buttons:[{value:"confirm",text:"Geprüfte Kriege übernehmen",primary:true},{value:"cancel",text:"Abbrechen"}]})},message);
+  const dlg=page.locator("dialog.pl-dialog[open]");await dlg.waitFor();
+  const info=await dlg.evaluate(d=>{const b=d.querySelector('[data-key="ask:confirm"]').getBoundingClientRect(),files=d.querySelector("details.pl-msg-files");
+   return{text:d.querySelector(".pl-msg").textContent,open:files.open,count:files.querySelectorAll("li").length,blocks:d.querySelectorAll(".pl-msg-block").length,
+    reachable:b.top>=0&&b.bottom<=innerHeight,overflow:d.scrollWidth-d.clientWidth}});
+  for(const line of message.split("\n").filter(Boolean).filter(l=>l!=="Geprüfte Dateien"))assert.ok(norm(info.text).replace(/ /g,"").includes(line.replace(/ /g,"")),"Zeile fehlt: "+line);
+  assert.equal(info.open,false);assert.equal(info.count,19);assert.equal(info.blocks,3);
+  assert.equal(info.reachable,true,"Übernehmen ohne Scrollen erreichbar");assert.ok(info.overflow<=0,"kein seitliches Scrollen");
+  await dlg.locator("details.pl-msg-files summary").click();assert.equal(await dlg.locator("details.pl-msg-files li").first().isVisible(),true);
+  if(process.env.CWL_SHOT){fs.mkdirSync(process.env.CWL_SHOT,{recursive:true});await page.screenshot({path:path.join(process.env.CWL_SHOT,"import-dialog-390.png")})}
+  await dlg.locator('[data-key="ask:cancel"]').click();assert.equal((await page.evaluate(()=>window.__answer)).value,"cancel");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
 test("Bilder: Import im Statistik-Ueberblick",{timeout:300000,skip:!process.env.CWL_SHOT},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  const dir=process.env.CWL_SHOT;fs.mkdirSync(dir,{recursive:true});

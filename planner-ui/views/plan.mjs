@@ -41,6 +41,15 @@ function planPage(ctx) {
   // After a CWL and in a confirmed CWL pause the old page shows only the recap (or the pause note): the overview with its buttons, day cards, day bar and review panel are hidden.
   const recap = recapSection(ctx);
   if (recap) { page.append(...[draftBanner(ctx), guestBanner(ctx)].filter(Boolean), recap); return page; }
+  // Without anyone taking part there is nothing to calculate, release or copy: one clear empty state instead of several warnings (played days and a running CWL keep the full page).
+  if (!part.length && !state.playedDays.length && state.live?.mode !== "live" && plan.status !== "provisional" && !Object.keys(state.lockedLineups || {}).length) {
+    page.append(...[draftBanner(ctx), guestBanner(ctx)].filter(Boolean), emptyState({
+      title: state.members.length ? "Noch keine Teilnehmer" : "Noch kein Kader",
+      message: state.members.length ? "Setze im Kader mindestens so viele Spieler auf „Dabei“, wie ein Krieg braucht. Danach entsteht der Plan hier." : "Sobald Spieler im Kader stehen, entsteht der CWL-Plan hier.",
+      action: button(can(state.role, "kaderEdit") ? "Kader öffnen" : "Kader ansehen", { variant: "primary", key: "plan-empty-kader", onClick: () => ctx.navigate("kader") })
+    }));
+    return page;
+  }
   page.append(...[draftBanner(ctx), reviewPanel(ctx), guestBanner(ctx)].filter(Boolean));
 
   if (plan.status === "provisional") {

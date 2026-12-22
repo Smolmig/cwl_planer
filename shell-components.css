@@ -1154,3 +1154,19 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 .pl-strat-issues{margin:0;padding-left:20px}
 .pl-strat [aria-pressed=true]{border-color:var(--pl-gold-line);background:var(--pl-gold-soft)}
 .pl-strat [hidden],.pl-strat[hidden]{display:none!important}
+/* Real app: the existing page styles stay loaded for its dialogs, so the shell states its own page background and link/focus styles once it is mounted. */
+html[data-shell="on"] body{background:radial-gradient(ellipse at 68% -12%,var(--pl-bg-glow),transparent 38%),var(--pl-bg);color:var(--pl-text)}
+html[data-shell="on"] #app-shell-root a.pl-brand{color:inherit;text-decoration:none}
+html[data-shell="on"] #app-shell-root a.pl-btn{color:var(--pl-text);text-decoration:none}
+html[data-shell="on"] #app-shell-root a.pl-btn.primary{color:var(--pl-gold-ink)}
+html[data-shell="on"] #app-shell-root :focus-visible{outline:2px solid var(--pl-gold);outline-offset:3px;border-radius:6px}
+html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none}
+/* Long confirmations (import preview): readable blocks, folded file list, actions stay reachable. */
+.pl-msg{display:grid;gap:12px}
+.pl-msg ul{display:grid;gap:4px;margin:0;padding:0;list-style:none}
+.pl-msg ul.pl-msg-block{padding:10px 12px;border:1px solid var(--pl-line);border-radius:12px;background:var(--pl-panel-2,transparent)}
+.pl-msg b{color:var(--pl-text)}
+.pl-msg-files{border:1px solid var(--pl-line);border-radius:12px;padding:6px 12px}
+.pl-msg-files summary{min-height:var(--pl-touch);display:flex;align-items:center;cursor:pointer}
+.pl-msg-files li{overflow-wrap:anywhere;padding:4px 0;border-top:1px solid var(--pl-line)}
+.pl-ask-actions{position:sticky;bottom:0;padding:10px 0;background:var(--pl-panel)}

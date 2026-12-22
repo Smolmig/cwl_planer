@@ -2730,7 +2730,7 @@ async function maybeAutoRoster(force=false){
  try{await getRoster({automatic:true})}
  catch(e){
   if(clanId===expectedClan&&accountEpoch===expectedEpoch&&role===expectedRole)
-   text("autoRosterStatus","Automatischer Abgleich vorübergehend nicht verfügbar. Im Mitglieder-Tab erneut prüfen.");
+   text("autoRosterStatus","Automatischer Abgleich vorübergehend nicht verfügbar. Bitte später erneut prüfen.");
   console.warn("Automatischer Mitgliederabgleich:",e?.message||e)}
 }
 async function getRoster({automatic=false}={}){
