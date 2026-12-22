@@ -32,6 +32,16 @@ export const planModel = state => {
   return computePlan({ members: participants(state.members), lockedLineups: state.lockedLineups, lockedSnapshots: state.lockedSnapshots, slots });
 };
 
+/** One empty state for every view that needs participants before it can show anything. */
+export function rosterEmptyState(ctx, noRoster, result) {
+  const { state } = ctx, has = state.members.length;
+  return emptyState({
+    title: has ? "Noch keine Teilnehmer" : "Noch kein Kader",
+    message: has ? `Setze im Kader mindestens so viele Spieler auf „Dabei“, wie ein Krieg braucht. Danach entsteht ${result} hier.` : noRoster,
+    action: button(can(state.role, "kaderEdit") ? "Kader öffnen" : "Kader ansehen", { variant: "primary", key: "plan-empty-kader", onClick: () => ctx.navigate("kader") })
+  });
+}
+
 export function renderPlan(ctx) {
   const page = planPage(ctx), war = currentWarSection(ctx);
   // Like the old page: the clan-war card sits at the top while a war is on (or the next one follows a CWL), otherwise at the end of the page.
@@ -56,11 +66,7 @@ function planPage(ctx) {
   if (recap) { page.append(...[draftBanner(ctx), guestBanner(ctx)].filter(Boolean), recap); return page; }
   // Without anyone taking part there is nothing to calculate, release or copy: one clear empty state instead of several warnings (played days and a running CWL keep the full page).
   if (!part.length && !state.playedDays.length && state.live?.mode !== "live" && plan.status !== "provisional" && !Object.keys(state.lockedLineups || {}).length) {
-    page.append(...[draftBanner(ctx), guestBanner(ctx)].filter(Boolean), emptyState({
-      title: state.members.length ? "Noch keine Teilnehmer" : "Noch kein Kader",
-      message: state.members.length ? "Setze im Kader mindestens so viele Spieler auf „Dabei“, wie ein Krieg braucht. Danach entsteht der Plan hier." : "Sobald Spieler im Kader stehen, entsteht der CWL-Plan hier.",
-      action: button(can(state.role, "kaderEdit") ? "Kader öffnen" : "Kader ansehen", { variant: "primary", key: "plan-empty-kader", onClick: () => ctx.navigate("kader") })
-    }));
+    page.append(...[draftBanner(ctx), guestBanner(ctx)].filter(Boolean), rosterEmptyState(ctx, "Sobald Spieler im Kader stehen, entsteht der CWL-Plan hier.", "der Plan"));
     return page;
   }
   page.append(...[draftBanner(ctx), reviewPanel(ctx), guestBanner(ctx)].filter(Boolean));

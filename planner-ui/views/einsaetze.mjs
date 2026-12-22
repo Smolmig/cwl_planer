@@ -1,6 +1,6 @@
 import { h } from "../dom.mjs";
 import { surface, list, row, chip, meter, field, emptyState, button, lockedPanel } from "../components/ui.mjs";
-import { planModel } from "./plan.mjs";
+import { planModel, rosterEmptyState } from "./plan.mjs";
 import { participants } from "../plan-adapter.mjs";
 
 const num = v => (v == null ? "–" : v); // unknown stays unknown
@@ -12,6 +12,7 @@ export async function renderEinsaetze(ctx) {
     h("p", { class: "pl-sub", text: "Wie oft jeder Spieler spielt und noch eingeplant ist." })), h("div", { class: "pl-actions" }, ctx.helpButton("einsaetze"))));
   if (!state.clan) { page.append(emptyState({ title: "Noch kein Clan", message: "Lade zuerst einen Clan über seinen Tag.", action: button("Clan wählen", { onClick: () => ctx.navigate("plan"), variant: "primary" }) })); return page; }
   const plan = planModel(state), days = state.days ?? 7;
+  if (plan.status === "error" && !participants(state.members).length && !(state.playedDays || []).length) { page.append(rosterEmptyState(ctx, "Sobald Spieler im Kader stehen, siehst du hier, wie oft jeder spielt.", "die Verteilung")); return page; }
   if (plan.status !== "ok") { page.append(lockedPanel({ title: "Noch keine Verteilung", reason: plan.status === "error" ? "Planung nicht vollständig – bitte Vorgaben prüfen." + (plan.message ? " " + plan.message : "") : "Die Verteilung erscheint, sobald die offizielle CWL-Größe bestätigt ist." })); return page; }
   // Live app: the rows of the existing Einsätze view (confirmed attacks if known, else locked lineups; unknown stays unknown).
   // Fixture source: derived from the shell's own plan model.
