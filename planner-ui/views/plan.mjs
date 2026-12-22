@@ -10,7 +10,7 @@ import { liveOverview } from "../components/live-overview.mjs";
 import { recapSection } from "../components/season-views.mjs";
 import { currentWarSection } from "../components/current-war.mjs";
 import { strategicPanel } from "../components/strategic-panel.mjs";
-import { planToolsModel, planToolsPanel, planPerformance, copyChangesButton, whyButton } from "../components/plan-tools.mjs";
+import { planToolsModel, planToolsPanel, planPerformance, copyChangesButton, copyFullPlan, whyButton } from "../components/plan-tools.mjs";
 
 // The same day conflict for several war days reads once, with its days ("Tag 1–7: …").
 export function condenseDays(messages) {
@@ -131,7 +131,7 @@ function planPage(ctx) {
                          : day === lastPlayed + 1 ? button("Manuell als gespielt bestätigen", { variant: d.lineup.length === state.cwl.size ? "primary" : "quiet", onClick: () => ctx.openLineupEditor(day, d.lineup), key: "lock", iconName: "check" }) : day - 1 === nextUnfixed && tools?.apiLinked && nextUnfixed > lastPlayed ? h("p", { class: "pl-hint", "data-key": "next-war", text: "Nächster Krieg · aktuelle Wechsel bitte im Clash-Abgleich prüfen." }) : h("p", { class: "pl-hint", text: "Spiele zuerst die davor liegenden Tage ab." }))
                  : lockedPanel({ title: state.role === "guest" ? "Nicht gespeichert" : "Nur lesen", reason: state.role === "guest" ? "Gespielte Tage speichert nur ein Cloud-Clan mit Konto." : state.planLocked && can(state.role, "planEdit") ? "Plan freigegeben – diese Aktion ist nur für den Clanführer möglich." : "Aufstellungen speichern Vize und Eigentümer." }),
         copyChangesButton(ctx, day),
-        allDays && day < days ? null : button("Gesamtplan kopieren", { onClick: () => ctx.copyText(planToText(plan, state.members, state.clan.name, state.lockedSnapshots)), iconName: "share", key: "copy" })));
+        allDays && day < days ? null : button("Gesamtplan kopieren", { onClick: () => copyFullPlan(ctx, () => planToText(plan, state.members, state.clan.name, state.lockedSnapshots)), iconName: "share", key: "copy" })));
   };
   const dayCards = allDays ? plan.days.map(x => dayCardFor(x.day)).filter(Boolean) : [dayCardFor(day)].filter(Boolean);
 

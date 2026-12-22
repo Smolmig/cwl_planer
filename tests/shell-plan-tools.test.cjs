@@ -145,6 +145,13 @@ test("Wechseltext, Tagesansicht und Einklappen: gleicher Text wie der Knopf der 
   assert.equal(await page.evaluate(()=>document.getElementById("allDaysMode").classList.contains("active")),true,"Altseite zeigt denselben Modus");
   await page.locator(key("day:3")).click();await idle(page);
   assert.equal(await page.locator(S+".pl-lineup").count(),1,"Tagesknopf wechselt wie in der Altseite zur Einzelansicht");assert.equal(await page.evaluate(()=>uiSettings.dayViewMode),"single");
+  // Gesamtplan: exakt derselbe Text wie der Knopf der Altseite
+  const copied=()=>page.evaluate(async()=>{const seen=[];const real=navigator.clipboard.writeText.bind(navigator.clipboard);navigator.clipboard.writeText=async t=>{seen.push(t)};window.__seen=seen;window.__restore=()=>{navigator.clipboard.writeText=real}});
+  await copied();
+  await page.evaluate(()=>document.getElementById("copyFullPlanBtn").click());
+  await page.locator(key("copy")).click();await idle(page);
+  const texts=await page.evaluate(()=>window.__seen);await page.evaluate(()=>window.__restore());
+  assert.equal(texts.length,2);assert.equal(texts[1],texts[0],"neue Oberfläche kopiert denselben Gesamtplan");assert.match(texts[1],/^CWL-Gesamtplan · /);
   // Einklappen
   assert.equal(await page.locator(S+".pl-lineup:not([hidden])").count(),1);
   await page.locator(key("lineup-toggle:3")).click();await idle(page);

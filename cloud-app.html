@@ -8180,6 +8180,7 @@ window.CWLLegacy={
   manage:async()=>{{const g=shellGate();if(g)return{ok:false,reason:g}}
    if(planManageModel().hidden)return{ok:false,reason:"managed_by_clash"};
    const done=await handleCwlManage();return done===true?{ok:true,draft:shellDraft()}:{ok:false,reason:"cancelled"}},
+  copyFullPlan:()=>{if(!lastPlan?.dayPlans?.length)return{ok:false,reason:"unavailable"};copyText(buildFullPlanText(),"Gesamter CWL-Plan kopiert ✓");return{ok:true}},
   copyChanges:day=>{const d=Number(day)-1;if(!Number.isInteger(d)||d<1||d>=state.config.days||!lastPlan?.dayPlans?.[d])return{ok:false,reason:"invalid_value"};
    copyChanges(d);return{ok:true}},
   setMetric:value=>{if(!window.CWLCloud?.active)return{ok:false,reason:"not_cloud"};if(!["combined","current-cwl"].includes(value))return{ok:false,reason:"invalid_value"};
