@@ -15,6 +15,10 @@ on:
         description: One backup/restore round trip for owner-b (leaves a replacement clan in TEST)
         type: boolean
         default: false
+      inline:
+        description: Screenshot names (comma separated) to repeat in the job log
+        type: string
+        default: ''
 permissions:
   contents: read
 jobs:
@@ -73,6 +77,7 @@ jobs:
         env:
           EXPECTED_APP: ${{ inputs.expected_sha }}
           UAT_RESTORE: ${{ inputs.restore && '1' || '0' }}
+          UAT_INLINE: ${{ inputs.inline }}
           UAT_OWNER: ${{ secrets.CWL_STAGING_UAT_OWNER }}
           UAT_VIZE: ${{ secrets.CWL_STAGING_UAT_VIZE }}
           UAT_BEOBACHTER: ${{ secrets.CWL_STAGING_UAT_BEOBACHTER }}

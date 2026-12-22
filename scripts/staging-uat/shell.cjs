@@ -58,7 +58,7 @@ async function open(browser, request, login, size, downloads = false) {
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", e => problems.push("Skriptfehler: " + short(e.message)));
-  page.on("console", m => { if (m.type() === "error") problems.push("Konsole: " + short(m.text())); });
+  page.on("console", m => { if (m.type() === "error") problems.push("Konsole: " + m.text().replace(/\s+/g, " ").slice(0, 600)); });
   page.on("response", r => { if (r.status() >= 400) problems.push("HTTP " + r.status() + " " + r.url().replace(/\?.*$/, "").replace(API, "api").replace(ORIGIN, "")); });
   await page.goto(ORIGIN + "/cloud-app.html", { waitUntil: "load" });
   await page.waitForSelector("#app-shell-root .pl-main .pl-page", { timeout: 45000 });
@@ -72,8 +72,22 @@ async function show(page, route) {
   await page.waitForTimeout(300);
 }
 const heading = page => page.locator("#app-shell-root .pl-main h1").first().innerText().catch(() => "");
-const shot = (page, name) => page.screenshot({ path: path.join(SHOTS, name + ".jpg"), type: "jpeg", quality: 55, fullPage: true }).catch(e => finding("Bildschirmfoto " + name + ": " + short(e.message)));
-const flush = (h, where) => { for (const p of [...new Set(h.problems.splice(0))]) finding(where + " – " + p); };
+// Screenshots named in UAT_INLINE are also written into the job log (base64), for reviewers without artifact access.
+const INLINE = new Set((process.env.UAT_INLINE || "").split(",").map(s => s.trim()).filter(Boolean));
+async function shot(page, name) {
+  try {
+    await page.screenshot({ path: path.join(SHOTS, name + ".jpg"), type: "jpeg", quality: 55, fullPage: true });
+    if (!INLINE.has(name)) return;
+    const data = (await page.screenshot({ type: "jpeg", quality: 40, scale: "css" })).toString("base64");
+    for (let i = 0; i * 4000 < data.length; i++) console.log("SHOT " + name + " " + i + " " + data.slice(i * 4000, (i + 1) * 4000));
+  } catch (e) { finding("Bildschirmfoto " + name + ": " + short(e.message)); }
+}
+// TEST deliberately blocks the data-collecting edge functions in its Content Security Policy (no second collector): expected.
+const BLOCKED_ON_TEST = /functions\/v1\/(coc-cwl-status|coc-clan-members|coc-cwl-strategy-beta).*Content Security Policy/i;
+let blocked = 0;
+const flush = (h, where) => {
+  for (const p of [...new Set(h.problems.splice(0))]) { if (BLOCKED_ON_TEST.test(p)) blocked++; else finding(where + " – " + p); }
+};
 
 async function walk(browser, request, engine, role, size) {
   const where = engine + " " + (role || "gast") + " " + size;
@@ -215,6 +229,7 @@ async function restoreCheck(browser, request) {
       if (engine === "chromium" && process.env.UAT_RESTORE === "1") await run("Wiederherstellung", () => restoreCheck(browser, request));
     } finally { await browser.close(); }
   }
+  log("Auf TEST absichtlich gesperrte Datenabrufe (Richtlinie):", String(blocked));
   log(findings.length ? findings.length + " Befunde" : "keine Befunde");
   fs.writeFileSync(path.join(SHOTS, "bericht.txt"), report.join("\n") + "\n");
   fs.writeFileSync(process.env.GITHUB_STEP_SUMMARY || "/dev/null", "## Neue Oberfläche auf TEST\n```\n" + report.join("\n") + "\n```\n", { flag: "a" });
