@@ -37,7 +37,7 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
  }
  assert.notEqual((await rpc(ctx,null,"cwl_lab_whoami")).status,200,"anon");
  // Clash-Abruf (0019, coc-lab-feed): nur der Testadmin mit eigenem echten Clan; niemand sonst startet oder steuert ihn.
- {const none="00000000-0000-4000-8000-000000000001",fn=async(l,name,body)=>{const r=await ctx.post(API+"/functions/v1/"+name,{headers:{...H(l),Origin:ORIGIN},data:body});return{status:r.status(),body:await r.json().catch(()=>null)}};
+ {const none="00000000-0000-4000-8000-00000000dead",fn=async(l,name,body)=>{const r=await ctx.post(API+"/functions/v1/"+name,{headers:{...H(l),Origin:ORIGIN},data:body});return{status:r.status(),body:await r.json().catch(()=>null)}};
   const owner=await token(ctx,"owner");
   // Vor 0019 fehlen die Funktionen: ehrlich als nicht geprüft kennzeichnen.
   if(/PGRST202/.test(JSON.stringify((await rpc(ctx,s,"cwl_lab_feed_status",{p_clan:none})).body))){const m="Clash-Abruf NICHT geprüft: Migration 0019 ist in der Test-DB nicht angewendet.";console.log("::warning::"+m);log(m)}
