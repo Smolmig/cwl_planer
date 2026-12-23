@@ -5946,6 +5946,8 @@ function memberStrengthStatus(m){
 function memberSelectedForm(m,metric=memberMetric()){
  return m.playerTag?window.CWLCloudStats?.getMemberFormV2?.(m.playerTag)?.[memberFormMode(metric)]:null;
 }
+// Eine Farbstufe für alle Leistungsanzeigen: grün ab 80, gelb ab 60, darunter rot.
+function memberMetricTone(score){return score>=80?"good":score>=60?"medium":"low"}
 // Display metric only; historical and previous-RH fallback is details only.
 function memberMetricValue(b,metric=memberMetric()){return window.CWLPlanRules.memberMetricValue(b,metric)}
 function getDisplayMembers(){
@@ -6062,8 +6064,6 @@ function memberPerformance(m){
  (p.basis?"<small class='member-metric-basis'>"+esc(p.basis)+"</small>":"")+
  "<small class='member-form-source'>"+esc(p.title+" · "+[p.source,p.basisDetail].filter(Boolean).join(" · "))+"</small></span>";
 }
-// Eine Farbstufe für alle Leistungsanzeigen: grün ab 80, gelb ab 60, darunter rot.
-function memberMetricTone(score){return score>=80?"good":score>=60?"medium":"low"}
 // One model, two views: the markup of the existing list and the row chip of the shell (same numbers, same texts).
 function memberPerformanceModel(m){
  if(!window.CWLCloud?.active)return{local:true,label:STRENGTH_SHORT[m.threeStar]||"3★ ?"};

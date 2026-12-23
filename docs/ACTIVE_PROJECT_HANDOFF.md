@@ -36,6 +36,7 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 - Einsätze: Übersicht und ausführliche Liste sind eine Seite (`#/einsaetze/alle` bleibt gültig, `einsaetze-details.mjs` entfernt), am Handy Filter hinter einer Taste, ab 1800 px zwei Spalten.
 - Clankrieg und laufende CWL: ab 1000 px Kriegsstand links, Angriffe rechts; Kriegsstand grün bei Führung, rot bei Rückstand. Leistungswerte in Grün/Orange/Rot nach der gemeinsamen Schwelle der bisherigen App (`memberMetricTone`).
 - Fachlogik und Texte unverändert aus den vorhandenen Lesemodellen. Hilfe „Den CWL-Plan lesen“ und „Einsatzverteilung verstehen“ angepasst. Keine Übernahme LIVE → 2.0 betroffen.
+- CI auf `d74ce2d7` war rot (2 von 1.854 Tests im Job `test`): nur die Lage des neuen Helfers `memberMetricTone` in `cloud-app.html`, Verhalten unverändert; im Folgecommit behoben.
 
 **Nächste Aufgabe:** Nachtest der Review-17-Korrekturen und Review von Priorität 2.2; danach mit Olivers Freigabe TEST-Update inklusive `0022`; Kriegsabschluss im Spiegel nach 21:30Z prüfen; dann CWL-Archiv (Priorität 2.3).
 
