@@ -6,7 +6,7 @@ function rig(createFeed,o={}){
  const calls=[],w={t:1e9,clan:"m1",tag:"#2PQ0LYJ",hidden:false,status:{activeUntil:"x",paused:false,mirroredFrom:"2026-12-22T21:00:00Z",lastOkAt:"2026-12-23T08:00:00Z",lastError:null},...o};
  const store=new Map([["cwl_auto_roster_m1","off"]]);
  const win={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},dispatchEvent(){},CWLCloudStats:{load:async()=>calls.push("load")}},mark={textContent:"alt"};
- const sb={auth:{getSession:async()=>({data:{session:{user:{id:w.user||"u1"}}}})},rpc:async n=>{if(n==="cwl_lab_whoami"){w.asked=(w.asked||0)+1;return{data:{scope:w.scope||"practice"}}}calls.push("status");return w.deny?{error:{code:w.deny}}:{data:{...w.status}}},functions:{invoke:async(n,x)=>{calls.push(n+":"+x.body.clanId);if(w.next){w.status=w.next;w.next=null;return{data:{ok:true,ran:true}}}return{data:{ok:true,ran:false,status:{...w.status}}}}}};
+ const sb={auth:{getSession:async()=>({data:{session:{user:{id:w.user||"u1"}}}})},rpc:async n=>{if(n==="cwl_lab_whoami"){w.asked=(w.asked||0)+1;return{data:{scope:w.scope||"practice"}}}calls.push("status");return w.deny?{error:{code:w.deny}}:{data:{...w.status}}},functions:{invoke:async(n,x)=>{if(w.broken)return{data:null,error:Error("503")};calls.push(n+":"+x.body.clanId);if(w.next){w.status=w.next;w.next=null;return{data:{ok:true,ran:true}}}return{data:{ok:true,ran:false,status:{...w.status}}}}}};
  const feed=createFeed({sb,app:()=>({active:true,getActiveClanId:()=>w.clan,getActiveClanTag:()=>w.tag}),win,doc:{get hidden(){return w.hidden},getElementById:()=>mark},now:()=>w.t});
  return{w,feed,calls,win,mark,store}}
 test("Test-App meldet nur Benutzung und höchstens alle 5 Minuten; neue Daten laden die Statistik einmal",async()=>{
@@ -31,6 +31,7 @@ test("Simulation, fremde Clans und ausgeschalteter Abruf rufen nichts ab",async(
  Object.assign(r.w,{scope:"practice",user:"u2",clan:"m2"});await r.feed.use();assert.deepEqual(r.calls,["status","coc-lab-feed:m2"]);assert.equal(r.w.asked,2);
  r=rig(createFeed);r.w.status.paused=true;await r.feed.use();assert.deepEqual(r.calls,["status"]);assert.match(r.win.CWLEnvironmentNotice,/ausgeschaltet/);
  r=rig(createFeed);r.w.status.lastError="Clash";await r.feed.use();assert.match(r.win.CWLEnvironmentNotice,/nicht vollständig/);
+ r=rig(createFeed,{broken:true});await r.feed.use();assert.match(r.win.CWLEnvironmentNotice,/nicht vollständig/,"Abruf startet nicht: sichtbar statt still");
  r=rig(createFeed);Object.assign(r.w.status,{lastOkAt:"2026-12-20T00:00:00Z"});await r.feed.use();assert.match(r.mark.textContent,/Kopie vom/,"Stand vor dem Spiegel zählt nicht als Clash-Stand");
 });
 test("TEST-Functions: nur Testadresse, Collector liest nur Clans mit Frist, kein Eigenbau der Fachlogik",t=>{
@@ -50,4 +51,14 @@ test("Zeitplan verlängert nie und ruht ohne laufende Frist",()=>{
  const sql=fs.readFileSync(path.join(root,"scripts/staging/lab/lab-feed-schedule.sql"),"utf8");
  assert.match(sql,/exists\(select from public\.cwl_lab_feed_clans\)/);assert.doesNotMatch(sql,/lab_feed_touch|lease_until/);
  assert.equal((sql.match(/https:\/\/[a-z]+\.supabase\.co/g)||[]).join(),"https://pstthfgrkoklqstyftnx.supabase.co");
+});
+// Supabase lehnt über die API jedes UPDATE/DELETE ohne WHERE ab (safeupdate). Lokal fehlt diese Sperre, deshalb hier für alle Labor-Funktionen.
+test("Labor-SQL: kein UPDATE oder DELETE ohne WHERE",()=>{
+ const dir=path.join(root,"scripts/staging/lab"),found=[];
+ for(const f of fs.readdirSync(dir).filter(f=>f.endsWith(".sql"))){
+  const sql=fs.readFileSync(path.join(dir,f),"utf8").replace(/--[^\n]*/g,"");
+  for(const m of sql.matchAll(/\b(?:update\s+(?:only\s+)?[\w.]+(?:\s+\w+)?\s+set|delete\s+from)\b[^;]*;/gi))if(!/\bwhere\b/i.test(m[0]))found.push(f+": "+m[0].replace(/\s+/g," ").slice(0,80))}
+ // Einzige Ausnahme: die bereits angewendete Fassung 0019, durch lab-feed-begin.sql (0021) ersetzt.
+ assert.equal(found.length,1,found.join("\n"));assert.match(found[0],/^lab-feed\.sql: update \S+lab_feed_run set run_id=id/);
+ assert.match(fs.readFileSync(path.join(dir,"lab-feed-begin.sql"),"utf8"),/create or replace function public\.cwl_lab_feed_begin\(\)/);
 });

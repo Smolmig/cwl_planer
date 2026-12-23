@@ -44,7 +44,8 @@ export function createFeed({sb,app,win=window,doc=document,now=Date.now}){
    const before=await status(clan);if(!before)return;
    if(before.mirroredFrom)rosterDefault(clan);
    await apply(before,clan);if(before.paused)return;
-   const{data}=await sb.functions.invoke("coc-lab-feed",{body:{clanId:clan}});
+   const{data,error}=await sb.functions.invoke("coc-lab-feed",{body:{clanId:clan}});
+   if(error)return void await apply({...before,lastError:before.lastError||"Abruf nicht gestartet"},clan);
    if(data?.ran||!data){const after=await status(clan);if(after)await apply(after,clan)}else if(data.status)await apply(data.status,clan);
   }catch{/* Anzeige bleibt beim bekannten Stand; der nächste Versuch folgt bei Benutzung. */}finally{busy=false}}
  async function look(){const clan=id();if(!clan||busy||doc.hidden||isSim()||denied.has(clan))return;
