@@ -27,7 +27,8 @@ test("Ranked: echter Collector gegen die lokale DB – Wochenwechsel, Wiederholu
  const clan=JSON.parse(sim),tag=clan.tag,id=clan.id;
  try{
   psql(`begin;${auth}set local role authenticated;select public.cwl_lab_sim_roster('${id}'::uuid,now()-interval '1 minute','[{"tag":"${PLAYER}","role":"member","donations":5}]'::jsonb);commit;
-   update private.cwl_ranked_collector_control set enabled=true,lease=null,lease_until='-infinity',paused_until='-infinity';`);
+   update private.cwl_ranked_collector_control set enabled=true,lease=null,lease_until='-infinity',paused_until='-infinity';
+   insert into cwl_staging_pstthfgrkoklqstyftnx.lab_feed(clan_id,user_id,lease_until) select id,owner_user_id,now()+interval '1 hour' from public.cwl_clans where id='${id}';`); // TEST fragt nur Clans mit laufender Frist ab
   const fresh=()=>psql(`update private.cwl_ranked_player_status set last_attempt_at=now()-interval '2 days' where clan_id='${id}';update private.cwl_ranked_collector_control set lease=null,lease_until='-infinity';`);
   const facts=()=>JSON.parse(psql(`select coalesce(jsonb_agg(jsonb_build_object('season',season_id,'group',group_tag,'a',jsonb_array_length(attack_rows),'d',jsonb_array_length(defense_rows),'total',summary->'totalTrophies') order by season_id),'[]'::jsonb)::text from private.cwl_ranked_tournament_facts where clan_id='${id}'`));
   const run=async w=>collectRanked({rpc,read:w.read,limit:12});

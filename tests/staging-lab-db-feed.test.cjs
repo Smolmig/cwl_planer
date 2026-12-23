@@ -32,6 +32,7 @@ async function setup(t){
  const {psql}=createStack({port:PORT}),one=async s=>JSON.parse(await psql(s)||"null");
  const users=await one("select jsonb_object_agg(split_part(email,'@',1),id) from auth.users");
  const clean=()=>psql(`set session_replication_role=replica;${["cwl_stat_attacks","cwl_stat_missed","cwl_stat_wars","cwl_clan_member_tenure","cwl_clan_donation_observations","cwl_stat_collector_status","cwl_clan_memberships","cwl_cloud_profiles"].map(x=>`delete from public.${x} where clan_id in('${MIRROR}','${PRACTICE}','${FOREIGN}');`).join("")}
+  delete from private.cwl_ranked_tournament_facts where clan_id in('${MIRROR}','${PRACTICE}','${FOREIGN}');delete from private.cwl_ranked_player_status where clan_id in('${MIRROR}','${PRACTICE}','${FOREIGN}');
   delete from cwl_staging_pstthfgrkoklqstyftnx.lab_feed;delete from cwl_staging_pstthfgrkoklqstyftnx.mirrors where clan_id='${MIRROR}';delete from cwl_staging_pstthfgrkoklqstyftnx.lab_clans where clan_id in('${MIRROR}','${PRACTICE}');
   update cwl_staging_pstthfgrkoklqstyftnx.lab_feed_run set run_id=null,started_at=null,running_until=null,full_started_at=null,last_ok_at=null,last_error=null;
   delete from public.cwl_clans where id in('${MIRROR}','${PRACTICE}','${FOREIGN}');`);
@@ -97,9 +98,23 @@ test("DB-E2E Clash-Daten beim Benutzen: Frist, Lauf, Aus-Schalter, Zurücksetzen
  // Je Clash-Tag nur ein Clan: der zuletzt benutzte.
  await s.rpc("praxis","cwl_lab_feed_switch",{p_clan:MIRROR,p_on:true});assert.ok(await s.lease(MIRROR));
  await s.rpc("praxis","cwl_lab_feed_touch",{p_clan:PRACTICE});assert.equal(await s.lease(MIRROR),null);assert.ok(await s.lease(PRACTICE));
+ // Ranked nimmt nur Spieler von Clans mit laufender Frist, auch wenn der abgelöste Clan eben noch gesehen wurde.
+ const claim=()=>s.one(`update private.cwl_ranked_collector_control set enabled=true,lease=null,lease_until='-infinity',paused_until='-infinity';
+  select coalesce(jsonb_agg(x->>'clanId'),'[]') from jsonb_array_elements(public.cwl_ranked_claim(12)->'targets') x`);
+ await s.psql(`delete from private.cwl_ranked_player_status where clan_id in('${MIRROR}','${PRACTICE}')`);
+ assert.deepEqual(await claim(),[],"abgelöster Clan wird nicht weiter abgefragt");
+ await s.rpc("praxis","cwl_lab_feed_touch",{p_clan:MIRROR});
+ const claimed=await claim();assert.ok(claimed.length>=5&&claimed.every(c=>c===MIRROR),JSON.stringify(claimed));
+ // Kopierter Turnierstand, von TEST aufgefrischt (#PY2), neben einem selbst gesammelten (#PY8).
+ const fact=(tag,first)=>`('${MIRROR}','${TAG}','${tag}','1','',1,now(),${first},'{}')`;
+ await s.psql(`insert into private.cwl_ranked_tournament_facts(clan_id,source_clash_tag,player_tag,season_id,group_tag,visit_number,observed_at,first_observed_at,summary)
+  values${fact("#PY2","now()-interval '9 days'")},${fact("#PY8","now()")}`);
+ const ranked=t=>s.one(`select coalesce(jsonb_agg(player_tag order by player_tag),'[]') from private.${t} where clan_id='${MIRROR}'`);
  // Zurücksetzen: Selbstgesammeltes weg, Gespiegeltes bleibt, danach aus.
  assert.notEqual((await s.rpc("praxis","cwl_lab_feed_reset",{p_clan:MIRROR,p_confirm_name:"falsch"})).status,200);
  const reset=await s.rpc("praxis","cwl_lab_feed_reset",{p_clan:MIRROR,p_confirm_name:"Spiegelclan"});assert.equal(reset.status,200,JSON.stringify(reset.body));assert.equal(reset.body.paused,true);
  assert.deepEqual((await s.wars(MIRROR)).map(x=>x.key),["normal:alt"]);
+ assert.deepEqual(await ranked("cwl_ranked_tournament_facts"),["#PY2"],"kopierter Turnierstand bleibt, selbst gesammelter geht");
+ assert.deepEqual(await ranked("cwl_ranked_player_status"),["#PY2"]);
  assert.notEqual((await s.rpc("owner","cwl_lab_feed_begin",{})).status,200,"Lauf nur für den Dienst");
 });

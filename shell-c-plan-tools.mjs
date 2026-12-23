@@ -4,7 +4,7 @@
 // Every number and text comes from the existing app (`source.planTools`, read models `getPlanTools` / `getWhy`); the shell only renders
 // and calls the same functions as the buttons of the plan page. Refusals come back as {ok:false, reason}.
 import { h } from "./shell-dom.mjs?v=1.74.0";
-import { button, surface, segmented, openDialog, chip } from "./shell-c-ui.mjs?v=1.74.0";
+import { button, segmented, openDialog, chip } from "./shell-c-ui.mjs?v=1.74.0";
 import { canPlanEdit } from "./shell-permissions.mjs?v=1.74.0";
 
 const SILENT = new Set(["cancelled"]);
@@ -37,13 +37,13 @@ export function planPerformance(state, id, shared = null) {
   const p = state.planTools?.performance?.[id], lines = p?.lines?.filter(l => !shared?.has(l.cls));
   if (!lines?.length) return null;
   return h("span", { class: "pl-perf", "data-perf-id": id },
-    lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, title: l.title, "aria-label": l.label + " · " + l.title, text: l.label })));
+    lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, "data-tone": l.tone || null, title: l.title, "aria-label": l.label + " · " + l.title, text: l.label })));
 }
 
 export function planToolsPanel(ctx) {
   const { state } = ctx, m = planToolsModel(state, ctx.source);
   if (!m) return null;
-  const api = ctx.source.planTools, body = h("div", { class: "pl-stack pl-plan-tools" });
+  const api = ctx.source.planTools, body = h("div", { class: "pl-plan-tools", role: "group", "aria-label": "Plan-Werkzeuge" });
   if (m.metric) {
     const sel = h("select", { class: "pl-select", id: "plan-metric", "data-key": "plan-metric", "aria-label": "Leistungsanzeige im Plan" }, m.metric.options.map(o => h("option", { value: o.value, text: o.label })));
     sel.value = m.metric.value;
@@ -62,7 +62,7 @@ export function planToolsPanel(ctx) {
   }
   if (m.manage) actions.append(button(m.manage.label, { key: "plan-manage", onClick: async () => { say(ctx, await api.manage()); } }));
   if (actions.childNodes.length) body.append(actions);
-  return surface({ title: "Plan-Werkzeuge" }, body);
+  return body;
 }
 
 /** "Wechseltext kopieren" (local plan) or "Plan-Rotation kopieren (ohne Clash)" (Clash-linked clan): same command and text as the existing button. */

@@ -58,6 +58,12 @@ function reviewBlock(ctx, d) {
     rv.copyLabel ? button(rv.copyLabel, { key: "live-copy:" + d.day, iconName: "share", onClick: () => ctx.source.live.copySwaps(d.day) }) : null);
 }
 
+/** Our score is green while we lead and red while we trail; level or unknown stays neutral. */
+export function lead(ownScore, enemyScore) {
+  const [own, foe] = [ownScore, enemyScore].map(v => (/^\d+$/.test(String(v ?? "")) ? Number(v) : NaN));
+  return own > foe ? "ahead" : own < foe ? "behind" : null;
+}
+
 /** The live part of the card of day `day`, or null when the app has nothing for it (no clan, postseason, no CWL data). */
 export function liveDaySection(ctx, day) {
   const { state } = ctx, live = state.live, d = live?.mode === "live" ? live.days?.[day] : null;
@@ -66,11 +72,14 @@ export function liveDaySection(ctx, day) {
   const sb = d.scoreboard, w = d.workspace, sel = liveSelectedView(state, d);
   const side = s => h("span", { class: "pl-live-side" }, badge(s), h("span", { class: "pl-live-side-label", text: s.label }), h("b", { class: "pl-live-clan", text: s.name }));
   const sec = h("section", { class: "pl-live-day", "data-day": String(day), "data-state": d.state, "aria-label": "CWL-Stand Tag " + day });
-  put(sec, 
+  // Two groups: the war itself and what is still to do. Side by side on wide screens, one below the other on the phone.
+  const info = h("div", { class: "pl-live-info" }), work = h("div", { class: "pl-live-work" });
+  sec.append(info);
+  put(info,
     h("div", { class: "pl-live-head" }, h("span", { class: "pl-eyebrow", text: d.title }), chip(d.stateLabel, d.stateOk ? "good" : "gold")),
     h("div", { class: "pl-live-board", role: "group", "aria-label": sb.aria },
       side(sb.own),
-      h("span", { class: "pl-live-mid" }, h("span", { class: "pl-live-score", "aria-hidden": "true" }, h("b", { text: sb.ownScore }), h("i", { text: ":" }), h("b", { text: sb.enemyScore })), h("span", { class: "pl-hint", text: sb.caption })),
+      h("span", { class: "pl-live-mid" }, h("span", { class: "pl-live-score", "aria-hidden": "true" }, h("b", { "data-lead": lead(sb.ownScore, sb.enemyScore), text: sb.ownScore }), h("i", { text: ":" }), h("b", { text: sb.enemyScore })), h("span", { class: "pl-hint", text: sb.caption })),
       side(sb.enemy)),
     sb.destruction ? h("p", { class: "pl-hint pl-live-destruction", text: "Zerstörung: " + sb.destruction.own + " : " + sb.destruction.enemy }) : null,
     h("p", { class: "pl-live-halls", "aria-label": "Rathausverteilung der gegnerischen Aufstellung" }, h("span", { class: "pl-hint", text: "Gegner-Aufstellung" }),
@@ -84,12 +93,13 @@ export function liveDaySection(ctx, day) {
   const tabs = h("div", { class: "pl-seg pl-live-tabs", role: "group", "aria-label": "Kriegstag-Ansicht" });
   for (const t of w.tabs) put(tabs, h("button", { type: "button", "aria-pressed": String(t.key === sel), "data-key": `live-tab:${day}:${t.key}`, "data-live-view": t.key,
     onClick: () => ctx.set(s => ({ liveView: { ...(s.liveView || {}), [viewKey(d)]: t.key } })), text: t.label }));
-  put(sec, w.counts ? h("p", { class: "pl-live-counts" }, w.counts.map(c => h("span", {}, c.label + " ", h("b", { text: c.value })))) : null, tabs, h("p", { class: "pl-hint pl-live-note", role: "status", text: w.notes[sel] || "" }));
+  sec.append(work);
+  put(work, w.counts ? h("p", { class: "pl-live-counts" }, w.counts.map(c => h("span", {}, c.label + " ", h("b", { text: c.value })))) : null, tabs, h("p", { class: "pl-hint pl-live-note", role: "status", text: w.notes[sel] || "" }));
   if (sel === "own" || sel === "enemy") {
     const t = sel === "own" ? d.teams.own : d.teams.enemy;
-    put(sec, h("div", { class: "pl-live-team", "data-team": sel, "aria-label": t.title }, h("p", { class: "pl-live-team-head" }, h("b", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted pl-live-empty", text: t.empty || "" })));
+    put(work, h("div", { class: "pl-live-team", "data-team": sel, "aria-label": t.title }, h("p", { class: "pl-live-team-head" }, h("b", { text: t.title }), h("span", { class: "pl-hint", text: t.summary })), teamList(t) || h("p", { class: "pl-muted pl-live-empty", text: t.empty || "" })));
   } else if (sel === "open") {
-    put(sec, teamList(d.teams.own, { onlyPending: true }) || h("p", { class: "pl-muted pl-live-empty", text: w.emptyOpen }));
+    put(work, teamList(d.teams.own, { onlyPending: true }) || h("p", { class: "pl-muted pl-live-empty", text: w.emptyOpen }));
   }
   return sec;
 }

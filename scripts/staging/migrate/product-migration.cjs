@@ -34,6 +34,8 @@ const JOBS=[
   head:"-- TEST-Migration 0020: befristeter Zeitplan, aus scripts/staging/lab/lab-feed-schedule.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0021_lab_feed_begin.sql",src:"scripts/staging/lab/lab-feed-begin.sql",
   head:"-- TEST-Migration 0021: Start des Clash-Abrufs korrigiert, aus scripts/staging/lab/lab-feed-begin.sql erzeugt. Idempotent.\n",strip:false},
+ {out:"0022_lab_feed_ranked.sql",src:"scripts/staging/lab/lab-feed-ranked.sql",
+  head:"-- TEST-Migration 0022: Ranked beim befristeten Clash-Abruf (Zurücksetzen, Clanliste), aus scripts/staging/lab/lab-feed-ranked.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){

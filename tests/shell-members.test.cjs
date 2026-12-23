@@ -422,6 +422,17 @@ test("Kader: kompakte Liste, Clash-Status, Vorgaben und Reihenfolge je Bildschir
    const head=await page.locator(S+".pl-kader-head:visible").count();assert.equal(head,w<1000?0:w<1800?1:2,w+" px: Spaltenköpfe");
    assert.equal(await page.locator(key("down:k0")).isVisible(),w>=1000,w+" px: Pfeile");
   }
+  // Kleines Handy: nichts ragt aus der Werkzeugleiste, Tippflächen mindestens 44 px, Notiz neben vielen Tagesregeln lesbar
+  const small=sel=>page.locator(S+sel).evaluateAll(l=>l.filter(e=>e.getClientRects().length).map(e=>[e.dataset.key||e.textContent.trim(),e.getBoundingClientRect()]).filter(([,r])=>r.width<44||r.height<44||r.left<0||r.right>innerWidth).map(([k,r])=>`${k} ${Math.round(r.width)}×${Math.round(r.height)}`));
+  for(const width of [320,390]){
+   await page.setViewportSize({width,height:700});await page.waitForTimeout(150);
+   assert.deepEqual(await page.locator(S+".pl-toolbar").evaluate(b=>[...b.querySelectorAll("button")].filter(e=>e.getClientRects().length&&e.getBoundingClientRect().right>b.getBoundingClientRect().right).map(e=>e.textContent)),[],width+" px: Werkzeugleiste");
+   assert.deepEqual(await small('[data-key^="detail:"]'),[],width+" px: Details");
+   assert.ok((await page.locator(key("note:k3")).boundingBox()).width>=80,width+" px: Notiz lesbar");
+   await page.locator(key("m-select")).click();await idle(page);
+   assert.deepEqual(await small(".pl-m-name .pl-check"),[],width+" px: Auswahlkästchen");
+   await page.locator(key("m-select")).click();await idle(page);
+  }
   // Handy: Pfeile erst nach „Reihenfolge ändern“, dieselbe Funktion wie am Desktop
   await page.setViewportSize({width:390,height:844});await page.locator(key("m-order")).click();await idle(page);
   const box=await page.locator(key("down:k0")).boundingBox();assert.ok(box.width>=44&&box.height>=44,"Pfeil gut antippbar");
@@ -431,6 +442,10 @@ test("Kader: kompakte Liste, Clash-Status, Vorgaben und Reihenfolge je Bildschir
   await page.setViewportSize({width:1440,height:900});await page.locator(key("detail:k3")).click();await page.waitForTimeout(500);
   const side=await page.locator(".pl-dialog.pl-side").boundingBox();assert.ok(side.x>900&&Math.round(side.x+side.width)===1440&&side.height===900,"Seitenleiste rechts");
   await page.keyboard.press("Escape");assert.equal(await page.locator(".pl-dialog").count(),0);
+  // Plan: alle sieben Tage am Handy ohne seitliches Wischen
+  await go(page,"#/plan",".pl-planbar");
+  for(const width of [320,390]){await page.setViewportSize({width,height:844});await page.waitForTimeout(150);
+   assert.equal(await page.locator(S+'[data-key^="day:"]').count(),7);assert.deepEqual(await small('[data-key^="day:"]'),[],width+" px: Tagesleiste")}
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

@@ -4,6 +4,7 @@
 // Open/closed state of the disclosures lives in the shell state (kept across the five-minute refresh of the model, like on the old page).
 import { h } from "./shell-dom.mjs?v=1.74.0";
 import { button, surface } from "./shell-c-ui.mjs?v=1.74.0";
+import { lead } from "./shell-c-live-day.mjs?v=1.74.0";
 
 const stars = n => "★".repeat(n) + "☆".repeat(3 - n);
 function badge(side) {
@@ -21,6 +22,7 @@ function disclosure(ctx, m, name, summary, children, cls = "") {
   d.addEventListener("toggle", () => { if (d.open !== want()) ctx.set({ warOpen: { ...ctx.state.warOpen, [key]: d.open } }); });
   return d;
 }
+
 
 /** The card as one surface, or null without a prepared / running / finished clan war. `m.placement` ("top" while a war is on) is decided by the caller. */
 export function currentWarSection(ctx) {
@@ -40,7 +42,7 @@ export function currentWarSection(ctx) {
       h("p", { class: "pl-muted pl-cw-status" }, h("span", { text: m.status }), m.fetched ? h("span", { class: "pl-cw-fetched", text: m.fetched }) : null),
       h("div", { class: "pl-cw-head" },
         h("div", { class: "pl-cw-clan" }, badge(head.clan), h("b", { text: head.clan.name })),
-        h("div", { class: "pl-cw-score", role: "img", "aria-label": head.scoreLabel }, h("span", { text: head.clanStars }), h("i", { text: ":" }), h("span", { text: head.opponentStars }), h("small", { text: "★ Sterne" })),
+        h("div", { class: "pl-cw-score", role: "img", "aria-label": head.scoreLabel }, h("span", { "data-lead": lead(head.clanStars, head.opponentStars), text: head.clanStars }), h("i", { text: ":" }), h("span", { text: head.opponentStars }), h("small", { text: "★ Sterne" })),
         h("div", { class: "pl-cw-clan" }, badge(head.opponent), h("b", { text: head.opponent.name }))),
       h("div", { class: "pl-cw-kpis" }, m.kpis.map(kpi)),
       m.highlights ? h("div", { class: "pl-cw-highlights" }, m.highlights.kpis.map(kpi),

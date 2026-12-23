@@ -262,7 +262,7 @@ test("Plan-Phase: Planungsmodus und Tagesstrategie nativ = bestehende Ansicht (B
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
   const a=await newPage(browser,s.address().port);await legacyView(a,"plan");
-  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/plan",".pl-split");
+  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/plan",".pl-planbar");
   assert.equal(await b.locator(key("strategic")).count(),0,"ohne Freigabe kein Bereich auf dem Plan");
   for(const p of [a,b])await setCtx(p,"S=>S.dailyCtx()");
   await b.waitForSelector(key("strategic"));await idle(b);await L.open(a);
@@ -327,7 +327,7 @@ test("Veröffentlichte Begründung, Berechnung läuft, Fehler: wie die bestehend
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
   const a=await newPage(browser,s.address().port);await legacyView(a,"plan");
-  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/plan",".pl-split");
+  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/plan",".pl-planbar");
   const published="S=>S.dailyCtx({automatic:true,canPublish:false,publishedDecision:S.trace(),publishedRepair:{day:2,startAt:Date.now()+600000,lastChange:{observedAt:Date.now()-5000,added:['s'],removed:['g'],explanation:{minimumSwaps:3,requiredRemovals:[{id:'g',reason:'not_eligible'}],requiredAdditions:[{id:'s',reason:'fixed'}],otherNecessarySwaps:1}}}})";
   for(const p of [a,b])await setCtx(p,published);
   await b.waitForSelector(key("strategic"));await idle(b);await L.open(a);
@@ -424,7 +424,7 @@ test("Freigabe-Sperre der bestehenden App gilt unverändert: ohne Freigabe liefe
    assert.equal(await page.evaluate(()=>typeof window.CWLCloud.strategic?.context),"function","Brücke vorhanden");
    assert.equal(await page.evaluate(()=>window.CWLCloud.strategic.context()),null,"ohne Staging-Schalter und Serverfreigabe kein Kontext ("+role+")");
    await mountShell(page);
-   for(const [hash,sel] of [["#/kader",'[data-key="kader-q"]'],["#/plan",".pl-split"]]){await go(page,hash,sel);assert.equal(await page.locator(key("strategic")).count(),0,"kein Bereich auf "+hash+" ("+role+")")}
+   for(const [hash,sel] of [["#/kader",'[data-key="kader-q"]'],["#/plan",".pl-planbar"]]){await go(page,hash,sel);assert.equal(await page.locator(key("strategic")).count(),0,"kein Bereich auf "+hash+" ("+role+")")}
    assert.equal(await page.evaluate(async()=>{const {createLegacySource}=await import("./shell-legacy-source.mjs?v="+window.CWLLegacy.version);const src=createLegacySource(window);const w={};delete window.CWLCloud.strategic;const c=src.strategic.context();const p=await src.strategic.load().then(()=>"ok",e=>e.message);return [c,p].join("|")}),"|strategic_unavailable","ohne Brücke: kein Kontext, Aufrufe lehnen ab");
    assert.deepEqual(page.errors,[]);await ctx.close();
   }
@@ -481,7 +481,7 @@ test("Randfälle der Steuerung (absolute Sollwerte): Reserve nie negativ, Antwor
   assert.deepEqual(b.errors,[]);
 
   // ---- Plan-Phase: Beschriftung, harte Vorgaben, Formangabe, Singular, Übernahme gesperrt solange sie läuft
-  await go(b,"#/plan",".pl-split");
+  await go(b,"#/plan",".pl-planbar");
   await setCtx(b,"S=>S.dailyCtx({role:'vice',canPublish:true})");await b.waitForSelector(key("strategic"));await idle(b);
   await b.evaluate(()=>{window.__S.result=m=>{const d=window.__S.daily(m);const ps=d.rest.decisionDetails.days[0].players;ps[0].rule="not_eligible";ps[1].rule="fixed";return d}});
   await st("strat-calc").click();await b.waitForSelector(key("strat-publish"));await idle(b);
@@ -513,7 +513,7 @@ test("Bilder: Intelligenter Planer im Rahmen der Shell",{timeout:420000,skip:!pr
   await setCtx(b,"S=>S.roster()");await b.waitForSelector(key("strategic"));await b.locator(key("strat-summary")).click();await idle(b);
   await b.locator(key("strat-step:participation")).click();await idle(b);for(let i=0;i<15;i++)await b.locator(key("strat-answer:m"+i)).selectOption("yes");await idle(b);await shoot("kader-teilnahme");
   await b.locator(key("strat-step:config")).click();await b.locator(key("strat-calc")).click();await b.waitForSelector(key("strat-table"));await idle(b);await shoot("kader-ergebnis");
-  await go(b,"#/plan",".pl-split");await setCtx(b,"S=>S.dailyCtx()");await b.waitForSelector(key("strategic"));await idle(b);
+  await go(b,"#/plan",".pl-planbar");await setCtx(b,"S=>S.dailyCtx()");await b.waitForSelector(key("strategic"));await idle(b);
   await b.locator(key("strat-calc")).click();await b.waitForSelector(key("strat-decision"));await idle(b);await shoot("plan-tagesstrategie");
  }finally{await browser.close();s.close()}
 });

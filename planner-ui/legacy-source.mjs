@@ -113,7 +113,7 @@ export function planToolsFromLegacy(v) {
   const performance = {};
   for (const [id, p] of Object.entries(v.performance && typeof v.performance === "object" ? v.performance : {})) {
     if (!p || typeof p !== "object") continue;
-    performance[id] = { local: p.local === true, metric: p.metric == null ? null : t(p.metric), lines: (Array.isArray(p.lines) ? p.lines : []).filter(l => l && typeof l === "object").map(l => ({ cls: t(l.cls), label: t(l.label), title: t(l.title) })) };
+    performance[id] = { local: p.local === true, metric: p.metric == null ? null : t(p.metric), lines: (Array.isArray(p.lines) ? p.lines : []).filter(l => l && typeof l === "object").map(l => ({ cls: t(l.cls), label: t(l.label), title: t(l.title), ...(["good", "medium", "low"].includes(l.tone) ? { tone: l.tone } : {}) })) };
   }
   return { status: t(v.status), manage: { visible: v.manage?.visible === true, label: t(v.manage?.label) }, apiLinked: v.apiLinked === true,
     metric: { enabled: v.metric?.enabled === true, value: v.metric?.value === "current-cwl" ? "current-cwl" : "combined" },

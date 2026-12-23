@@ -505,10 +505,10 @@ test("N-P2: Einsaetze der Shell = Zeilen der bestehenden Einsaetze-Ansicht (lauf
    p.cwlLive={season,clanTag:"#2PYG",warCount:7,rounds:[{day:1,available:true,state:"inWar",teamSize:15,warTag:"#W1",clan:{members:tags}}]}});
   const page=await withMounted(browser,s.address().port,{seed});await installCloud(page);await mountShell(page);
   await page.evaluate(()=>{location.hash="#/einsaetze"});await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
-  const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getSummary(),shown:Object.fromEntries([...document.querySelectorAll('#app-shell-root [data-key^="fair:"]')].map(e=>[e.dataset.key.slice(5),e.textContent]))}));
+  const r=await page.evaluate(()=>({legacy:window.CWLLegacy.getSummary(),shown:Object.fromEntries([...document.querySelectorAll('#app-shell-root [data-key^="sum:"]')].map(e=>[e.dataset.key.slice(4),e.querySelector(".pl-sum-numbers").textContent.replace(/\s/g,"")]))}));
   assert.ok(r.legacy.length>=15);
   for(const row of r.legacy){const t=r.shown[row.id];assert.ok(t,"Zeile fuer "+row.name);// numbers read from attacks are named as attacks (executed/open), others as days (played/planned)
-   assert.ok(t.includes(`${row.played} ${row.fromAttacks?"ausgeführt":"gespielt"} · ${row.open} ${row.fromAttacks?"offen":"geplant"} · ${row.count}/7`),t+" != "+JSON.stringify(row));}
+   assert.ok(t.startsWith(`${row.fromAttacks?"Ausgeführt":"Gespielt"}${row.played}${row.fromAttacks?"Offen":"Geplant"}${row.open}${row.count}gesamt`),t+" != "+JSON.stringify(row));}
   // the running war is NOT played yet: nobody shows a played count from the API lock alone
   assert.ok(r.legacy.every(x=>x.played===0)||r.legacy.some(x=>x.fromAttacks),"gespielt nur aus belegten Angriffen oder bestaetigten Tagen");
  }finally{await browser.close();s.close()}
@@ -654,14 +654,17 @@ test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version
   // Offline chip is honest and visible on the plan page
   await go("#/plan","plan");
   assert.match(await page.locator('#app-shell-root [data-key="save-status"]').first().innerText(),/Offline/);
+  // "Rotation" in the facts line = planned days of the players without a fixed place, as the existing app counts them
+  const rot=await page.evaluate(()=>{const c=window.CWLLegacy.getSummary().filter(x=>x.participating&&!x.fixed).map(x=>x.count);return[Math.min(...c),Math.max(...c)]});
+  assert.match(await page.locator("#app-shell-root .pl-facts").innerText(),new RegExp((rot[0]===rot[1]?rot[0]:rot[0]+"[–-]"+rot[1])+"×\\s*Rotation"));
   // Einsaetze: counts come from the existing summary; fixed example data has played counts > 0 only if the app says so
   await go("#/einsaetze","einsaetze");
-  const rowsText=await page.locator('#app-shell-root [data-key^="fair:"]').allInnerTexts();
+  const rowsText=await page.locator('#app-shell-root [data-key^="sum:"]').allInnerTexts();
   assert.ok(rowsText.length>0);
   const summary=await page.evaluate(()=>window.CWLLegacy.getSummary());
   for(const r of summary.filter(x=>x.participating).slice(0,3)){
-   const line=(await page.locator('#app-shell-root [data-key="fair:'+r.id+'"]').first().innerText()).replace(/\s+/g," ");
-   assert.ok(line.includes(`${r.played} ${r.fromAttacks?"ausgeführt":"gespielt"}`)&&line.includes(`${r.open} ${r.fromAttacks?"offen":"geplant"}`),line);
+   const line=(await page.locator('#app-shell-root [data-key="sum:'+r.id+'"]').first().innerText()).replace(/\s+/g," ");
+   assert.ok(line.includes(`${r.fromAttacks?"Ausgeführt":"Gespielt"} ${r.played}`)&&line.includes(`${r.fromAttacks?"Offen":"Geplant"} ${r.open}`),line);
   }
   // unknown numbers are shown as dash, never as 0
   const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.74.0");return typeof renderEinsaetze});
@@ -693,10 +696,12 @@ test("3b-3: ausfuehrliche Einsaetze und CWL-Saison sind native Shell-Ansichten u
   await go("#/kader","kader");
   assert.equal(await page.locator('#app-shell-root [data-key="kader-all"]').count(),0,"kein Link in eine eingebettete Altansicht: alle Spielerfelder sind im Kader selbst (tests/shell-members.test.cjs)");
   // Einsaetze
-  await go("#/einsaetze","einsaetze");await page.locator('#app-shell-root [data-key="einsaetze-all"]').click();
+  // one page: the former address of the detail list shows the same rows
+  await go("#/einsaetze","einsaetze");
   await page.waitForSelector('#app-shell-root [data-key^="sum:"]',{timeout:10000});
-  await page.locator('#app-shell-root [data-key="ein-back"]').click();
-  await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze"&&!window.__planner.store.get().sub);
+  const rows=()=>page.locator('#app-shell-root [data-key^="sum:"]').evaluateAll(l=>l.map(e=>e.dataset.key)),first=await rows();
+  await go("#/einsaetze/alle","einsaetze","alle");
+  assert.deepEqual(await rows(),first,"alte Adresse zeigt dieselbe Seite");
   // CWL season: no link for the local profile (the existing app shows the entry only with live data), reachable by URL, back leads to the plan
   assert.equal(await page.locator('#app-shell-root [data-key="plan-season"]').count(),0);
   await go("#/plan/saison","plan","saison");
@@ -1297,7 +1302,8 @@ const SUMMARY_LEGACY_READ=()=>[...document.querySelectorAll("#summaryList .summa
  ins:[...r.querySelectorAll(".summary-compact-insights > span")].map(e=>e.textContent),chips:[...r.querySelectorAll(".summary-day-chip")].map(e=>e.textContent)}));
 const SUMMARY_NATIVE_READ=()=>[...document.querySelectorAll('#app-shell-root [data-key^="sum:"]')].map(r=>({id:r.dataset.key.slice(4),name:r.querySelector(".pl-sum-toggle .pl-row-title")?.textContent,meta:r.querySelector(".pl-sum-toggle .pl-row-sub")?.textContent,
  nums:[...r.querySelectorAll(".pl-sum-played,.pl-sum-planned,.pl-sum-total")].map(e=>e.textContent),dev:r.querySelector(".pl-sum-dev")?.textContent,bar:r.querySelector(".pl-sum-bar small")?.textContent,
- ins:[...r.querySelectorAll(".pl-sum-insights > span")].map(e=>e.textContent),chips:[...r.querySelectorAll(".pl-sum-chip")].map(e=>e.textContent)}));
+ // Gilt die CWL-Zeile wortgleich fuer alle gezeigten Spieler, steht sie einmal ueber der Liste.
+ ins:[...document.querySelectorAll('#app-shell-root [data-key="ein-common"]'),...r.querySelectorAll(".pl-sum-insights > span")].map(e=>e.textContent),chips:[...r.querySelectorAll(".pl-sum-chip")].map(e=>e.textContent)}));
 async function summaryCompare(page,label,opts,legacyBefore=""){
  const key=JSON.stringify(opts);
  const legacy=await page.evaluate(([o,read,pre])=>{summarySearch=o.query||"";summaryFilter=o.legacy||"all";Object.assign(summaryAdvanced,{group:o.group||"all",progress:o.progress||"all",medal:o.medal||"all",sort:o.sort||"default"});summaryOpenMemberId=o.open||null;
@@ -1330,7 +1336,7 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
   }
   // Banner/Rotation/Legende = Texte der Altansicht
   const txt=await page.evaluate(()=>{renderSummary();return {fair:document.getElementById("fairBadge").textContent,rot:document.getElementById("rotationSummary").textContent,legend:document.getElementById("summaryLegend").textContent,banner:document.getElementById("summaryMedalOverview").firstChild?.textContent||"",
-   nat:{rot:document.querySelector('#app-shell-root [data-key="ein-rotation"]')?.textContent,legend:document.querySelector('#app-shell-root [data-key="ein-legend"]')?.textContent,banner:document.querySelector('#app-shell-root [data-key="ein-banner"] p')?.textContent,chip:document.querySelector("#app-shell-root .pl-sechead .pl-chip")?.textContent}}});
+   nat:{rot:[document.querySelector('#app-shell-root [data-key="ein-rotation"] > span'),document.querySelector('#app-shell-root [data-key="ein-notes"] > p')].filter(Boolean).map(e=>e.textContent).join(" · "),legend:document.querySelector('#app-shell-root [data-key="ein-legend"]')?.textContent,banner:document.querySelector('#app-shell-root [data-key="ein-banner"] p')?.textContent,chip:document.querySelector('#app-shell-root [data-key="ein-badge"] .pl-chip')?.textContent}}});
   assert.equal(txt.nat.rot,txt.rot);assert.equal(txt.nat.legend,txt.legend);assert.equal(txt.nat.banner,txt.banner);assert.equal(txt.nat.chip,txt.fair);
   // Bedienung: Filter ueber die Oberflaeche setzt den gleichen Zustand, Zuruecksetzen leert ihn
   await page.locator('#app-shell-root [data-key="ein-sort"]').selectOption("name");
@@ -1343,8 +1349,6 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
   assert.equal(await page.locator('#app-shell-root [data-key="sum-toggle:'+openId+'"]').getAttribute("aria-expanded"),"true");
   await page.locator('#app-shell-root [data-key="ein-reset"]').click();
   await page.waitForFunction(()=>window.__planner.store.get().einsaetze.sort==="default");
-  await page.locator('#app-shell-root [data-key="ein-back"]').click();
-  await page.waitForFunction(()=>window.__planner.store.get().route==="einsaetze"&&!window.__planner.store.get().sub);
   assert.deepEqual(page.errors,[]);
   // --- lokaler Modus (ohne Cloud): einfache Filter ---
   const local=await withMounted(browser,s.address().port);await mountShell(local);

@@ -6014,6 +6014,8 @@ function memberCompactPerformance(m,progress=null){
  return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'" data-plan-performance-tag="'+esc(m.playerTag||"")+'">'+model.lines.map(line).join("")+'</span>';
 }
 // One model, two views: the markup of the plan card and the player row of the shell show exactly these lines.
+// Eine Farbstufe für alle Leistungsanzeigen: grün ab 80, gelb ab 60, darunter rot.
+function memberMetricTone(score){return score>=80?"good":score>=60?"medium":"low"}
 function memberCompactPerformanceModel(m,progress=null){
  if(!window.CWLCloud?.active)return{local:true,metric:null,lines:[{cls:"strength",label:STRENGTH_SHORT[m.threeStar]||"3★ ?",title:""}]};
  const p=(progress||currentCwlDisplayProgress())?.get(m.id);
@@ -6039,7 +6041,7 @@ function memberCompactPerformanceModel(m,progress=null){
    " · nur in dieser CWL belegte Angriffe":"";
  const line=(cls,label,title)=>({cls,label,title});
  const lines=metric==="current-cwl"?[line("cwl-performance-recent","CWL aktuell: "+hit,hitTitle)]:
-  [line("cwl-performance-recent",formText,formTitle),line("cwl-performance-current","CWL aktuell: "+hit,hitTitle)];
+  [{...line("cwl-performance-recent",formText,formTitle),...(value===null?{}:{tone:memberMetricTone(value)})},line("cwl-performance-current","CWL aktuell: "+hit,hitTitle)];
  lines.push(line("cwl-performance-schedule",schedule,schedule+context));
  return{local:false,metric,lines};
 }
@@ -6078,7 +6080,7 @@ function memberPerformanceModel(m){
  const missing=!b?"Daten fehlen":b.historical?"Nur ältere Daten":kind==="cwl"&&!b.season?"Keine abgeschlossene CWL":b.performed>0?"Keine Vergleichs-AG":kind==="cwl"?"Keine CWL-AG": "Keine Daten";
  const quality=value===null?(!b?"Keine Daten":b.historical?"Nur ältere Daten":b.performed>0?"Keine vergleichbaren Angriffe":"Keine vergleichbaren Daten"):provisional?"Vorläufig":"";
  const normalized=metric==="stars"?value/3*100:value;
- const tone=value===null?"unknown":normalized>=80?"good":normalized>=60?"medium":"low";
+ const tone=value===null?"unknown":memberMetricTone(normalized);
  const historical=b?.historical;
  const sample=metric==="reliability"?"Belegte Teilnahme":value!==null?(b?.attacks||0)+" AG":"";
  const source=[period,sample,quality,performanceOnly?"Nur Leistung – Zuverlässigkeit nicht ausreichend belegt":"",basis,historical?"Rückblick: "+(b.formIndex??b.performanceIndex??"–")+"/100":"",(b?.sourceClans||[]).join(", ")].filter(Boolean).join(" · ");

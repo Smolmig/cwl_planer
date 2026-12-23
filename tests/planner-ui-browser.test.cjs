@@ -110,11 +110,11 @@ test("Kader changes recompute the plan and Einsätze through the existing solver
     const page=await open(browser,base,{},{width:390});
     await go(page,"einsaetze");
     assert.match(await page.locator(".pl-pagehead + .pl-surface .pl-chip").first().textContent(),/fair/);
-    const before=await page.locator(".pl-fair").count();assert.equal(before,28);
+    const before=await page.locator(".pl-sumrow").count();assert.equal(before,28);
     await go(page,"kader");
     await page.locator('[data-key="in:m10"]').uncheck();
     await page.waitForFunction(()=>/27 von 32/.test(document.querySelector(".pl-pagehead .pl-sub")?.textContent||""));
-    await go(page,"einsaetze");assert.equal(await page.locator(".pl-fair").count(),27);
+    await go(page,"einsaetze");assert.equal(await page.locator(".pl-sumrow").count(),27);
     await go(page,"plan");
     assert.equal(await page.locator(".pl-lineup li").count(),15);
     // Day 3 is selected in the fixture; save as played, then the day is locked and the next one selected.
