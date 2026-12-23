@@ -8,7 +8,19 @@ Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Aus
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 23.12.2026 · Praxisimport gelungen, Parität offen, Entwicklung pausiert (#496, Branch `claude/project-thread-mrqzje`, Draft)
+## Aktiver Stand – 23.12.2026 · TEST holt eigene Clash-Daten beim Benutzen (#494, #496, Branch `claude/project-thread-mrqzje`, Draft)
+
+**Olivers Entscheidungen 23.12.:** Pause aufgehoben. LIVE hat Vorrang und wird aktiv weiterentwickelt, 2.0 läuft parallel ohne Umstellungstermin. Priorität 1 für 2.0 ist der Parallelbetrieb: Die Test-App ist mit dem eigenen Clan wie LIVE nutzbar, ohne LIVE zu berühren. Weg: Abruf beim Benutzen, danach 72 Stunden befristet weiter. Bedingungen: nur echte berechtigte Benutzung verlängert, keine Selbstverlängerung, keine unbegrenzten Daten, Kontingente beachten, jederzeit abschaltbar und zurücksetzbar. Danach Umbau nach Bereichen, zuerst Kader. Prioritäten und offene Übernahmen LIVE → 2.0: [#121](https://github.com/Smolmig/cwl_planer/issues/121).
+
+**Auf TEST veröffentlicht:** App `c8df8f06b41b8c56e519f5f66df158f0bd01b06e`, Testrepo `2718c1e`, Schema `20261222180000`, TEST-Migrationen bis `0020` ([Lauf](https://github.com/cwl-planer-test/cwl-planer-test.github.io/actions/runs/51288736926), Freigabe Oliver). 192 Dateien bytegleich. Sechs Edge Functions im Test-Projekt, Quelle Testrepo-Commit `6eea8f71`. Rückfall-App: `4c954c20`, Testrepo `ab43f40` (verträgt 0018–0020; Abruf ruht dann). Funktionsweise, Grenzen, Abschalten: [TEST_LAB.md](TEST_LAB.md), Abschnitt „Aktuelle Clash-Daten beim Benutzen“.
+
+**Geprüft:** lokal Ende-zu-Ende gegen die Labor-Datenbank mit nachgebildeten Clash-Antworten (Frist, Zeitplan, Fehler, Aus-Schalter, Zurücksetzen, fremde Konten) und im Browser (Desktop, Handy, `?shell=0`). Auf TEST: Zeitplan läuft und sendet ohne Benutzung nichts, Functions weisen Unberechtigte ab. __UAT__
+
+**Offen:** erster Abruf mit echten Clash-Daten (braucht Olivers Benutzung seines Praxiskontos), danach lesender Vergleich mit dem Spiel und LIVE; systematischer Vergleich `?shell=0` gegen neue Ansicht; UF2; unabhängiges Review seit `7278edf6`; iPhone/PWA; Praxisabnahme. Vor LIVE-Release Gate 7b und Passwort-/Bestätigungslinks.
+
+**Nächste Aufgabe:** nach dem ersten echten Abruf `lab_feed_run` und die gesammelten Kriege lesend prüfen, dann Kader als Referenzseite.
+
+## Vorheriger Stand – 23.12.2026, vormittags · Praxisimport gelungen
 
 **Olivers Entscheidungen und Freigaben (22.12.):** 17:31 MEZ: Strategischer Planer bleibt vorerst Teil der Planansicht, Urteil erst anhand realistischer CWL-Szenarien. Alte Offline-Backups: Mitgliederübernahme reicht. Vollständige Cloud-Backups müssen vollständig wiederherstellbar bleiben. LIVE-Spiegel an der TEST-Labor-Vision (#494) ausrichten. 18:58 MEZ: TEST-Update inklusive Migrationen `0015`/`0016` und **einmalige** LIVE-Spiegelung freigegeben, LIVE bleibt unverändert. Danach die neue Oberfläche mit den gespiegelten Daten funktional und visuell gegen die LIVE-App prüfen (Plan, Kader, Einsätze, Statistiken, Archiv, Goldpass, Grind, Import), Fehler eigenständig beheben; nächste Abnahme erst, wenn die Entwicklung selbst überzeugt ist. Spiegelung per Klick ist der anschließende Auftrag. 21:42 MEZ: beide neuen Praxisprobleme selbstständig beheben, tatsächliche Datenmenge berücksichtigen, LIVE unverändert. 22:03 MEZ: zusätzliche TEST-Datenbankänderung für das Laden in Paketen (`0017`) freigegeben.
 

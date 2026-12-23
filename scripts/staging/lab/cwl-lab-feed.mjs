@@ -23,7 +23,7 @@ export function createFeed({sb,app,win=window,doc=document,now=Date.now}){
  async function apply(s,clan){const at=s.lastOkAt||null,fresh=seen.has(clan)&&seen.get(clan)!==at;if(!seen.has(clan))seen.set(clan,at);
   if(clan!==id())return;show(s);if(fresh){seen.set(clan,at);await win.CWLCloudStats?.load?.(true)}}
  async function status(clan){const{data,error}=await sb.rpc("cwl_lab_feed_status",{p_clan:clan});
-  if(error){if(error.code==="42501"){denied.add(clan);if(clan===id())show(null)}return null}return data}
+  if(error){if(/^(42501|P0001)$/.test(error.code)){denied.add(clan);if(clan===id())show(null)}return null}return data}
  // Der Spiegel schaltete den Mitgliederabgleich früher ab, weil TEST keinen Clash-Zugang hatte: einmalig zurück auf den Normalfall.
  function rosterDefault(clan){try{const k="cwl_auto_roster_"+clan,m="cwl_lab_roster_default_"+clan;if(win.localStorage.getItem(m))return;
   win.localStorage.setItem(m,"1");if(win.localStorage.getItem(k)==="off")win.localStorage.removeItem(k)}catch{}}

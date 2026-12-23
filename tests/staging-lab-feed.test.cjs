@@ -6,7 +6,7 @@ function rig(createFeed,o={}){
  const calls=[],w={t:1e9,clan:"m1",tag:"#2PQ0LYJ",hidden:false,status:{activeUntil:"x",paused:false,mirroredFrom:"2026-12-22T21:00:00Z",lastOkAt:"2026-12-23T08:00:00Z",lastError:null},...o};
  const store=new Map([["cwl_auto_roster_m1","off"]]);
  const win={localStorage:{getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,v),removeItem:k=>store.delete(k)},dispatchEvent(){},CWLCloudStats:{load:async()=>calls.push("load")}},mark={textContent:"alt"};
- const sb={rpc:async()=>{calls.push("status");return w.deny?{error:{code:"42501"}}:{data:{...w.status}}},functions:{invoke:async(n,x)=>{calls.push(n+":"+x.body.clanId);if(w.next){w.status=w.next;w.next=null;return{data:{ok:true,ran:true}}}return{data:{ok:true,ran:false,status:{...w.status}}}}}};
+ const sb={rpc:async()=>{calls.push("status");return w.deny?{error:{code:w.deny}}:{data:{...w.status}}},functions:{invoke:async(n,x)=>{calls.push(n+":"+x.body.clanId);if(w.next){w.status=w.next;w.next=null;return{data:{ok:true,ran:true}}}return{data:{ok:true,ran:false,status:{...w.status}}}}}};
  const feed=createFeed({sb,app:()=>({active:true,getActiveClanId:()=>w.clan,getActiveClanTag:()=>w.tag}),win,doc:{get hidden(){return w.hidden},getElementById:()=>mark},now:()=>w.t});
  return{w,feed,calls,win,mark,store}}
 test("Test-App meldet nur Benutzung und höchstens alle 5 Minuten; neue Daten laden die Statistik einmal",async()=>{
@@ -25,7 +25,7 @@ test("Test-App meldet nur Benutzung und höchstens alle 5 Minuten; neue Daten la
 test("Simulation, fremde Clans und ausgeschalteter Abruf rufen nichts ab",async()=>{
  const {createFeed}=await load();
  let r=rig(createFeed,{tag:"#2PP0"});await r.feed.use();await r.feed.look();assert.deepEqual(r.calls,[]);assert.match(r.mark.textContent,/Simulation/);
- r=rig(createFeed,{deny:true});await r.feed.use();r.w.t+=9e5;await r.feed.use();assert.deepEqual(r.calls,["status"]);assert.match(r.win.CWLEnvironmentNotice,/keine Clash-Daten gesammelt/);
+ for(const deny of["42501","P0001"]){r=rig(createFeed,{deny});await r.feed.use();r.w.t+=9e5;await r.feed.use();assert.deepEqual(r.calls,["status"]);assert.match(r.win.CWLEnvironmentNotice,/keine Clash-Daten gesammelt/)}
  r=rig(createFeed);r.w.status.paused=true;await r.feed.use();assert.deepEqual(r.calls,["status"]);assert.match(r.win.CWLEnvironmentNotice,/ausgeschaltet/);
  r=rig(createFeed);r.w.status.lastError="Clash";await r.feed.use();assert.match(r.win.CWLEnvironmentNotice,/nicht vollständig/);
  r=rig(createFeed);Object.assign(r.w.status,{lastOkAt:"2026-12-20T00:00:00Z"});await r.feed.use();assert.match(r.mark.textContent,/Kopie vom/,"Stand vor dem Spiegel zählt nicht als Clash-Stand");

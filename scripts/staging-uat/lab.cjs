@@ -44,8 +44,9 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
   else for(const [who,l] of [["labci",s],["owner",owner],["anon",null]]){
    assert.equal((await fn(l,"coc-lab-feed",{clanId:none})).status,403,who+" Abruf");
    for(const [name,body] of [["cwl_lab_feed_status",{p_clan:none}],["cwl_lab_feed_touch",{p_clan:none}],["cwl_lab_feed_switch",{p_clan:none,p_on:true}],["cwl_lab_feed_reset",{p_clan:none,p_confirm_name:"x"}],["cwl_lab_feed_begin",{}],["cwl_lab_feed_finish",{p_run:none,p_ok:true,p_summary:{}}]]){
-    const r=await rpc(ctx,l,name,body);assert.ok([401,403,404].includes(r.status),who+" "+name+" "+r.status);
-    if(who==="labci"&&/status|touch|switch|reset/.test(name))assert.equal(r.body?.code,"42501",name)}}
+    const r=await rpc(ctx,l,name,body),denied=/^TEST-Labor: /.test(r.body?.message||"")&&["42501","P0001"].includes(r.body?.code);
+    assert.ok([401,403,404].includes(r.status)||r.status===400&&denied,who+" "+name+" "+r.status);
+    if(who==="labci"&&/status|touch|switch|reset/.test(name))assert.ok(denied,name+": Ablehnung durch das Labor")}}
   // Reguläre App-Functions laufen, prüfen Anmeldung und Clan-Zugehörigkeit selbst.
   for(const [name,body] of [["coc-clan-members",{clanId:none}],["coc-cwl-status",{clanId:none}],["coc-player-profile",{clanId:none,playerTag:"#PY2"}]]){
    assert.equal((await fn(null,name,body)).status,401,name+" ohne Anmeldung");
