@@ -138,7 +138,7 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     const head = heading(t.title);
     if (t.who) head.append(" ", badge(t.who));
     article.append(head, rich(el("p", "help-lead"), t.summary), ...t.blocks.map(renderBlock));
-    if (t.go && available(t.go)) article.append(button("btn primary help-go", "Direkt dorthin", { helpGo: t.go }));
+    if (t.go && available(t.go, t.who)) article.append(button("btn primary help-go", "Direkt dorthin", { helpGo: t.go }));
     const related = [...(t.related || []).map(topicById), ...TOPICS.filter(x => x.cat === t.cat && x !== t)];
     const more = [...new Set(related)].filter(Boolean).slice(0, 4);
     if (more.length) {

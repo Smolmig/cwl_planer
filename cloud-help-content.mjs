@@ -178,12 +178,25 @@ export const TOPICS = Object.freeze([
         "Kurz vor Kampfbeginn tauscht der Planer bei einer geänderten Tagesregel möglichst wenige Spieler aus. Neue Angriffe allein lösen keinen Wechsel aus." ] },
     ],
     keywords: ["strategie", "automatik", "leistungsmodus", "förderung", "kader", "gegner", "beta"] },
+  { id: "profiles", cat: "plan", title: "Clanprofile anlegen, umbenennen, löschen", views: ["profiles"], who: "guest", go: "profiles",
+    summary: "Ohne Cloud-Clan kannst du mehrere Planungen nebeneinander führen.",
+    blocks: [
+      { p: "Unter [[Mehr]] → [[Clanprofile]]:" },
+      { list: [
+        "[[Neues Profil]] legt eine leere Planung an.",
+        "[[Profil duplizieren]] kopiert die aktuelle Planung vollständig.",
+        "[[Umbenennen]] ändert den Namen.",
+        "[[Profil löschen]] entfernt das Profil von diesem Gerät. Sichere es vorher als Datei.",
+      ] },
+    ],
+    keywords: ["profil", "profile", "duplizieren", "kopie", "löschen", "neu anlegen"], related: ["backup-local"] },
   { id: "new-season", cat: "plan", title: "Neue CWL starten", views: ["plan", "archive"],
     summary: "Im verbundenen Clan passiert das automatisch, lokal löst du es selbst aus.",
     blocks: [
       { list: [
         "Verbundener Clan: Meldet Clash die neue Liga, legt die App beim Clanführer den alten Stand im [[CWL-Archiv]] ab und öffnet den neuen Plan. Dafür braucht es eine Verbindung; bis zur Sicherung bleibt der alte Stand geschützt.",
-        "Lokal: Die begonnene CWL wird archiviert. Mitglieder bleiben, gespielte Tage und Tagesregeln beginnen neu.",
+        "Lokal: unter [[Plan]] [[Planung zurücksetzen]] wählen; nach gespielten Tagen heißt der Knopf [[Neue CWL starten]].",
+        "Dabei wird die begonnene CWL archiviert. Mitglieder bleiben, gespielte Tage und Tagesregeln beginnen neu.",
       ] },
     ],
     keywords: ["neustart", "zurücksetzen", "saison", "monat"] },
@@ -206,7 +219,7 @@ export const TOPICS = Object.freeze([
       { note: "Ändern musst du die Aufstellung in Clash selbst. Gespeicherte oder unvollständige Daten sind gekennzeichnet." },
     ],
     keywords: ["wechsel", "rein", "raus", "abgleich", "gegner", "angriffe offen"], related: ["last-hour", "missed-attack"] },
-  { id: "last-hour", cat: "war", title: "Erinnerung in der letzten Stunde", views: ["plan"], who: "lead",
+  { id: "last-hour", cat: "war", title: "Erinnerung in der letzten Stunde", views: ["plan"], who: "cloud",
     summary: "Der Plan zeigt, wer laut letztem Abruf noch nicht angegriffen hat.",
     blocks: [
       { list: [
@@ -217,7 +230,7 @@ export const TOPICS = Object.freeze([
       ] },
     ],
     keywords: ["erinnern", "vergessen", "offen", "kriegsende", "benachrichtigung"] },
-  { id: "missed-attack", cat: "war", title: "Ein Angriff wurde verpasst", views: ["plan", "management"], who: "lead",
+  { id: "missed-attack", cat: "war", title: "Ein Angriff wurde verpasst", views: ["plan", "management"], who: "cloud",
     summary: "Der Planer schlägt eine Prüfung vor. Er ändert nichts von allein.",
     blocks: [
       { p: "Ist ein CWL-Krieg mit vollständigen Daten beendet und ein Angriff fehlt wirklich, zeigt der Plan eine Prüfempfehlung. Sie nennt spätere noch änderbare Tage, Fix- und MUSS-Regeln und feste Einsatzziele." },
@@ -378,6 +391,17 @@ export const TOPICS = Object.freeze([
       { p: "Der Clanführer verwaltet alle Zugänge. Vizes bearbeiten ihre eigenen Links und können Beobachter entfernen oder sperren." },
     ],
     keywords: ["einladen", "link", "code", "zugang", "sperren", "entfernen", "mitplanen"] },
+  { id: "leave", cat: "clan", title: "Abmelden, Planer verlassen oder löschen", views: ["account"], who: "cloud", go: "account",
+    summary: "Abmelden ändert nichts an den Daten. Verlassen und Löschen schon.",
+    blocks: [
+      { list: [
+        "[[Abmelden]]: über das Konto-Symbol oben. Gemeinsame Daten und dein Zugang bleiben erhalten.",
+        "[[Planer verlassen]] (Vize und Beobachter): unter [[Clan & Konto]] → [[Erweiterte Zugriffsverwaltung]]. Danach brauchst du eine neue Einladung.",
+        "[[Gemeinsamen Planer endgültig löschen]] (nur Clanführer): an derselben Stelle.",
+      ] },
+      { note: "Beim Löschen gehen alle gemeinsamen Planungsdaten und Zugänge verloren. Sichere vorher ein Backup." },
+    ],
+    keywords: ["abmelden", "ausloggen", "clan verlassen", "austreten", "entfernen", "planer löschen", "konto"], related: ["backup-cloud", "invites"] },
   { id: "approval", cat: "clan", title: "Planfreigabe und Vorschläge", views: ["members", "account"], who: "lead", go: "members",
     summary: "Der Clanführer gibt den Plan frei; danach schlagen Vizes Änderungen vor.",
     blocks: [
@@ -429,9 +453,10 @@ export const TOPICS = Object.freeze([
     summary: "Nur bei genügend belegter Clanzeit und Leistung oder, optional, Treue.",
     blocks: [
       { p: "Leistungsweg (Standardwerte, je Clan änderbar): mindestens 14 bestätigte Clantage und 10 belegte Angriffe mit 80 % Dreierquote im Zeitraum von 14 Tagen." },
-      { p: "Treueweg (standardmäßig aus): 60 Clantage, 50 nachweislich hinzugekommene Spenden an 3 Tagen innerhalb von 30 Tagen." },
+      { p: "Treueweg (standardmäßig aus): 60 Clantage, 50 nachweislich hinzugekommene Spenden an 3 Tagen innerhalb von 30 Tagen. Zusätzlich muss in den letzten 14 Tagen ein Spendenzuwachs belegt sein." },
       { list: [
-        "Nur [[Mitglieder]] und Älteste werden geprüft, keine Vizes und Clanführer.",
+        "Beförderungen werden nur für den Rang Mitglied vorgeschlagen, nicht für Älteste, Vizes oder Clanführer.",
+        "Wer zurückkehrt und früher einen höheren Rang hatte, bekommt statt eines Vorschlags den Hinweis „Früheren Rang prüfen“.",
         "Fehlende Daten zählen nicht als 0 Sterne.",
         "[[Als geprüft markieren]] hakt einen Vorschlag ab, bis neue Belege kommen. [[Vorschlag ausblenden]] unterdrückt ihn, bis du [[Wieder anzeigen]] wählst.",
       ] },
@@ -446,6 +471,7 @@ export const TOPICS = Object.freeze([
     blocks: [
       { list: [
         "Clankriege: 2 Angriffe je Spieler. 0 von 2 oder Fehlangriffe in zwei aufeinanderfolgenden Kriegen können bei Ältesten „Degradierung prüfen“ auslösen.",
+        "Bei Mitgliedern führt ein Krieg mit 0 von 2 zu „Verwarnung prüfen“, sonst erscheint „Fehlangriff prüfen“.",
         "CWL: 1 Angriff je Krieg. Zwei aufeinanderfolgende bestätigte Fehlangriffe eines Ältesten lösen „Degradierung prüfen“ aus. Importierte Kriege zählen dabei nicht.",
         "Du kannst Fälle quittieren, entschuldigen und mit [[Prüfung wieder öffnen]] zurückholen; der Verlauf bleibt sichtbar.",
       ] },
@@ -484,10 +510,11 @@ export const TOPICS = Object.freeze([
 
   // ---------------------------------------------------------------- Daten sichern
   { id: "backup-cloud", cat: "data", title: "Clan-Daten sichern (vollständiges Backup)", views: ["backup"], who: "owner", go: "backup",
-    summary: "Plan, Statistiken, Archive und Entscheidungen als JSON-Datei.",
+    summary: "Plan, Kriegsstatistik, Archive und Entscheidungen als JSON-Datei.",
     blocks: [
       { steps: ["[[Backup & Import]] öffnen.", "Alle eigenen Clans oder nur den aktuellen wählen.", "[[Backup herunterladen]] und die Datei sicher aufbewahren."] },
       { p: "Enthalten sind 17 Datenbereiche pro Clan mit einem Herkunftsbeleg des Servers. Passwörter und Zugriffsrechte sind nicht enthalten." },
+      { note: "Nicht in der Datei: Verlosungen (Goldpass zur CWL und Grind) mit ihren Nachweisen sowie Raid- und Ranked-Daten." },
     ],
     keywords: ["sichern", "export", "datei", "json"], related: ["restore-cloud", "plan-snapshots"] },
   { id: "restore-cloud", cat: "data", title: "Backup wiederherstellen", views: ["backup"], who: "owner", go: "backup",
@@ -501,7 +528,7 @@ export const TOPICS = Object.freeze([
       { p: "Aktive Clans werden nie überschrieben. Bei mehreren Clans wird alles oder nichts wiederhergestellt." },
       { more: ["Bei Totalverlust der Datenbank", "Die Datei allein beweist alte Angriffe nicht. Dafür braucht der Betreiber zusätzlich ein nach dem Export erstelltes, verschlüsseltes Server-Backup mit den alten Konten. Die App erfindet keine Konten oder Angriffe."] },
       { lang: "en", more: ["Full backup in English",
-        "Only a clan owner can download the portable data of each selected clan (17 data areas, including the plan, played and locked CWL days, verified attacks, archives and decisions) with a server receipt. Passwords and access roles are excluded.",
+        "Only a clan owner can download the portable data of each selected clan (17 data areas, including the plan, played and locked CWL days, verified attacks, archives and decisions) with a server receipt. Passwords and access roles are excluded. Raffles (CWL Gold Pass and Grind) and their evidence, raid data and Ranked data are not included.",
         "To restore, create a new, unused clan of your own with the same clan tag for every source clan, check the file, review the preview and type the confirmation word. Active clans are never overwritten. Several clans restore together or not at all.",
         "After a total database loss the JSON file alone does not prove past attacks. The operator also needs an encrypted server backup made after the export that still holds the original accounts."] },
     ],
@@ -564,7 +591,7 @@ export const TOPICS = Object.freeze([
   { id: "appearance", cat: "app", title: "Farben und Design", views: ["settings", "more"], go: "settings",
     summary: "Im Zahnrad oben rechts.",
     blocks: [
-      { p: "Unter [[Farbschema]] wählst du Arena Gold, Dunkel, Hell, System oder Cyberpunk. Die Wahl gilt für dieses Gerät. Ohne Konto findest du sie auch unter [[Design & Aktualisierung]]." },
+      { p: "Unter [[Farbschema]] wählst du Arena Gold, Dunkel, Hell, System, Cyberpunk Dunkel oder Cyberpunk Hell. Die Wahl gilt für dieses Gerät. Ohne Konto findest du sie auch unter [[Design & Aktualisierung]]." },
     ],
     keywords: ["theme", "dunkel", "hell", "gold", "cyberpunk", "zahnrad"] },
   { id: "updates", cat: "app", title: "Was ist neu?", views: ["settings"], go: "settings",
@@ -647,7 +674,7 @@ export const FAQ = Object.freeze([
   { q: "Warum hat ein Spieler keinen Formrang?", a: "Es fehlen genug gleichwertige Angriffe oder die persönliche Zuverlässigkeit ist nicht belegt.", topic: "form" },
   { q: "Ändert die Statistik die Aufstellung?", a: "Nein. Die normale faire Planung nutzt Vorgaben und Einsätze. Nur der intelligente Planer (Beta) bezieht Leistung ein.", topic: "smart-planner" },
   { q: "Warum kann ich nichts ändern?", a: "Du bist Beobachter, der Plan ist freigegeben oder die Daten sind gerade nicht bestätigt.", topic: "roles" },
-  { q: "Sehen andere Clans meine Daten?", a: "Nur Personen, denen ein Zugang zu eurem Planer gegeben wurde. Unter [[Clan & Konto]] siehst du die Zugänge.", topic: "invites" },
+  { q: "Sehen andere Clans meine Daten?", a: "Den Planer sehen nur Personen, denen ein Zugang gegeben wurde; unter [[Clan & Konto]] siehst du die Zugänge. Ausnahme: Die öffentliche Eventseite einer veröffentlichten Grind-Verlosung zeigt ohne Anmeldung Namen, Spieler-Tags und Stand der Teilnehmenden.", topic: "invites" },
   { q: "Bekomme ich Push-Nachrichten?", a: "Nein. Hinweise siehst du in der geöffneten App, etwa über die Glocke.", topic: "notifications" },
   { q: "Funktioniert die App ohne Internet?", a: "Der gemeinsame Planer braucht eine Verbindung.", topic: "install" },
   { q: "Sind Passwörter im Backup?", a: "Nein, weder Passwörter noch Zugriffsrechte.", topic: "backup-cloud" },

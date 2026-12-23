@@ -23,7 +23,9 @@ test("Hilfe wurde für die aktuelle Cloud-Version geprüft",async()=>{
   "Neuer Cloud-Release: betroffene Hilfethemen und FAQ prüfen, anpassen und REVIEWED_FOR hochsetzen.");
 });
 
-test("Jede [[Beschriftung]] der Hilfe gibt es wortgleich in der App",async()=>{
+// Grenze: geprüft wird nur, ob der Wortlaut irgendwo in den App-Quellen steht. Wird nur eine von
+// mehreren Stellen umbenannt, bleibt der Test grün.
+test("Jede [[Beschriftung]] der Hilfe kommt in den App-Quellen vor",async()=>{
  const {TOPICS,FAQ,CATEGORIES,blockTexts}=await load("cloud-help-content.mjs");
  const texts=[...TOPICS.flatMap(t=>[t.summary,...t.blocks.flatMap(blockTexts)]),...FAQ.map(f=>f.a),...CATEGORIES.map(c=>c.sub)];
  const labels=new Set(texts.flatMap(t=>[...t.matchAll(/\[\[(.+?)\]\]/g)].map(m=>m[1])));
@@ -34,7 +36,7 @@ test("Jede [[Beschriftung]] der Hilfe gibt es wortgleich in der App",async()=>{
 
 test("Jede Ansicht der App hat mindestens ein Hilfethema",async()=>{
  const {topicsForView}=await load("cloud-help-content.mjs");
- const alias={"clan-management":"management",clan:"account",profiles:"rules",appearance:"settings",updates:"settings",help:null};
+ const alias={"clan-management":"management",clan:"account",appearance:"settings",updates:"settings",help:null};
  const tiles=[...app.matchAll(/<button[^>]*data-more-action="([a-z-]+)"/g)].map(m=>m[1]);
  const nav=[...app.matchAll(/<button class="navbtn[^>]*data-view="([a-z]+)"/g)].map(m=>m[1]);
  const stats=[...app.matchAll(/data-stats-section="([a-z]+)"/g)].map(m=>"stats:"+m[1]);
@@ -47,7 +49,7 @@ test("Jede Ansicht der App hat mindestens ein Hilfethema",async()=>{
 test("Verweise, Bereiche und Ziele der Themen sind gültig",async()=>{
  const {TOPICS,FAQ,CATEGORIES,AUDIENCE,topicById}=await load("cloud-help-content.mjs");
  assert.equal(new Set(TOPICS.map(t=>t.id)).size,TOPICS.length,"doppelte Themen-ID");
- const goes=["account","members","plan","summary","stats","rules","backup","management","goldpass","grind","archive","install","settings"];
+ const goes=["account","profiles","members","plan","summary","stats","rules","backup","management","goldpass","grind","archive","install","settings"];
  for(const t of TOPICS){
   assert.ok(CATEGORIES.some(c=>c.id===t.cat),t.id);
   assert.ok(!t.who||AUDIENCE[t.who],t.id);
@@ -80,6 +82,15 @@ test("Genannte Werte entsprechen den Berechnungen der App",async()=>{
   rule("loyalty_min_days")+" Clantage",rule("loyalty_min_donations")+" nachweislich",
   "an "+rule("loyalty_min_active_days")+" Tagen","von "+rule("loyalty_lookback_days")+" Tagen",
  ])assert.ok(promotion.includes(part),part);
+ // Beförderungen nur für Mitglieder; der Treueweg verlangt zusätzlich eine frische Spende.
+ const core=read("clan-management-core.js");
+ assert.equal((core.match(/person\.rank!=="member"\|\|person\.returnRankNote/g)||[]).length,2);
+ assert.match(promotion,/nur für den Rang Mitglied/);
+ assert.match(core,/Math\.min\(14,rules\.loyalty_lookback_days\)/);
+ assert.match(promotion,/in den letzten 14 Tagen ein Spendenzuwachs/);
+ // Cloud-Backup enthält weder Verlosungs- noch Raid- oder Ranked-Tabellen.
+ assert.doesNotMatch(read("cloud-portable-backup-core.mjs"),/cwl_(grind|goldpass|activity|raid|ranked)/i);
+ assert.match(text("backup-cloud"),/Nicht in der Datei: Verlosungen/);
  // 8-Sterne-Ziel
  assert.match(read("cwl-medal-goals.mjs"),/MEDAL_GOAL_STARS = 8/);
 });
@@ -90,6 +101,8 @@ test("Suche findet Themen und Fragen auch ohne Umlaute und Großschreibung",asyn
  assert.ok(searchHelp("ZUVERLASSIGKEIT").topics.some(t=>t.id==="form"));
  assert.equal(searchHelp("passwort").topics[0].id,"password");
  assert.ok(searchHelp("push").faq.length);
+ for(const [query,id] of [["clan verlassen","leave"],["abmelden","leave"],["profil löschen","profiles"]])
+  assert.ok(searchHelp(query).topics.some(t=>t.id===id),query);
  assert.deepEqual(searchHelp("xyzxyz"),{topics:[],faq:[]});
  assert.deepEqual(searchHelp("  "),{topics:[],faq:[]});
  assert.equal(topicsForView("stats:ranked")[0].id,"ranked");

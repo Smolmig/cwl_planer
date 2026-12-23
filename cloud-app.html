@@ -6857,7 +6857,13 @@ function helpContextFor(view){
  }
  return helpViewNames[view]||view;
 }
-function helpTargetAvailable(target){
+function helpTargetAvailable(target,who){
+ // „Direkt dorthin“ nur, wenn die Zielseite die beschriebene Funktion für diese Person auch hat.
+ const cloudActive=!!window.CWLCloud?.active;
+ if(who==="guest"&&cloudActive)return false;
+ if((who==="cloud"||who==="lead"||who==="owner")&&target!=="account"&&!cloudActive)return false;
+ if(who==="owner"&&!window.CWLCloud?.isOwner?.())return false;
+ if(who==="lead"&&document.body.classList.contains("cloud-role-viewer"))return false;
  if(target==="stats"){const nav=document.querySelector('.navbtn[data-view="stats"]');return !!nav&&!nav.hidden&&getComputedStyle(nav).display!=="none"}
  const action=target==="grind"?"goldpass":target;
  if(action==="management"||action==="goldpass")return document.querySelector('[data-more-action="'+action+'"]')?.hidden===false;
@@ -6866,7 +6872,7 @@ function helpTargetAvailable(target){
 function openFromHelp(target){
  helpReturn=null;
  if(target==="account")document.getElementById("cloudOpen").click();
- else if(target==="rules"||target==="backup")openMoreSettings(target);
+ else if(target==="rules"||target==="backup"||target==="profiles")openMoreSettings(target);
  else if(target==="management")window.CWLClanManagementView?.open?.();
  else if(target==="goldpass")openGoldpassPreview();
  else if(target==="grind")openActivityGoldpass();
