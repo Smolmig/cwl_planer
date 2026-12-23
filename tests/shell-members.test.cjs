@@ -397,6 +397,44 @@ test("Mehrfachauswahl und Reihenfolge im Cloud- und Clash-Clan: gleiche Regeln w
  }finally{await browser.close();s.close()}
 });
 
+test("Kader: kompakte Liste, Clash-Status, Vorgaben und Reihenfolge je Bildschirmbreite",{timeout:180000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await openCloud(browser,s.address().port,world("owner",OWN));
+  await seed(page,Array.from({length:45},(_,i)=>({id:"k"+i,name:"Spieler "+i,playerTag:"#2Q"+"0289PYLQGR"[i%10]+"0289PYLQGR"[Math.floor(i/10)],townHall:15,participating:i!==5&&i!==44,fixed:i===1,
+   ...(i===2?{cocSyncState:"new"}:{}),...(i===44?{cocSyncState:"former"}:{}),...(i===3?{targetDays:3,statuses:["out","auto","must","auto","auto","auto","auto"],note:"kommt später"}:{})})));
+  await mountShell(page);await go(page,"#/kader",bare("kader-q"));
+  const row=id=>page.locator(S+'[data-member="'+id+'"]');
+  // Clash-Status wie auf der bestehenden Seite, Normalfall ohne Abzeichen
+  assert.match(norm(await row("k2").textContent()),/Spieler 2 ?Neu/);assert.match(norm(await row("k44").textContent()),/Spieler 44 ?Ausgetreten/);
+  assert.doesNotMatch(await row("k0").textContent(),/Neu|Ausgetreten/);
+  assert.equal(await page.locator(key("in:k44")).isDisabled(),true);
+  assert.match(norm(await page.locator(S+".pl-pagehead .pl-sub").textContent()),/43 von 45 im Plan · 1 neu · 1 ausgetreten/);
+  // Abweichungen stehen in der Zeile
+  assert.match(norm(await row("k3").textContent()),/Ziel 3 Einsätze · T1 raus · T3 MUSS/);assert.equal(norm(await page.locator(key("note:k3")).textContent()),"kommt später");
+  assert.equal(await row("k0").locator(".pl-m-info").count(),0);
+  const visible=()=>page.evaluate(()=>{scrollTo(0,0);const nav=document.querySelector("#app-shell-root .pl-bottomnav").getBoundingClientRect(),bottom=nav.height?nav.top:innerHeight;return{rows:[...document.querySelectorAll("#app-shell-root [data-member]")].filter(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=bottom}).length,over:document.documentElement.scrollWidth-innerWidth,
+   ul:getComputedStyle(document.querySelector("#app-shell-root .pl-kader-list")).marginTop}});
+  for(const [w,h,min] of [[320,568,0],[390,844,3],[820,1180,9],[1000,800,10],[1440,900,13],[1920,1080,30],[2560,1080,30]]){
+   await page.setViewportSize({width:w,height:h});await page.waitForTimeout(150);const v=await visible();
+   assert.ok(v.rows>=min,w+" px: "+v.rows+" Spieler ohne Scrollen, erwartet mindestens "+min);assert.ok(v.over<=0,w+" px: kein waagrechtes Scrollen");
+   assert.equal(v.ul,"0px","keine Browser-Standardabstände in der eingebetteten Oberfläche");
+   const head=await page.locator(S+".pl-kader-head:visible").count();assert.equal(head,w<1000?0:w<1800?1:2,w+" px: Spaltenköpfe");
+   assert.equal(await page.locator(key("down:k0")).isVisible(),w>=1000,w+" px: Pfeile");
+  }
+  // Handy: Pfeile erst nach „Reihenfolge ändern“, dieselbe Funktion wie am Desktop
+  await page.setViewportSize({width:390,height:844});await page.locator(key("m-order")).click();await idle(page);
+  const box=await page.locator(key("down:k0")).boundingBox();assert.ok(box.width>=44&&box.height>=44,"Pfeil gut antippbar");
+  await page.locator(key("down:k0")).click();await idle(page);assert.deepEqual((await names(page)).slice(0,2),["Spieler 1","Spieler 0"]);
+  await page.locator(key("m-order")).click();await idle(page);assert.equal(await page.locator(key("in:k0")).isVisible(),true);
+  // Details neben der Liste (Desktop) bzw. als Dialog (Handy)
+  await page.setViewportSize({width:1440,height:900});await page.locator(key("detail:k3")).click();await page.waitForTimeout(500);
+  const side=await page.locator(".pl-dialog.pl-side").boundingBox();assert.ok(side.x>900&&Math.round(side.x+side.width)===1440&&side.height===900,"Seitenleiste rechts");
+  await page.keyboard.press("Escape");assert.equal(await page.locator(".pl-dialog").count(),0);
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
 test("Bilder: Kader-Verwaltung im Rahmen der Shell",{timeout:420000,skip:!process.env.CWL_SHOT},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  const dir=process.env.CWL_SHOT;fs.mkdirSync(dir,{recursive:true});

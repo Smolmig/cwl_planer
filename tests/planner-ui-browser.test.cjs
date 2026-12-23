@@ -30,8 +30,8 @@ function serve(extraHeaders={}){
 const ROUTES=["plan","kader","einsaetze","statistik","clan-tools","clan-tools/goldpass","clan-konto","einstellungen","hilfe","mehr","updates","install"];
 const FIXED_NOW=Date.UTC(2026,11,17,20,0);
 const urlFor=(base,o={})=>`${base}/planner-ui/preview.html?${new URLSearchParams({nav:"A",role:"owner",dev:"0",now:String(FIXED_NOW),delay:"0",...o})}`;
-async function open(browser,base,o,{width=390,height=844,scheme,reducedMotion}={}){
-  const ctx=await browser.newContext({viewport:{width,height},colorScheme:scheme||"dark",reducedMotion:reducedMotion||"no-preference",hasTouch:width<900,isMobile:false});
+async function open(browser,base,o,{width=390,height=844,scheme,reducedMotion,touch=width<900}={}){
+  const ctx=await browser.newContext({viewport:{width,height},colorScheme:scheme||"dark",reducedMotion:reducedMotion||"no-preference",hasTouch:touch,isMobile:false});
   const page=await ctx.newPage();
   page.errors=[];page.external=[];
   page.on("pageerror",e=>page.errors.push(e.message));
@@ -45,29 +45,32 @@ async function open(browser,base,o,{width=390,height=844,scheme,reducedMotion}={
 // Views load on demand: the previous page stays until the new module arrived, so wait for the app's own render of the new route.
 const go=async(page,route)=>{await page.evaluate(r=>new Promise(done=>{const h="#/"+r;if(location.hash===h)return done();addEventListener("hashchange",()=>done(),{once:true});location.hash=h}),route);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForSelector(".pl-main .pl-page");await page.waitForTimeout(30)};
 const overflow=page=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
-const smallTargets=page=>page.evaluate(()=>{
+const smallTargets=(page,min=43.5)=>page.evaluate(min=>{
   const vis=e=>{const r=e.getBoundingClientRect();return r.width>0&&r.height>0&&getComputedStyle(e).visibility!=="hidden"};
   const out=[];
   for(const e of document.querySelectorAll("button,a[href],select,textarea,input:not([type=file]),[role=button]")){
     if(!vis(e)||e.closest(".pl-devbar"))continue;
     const target=e.matches('input[type=checkbox]')?e.closest("label"):e;
     const r=target.getBoundingClientRect();
-    if(r.height<43.5||r.width<43.5)out.push((e.getAttribute("data-key")||e.className||e.tagName)+" "+Math.round(r.width)+"x"+Math.round(r.height));
+    if(r.height<min||r.width<min)out.push((e.getAttribute("data-key")||e.className||e.tagName)+" "+Math.round(r.width)+"x"+Math.round(r.height));
   }
   return out;
-});
+},min);
 
 test("shell renders every route in both navigation variants at 8 widths without overflow or errors",{timeout:300000},async()=>{
   const s=await serve(),base="http://127.0.0.1:"+s.address().port,browser=await launch();
   try{
     for(const nav of ["A","B"])for(const width of [320,390,430,768,1024,1440,1920,2560]){
-      const page=await open(browser,base,{nav},{width,height:width<700?844:900});
+      const page=await open(browser,base,{nav},{width,height:width<700?844:900,touch:width<=1024});
+      // tablets keep finger-sized targets at every width; only a mouse gets the dense desktop controls
+      assert.equal(await page.evaluate(()=>matchMedia("(pointer:fine)").matches),width>1024,width+"px pointer");
       for(const r of ROUTES){
         await go(page,r);
         assert.equal(await overflow(page),0,`${nav} ${width}px ${r}: horizontal overflow`);
         assert.ok((await page.locator(".pl-main .pl-page").count())===1,`${nav} ${width}px ${r}: one page`);
         assert.ok((await page.locator("h1").count())===1,`${nav} ${width}px ${r}: exactly one h1`);
         if(width<=1024){const small=await smallTargets(page);assert.deepEqual(small,[],`${nav} ${width}px ${r}: touch targets under 44px`)}
+        else if(width===1440){const small=await smallTargets(page,27.5);assert.deepEqual(small,[],`${nav} ${width}px ${r}: mouse targets under 28px`)}
       }
       assert.deepEqual(page.errors,[],`${nav} ${width}px console errors`);
       assert.deepEqual(page.external,[],`${nav} ${width}px external requests`);

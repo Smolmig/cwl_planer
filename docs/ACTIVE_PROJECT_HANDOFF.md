@@ -18,7 +18,10 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 
 **Offen:** erster Abruf mit echten Clash-Daten (braucht Olivers Benutzung seines Praxiskontos), danach lesender Vergleich mit dem Spiel und LIVE; systematischer Vergleich `?shell=0` gegen neue Ansicht; UF2; unabhängiges Review seit `7278edf6`; iPhone/PWA; Praxisabnahme. Vor LIVE-Release Gate 7b und Passwort-/Bestätigungslinks.
 
-**Nächste Aufgabe:** nach dem ersten echten Abruf `lab_feed_run` und die gesammelten Kriege lesend prüfen, dann Kader als Referenzseite.
+**Kader als Referenzseite (Priorität 2.1, umgesetzt im Branch, noch NICHT auf TEST):** Alte und neue Ansicht mit derselben synthetischen Datenbasis (45 Spieler, 31 Kriege) verglichen. Ohne Scrollen sichtbar, in Klammern vorher und bisherige App: 1440 px 15 (0 / 4), 1920 px 40 (3 / 6), 390 px 4 (0 / 1). Eine Werkzeugleiste statt drei Karten, am Desktop Spalten, ab 1800 px zwei Spalten nebeneinander, Spielerdetails als Seitenleiste, kompakte Mehrfachauswahl. Paritätslücken geschlossen: „Neu“/„Ausgetreten“, Leistungsfarben Grün/Orange/Rot und Datenhinweis („Kleine Stichprobe“) wie in der bisherigen Liste; Einsatzziel, Tagesregeln und Notiz stehen in der Zeile. Pfeile für die eigene Reihenfolge am Handy hinter „Reihenfolge ändern“.
+**Gilt für alle Seiten:** In der echten App wirkten die Browser-Standardabstände auf jede Liste und jeden Absatz (`.pl-body` gibt es nur in der Vorschau); jetzt zentral aufgehoben. Mit Maus ab 1000 px gelten dichte Maße (`--pl-touch` 36 px), Touchgeräte behalten 44 px. Plan, Einsätze, Statistik, Clan-Tools und Einstellungen danach nur kurz gesichtet, nicht umgebaut.
+
+**Nächste Aufgabe:** nach dem ersten echten Abruf `lab_feed_run` und die gesammelten Kriege lesend prüfen; Kader-Stand mit Olivers Freigabe auf TEST bereitstellen; danach Plan/Clankrieg/CWL/Einsätze nach demselben Muster.
 
 ## Vorheriger Stand – 23.12.2026, vormittags · Praxisimport gelungen
 

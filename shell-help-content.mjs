@@ -21,7 +21,7 @@ export const TOPICS = Object.freeze([
     keywords: ["plan", "kriegstag", "rein", "raus", "aufstellung"], requires: ['id="view-plan"', 'data-view="plan"'] },
   { id: "kader", section: "Anleitungen", status: "existing", title: "Kader pflegen", context: ["kader"],
     summary: "Lege fest, wer an der CWL teilnimmt und wer fest gesetzt ist.",
-    steps: ["„Dabei“ schaltet die Teilnahme.", "„Fix“ setzt Spieler für jeden Tag.", "Der Plan rechnet sich danach neu."],
+    steps: ["„Dabei“ schaltet die Teilnahme.", "„Fix“ setzt Spieler für jeden Tag.", "„Details“ öffnet Tagesregeln, Einsatzziel und Notiz. Abweichungen vom Normalfall stehen direkt in der Zeile.", "„Neu“ und „Ausgetreten“ zeigen Änderungen im Clash-Clan. Ausgetretene lassen sich nicht mehr einplanen.", "Der Plan rechnet sich danach neu."],
     keywords: ["mitglieder", "kader", "dabei", "fix", "teilnahme"], requires: ['id="view-members"', 'data-view="members"'] },
   { id: "einsaetze", section: "Anleitungen", status: "existing", title: "Einsatzverteilung verstehen", context: ["einsaetze"],
     summary: "Zeigt pro Spieler, wie oft er gespielt hat und wie oft er noch eingeplant ist.",
