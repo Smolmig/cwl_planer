@@ -1,4 +1,4 @@
-# Aktiver Projektstand – 22.12.2026 (Entwicklungsbranch #496)
+# Aktiver Projektstand – 23.12.2026 (Entwicklungsbranch #496)
 
 ## 22.12.2026 · Grind-Finale (#431, #448)
 Branch feature/grind-finale auf main 1ce69ee0. Öffentliche Seite zeigt die gespeicherte aktuelle Ziehung beim ersten sichtbaren Abruf je Browser und Runde. Überspringen und Wiedergabe bleiben möglich. Freiwilliges Eventfeedback über die private allgemeine Meldung ohne Spielerauswahl, bestehende Limits und Deduplizierung, keine Umfragestatistik. Keine Änderung an Wertung, Ziehung oder DB. Browserprüfung mit simuliertem Beleg, CI und unabhängige Abnahme siehe PR. Kein Merge oder LIVE-Release freigegeben. iPhone und Praxisabnahme offen.
@@ -8,7 +8,7 @@ Nur Clanspiele: gültige Differenzen auch nach >3h, Hauptclan und genehmigte Aus
 
 Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md). Reihenfolge/Themenindex: [#121](https://github.com/Smolmig/cwl_planer/issues/121); Fachanforderungen in zuständigen Issues/Verträgen. [Direkt vorherige vollständige Übergabe v1.73.0 und #491-Vorbereitung](https://github.com/Smolmig/cwl_planer/blob/999a6c239580ca0c3441b8f26e595d47222c7c7f/docs/ACTIVE_PROJECT_HANDOFF.md) bleibt historischer Nachweis.
 
-## Aktiver Stand – 22.12.2026, 23:35 MEZ: zwei Praxisfehler behoben, auf TEST veröffentlicht, LIVE-Spiegel erneut zu laden (#496, Branch `claude/project-thread-mrqzje`, Draft)
+## Aktiver Stand – 23.12.2026 · Praxisimport gelungen, Parität offen, Entwicklung pausiert (#496, Branch `claude/project-thread-mrqzje`, Draft)
 
 **Olivers Entscheidungen und Freigaben (22.12.):** 17:31 MEZ: Strategischer Planer bleibt vorerst Teil der Planansicht, Urteil erst anhand realistischer CWL-Szenarien. Alte Offline-Backups: Mitgliederübernahme reicht. Vollständige Cloud-Backups müssen vollständig wiederherstellbar bleiben. LIVE-Spiegel an der TEST-Labor-Vision (#494) ausrichten. 18:58 MEZ: TEST-Update inklusive Migrationen `0015`/`0016` und **einmalige** LIVE-Spiegelung freigegeben, LIVE bleibt unverändert. Danach die neue Oberfläche mit den gespiegelten Daten funktional und visuell gegen die LIVE-App prüfen (Plan, Kader, Einsätze, Statistiken, Archiv, Goldpass, Grind, Import), Fehler eigenständig beheben; nächste Abnahme erst, wenn die Entwicklung selbst überzeugt ist. Spiegelung per Klick ist der anschließende Auftrag. 21:42 MEZ: beide neuen Praxisprobleme selbstständig beheben, tatsächliche Datenmenge berücksichtigen, LIVE unverändert. 22:03 MEZ: zusätzliche TEST-Datenbankänderung für das Laden in Paketen (`0017`) freigegeben.
 
@@ -22,7 +22,9 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 
 **Geprüft:** CI auf `4c954c20` grün (hängende WebKit-Installationen neu gestartet). Auf TEST: [Labor-Prüflauf](https://github.com/Smolmig/cwl_planer/actions/runs/51184126726) und [angemeldeter Prüflauf](https://github.com/Smolmig/cwl_planer/actions/runs/51184130371) bestanden. Die Spiegel-Funktionen selbst verlangen den privaten Praxis-Login und sind auf TEST nicht durchgespielt; Ende-zu-Ende lokal mit synthetischen Daten, Funktionsstand auf TEST identisch.
 
-**Offen:** LIVE-Spiegel durch Oliver (Datei nicht erforderlich; optional für den Bildvergleich alt/neu). Danach Vergleich der neuen Oberfläche mit den gespiegelten Daten. Unabhängiges Review des Deltas seit `7278edf6`. Echtes iPhone/PWA. Vor LIVE-Release Gate 7b und Passwort-/Bestätigungslinks. Spiegelung per Klick: nach der Praxisabnahme, braucht eine kleine reine Lesefunktion in LIVE mit eigener Freigabe.
+**Praxisstand 23.12. · [Abgleich und offene Richtungsentscheidung #494](https://github.com/Smolmig/cwl_planer/issues/494#issuecomment-7984513123).** Der einmalige private Import ist erfolgt. Keine Datei oder erneute Spiegelung anfordern. Drei Nutzeraufnahmen und lesender Datenvergleich belegen übereinstimmende abgeschlossene CW/CWL-Kennzahlen im geprüften Zeitraum. Laufende Daten, reguläre API-Dienste, Status und Bedienwege sind noch nicht gleichwertig. Ziel ist ein parallel nutzbarer privater TEST-Clan ohne Rückwirkung auf LIVE. Laborumfang vorerst erhalten. Obige frühere Folgeaufträge ruhen bis zur Entscheidung über den Aktualisierungsweg und die schrittweise Abnahme. Keine Freigabe für dauerhafte Doppelsammlung, Übertragung, Implementierung oder Veröffentlichung. Dieser Abgleich ändert nur die Dokumentation.
+
+**Offen bleiben** der isolierte Vergleich beider Ansichten mit gleicher Eingabe, der technische End-to-End-Nachweis, unabhängiges Review des Deltas seit `7278edf6`, iPhone/PWA und Praxisabnahme. Vor LIVE-Release Gate 7b und Passwort-/Bestätigungslinks. Eine neue LIVE-Lesefunktion bedarf gesonderter Freigabe.
 
 ## Stand 22.12.2026, 17:35 MEZ: auf TEST veröffentlicht, Nachtest bestanden
 
