@@ -204,6 +204,8 @@ test("Lokale Sicherung: Export, Letztes Backup und Import wie die bestehende Sei
   const page=await openLocal(browser,s.address().port);await mountShell(page);await go(page,"#/einstellungen/backup",bare("bk-export-profile"));
   assert.equal(await page.locator(key("bk-portable")).isHidden(),true,"ohne Cloud-Clan nur die lokalen Schaltflaechen");
   assert.match(norm(await page.locator(key("bk-last")).textContent()),/Letztes manuelles Backup: noch nie/);
+  // Beide Seiten exportieren zur selben Uhrzeit: sonst weicht die angezeigte Minute zufällig ab.
+  const stamp=await legacy.evaluate(()=>uiSettings.lastBackupAt);await page.evaluate(t=>{Date.now=()=>t},stamp);
   assert.match(norm(await page.locator(key("bk-intro")).textContent()),/Lokale Plan-Dateien exportieren oder eine JSON-Sicherung einlesen\./);
   const one=await download(page,()=>page.locator(key("bk-export-profile")).click());
   const all=await download(page,()=>page.locator(key("bk-export-all")).click());

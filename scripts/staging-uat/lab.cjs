@@ -36,6 +36,21 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
   assert.notEqual((await rpc(ctx,o,"cwl_lab_list_clans")).status,200,l+" darf Labor nicht lesen");
  }
  assert.notEqual((await rpc(ctx,null,"cwl_lab_whoami")).status,200,"anon");
+ // Clash-Abruf (0019, coc-lab-feed): nur der Testadmin mit eigenem echten Clan; niemand sonst startet oder steuert ihn.
+ {const none="00000000-0000-4000-8000-000000000001",fn=async(l,name,body)=>{const r=await ctx.post(API+"/functions/v1/"+name,{headers:{...H(l),Origin:ORIGIN},data:body});return{status:r.status(),body:await r.json().catch(()=>null)}};
+  const owner=await token(ctx,"owner");
+  // Vor 0019 fehlen die Funktionen: ehrlich als nicht geprüft kennzeichnen.
+  if(/PGRST202/.test(JSON.stringify((await rpc(ctx,s,"cwl_lab_feed_status",{p_clan:none})).body))){const m="Clash-Abruf NICHT geprüft: Migration 0019 ist in der Test-DB nicht angewendet.";console.log("::warning::"+m);log(m)}
+  else for(const [who,l] of [["labci",s],["owner",owner],["anon",null]]){
+   assert.equal((await fn(l,"coc-lab-feed",{clanId:none})).status,403,who+" Abruf");
+   for(const [name,body] of [["cwl_lab_feed_status",{p_clan:none}],["cwl_lab_feed_touch",{p_clan:none}],["cwl_lab_feed_switch",{p_clan:none,p_on:true}],["cwl_lab_feed_reset",{p_clan:none,p_confirm_name:"x"}],["cwl_lab_feed_begin",{}],["cwl_lab_feed_finish",{p_run:none,p_ok:true,p_summary:{}}]]){
+    const r=await rpc(ctx,l,name,body);assert.ok([401,403,404].includes(r.status),who+" "+name+" "+r.status);
+    if(who==="labci"&&/status|touch|switch|reset/.test(name))assert.equal(r.body?.code,"42501",name)}}
+  // Reguläre App-Functions laufen, prüfen Anmeldung und Clan-Zugehörigkeit selbst.
+  for(const [name,body] of [["coc-clan-members",{clanId:none}],["coc-cwl-status",{clanId:none}],["coc-player-profile",{clanId:none,playerTag:"#PY2"}]]){
+   assert.equal((await fn(null,name,body)).status,401,name+" ohne Anmeldung");
+   const r=await fn(owner,name,body);assert.equal(r.status,403,name+" fremder Clan: "+r.status+" "+JSON.stringify(r.body).slice(0,120))}
+  log("Clash-Abruf und App-Functions: Zugriff nur für Berechtigte ok")}
  // Simulationsclan anlegen oder wiederverwenden; synthetische Szenarien über die echte Speicherfunktion.
  let clans=(await rpc(ctx,s,"cwl_lab_list_clans")).body;let sc=clans.find(c=>c.kind==="sim");
  if(!sc){const c=await rpc(ctx,s,"cwl_lab_sim_create_clan",{p_name:"CI"});assert.equal(c.status,200);clans=(await rpc(ctx,s,"cwl_lab_list_clans")).body;sc=clans.find(c=>c.kind==="sim")}
