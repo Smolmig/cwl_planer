@@ -26,8 +26,10 @@
 #view-help .help-card{text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);padding:11px 13px;min-height:58px;cursor:pointer;font:inherit}
 #view-help .help-badge{display:inline-block;font-size:11px;font-weight:600;line-height:1.4;padding:1px 7px;border:1px solid var(--line);border-radius:999px;color:var(--muted);vertical-align:middle;white-space:nowrap}
 #view-help .help-label{font-weight:700}
-#view-help .help-crumbs{display:flex;flex-wrap:wrap;align-items:center;gap:8px;margin:0 0 10px;color:var(--muted)}
-#view-help .help-crumbs .btn{min-height:40px}
+#view-help .help-bar{position:sticky;top:var(--help-sticky-top,84px);z-index:4;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 0;background:var(--card);border-bottom:1px solid var(--line)}
+#view-help .help-bar .btn{min-height:44px;flex:none}
+#view-help .help-bar .help-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#view-help .help-close{margin-left:auto;min-width:44px}
 #view-help .help-crumb{background:none;border:0;padding:6px 2px;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;min-height:40px}
 #view-help .help-article p{margin:0 0 12px}
 #view-help .help-steps{display:block;counter-reset:help;list-style:none;padding:0;margin:0 0 14px}
@@ -35,6 +37,19 @@
 #view-help .help-steps li::before{content:counter(help);position:absolute;left:0;top:1px;width:25px;height:25px;border-radius:50%;display:flex;align-items:center;justify-content:center;background:var(--bluebg);color:var(--primary);font-weight:700;font-size:13px}
 #view-help .help-bullets{margin:0 0 14px;padding-left:20px}
 #view-help .help-bullets li{margin:0 0 6px}
+#view-help .help-content h5{font-size:14px;margin:18px 0 6px}
+#view-help .help-terms{margin:0 0 14px;border-top:1px solid var(--line)}
+#view-help .help-terms dt{font-weight:700;padding-top:9px}
+#view-help .help-terms dd{margin:0;padding:0 0 9px;border-bottom:1px solid var(--line);color:var(--muted)}
+#view-help .help-calc{margin:0 0 14px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;background:var(--bluebg)}
+#view-help .help-calc figcaption{font-weight:650;margin:0 0 4px}
+#view-help .help-calc-row{display:flex;justify-content:space-between;gap:12px;align-items:baseline;padding:6px 0;border-top:1px solid var(--line)}
+#view-help .help-calc-row strong{white-space:nowrap;font-variant-numeric:tabular-nums}
+#view-help .help-calc-row:last-child{font-weight:700}
+#view-help .help-guest{border:1px solid var(--line);border-left:3px solid var(--primary);border-radius:12px;padding:12px 14px}
+#view-help .help-guest .btn{min-height:44px}
+#view-help .help-card{display:flex;gap:10px;align-items:flex-start}
+#view-help .help-card-icon{flex:none;margin-top:1px;color:var(--primary)}
 #view-help .help-note{border-left:3px solid var(--primary);padding:2px 0 2px 12px}
 #view-help .help-details,#view-help .help-faq details{border-bottom:1px solid var(--line)}
 #view-help .help-details{border-top:1px solid var(--line);margin:0 0 14px}
@@ -54,5 +69,10 @@
  /* Am großen Bildschirm ersetzt die Bereichsliste die Bereichskacheln. */
  #view-help .help-root[data-page="home"] .help-categories{display:none}
 }
+/* Nur für Gäste: was die Anmeldung zusätzlich bringt. */
+.guest-hint{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;justify-content:space-between;margin:0 0 14px;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--primary);border-radius:14px;background:var(--card);font-size:13px;line-height:1.45}
+.guest-hint span{flex:1 1 220px}
+.guest-hint .btn{min-height:44px}
+body.cloud-mode .guest-hint{display:none}
 .help-context-link{background:none;border:0;padding:4px 0;min-height:32px;color:var(--muted);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
 .help-context-link:hover{color:var(--text)}

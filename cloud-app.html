@@ -4627,6 +4627,10 @@ html[data-theme] #view-more .more-menu{max-width:900px}
 
 <section id="view-more" class="view" aria-labelledby="moreTitle">
  <div class="more-heading"><span class="more-eyebrow">VERWALTUNG</span><h2 id="moreTitle">Mehr</h2><p>Verwalte deinen Clan, Verlosungen und gespeicherte Daten.</p></div>
+ <div class="guest-hint" id="guestHint">
+  <span><strong>Du nutzt den Planer ohne Anmeldung.</strong> Statistik, Daten aus Clash und gemeinsames Planen gibt es zusätzlich mit Anmeldung.</span>
+  <button type="button" class="btn small" data-open-help="guest-or-account">Was bringt die Anmeldung?</button>
+ </div>
  <div class="more-menu">
   <section class="more-group" aria-label="Clan & Planung"><h3 class="more-group-title">Clan & Planung</h3>
   <button type="button" class="more-tile" data-more-action="clan"><span class="more-tile-symbol" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="9" cy="8" r="3"/><path d="M3 20v-2a6 6 0 0 1 12 0v2m2-15a3 3 0 0 1 0 6m4 9v-2a6 6 0 0 0-4-5.7"/></svg></span><span><strong>Clan & Konto</strong><small>Clans wechseln und Zugänge verwalten</small></span><span aria-hidden="true">›</span></button>
@@ -4772,6 +4776,7 @@ html[data-theme] #view-more .more-menu{max-width:900px}
        <li>Der Hilfe-Knopf zeigt zuerst Themen zur aktuellen Seite.</li>
        <li>Kurze Schritte, verständliche Erklärungen zu Berechnungen und Rollen.</li>
        <li>„Direkt dorthin“ führt von der Anleitung zur Funktion.</li>
+       <li>Statistik und Formwert verständlich erklärt, mit Rechenbeispiel.</li>
       </ul>
       <button type="button" class="btn small" id="openReleaseHistory">Alle Updates ansehen</button>
     </div></div></div></div>
@@ -6808,6 +6813,7 @@ function showPlannerView(view){
 }
 // Explicit return paths, not browser history mutations. Do not intercept
 // platform edge gestures or make a hidden settings form active again.
+// Ausnahme: Unterseiten der Hilfe legen einen Verlaufseintrag an (cloud-help-view.mjs).
 const returnLabels={plan:"zum Plan",members:"zu Mitgliedern",summary:"zu Einsätzen",stats:"zur Statistik",more:"zu Mehr",account:"zu Clan & Konto"};
 let accountReturn=null,helpReturn=null,accountFromSettings=false;
 function captureNavigationReturn(destination,settings=false){
@@ -6888,7 +6894,7 @@ async function showHelpContent(topic){
   if(!helpView){
    helpViewLoading||=import("./cloud-help-view.mjs?v=1.75.0");
    const module=await helpViewLoading;
-   helpView||=module.createHelpView({root,context:()=>({view:helpContext}),open:openFromHelp,available:helpTargetAvailable});
+   helpView||=module.createHelpView({root,context:()=>({view:helpContext,guest:!window.CWLCloud?.active}),open:openFromHelp,available:helpTargetAvailable,close:returnFromHelp});
   }
   if(request!==helpRequest)return;
   const bar=document.querySelector(".topbar");
@@ -7769,7 +7775,10 @@ document.getElementById("helpInstallOpen").onclick=()=>openInstallFrom("help");
 document.getElementById("helpReportBug").onclick=()=>window.open(buildBugUrl(),"_blank");
 document.addEventListener("click",event=>{
  const link=event.target.closest?.("[data-open-help]");
- if(link)openHelpPage(link.dataset.openHelp);
+ if(!link)return;
+ // „Werte und Reiter erklärt“ führt zum Thema des offenen Statistik-Reiters.
+ const section=link.dataset.openHelp==="stats-tabs"&&document.querySelector("[data-stats-section].active")?.dataset.statsSection;
+ openHelpPage({form:"form",ranked:"ranked",compare:"compare",players:"stat-values"}[section]||link.dataset.openHelp);
 });
 document.getElementById("installSuggestionOpen").onclick=()=>{
  dismissInstallHint();openInstallFrom("more");

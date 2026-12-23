@@ -69,7 +69,23 @@ test("Genannte Werte entsprechen den Berechnungen der App",async()=>{
  assert.match(read("cwl-stats-core.mjs"),/\.65\*b\.performanceIndex\+\.35\*b\.reliability/);
  assert.match(text("form"),/65 % Angriffsleistung \+ 35 % Zuverlässigkeit/);
  const {thresholds}=await load("cwl-stats-workspace.mjs");
- for(const days of [30,90,180])assert.ok(text("form").includes(thresholds[days][0]+" ("+days+" Tage)"),days+" Tage");
+ const terms=id=>plain(topicById(id).blocks.flatMap(b=>b.terms||[]).map(x=>x.join(" ")).join(" "));
+ for(const days of [30,90,180])for(const min of thresholds[days])assert.ok(terms("form-rank").includes(min+" ("+days+" Tage)"),min+" / "+days+" Tage");
+ // Das Rechenbeispiel wird mit der echten Berechnung nachgerechnet.
+ const {computePlayerFormWindows}=await load("cwl-stats-core.mjs");
+ const window30=(sameRH,sameTriples,otherRH,missed)=>{
+  const now=Date.parse("2026-12-23"),wars=[],attacks=[],missedEvents=[];
+  for(let i=0;i<sameRH+otherRH+missed;i++){
+   wars.push({war_key:"w"+i,war_type:"cwl",source:"api",finalized:true,started_at:new Date(now-(i+1)*3600000).toISOString(),roster_tags:["#2PP"],missed_log_complete:true});
+   if(i<sameRH+otherRH)attacks.push({war_key:"w"+i,attacker_tag:"#2PP",attacker_th:16,defender_th:i<sameRH?16:15,stars:i<sameTriples?3:2,destruction:90,attack_order:1});
+   else missedEvents.push({war_key:"w"+i,player_tag:"#2PP",missed_count:1});
+  }
+  return computePlayerFormWindows(wars,attacks,{asOf:now,windows:[30],missedEvents}).players[0].windows[30];
+ };
+ const example=window30(12,8,7,1),calc=topicById("form").blocks.find(b=>b.calc).calc.slice(1).map(x=>x[1]);
+ assert.deepEqual([calc[0],calc[1],calc.at(-1)],[String(example.performanceIndex),String(example.reliability),String(example.formIndex)]);
+ assert.equal(window30(4,4,0,0).performanceIndex,71);
+ assert.match(text("form"),/4 Dreier aus 4 Angriffen ergeben Leistung 71/);
  // Fairness
  assert.match(app,/rotStats\.spread<=1\?"sehr fair":rotStats\.spread<=2\?"okay":"ungleich"/);
  assert.match(text("fairness"),/bis 1 „sehr fair“, 2 „okay“/);

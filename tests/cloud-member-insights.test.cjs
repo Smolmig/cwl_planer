@@ -49,7 +49,7 @@ test("Member badge follows selected metric, does not rank historical or missing 
 });
 test("Member help explains same-RH sample, verified missed attacks and Clash town hall",()=>{
  assert.match(html,/Rathausstufe \$\{m\.townHall\?\?"–"\} · aus Clash übernommen/);
- assert.match(helpContent,/Form in der Mitgliederliste/);assert.match(helpContent,/Zuverlässigkeit: belegte ausgeführte und verpasste Pflichtangriffe, unabhängig vom Rathaus/);
+ assert.match(helpContent,/Form in der Mitgliederliste/);assert.match(helpContent,/drei Sterne gegen ein gleich hohes Rathaus/);assert.match(helpContent,/eigenen Angriffe wurden genutzt\? Hier zählt jedes Gegner-Rathaus/);
  assert.match(html,/getMemberFormV2\?\.\(m\.playerTag\)/);
 });
 test("Member sort and displayed evidence use the same selected scope",async()=>{

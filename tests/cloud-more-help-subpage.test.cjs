@@ -110,8 +110,25 @@ test("Choosing a topic shows it at once; search, back and context links work on 
       font:parseFloat(getComputedStyle(document.querySelector("#helpRoot .help-article li")).fontSize)}));
     assert.ok(geom.overflow<=2,label+": overflow "+geom.overflow);
     assert.ok(geom.font>=12,label+": small copy");
-    await page.locator('.help-crumbs [data-help-back]').click();
-    assert.equal(await heading.innerText(),"Daten sichern",label);
+    // Auch nach weiteren Sprüngen führt „Zurück“ in einem Schritt zur Hilfe-Startseite.
+    for(let i=0;i<2;i++)await page.locator('.help-article [data-help-topic]').last().click();
+    await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+    const back=page.locator('.help-bar [data-help-back]');
+    assert.ok(await inViewport(back),label+": back button scrolled away");
+    await back.click();
+    assert.equal(await page.locator('#helpRoot[data-page="home"]').count(),1,label);
+    assert.ok(await inViewport(page.locator("#helpSearch")),label+": home not shown from the top");
+    // Zurück-Geste bzw. Browser-Zurück: Unterseite → Startseite, die Hilfe bleibt offen.
+    await page.locator(category).click();
+    await page.locator('.help-content [data-help-topic="restore-cloud"]').click();
+    await page.evaluate(()=>window.history.back());
+    await page.locator('#helpRoot[data-page="home"]').waitFor();
+    assert.equal(await page.locator("#view-help.active").count(),1,label);
+    // Aus einer Unterseite direkt zurück in den Ausgangsbereich.
+    await page.locator(category).click();
+    await page.locator('.help-bar [data-help-close]').click();
+    assert.equal(await page.locator("#view-more.active").count(),1,label+": close help");
+    await openHelp(page);
     await page.locator("#helpSearch").fill("passwort");
     await page.locator('.help-content [data-help-topic="password"]').first().click();
     assert.ok(await inViewport(heading),label+": search result not visible");

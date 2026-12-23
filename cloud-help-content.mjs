@@ -4,7 +4,9 @@
 //  • REVIEWED_FOR nennt die App-Version, für die diese Hilfe geprüft wurde. Jeder Cloud-Release
 //    muss die Hilfe ansehen, betroffene Themen anpassen und den Wert hochsetzen.
 //  • `views` ordnet ein Thema einer Ansicht zu (Hilfe-Knopf in der Kopfzeile, „Passend zu dieser Seite“).
-// Blöcke: {p} Absatz · {steps:[…]} Schritte · {list:[…]} Aufzählung · {note} Hinweis · {more:[Titel, Absätze…]} Details.
+// Blöcke: {p} Absatz · {head} Zwischenüberschrift · {steps:[…]} Schritte · {list:[…]} Aufzählung · {note} Hinweis ·
+// {terms:[[Begriff, Erklärung]…]} Begriffe · {calc:[Titel, [Rechnung, Ergebnis]…]} Rechenbeispiel · {more:[Titel, Absätze…]} Details.
+// Zielgruppe sind Clanmitglieder, die die App zum ersten Mal nutzen: Alltagssprache, nur was wirklich Fragen aufwirft.
 
 export const REVIEWED_FOR = "v1.75.0";
 
@@ -13,7 +15,7 @@ export const CATEGORIES = Object.freeze([
   { id: "plan", title: "CWL planen", sub: "Mitglieder, Regeln und Aufstellung" },
   { id: "war", title: "Während der CWL", sub: "Vorbereitung, Kriegstag, Saison" },
   { id: "summary", title: "Einsätze", sub: "Verteilung, Fairness, 8 Sterne" },
-  { id: "stats", title: "Statistik und Form", sub: "Werte, Vergleiche, Ranked" },
+  { id: "stats", title: "Statistik und Form", sub: "Formwert, Dreierquote, Vergleiche" },
   { id: "clan", title: "Gemeinsam planen", sub: "Zugänge, Freigaben, Hinweise" },
   { id: "management", title: "Clanverwaltung", sub: "Ränge und Fehlangriffe prüfen" },
   { id: "goldpass", title: "Goldpass und Grind", sub: "Verlosungen" },
@@ -23,6 +25,20 @@ export const CATEGORIES = Object.freeze([
 ]);
 
 // Wer eine Funktion nutzen kann (als Kennzeichen am Thema).
+// Hinweis für Gäste auf der Hilfe-Startseite. Beschreibt nur, was die App heute ohne Anmeldung nicht kann
+// (Ziel laut #356: Gäste laden ihren Clan per Tag; Statistik und Gemeinsames bleiben der Anmeldung vorbehalten).
+export const GUEST_EXTRAS = Object.freeze({
+  title: "Das bekommst du mit Anmeldung zusätzlich",
+  items: [
+    "Mitglieder, Rathäuser und Kriege kommen automatisch aus Clash of Clans.",
+    "Statistik: Wer trifft wie gut und wer ist in Form?",
+    "Gemeinsam planen mit Vizes und Beobachtern.",
+    "Im Archiv auch die Gruppenergebnisse früherer CWL-Monate aus Clash.",
+  ],
+  action: "Was bringt die Anmeldung?",
+  topic: "guest-or-account",
+});
+
 export const AUDIENCE = Object.freeze({
   cloud: "Mit Anmeldung",
   lead: "Clanführer und Vize",
@@ -51,13 +67,13 @@ export const TOPICS = Object.freeze([
       ] },
     ],
     keywords: ["anleitung", "start", "neu", "plan erstellen"], related: ["member-rules", "read-plan"] },
-  { id: "guest-or-account", cat: "start", title: "Ohne Konto oder mit Konto?", views: ["account", "more"],
+  { id: "guest-or-account", cat: "start", title: "Ohne Konto oder mit Konto?", views: ["account", "more"], go: "account",
     summary: "Ohne Konto bleibt alles auf diesem Gerät. Mit Konto plant ihr gemeinsam mit Daten aus Clash.",
     blocks: [
       { p: "Ohne Anmeldung kannst du:" },
       { list: ["Mitglieder von Hand oder per Datei eintragen und CWL-Aufstellungen planen.", "Mehrere lokale Clanprofile führen und als Datei sichern."] },
       { p: "Zusätzlich mit Anmeldung und verbundenem Clan:" },
-      { list: ["Mitglieder, CWL-Kriege und Clankriege aus Clash.", "[[Statistik]], Spielerform und Ranked.", "Gemeinsames Planen mit Vizes und Beobachtern, Benachrichtigungen und Archiv."] },
+      { list: ["Mitglieder, CWL-Kriege und Clankriege aus Clash.", "[[Statistik]], Spielerform und Ranked.", "Gemeinsames Planen mit Vizes und Beobachtern, Benachrichtigungen und Gruppenergebnisse im Archiv."] },
       { note: "Beim Anmelden werden deine lokalen Profile nicht automatisch hochgeladen. Nach der Anmeldung gilt nur der gemeinsame Stand in der Cloud." },
     ],
     keywords: ["gast", "gastmodus", "lokal", "account", "registrieren", "unterschied"], related: ["connect-clan", "roles"] },
@@ -170,7 +186,7 @@ export const TOPICS = Object.freeze([
     summary: "Ergänzt die faire Planung um Leistung und Gegner. Noch Beta.",
     blocks: [
       { p: "In verbundenen Clans erscheinen vor der CWL Kaderempfehlungen bei [[Mitglieder]] und während der Liga die Strategie bei [[Plan]]." },
-      { list: ["Modi: [[Leistung]], [[Ausgewogen]] oder [[Förderung]].", "Deine Vorgaben (Dabei, Fix, MUSS, RAUS, Einsatzziele) gelten weiter.", "Mit aktivierter Automatik rechnet der Server auch bei geschlossener App. Gestartete Kriege verwenden die tatsächliche Aufstellung."] },
+      { list: ["Modi: [[Leistung]], [[Ausgewogen]] oder [[Förderung]].", "Deine Vorgaben (Dabei, Fix, MUSS, RAUS, Einsatzziele) gelten weiter.", "Mit aktivierter Automatik rechnet die App auch weiter, wenn du sie geschlossen hast. Gestartete Kriege verwenden die tatsächliche Aufstellung."] },
       { note: "Empfehlungen sind unverbindlich und noch nicht in einer echten Liga erprobt. Fehlen Daten, bleibt der normale Plan." },
       { more: ["Berechnungsdetails und Aktualisieren",
         "[[Berechnungsdetails prüfen]] zeigt „Warum diese Aufstellung?“ je Kriegstag, inklusive früherer Veröffentlichung und dem in Clash erfassten Team. Die Angaben gelten für den Zeitpunkt der Berechnung.",
@@ -267,7 +283,7 @@ export const TOPICS = Object.freeze([
     blocks: [
       { p: "Verbundener Clan:" },
       { list: [
-        "Ausgeführt: ein in Clash belegter Angriff dieser CWL, auch bei laufendem Krieg.",
+        "Ausgeführt: ein Angriff dieser CWL, den Clash bereits gemeldet hat.",
         "Offen: geplant oder in Clash fest, ohne belegten Angriff. Ein beendeter Tag ohne Beleg ist „ungeklärt“, nicht verpasst.",
         "Gesamt: dokumentierte und geplante Einsätze zusammen.",
       ] },
@@ -304,78 +320,112 @@ export const TOPICS = Object.freeze([
     keywords: ["suche", "sortieren", "chip", "3 sterne quote"] },
 
   // ---------------------------------------------------------------- Statistik
-  { id: "stats-tabs", cat: "stats", title: "Die Statistik-Reiter", views: ["stats"], who: "cloud", go: "stats",
-    summary: "Überblick, Kriege, Form, Vergleiche, Verlauf und Ranked.",
+  { id: "stats-tabs", cat: "stats", title: "Wo finde ich was in der Statistik?", views: ["stats:overview", "stats"], who: "cloud", go: "stats",
+    summary: "Die Statistik hat sechs Reiter. Jeder beantwortet eine andere Frage.",
     blocks: [
-      { list: [
-        "[[Überblick]]: Clankrieg und CWL auf einen Blick, Spieler im Fokus und Datenstand.",
-        "[[CW & CWL]]: Kennzahlen je Spieler; Zeitraum, Rathaus und Gegner wählbar.",
-        "[[Spielerform]]: Formwert und Formrang.",
-        "[[Vergleiche]]: zwei Spieler, frühere Rathausstufen oder zwei gleich lange Zeiträume.",
-        "[[Verlauf & Kriegsarchiv]]: Entwicklung sowie jeder Krieg mit Aufstellung und Angriffen.",
-        "[[Ranked]]: Turniere der Ranked-Liga.",
+      { terms: [
+        ["[[Überblick]]", "Wie läuft es gerade? Clankrieg und CWL der letzten 30 Tage. Bei „Spieler im Fokus“ wechselt die Auswahl bei Gleichstand täglich."],
+        ["[[CW & CWL]]", "Wer trifft wie gut? Alle Spieler als Liste, nach Zeitraum und Rathaus filterbar."],
+        ["[[Spielerform]]", "Wer ist gerade in Form? Formwert und Rangfolge."],
+        ["[[Vergleiche]]", "Zwei Spieler oder zwei Zeiträume nebeneinander."],
+        ["[[Verlauf & Kriegsarchiv]]", "Jeder einzelne Krieg mit Aufstellung und Angriffen."],
+        ["[[Ranked]]", "Die wöchentliche Ranked-Liga eurer Spieler."],
       ] },
-      { p: "Ein Name öffnet das Spielerprofil; mit ✕ kommst du zurück. Die Statistik ändert keine Aufstellung." },
+      { p: "Tippe auf einen Namen, um das Spielerprofil zu öffnen; mit ✕ kommst du zurück. Die Statistik verändert nie eine Aufstellung." },
     ],
-    keywords: ["kennzahlen", "dreierquote", "sterne", "angriffe", "profil", "archiv"], related: ["form", "evidence", "compare"] },
-  { id: "form", cat: "stats", title: "Formwert, Formrang, Zuverlässigkeit", views: ["stats", "members"], who: "cloud",
-    summary: "Form = 65 % Angriffsleistung + 35 % Zuverlässigkeit.",
+    keywords: ["reiter", "tabs", "überblick", "profil", "verlauf", "kriegsarchiv"], related: ["form", "stat-values"] },
+  { id: "form", cat: "stats", title: "Was ist der Formwert?", views: ["stats:form", "stats", "members"], who: "cloud",
+    summary: "Eine Zahl bis 100: Wie stark und wie verlässlich hat jemand zuletzt angegriffen?",
     blocks: [
-      { list: [
-        "Leistung: Angriffe gegen dasselbe Rathaus wie dein eigenes zum Zeitpunkt des Angriffs.",
-        "Zuverlässigkeit: belegte ausgeführte und verpasste Pflichtangriffe, unabhängig vom Rathaus.",
-        "Ohne belegte Zuverlässigkeit erscheint nur ein Leistungswert mit „≈“ und [[Nur Leistung]].",
-        "Formrang in der [[Spielerform]] ab 6 (30 Tage), 12 (90 Tage) oder 20 (180 Tage) gleichwertigen Angriffen.",
+      { p: "Formwert = 65 % Angriffsleistung + 35 % Zuverlässigkeit. Je höher, desto besser." },
+      { terms: [
+        ["Leistung", "Wie oft gelingen drei Sterne gegen ein gleich hohes Rathaus? Angriffe auf höhere oder niedrigere Rathäuser zählen hier nicht."],
+        ["Zuverlässigkeit", "Wie viele der eigenen Angriffe wurden genutzt? Hier zählt jedes Gegner-Rathaus."],
       ] },
-      { p: "Ø Sterne: durchschnittlich erreichte Sterne pro Angriff. „≈“ heißt vorläufig, ein Strich heißt: keine vergleichbaren Daten." },
-      { more: ["Wie kurze Serien bewertet werden", "Die Wilson-Untergrenze wertet wenige Angriffe vorsichtig. Ein Rathaus-Upgrade allein macht einen Wert nicht vorläufig."] },
+      { calc: ["Beispiel für die letzten 30 Tage",
+        ["Gegen gleiches Rathaus 8 Dreier aus 12 Angriffen: Leistung", "48"],
+        ["Insgesamt 19 von 20 Angriffen genutzt: Zuverlässigkeit", "95"],
+        ["Leistung zählt 65 %: 48 × 0,65", "31,2"],
+        ["Zuverlässigkeit zählt 35 %: 95 × 0,35", "33,25"],
+        ["Formwert: zusammen 64,45, gerundet", "64"]] },
+      { head: "Warum ist die Leistung 48 und nicht 67?" },
+      { p: "8 von 12 sind zwar 67 %. Bei wenigen Angriffen rechnet die App aber vorsichtiger, damit ein kurzer Lauf nicht überschätzt wird: 4 Dreier aus 4 Angriffen ergeben Leistung 71, nicht 100. Je mehr Angriffe vorliegen, desto näher rückt die Leistung an die Dreierquote." },
     ],
-    keywords: ["form", "rang", "65", "35", "3 sterne", "quote", "vorläufig", "strich", "rathaus"] },
+    keywords: ["form", "formwert", "formrang", "leistung", "zuverlässigkeit", "berechnung", "formel", "bewertung", "punkte"], related: ["form-rank", "stat-values"] },
+  { id: "form-rank", cat: "stats", title: "Formrang, Trend und „≈“", views: ["stats:form", "stats"], who: "cloud", go: "stats",
+    summary: "Wann jemand in der Spielerform einen Platz bekommt und was die Zusätze bedeuten.",
+    blocks: [
+      { terms: [
+        ["Formrang", "Der Platz in der [[Spielerform]]. Nötig sind mindestens 6 (30 Tage), 12 (90 Tage) oder 20 (180 Tage) Angriffe gegen ein gleich hohes Rathaus."],
+        ["[[Gute Basis]]", "Ab 15 (30 Tage), 30 (90 Tage) oder 50 (180 Tage) solchen Angriffen ist der Wert besonders aussagekräftig."],
+        ["[[Trend]]", "Wie viele Punkte besser oder schlechter als im gleich langen Zeitraum davor. Nur, wenn es in beiden einen Rang gab."],
+        ["„≈“ (vorläufig)", "Nicht für jeden Krieg ist bekannt, ob Angriffe gefehlt haben. Dann gibt es noch keinen Rang."],
+        ["[[Nur Leistung]]", "Zur Zuverlässigkeit ist nichts bekannt. Gezeigt wird nur die Leistung."],
+      ] },
+    ],
+    keywords: ["rang", "platz", "rangliste", "trend", "vorläufig", "nur leistung", "gute basis", "form"], related: ["form"] },
+  { id: "stat-values", cat: "stats", title: "Was bedeuten Dreierquote, Ø Sterne und Verpasst?", views: ["stats:players", "stats:overview", "stats"], who: "cloud", go: "stats",
+    summary: "Die Zahlen in den Spielerlisten, kurz erklärt.",
+    blocks: [
+      { terms: [
+        ["[[AG]]", "Angriffe. „12 AG“ heißt: Zwölf Angriffe stecken in der Auswertung."],
+        ["[[Dreierquote]]", "Anteil der Angriffe mit drei Sternen. 8 von 12 sind 67 %."],
+        ["[[Ø Sterne]]", "Ø heißt Durchschnitt: durchschnittlich erreichte Sterne pro Angriff."],
+        ["[[Ø Zerstörung]]", "Wie viel Prozent der gegnerischen Basis im Schnitt zerstört wurden."],
+        ["[[Verpasst]]", "Angriffe, die im Zeitraum nicht genutzt wurden, egal gegen welches Rathaus."],
+        ["RH", "Rathaus."],
+      ] },
+      { p: "Voreingestellt sind die letzten 30 Tage, Clankriege und CWL zusammen, gegen alle Gegner. Unter [[Filter]] wählst du zum Beispiel nur gleich hohe Rathäuser. Der Formwert zählt für die Leistung immer nur diese." },
+      { note: "Unter sechs Angriffen sagt eine Quote noch wenig aus." },
+    ],
+    keywords: ["dreierquote", "dreier", "sterne", "zerstörung", "verpasst", "ag", "rh", "filter", "quote"], related: ["form", "evidence"] },
+  { id: "evidence", cat: "stats", title: "Warum steht da ein Strich statt 0?", views: ["summary", "stats"], who: "cloud",
+    summary: "Was die App nicht sicher weiß, zählt sie nicht als 0.",
+    blocks: [
+      { terms: [
+        ["–", "Nicht bekannt."],
+        ["0", "Sicher keine."],
+        ["≥ 2", "Mindestens zwei, vielleicht mehr."],
+        ["≈", "Vorläufig, kann sich noch ändern."],
+      ] },
+      { p: "Eine Aufstellung allein belegt keine verpassten Angriffe: Erst wenn die Kriegsdaten vollständig sind, zählt ein fehlender Angriff." },
+    ],
+    keywords: ["unbekannt", "strich", "null", "datenlücke", "vorläufig", "fehlende daten"], related: ["stat-values"] },
   { id: "member-form", cat: "stats", title: "Form in der Mitgliederliste", views: ["members"], who: "cloud",
-    summary: "CW-Form, CWL-Form oder Kombi-Form neben jedem Namen.",
+    summary: "Die Zahl neben jedem Namen. Sie rechnet wie der Formwert; du wählst, aus welchen Kriegen.",
+    blocks: [
+      { terms: [
+        ["[[CW-Form]]", "Clankriege der letzten 30 Tage."],
+        ["[[CWL-Form]]", "Die letzte abgeschlossene CWL."],
+        ["[[Kombi-Form]]", "Clankriege der letzten 30 Tage, die letzte CWL und die fertigen Tage der laufenden CWL."],
+      ] },
+      { p: "Die Auswahl ändert nur, was du siehst, nicht die Planung. Hat jemand auch in einem anderen deiner Clans angegriffen, zählt das mit; an der Karte steht, woher." },
+    ],
+    keywords: ["cw-form", "cwl-form", "kombi", "mitgliederliste", "zahl neben name"], related: ["form"] },
+  { id: "compare", cat: "stats", title: "Spieler und Zeiträume vergleichen", views: ["stats:compare", "stats"], who: "cloud", go: "stats",
+    summary: "Zwei Spieler oder zwei Zeiträume direkt nebeneinander.",
     blocks: [
       { list: [
-        "[[CW-Form]]: Clankriege der letzten 30 Tage.",
-        "[[CWL-Form]]: die letzte dokumentierte Liga; sie gilt, bis die nächste abgeschlossen ist.",
-        "[[Kombi-Form]]: CW der letzten 30 Tage, letzte CWL und abgeschlossene Tage der laufenden CWL.",
+        "Unter [[Vergleiche]] wählst du: zwei Spieler, ein Spieler auf früherer und heutiger Rathausstufe oder zwei gleich lange Zeiträume.",
+        "Die Angriffe werden nach Gegner getrennt: niedrigeres, gleiches oder höheres Rathaus.",
+        "„Kleine Stichprobe“ heißt: unter sechs Angriffen, also nur ein erster Eindruck.",
+        "Ranked-Vergleiche gehen nur innerhalb derselben Liga und Turnierwoche.",
       ] },
-      { p: "Die Auswahl ist nur deine Ansicht und ändert die Planung nicht. Angriffe desselben Spielers aus weiteren Clans, die du lesen darfst, zählen mit; die Quelle steht an der Karte." },
     ],
-    keywords: ["leistungsanzeige", "sortieren leistung", "basis rh"] },
-  { id: "compare", cat: "stats", title: "Spieler und Zeiträume vergleichen", views: ["stats"], who: "cloud",
-    summary: "Nur gleichartige Daten werden gegenübergestellt.",
+    keywords: ["vergleich", "duell", "gegenüberstellen", "rathausstufe", "stichprobe"], related: ["stat-values"] },
+  { id: "ranked", cat: "stats", title: "Ranked-Liga", views: ["stats:ranked", "stats"], who: "cloud", go: "stats",
+    summary: "Wie eure Spieler in der wöchentlichen Ranked-Liga abschneiden.",
     blocks: [
       { list: [
-        "Spieler gegen Spieler, frühere Rathausstufen oder zwei gleich lange Zeiträume.",
-        "Ranked-Duelle brauchen dieselbe Liga, denselben Modus, denselben Turnierstart und belegte Limits.",
-        "Im Verlauf zeigen gestrichelte Linien Abstände zwischen Messungen.",
+        "Mit den Pfeilen wechselst du zwischen laufender und abgeschlossener Woche.",
+        "Die Zahl vor dem Namen ist der Platz innerhalb eures Clans, [[Gruppenrang]] der Platz in der Turniergruppe im Spiel.",
+        "Tippe auf den Namen für das Profil, auf die Werte für Turnier, Angriffe und Ligaverlauf.",
+        "[[Erhaltene Triples]]: wie oft Gegner drei Sterne gegen die Basis geschafft haben. Hier ist weniger besser.",
+        "„Bester Spieler“: bestes bekanntes Endergebnis der höchsten Liga der genannten Woche.",
       ] },
+      { p: "Die Daten werden im Hintergrund abgeglichen. Bei älteren Wochen können einzelne Angriffe fehlen." },
     ],
-    keywords: ["duell", "gegenüberstellung", "entwicklung", "trend"] },
-  { id: "ranked", cat: "stats", title: "Ranked-Liga", views: ["stats:ranked", "stats"], who: "cloud",
-    summary: "Wochenvergleich eurer Spieler je Liga.",
-    blocks: [
-      { list: [
-        "Überblick zählt bestätigte aktuelle Teilnehmer. Mit den Pfeilen wechselst du zwischen aktueller und abgeschlossener Woche.",
-        "Die Zahl vor dem Namen ist der Clanrang in deiner Auswahl. Der Name öffnet das Profil, die Werte führen zu Turnierplatz, Kampflog und Ligaverlauf.",
-        "Bei Verteidigungen sind niedrigere Werte besser.",
-        "„Bester Spieler“: bestes belegtes Endergebnis der höchsten nachweisbaren Liga der angegebenen abgeschlossenen Woche.",
-      ] },
-      { p: "Ranked wird im Hintergrund abgeglichen. Bei historischen Importen kann das Kampflog fehlen." },
-    ],
-    keywords: ["turnier", "liga", "verteidigung", "bester spieler", "kampflog", "woche"] },
-  { id: "evidence", cat: "stats", title: "Fehlende und unbekannte Daten", views: ["stats", "summary"], who: "cloud",
-    summary: "Unbekannt ist nie dasselbe wie 0 oder verpasst.",
-    blocks: [
-      { list: [
-        "Ein „–“ heißt: nicht belegt. Eine 0 heißt: belegt keine.",
-        "Eine Aufstellung allein belegt keine verpassten Angriffe.",
-        "Jede Kennzahl hat ihre eigene Stichprobe; Info-Zeichen nennen die Datenbasis.",
-        "Importierte und von Clash erfasste Angriffe bleiben nach Herkunft unterscheidbar und zählen nur einmal.",
-        "Bei widersprüchlichen Ergebnissen bleibt die Bilanz offen. Bestätigte Endsterne entscheiden, bei Gleichstand die Zerstörung.",
-      ] },
-    ],
-    keywords: ["strich", "null", "lücke", "datenabdeckung", "doppelt", "≥", "mindestwert"] },
+    keywords: ["ranked", "liga", "turnier", "trophäen", "verteidigung", "gruppenrang"] },
 
   // ---------------------------------------------------------------- Gemeinsam planen
   { id: "invites", cat: "clan", title: "Vizes und Beobachter einladen", views: ["account"], who: "lead", go: "account",
@@ -417,8 +467,8 @@ export const TOPICS = Object.freeze([
     summary: "Änderungen erscheinen auf allen Geräten; deine offene Arbeit wird nicht überschrieben.",
     blocks: [
       { list: [
-        "Änderungen anderer werden nach Möglichkeit automatisch übernommen, mit Hinweis.",
-        "Bei einem echten Konflikt musst du den Cloud-Stand neu laden.",
+        "Änderungen anderer erscheinen meist von selbst, mit einem Hinweis.",
+        "Haben zwei gleichzeitig dasselbe geändert, lädst du den gemeinsamen Stand neu.",
         "[[Gemeinsamen Stand prüfen]] lädt neue gespeicherte Planänderungen.",
         "Der [[Änderungsverlauf]] zeigt Planänderungen und Freigaben zuerst.",
       ] },
@@ -443,7 +493,7 @@ export const TOPICS = Object.freeze([
         "Du findest sie unter [[Mehr]] → [[Clanverwaltung]].",
         "[[Handlungsbedarf]] mit Übersicht, Ränge, Clankriege und CWL.",
         "Die Übersicht zählt jede Person einmal; offene Fälle zählen jede Rangprüfung und jeden Krieg mit Fehlangriff.",
-        "„Mindestens“ heißt: Eine Quelle fehlt, die Zahl ist eine Untergrenze.",
+        "„Mindestens“ heißt: Eine Information fehlt, es können auch mehr Fälle sein.",
         "[[Mitgliedsmerkmale]] für Discord und Mehrfachaccounts, [[Regeln]] für eure Kriterien.",
       ] },
       { note: "Nichts wird automatisch befördert, degradiert oder gekickt. Clash liefert keine verlässliche letzte Onlinezeit; deshalb gibt es keinen Kick wegen Offlinezeit." },
@@ -486,7 +536,7 @@ export const TOPICS = Object.freeze([
       { list: [
         "Empfohlene Vorlage: 1 Los je ausgeführtem Angriff und 3 Zusatzlose je Dreier. Startlose gibt es einmal je Teilnehmer.",
         "Mindestleistung, Ausschluss bei bestätigten Fehlangriffen und eine Ausnahme dafür sind einstellbar.",
-        "Gezählt wird nach Spieler-Tag und belegten Einsätzen, nicht nach dem Plan.",
+        "Gezählt werden die wirklich gespielten Angriffe, nicht die geplanten.",
       ] },
       { steps: ["Regeln speichern und den Veranstalter prüfen.", "Jederzeit eine unverbindliche Testziehung ansehen.", "Nach bestätigten Ergebnissen die offizielle Ziehung ausdrücklich bestätigen."] },
       { note: "Die offizielle Ziehung ist einmalig. Die App kauft und verschickt nichts." },
@@ -510,10 +560,10 @@ export const TOPICS = Object.freeze([
 
   // ---------------------------------------------------------------- Daten sichern
   { id: "backup-cloud", cat: "data", title: "Clan-Daten sichern (vollständiges Backup)", views: ["backup"], who: "owner", go: "backup",
-    summary: "Plan, Kriegsstatistik, Archive und Entscheidungen als JSON-Datei.",
+    summary: "Plan, Kriegsstatistik, Archive und Entscheidungen als eine Datei.",
     blocks: [
       { steps: ["[[Backup & Import]] öffnen.", "Alle eigenen Clans oder nur den aktuellen wählen.", "[[Backup herunterladen]] und die Datei sicher aufbewahren."] },
-      { p: "Enthalten sind 17 Datenbereiche pro Clan mit einem Herkunftsbeleg des Servers. Passwörter und Zugriffsrechte sind nicht enthalten." },
+      { p: "Passwörter und Zugriffsrechte sind nicht in der Datei." },
       { note: "Nicht in der Datei: Verlosungen (Goldpass zur CWL und Grind) mit ihren Nachweisen sowie Raid- und Ranked-Daten." },
     ],
     keywords: ["sichern", "export", "datei", "json"], related: ["restore-cloud", "plan-snapshots"] },
@@ -546,7 +596,7 @@ export const TOPICS = Object.freeze([
       { note: "Löschst du Browserdaten, sind lokale Pläne ohne Sicherung weg." },
     ],
     keywords: ["export", "offline", "gast", "gerätewechsel", "browser"] },
-  { id: "clashperk", cat: "data", title: "Alte Kriege aus ClashPerk importieren", views: ["stats"], who: "lead", go: "stats",
+  { id: "clashperk", cat: "data", title: "Alte Kriege aus ClashPerk importieren", views: ["backup"], who: "lead", go: "stats",
     summary: "Vier Excel-Exporte aus Discord hochladen; die Vorschau zeigt, was passiert.",
     blocks: [
       { p: "In Discord bei jedem Export unter clans denselben Clan wie in der App wählen, jeweils mit limit 100:" },
@@ -601,13 +651,6 @@ export const TOPICS = Object.freeze([
       { p: "Die App aktualisiert sich automatisch." },
     ],
     keywords: ["version", "changelog", "neuerungen", "update"] },
-  { id: "layout", cat: "app", title: "Ansicht auf Handy und großem Bildschirm", views: ["plan"],
-    summary: "Die Anordnung passt sich an die Fensterbreite an.",
-    blocks: [
-      { p: "Auf breiten Bildschirmen stehen Tagesauswahl, Aufstellung und Gruppenstand nebeneinander, auf schmalen untereinander. Die Seitenleiste am Computer kannst du einklappen." },
-    ],
-    keywords: ["desktop", "mobil", "tablet", "breit", "seitenleiste"] },
-
   // ---------------------------------------------------------------- Probleme
   { id: "conflict-plan", cat: "problems", title: "Der Plan zeigt einen Konflikt", views: ["plan", "members"], go: "members",
     summary: "Deine Vorgaben passen nicht zusammen.",
@@ -641,16 +684,19 @@ export const TOPICS = Object.freeze([
     ],
     keywords: ["speicher voll", "daten weg", "nicht gespeichert"] },
   { id: "missing-tab", cat: "problems", title: "Ein Bereich oder Knopf fehlt", views: ["more"],
-    summary: "Meist liegt es an Anmeldung oder Rolle.",
+    summary: "Meist liegt es an der Anmeldung oder an deiner Rolle.",
     blocks: [
+      { head: "Ohne Anmeldung fehlen" },
+      { list: ["[[Statistik]] mit Formwert und Ranked.", "Mitglieder und Kriege automatisch aus Clash.", "Gemeinsames Planen, Benachrichtigungen und Gruppenergebnisse im Archiv."] },
+      { head: "Mit Anmeldung" },
       { list: [
-        "[[Statistik]] gibt es nur mit Anmeldung und ausgewähltem Clan.",
+        "[[Statistik]] braucht zusätzlich einen ausgewählten Clan.",
         "[[Clanverwaltung]] und [[Goldpass-Verlosung]] sieht nur der Clanführer.",
-        "Beobachter sehen keine Bearbeiten-Knöpfe.",
-        "[[Clanprofile]] und [[App installieren]] stehen im Menü ohne Cloud-Clan; mit Cloud-Clan findest du Darstellung und Updates im Zahnrad und die Installation hier in der Hilfe.",
+        "Beobachter sehen keine Knöpfe zum Bearbeiten.",
+        "[[Clanprofile]] und [[App installieren]] stehen im Menü nur ohne Cloud-Clan. Mit Cloud-Clan findest du Farben und Updates im Zahnrad und die Installation hier in der Hilfe.",
       ] },
     ],
-    keywords: ["verschwunden", "nicht sichtbar", "statistik fehlt", "keine bearbeiten"], related: ["roles", "install"] },
+    keywords: ["fehlt", "weg", "nicht sichtbar", "statistik fehlt", "knopf", "gesperrt", "anmeldung"], related: ["guest-or-account", "roles"] },
   { id: "report", cat: "problems", title: "Einen Fehler melden", views: ["settings", "more"],
     summary: "Öffnet ein vorausgefülltes, öffentliches Formular auf GitHub.",
     blocks: [
@@ -663,15 +709,16 @@ export const TOPICS = Object.freeze([
 
 // Kurze Antworten auf häufige Fragen. `topic` verweist auf die ausführliche Anleitung.
 export const FAQ = Object.freeze([
+  { q: "Warum wird ein Spieler nicht eingeplant?", a: "Prüfe [[Dabei]], die Tagesregeln und sein Einsatzziel. Das ⓘ am Kriegstag nennt den Grund.", topic: "read-plan" },
+  { q: "Was ist der Formwert?", a: "Eine Zahl bis 100 für die letzten Angriffe: 65 % Leistung gegen gleich hohe Rathäuser, 35 % genutzte Angriffe.", topic: "form" },
   { q: "Brauche ich ein Konto?", a: "Nein, zum Planen nicht. Für Daten aus Clash, Statistik und gemeinsames Planen schon.", topic: "guest-or-account" },
   { q: "Ändert der Planer etwas in Clash of Clans?", a: "Nein. Aufstellung, Ränge und Einladungen setzt ihr im Spiel selbst um.", topic: "overview" },
   { q: "Werden meine lokalen Profile beim Anmelden hochgeladen?", a: "Nein. Nach der Anmeldung gilt nur der gemeinsame Cloud-Stand; lokale Profile bleiben auf dem Gerät.", topic: "guest-or-account" },
-  { q: "Warum wird ein Spieler nicht eingeplant?", a: "Prüfe [[Dabei]], die Tagesregeln und sein Einsatzziel. Das ⓘ am Kriegstag nennt den Grund.", topic: "read-plan" },
   { q: "Was ist der Unterschied zwischen Fix und MUSS?", a: "[[Fix]] gilt für alle verfügbaren Tage, MUSS nur für den gewählten Tag.", topic: "member-rules" },
   { q: "Warum spielen nicht alle gleich oft?", a: "Plätze gehen nicht immer glatt auf, und Fix, RAUS, Einsatzziele oder Rotation verschieben die Verteilung.", topic: "fairness" },
   { q: "Wie behandelt die App verkürzte CWLs?", a: "Im verbundenen Clan übernimmt sie die Zahl der Kriege aus Clash, bei sechs Clans also fünf.", topic: "rules-settings" },
-  { q: "Warum steht da „–“ statt 0?", a: "Es gibt keinen Beleg. Unbekanntes wird nie als 0 gezählt.", topic: "evidence" },
-  { q: "Warum hat ein Spieler keinen Formrang?", a: "Es fehlen genug gleichwertige Angriffe oder die persönliche Zuverlässigkeit ist nicht belegt.", topic: "form" },
+  { q: "Warum steht da „–“ statt 0?", a: "Die App weiß es nicht sicher. Unbekanntes zählt nie als 0.", topic: "evidence" },
+  { q: "Warum hat ein Spieler keinen Formrang?", a: "Es fehlen genug Angriffe gegen gleich hohe Rathäuser, oder es ist nicht für alle Kriege bekannt, ob Angriffe gefehlt haben.", topic: "form-rank" },
   { q: "Ändert die Statistik die Aufstellung?", a: "Nein. Die normale faire Planung nutzt Vorgaben und Einsätze. Nur der intelligente Planer (Beta) bezieht Leistung ein.", topic: "smart-planner" },
   { q: "Warum kann ich nichts ändern?", a: "Du bist Beobachter, der Plan ist freigegeben oder die Daten sind gerade nicht bestätigt.", topic: "roles" },
   { q: "Sehen andere Clans meine Daten?", a: "Den Planer sehen nur Personen, denen ein Zugang gegeben wurde; unter [[Clan & Konto]] siehst du die Zugänge. Ausnahme: Die öffentliche Eventseite einer veröffentlichten Grind-Verlosung zeigt ohne Anmeldung Namen, Spieler-Tags und Stand der Teilnehmenden.", topic: "invites" },

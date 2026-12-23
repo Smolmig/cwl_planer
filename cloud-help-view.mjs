@@ -1,6 +1,7 @@
 // Darstellung der In-App-Hilfe. Inhalte stehen in cloud-help-content.mjs (ohne DOM, wiederverwendbar).
-// Ein Zustand, ein Rendern: Start → Bereich → Thema, dazu FAQ und Suche. Jeder Wechsel zeigt den Inhalt oben.
-import { CATEGORIES, AUDIENCE, TOPICS, FAQ, searchHelp, topicsForView, topicById, plain } from "./cloud-help-content.mjs?v=1.75.0";
+// Ein Zustand, ein Rendern: Start → Unterseite (Bereich, Thema, FAQ), dazu die Suche. Jeder Wechsel zeigt den Inhalt oben.
+// „Zurück“ führt aus jeder Unterseite direkt zur Hilfe-Startseite, auch nach mehreren Sprüngen.
+import { CATEGORIES, AUDIENCE, GUEST_EXTRAS, TOPICS, FAQ, searchHelp, topicsForView, topicById, plain } from "./cloud-help-content.mjs?v=1.75.0";
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);
@@ -15,6 +16,29 @@ const rich = (node, text) => {
   });
   return node;
 };
+// Strichsymbole wie im Menü „Mehr“; reine Zierde, die Kachel ist beschriftet.
+const ICONS = {
+  start: "M5 3v18M5 4h11l-2 4 2 4H5",
+  plan: "M4 5h16v16H4zM4 10h16M8 3v4M16 3v4",
+  war: "M12 3l7 3v5c0 5-3 8-7 10-4-2-7-5-7-10V6zM9 12l2 2 4-4",
+  summary: "M5 20V11M12 20V4M19 20v-6",
+  stats: "M3 17l6-6 4 4 8-8M15 7h6v6",
+  clan: "M9 11a3.5 3.5 0 100-7 3.5 3.5 0 000 7zM2 20c0-4 3-6 7-6s7 2 7 6M17 5a3 3 0 010 6M18 15c2.5.6 4 2.400 4 5",
+  management: "M4 6h16M4 12h16M4 18h16M9 4v4M15 10v4M7 16v4",
+  goldpass: "M4 9h16v11H4zM4 9V6h16v3M12 6v14M12 6C9 6 8 3 10 3s2 3 2 3 0-3 2-3 1 3-2 3",
+  data: "M5 4h11l3 3v13H5zM8 4v5h7V4M8 20v-6h8v6",
+  app: "M7 3h10v18H7zM11 18h2",
+  problems: "M12 21a9 9 0 100-18 9 9 0 000 18zM9.500 9.500a2.500 2.500 0 114 2c-1 .7-1.500 1.200-1.500 2.500M12 17h.01",
+};
+const icon = id => {
+  const ns = "http://www.w3.org/2000/svg";
+  const svg = document.createElementNS(ns, "svg");
+  for (const [k, v] of Object.entries({ viewBox: "0 0 24 24", width: "22", height: "22", fill: "none", stroke: "currentColor", "stroke-width": "1.8", "stroke-linecap": "round", "stroke-linejoin": "round", "aria-hidden": "true", class: "help-card-icon" })) svg.setAttribute(k, v);
+  const path = document.createElementNS(ns, "path");
+  path.setAttribute("d", ICONS[id]);
+  svg.append(path);
+  return svg;
+};
 const button = (cls, text, data) => {
   const b = el("button", cls, text);
   b.type = "button";
@@ -22,7 +46,7 @@ const button = (cls, text, data) => {
   return b;
 };
 
-export function createHelpView({ root, context = () => ({}), open = () => false, available = () => true }) {
+export function createHelpView({ root, context = () => ({}), open = () => false, available = () => true, close = null }) {
   const state = { page: "home", id: null, query: "" };
   root.replaceChildren();
   const search = el("input", "help-search");
@@ -72,6 +96,23 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
 
   function renderBlock(block) {
     if (block.p) return rich(el("p"), block.p);
+    if (block.head) return rich(el("h5", "help-sub"), block.head);
+    if (block.terms) {
+      const dl = el("dl", "help-terms");
+      for (const [term, text] of block.terms) dl.append(rich(el("dt"), term), rich(el("dd"), text));
+      return dl;
+    }
+    if (block.calc) {
+      const [title, ...rows] = block.calc;
+      const box = el("figure", "help-calc");
+      box.append(el("figcaption", null, title));
+      for (const [label, value] of rows) {
+        const row = el("div", "help-calc-row");
+        row.append(rich(el("span"), label), el("strong", null, value));
+        box.append(row);
+      }
+      return box;
+    }
     if (block.note) return rich(el("p", "help-note"), block.note);
     if (block.more) {
       const [title, ...paragraphs] = block.more;
@@ -85,11 +126,20 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     return list;
   }
 
-  const crumbs = (...parts) => {
-    const bar = el("div", "help-crumbs");
-    bar.append(button("btn small", "‹ Zurück", { helpBack: "1" }), button("help-crumb", "Hilfe", { helpPage: "home" }));
-    for (const [text, data] of parts) bar.append(el("span", null, "/"), button("help-crumb", text, data));
-    return bar;
+  // Bleibt beim Scrollen unter der Kopfzeile stehen: Zurück zur Hilfe-Startseite und Hilfe schließen.
+  const bar = category => {
+    const node = el("div", "help-bar");
+    const back = button("btn small help-back", "‹ Zurück", { helpBack: "1" });
+    back.setAttribute("aria-label", "Zurück zur Hilfe-Startseite");
+    node.append(back);
+    if (category) node.append(button("help-crumb", category.title, { helpCategory: category.id }));
+    if (close) {
+      const b = button("btn small help-close", "✕", { helpClose: "1" });
+      b.setAttribute("aria-label", "Hilfe schließen");
+      b.title = "Hilfe schließen";
+      node.append(b);
+    }
+    return node;
   };
   const heading = text => {
     const h = el("h4", "help-heading", text);
@@ -106,12 +156,21 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
       box.append(el("h4", null, "Passend zu dieser Seite"), topicList(here));
       out.push(box);
     }
+    if (context().guest) {
+      const box = el("section", "help-section help-guest");
+      const list = el("ul", "help-bullets");
+      list.append(...GUEST_EXTRAS.items.map(x => rich(el("li"), x)));
+      box.append(el("h4", null, GUEST_EXTRAS.title), list, button("btn small", GUEST_EXTRAS.action, { helpTopic: GUEST_EXTRAS.topic }));
+      out.push(box);
+    }
     const cats = el("section", "help-section help-categories");
     cats.append(el("h4", null, "Was möchtest du tun?"));
     const grid = el("div", "help-grid");
     for (const c of CATEGORIES) {
       const b = button("help-card", null, { helpCategory: c.id });
-      b.append(el("strong", null, c.title), el("small", null, c.sub));
+      const text = el("span");
+      text.append(el("strong", null, c.title), el("small", null, c.sub));
+      b.append(icon(c.id), text);
       grid.append(b);
     }
     cats.append(grid);
@@ -146,7 +205,7 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
       box.append(el("h4", null, "Das könnte auch helfen"), topicList(more));
       article.append(box);
     }
-    return [crumbs([c.title, { helpCategory: c.id }]), article];
+    return [bar(c), article];
   }
 
   function render() {
@@ -161,42 +220,66 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     else if (state.page === "topic") nodes = renderTopic(topicById(state.id));
     else if (state.page === "category") {
       const c = category(state.id);
-      nodes = [crumbs(), heading(c.title), el("p", "help-lead", c.sub), topicList(TOPICS.filter(t => t.cat === c.id))];
-    } else if (state.page === "faq") nodes = [crumbs(), heading("Häufige Fragen"), faqList(FAQ)];
+      nodes = [bar(), heading(c.title), el("p", "help-lead", c.sub), topicList(TOPICS.filter(t => t.cat === c.id))];
+    } else if (state.page === "faq") nodes = [bar(), heading("Häufige Fragen"), faqList(FAQ)];
     else nodes = renderHome();
     content.replaceChildren(...nodes);
     root.dataset.page = state.query ? "search" : state.page;
   }
 
-  // Verlauf innerhalb der Hilfe: „Zurück“ führt zur vorherigen Hilfeseite samt Scrollposition.
-  const history = [];
-  function go(page, id = null, { remember = true, focus = true } = {}) {
-    if (remember) history.push({ page: state.page, id: state.id, query: state.query, scroll: window.scrollY });
-    state.page = page;
-    state.id = id;
-    state.query = "";
+  // Startseite ist der einzige Rücksprungpunkt; eine Suche bleibt dabei erhalten.
+  // Für die Zurück-Geste des Browsers liegt genau ein Verlaufseintrag an, solange eine Unterseite offen ist.
+  const win = root.ownerDocument.defaultView;
+  const marked = () => !!win.history.state?.cwlHelp;
+  let homeQuery = "", leaving = false;
+  const mark = () => {
+    if (marked() || leaving) return;
+    try {
+      // Sonst stellt der Browser beim Zurückgehen die alte Scrollposition wieder her.
+      win.history.scrollRestoration = "manual";
+      win.history.pushState({ cwlHelp: true }, "");
+    } catch { /* In eingebetteten Seiten gesperrt: dann ohne Zurück-Geste. */ }
+  };
+  function go(page, id = null) {
+    if (page === "home") return home();
+    if (state.page === "home") homeQuery = state.query;
+    Object.assign(state, { page, id, query: "" });
     search.value = "";
     render();
-    if (focus) reveal();
+    mark();
+    reveal();
   }
+  function showHome() {
+    Object.assign(state, { page: "home", id: null, query: homeQuery });
+    search.value = homeQuery;
+    homeQuery = "";
+    render();
+    reveal();
+  }
+  function home() {
+    showHome();
+    if (marked() && !leaving) { leaving = true; win.history.back(); }
+  }
+  win.addEventListener("popstate", event => {
+    if (leaving) {
+      leaving = false;
+      // Inzwischen schon wieder auf einer Unterseite: deren Eintrag nachholen.
+      if (state.page !== "home") mark();
+      return;
+    }
+    if (event.state?.cwlHelp || state.page === "home") return;
+    if (root.closest(".view") && !root.closest(".view").classList.contains("active")) return;
+    showHome();
+  });
   function reveal() {
     const target = content.querySelector(".help-heading") || content;
-    // Die fixierte Kopfzeile darf die Überschrift nicht verdecken.
+    // Seitenanfang der Hilfe zeigen, ohne dass die fixierte Kopfzeile ihn verdeckt.
     const header = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0;
-    const top = (content.querySelector(".help-crumbs") || target).getBoundingClientRect().top;
-    // Auf schmalen Bildschirmen rückt der gewählte Inhalt immer direkt unter die Kopfzeile.
-    const narrow = window.matchMedia("(max-width: 899px)").matches;
-    if (top < header || top > header + (narrow ? 40 : window.innerHeight * 0.5)) window.scrollBy({ top: top - header - 10, behavior: "instant" });
+    const top = (state.page === "home" ? root.closest(".help-page") || root : content).getBoundingClientRect().top;
+    const offset = top - Math.max(header, 0) - 10;
+    // Am großen Bildschirm bleibt eine bereits sichtbare Seite stehen.
+    if (offset < 0 || window.matchMedia("(max-width: 899px)").matches) window.scrollBy({ top: offset, behavior: "instant" });
     target.focus?.({ preventScroll: true });
-  }
-  function back() {
-    const last = history.pop();
-    if (!last) return go("home", null, { remember: false });
-    Object.assign(state, { page: last.page, id: last.id, query: last.query });
-    search.value = last.query;
-    render();
-    window.scrollTo({ top: last.scroll, behavior: "instant" });
-    content.querySelector(".help-heading")?.focus({ preventScroll: true });
   }
 
   for (const [label, data] of [["Start", { helpPage: "home" }], ...CATEGORIES.map(c => [c.title, { helpCategory: c.id }]), ["Häufige Fragen", { helpPage: "faq" }]])
@@ -205,27 +288,31 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
   root.addEventListener("click", event => {
     const b = event.target.closest("button");
     if (!b || !root.contains(b)) return;
-    const { helpTopic, helpCategory, helpPage, helpBack, helpGo } = b.dataset;
+    const { helpTopic, helpCategory, helpPage, helpBack, helpGo, helpClose } = b.dataset;
     if (helpTopic) go("topic", helpTopic);
     else if (helpCategory) go("category", helpCategory);
     else if (helpPage) go(helpPage);
-    else if (helpBack) back();
+    else if (helpBack) home();
+    else if (helpClose) close();
     else if (helpGo) open(helpGo);
   });
   search.addEventListener("input", () => {
     state.query = search.value.trim();
+    // Eine neue Suche beginnt wieder auf der Startseite.
+    if (state.query) Object.assign(state, { page: "home", id: null });
     render();
   });
 
   return {
     /** Öffnen aus der App: optional direkt auf einem Thema, sonst Startseite der Hilfe. */
     show(topic) {
-      history.length = 0;
+      homeQuery = "";
       state.query = "";
       search.value = "";
       state.page = topic && topicById(topic) ? "topic" : "home";
       state.id = state.page === "topic" ? topic : null;
       render();
+      if (state.page === "topic") { mark(); reveal(); }
     },
   };
 }
