@@ -1372,6 +1372,7 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 .pl-app .pl-ein-legend{margin:0;padding:0 var(--pl-pad) 8px}.pl-ein-legend .pl-medal-hint{margin:0}.pl-ein-legend .pl-medal-hint:not([open]){display:inline-block;margin-left:10px}
 @media (max-width:599px){.pl-ein-tools{grid-template-columns:minmax(0,1fr) auto}.pl-ein-tools>.pl-sortbar{grid-column:1/-1}}
 .pl-ein-legend b{color:var(--pl-text)}
+.pl-ein-legend summary,.pl-ein-rotation summary{position:relative}.pl-ein-legend summary::after,.pl-ein-rotation summary::after{content:"";position:absolute;inset:-12px 0} /* finger-sized hit area */
 .pl-ein-tools:not(.open)>.pl-sortbar{display:none}
 .pl-sum-rows{border-top:1px solid var(--pl-line)}
 .pl-sumrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:6px var(--pl-pad) 9px;border-top:1px solid var(--pl-line)}
@@ -1399,6 +1400,9 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 @media (min-width:1800px){
   .pl-sum-rows{columns:2;column-gap:0;column-rule:1px solid var(--pl-line)}.pl-sumrow{break-inside:avoid;border-top:0;border-bottom:1px solid var(--pl-line)}
   .pl-sumrow{grid-template-columns:minmax(266px,1.4fr) minmax(76px,.4fr) 232px 204px;gap:0 12px}
+  /* running CWL: every player has own figures, they get a full line below instead of a narrow column */
+  .pl-sum-live>.pl-sumrow{grid-template-columns:minmax(266px,1.4fr) minmax(120px,1fr) 262px}
+  .pl-sum-live>.pl-sumrow>.pl-sum-insights{grid-row:2;grid-column:1/-1}.pl-sum-live>.pl-sumrow>.pl-sum-days{grid-row:3}
 }
 /* Selection mode: one compact bar; the buttons name their effect, so the group names are for screen readers only. */
 .pl-bulk.pl-surface{padding:12px var(--pl-pad)}

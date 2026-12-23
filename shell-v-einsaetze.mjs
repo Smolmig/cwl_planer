@@ -14,7 +14,7 @@ const SORTS = [["default", "Sortieren: Einsätze ↑"], ["open-desc", "Offene Ei
 const GROUPS = [["all", "Alle Spieler"], ["rotation", "Rotierende Spieler"]];
 const PROGRESS = [["all", "Alle Ziele"], ["target-open", "Ziel offen"], ["target-met", "Ziel erreicht"]];
 const MEDALS = [["all", "Alle 8★"], ["open", "8 Sterne offen"], ["reached", "8 Sterne erreicht"]];
-const DEFAULTS = { query: "", legacy: "all", group: "all", progress: "all", medal: "all", sort: "default", open: null, filters: false };
+const DEFAULTS = { query: "", legacy: "all", group: "all", progress: "all", medal: "all", sort: "default", open: null, filters: false, unfolded: [] };
 const detailOptions = e => ({ ...DEFAULTS, ...(e || {}) });
 const dec2 = v => v.toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 
@@ -46,11 +46,20 @@ const splitBar = (r, days, label) => {
 const cwlLine = r => (r.current?.executed ? `CWL bisher · 3★-Quote: ${r.current.hitRate} % (${r.current.threes}/${r.current.executed} AG) · Ø ${dec2(r.current.averageStars)} ★` : "CWL bisher · noch keine Angriffe belegt")
   + (r.unknown ? ` · ${r.unknown} beendete Tage ohne Angriffsbeleg` : "") + (r.missed ? ` · ${r.missed} bestätigte Ausfälle` : "");
 
-/** First sentence of the fairness text always, the planner's notes about single players folded: they can be many lines long. */
-function rotationText(text) {
-  const cut = /^(Einsätze: .*?Unterschied: \d+(?: \(Verfügbarkeit nicht berücksichtigt\))?) · (.+)$/s.exec(text);
+/** Folded text whose open state lives in the shell state: new data must not close what someone is reading. */
+function fold(o, set, key, summary, content) {
+  const open = o.unfolded.includes(key);
+  return h("details", { class: "pl-medal-hint", "data-key": key, open: open ? "" : null },
+    h("summary", { text: summary, onClick: e => { e.preventDefault(); set({ unfolded: open ? o.unfolded.filter(k => k !== key) : [...o.unfolded, key] }); } }), content);
+}
+
+/** First sentence of the fairness text always, the planner's notes about single players folded: they can be many lines long.
+ *  A plan with a conflict has no notes, its reason stays in sight. */
+function rotationText(rot, foldNotes) {
+  const { text } = rot;
+  const cut = rot.kind === "err" ? null : /^(Einsätze: .*?Unterschied: \d+(?: \(Verfügbarkeit nicht berücksichtigt\))?) · (.+)$/s.exec(text);
   const box = h("div", { class: "pl-ein-rotation", role: "status", "data-key": "ein-rotation" }, h("span", { text: cut ? cut[1] : text }));
-  if (cut) box.append(h("details", { class: "pl-medal-hint", "data-key": "ein-notes" }, h("summary", { text: "Hinweise des Planers" }), h("p", { text: cut[2] })));
+  if (cut) box.append(foldNotes("ein-notes", "Hinweise des Planers", h("p", { text: cut[2] })));
   return box;
 }
 
@@ -71,29 +80,30 @@ export function renderEinsaetze(ctx) {
       h("div", { class: "pl-actions", style: "margin-top:12px" }, button("Letzte CWL im Archiv ansehen", { variant: "primary", key: "ein-archive", onClick: () => ctx.navigate("archiv") }))));
     return page;
   }
-  const active = o.query.trim() || (d.compactFilters ? (o.group !== "all" || o.progress !== "all" || o.medal !== "all" || o.sort !== "default") : o.legacy !== "all");
+  const unfold = (...a) => fold(o, set, ...a);
+  const filtered = d.compactFilters ? (o.group !== "all" || o.progress !== "all" || o.medal !== "all" || o.sort !== "default") : o.legacy !== "all", active = filtered || Boolean(o.query.trim());
   const legacyList = FILTERS.map(([v, l]) => [v, v === "played" && d.cloud ? "Bereits angegriffen" : v === "future" && d.cloud ? "Noch offen/geplant" : l]);
   const rot = d.rotation, selects = d.compactFilters
     ? [select("Spielergruppe", "group", o.group, GROUPS, v => set({ group: v })), select("Einsatzziel", "progress", o.progress, PROGRESS, v => set({ progress: v })), select("8-Sterne-Ziel", "medal", o.medal, MEDALS, v => set({ medal: v })), select("Sortierung", "sort", o.sort, SORTS, v => set({ sort: v }))]
     : [select("Anzeigen", "legacy", o.legacy, legacyList, v => set({ legacy: v }))];
   const card = surface({ flush: true, cls: "pl-sumlist" },
-    h("div", { class: "pl-ein-lead" }, h("span", { "data-key": "ein-badge" }, chip(rot.badge, rot.kind === "ok" ? "good" : rot.kind === "warn" ? "gold" : "bad")), rotationText(rot.text)),
+    h("div", { class: "pl-ein-lead" }, h("span", { "data-key": "ein-badge" }, chip(rot.badge, rot.kind === "ok" ? "good" : rot.kind === "warn" ? "gold" : "bad")), rotationText(rot, unfold)),
     d.banner ? h("div", { class: "pl-ein-goal", role: "status", "aria-live": "polite", "data-key": "ein-banner" }, h("p", { text: d.banner.text }),
-      d.banner.suggestion ? h("details", { class: "pl-medal-hint", "data-key": "ein-suggestion" }, h("summary", { text: d.banner.suggestion.summary }), h("p", { text: d.banner.suggestion.body })) : null) : null,
+      d.banner.suggestion ? unfold("ein-suggestion", d.banner.suggestion.summary, h("p", { text: d.banner.suggestion.body })) : null) : null,
     h("div", { class: "pl-toolbar pl-ein-tools" + (o.filters ? " open" : ""), "data-key": "ein-tools" },
       field({ label: "Spieler suchen", id: "ein-q", value: o.query, placeholder: "Spieler suchen", key: "ein-q", onInput: v => set({ query: v }) }),
-      h("div", { class: "pl-toolbar-acts" }, button(active && !o.query.trim() ? "Filter aktiv" : "Filter", { key: "ein-filters", onClick: () => set({ filters: !o.filters }) }),
+      h("div", { class: "pl-toolbar-acts" }, button(filtered ? "Filter aktiv" : "Filter", { key: "ein-filters", onClick: () => set({ filters: !o.filters }) }),
         active ? button("Zurücksetzen", { variant: "quiet", key: "ein-reset", title: "Filter und Suche zurücksetzen", onClick: () => set({ query: "", legacy: "all", group: "all", progress: "all", medal: "all", sort: "default" }) }) : null),
       h("div", { class: "pl-sortbar" }, selects)));
   card.querySelector('[data-key="ein-filters"]').setAttribute("aria-expanded", String(o.filters));
   // A line that is the same for every shown player reads once above the list.
   const common = d.cloud && d.rows.length > 1 && d.rows.every(r => cwlLine(r) === cwlLine(d.rows[0])) ? cwlLine(d.rows[0]) : null;
   card.append(h("div", { class: "pl-hint pl-ein-legend" }, h("b", { role: "status", "aria-live": "polite", text: `${d.rows.length} von ${d.total} Spielern` }), common ? [" · ", h("span", { "data-key": "ein-common", text: common })] : null,
-    h("details", { class: "pl-medal-hint", "data-key": "ein-colors" }, h("summary", { text: "Farben erklärt" }), h("span", { "data-key": "ein-legend", text: d.legend }))));
+    unfold("ein-colors", "Farben erklärt", h("span", { "data-key": "ein-legend", text: d.legend }))));
   page.append(card);
   if (!d.rows.length) { card.append(emptyState({ title: "Keine Spieler für diese Auswahl", message: "Suche oder Filter anpassen." })); return page; }
   const days = d.days;
-  card.append(h("div", { class: "pl-list pl-sum-rows" }, d.rows.map(r => {
+  card.append(h("div", { class: "pl-list pl-sum-rows" + (d.cloud && !common ? " pl-sum-live" : "") }, d.rows.map(r => {
     const open = o.open === r.id, label = `Einsatztage für ${r.name} ${open ? "schließen" : "anzeigen"}`;
     const meta = `${r.townHall ? `RH${r.townHall} · ` : ""}${r.fixed ? "Fix" : r.rotationLabel}${r.active ? ` · ${num(r.available)} von ${num(days)} Tagen verfügbar` : ""}`;
     const a11y = d.cloud ? `${num(r.played)} Angriffe ausgeführt, ${num(r.open)} offen, ${num(r.unknown)} ungeklärt` : `${num(r.count)} von ${num(days)} Kriegstagen eingeplant`;

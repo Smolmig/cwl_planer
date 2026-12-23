@@ -1349,6 +1349,14 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
   assert.equal(await page.locator('#app-shell-root [data-key="sum-toggle:'+openId+'"]').getAttribute("aria-expanded"),"true");
   await page.locator('#app-shell-root [data-key="ein-reset"]').click();
   await page.waitForFunction(()=>window.__planner.store.get().einsaetze.sort==="default");
+  // Aufgeklapptes bleibt bei neuen Daten offen, ein Konflikt steht immer sichtbar da
+  const E=k=>'#app-shell-root [data-key="'+k+'"]';
+  await page.locator(E("ein-colors")+" > summary").click();
+  await page.waitForFunction(()=>document.querySelector('#app-shell-root [data-key="ein-colors"]').open);
+  await page.evaluate(()=>{window.__planner.store.set(s=>({members:[...s.members]}));return window.__planner.whenIdle()});
+  assert.equal(await page.locator(E("ein-colors")).evaluate(e=>e.open),true,"bleibt offen");
+  await page.evaluate(()=>{lastPlan.ok=false;window.__planner.store.set(s=>({members:[...s.members]}));return window.__planner.whenIdle()});
+  assert.match(await page.locator(E("ein-rotation")+" > span").textContent(),/Planung nicht vollständig/);assert.equal(await page.locator(E("ein-notes")).count(),0);
   assert.deepEqual(page.errors,[]);
   // --- lokaler Modus (ohne Cloud): einfache Filter ---
   const local=await withMounted(browser,s.address().port);await mountShell(local);
