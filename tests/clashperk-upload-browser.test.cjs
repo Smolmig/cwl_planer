@@ -284,9 +284,9 @@ test("Real browser: standalone missed with unknown war gives nearby visible erro
    assert.equal(p.wars,0);
    assert.match(p.feedback,/zuerst die Attack-Logs/);
    assert.equal(await page.locator("#statsFeedback").getAttribute("data-state"),"error");
-   const uploadBox=await page.locator("#statsImportEntry").boundingBox();
-   const errorBox=await page.locator("#statsFeedback").boundingBox();
-   assert.ok(uploadBox&&errorBox&&errorBox.y>=uploadBox.y);
+   // One measurement for both: the page may still be scrolling to the message, two separate reads would compare different scroll positions.
+   const [uploadBox,errorBox]=await page.evaluate(()=>["statsImportEntry","statsFeedback"].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{y:r.y,shown:r.width>0&&r.height>0}}));
+   assert.ok(uploadBox.shown&&errorBox.shown&&errorBox.y>=uploadBox.y,JSON.stringify({uploadBox,errorBox}));
    assert.equal(errors.length,0,errors.join("\n"));
   }finally{await page.close()}
  }finally{await browser.close();await new Promise(ok=>server.close(ok))}
