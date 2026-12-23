@@ -35,28 +35,28 @@ test("cloud deployment copy separates actual attacks, planned placements, availa
 });
 
 test("help explains the distinction to newcomers without naming a real clan member",()=>{
- const a=html.indexOf('<div class="help-item"><b>Filter in Einsätze</b>');
- const b=html.indexOf("</div></div>",a);
+ const help=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
+ const a=help.indexOf('id: "filters"'),b=help.indexOf('id: "stats-tabs"');
  assert.ok(a>0&&b>a);
- const portion=html.slice(a,b);
+ const portion=help.slice(a,b);
  assert.match(portion,/3\/4/);
  assert.match(portion,/1\/5/);
  assert.match(portion,/Im Plan: 3\/4 Einsätze/);
  assert.match(portion,/Ziel: 3\/4 Einsätze/);
  assert.match(portion,/unvollständigen Clash-Daten/);
  assert.doesNotMatch(portion,/Jamie|Pro_Gamer|Summarizer|Raphtor/);
- assert.match(html,/Die Mitgliederliste|In <b>Mitglieder<\/b>/);
- assert.match(html,/kein Einsatzziel/);
+ assert.match(help,/Die Mitgliederliste/);
+ assert.match(help,/kein Einsatzziel/);
 });
 
 test("copy-only Cloud release keeps the current public history and offline PWA intact",()=>{
  const version=JSON.parse(read("cloud-version.json"));
  const history=read("cloud-release-history.mjs");
- assert.equal(version.version,"v1.74.0");
- assert.match(html,/Neu in v1\.74\.0/);
- assert.match(history,/"version": "v1\.74\.0"/);
+ assert.equal(version.version,"v1.75.0");
+ assert.match(html,/Neu in v1\.75\.0/);
+ assert.match(history,/"version": "v1\.75\.0"/);
  assert.match(history,/"title": "Vorläufige Spielerform bei belegten Fehlangriffen"/);
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
  assert.match(html,/const DATA_VERSION=9/);
- assert.match(read("CHANGELOG.md"),/\[1\.74\.0\]/);
+ assert.match(read("CHANGELOG.md"),/\[1\.75\.0\]/);
 });

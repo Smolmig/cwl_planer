@@ -4,9 +4,11 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const {chromium}=require("playwright");
+const {pathToFileURL}=require("node:url");
 const root=path.resolve(__dirname,"..");
+const loadContent=()=>import(pathToFileURL(path.join(root,"cloud-help-content.mjs")).href);
 const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
-const staticHtml=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b[^>]*>/gi,"");
+const staticHtml=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b(?![^>]*rel="stylesheet" href="\.\/)[^>]*>/gi,"");
 const a=html.indexOf("function showPlannerView(view){");
 const b=html.indexOf("// v1.5.1: reuse",a);
 const c=html.indexOf('document.querySelector(".more-menu").addEventListener("click"',b);
@@ -16,26 +18,52 @@ const script='function closeQuickClan(){}\n'+html.slice(a,b)+'\n'+html.slice(c,d
  '\ndocument.getElementById("helpClose").onclick=returnFromHelp;'+
  '\ndocument.getElementById("helpBtn").onclick=openHelpPage;';
 
+const types={".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
+// Ohne Netz: die Seite und ihre lokalen Module kommen aus dem Arbeitsverzeichnis.
+async function openApp(browser,{width,height=900,theme="arena",classes=[]}){
+ const page=await browser.newPage({viewport:{width,height}});
+ await page.route("**/*",route=>{
+  const url=new URL(route.request().url());
+  if(url.host!=="app.test")return route.abort();
+  const name=url.pathname.slice(1);
+  if(!name)return route.fulfill({contentType:"text/html",body:staticHtml});
+  const file=path.join(root,name);
+  if(name.includes("..")||!fs.existsSync(file))return route.fulfill({status:404,body:""});
+  route.fulfill({contentType:types[path.extname(file)]||"application/octet-stream",body:fs.readFileSync(file)});
+ });
+ await page.goto("http://app.test/",{waitUntil:"domcontentloaded"});
+ await page.addScriptTag({content:script});
+ await page.evaluate(([t,c])=>{document.documentElement.dataset.theme=t;document.body.classList.add(...c,"ready")},[theme,classes]);
+ return page;
+}
+const openHelp=async page=>{
+ await page.locator('.navbtn[data-view="more"]').click();
+ await page.locator('[data-more-action="help"]').click();
+ await page.locator("#helpSearch").waitFor();
+};
+const inViewport=locator=>locator.evaluate(e=>{const r=e.getBoundingClientRect();return r.top>=0&&r.bottom<=innerHeight});
+
 test("More Help is an actual accessible view, not an overlay or a demo link",()=>{
  assert.match(html,/<section id="view-help" class="view more-subview" aria-labelledby="helpTitle">/);
  assert.match(html,/<button class="btn small" id="helpClose" type="button">Zurück zu Mehr/);
  assert.doesNotMatch(html,/id="helpModal"/);
  assert.doesNotMatch(html,/openModal\("helpModal"\)/);
  assert.doesNotMatch(html,/href="\.\/cwl-demo\.html"/);
- assert.match(html,/Rotation & Einsatzziel/);
- assert.match(html,/Gemeinsamer Cloud-Clan:/);
- assert.match(html,/Wechselhinweise vergleichen Clash mit der Empfehlung/);
+ assert.match(html,/<div id="helpRoot"/);
+});
+test("Every contextual help link points to an existing topic",async()=>{
+ const {topicById}=await loadContent();
+ const ids=[...html.matchAll(/data-open-help="([^"]+)"/g)].map(m=>m[1]);
+ assert.ok(ids.length>=6);
+ assert.deepEqual(ids.filter(id=>!topicById(id)),[]);
 });
 test("More -> Help -> Back, header help and settings keep the correct navigation selected across viewport and themes",{timeout:120000},async()=>{
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   for(const theme of ["dark","arena"]){
    for(const width of [320,390,768,1366]){
-    const page=await browser.newPage({viewport:{width,height:900}});
+    const page=await openApp(browser,{width,theme});
     try{
-     await page.setContent(staticHtml,{waitUntil:"domcontentloaded"});
-     await page.addScriptTag({content:script});
-     await page.evaluate(t=>{document.documentElement.dataset.theme=t},theme);
      await page.locator('.navbtn[data-view="more"]').click();
      assert.equal(await page.locator("#view-more.active").count(),1);
      await page.locator('[data-more-action="help"]').click();
@@ -43,7 +71,7 @@ test("More -> Help -> Back, header help and settings keep the correct navigation
      assert.equal(await page.locator("#view-more.active").count(),0);
      assert.equal(await page.locator('.navbtn[data-view="more"].active').count(),1);
      assert.equal(await page.locator("#helpTitle").isVisible(),true);
-     assert.equal(await page.locator("#cloudHelpSection").isVisible(),false);
+     await page.locator("#helpSearch").waitFor();
      assert.equal(await page.evaluate(()=>document.body.classList.contains("modal-open")),false);
      const widths=await page.evaluate(()=>({viewport:innerWidth,document:document.documentElement.scrollWidth,
        helpRight:document.getElementById("view-help").getBoundingClientRect().right}));
@@ -63,61 +91,51 @@ test("More -> Help -> Back, header help and settings keep the correct navigation
   }
  }finally{await browser.close()}
 });
-test("Cloud-specific help can be shown without creating a second modal",{timeout:50000},async()=>{
+test("Choosing a topic shows it at once; search, back and context links work on phone to ultrawide",{timeout:180000},async()=>{
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
-  const page=await browser.newPage({viewport:{width:1080,height:780}});
-  await page.setContent(staticHtml,{waitUntil:"domcontentloaded"});
-  await page.addScriptTag({content:script});
-  await page.evaluate(()=>{document.body.classList.add("cloud-mode");document.getElementById("cloudHelpSection").hidden=false});
-  await page.locator('.navbtn[data-view="more"]').click();
-  await page.locator('[data-more-action="help"]').click();
-  assert.equal(await page.locator("#cloudHelpSection").isVisible(),true);
-  assert.equal(await page.locator("#view-help").getAttribute("role"),null);
-  assert.equal(await page.locator("#cloudOverlay").getAttribute("aria-hidden"),"true");
-  assert.equal(await page.locator("#helpClose").isEnabled(),true);
- }finally{await browser.close()}
-});
-
-test("Help explains current Einsatzverteilung and availability on phone and desktop",{
- timeout:120000
-},async()=>{
- assert.match(html,/cloudProgress\?"Ausgeführt":"Gespielt"/);
- assert.match(html,/cloudProgress\?"Offen":"Geplant"/);
- assert.match(html,/Tagen verfügbar/);
- const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
- try{
-  for(const [width,theme] of [[320,"arena"],[390,"dark"],[430,"light"],[1366,"arena"]]){
-   const page=await browser.newPage({viewport:{width,height:850}});
+  for(const [width,height,theme] of [[320,640,"arena"],[390,844,"dark"],[430,900,"light"],[768,1024,"arena"],[1366,800,"cyberpunk"],[2560,1200,"arena"]]){
+   const page=await openApp(browser,{width,height,theme});
+   const label=width+" "+theme;
    try{
-    await page.setContent(staticHtml,{waitUntil:"domcontentloaded"});
-    await page.addScriptTag({content:script});
-    await page.evaluate(theme=>{
-      document.documentElement.dataset.theme=theme;
-      document.body.classList.add("cloud-mode","cloud-role-viewer");
-    },theme);
-    await page.locator('.navbtn[data-view="more"]').click();
-    await page.locator('[data-more-action="help"]').click();
-    const help=page.locator("#view-help");
-    const intro=help.locator(".help-steps > div").first();
-    const explanation=help.locator(".help-item").filter({hasText:"Einsatzverteilung"});
-    assert.equal(await explanation.isVisible(),true);
-    assert.match(await intro.innerText(),/Mitglieder prüfen/);
-    assert.match(await intro.innerText(),/gemeinsamen Clan.*Clash.*Gastmodus/s);
-    const copy=await explanation.innerText();
-    for(const value of ["Ausgeführt","Offen","Gespielt","Geplant","Gesamt","6 von 7 Tagen verfügbar","kein Einsatzziel",
-      "einzelne Kriegstage","in Clash fix","keine Garantie","Ø Sterne","8★-Ziel"])
-      assert.ok(copy.includes(value),width+" "+theme+": "+value);
-    assert.doesNotMatch(copy,/\bG\s*=|\bP\s*=/);
-    assert.equal(await help.locator("#cloudHelpSection").isVisible(),false);
-    const geom=await page.evaluate(()=>({
-      page:document.documentElement.scrollWidth-innerWidth,
-      textFont:parseFloat(getComputedStyle(
-        document.querySelector("#view-help .help-item div")).fontSize)
-    }));
-    assert.ok(geom.page<=3,"overflow at "+width+" "+theme+": "+geom.page);
-    assert.ok(geom.textFont>=12,"small copy at "+width+" "+theme);
+    await openHelp(page);
+    const heading=page.locator("#helpRoot .help-heading");
+    const category=width<900?'.help-card[data-help-category="data"]':'.help-nav [data-help-category="data"]';
+    await page.locator(category).click();
+    assert.ok(await inViewport(heading),label+": category not visible");
+    await page.locator('.help-content [data-help-topic="restore-cloud"]').click();
+    assert.equal((await heading.innerText()).startsWith("Backup wiederherstellen"),true,label);
+    assert.ok(await inViewport(heading),label+": topic not visible");
+    const geom=await page.evaluate(()=>({overflow:document.documentElement.scrollWidth-innerWidth,
+      font:parseFloat(getComputedStyle(document.querySelector("#helpRoot .help-article li")).fontSize)}));
+    assert.ok(geom.overflow<=2,label+": overflow "+geom.overflow);
+    assert.ok(geom.font>=12,label+": small copy");
+    await page.locator('.help-crumbs [data-help-back]').click();
+    assert.equal(await heading.innerText(),"Daten sichern",label);
+    await page.locator("#helpSearch").fill("passwort");
+    await page.locator('.help-content [data-help-topic="password"]').first().click();
+    assert.ok(await inViewport(heading),label+": search result not visible");
+    await page.locator("#helpSearch").fill("xyzxyz");
+    assert.equal(await heading.innerText(),"Keine Treffer",label);
+    await page.locator("#helpClose").click();
+    await page.locator('.navbtn[data-view="summary"]').click();
+    await page.locator('#view-summary [data-open-help="deployments"]').click();
+    await page.locator("#helpRoot .help-article").waitFor();
+    assert.match(await heading.innerText(),/Einsatzverteilung lesen/,label);
+    assert.ok(await inViewport(heading),label+": context topic not visible");
+    await page.locator("#helpClose").click();
+    assert.equal(await page.locator("#view-summary.active").count(),1,label+": return to origin");
    }finally{await page.close()}
   }
  }finally{await browser.close()}
+});
+
+test("Help explains current Einsatzverteilung and availability",async()=>{
+ assert.match(html,/cloudProgress\?"Ausgeführt":"Gespielt"/);
+ assert.match(html,/cloudProgress\?"Offen":"Geplant"/);
+ assert.match(html,/Tagen verfügbar/);
+ const {topicById,blockTexts,plain}=await loadContent();
+ const copy=["deployments","fairness"].map(id=>plain(topicById(id).blocks.flatMap(blockTexts).join(" "))).join(" ");
+ for(const value of ["Ausgeführt","Offen","Gespielt","Geplant","Gesamt","6 von 7 Tagen verfügbar","kein Einsatzziel","in Clash fest","keine Garantie"])
+  assert.ok(copy.includes(value),value);
 });

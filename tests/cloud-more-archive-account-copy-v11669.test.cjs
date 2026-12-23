@@ -9,9 +9,11 @@ const root=path.resolve(__dirname,"..");
 const read=name=>fs.readFileSync(path.join(root,name),"utf8");
 const html=read("cloud-app.html");
 
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("More, account and one CWL archive entry explain their real scope",()=>{
  assert.match(html,/<h2 id="moreTitle">Mehr<\/h2>/);
- assert.match(html,/Gruppenergebnisse aus Clash/);
+ assert.match(helpContent,/Gruppenergebnisse aus Clash/);
  assert.match(html,/Archivierte CWL-Pläne/);
  assert.match(html,/Die App-Rolle bestimmt deine Rechte/);
  assert.match(html,/Das ändert keine Clash-Ränge/);
@@ -19,10 +21,9 @@ test("More, account and one CWL archive entry explain their real scope",()=>{
  assert.match(html,/Kriegsstatistiken, Benutzerkonten und Zugriffsrechte sind nicht enthalten/);
  assert.match(html,/Gemeinsamen Stand prüfen/);
  assert.match(html,/Vom Cloud-Konto abmelden/);
- assert.match(html,/Mehr: Clan &amp; Konto, Archiv und Sicherungen/);
- assert.match(html,/Neu in v1\.74\.0/);
- assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.74.0");
- assert.match(read("cloud-release-history.mjs"),/"version": "v1\.74\.0"/);
+ assert.match(html,/Neu in v1\.75\.0/);
+ assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.75.0");
+ assert.match(read("cloud-release-history.mjs"),/"version": "v1\.75\.0"/);
  assert.match(read("cwl-group-archive.mjs"),/Noch keine CWL archiviert/);
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
 });

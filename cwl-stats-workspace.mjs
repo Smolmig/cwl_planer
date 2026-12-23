@@ -1,5 +1,5 @@
-import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.74.0";
-import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.74.0";
+import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.75.0";
+import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.75.0";
 import {
   sortPlayerFormRows,
   computeWarStats,
@@ -7,7 +7,7 @@ import {
   groupCwlRuns,
   selectStatWars,
   cleanTag,
-} from "./cwl-stats-core.mjs?v=1.74.0";
+} from "./cwl-stats-core.mjs?v=1.75.0";
 export const thresholds = { 30: [6, 15], 90: [12, 30], 180: [20, 50] };
 const DAY = 86400000;
 // Caller supplies only reconciled, authorized rows of one clan. One memo per evidence snapshot.

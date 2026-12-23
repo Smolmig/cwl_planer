@@ -38,6 +38,8 @@ function setup(role="owner"){
  const render=vm.runInNewContext(source+";renderPlanReview",context);
  return {dom,context,render,$,plan:$("view-plan")};
 }
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("verified off-season hides old approval and new preparation reveals it again",()=>{
  const ui=setup();
  ui.render();assert.equal(ui.$("membersReviewOpenPlan").hidden,false);
@@ -82,6 +84,6 @@ test("approval RPC entry points and latest Help are guarded without mutating arc
  assert.match(sync,/async function decidePlanSuggestion\(id,action\)[\s\S]*?assertReviewSeasonAvailable\(\)/);
  assert.match(sync,/onPhaseApplied:\(\)=>\{if\(cloud\.active\)renderPlanReview\(\);syncStrategicPilot\(\)\}/);
  assert.match(read("cwl-live.mjs"),/host\.hidden=!postseason&&!between;[\s\S]*?onPhaseApplied\?\.\(\)/);
- assert.match(html,/Planfreigabe zwischen den CWLs/);
+ assert.match(helpContent,/Freigaben gelten je Saison/);
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
 });

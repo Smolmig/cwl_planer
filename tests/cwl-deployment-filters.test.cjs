@@ -23,6 +23,8 @@ const make=(name,opts={})=>{
 };
 const ids=rows=>rows.map(r=>r.m.id);
 
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Alle Spieler and Rotierende Spieler: only participating non-fixed members rotate",()=>{
  const rotation=make("rotation",{played:3});
  const fix=make("fixed",{m:{fixed:true,targetDays:null}});
@@ -152,8 +154,8 @@ test("Cloud UI provides exactly three dropdown filters, compact sorting, reset a
  assert.equal(doc.querySelectorAll("#summaryCloudFilters select").length,4,"3 hidden compatibility selects plus sort");
  assert.ok(doc.getElementById("summaryResetFilters"));
  assert.match(html,/targetSource==="planned"/);
- assert.match(html,/cwl-deployment-filters\.js\?v=1\.74\.0/);
- assert.match(html,/Filter in Einsätze/);
+ assert.match(html,/cwl-deployment-filters\.js\?v=1\.75\.0/);
+ assert.match(helpContent,/id: "filters"/);
  assert.match(html,/summary-filter-chip/);
  assert.match(fs.readFileSync(path.join(__dirname,"..","index.html"),"utf8"),/const APP_VERSION="v1\.1\.0"/);
 });

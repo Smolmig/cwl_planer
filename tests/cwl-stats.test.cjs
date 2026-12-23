@@ -15,6 +15,8 @@ const attack=(war_key,tag,stars,attacker_th,defender_th)=>({
  war_key,attacker_tag:tag,attacker_name:tag,attacker_th,defender_th,
  stars,destruction:stars===3?100:74,attack_order:1
 });
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Historical import accepts the current clan and rejects duplicate or foreign data",async()=>{
  const {validateHistoryFile}=await load();
  const h={kind:"cwl-stats-history",format:1,clanTag:"#99JP2RL2",
@@ -335,7 +337,7 @@ test("Statistics UI explains incomplete historical CWL data and sorts proved mis
  assert.match(ui,/const coverageDescriptions=/);
  assert.match(ui,/missedCoverageHost\.textContent/);
  assert.match(fs.readFileSync(path.join(root,"cwl-stats-workspace.mjs"),"utf8"),/missedKnown", "Verpasst/)
- assert.match(html,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
+ assert.match(helpContent,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
  const version=JSON.parse(fs.readFileSync(path.join(root,"cloud-version.json"),"utf8")).version.slice(1);
  assert.ok(ui.includes("cwl-stats-core.mjs?v="+version));
  assert.match(ui,/coveredWars/);

@@ -52,7 +52,7 @@ test("The direct ClashPerk upload is explained in-app without requiring manual J
 });
 test("ClashPerk auth integration installs the v1.67.0 wrapper in the disposable database",()=>{
  const v=JSON.parse(read("cloud-version.json"));
- assert.equal(v.version,"v1.74.0");
+ assert.equal(v.version,"v1.75.0");
  // In this branch we create a migration file but NEVER run the production
  // supabase db push/deploy commands, and no production credentials are stored.
  const jobs=[".github/workflows/clashperk-local-supabase-auth-ci.yml"];
@@ -77,8 +77,8 @@ test("Discord help recommends four original exports after full UF 2 coverage tes
  assert.match(guide,/Regular/);
  assert.match(guide,/CWL/);
  assert.match(guide,/nicht automatisch die ganze Clan-Geschichte/);
- const helpPage=html.slice(html.indexOf("<b>Alte Kriege aus ClashPerk ergänzen:</b>"));
- assert.match(helpPage,/zweimal <strong>\/export missed<\/strong>/);
+ const help=read("cloud-help-content.mjs");
+ assert.equal((help.match(/\/export missed für/g)||[]).length,2);
  const notes=read("docs/CLASHPERK_XLSX_IMPORT_IMPLEMENTATION_DRAFT.md");
  assert.match(notes,/vier separaten Dateien/);
 });

@@ -15,6 +15,8 @@ function importClosure(entry){
  }
  return seen;
 }
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("combined collector deployment includes exact local import closure, including dynamically imported runner",()=>{
  const base="supabase/functions/coc-stats-collector/";
  const files=importClosure(base+"index.ts");
@@ -28,7 +30,7 @@ test("combined worker import closure ships the same solver and bypasses offline 
  for(const file of ["cwl-planning-core.js","cwl-strategic-pilot.mjs","cwl-strategic-rest.mjs","cwl-strategic-experiment.mjs"])
   assert.ok(files.has(file),file);
  assert.ok(sw.includes("cwl-strategic-[a-z-]+\\.mjs"));
- assert.match(read("cloud-sync.mjs"),/new Worker\("\.\/cwl-strategic-preview-worker\.mjs\?v=1\.74\.0"/);
+ assert.match(read("cloud-sync.mjs"),/new Worker\("\.\/cwl-strategic-preview-worker\.mjs\?v=1\.75\.0"/);
 });
 test("both archive-confirmed reference and loading feedback survive integration",()=>{
  const stats=read("cwl-stats.mjs"),html=read("cloud-app.html");
@@ -38,5 +40,5 @@ test("both archive-confirmed reference and loading feedback survive integration"
  assert.match(stats,/notice\(message,"loading"\)/);
  assert.match(html,/Kombi-Form · CW \+ CWL/);
  assert.match(html,/Stand prüfen/);
- assert.match(html,/Planfreigabe und Vorschläge verwaltest du ausschließlich bei „Mitglieder“/);
+ assert.match(helpContent,/Planfreigabe und Vorschläge verwaltest du ausschließlich bei \[\[Mitglieder\]\]/);
 });
