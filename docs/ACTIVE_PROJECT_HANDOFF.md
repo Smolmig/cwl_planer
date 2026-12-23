@@ -32,15 +32,16 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 **Gilt für alle Seiten:** In der echten App wirkten die Browser-Standardabstände auf jede Liste und jeden Absatz (`.pl-body` gibt es nur in der Vorschau); jetzt zentral aufgehoben. Mit Maus ab 1000 px gelten dichte Maße (`--pl-touch` 36 px), Touchgeräte behalten 44 px. Plan, Einsätze, Statistik, Clan-Tools und Einstellungen danach nur kurz gesichtet, nicht umgebaut.
 
 **Plan, Clankrieg, laufende CWL, Einsätze (Priorität 2.2, umgesetzt im Branch, NICHT auf TEST):** gleiche synthetische Daten in alter und neuer Ansicht verglichen.
-- Plan: Kennzahlen als eine Zeile, eine Leiste für Tage und Werkzeuge, Aufstellung in voller Breite. Bei 1440 px passt der Tag mit 15 Spielern ohne Scrollen auf den Bildschirm; am Handy sind alle sieben Tage ohne Wischen sichtbar. **Fehler behoben:** „Rotation“ zeigte einen gerundeten Durchschnitt (3–3×) statt der tatsächlich geplanten Spanne (2–3×) wie auf LIVE.
-- Einsätze: Übersicht und ausführliche Liste sind eine Seite (`#/einsaetze/alle` bleibt gültig, `einsaetze-details.mjs` entfernt), am Handy Filter hinter einer Taste, ab 1800 px zwei Spalten.
+- Plan: Kennzahlen als eine Zeile, eine Leiste für Tage und Werkzeuge, Aufstellung in voller Breite. Am Handy sind alle sieben Tage ohne Wischen sichtbar. **Fehler behoben:** „Rotation“ zeigte einen gerundeten Durchschnitt (3–3×) statt der tatsächlich geplanten Spanne (2–3×) wie auf LIVE.
+- Einsätze: Übersicht und ausführliche Liste sind eine Seite (`#/einsaetze/alle` bleibt gültig, `einsaetze-details.mjs` entfernt), am Handy Filter hinter einer Taste.
 - Clankrieg und laufende CWL: ab 1000 px Kriegsstand links, Angriffe rechts; Kriegsstand grün bei Führung, rot bei Rückstand. Leistungswerte in Grün/Orange/Rot nach der gemeinsamen Schwelle der bisherigen App (`memberMetricTone`).
+- **Spielerkacheln (Olivers Rückmeldung 23.12., 10:58Z: verdichtete Textzeilen schlecht lesbar, Konzept soll sich an LIVE richten, Obsidian-Design bleibt):** gemeinsame Kachel `pl-tiles`/`pl-tile` mit `pl-pill` und `pl-meter` für Plan, Einsätze, Clankrieg und laufende CWL; eigener Rahmen je Spieler, Name groß, Farbe nur mit Bedeutung (grün erledigt, gold offen, rot Ausfall/schwacher Wert). Lesbarkeit geht vor Spieler pro Bildschirm (15 Spieler: Seite 1.104 px bei 1440 px Breite; Einsätze am Handy rund 14 % länger als LIVE). Kader behält seine Liste. Vergleichsbilder liegen Oliver vor, Rückmeldung offen; danach unabhängige Prüfung der Kacheln.
 - Fachlogik und Texte unverändert aus den vorhandenen Lesemodellen. Hilfe „Den CWL-Plan lesen“ und „Einsatzverteilung verstehen“ angepasst. Keine Übernahme LIVE → 2.0 betroffen.
 - CI auf `d74ce2d7` war rot (2 von 1.854 Tests im Job `test`): nur die Lage des neuen Helfers `memberMetricTone` in `cloud-app.html`, Verhalten unverändert; im Folgecommit behoben.
 
 **Unabhängiges [Review 18](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7989131330)** auf `d74ce2d7`: kein P0/P1; Review-17-P2 und Priorität 2.2 in Ordnung; ein P2 (CI rot durch den Helfer, siehe oben) und vier P3 im Folgecommit behoben (Konflikttext bleibt sichtbar, Aufgeklapptes bleibt offen, Zusatzzeile ab 1800 px bei laufender CWL, „Filter aktiv“). Laut Reviewer genügt danach grüne CI.
 
-**Nächste Aufgabe:** grüne CI, dann mit Olivers Freigabe TEST-Update inklusive `0022`; Kriegsabschluss im Spiegel nach 21:30Z prüfen; dann CWL-Archiv (Priorität 2.3).
+**Nächste Aufgabe:** Olivers Rückmeldung zu den Kacheln, unabhängige Prüfung dieses Umbaus, dann mit seiner Freigabe TEST-Update inklusive `0022` (die erste Freigabekarte ist zurückgezogen, es liegt keine Freigabe vor); Kriegsabschluss im Spiegel nach 21:30Z prüfen; dann CWL-Archiv (Priorität 2.3).
 
 ## Vorheriger Stand – 23.12.2026, vormittags · Praxisimport gelungen
 

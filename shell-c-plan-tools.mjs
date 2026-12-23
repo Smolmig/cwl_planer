@@ -4,7 +4,7 @@
 // Every number and text comes from the existing app (`source.planTools`, read models `getPlanTools` / `getWhy`); the shell only renders
 // and calls the same functions as the buttons of the plan page. Refusals come back as {ok:false, reason}.
 import { h } from "./shell-dom.mjs?v=1.74.0";
-import { button, segmented, openDialog, chip } from "./shell-c-ui.mjs?v=1.74.0";
+import { button, segmented, openDialog, chip, pill } from "./shell-c-ui.mjs?v=1.74.0";
 import { canPlanEdit } from "./shell-permissions.mjs?v=1.74.0";
 
 const SILENT = new Set(["cancelled"]);
@@ -24,6 +24,13 @@ export function planToolsModel(state, source) {
 }
 
 /** Performance lines of one player in the lineup (same lines as the plan card of the existing app). null when the app gives none. */
+/** The line of the existing app, set as label and value ("Kombi-Form:" / "62/100") or as marks ("2 ausgeführt" "3 offen"); the words stay the same. */
+function perfText(l) {
+  if (l.cls === "cwl-performance-schedule") return l.label.split(" · ").flatMap((t, i) => [i ? h("span", { class: "pl-sr", text: " · " }) : null, pill(t, /^0 /.test(t) ? null : /ausgeführt|gespielt/.test(t) ? "good" : /ohne Angriff/.test(t) ? "bad" : /ungeklärt/.test(t) ? "warn" : null)]);
+  const cut = l.label.indexOf(": ");
+  return cut < 0 ? h("b", { text: l.label }) : [h("span", { class: "pl-tile-label", text: l.label.slice(0, cut) }, h("span", { class: "pl-sr", text: ":" })), " ", h("b", { class: l.label.includes("–") ? "pl-tile-gap" : null, text: l.label.slice(cut + 2) })];
+}
+
 /** "No data" lines that are word for word the same for every player of a day, so the day can say them once (class → label). */
 export function sharedGaps(state, ids) {
   const shared = new Map();
@@ -37,7 +44,8 @@ export function planPerformance(state, id, shared = null) {
   const p = state.planTools?.performance?.[id], lines = p?.lines?.filter(l => !shared?.has(l.cls));
   if (!lines?.length) return null;
   return h("span", { class: "pl-perf", "data-perf-id": id },
-    lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, "data-tone": l.tone || null, title: l.title, "aria-label": l.label + " · " + l.title, text: l.label })));
+    lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, "data-tone": l.tone || null, title: l.title, "aria-label": l.label + " · " + l.title }, perfText(l),
+      l.value == null ? null : h("span", { class: "pl-meter", "aria-hidden": "true" }, h("i", { style: `width:${l.value}%` })))));
 }
 
 export function planToolsPanel(ctx) {

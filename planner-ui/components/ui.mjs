@@ -9,6 +9,9 @@ export const iconButton = (iconName, label, { onClick, key = null, expanded = nu
 
 /** Town hall with its picture, same source and limits as the existing page; a picture that cannot be loaded disappears and the level stays.
  * Only inside the real app: the standalone prototype never calls outside hosts. */
+/** Small mark inside a player tile. Colour only where it means something: done (good), missed (bad), unclear (warn). */
+export const pill = (text, tone = null, attrs = {}) => h("span", { ...attrs, class: "pl-pill" + (attrs.class ? " " + attrs.class : ""), "data-tone": tone, text });
+
 export function thBadge(level) {
   const th = Number(level), known = Number.isInteger(th) && th >= 1;
   return h("span", { class: "pl-th", title: known ? "Rathausstufe " + th : "Rathausstufe unbekannt" },

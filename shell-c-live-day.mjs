@@ -28,7 +28,7 @@ function badge(side) {
 }
 
 function attackRow(r) {
-  return h("li", { class: "pl-live-attack" + (r.attacked ? "" : " pending"), "data-attacked": String(r.attacked) },
+  return h("li", { class: "pl-tile pl-live-attack" + (r.attacked ? "" : " pending"), "data-attacked": String(r.attacked) },
     h("span", { class: "pl-live-result" },
       h("span", { class: "pl-live-stars" + (r.attacked ? "" : " none"), role: "img", "aria-label": r.starsLabel, text: r.starIcons }),
       h("span", { class: "pl-live-percent" + (r.attacked ? "" : " none"), text: r.percent })),
@@ -37,12 +37,12 @@ function attackRow(r) {
       r.attacked ? h("span", { class: "pl-live-target" }, h("span", { class: "pl-live-vs", text: "vs" }), h("span", { class: "pl-live-rh", text: r.target.rh }), h("span", { text: r.target.name }))
         : h("span", { class: "pl-live-pending-text", text: r.pendingText })));
 }
-const rosterRow = r => h("li", { class: "pl-live-roster" }, h("span", { class: "pl-live-rh", text: r.rh }), h("span", { class: "pl-live-name", text: r.name }), h("span", { class: "pl-live-tag", text: r.tag }));
+const rosterRow = r => h("li", { class: "pl-tile pl-live-roster" }, h("span", { class: "pl-live-rh", text: r.rh }), h("span", { class: "pl-live-name", text: r.name }), h("span", { class: "pl-live-tag", text: r.tag }));
 
 function teamList(team, { onlyPending = false } = {}) {
   const rows = onlyPending ? team.rows.filter(r => r.kind === "attack" && !r.attacked) : team.rows;
   if (!rows.length) return null;
-  return h("ul", { class: "pl-live-list" }, rows.map(r => (r.kind === "attack" ? attackRow(r) : rosterRow(r))));
+  return h("ul", { class: "pl-live-list pl-tiles" }, rows.map(r => (r.kind === "attack" ? attackRow(r) : rosterRow(r))));
 }
 
 function reviewBlock(ctx, d) {
@@ -126,7 +126,7 @@ function exitItem(ctx, day, v, c) {
   const toggle = h("button", { type: "button", class: "pl-live-exit-btn", "aria-expanded": String(open), "aria-label": v.aria, "data-key": `live-exit:${day}:${v.tag}`,
     onClick: () => ctx.set(s => ({ liveSwap: { ...(s.liveSwap || {}), [key]: !open } })) },
     h("span", { class: "pl-row-title", text: v.name }), h("span", { class: "pl-th", text: v.rh }), h("span", { class: "pl-live-state out", text: v.label }));
-  const li = h("li", { class: "pl-live-exit", "data-tag": v.tag }, toggle);
+  const li = h("li", { class: "pl-tile pl-live-exit", "data-tag": v.tag }, toggle);
   if (open) put(li, h("div", { class: "pl-live-swap-panel", role: "group", "aria-label": c.swap.heading, "data-key": `live-swap:${day}:${v.tag}` },
     h("b", { text: c.swap.heading }),
     h("ul", { class: "pl-live-list" }, c.swap.cards.map(x => h("li", { class: "pl-live-incoming" }, h("span", { class: "pl-row-title", text: x.name }), h("span", { class: "pl-th", text: x.rh }), h("span", { class: "pl-live-state in", text: x.label })))),

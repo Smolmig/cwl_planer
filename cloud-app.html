@@ -6041,7 +6041,7 @@ function memberCompactPerformanceModel(m,progress=null){
    " · nur in dieser CWL belegte Angriffe":"";
  const line=(cls,label,title)=>({cls,label,title});
  const lines=metric==="current-cwl"?[line("cwl-performance-recent","CWL aktuell: "+hit,hitTitle)]:
-  [{...line("cwl-performance-recent",formText,formTitle),...(value===null?{}:{tone:memberMetricTone(value)})},line("cwl-performance-current","CWL aktuell: "+hit,hitTitle)];
+  [{...line("cwl-performance-recent",formText,formTitle),...(value===null?{}:{tone:memberMetricTone(value),value})},line("cwl-performance-current","CWL aktuell: "+hit,hitTitle)];
  lines.push(line("cwl-performance-schedule",schedule,schedule+context));
  return{local:false,metric,lines};
 }

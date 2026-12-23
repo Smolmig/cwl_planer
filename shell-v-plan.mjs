@@ -112,8 +112,8 @@ function planPage(ctx) {
     const liveSec = liveDaySection(ctx, day), liveD = state.live?.mode === "live" ? state.live.days?.[day] : null;
     const showPlan = !liveD?.available || !liveD.workspace || liveSelectedView(state, liveD) === "plan";
     const gaps = sharedGaps(state, d.lineup);
-    const lineupItem = id => { const m = lineupPlayer(state, id, day); return { tag: m?.playerTag, li: h("li", {}, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(state, id, gaps)) }; };
-    const lineup = h("ul", { class: "pl-lineup", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
+    const lineupItem = id => { const m = lineupPlayer(state, id, day); return { tag: m?.playerTag, li: h("li", { class: "pl-tile" }, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(state, id, gaps)) }; };
+    const lineup = h("ul", { class: "pl-lineup pl-tiles", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
     const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
     const played = state.playedDays.includes(day);
     // Day whose lineup Clash already fixed (running war): not a manual lock, so it is never offered as "Manuell als gespielt bestätigen"; Clash takes it over after the war.

@@ -2,7 +2,7 @@
 // from the existing app (source.summaryDetail = same model as the old view); unknown numbers stay "–", never 0. A source without that model
 // (preview) gets the same rows from the shell's own plan.
 import { h } from "../dom.mjs";
-import { surface, chip, field, emptyState, button, lockedPanel } from "../components/ui.mjs";
+import { surface, chip, field, emptyState, button, lockedPanel, pill } from "../components/ui.mjs";
 import { planModel, rosterEmptyState } from "./plan.mjs";
 import { participants } from "../plan-adapter.mjs";
 
@@ -40,7 +40,7 @@ function planDetail(state, plan, o) {
 /** Green = played or attacked, gold = still open, rest = no planned day (same colours as the legend). Unknown numbers draw nothing. */
 const splitBar = (r, days, label) => {
   const width = v => `width:${Math.max(0, Math.min(1, (v ?? 0) / (days || 1))) * 100}%`;
-  return h("div", { class: "pl-sum-bar", role: "img", "aria-label": label }, h("span", { class: "pl-split-bar" }, h("i", { class: "done", style: width(r.played) }), h("i", { style: width(r.open) })), h("small", { text: `${num(r.count)}/${num(days)}` }));
+  return h("div", { class: "pl-sum-bar" }, h("span", { class: "pl-split-bar", role: "img", "aria-label": label }, h("i", { class: "done", style: width(r.played) }), h("i", { style: width(r.open) })), h("small", { "aria-hidden": "true", text: `${num(r.count)}/${num(days)}` }));
 };
 const cwlLine = r => (r.current?.executed ? `CWL bisher · 3★-Quote: ${r.current.hitRate} % (${r.current.threes}/${r.current.executed} AG) · Ø ${dec2(r.current.averageStars)} ★` : "CWL bisher · noch keine Angriffe belegt")
   + (r.unknown ? ` · ${r.unknown} beendete Tage ohne Angriffsbeleg` : "") + (r.missed ? ` · ${r.missed} bestätigte Ausfälle` : "");
@@ -102,23 +102,23 @@ export function renderEinsaetze(ctx) {
   page.append(card);
   if (!d.rows.length) { card.append(emptyState({ title: "Keine Spieler für diese Auswahl", message: "Suche oder Filter anpassen." })); return page; }
   const days = d.days;
-  card.append(h("div", { class: "pl-list pl-sum-rows" + (d.cloud && !common ? " pl-sum-live" : "") }, d.rows.map(r => {
+  card.append(h("div", { class: "pl-sum-rows pl-tiles" }, d.rows.map(r => {
     const open = o.open === r.id, label = `Einsatztage für ${r.name} ${open ? "schließen" : "anzeigen"}`;
     const meta = `${r.townHall ? `RH${r.townHall} · ` : ""}${r.fixed ? "Fix" : r.rotationLabel}${r.active ? ` · ${num(r.available)} von ${num(days)} Tagen verfügbar` : ""}`;
     const a11y = d.cloud ? `${num(r.played)} Angriffe ausgeführt, ${num(r.open)} offen, ${num(r.unknown)} ungeklärt` : `${num(r.count)} von ${num(days)} Kriegstagen eingeplant`;
     const insights = [];
-    if (d.cloud && !common) insights.push(h("span", { class: "pl-sum-cwl", text: cwlLine(r) }));
+    if (d.cloud && !common) insights.push(h("span", { class: "pl-sum-cwl" }, cwlLine(r).split(" · ").flatMap((t, i) => [i ? " · " : null, h(i && (r.current?.executed || r.missed) ? "b" : "span", { class: /bestätigte Ausfälle/.test(t) ? "bad" : null, text: t })])));
     if (d.cloud && r.target) insights.push(h("span", { class: "pl-sum-target", text: r.target.status === "unknown" ? "Einsatzstand · Daten unklar" : `${r.target.source === "planned" ? "Im Plan: " : "Ziel: "}${num(r.played)}/${num(r.target.exact)} Einsätze · ${r.target.status === "reached" ? "erledigt" : "offen"}` }));
     if (r.goal) { insights.push(h("span", { class: "pl-sum-goal " + (r.goal.tone || ""), text: `CWL: ${r.goal.unknown ? "mind. " : ""}${num(r.goal.stars)}/8 ★ · ${r.goal.label}` }), h("span", { text: `${num(r.goal.attackCount)} Angriffe erfasst · ${num(r.goal.futureAttacks)} offen/geplant` })); }
     if (r.reserve) insights.push(h("span", { class: "pl-sum-reserve", title: "Ein vierter Einsatz erfordert bei einem festen Ziel eine Anpassung und einen manuellen Tausch", text: "Tag 7 als mögliche 8★-Reserve frei" }));
-    return h("div", { class: "pl-sumrow", "data-key": "sum:" + r.id },
+    return h("div", { class: "pl-tile pl-sumrow", "data-key": "sum:" + r.id },
       h("button", { type: "button", class: "pl-sum-toggle", "aria-expanded": String(open), "aria-controls": open ? "ein-days-" + r.id : null, "aria-label": label, title: label, "data-key": "sum-toggle:" + r.id, onClick: () => set({ open: open ? null : r.id }) },
         h("b", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-row-sub", text: meta })),
       h("div", { class: "pl-sum-numbers", "aria-label": `${a11y}, ${num(r.count)} gesamt` },
-        h("span", { class: "pl-sum-played", "data-zero": r.played === 0 ? "" : null, title: d.cloud ? "CWL-Angriffe tatsächlich ausgeführt" : "Tatsächlich gespielt", text: `${d.cloud ? "Ausgeführt" : "Gespielt"} ${num(r.played)}` }),
-        h("span", { class: "pl-sum-planned", "data-zero": r.open === 0 ? "" : null, title: d.cloud ? "Geplante Einsätze ohne bestätigten Angriff" : "Noch geplant", text: `${d.cloud ? "Offen" : "Geplant"} ${num(r.open)}` }),
-        h("b", { class: "pl-sum-total", title: "Gesamt: dokumentierte Einsätze und aktuelle Planung", text: `${num(r.count)} gesamt` }),
-        h("span", { class: "pl-sum-dev", title: "Abweichung vom Durchschnitt der Rotationsspieler", text: r.deviation })),
+        pill(`${d.cloud ? "Ausgeführt" : "Gespielt"} ${num(r.played)}`, r.played > 0 ? "good" : null, { class: "pl-sum-played", title: d.cloud ? "CWL-Angriffe tatsächlich ausgeführt" : "Tatsächlich gespielt" }),
+        pill(`${d.cloud ? "Offen" : "Geplant"} ${num(r.open)}`, r.open > 0 ? "gold" : null, { class: "pl-sum-planned", title: d.cloud ? "Geplante Einsätze ohne bestätigten Angriff" : "Noch geplant" }),
+        pill(`${num(r.count)} gesamt`, null, { class: "pl-sum-total", title: "Gesamt: dokumentierte Einsätze und aktuelle Planung" })),
+      h("span", { class: "pl-sum-dev" + (/\d/.test(r.deviation) ? " pl-sr" : ""), title: "Abweichung vom Durchschnitt der Rotationsspieler", text: r.deviation }),
       splitBar(r, days, a11y),
       insights.length ? h("div", { class: "pl-sum-insights", "aria-label": "Aktuelle CWL-Angriffe, 8-Sterne-Ziel und Reserve" }, insights) : null,
       open ? h("div", { class: "pl-sum-days", id: "ein-days-" + r.id }, r.chips.length ? r.chips.map(c => h("span", { class: "pl-sum-chip" + (c.played ? " played" : ""), title: c.title },

@@ -30,13 +30,13 @@ export function currentWarSection(ctx) {
   if (!m) return null;
   const refresh = ctx.source.currentWar?.refresh ? button("Aktualisieren", { key: "cw-refresh", onClick: () => ctx.source.currentWar.refresh() }) : null;
   const head = m.head;
-  const team = t => disclosure(ctx, m, t.key, t.summary, t.entries.length ? t.entries.map(e => {
+  const team = t => disclosure(ctx, m, t.key, t.summary, t.entries.length ? h("div", { class: "pl-tiles" }, t.entries.map(e => {
     const results = e.attacks.map(a => h("div", { class: "pl-cw-attack" }, h("b", { text: a.label }), " · ",
       a.stars === null ? "Ergebnis noch offen" : [h("span", { class: "pl-cw-stars", text: stars(a.stars) }), " · " + a.percent], " gegen " + a.target));
-    return h("div", { class: "pl-cw-player" },
+    return h("div", { class: "pl-tile pl-cw-player" },
       h("span", { class: "pl-cw-pname" }, e.position !== null ? h("small", { text: "#" + e.position + " · " }) : null, h("b", { text: e.name }), " ", h("small", { text: "RH " + e.townHall })),
       h("span", { class: "pl-cw-pdata" }, e.count, results.length ? h("div", {}, results) : h("small", { text: e.note })));
-  }) : h("p", { class: "pl-muted", text: t.empty }));
+  })) : h("p", { class: "pl-muted", text: t.empty }));
   return surface({ title: m.title, actions: refresh, cls: "pl-cw" },
     h("div", { "data-key": "cw-now", "data-state": m.state },
       h("p", { class: "pl-muted pl-cw-status" }, h("span", { text: m.status }), m.fetched ? h("span", { class: "pl-cw-fetched", text: m.fetched }) : null),
