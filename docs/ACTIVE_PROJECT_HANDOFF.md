@@ -41,7 +41,9 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 
 **Unabhängiges [Review 18](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-7989131330)** auf `d74ce2d7`: kein P0/P1; Review-17-P2 und Priorität 2.2 in Ordnung; ein P2 (CI rot durch den Helfer, siehe oben) und vier P3 im Folgecommit behoben (Konflikttext bleibt sichtbar, Aufgeklapptes bleibt offen, Zusatzzeile ab 1800 px bei laufender CWL, „Filter aktiv“). Laut Reviewer genügt danach grüne CI.
 
-**Nächste Aufgabe:** Olivers Rückmeldung zu den Kacheln, unabhängige Prüfung dieses Umbaus, dann mit seiner Freigabe TEST-Update inklusive `0022` (die erste Freigabekarte ist zurückgezogen, es liegt keine Freigabe vor); Kriegsabschluss im Spiegel nach 21:30Z prüfen; dann CWL-Archiv (Priorität 2.3).
+**Kriegsabschluss im TEST-Spiegel belegt (23.12., 22:02Z, lesend geprüft):** Der laufende Clankrieg wurde rund 30 Minuten nach Kriegsende automatisch abgeschlossen: 30 Angriffe und 10 verpasste von 40 möglichen, Kriegsbericht vorhanden, keine Doppelungen, kein Fehler, Datenbank 38 MB.
+
+**Nächste Aufgabe:** Olivers Rückmeldung zu den Kacheln, unabhängige Prüfung dieses Umbaus, dann mit seiner Freigabe TEST-Update inklusive `0022` (die erste Freigabekarte ist zurückgezogen, es liegt keine Freigabe vor); dann CWL-Archiv (Priorität 2.3).
 
 ## Vorheriger Stand – 23.12.2026, vormittags · Praxisimport gelungen
 
