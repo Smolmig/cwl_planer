@@ -128,6 +128,7 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     await page.locator(category).click();
     await page.locator('.help-bar [data-help-close]').click();
     assert.equal(await page.locator("#view-more.active").count(),1,label+": close help");
+    await page.waitForFunction(()=>!window.history.state?.cwlHelp,null,{timeout:5000});
     await openHelp(page);
     await page.locator("#helpSearch").fill("passwort");
     await page.locator('.help-content [data-help-topic="password"]').first().click();

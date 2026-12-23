@@ -302,6 +302,7 @@ export const TOPICS = Object.freeze([
   { id: "eight-stars", cat: "summary", title: "Das 8-Sterne-Ziel", views: ["summary"], who: "cloud",
     summary: "Acht CWL-Sterne eines Spielers, zusammengezählt.",
     blocks: [
+      { p: "Im Spiel gibt es ab acht CWL-Sternen den vollen persönlichen Anteil an Liga-Medaillen." },
       { p: "Gezählt werden die bestätigten Sterne dieser CWL zusammen, nicht der Durchschnitt. Bei unvollständigen Daten bleibt der Stand unklar: Ein unbekannter Angriff zählt nicht als 0 Sterne." },
     ],
     keywords: ["medaillen", "bonus", "8 sterne", "liga medaillen"] },
@@ -338,6 +339,7 @@ export const TOPICS = Object.freeze([
     summary: "Eine Zahl bis 100: Wie stark und wie verlässlich hat jemand zuletzt angegriffen?",
     blocks: [
       { p: "Formwert = 65 % Angriffsleistung + 35 % Zuverlässigkeit. Je höher, desto besser." },
+      { p: "Gezählt werden Clankriege und CWL der letzten 30 Tage. In der [[Spielerform]] kannst du auch 90 oder 180 Tage oder nur die CWL wählen." },
       { terms: [
         ["Leistung", "Wie oft gelingen drei Sterne gegen ein gleich hohes Rathaus? Angriffe auf höhere oder niedrigere Rathäuser zählen hier nicht."],
         ["Zuverlässigkeit", "Wie viele der eigenen Angriffe wurden genutzt? Hier zählt jedes Gegner-Rathaus."],
@@ -360,7 +362,7 @@ export const TOPICS = Object.freeze([
         ["[[Gute Basis]]", "Ab 15 (30 Tage), 30 (90 Tage) oder 50 (180 Tage) solchen Angriffen ist der Wert besonders aussagekräftig."],
         ["[[Trend]]", "Wie viele Punkte besser oder schlechter als im gleich langen Zeitraum davor. Nur, wenn es in beiden einen Rang gab."],
         ["„≈“ (vorläufig)", "Nicht für jeden Krieg ist bekannt, ob Angriffe gefehlt haben. Dann gibt es noch keinen Rang."],
-        ["[[Nur Leistung]]", "Zur Zuverlässigkeit ist nichts bekannt. Gezeigt wird nur die Leistung."],
+        ["[[Nur Leistung]]", "Angaben zu manchen Kriegen fehlen, deshalb lässt sich die Zuverlässigkeit nicht sicher bestimmen. Gezeigt wird nur die Leistung."],
       ] },
     ],
     keywords: ["rang", "platz", "rangliste", "trend", "vorläufig", "nur leistung", "gute basis", "form"], related: ["form"] },
@@ -405,12 +407,14 @@ export const TOPICS = Object.freeze([
   { id: "compare", cat: "stats", title: "Spieler und Zeiträume vergleichen", views: ["stats:compare", "stats"], who: "cloud", go: "stats",
     summary: "Zwei Spieler oder zwei Zeiträume direkt nebeneinander.",
     blocks: [
-      { list: [
-        "Unter [[Vergleiche]] wählst du: zwei Spieler, ein Spieler auf früherer und heutiger Rathausstufe oder zwei gleich lange Zeiträume.",
-        "Die Angriffe werden nach Gegner getrennt: niedrigeres, gleiches oder höheres Rathaus.",
-        "„Kleine Stichprobe“ heißt: unter sechs Angriffen, also nur ein erster Eindruck.",
-        "Ranked-Vergleiche gehen nur innerhalb derselben Liga und Turnierwoche.",
+      { p: "Unter [[Vergleiche]] gibt es vier Arten:" },
+      { terms: [
+        ["[[Spielerduell]]", "Zwei Spieler nebeneinander, wahlweise [[Nur gleiches RH]] oder [[Alle Gegner]]."],
+        ["[[Angriffe nach Rathaus]]", "Wie erfolgreich ist der ganze Clan gegen niedrigere, gleiche oder höhere Rathäuser?"],
+        ["[[Ranked-Duell]]", "Zwei Spieler aus derselben Liga und Turnierwoche."],
+        ["[[Zeitraumvergleich]]", "Der jetzige Zeitraum gegen den gleich langen davor, für den Clan oder einen Spieler."],
       ] },
+      { p: "„Kleine Stichprobe“ heißt: unter sechs Angriffen, also nur ein erster Eindruck." },
     ],
     keywords: ["vergleich", "duell", "gegenüberstellen", "rathausstufe", "stichprobe"], related: ["stat-values"] },
   { id: "ranked", cat: "stats", title: "Ranked-Liga", views: ["stats:ranked", "stats"], who: "cloud", go: "stats",
@@ -418,7 +422,7 @@ export const TOPICS = Object.freeze([
     blocks: [
       { list: [
         "Mit den Pfeilen wechselst du zwischen laufender und abgeschlossener Woche.",
-        "Die Zahl vor dem Namen ist der Platz innerhalb eures Clans, [[Gruppenrang]] der Platz in der Turniergruppe im Spiel.",
+        "Die Zahl vor dem Namen ist der Platz innerhalb eures Clans, [[Turnierplatz]] der Platz im Turnier im Spiel. Steht dort [[Gruppenrang]], hat die App den Platz selbst berechnet.",
         "Tippe auf den Namen für das Profil, auf die Werte für Turnier, Angriffe und Ligaverlauf.",
         "[[Erhaltene Triples]]: wie oft Gegner drei Sterne gegen die Basis geschafft haben. Hier ist weniger besser.",
         "„Bester Spieler“: bestes bekanntes Endergebnis der höchsten Liga der genannten Woche.",

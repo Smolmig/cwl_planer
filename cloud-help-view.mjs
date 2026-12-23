@@ -264,13 +264,18 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     if (leaving) {
       leaving = false;
       // Inzwischen schon wieder auf einer Unterseite: deren Eintrag nachholen.
-      if (state.page !== "home") mark();
+      if (state.page !== "home" && (!view || view.classList.contains("active"))) mark();
       return;
     }
     if (event.state?.cwlHelp || state.page === "home") return;
-    if (root.closest(".view") && !root.closest(".view").classList.contains("active")) return;
+    if (view && !view.classList.contains("active")) return;
     showHome();
   });
+  // Wird die Hilfe verlassen (✕, „Zurück zu …“, untere Leiste), den offenen Verlaufseintrag wieder abräumen.
+  const view = root.closest(".view");
+  if (view) new win.MutationObserver(() => {
+    if (!view.classList.contains("active") && marked() && !leaving) { leaving = true; win.history.back(); }
+  }).observe(view, { attributes: true, attributeFilter: ["class"] });
   function reveal() {
     const target = content.querySelector(".help-heading") || content;
     // Seitenanfang der Hilfe zeigen, ohne dass die fixierte Kopfzeile ihn verdeckt.
