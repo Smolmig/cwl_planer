@@ -58,12 +58,14 @@ async function open(browser, request, login, size, downloads = false) {
   const page = await context.newPage();
   const problems = [];
   page.on("pageerror", e => problems.push("Skriptfehler: " + short(e.message)));
-  page.on("console", m => { if (m.type() === "error") problems.push("Konsole: " + m.text().replace(/\s+/g, " ").slice(0, 600)); });
-  page.on("response", r => { if (r.status() >= 400) problems.push("HTTP " + r.status() + " " + r.url().replace(/\?.*$/, "").replace(API, "api").replace(ORIGIN, "")); });
+  // The invented UAT clans do not exist in Clash: exactly the matching number of 502 answers of the Clash functions is expected, nothing else.
+  const clash = { answers: 0, lines: 0 };
+  page.on("console", m => { if (m.type() === "error" && /Failed to load resource.*status of 502/.test(m.text())) { clash.lines++; return; } if (m.type() === "error") problems.push("Konsole: " + m.text().replace(/\s+/g, " ").slice(0, 600)); });
+  page.on("response", r => { if (r.status() === 502 && CLASH_FUNCTION.test(r.url())) { clash.answers++; unknownClan++; return; } if (r.status() >= 400) problems.push("HTTP " + r.status() + " " + r.url().replace(/\?.*$/, "").replace(API, "api").replace(ORIGIN, "")); });
   await page.goto(ORIGIN + "/cloud-app.html", { waitUntil: "load" });
   await page.waitForSelector("#app-shell-root .pl-main .pl-page", { timeout: 45000 });
   await page.waitForLoadState("networkidle", { timeout: 20000 }).catch(() => {});
-  return { context, page, problems };
+  return { context, page, problems, clash };
 }
 async function show(page, route) {
   await page.evaluate(r => new Promise(done => { const h = "#/" + r; if (location.hash === h) return done(); addEventListener("hashchange", () => done(), { once: true }); location.hash = h; }), route);
@@ -82,11 +84,11 @@ async function shot(page, name) {
     for (let i = 0; i * 4000 < data.length; i++) console.log("SHOT " + name + " " + i + " " + data.slice(i * 4000, (i + 1) * 4000));
   } catch (e) { finding("Bildschirmfoto " + name + ": " + short(e.message)); }
 }
-// TEST deliberately blocks the data-collecting edge functions in its Content Security Policy (no second collector): expected.
-const BLOCKED_ON_TEST = /functions\/v1\/(coc-cwl-status|coc-clan-members|coc-cwl-strategy-beta).*Content Security Policy/i;
-let blocked = 0;
+const CLASH_FUNCTION = /\/functions\/v1\/coc-(cwl-status|clan-members|cwl-strategy-beta|player-profile)(\?|$)/;
+let unknownClan = 0;
 const flush = (h, where) => {
-  for (const p of [...new Set(h.problems.splice(0))]) { if (BLOCKED_ON_TEST.test(p)) blocked++; else finding(where + " – " + p); }
+  for (const p of [...new Set(h.problems.splice(0))]) finding(where + " – " + p);
+  if (h.clash.lines > h.clash.answers) finding(where + " – unerwartete 502-Meldungen: " + (h.clash.lines - h.clash.answers));
 };
 
 async function walk(browser, request, engine, role, size) {
@@ -229,7 +231,7 @@ async function restoreCheck(browser, request) {
       if (engine === "chromium" && process.env.UAT_RESTORE === "1") await run("Wiederherstellung", () => restoreCheck(browser, request));
     } finally { await browser.close(); }
   }
-  log("Auf TEST absichtlich gesperrte Datenabrufe (Richtlinie):", String(blocked));
+  log("Clash kennt die erfundenen Prüf-Clans nicht (502, erwartet):", String(unknownClan));
   log(findings.length ? findings.length + " Befunde" : "keine Befunde");
   fs.writeFileSync(path.join(SHOTS, "bericht.txt"), report.join("\n") + "\n");
   fs.writeFileSync(process.env.GITHUB_STEP_SUMMARY || "/dev/null", "## Neue Oberfläche auf TEST\n```\n" + report.join("\n") + "\n```\n", { flag: "a" });
