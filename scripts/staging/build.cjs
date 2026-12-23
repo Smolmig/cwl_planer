@@ -18,20 +18,20 @@ const policy=["default-src 'none'","script-src 'self' 'unsafe-inline' https://es
  "style-src 'self' 'unsafe-inline'","img-src 'self' data: blob: https://assets.clashk.ing","font-src 'self' data:",
  "manifest-src 'self'","worker-src 'self' blob:","form-action 'none'","base-uri 'none'",
  "connect-src 'self' "+target+"/rest/v1/ "+target+"/auth/v1/token "+target+"/auth/v1/user "+
- target+"/auth/v1/logout "+target+"/functions/v1/coc-lab-sync "+target.replace("https:","wss:")+"/realtime/v1/"].join("; ");
+ target+"/auth/v1/logout "+["coc-lab-sync",...Object.keys(require("./functions/build.cjs").ENTRIES)].map(f=>target+"/functions/v1/"+f+" ").join("")+target.replace("https:","wss:")+"/realtime/v1/"].join("; ");
 edit("cloud-app.html","<head>",`<head>
 <meta http-equiv="Content-Security-Policy" content="${policy}">
 <meta name="referrer" content="no-referrer">
 <meta name="robots" content="noindex,nofollow">
 <script>if(location.origin!=="${origin}")location.replace("about:blank");
-window.CWLEnvironmentNotice="Testseite: Abrufe bei Clash sind hier gesperrt, deshalb ist „Abgleich fehlgeschlagen“ bei echten Clans normal. Beim Simulationsclan antwortet die Labor-Simulation statt Clash; sonst kommen Werte aus einem Import oder deiner Eingabe.";</script>`);
+window.CWLEnvironmentNotice="Testseite, unabhängig von Live.";</script>`);
 edit("cloud-sync.mjs","const sb=createClient",`if(location.origin!=="${origin}")throw Error("Falsche Testadresse");
 const sb=createClient`);
 edit("cloud-sync.mjs","detectSessionInUrl:true","detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'");
 edit("cloud-sync.mjs",'const $=id=>',`window.__cwlStagingSb=sb;
 for(const action of ["signUp","resetPasswordForEmail","updateUser"])
  sb.auth[action]=async()=>({data:{},error:new Error("In der Testumgebung gesperrt")});
-// Die CWL-Dienste gibt es in TEST nicht: für den Simulationsclan antwortet die Labor-Simulation, sonst läuft der normale Aufruf.
+// Für den Simulationsclan antwortet die Labor-Simulation, sonst läuft der normale Aufruf.
 {const real=sb.functions;Object.defineProperty(sb,"functions",{configurable:true,value:{invoke:async(name,options)=>
  (/^coc-(cwl-status|cwl-strategy-beta|clan-members)$/.test(name)&&await (await import("./cwl-lab-clash.mjs")).simInvoke(sb,name,options?.body))||real.invoke(name,options)}})}
 const $=id=>`);
@@ -82,5 +82,7 @@ fs.copyFileSync(path.join(__dirname,"lab","sim","cwl-lab-clash.mjs"),path.join(o
  fs.writeFileSync(path.join(out,"cwl-lab-cwl-status.mjs"),'// Kopie aus supabase/functions/coc-cwl-status (nur TEST, für die Simulation).\nlet fetch=async()=>{throw Error("simulation_without_upstream")};\n'+body+"export function setUpstream(f){fetch=f;WAR_CACHE.clear();CACHE.clear()}\nexport{loadStatus};\n");
  for(const m of ["projection","opponents","standings","league-rules","group-strength"])
   fs.writeFileSync(path.join(out,"cwl-lab-strategic-"+m+".mjs"),local(fs.readFileSync(path.join(fn,"strategic-"+m+".mjs"),"utf8")));}
-edit("cloud-app.html","</body>",'<script type="module" src="./cwl-test-lab.mjs"></script>\n</body>');
+// Clash-Daten beim Benutzen (Gegenstück: coc-lab-feed und lab-feed.sql).
+fs.copyFileSync(path.join(__dirname,"lab","cwl-lab-feed.mjs"),path.join(out,"cwl-lab-feed.mjs"));
+edit("cloud-app.html","</body>",'<script type="module" src="./cwl-test-lab.mjs"></script>\n<script type="module" src="./cwl-lab-feed.mjs"></script>\n</body>');
 fs.writeFileSync(path.join(out,".nojekyll"),"");

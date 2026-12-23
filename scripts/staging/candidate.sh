@@ -13,7 +13,7 @@ git fetch --no-tags origin "$ref"
 test "$(git rev-parse FETCH_HEAD)" = "$2"
 tmp=$(mktemp -d)
 trap 'rm -rf "$tmp"' EXIT
-mkdir -p "$tmp/src/scripts/staging/lab/sim" "$tmp/src/scripts/staging/mirror" "$tmp/src/supabase/functions/coc-stats-collector" "$tmp/src/supabase/functions/coc-cwl-status"
+mkdir -p "$tmp/src/scripts/staging/functions" "$tmp/src/scripts/staging/lab/sim" "$tmp/src/scripts/staging/mirror" "$tmp/src/supabase/functions/coc-stats-collector" "$tmp/src/supabase/functions/coc-cwl-status"
 for f in index.ts strategic-{projection,opponents,standings,league-rules,group-strength}.mjs; do git cat-file blob "$2:supabase/functions/coc-cwl-status/$f" > "$tmp/src/supabase/functions/coc-cwl-status/$f"; done
 for f in collector-core.mjs collector-roster.mjs collector-ranked-snapshot.mjs collector-grind-activity-sources.mjs collector-grind-battle-normalizer.mjs; do git cat-file blob "$2:supabase/functions/coc-stats-collector/$f" > "$tmp/src/supabase/functions/coc-stats-collector/$f"; done
 git ls-tree -z "$2" > "$tmp/tree"
@@ -26,13 +26,14 @@ done < "$tmp/tree"
 cp scripts/build_clashperk_staging_preview.cjs "$tmp/src/scripts/"
 cp scripts/staging/{build.cjs,origin.cjs} "$tmp/src/scripts/staging/"
 cp scripts/staging/{check.html,check.mjs,Aurora.zip} "$tmp/src/scripts/staging/"
-cp scripts/staging/lab/cwl-test-lab.mjs "$tmp/src/scripts/staging/lab/"
+cp scripts/staging/functions/build.cjs "$tmp/src/scripts/staging/functions/"
+cp scripts/staging/lab/{cwl-test-lab.mjs,cwl-lab-feed.mjs} "$tmp/src/scripts/staging/lab/"
 cp scripts/staging/lab/sim/{cwl-lab-sim.mjs,cwl-lab-clash.mjs} "$tmp/src/scripts/staging/lab/sim/"
 cp scripts/staging/mirror/live-export.sql "$tmp/src/scripts/staging/mirror/"
 node "$tmp/src/scripts/staging/build.cjs" "$tmp/dist"
 node scripts/staging/parity.cjs "$tmp/dist" "$tmp/src" ${CWL_STAGING_PWA_MODE:+--pwa}
 schema=$(git rev-parse "$2:supabase/migrations")
-control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,parity.cjs,candidate.sh,check.html,check.mjs,Aurora.zip,lab/cwl-test-lab.mjs,lab/sim/cwl-lab-sim.mjs,lab/sim/cwl-lab-clash.mjs,mirror/live-export.sql}} | sha256sum | cut -d' ' -f1)
+control=$(sha256sum scripts/{build_clashperk_staging_preview.cjs,staging/{build.cjs,origin.cjs,parity.cjs,candidate.sh,check.html,check.mjs,Aurora.zip,functions/build.cjs,lab/cwl-test-lab.mjs,lab/cwl-lab-feed.mjs,lab/sim/cwl-lab-sim.mjs,lab/sim/cwl-lab-clash.mjs,mirror/live-export.sql}} | sha256sum | cut -d' ' -f1)
 origin=$(node -p 'require("./scripts/staging/origin.cjs").stagingOrigin()')
 printf '{"app":"%s","migrationTree":"%s","builder":"%s","stagingSchema":"%s","origin":"%s","pwaMode":"%s"}\n' "$2" "$schema" "$control" "${STAGING_SCHEMA:?}" "$origin" "${CWL_STAGING_PWA_MODE:-default}" > "$tmp/dist/stand.json"
 [[ ${CWL_STAGING_PWA_MODE:-default} =~ ^(default|live-sw)$ ]]

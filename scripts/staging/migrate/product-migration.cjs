@@ -26,6 +26,12 @@ const JOBS=[
   head:"-- TEST-Migration 0016: LIVE-Spiegel mit Planvorschlägen, aus scripts/staging/lab/lab-mirror-proposals.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0017_live_mirror_chunks.sql",src:"scripts/staging/lab/lab-mirror-chunks.sql",
   head:"-- TEST-Migration 0017: LIVE-Spiegel in kleinen Paketen laden, aus scripts/staging/lab/lab-mirror-chunks.sql erzeugt. Idempotent.\n",strip:false},
+ {out:"0018_collector_cron_hmac.sql",src:"supabase/migrations/20261110160000_cwl_collector_cron_hmac.sql",
+  head:"-- TEST-Migration 0018: Produkt-Migration 20261110160000_cwl_collector_cron_hmac.sql, aus der Quelle erzeugt. Eigener Schlüssel im TEST-Vault, idempotent.\n",strip:false},
+ {out:"0019_lab_feed.sql",src:"scripts/staging/lab/lab-feed.sql",
+  head:"-- TEST-Migration 0019: Clash-Daten beim Benutzen, befristet, aus scripts/staging/lab/lab-feed.sql erzeugt. Idempotent.\n",strip:false},
+ {out:"0020_lab_feed_schedule.sql",src:"scripts/staging/lab/lab-feed-schedule.sql",
+  head:"-- TEST-Migration 0020: befristeter Zeitplan, aus scripts/staging/lab/lab-feed-schedule.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){

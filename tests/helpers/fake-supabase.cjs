@@ -69,7 +69,7 @@ export function createClient() {
     async rpc(name, args) { const f = F(); f.rpcs.push({ name, args: clone(args) }); const h = f.rpc?.[name] ?? DEFAULT_RPC[name]; if (!h) return { data: null, error: null }; try { return { data: typeof h === "function" ? h(args, f) : h, error: null }; } catch (e) { return { data: null, error: { message: e.message } }; } },
     // Edge functions: window.__FAKE.fn[name] = body => data (or { __error: { message } } for a failed call); every call is logged in __FAKE.invokes.
     functions: { invoke: async (name, opts) => { const f = F(); (f.invokes ||= []).push({ name, body: clone(opts?.body) }); const h = f.fn?.[name]; if (!h) return { data: null, error: { message: "offline" } };
-      const r = typeof h === "function" ? h(opts?.body, f) : h; return r && r.__error ? { data: null, error: r.__error } : { data: clone(r), error: null }; } },
+      const r = await (typeof h === "function" ? h(opts?.body, f) : h); return r && r.__error ? { data: null, error: r.__error } : { data: clone(r), error: null }; } },
     channel() { const c = { on: () => c, subscribe: cb => { cb?.("SUBSCRIBED"); return c; } }; return c; },
     removeChannel: async () => {},
     auth: {

@@ -33,3 +33,5 @@ create view vault.decrypted_secrets as select id,name,secret as decrypted_secret
 alter default privileges for role postgres in schema public grant all on tables to service_role;
 alter default privileges for role postgres in schema public grant all on sequences to service_role;
 alter default privileges for role postgres in schema public grant all on functions to service_role,anon,authenticated;
+-- Wie im gehosteten Projekt: der Dienst darf den Vault lesen.
+grant usage on schema vault to service_role;grant select on vault.decrypted_secrets to service_role;

@@ -12,15 +12,15 @@ const LINE_RULES={
   added:[R("^<meta http-equiv=\"Content-Security-Policy\""),R("^<meta name=\"(referrer|robots)\""),R("cwl-planer-test\\.github\\.io\"\\)location\\.replace"),R("^<title>CWL Planer · TEST</title>$"),
    R("sb-pstthfgrkoklqstyftnx-auth-token"),R("^<meta property=\"og:title\" content=\"CWL TEST"),R("^<meta name=\"apple-mobile-web-app-title\" content=\"CWL TEST\">$"),
    R("^<style id=\"cwl-staging-style\">"),R("^<body><div id=\"cwl-staging-watermark\""),R("navigator\\.serviceWorker\\.register\\(\"\\./service-worker\\.js\""),
-   R("^<script type=\"module\" src=\"\\./cwl-test-lab\\.mjs\"></script>$"),
-   // test site only: the one line that explains why Clash calls fail there
-   R("^window\\.CWLEnvironmentNotice=\"Testseite: ")]},
+   R("^<script type=\"module\" src=\"\\./cwl-(test-lab|lab-feed)\\.mjs\"></script>$"),
+   // test site only: one line of environment info, refined by cwl-lab-feed.mjs
+   R("^window\\.CWLEnvironmentNotice=\"Testseite, unabhängig von Live")]},
  "cloud-manifest.webmanifest":{removed:[R("^\\s+\"(name|short_name|description)\":")],added:[R("^\\s+\"(name|short_name|description)\":")]},
  "cloud-sync.mjs":{removed:[R("^const SUPABASE_URL=\"https://yjldnvfwposfwmzmcsow"),R("^const SUPABASE_PUBLISHABLE_KEY="),R("detectSessionInUrl:true")],
   added:[R("^const SUPABASE_URL=\"https://pstthfgrkoklqstyftnx"),R("^const SUPABASE_PUBLISHABLE_KEY="),R("Falsche Testadresse"),R("detectSessionInUrl:false,storageKey:'cwl-staging-auth-v1'"),
    R("^window\\.__cwlStagingSb=sb;$"),R("^for\\(const action of \\[\"signUp\",\"resetPasswordForEmail\",\"updateUser\"\\]\\)$"),R("In der Testumgebung gesperrt"),
-   // test site only: the simulation answers the CWL functions that do not exist there (simulation clan only)
-   R("^// Die CWL-Dienste gibt es in TEST nicht"),R("^\\{const real=sb\\.functions;Object\\.defineProperty\\(sb,\"functions\""),R("^\\(/\\^coc-\\(cwl-status\\|cwl-strategy-beta\\|clan-members\\).*cwl-lab-clash\\.mjs")]},
+   // test site only: the simulation answers the CWL functions for the simulation clan
+   R("^// Für den Simulationsclan antwortet die Labor-Simulation"),R("^\\{const real=sb\\.functions;Object\\.defineProperty\\(sb,\"functions\""),R("^\\(/\\^coc-\\(cwl-status\\|cwl-strategy-beta\\|clan-members\\).*cwl-lab-clash\\.mjs")]},
  "grind-public-app.mjs":{removed:[R("^const base=\"https://yjldnvfwposfwmzmcsow"),R("^const publishableKey=")],added:[R("^const base=\"https://pstthfgrkoklqstyftnx"),R("^const publishableKey=")]},
 };
 // Ersetzt statt verändert (bewusste Abweichung, im Bericht als Risiko ausgewiesen: TEST prüft diese Pfade NICHT wie LIVE).
