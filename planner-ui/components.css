@@ -996,7 +996,7 @@ html.pl-account-native #inviteWelcome,html.pl-account-native #cloudOverlay{displ
 
 /* Current clan war (plan page): score, key figures and both teams; groups by spacing and hairlines, no boxes around the figures */
 .pl-app .pl-cw>[data-key="cw-now"]{display:flex;flex-direction:column;gap:12px;min-width:0}
-.pl-app .pl-cw-status{margin:0}
+.pl-app .pl-cw-status{margin:0;display:flex;flex-wrap:wrap;gap:2px 16px}
 .pl-app .pl-cw-head{display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:10px;align-items:center}
 .pl-app .pl-cw-clan{display:flex;flex-direction:column;align-items:center;gap:6px;text-align:center;min-width:0;overflow-wrap:anywhere;font-size:13px}
 .pl-app .pl-cw-badge,.pl-app .pl-cw-shield{width:44px;height:44px;object-fit:contain;display:flex;align-items:center;justify-content:center;font-size:30px}

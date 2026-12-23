@@ -68,7 +68,7 @@ const legacyCard=page=>page.evaluate(()=>({title:document.querySelector("#curren
  info:document.querySelector("#currentWarContent .cw-now-info").textContent,
  shield:document.querySelectorAll("#currentWarContent .cw-now-shield").length}));
 const shellCard=page=>page.evaluate(()=>{const r=document.querySelector('#app-shell-root [data-key="cw-now"]');return r?{
- title:r.closest(".pl-cw").querySelector(".pl-sechead h2").textContent,status:r.querySelector(".pl-cw-status").textContent,
+ title:r.closest(".pl-cw").querySelector(".pl-sechead h2").textContent,status:r.querySelector(".pl-cw-status>span").textContent,fetched:r.querySelector(".pl-cw-fetched")?.textContent||"",
  content:[...r.children].filter(x=>!x.classList.contains("pl-cw-status")).map(x=>x.textContent).join(""),
  kpis:[...r.querySelectorAll(".pl-cw-kpi")].map(x=>x.textContent),
  top:r.querySelector(".pl-cw-top")?.textContent||null,
@@ -85,7 +85,7 @@ for(const [state,where] of [["inWar","top"],["warEnded","top"],["preparation","b
   const a=await openWar(browser,s.address().port,warOf(state));const L=await legacyCard(a);
   const b=await openWar(browser,s.address().port,warOf(state));await mountShell(b);await b.evaluate(()=>{location.hash="#/plan"});await b.waitForSelector(S+'[data-key="cw-now"]',{timeout:15000});await idle(b);
   const N=await shellCard(b);
-  assert.equal(N.title,L.title);assert.equal(N.status,L.status);
+  assert.equal(N.title,L.title);assert.equal(N.status,L.status);assert.match(N.fetched,/^Von Clash abgerufen: \d\d:\d\d$/,"Herkunft und Zeit des Kriegsstands sichtbar");
   assert.equal(strip(N.info),strip(L.info));assert.match(N.info,/Was bedeuten diese Werte\?.*Sterne und Gesamtzerstörung bestimmen den Kriegsstand.*Ein noch fehlender Eintrag beweist keinen verpassten Angriff/);
   assert.equal(strip(N.head),strip(L.head));assert.deepEqual(N.kpis.map(strip),L.kpis.map(strip));
   assert.equal(N.top===null,L.top===null);if(L.top)assert.equal(strip(N.top),strip(L.top));

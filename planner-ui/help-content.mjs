@@ -16,7 +16,7 @@ export const TOPICS = Object.freeze([
     keywords: ["anmelden", "registrieren", "konto", "clan verbinden"], requires: ['id="view-account"', 'id="cloudOpen"'] },
   { id: "plan-read", section: "Anleitungen", status: "existing", title: "Den CWL-Plan lesen", context: ["plan"],
     summary: "Jeder Kriegstag zeigt, wer startet, wer neu dazukommt und wer pausiert.",
-    steps: ["Kriegstag über die Tag-Auswahl wählen.", "„Rein“ und „Raus“ zeigen die Wechsel zum Vortag.", "Gespielte Tage bleiben fest, bis du sie entsperrst."],
+    steps: ["Kriegstag über die Tag-Auswahl wählen.", "„Rein“ und „Raus“ zeigen die Wechsel zum Vortag.", "Gespielte Tage bleiben fest, bis du sie entsperrst.", "Der Clankrieg darüber kommt direkt von Clash. „Von Clash abgerufen“ nennt die Uhrzeit, „Aktualisieren“ holt den neuesten Stand."],
     keywords: ["plan", "kriegstag", "rein", "raus", "aufstellung"], requires: ['id="view-plan"', 'data-view="plan"'] },
   { id: "kader", section: "Anleitungen", status: "existing", title: "Kader pflegen", context: ["kader"],
     summary: "Lege fest, wer an der CWL teilnimmt und wer fest gesetzt ist.",
