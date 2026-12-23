@@ -6014,8 +6014,6 @@ function memberCompactPerformance(m,progress=null){
  return '<span class="plan-performance-value" data-plan-performance-id="'+esc(m.id||"")+'" data-plan-performance-tag="'+esc(m.playerTag||"")+'">'+model.lines.map(line).join("")+'</span>';
 }
 // One model, two views: the markup of the plan card and the player row of the shell show exactly these lines.
-// Eine Farbstufe für alle Leistungsanzeigen: grün ab 80, gelb ab 60, darunter rot.
-function memberMetricTone(score){return score>=80?"good":score>=60?"medium":"low"}
 function memberCompactPerformanceModel(m,progress=null){
  if(!window.CWLCloud?.active)return{local:true,metric:null,lines:[{cls:"strength",label:STRENGTH_SHORT[m.threeStar]||"3★ ?",title:""}]};
  const p=(progress||currentCwlDisplayProgress())?.get(m.id);
@@ -6064,6 +6062,8 @@ function memberPerformance(m){
  (p.basis?"<small class='member-metric-basis'>"+esc(p.basis)+"</small>":"")+
  "<small class='member-form-source'>"+esc(p.title+" · "+[p.source,p.basisDetail].filter(Boolean).join(" · "))+"</small></span>";
 }
+// Eine Farbstufe für alle Leistungsanzeigen: grün ab 80, gelb ab 60, darunter rot.
+function memberMetricTone(score){return score>=80?"good":score>=60?"medium":"low"}
 // One model, two views: the markup of the existing list and the row chip of the shell (same numbers, same texts).
 function memberPerformanceModel(m){
  if(!window.CWLCloud?.active)return{local:true,label:STRENGTH_SHORT[m.threeStar]||"3★ ?"};
