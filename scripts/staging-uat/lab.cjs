@@ -122,7 +122,9 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
   for(const vp of[{width:390,height:844},{width:820,height:1100},{width:1280,height:900},{width:2560,height:1200}]){
    const c=await b.newContext({viewport:vp});const sess=await token(ctx,"labci");
    await c.addInitScript(([k,v])=>{if(location.origin==="https://cwl-planer-test.github.io")localStorage.setItem(k,v)},["cwl-staging-auth-v1",JSON.stringify(sess)]);
-   const p=await c.newPage();const errs=[];p.on("pageerror",e=>errs.push(e.message));
+   const p=await c.newPage();const errs=[],gone=new Set();p.on("pageerror",e=>errs.push(e.message));
+   // Das Aufbauen lädt die Seite neu. WebKit meldet dabei abgebrochene Anfragen als „access control checks“; nur solche (belegt abgebrochen) zählen nicht.
+   p.on("requestfailed",r=>{if(/cancell?ed|aborted/i.test(r.failure()?.errorText||""))gone.add(r.url());else log("Anfrage fehlgeschlagen:",new URL(r.url()).pathname,r.failure()?.errorText)});
    await p.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
    await p.locator("#app-shell-root .pl-main .pl-page").waitFor({timeout:45000});
    await p.waitForFunction(()=>!!window.CWLShellExtensions?.get("test-lab"),null,{timeout:45000});
@@ -140,7 +142,8 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
    await p.selectOption('select[aria-label="Szenario"]',"cwl-7-days");await p.check("#cwl-lab-simwrite");await p.click("text=Alle Schritte");
    await p.waitForSelector("text=→ saved",{timeout:30000});
    const over=await p.evaluate(()=>{const e=document.querySelector(".cwl-lab");return Math.max(e.scrollWidth-e.clientWidth,document.documentElement.scrollWidth-innerWidth)});assert.ok(over<=1,"Überlauf "+vp.width);
-   assert.deepEqual(errs,[],"Seitenfehler");await c.close();
+   const real=errs.filter(m=>!(/ due to access control checks\.$/.test(m)&&[...gone].some(u=>u.endsWith(m.replace(/ due to access control checks\.$/,"").replace(/^\/+/,"")))));
+   assert.deepEqual(real,[],"Seitenfehler");await c.close();
   }
   await b.close();log("Browser",name,"4 Viewports ok");
  }
