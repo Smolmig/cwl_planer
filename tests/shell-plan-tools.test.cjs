@@ -183,11 +183,27 @@ test("Clash-Clan: kein manueller Neustart, Plan-Rotation (ohne Clash), Leistungs
    assert.equal(await page.evaluate(()=>document.getElementById("planMetricSelect").value),metric,"Altseite zeigt dieselbe Auswahl");
    // a "no data" line that is the same for everybody stands once above the lineup; with the player's own lines it is the legacy card again
    const common=norm(await page.locator(S+'[data-key="perf-common:2"]').allTextContents().then(x=>x.join(""))).replace(/^Für alle Spieler dieses Tages: /,"");
+   // where there is no value the shell names it in words ("Keine Kombi-Form"), the old card keeps its empty value
+   const LEER={"Keine Kombi-Form":"Kombi-Form: –","Keine CW-Form":"CW-Form: –","Keine CWL-Form":"CWL-Form: –","Keine Hitrate":"Hitrate: –","CWL aktuell: noch kein Angriff erfasst":"CWL aktuell: Hitrate – · noch kein belegter AG"};
    const shellLines=[...(common?common.split(/ · (?=CWL aktuell:)/):[]),...(await page.locator(S+`[data-perf-id="${first}"] .pl-perf-line`).allTextContents()).map(norm)];
    const legacyLines=await page.evaluate(id=>[...document.querySelectorAll(`#planDays .day-card:nth-child(2) .plan-performance-value[data-plan-performance-id="${id}"] span`)].map(n=>n.textContent.replace(/\s+/g," ").trim()),first);
-   assert.deepEqual(shellLines,legacyLines);return shellLines};
+   assert.deepEqual(shellLines.map(l=>LEER[l]||l),legacyLines);return legacyLines};
+  for(const [metric,name] of [["cw","CW-Form"],["cwl","CWL-Form"],["hitrate","Hitrate"]]){const l=await lines(metric);assert.equal(l.length,3,metric);assert.ok(l[0].startsWith(name+": "),l[0])}
   const combined=await lines("combined"),current=await lines("current-cwl");
   assert.equal(combined.length,3,"Kombi-Form, CWL aktuell, Einsaetze");assert.equal(current.length,2,"CWL aktuell, Einsaetze");assert.match(combined[0],/^Kombi-Form: /);assert.match(current[0],/^CWL aktuell: /);
+  assert.deepEqual(await page.evaluate(()=>window.CWLLegacy.commands.plan.setMetric("form")),{ok:false,reason:"invalid_value"});
+  // "Keine Kombi-Form" erklaert ueber das i den Grund; Escape schliesst
+  await lines("combined");const info=page.locator(S+".pl-info").first();assert.match(await info.getAttribute("aria-label"),/^Keine Kombi-Form: Warum\?$/);
+  await info.click();const box=page.locator(".pl-info-body");await box.waitFor();assert.match(norm(await box.textContent()),/^Keine Kombi-Form.*(Angriff|Statistik|Spieler-Tag)/);
+  await page.keyboard.press("Escape");await box.waitFor({state:"detached"});
+  // Handy: kompakte Kacheln, alle Spieler auf einer Seite; Antippen oeffnet genau eine Kachel. Am Computer gibt es den Schalter nicht.
+  const tiles=page.locator(S+".pl-lineup .pl-tile"),toggles=page.locator(S+".pl-tile-toggle"),n=await tiles.count();assert.equal(await toggles.count(),0);
+  await page.setViewportSize({width:440,height:956});await toggles.first().waitFor();assert.equal(await tiles.count(),n);assert.equal(await toggles.count(),n);
+  const spalten=()=>page.evaluate(sel=>getComputedStyle(document.querySelector(sel)).gridTemplateColumns.split(" ").length,S+".pl-lineup");assert.equal(await spalten(),3,"grosses Handy: drei nebeneinander");
+  await toggles.nth(0).click();await idle(page);await toggles.nth(1).click();await idle(page);
+  assert.deepEqual(await toggles.evaluateAll(l=>l.map(b=>b.getAttribute("aria-expanded")).slice(0,2)),["false","true"]);
+  await page.setViewportSize({width:390,height:844});await idle(page);assert.equal(await spalten(),2,"normales Handy: zwei nebeneinander");
+  await page.setViewportSize({width:1280,height:900});await page.waitForFunction(sel=>!document.querySelector(sel),S+".pl-tile-toggle");
   // CWL-Daten aktualisieren (nur mit Clash-Verknuepfung)
   assert.equal(await page.locator(key("live-refresh")).count(),1);
   assert.equal(await page.evaluate(()=>document.getElementById("cwlLiveRefresh")?.textContent),"↻ CWL-Daten","Altseite hat denselben Knopf");

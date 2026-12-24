@@ -3,7 +3,7 @@
 // Every number and text comes from the existing app (`source.planTools`, read models `getPlanTools` / `getWhy`); the shell only renders
 // and calls the same functions as the buttons of the plan page. Refusals come back as {ok:false, reason}.
 import { h } from "../dom.mjs";
-import { button, segmented, openDialog, chip, pill } from "./ui.mjs";
+import { button, segmented, openDialog, chip, pill, donePill, infoButton } from "./ui.mjs";
 import { canPlanEdit } from "../permissions.mjs";
 
 const SILENT = new Set(["cancelled"]);
@@ -11,39 +11,56 @@ const say = (ctx, res) => { if (res && !res.ok && !SILENT.has(res.reason)) ctx.t
 /** The legacy button labels start with a symbol ("↻ ", "🔄 "); the shell has its own icons. */
 export const plainLabel = text => String(text ?? "").replace(/^[^\p{L}\p{N}]+/u, "");
 
+const METRICS = [["combined", "Kombi-Form"], ["cw", "CW-Form"], ["cwl", "CWL-Form"], ["hitrate", "Hitrate"], ["current-cwl", "CWL aktuell"]].map(([value, label]) => ({ value, label }));
+
 /** Pure: the tools model of a state (what is offered), without DOM. */
 export function planToolsModel(state, source) {
   const t = state.planTools, api = source?.planTools;
   if (!t || !api) return null;
   return {
     manage: t.manage.visible && canPlanEdit(state) ? { label: plainLabel(t.manage.label) } : null,
-    metric: t.metric.enabled ? { value: t.metric.value, options: [{ value: "combined", label: "Kombi-Form" }, { value: "current-cwl", label: "CWL aktuell" }] } : null,
+    metric: t.metric.enabled ? { value: t.metric.value, options: METRICS } : null,
     dayView: t.dayView, liveRefresh: t.liveRefresh && !state.localProfile, apiLinked: t.apiLinked,
   };
 }
 
-/** Performance lines of one player in the lineup (same lines as the plan card of the existing app). null when the app gives none. */
-/** The line of the existing app, set as label and value ("Kombi-Form:" / "62/100") or as marks ("2 ausgeführt" "3 offen"); the words stay the same. */
-function perfText(l) {
-  if (l.cls === "cwl-performance-schedule") return l.label.split(" · ").flatMap((t, i) => [i ? h("span", { class: "pl-sr", text: " · " }) : null, pill(t, /^0 /.test(t) ? null : /ausgeführt|gespielt/.test(t) ? "good" : /ohne Angriff/.test(t) ? "bad" : /ungeklärt/.test(t) ? "warn" : null)]);
-  const cut = l.label.indexOf(": ");
-  return cut < 0 ? h("b", { text: l.label }) : [h("span", { class: "pl-tile-label", text: l.label.slice(0, cut) }, h("span", { class: "pl-sr", text: ":" })), " ", h("b", { class: l.label.includes("–") ? "pl-tile-gap" : null, text: l.label.slice(cut + 2) })];
+/** Parts a compact phone tile leaves out are marked (pl-gap-kind, pl-tile-extra). The line of the existing app, set as label and value ("Kombi-Form:" / "62/100") or as marks ("2 ausgeführt" "3 offen"); the words stay the same. */
+function perfText(ctx, id, l) {
+  if (l.gap) return l.cls === "cwl-performance-recent" ? [h("span", { class: "pl-tile-gap" }, l.gap.text.split(/(Kombi-|CWL-|CW-|CWL aktuell: |noch | erfasst)/).map((t, i) => i % 2 ? h("span", { class: "pl-gap-kind", text: t }) : t)), gapInfo(ctx, id, l.gap)] : splitLabel(l.gap.text, "pl-tile-gap");
+  if (l.cls === "cwl-performance-schedule") return l.label.split(" · ").flatMap((t, i) => [i ? h("span", { class: "pl-sr", text: " · " }) : null, pill(/ausgeführt|gespielt/.test(t) ? donePill(t) : t, /^0 /.test(t) ? null : /ausgeführt|gespielt/.test(t) ? "good" : /ohne Angriff/.test(t) ? "bad" : /ungeklärt/.test(t) ? "warn" : null)]);
+  return splitLabel(l.label);
+}
+function splitLabel(text, cls = null) {
+  const cut = text.indexOf(": ");
+  return cut < 0 ? h("b", { text }) : [h("span", { class: "pl-tile-label", text: text.slice(0, cut) }, h("span", { class: "pl-sr", text: ":" })), " ", h("b", { class: cls }, text.slice(cut + 2).split(/(^Hitrate | · \d+ AG$)/).map((t, i) => i % 2 ? h("span", { class: "pl-tile-extra", text: t }) : t))];
 }
 
-/** "No data" lines that are word for word the same for every player of a day, so the day can say them once (class → label). */
+/** Why there is no value, and the plain hit rate as an alternative where attacks are known. */
+const gapInfo = (ctx, id, gap) => infoButton(gap.text + ": Warum?", close => h("div", { class: "pl-info-body" }, h("b", { text: gap.text }), h("p", { text: gap.reason }),
+  gap.hitrate ? h("p", { text: `Hitrate der letzten ${gap.hitrate.attacks} Angriffe: ${gap.hitrate.rate} % mit 3★, gegen alle Rathausstufen.` }) : null,
+  gap.hitrate || gap.anyHitrate ? button("Hitrate für alle anzeigen", { key: "gap-hitrate", onClick: () => { close(); say(ctx, ctx.source.planTools.setMetric("hitrate")); } }) : null), { key: "gap:" + id });
+
+/** "No data" lines that are word for word the same for every player of a day, so the day can say them once (class → line). */
 export function sharedGaps(state, ids) {
   const shared = new Map();
   if (ids.length < 2) return shared;
   for (const line of state.planTools?.performance?.[ids[0]]?.lines || [])
-    if (line.label.includes("–") && ids.every(id => state.planTools.performance[id]?.lines?.some(l => l.cls === line.cls && l.label === line.label))) shared.set(line.cls, line.label);
+{
+    const same = line.gap ? ids.map(id => state.planTools.performance[id]?.lines?.find(l => l.cls === line.cls)?.gap) : [];
+    if (same.length && same.every(g => g?.text === line.gap.text && g.reason === line.gap.reason)) shared.set(line.cls, { ...line, gap: { ...line.gap, hitrate: null, anyHitrate: same.some(g => g.hitrate) } });
+  }
   return shared;
 }
+/** The shared lines of a day as one sentence, with the same explanation as in a tile. */
+export const sharedGapsNote = (ctx, day, shared) => h("p", { class: "pl-hint", "data-key": "perf-common:" + day }, "Für alle Spieler dieses Tages: " + [...shared.values()].map(l => l.gap.text).join(" · "),
+  shared.has("cwl-performance-recent") ? gapInfo(ctx, "day-" + day, shared.get("cwl-performance-recent").gap) : null);
 
-export function planPerformance(state, id, shared = null) {
-  const p = state.planTools?.performance?.[id], lines = p?.lines?.filter(l => !shared?.has(l.cls));
+/** Performance lines of one player in the lineup (same values as the plan card of the existing app). null when the app gives none. */
+export function planPerformance(ctx, id, shared = null) {
+  const { state } = ctx, p = state.planTools?.performance?.[id], lines = p?.lines?.filter(l => !shared?.has(l.cls));
   if (!lines?.length) return null;
   return h("span", { class: "pl-perf", "data-perf-id": id },
-    lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, "data-tone": l.tone || null, title: l.title, "aria-label": l.label + " · " + l.title }, perfText(l),
+    lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, "data-tone": l.tone || null, title: l.gap ? null : l.title, "aria-label": l.gap ? null : l.label + " · " + l.title }, perfText(ctx, id, l),
       l.value == null ? null : h("span", { class: "pl-meter", "aria-hidden": "true" }, h("i", { style: `width:${l.value}%` })))));
 }
 

@@ -11,7 +11,7 @@ import { liveOverview } from "./shell-c-live-overview.mjs?v=1.74.0";
 import { recapSection } from "./shell-c-season-views.mjs?v=1.74.0";
 import { currentWarSection } from "./shell-c-current-war.mjs?v=1.74.0";
 import { strategicPanel } from "./shell-c-strategic-panel.mjs?v=1.74.0";
-import { planToolsModel, planToolsPanel, planPerformance, sharedGaps, copyChangesButton, copyFullPlan, whyButton } from "./shell-c-plan-tools.mjs?v=1.74.0";
+import { planToolsModel, planToolsPanel, planPerformance, sharedGaps, sharedGapsNote, copyChangesButton, copyFullPlan, whyButton } from "./shell-c-plan-tools.mjs?v=1.74.0";
 
 // The same day conflict for several war days reads once, with its days ("Tag 1–7: …").
 export function condenseDays(messages) {
@@ -111,8 +111,12 @@ function planPage(ctx) {
     // Live CWL of the day (existing cwl-live module): while a day view other than "Aufstellung" is open, the planned lineup steps back.
     const liveSec = liveDaySection(ctx, day), liveD = state.live?.mode === "live" ? state.live.days?.[day] : null;
     const showPlan = !liveD?.available || !liveD.workspace || liveSelectedView(state, liveD) === "plan";
-    const gaps = sharedGaps(state, d.lineup);
-    const lineupItem = id => { const m = lineupPlayer(state, id, day); return { tag: m?.playerTag, li: h("li", { class: "pl-tile" }, h("span", { class: "pl-row-title", text: m?.name ?? id }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(state, id, gaps)) }; };
+    const gaps = sharedGaps(state, d.lineup), phone = state.compactTiles;
+    const lineupItem = id => {
+      const m = lineupPlayer(state, id, day), key = day + ":" + id, open = phone && state.tileOpen === key, name = m?.name ?? id;
+      const toggle = phone ? h("button", { type: "button", class: "pl-tile-toggle", "aria-expanded": String(open), "aria-label": `Alle Werte von ${name} ${open ? "ausblenden" : "anzeigen"}`, "data-key": "tile:" + key, onClick: () => ctx.set({ tileOpen: open ? null : key }) }) : null; // covers the whole tile
+      return { tag: m?.playerTag, li: h("li", { class: "pl-tile" + (phone ? " pl-tile-fold" : "") + (open ? " open" : "") }, h("span", { class: "pl-row-title", text: name }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(ctx, id, gaps), toggle) };
+    };
     const lineup = h("ul", { class: "pl-lineup pl-tiles", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
     const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
     const played = state.playedDays.includes(day);
@@ -128,10 +132,10 @@ function planPage(ctx) {
     return surface({ title: `Tag ${day}`, cls: "pl-daycard", actions: h("span", { class: "pl-actions" },
       tools && showPlan && d.lineup.length ? h("button", { class: "pl-btn quiet pl-collapse", type: "button", "data-key": "lineup-toggle:" + day, "aria-expanded": String(!state.planCollapsed), onClick: () => ctx.set({ planCollapsed: !state.planCollapsed }) },
         h("span", { text: state.planCollapsed ? `${d.lineup.length} Spieler anzeigen` : "Einklappen" })) : null, chip(played ? "Gespielt" : day === state.playedDays.length + 1 ? "Nächster" : "Geplant", played ? "good" : "gold"), whyButton(ctx, day)) },
-      h("p", { class: "pl-hint pl-dayinfo", text: `${d.lineup.length}/${state.cwl.size} Spieler${played ? " · tatsächlich gespielt" : fixedFromApi ? " · Aufstellung in Clash fix" : " · automatisch berechnet"}` }),
+      h("p", { class: "pl-hint pl-dayinfo", text: `${d.lineup.length}/${state.cwl.size} Spieler${played ? " · tatsächlich gespielt" : fixedFromApi ? " · Aufstellung in Clash fix" : " · automatisch berechnet"}` }, phone && showPlan && !state.planCollapsed ? h("span", { class: "pl-tap-hint", text: "Antippen zeigt mehr" }) : null),
       !planError && d.warnings?.length ? banner({ title: "Hinweis", text: condenseDays(d.warnings).join(" "), tone: "info", iconName: "alert" }) : null,
       liveSec,
-      gaps.size && showPlan && !state.planCollapsed ? h("p", { class: "pl-hint", "data-key": "perf-common:" + day, text: "Für alle Spieler dieses Tages: " + [...gaps.values()].join(" · ") }) : null,
+      gaps.size && showPlan && !state.planCollapsed ? sharedGapsNote(ctx, day, gaps) : null,
       lineup, showPlan ? rotation : null,
       h("div", { class: "pl-actions", style: "margin-top:14px" },
         fixedFromApi ? h("p", { class: "pl-hint", "data-key": "clash-fixed:" + day, text: "Aufstellung durch Clash bestätigt · Krieg läuft. Als gespielt wird der Tag erst nach Kriegsende übernommen." })

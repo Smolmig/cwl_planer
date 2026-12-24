@@ -4,7 +4,7 @@ import { createStore } from "./store.mjs";
 import { createThemeController } from "./theme.mjs";
 import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
-import { openDialog, button, enableSpotlight, iconButton, keepEmailField } from "./components/ui.mjs";
+import { openDialog, button, enableSpotlight, iconButton, keepEmailField, compactTiles } from "./components/ui.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
 import { topicsForContext, topicsFor, topicById, forRole } from "./help-content.mjs";
 import { createEmptySource, assertSource } from "./source.mjs";
@@ -48,7 +48,7 @@ export function initialState(opts = {}, source = createEmptySource()) {
   return {
     navMode: NAV_MODES.includes(opts.variant) ? opts.variant : "auto", variant: "A", playedDays: [],
     ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || (ws.clan ? "owner" : "guest")),
-    route: "plan", sub: null, themeMode: "dark", clans: source.clans.map(c => ({ ...c })),
+    route: "plan", sub: null, themeMode: "dark", compactTiles: compactTiles(), clans: source.clans.map(c => ({ ...c })),
     onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
     help: { query: "", topic: null }, goldpassTab: "cwl", updates: { query: "", status: "idle" }, install: { platform: null },
     // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
@@ -402,11 +402,13 @@ export async function mountPlanner(root, opts = {}) {
     if (next.storage !== s.guest.storage || next.savedAt !== s.guest.savedAt) store.set({ guest: next }, "silent");
   });
 
-  let onHash = null;
+  let onHash = null, onResize = null;
   try { // a failing mount must not leave its toast host or window listener behind (the loader falls back to the existing app)
   const applyHash = () => { const { route, sub } = parseHash(location.hash); store.set({ route, sub }); };
   onHash = () => { applyHash(); document.getElementById("pl-main")?.focus({ preventScroll: true }); window.scrollTo(0, 0); };
   window.addEventListener("hashchange", onHash);
+  onResize = () => { const c = compactTiles(); if (c !== store.get().compactTiles) store.set({ compactTiles: c }); }; // turning the phone can leave the compact tiles
+  window.addEventListener("resize", onResize);
   if (opts.route) location.hash = "#/" + opts.route;
   registry.subscribe(() => store.set(s => ({ extRev: (s.extRev || 0) + 1 })));
   // Sources backed by a live app (existing app profile): take over its data changes in place. Only data fields are replaced,
@@ -415,7 +417,7 @@ export async function mountPlanner(root, opts = {}) {
     let queued = false;
     source.subscribe(() => {
       if (queued) return; queued = true;
-      queueMicrotask(() => { queued = false; if (store.get().guest.source) return; const d = source.readWorkspace(); if (d && !d.clan) store.set({ loading: Boolean(d.loading) }); else if (d?.clan) { const cur = store.get(), other = d.scope != null && cur.scope != null && d.scope !== cur.scope; store.set({ ...d, role: ROLES.includes(d.role) ? d.role : cur.role, ...(other ? { kader: { ...cur.kader, selecting: false, selected: [] }, selectedDay: null } : {}) }); } });
+      queueMicrotask(() => { queued = false; if (store.get().guest.source) return; const d = source.readWorkspace(); if (d && !d.clan) store.set({ loading: Boolean(d.loading) }); else if (d?.clan) { const cur = store.get(), other = d.scope != null && cur.scope != null && d.scope !== cur.scope; store.set({ ...d, role: ROLES.includes(d.role) ? d.role : cur.role, ...(other ? { kader: { ...cur.kader, selecting: false, selected: [] }, selectedDay: null, tileOpen: null } : {}) }); } });
     });
   }
   source.notifications?.subscribe?.(() => store.set({ notifications: source.notifications.model() }));
@@ -428,7 +430,7 @@ export async function mountPlanner(root, opts = {}) {
   store.set({ route, sub });
   enableSpotlight(document.body);
   if (opts.dev) mountDevBar(ctx, store);
-  } catch (e) { if (onHash) window.removeEventListener("hashchange", onHash); toastHost.remove(); throw e; }
+  } catch (e) { if (onHash) window.removeEventListener("hashchange", onHash); if (onResize) window.removeEventListener("resize", onResize); toastHost.remove(); throw e; }
   const api = { store, ctx, refresher, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
   if (live && source.account) { window.CWLShellAccount = { open: () => ctx.navigate("clan-konto") }; document.documentElement.classList.add("pl-account-native"); syncInvite(); } // login, reset and invitations of the existing app open in the shell
   if (live) { // confirmations and short messages of the existing app (also in its hosted views) use the shell's dialog and toast

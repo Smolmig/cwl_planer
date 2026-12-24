@@ -2,7 +2,7 @@
 // from the existing app (source.summaryDetail = same model as the old view); unknown numbers stay "–", never 0. A source without that model
 // (preview) gets the same rows from the shell's own plan.
 import { h } from "../dom.mjs";
-import { surface, chip, field, emptyState, button, lockedPanel, pill } from "../components/ui.mjs";
+import { surface, chip, field, emptyState, button, lockedPanel, pill, donePill } from "../components/ui.mjs";
 import { planModel, rosterEmptyState } from "./plan.mjs";
 import { participants } from "../plan-adapter.mjs";
 
@@ -95,27 +95,28 @@ export function renderEinsaetze(ctx) {
         active ? button("Zurücksetzen", { variant: "quiet", key: "ein-reset", title: "Filter und Suche zurücksetzen", onClick: () => set({ query: "", legacy: "all", group: "all", progress: "all", medal: "all", sort: "default" }) }) : null),
       h("div", { class: "pl-sortbar" }, selects)));
   card.querySelector('[data-key="ein-filters"]').setAttribute("aria-expanded", String(o.filters));
+  const tapHint = state.compactTiles ? h("span", { class: "pl-tap-hint", text: "Antippen zeigt mehr" }) : null;
   // A line that is the same for every shown player reads once above the list.
   const common = d.cloud && d.rows.length > 1 && d.rows.every(r => cwlLine(r) === cwlLine(d.rows[0])) ? cwlLine(d.rows[0]) : null;
   card.append(h("div", { class: "pl-hint pl-ein-legend" }, h("b", { role: "status", "aria-live": "polite", text: `${d.rows.length} von ${d.total} Spielern` }), common ? [" · ", h("span", { "data-key": "ein-common", text: common })] : null,
-    unfold("ein-colors", "Farben erklärt", h("span", { "data-key": "ein-legend", text: d.legend }))));
+    tapHint, unfold("ein-colors", "Farben erklärt", h("span", { "data-key": "ein-legend", text: d.legend }))));
   page.append(card);
   if (!d.rows.length) { card.append(emptyState({ title: "Keine Spieler für diese Auswahl", message: "Suche oder Filter anpassen." })); return page; }
   const days = d.days;
   card.append(h("div", { class: "pl-sum-rows pl-tiles" }, d.rows.map(r => {
     const open = o.open === r.id, label = `Einsatztage für ${r.name} ${open ? "schließen" : "anzeigen"}`;
-    const meta = `${r.townHall ? `RH${r.townHall} · ` : ""}${r.fixed ? "Fix" : r.rotationLabel}${r.active ? ` · ${num(r.available)} von ${num(days)} Tagen verfügbar` : ""}`;
+    const rh = r.townHall ? `RH${r.townHall}` : "", meta = `${rh ? " · " : ""}${r.fixed ? "Fix" : r.rotationLabel}${r.active ? ` · ${num(r.available)} von ${num(days)} Tagen verfügbar` : ""}`;
     const a11y = d.cloud ? `${num(r.played)} Angriffe ausgeführt, ${num(r.open)} offen, ${num(r.unknown)} ungeklärt` : `${num(r.count)} von ${num(days)} Kriegstagen eingeplant`;
     const insights = [];
     if (d.cloud && !common) insights.push(h("span", { class: "pl-sum-cwl" }, cwlLine(r).split(" · ").flatMap((t, i) => [i ? " · " : null, h(i && (r.current?.executed || r.missed) ? "b" : "span", { class: /bestätigte Ausfälle/.test(t) ? "bad" : null, text: t })])));
     if (d.cloud && r.target) insights.push(h("span", { class: "pl-sum-target", text: r.target.status === "unknown" ? "Einsatzstand · Daten unklar" : `${r.target.source === "planned" ? "Im Plan: " : "Ziel: "}${num(r.played)}/${num(r.target.exact)} Einsätze · ${r.target.status === "reached" ? "erledigt" : "offen"}` }));
     if (r.goal) { insights.push(h("span", { class: "pl-sum-goal " + (r.goal.tone || ""), text: `CWL: ${r.goal.unknown ? "mind. " : ""}${num(r.goal.stars)}/8 ★ · ${r.goal.label}` }), h("span", { text: `${num(r.goal.attackCount)} Angriffe erfasst · ${num(r.goal.futureAttacks)} offen/geplant` })); }
     if (r.reserve) insights.push(h("span", { class: "pl-sum-reserve", title: "Ein vierter Einsatz erfordert bei einem festen Ziel eine Anpassung und einen manuellen Tausch", text: "Tag 7 als mögliche 8★-Reserve frei" }));
-    return h("div", { class: "pl-tile pl-sumrow", "data-key": "sum:" + r.id },
+    return h("div", { class: "pl-tile pl-sumrow" + (state.compactTiles ? " pl-tile-fold" : "") + (open ? " open" : ""), "data-key": "sum:" + r.id },
       h("button", { type: "button", class: "pl-sum-toggle", "aria-expanded": String(open), "aria-controls": open ? "ein-days-" + r.id : null, "aria-label": label, title: label, "data-key": "sum-toggle:" + r.id, onClick: () => set({ open: open ? null : r.id }) },
-        h("b", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-row-sub", text: meta })),
+        h("b", { class: "pl-row-title", text: r.name }), h("span", { class: "pl-row-sub" }, rh, h("span", { class: "pl-sum-meta", text: meta }))),
       h("div", { class: "pl-sum-numbers", "aria-label": `${a11y}, ${num(r.count)} gesamt` },
-        pill(`${d.cloud ? "Ausgeführt" : "Gespielt"} ${num(r.played)}`, r.played > 0 ? "good" : null, { class: "pl-sum-played", title: d.cloud ? "CWL-Angriffe tatsächlich ausgeführt" : "Tatsächlich gespielt" }),
+        pill(donePill(`${d.cloud ? "Ausgeführt" : "Gespielt"} ${num(r.played)}`), r.played > 0 ? "good" : null, { class: "pl-sum-played", title: d.cloud ? "CWL-Angriffe tatsächlich ausgeführt" : "Tatsächlich gespielt" }),
         pill(`${d.cloud ? "Offen" : "Geplant"} ${num(r.open)}`, r.open > 0 ? "gold" : null, { class: "pl-sum-planned", title: d.cloud ? "Geplante Einsätze ohne bestätigten Angriff" : "Noch geplant" }),
         pill(`${num(r.count)} gesamt`, null, { class: "pl-sum-total", title: "Gesamt: dokumentierte Einsätze und aktuelle Planung" })),
       h("span", { class: "pl-sum-dev" + (/\d/.test(r.deviation) ? " pl-sr" : ""), title: "Abweichung vom Durchschnitt der Rotationsspieler", text: r.deviation }),
