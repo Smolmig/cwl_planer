@@ -1,5 +1,5 @@
 // GENERIERT aus #view-help in cloud-app.html durch scripts/shell/extract-help.cjs. Nicht von Hand ändern.
-// Hilfetexte der bestehenden App, wortgleich (nur der Tabname „Mitglieder“ heißt hier „Kader“). Block: { p: Segmente } Absatz, { li: Segmente, n } Schritt; Segment: Text oder { b: Text } (fett).
+// Hilfetexte der bestehenden App, wortgleich (nur Orte, die in der Shell anders heißen, sind angepasst: „Mitglieder“ = „Kader“, Planungsmodus, Gruppenstand). Block: { p: Segmente } Absatz, { li: Segmente, n } Schritt; Segment: Text oder { b: Text } (fett).
 export const LEGACY_HELP = Object.freeze([
  {
   "id": "h01",
@@ -71,7 +71,7 @@ export const LEGACY_HELP = Object.freeze([
   "blocks": [
    {
     "p": [
-     "Unter Plan → Planungsmodus → Berechnungsdetails prüfen findest du „Warum diese Aufstellung?“. Wähle einen Kriegstag; die vorherige Veröffentlichung und das in Clash erfasste Team werden getrennt verglichen. Form, Einsatzzahlen, Vorgaben und Gegnerstichprobe beziehen sich auf den jeweiligen Berechnungszeitpunkt. Fehlende alte Begründungen werden nicht durch heutige Daten ersetzt. Ein niedrigerer Tageskostenwert ist nur ein Teil der gemeinsamen Mehrtagesoptimierung."
+     "Unter Kader → Planungsmodus → Berechnungsdetails prüfen findest du „Warum diese Aufstellung?“. Wähle einen Kriegstag; die vorherige Veröffentlichung und das in Clash erfasste Team werden getrennt verglichen. Form, Einsatzzahlen, Vorgaben und Gegnerstichprobe beziehen sich auf den jeweiligen Berechnungszeitpunkt. Fehlende alte Begründungen werden nicht durch heutige Daten ersetzt. Ein niedrigerer Tageskostenwert ist nur ein Teil der gemeinsamen Mehrtagesoptimierung."
     ]
    }
   ]
@@ -301,7 +301,7 @@ export const LEGACY_HELP = Object.freeze([
   "blocks": [
    {
     "p": [
-     "Während einer CWL führt „Kriegstage“ direkt zu den aktuellen Aufgaben; unter „Planungsmodus“ findest du Automatik und Leistungsmodus. Die Planfreigabe und Vorschläge verwaltest du ausschließlich bei „Kader“. Beim Übernehmen eines Vorschlags bleiben unabhängige neuere Änderungen erhalten. Hat sich dieselbe Einstellung oder die Kriegsphase geändert, prüfe den Vorschlag erneut. Bei ausreichend Platz stehen Tagesauswahl und Übersicht neben dem Kriegstag; auf schmaleren Fenstern bleibt der Kriegstag über die ganze Inhaltsbreite lesbar. Sind die CWL-Daten kurzzeitig nicht aktuell, bleibt der Planungsmodus sichtbar, Änderungen sind aber gesperrt, bis Daten und Zugriff wieder bestätigt sind. Der Gruppenstand bleibt bei den Kriegstagen. Im Vorbereitungstag zeigt „Aufstellung“ den Clash-Abgleich mit rot markierten Auswechselspielern; die Liste darüber nennt Raus und Rein, und beim Antippen einer roten Kachel erscheinen die möglichen Einwechselspieler. „In Clash“ zeigt die tatsächliche Aufstellung ohne Wechselmarkierungen. Bei aktivierter Automatik ist keine manuelle Vorschau erforderlich: Der sichtbare Planstatus zeigt, ob die serverseitige Berechnung vorliegt. Vor Wechseln immer die aktuellen Clash-Daten prüfen. Der Plan zeigt bekannte Gegner, Rathaus-Verteilungen und – soweit von Clash freigegeben – vorläufige Tagesaufstellungen. Wechselhinweise vergleichen Clash mit der Empfehlung und verändern deinen Plan nicht. Nach Kriegsende kann der Planer tatsächliche Aufstellungen übernehmen. ",
+     "Während einer CWL führt „Plan“ direkt zu den aktuellen Aufgaben; im „Kader“ unter „Planungsmodus“ findest du Automatik und Leistungsmodus. Die Planfreigabe und Vorschläge verwaltest du ausschließlich bei „Kader“. Beim Übernehmen eines Vorschlags bleiben unabhängige neuere Änderungen erhalten. Hat sich dieselbe Einstellung oder die Kriegsphase geändert, prüfe den Vorschlag erneut. Bei ausreichend Platz stehen Tagesauswahl und Übersicht neben dem Kriegstag; auf schmaleren Fenstern bleibt der Kriegstag über die ganze Inhaltsbreite lesbar. Sind die CWL-Daten kurzzeitig nicht aktuell, bleibt der Planungsmodus sichtbar, Änderungen sind aber gesperrt, bis Daten und Zugriff wieder bestätigt sind. Den Gruppenstand öffnest du im Plan ganz oben. Im Vorbereitungstag zeigt „Aufstellung“ den Clash-Abgleich mit rot markierten Auswechselspielern; die Liste darüber nennt Raus und Rein, und beim Antippen einer roten Kachel erscheinen die möglichen Einwechselspieler. „In Clash“ zeigt die tatsächliche Aufstellung ohne Wechselmarkierungen. Bei aktivierter Automatik ist keine manuelle Vorschau erforderlich: Der sichtbare Planstatus zeigt, ob die serverseitige Berechnung vorliegt. Vor Wechseln immer die aktuellen Clash-Daten prüfen. Der Plan zeigt bekannte Gegner, Rathaus-Verteilungen und – soweit von Clash freigegeben – vorläufige Tagesaufstellungen. Wechselhinweise vergleichen Clash mit der Empfehlung und verändern deinen Plan nicht. Nach Kriegsende kann der Planer tatsächliche Aufstellungen übernehmen. ",
      {
       "b": "Nach der CWL"
      },

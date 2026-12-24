@@ -249,6 +249,28 @@ test("Clash-Abgleich an der Aufstellung: gleiche Reihenfolge, Markierungen und E
  }finally{await browser.close();s.close()}
 });
 
+test("Vorbereitungstag: Spieler stehen immer da, Tauschkandidaten rot mit allen Werten, Antippen zeigt die Einwechselspieler mit Werten; CWL aktuell steht ueber den Kriegstagen",{timeout:420000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const page=await openLive(browser,s.address().port);await page.setViewportSize({width:390,height:844});await mountShell(page);await gotoPlan(page);
+  const top=sel=>page.evaluate(q=>document.querySelector(q).getBoundingClientRect().top,S+sel);
+  const order=[await top(bare("plan-season")),await top(bare("live-overview")),await top(".pl-planbar"),await top(".pl-daycard")];
+  assert.deepEqual(order,[...order].sort((a,b)=>a-b),"CWL aktuell, Uebersicht, Tagesauswahl, Kriegstag");
+  // ein eingeklappter, nur geplanter Tag blendet die Aufstellung des Vorbereitungstags nicht aus (wie die Altseite)
+  await page.locator(key("day:5")).click();await idle(page);await page.locator(key("lineup-toggle:5")).click();await idle(page);
+  assert.equal(await page.locator(S+".pl-lineup").isVisible(),false);
+  await page.locator(key("live-jump:preparation")).click();await idle(page);
+  assert.equal(await page.locator(S+".pl-lineup > li:visible").count(),4);assert.equal(await page.locator(key("lineup-toggle:3")).count(),0,"am Clash-Tag gibt es nichts einzuklappen");
+  await page.waitForFunction(()=>{const t=document.querySelector("#app-shell-root .pl-planbar").getBoundingClientRect().top;return t>=0&&t<150});
+  const look=await page.evaluate(()=>{const c=e=>getComputedStyle(e).backgroundColor,x=document.querySelector("#app-shell-root .pl-live-exit"),y=document.querySelector("#app-shell-root .pl-live-present");return{exit:c(x),present:c(y),perf:!!x.querySelector("[data-line=cwl-performance-schedule]"),h:[x,y].map(e=>Math.round(e.getBoundingClientRect().height)),over:document.documentElement.scrollWidth-innerWidth}});
+  assert.notEqual(look.exit,look.present,"rot hinterlegt");assert.equal(look.perf,true,"dieselben Werte wie jede andere Kachel");assert.equal(look.h[0],look.h[1],"gleich hohe Kacheln");assert.ok(look.over<=0);
+  await page.locator(S+".pl-live-exit").click();await idle(page);
+  const inc=page.locator(S+".pl-live-swap-panel .pl-live-incoming");
+  assert.match(norm(await inc.textContent()),/^Spieler 6.*RH.*offen.*↑ In Clash aufnehmen$/,"Einwechselspieler mit Rathaus und Einsaetzen");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
 test("Clash-Abgleich: stimmt die Aufstellung ueberein, stehen alle als bereits in Clash und es gibt keine Ersatzliste",{timeout:420000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
@@ -415,7 +437,7 @@ test("Plan: Einstieg „CWL aktuell“ zeigt denselben Hinweistext wie die Altse
   const legacy=await page.evaluate(()=>({hidden:document.getElementById("planCwlSeasonEntry").hidden,hint:document.getElementById("planCwlSeasonHint").textContent}));
   assert.equal(legacy.hidden,false);assert.match(legacy.hint,/^[A-ZÄÖÜ][a-zäöü]+ 20\d\d · \d+ von 7 Gegnern bekannt$|^[A-ZÄÖÜ][a-zäöü]+ 20\d\d · \d+ Clans/,"Monat Jahr · Stand (absolut)");
   await mountShell(page);await gotoPlan(page);
-  assert.equal(norm(await page.locator(key("plan-season")).textContent()),norm("Gruppenstand und Runden"+legacy.hint),"Hinweistext wie die Altseite");
+  assert.equal(norm(await page.locator(key("plan-season")).textContent()),norm("CWL aktuell · Gruppenstand"+legacy.hint),"Hinweistext wie die Altseite");
   await page.locator(key("plan-season")).click();await page.waitForSelector(key("season-caption"));await idle(page);
   assert.match(norm(await page.locator(key("season-caption")).textContent()),/aus Clash abgerufen/);
   // the old page hides the entry once the season is ignored; the shell follows the model

@@ -2,7 +2,7 @@
 "use strict";
 // Extracts the help text of the existing app (#view-help in cloud-app.html) into planner-ui/help-legacy.mjs, so the shell shows the SAME
 // content natively (no embedded old page). The text stays word for word; tests compare it with the old page (drift = red).
-// Only exception: references to the old tab name "Mitglieder" read "Kader", the name of that tab in the shell (renameTabRefs).
+// Only exception: references to the old tab name "Mitglieder" read "Kader", the name of that tab in the shell, and the place of the planning mode and the standing (renameTabRefs).
 // Usage: node scripts/shell/extract-help.cjs [--check]   (needs jsdom, as the other test tools)
 const fs = require("node:fs");
 const path = require("node:path");
@@ -10,7 +10,9 @@ const root = path.join(__dirname, "..", "..");
 const out = path.join(root, "planner-ui", "help-legacy.mjs");
 
 // Navigation references only; "Mitglieder" as the people of a clan stays.
-const renameTabRefs = s => s.replace(/„Mitglieder“/g, "„Kader“").replace(/Mitglieder(?=\s*→|-Tab\b)/g, "Kader").replace(/(Kaderempfehlungen unter )Mitglieder\b/g, "$1Kader");
+const renameTabRefs = s => s.replace(/„Mitglieder“/g, "„Kader“").replace(/Mitglieder(?=\s*→|-Tab\b)/g, "Kader").replace(/(Kaderempfehlungen unter )Mitglieder\b/g, "$1Kader")
+  // the planning mode is an area of the Kader page in the shell, not a second tab of the plan page
+  .replace("Unter Plan → Planungsmodus", "Unter Kader → Planungsmodus").replace("führt „Kriegstage“ direkt zu den aktuellen Aufgaben; unter „Planungsmodus“", "führt „Plan“ direkt zu den aktuellen Aufgaben; im „Kader“ unter „Planungsmodus“").replace("Der Gruppenstand bleibt bei den Kriegstagen.", "Den Gruppenstand öffnest du im Plan ganz oben.");
 
 function extract() {
   const { JSDOM } = require("jsdom");
@@ -55,7 +57,7 @@ function extract() {
 }
 
 function render(topics) {
-  return `// GENERIERT aus #view-help in cloud-app.html durch scripts/shell/extract-help.cjs. Nicht von Hand ändern.\n// Hilfetexte der bestehenden App, wortgleich (nur der Tabname „Mitglieder“ heißt hier „Kader“). Block: { p: Segmente } Absatz, { li: Segmente, n } Schritt; Segment: Text oder { b: Text } (fett).\nexport const LEGACY_HELP = Object.freeze(${JSON.stringify(topics, null, 1)});\n`;
+  return `// GENERIERT aus #view-help in cloud-app.html durch scripts/shell/extract-help.cjs. Nicht von Hand ändern.\n// Hilfetexte der bestehenden App, wortgleich (nur Orte, die in der Shell anders heißen, sind angepasst: „Mitglieder“ = „Kader“, Planungsmodus, Gruppenstand). Block: { p: Segmente } Absatz, { li: Segmente, n } Schritt; Segment: Text oder { b: Text } (fett).\nexport const LEGACY_HELP = Object.freeze(${JSON.stringify(topics, null, 1)});\n`;
 }
 
 if (require.main === module) {

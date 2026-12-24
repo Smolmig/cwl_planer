@@ -110,6 +110,7 @@ const L={root:"#planStrategicPilot",
 
 const rowsOf=(page,scope)=>page.evaluate(scope=>[...document.querySelectorAll(scope+" tbody tr")].map(tr=>[...tr.children].map(c=>c.textContent.replace(/\s+/g," ").trim()).join("|")),scope);
 
+const area=async page=>{await page.locator(key("kader-area:planung")).click();await idle(page)};   // Kader → Planungsmodus
 test("Kader-Phase: Kaderempfehlung nativ = bestehende Ansicht (Teilnahme, Vorschau, Filter, Sprung in die Mitgliederliste, Kontextwechsel); ohne Freigabe kein Bereich",{timeout:240000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
@@ -119,11 +120,12 @@ test("Kader-Phase: Kaderempfehlung nativ = bestehende Ansicht (Teilnahme, Vorsch
   assert.equal(await b.locator(key("strategic")).count(),0,"ohne Freigabe kein Bereich");
   assert.equal(await a.locator("#planStrategicPilot").evaluate(n=>n.hidden),true);
   for(const p of [a,b])await setCtx(p,"S=>S.roster()");
-  await b.waitForSelector(key("strategic"),{timeout:10000});await idle(b);
+  await b.waitForSelector(key("kader-area:planung"),{timeout:10000});assert.equal(await b.locator(key("strategic")).count(),0,"zuerst die Mitgliederliste");await area(b);
+  assert.equal(await b.locator(key("kader-q")).count(),0,"im Planungsmodus keine Liste darunter");
   assert.match(await b.locator(key("strat-summary")).textContent(),/^CWL-Kaderempfehlungen · Beta$/);
   assert.equal(await b.locator(key("strat-summary")).textContent(),await L.text(a,"#planStrategicPilot > summary"));
   // open both: same subtitle, status, button, steps
-  await a.evaluate(()=>{document.getElementById("membersRosterTab").click()});await b.locator(key("strat-summary")).click();await idle(b);
+  await a.evaluate(()=>{document.getElementById("membersRosterTab").click()});await idle(b);
   const same=async(label,pa,pb)=>assert.equal(norm(await pb()),norm(await pa()),label);
   await same("Untertitel",()=>L.text(a,".strategic-roster-intro"),()=>b.locator(key("strat-subtitle")).textContent());
   await same("Statuszeile",()=>L.text(a,"#strategicPilotStatus"),()=>b.locator(key("strat-status")).textContent());
@@ -169,7 +171,7 @@ test("Kader-Phase: Kaderempfehlung nativ = bestehende Ansicht (Teilnahme, Vorsch
   await b.locator('[data-key^="strat-jump:"]').first().click();await idle(b);
   assert.deepEqual(await a.evaluate(()=>window.__S.shown),[firstId.slice("strat-jump:".length)],"die Altansicht springt zu derselben Person");
   assert.equal(await b.locator(key("kader-q")).inputValue(),tag(Number(firstName.replace("Spieler ",""))+10),"Suche in der Mitgliederliste auf den Tag des Spielers gesetzt");
-  assert.equal(await b.locator(key("strat-step:result")).getAttribute("aria-pressed"),"true","Ergebnis bleibt sichtbar");
+  await area(b);assert.equal(await b.locator(key("strat-step:result")).getAttribute("aria-pressed"),"true","Ergebnis bleibt erhalten");
   // Planstand ändert sich: Vorschau wird verworfen, mit demselben Text
   for(const p of [a,b])await setCtx(p,"S=>({...S.ctx,token:'t2'})");await idle(b);
   await same("Planstand geändert",()=>L.text(a,"#strategicPilotStatus"),()=>b.locator(key("strat-status")).textContent());
@@ -201,7 +203,7 @@ test("Gemeinsame Teilnahme und Einstellungen: Modus, Automatik, Entwurf, gesperr
   const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/kader",'[data-key="kader-q"]');
   const shared="S=>S.roster({sharedParticipation:true,sharedMode:'balanced',canSetMode:true,settingsReady:true,automatic:false})";
   for(const p of [a,b])await setCtx(p,shared);
-  await b.waitForSelector(key("strategic"));await a.evaluate(()=>document.getElementById("membersRosterTab").click());await b.locator(key("strat-summary")).click();await idle(b);
+  await b.waitForSelector(key("kader-area:planung"));await a.evaluate(()=>document.getElementById("membersRosterTab").click());await area(b);
   const same=async(label,pa,pb)=>assert.equal(norm(await pb()),norm(await pa()),label);
   const both=async fn=>{await fn(a,"a");await fn(b,"b")};
   const text=(sa,sb)=>[()=>L.text(a,sa),()=>b.locator(key(sb)).textContent()];
@@ -262,16 +264,15 @@ test("Plan-Phase: Planungsmodus und Tagesstrategie nativ = bestehende Ansicht (B
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
   const a=await newPage(browser,s.address().port);await legacyView(a,"plan");
-  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/plan",".pl-planbar");
-  assert.equal(await b.locator(key("strategic")).count(),0,"ohne Freigabe kein Bereich auf dem Plan");
+  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/kader",'[data-key="kader-q"]');
+  assert.equal(await b.locator(key("strategic")).count(),0,"ohne Freigabe kein Bereich im Kader");
   for(const p of [a,b])await setCtx(p,"S=>S.dailyCtx()");
-  await b.waitForSelector(key("strategic"));await idle(b);await L.open(a);
+  await b.waitForSelector(key("kader-area:planung"));await area(b);await L.open(a);
   const same=async(label,pa,pb)=>assert.equal(norm(await pb()),norm(await pa()),label);
   const text=(sa,sb)=>[()=>L.text(a,sa),()=>b.locator(key(sb)).textContent()];
   await same("Titel",...text("#planStrategicPilot > summary","strat-summary"));assert.equal(norm(await b.locator(key("strat-summary")).textContent()),"Planungsmodus · Leistung");
   await same("Untertitel",...text(".strategic-roster-intro","strat-subtitle"));assert.equal(norm(await b.locator(key("strat-subtitle")).textContent()),"Automatik und Modus · Beta");
   assert.equal(await b.locator(key("strat-draft")).isHidden(),true,"keine Kaderfelder im Spiel");
-  assert.equal(await b.locator(key("strategic")).evaluate(n=>n.open),true,"im Plan standardmäßig offen");
   // Vorschau
   await a.locator("#strategicPilotCalculate").click();await b.locator(key("strat-calc")).click();
   await a.waitForSelector("#strategicPilotResults .strategic-decision-details");await b.waitForSelector(key("strat-decision"));await idle(b);
@@ -327,10 +328,10 @@ test("Veröffentlichte Begründung, Berechnung läuft, Fehler: wie die bestehend
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
   const a=await newPage(browser,s.address().port);await legacyView(a,"plan");
-  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/plan",".pl-planbar");
+  const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/kader",'[data-key="kader-q"]');
   const published="S=>S.dailyCtx({automatic:true,canPublish:false,publishedDecision:S.trace(),publishedRepair:{day:2,startAt:Date.now()+600000,lastChange:{observedAt:Date.now()-5000,added:['s'],removed:['g'],explanation:{minimumSwaps:3,requiredRemovals:[{id:'g',reason:'not_eligible'}],requiredAdditions:[{id:'s',reason:'fixed'}],otherNecessarySwaps:1}}}})";
   for(const p of [a,b])await setCtx(p,published);
-  await b.waitForSelector(key("strategic"));await idle(b);await L.open(a);
+  await b.waitForSelector(key("kader-area:planung"));await area(b);await L.open(a);
   const clean=t=>norm(String(t).replace(/[⚠✓]/g,"")).replace(/\s/g,"");
   const text=(sa,sb)=>[()=>L.text(a,sa),()=>b.locator(key(sb)).textContent()];
   assert.equal(norm(await b.locator(key("strat-summary")).textContent()),"Planungsmodus · Leistung · Auto");assert.equal(norm(await a.evaluate(()=>document.querySelector("#planStrategicPilot > summary").textContent)),"Planungsmodus · Leistung · Auto");
@@ -400,7 +401,7 @@ test("Echte Cloud-Brücke: Beta-Freigabe ist clan- und rollenbezogen; fremder Ko
    await mountShell(page);
    for(const [hash,sel] of [["#/kader",'[data-key="kader-q"]'],["#/plan",'h1:has-text("CWL-Plan")']]){
     await go(page,hash,sel);
-    assert.equal(await page.locator(key("strategic")).count(),scenario.allowed&&hash==="#/kader"?1:0,JSON.stringify(scenario)+" "+hash);
+    assert.equal(await page.locator(key("kader-area:planung")).count(),scenario.allowed&&hash==="#/kader"?1:0,JSON.stringify(scenario)+" "+hash);
    }
    assert.deepEqual(await page.evaluate(async()=>{
     const api=window.CWLCloud.strategic,expected={key:"fremder-clan",token:"fremd",settingsToken:"fremd",sharedMode:"balanced"};
@@ -424,7 +425,7 @@ test("Freigabe-Sperre der bestehenden App gilt unverändert: ohne Freigabe liefe
    assert.equal(await page.evaluate(()=>typeof window.CWLCloud.strategic?.context),"function","Brücke vorhanden");
    assert.equal(await page.evaluate(()=>window.CWLCloud.strategic.context()),null,"ohne Staging-Schalter und Serverfreigabe kein Kontext ("+role+")");
    await mountShell(page);
-   for(const [hash,sel] of [["#/kader",'[data-key="kader-q"]'],["#/plan",".pl-planbar"]]){await go(page,hash,sel);assert.equal(await page.locator(key("strategic")).count(),0,"kein Bereich auf "+hash+" ("+role+")")}
+   for(const [hash,sel] of [["#/kader",'[data-key="kader-q"]'],["#/plan",".pl-planbar"]]){await go(page,hash,sel);assert.equal(await page.locator(key("strategic")).count()+await page.locator(key("kader-area:planung")).count(),0,"kein Bereich auf "+hash+" ("+role+")")}
    assert.equal(await page.evaluate(async()=>{const {createLegacySource}=await import("./shell-legacy-source.mjs?v="+window.CWLLegacy.version);const src=createLegacySource(window);const w={};delete window.CWLCloud.strategic;const c=src.strategic.context();const p=await src.strategic.load().then(()=>"ok",e=>e.message);return [c,p].join("|")}),"|strategic_unavailable","ohne Brücke: kein Kontext, Aufrufe lehnen ab");
    assert.deepEqual(page.errors,[]);await ctx.close();
   }
@@ -437,7 +438,7 @@ test("Randfälle der Steuerung (absolute Sollwerte): Reserve nie negativ, Antwor
   const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/kader",'[data-key="kader-q"]');
   const st=k=>b.locator(key(k));
   const metrics=()=>b.evaluate(()=>[...document.querySelectorAll('#app-shell-root [data-key=strat-metric]')].map(m=>m.children[0].textContent+"="+m.children[1].textContent));
-  await setCtx(b,"S=>S.roster()");await b.waitForSelector(key("strategic"));await st("strat-summary").click();await idle(b);
+  await setCtx(b,"S=>S.roster()");await b.waitForSelector(key("kader-area:planung"));await area(b);
   // 10 von 18 zugesagt, 15 Plätze: die bestätigte Reserve ist 0, nie negativ
   await st("strat-step:participation").click();await idle(b);
   for(let i=0;i<10;i++)await st("strat-answer:m"+i).selectOption("yes");await idle(b);
@@ -469,20 +470,19 @@ test("Randfälle der Steuerung (absolute Sollwerte): Reserve nie negativ, Antwor
   await setCtx(b,"S=>({...S.ctx,stale:false,ready:true})");await idle(b);
   // Sprung aus der Tabelle: die Mitgliederliste zeigt alle Spieler (ein zuvor gesetzter Filter „Nicht dabei“ wird aufgehoben)
   await st("strat-calc").click();await b.waitForSelector('[data-key^="strat-jump:"]');await idle(b);
-  await st("kader-f:out").click();await idle(b);assert.equal(await st("kader-f:out").getAttribute("aria-selected"),"true");
+  await st("kader-area:list").click();await idle(b);await st("kader-f:out").click();await idle(b);assert.equal(await st("kader-f:out").getAttribute("aria-selected"),"true");await area(b);
   await b.locator('[data-key^="strat-jump:"]').first().click();await idle(b);
-  assert.equal(await st("kader-f:all").getAttribute("aria-selected"),"true","Filter auf „Alle“");
+  assert.equal(await st("kader-f:all").getAttribute("aria-selected"),"true","Filter auf „Alle“");await area(b);
   // Moduswechsel setzt zurück: anderer Clan, Auswahl wieder „Ausgewogen“
   await setCtx(b,"S=>S.roster({key:'k3'})");await idle(b);
-  if(!await st("strategic").evaluate(n=>n.open))await st("strat-summary").click();
   await st("strat-mode").selectOption("performance");assert.equal(await st("strat-mode").inputValue(),"performance");
   await setCtx(b,"S=>S.roster({key:'k4'})");await idle(b);
   assert.equal(await st("strat-mode").inputValue(),"balanced","neuer Clan: Standardmodus");
   assert.deepEqual(b.errors,[]);
 
   // ---- Plan-Phase: Beschriftung, harte Vorgaben, Formangabe, Singular, Übernahme gesperrt solange sie läuft
-  await go(b,"#/plan",".pl-planbar");
-  await setCtx(b,"S=>S.dailyCtx({role:'vice',canPublish:true})");await b.waitForSelector(key("strategic"));await idle(b);
+  await go(b,"#/kader",'[data-key="kader-q"]');
+  await setCtx(b,"S=>S.dailyCtx({role:'vice',canPublish:true})");await area(b);
   await b.evaluate(()=>{window.__S.result=m=>{const d=window.__S.daily(m);const ps=d.rest.decisionDetails.days[0].players;ps[0].rule="not_eligible";ps[1].rule="fixed";return d}});
   await st("strat-calc").click();await b.waitForSelector(key("strat-publish"));await idle(b);
   assert.equal(norm(await st("strat-publish").textContent()),"Aufstellung übernehmen","Vize ohne Entwurf: normale Übernahme");
@@ -510,10 +510,10 @@ test("Bilder: Intelligenter Planer im Rahmen der Shell",{timeout:420000,skip:!pr
   const b=await newPage(browser,s.address().port);await mountShell(b);await go(b,"#/kader",'[data-key="kader-q"]');
   const shoot=async name=>{for(const [w,h] of [[390,844],[1440,900],[2560,1200]])for(const th of ["dark","light"]){await b.setViewportSize({width:w,height:h});await b.evaluate(t=>{document.documentElement.dataset.theme=t},th);await b.waitForTimeout(250);
    await b.locator(key("strategic")).screenshot({path:process.env.CWL_SHOT+"-"+name+"-"+w+"-"+th+".png"})}};
-  await setCtx(b,"S=>S.roster()");await b.waitForSelector(key("strategic"));await b.locator(key("strat-summary")).click();await idle(b);
+  await setCtx(b,"S=>S.roster()");await b.waitForSelector(key("kader-area:planung"));await area(b);
   await b.locator(key("strat-step:participation")).click();await idle(b);for(let i=0;i<15;i++)await b.locator(key("strat-answer:m"+i)).selectOption("yes");await idle(b);await shoot("kader-teilnahme");
   await b.locator(key("strat-step:config")).click();await b.locator(key("strat-calc")).click();await b.waitForSelector(key("strat-table"));await idle(b);await shoot("kader-ergebnis");
-  await go(b,"#/plan",".pl-planbar");await setCtx(b,"S=>S.dailyCtx()");await b.waitForSelector(key("strategic"));await idle(b);
+  await setCtx(b,"S=>S.dailyCtx()");await b.waitForSelector(key("strategic"));await idle(b);
   await b.locator(key("strat-calc")).click();await b.waitForSelector(key("strat-decision"));await idle(b);await shoot("plan-tagesstrategie");
  }finally{await browser.close();s.close()}
 });

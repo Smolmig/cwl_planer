@@ -8464,7 +8464,8 @@ window.CWLLegacy={
   const cloud=window.CWLCloud,mm=planManageModel(),performance={};
   try{const progress=currentCwlDisplayProgress();for(const m of allKnownMembers())performance[m.id]=memberCompactPerformanceModel(m,progress)}catch(e){console.warn("Plan-Leistungsanzeige nicht lesbar",e)}
   let stored=null;try{stored=JSON.parse(localStorage.getItem(UI_SETTINGS_KEY)||"{}").dayViewMode||null}catch{}
-  return{status:document.getElementById("cwlStatus")?.textContent||"",manage:{visible:!mm.hidden,label:mm.label},apiLinked:!!cloud?.active&&!!cloud.hasApiClan?.(),
+  const published=document.getElementById("strategicPublishedStatus");
+  return{status:document.getElementById("cwlStatus")?.textContent||"",planning:published&&!published.hidden?{state:published.dataset.planStatus||"idle",text:document.getElementById("strategicPublishedText")?.textContent||""}:null,manage:{visible:!mm.hidden,label:mm.label},apiLinked:!!cloud?.active&&!!cloud.hasApiClan?.(),
    metric:{enabled:!!cloud?.active,value:planMetric()},dayView:stored==="all"||stored==="single"?stored:"single",
    liveRefresh:!!(cloud?.active&&cloud.getActiveClanId?.()&&cloud.getActiveClanTag?.()),performance}
  },

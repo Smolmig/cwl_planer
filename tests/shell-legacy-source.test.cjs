@@ -742,7 +742,8 @@ test("3c: Planfreigabe und Vorschlaege in der Shell: Owner uebernimmt/lehnt ab/g
    const page=await withMounted(browser,s.address().port);
    await installCloud(page,"{isPlanLocked:()=>true,isOwner:()=>"+(role==="owner")+",isViewer:()=>"+(role==="viewer")+",getSaveStatus:()=>({text:'Cloud: gespeichert'}),calls:[],getReviewDraft:()=>("+review+"),toggleReviewRelease:async function(){this.calls.push('toggle');return{ok:true}},decideSuggestion:async function(id,a){this.calls.push(a+':'+id);return a==='accept'?{ok:false,reason:'failed',message:'Vorschlag veraltet'}:{ok:true}}}");
    await mountShell(page);
-   await page.evaluate(()=>{location.hash="#/plan"});await page.waitForFunction(()=>window.__planner.store.get().route==="plan");await page.evaluate(()=>window.__planner.whenIdle?.());
+   await page.evaluate(()=>{location.hash="#/kader"});await page.waitForFunction(()=>window.__planner.store.get().route==="kader");await page.evaluate(()=>window.__planner.whenIdle?.());
+   const toggle=page.locator('#app-shell-root [data-key="review-toggle"]');if(await toggle.count()){assert.equal(await toggle.getAttribute("aria-expanded"),"false","zu Beginn eingeklappt");await toggle.click();await page.evaluate(()=>window.__planner.whenIdle?.())}
    return page;
   };
   // owner
@@ -750,6 +751,10 @@ test("3c: Planfreigabe und Vorschlaege in der Shell: Owner uebernimmt/lehnt ab/g
   assert.equal(await page.locator('#app-shell-root [data-key="sug:s1"]').count(),1);
   assert.match(await page.locator('#app-shell-root [data-key="sug-changes:s1"]').innerText(),/Max statt Tom/);
   assert.match(await page.locator('#app-shell-root [data-key="release-toggle"]').innerText(),/Plan wieder öffnen/);
+  // the plan page only announces waiting suggestions and leads to the Kader page
+  await page.locator('#app-shell-root [data-key="review-toggle"]').click();await page.evaluate(()=>{location.hash="#/plan"});await page.locator('#app-shell-root [data-key="to-suggestions"]').waitFor();
+  assert.equal(await page.locator('#app-shell-root [data-key="release-toggle"]').count(),0,"keine Planfreigabe auf der Plan-Seite");
+  await page.locator('#app-shell-root [data-key="to-suggestions"]').click();await page.locator('#app-shell-root [data-key="sug:s1"]').waitFor();
   await page.locator('#app-shell-root [data-key="sug-reject:s1"]').click();
   await page.locator('#app-shell-root [data-key="release-toggle"]').click();
   await page.locator('#app-shell-root [data-key="sug-accept:s1"]').click();
@@ -771,10 +776,10 @@ test("3c: Planfreigabe und Vorschlaege in der Shell: Owner uebernimmt/lehnt ab/g
   await page.context().close();
   // viewer / paused: no panel
   page=await scenario("viewer","{isEditor:false,isOwner:false,paused:false,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:0,suggestions:[]}");
-  assert.equal(await page.locator('#app-shell-root [data-key="review-hint"]').count(),0);
+  assert.equal(await page.locator('#app-shell-root [data-key="review-toggle"]').count(),0);
   await page.context().close();
   page=await scenario("owner","{isEditor:false,isOwner:true,paused:true,planReleased:true,hasDraft:false,changes:[],planningOk:true,pending:0,suggestions:[]}");
-  assert.equal(await page.locator('#app-shell-root [data-key="review-hint"]').count(),0,"nach CWL-Ende pausiert die Freigabe");
+  assert.equal(await page.locator('#app-shell-root [data-key="review-toggle"]').count(),0,"nach CWL-Ende pausiert die Freigabe");
   await page.context().close();
  }finally{await browser.close();s.close()}
 });
