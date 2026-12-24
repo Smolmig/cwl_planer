@@ -94,7 +94,7 @@ test("Genannte Werte entsprechen den Berechnungen der App",async()=>{
  const promotion=text("promotion");
  for(const part of [
   rule("performance_min_days")+" bestätigte Clantage",rule("performance_min_attacks")+" belegte Angriffe",
-  rule("performance_three_star_percent")+" % Dreierquote","von "+rule("performance_lookback_days")+" Tagen",
+  rule("performance_three_star_percent")+" % Hitrate","von "+rule("performance_lookback_days")+" Tagen",
   rule("loyalty_min_days")+" Clantage",rule("loyalty_min_donations")+" nachweislich",
   "an "+rule("loyalty_min_active_days")+" Tagen","von "+rule("loyalty_lookback_days")+" Tagen",
  ])assert.ok(promotion.includes(part),part);

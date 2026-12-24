@@ -15,9 +15,9 @@ export const CATEGORIES = Object.freeze([
   { id: "plan", title: "CWL planen", sub: "Mitglieder, Regeln und Aufstellung" },
   { id: "war", title: "Während der CWL", sub: "Vorbereitung, Kriegstag, Saison" },
   { id: "summary", title: "Einsätze", sub: "Verteilung, Fairness, 8 Sterne" },
-  { id: "stats", title: "Statistik und Form", sub: "Formwert, Dreierquote, Vergleiche" },
+  { id: "stats", title: "Statistik und Form", sub: "Hitrate, Form, Vergleiche" },
   { id: "clan", title: "Gemeinsam planen", sub: "Zugänge, Freigaben, Hinweise" },
-  { id: "management", title: "Clanverwaltung", sub: "Ränge und Fehlangriffe prüfen" },
+  { id: "management", title: "Clanverwaltung", sub: "Ränge und verpasste Angriffe prüfen" },
   { id: "goldpass", title: "Goldpass und Grind", sub: "Verlosungen" },
   { id: "data", title: "Daten sichern", sub: "Backup, Import, Archiv" },
   { id: "app", title: "App und Darstellung", sub: "Installieren, Design, Updates" },
@@ -31,7 +31,7 @@ export const GUEST_EXTRAS = Object.freeze({
   title: "Das bekommst du mit Anmeldung zusätzlich",
   items: [
     "Mitglieder, Rathäuser und Kriege kommen automatisch aus Clash of Clans.",
-    "Statistik: Wer trifft wie gut und wer ist in Form?",
+    "Statistik: Hitrate und Form jedes Spielers.",
     "Gemeinsam planen mit Vizes und Beobachtern.",
     "Im Archiv auch die Gruppenergebnisse früherer CWL-Monate aus Clash.",
   ],
@@ -272,7 +272,7 @@ export const TOPICS = Object.freeze([
       { list: [
         "Unter „Unser Team“ und „Gegner“ erscheinen 1. und 2. Angriff, sobald Clash sie meldet.",
         "Ein fehlender Eintrag ist noch kein verpasster Angriff.",
-        "„Top-Angriff“ ist die beste belegte Leistung nach Sternen und Schaden, nicht die Clash-Auszeichnung.",
+        "„Top-Angriff“ ist die beste belegte Leistung nach Sternen und Zerstörung, nicht die Clash-Auszeichnung.",
       ] },
     ],
     keywords: ["cw", "kriegsstand", "sterne", "zerstörung", "heroisch"] },
@@ -326,7 +326,7 @@ export const TOPICS = Object.freeze([
     blocks: [
       { terms: [
         ["[[Überblick]]", "Wie läuft es gerade? Clankrieg und CWL der letzten 30 Tage. Bei „Spieler im Fokus“ wechselt die Auswahl bei Gleichstand täglich."],
-        ["[[CW & CWL]]", "Wer trifft wie gut? Alle Spieler als Liste, nach Zeitraum und Rathaus filterbar."],
+        ["[[CW & CWL]]", "Hitrate, Sterne und verpasste Angriffe aller Spieler, nach Zeitraum und Rathaus filterbar."],
         ["[[Spielerform]]", "Wer ist gerade in Form? Formwert und Rangfolge."],
         ["[[Vergleiche]]", "Zwei Spieler oder zwei Zeiträume nebeneinander."],
         ["[[Verlauf & Kriegsarchiv]]", "Jeder einzelne Krieg mit Aufstellung und Angriffen."],
@@ -336,12 +336,13 @@ export const TOPICS = Object.freeze([
     ],
     keywords: ["reiter", "tabs", "überblick", "profil", "verlauf", "kriegsarchiv"], related: ["form", "stat-values"] },
   { id: "form", cat: "stats", title: "Was ist der Formwert?", views: ["stats:form", "stats", "members"], who: "cloud",
-    summary: "Eine Zahl bis 100: Wie stark und wie verlässlich hat jemand zuletzt angegriffen?",
+    summary: "Eine verfeinerte Hitrate bis 100: Wie gut ist jemand gerade in Form?",
     blocks: [
+      { p: "Die Hitrate sagt nur, wie viele der gemachten Angriffe drei Sterne geholt haben. Der Formwert berücksichtigt zusätzlich, gegen welches Rathaus es ging, wie viele Angriffe es waren und ob jemand seine Angriffe nutzt." },
       { p: "Formwert = 65 % Angriffsleistung + 35 % Zuverlässigkeit. Je höher, desto besser." },
       { p: "Gezählt werden Clankriege und CWL der letzten 30 Tage. In der [[Spielerform]] kannst du auch 90 oder 180 Tage oder nur die CWL wählen." },
       { terms: [
-        ["Leistung", "Wie oft gelingen drei Sterne gegen ein gleich hohes Rathaus? Angriffe auf höhere oder niedrigere Rathäuser zählen hier nicht."],
+        ["Leistung", "Die Hitrate gegen gleiche Rathäuser: Wie oft gelingen drei Sterne gegen ein gleich hohes Rathaus? Angriffe auf höhere oder niedrigere Rathäuser zählen hier nicht. 1 oder 2 Sterne zählen nicht als Treffer, auch nicht mit 99 %."],
         ["Zuverlässigkeit", "Wie viele der eigenen Angriffe wurden genutzt? Hier zählt jedes Gegner-Rathaus."],
       ] },
       { calc: ["Beispiel für die letzten 30 Tage",
@@ -351,9 +352,9 @@ export const TOPICS = Object.freeze([
         ["Zuverlässigkeit zählt 35 %: 95 × 0,35", "33,25"],
         ["Formwert: zusammen 64,45, gerundet", "64"]] },
       { head: "Warum ist die Leistung 48 und nicht 67?" },
-      { p: "8 von 12 sind zwar 67 %. Bei wenigen Angriffen rechnet die App aber vorsichtiger, damit ein kurzer Lauf nicht überschätzt wird: 4 Dreier aus 4 Angriffen ergeben Leistung 71, nicht 100. Je mehr Angriffe vorliegen, desto näher rückt die Leistung an die Dreierquote." },
+      { p: "Die Hitrate wäre hier 67 % (8 von 12). Bei wenigen Angriffen rechnet die App aber vorsichtiger, damit ein kurzer Lauf nicht überschätzt wird: 4 Dreier aus 4 Angriffen ergeben Leistung 71, nicht 100. Je mehr Angriffe vorliegen, desto näher rückt die Leistung an diese Hitrate." },
     ],
-    keywords: ["form", "formwert", "formrang", "leistung", "zuverlässigkeit", "berechnung", "formel", "bewertung", "punkte"], related: ["form-rank", "stat-values"] },
+    keywords: ["form", "formwert", "formrang", "hitrate", "leistung", "zuverlässigkeit", "berechnung", "formel", "bewertung", "punkte"], related: ["form-rank", "stat-values"] },
   { id: "form-rank", cat: "stats", title: "Formrang, Trend und „≈“", views: ["stats:form", "stats"], who: "cloud", go: "stats",
     summary: "Wann jemand in der Spielerform einen Platz bekommt und was die Zusätze bedeuten.",
     blocks: [
@@ -366,21 +367,21 @@ export const TOPICS = Object.freeze([
       ] },
     ],
     keywords: ["rang", "platz", "rangliste", "trend", "vorläufig", "nur leistung", "gute basis", "form"], related: ["form"] },
-  { id: "stat-values", cat: "stats", title: "Was bedeuten Dreierquote, Ø Sterne und Verpasst?", views: ["stats:players", "stats:overview", "stats"], who: "cloud", go: "stats",
+  { id: "stat-values", cat: "stats", title: "Was bedeuten Hitrate, Ø Sterne und Verpasst?", views: ["stats:players", "stats:overview", "stats"], who: "cloud", go: "stats",
     summary: "Die Zahlen in den Spielerlisten, kurz erklärt.",
     blocks: [
       { terms: [
         ["[[AG]]", "Angriffe. „12 AG“ heißt: Zwölf Angriffe stecken in der Auswertung."],
-        ["[[Dreierquote]]", "Anteil der Angriffe mit drei Sternen. 8 von 12 sind 67 %."],
+        ["Hitrate", "Anteil der 3-Sterne-Angriffe an den gemachten Angriffen. 8 von 12 sind 67 %. In den Listen heißt die Spalte [[Dreierquote]], an anderen Stellen [[3★-Quote]]."],
         ["[[Ø Sterne]]", "Ø heißt Durchschnitt: durchschnittlich erreichte Sterne pro Angriff."],
         ["[[Ø Zerstörung]]", "Wie viel Prozent der gegnerischen Basis im Schnitt zerstört wurden."],
         ["[[Verpasst]]", "Angriffe, die im Zeitraum nicht genutzt wurden, egal gegen welches Rathaus."],
         ["RH", "Rathaus."],
       ] },
       { p: "Voreingestellt sind die letzten 30 Tage, Clankriege und CWL zusammen, gegen alle Gegner. Unter [[Filter]] wählst du zum Beispiel nur gleich hohe Rathäuser. Der Formwert zählt für die Leistung immer nur diese." },
-      { note: "Unter sechs Angriffen sagt eine Quote noch wenig aus." },
+      { note: "Unter sechs Angriffen sagt die Hitrate noch wenig aus." },
     ],
-    keywords: ["dreierquote", "dreier", "sterne", "zerstörung", "verpasst", "ag", "rh", "filter", "quote"], related: ["form", "evidence"] },
+    keywords: ["hitrate", "triple", "3 sterne", "dreierquote", "dreier", "sterne", "zerstörung", "verpasst", "ag", "rh", "filter", "quote"], related: ["form", "evidence"] },
   { id: "evidence", cat: "stats", title: "Warum steht da ein Strich statt 0?", views: ["summary", "stats"], who: "cloud",
     summary: "Was die App nicht sicher weiß, zählt sie nicht als 0.",
     blocks: [
@@ -410,7 +411,7 @@ export const TOPICS = Object.freeze([
       { p: "Unter [[Vergleiche]] gibt es vier Arten:" },
       { terms: [
         ["[[Spielerduell]]", "Zwei Spieler nebeneinander, wahlweise [[Nur gleiches RH]] oder [[Alle Gegner]]."],
-        ["[[Angriffe nach Rathaus]]", "Wie erfolgreich ist der ganze Clan gegen niedrigere, gleiche oder höhere Rathäuser?"],
+        ["[[Angriffe nach Rathaus]]", "Die Hitrate des ganzen Clans gegen niedrigere, gleiche und höhere Rathäuser."],
         ["[[Ranked-Duell]]", "Zwei Spieler aus derselben Liga und Turnierwoche."],
         ["[[Zeitraumvergleich]]", "Der jetzige Zeitraum gegen den gleich langen davor, für den Clan oder einen Spieler."],
       ] },
@@ -491,12 +492,12 @@ export const TOPICS = Object.freeze([
 
   // ---------------------------------------------------------------- Clanverwaltung
   { id: "management", cat: "management", title: "Clanverwaltung: Überblick", views: ["management"], who: "owner", go: "management",
-    summary: "Belegte Hinweise zu Rängen und Fehlangriffen. Du entscheidest und änderst in Clash.",
+    summary: "Belegte Hinweise zu Rängen und verpassten Angriffen. Du entscheidest und änderst in Clash.",
     blocks: [
       { list: [
         "Du findest sie unter [[Mehr]] → [[Clanverwaltung]].",
         "[[Handlungsbedarf]] mit Übersicht, Ränge, Clankriege und CWL.",
-        "Die Übersicht zählt jede Person einmal; offene Fälle zählen jede Rangprüfung und jeden Krieg mit Fehlangriff.",
+        "Die Übersicht zählt jede Person einmal; offene Fälle zählen jede Rangprüfung und jeden Krieg mit einem verpassten Angriff.",
         "„Mindestens“ heißt: Eine Information fehlt, es können auch mehr Fälle sein.",
         "[[Mitgliedsmerkmale]] für Discord und Mehrfachaccounts, [[Regeln]] für eure Kriterien.",
       ] },
@@ -506,7 +507,7 @@ export const TOPICS = Object.freeze([
   { id: "promotion", cat: "management", title: "Wann wird eine Beförderung vorgeschlagen?", views: ["management"], who: "owner",
     summary: "Nur bei genügend belegter Clanzeit und Leistung oder, optional, Treue.",
     blocks: [
-      { p: "Leistungsweg (Standardwerte, je Clan änderbar): mindestens 14 bestätigte Clantage und 10 belegte Angriffe mit 80 % Dreierquote im Zeitraum von 14 Tagen." },
+      { p: "Leistungsweg (Standardwerte, je Clan änderbar): mindestens 14 bestätigte Clantage und 10 belegte Angriffe mit mindestens 80 % Hitrate im Zeitraum von 14 Tagen." },
       { p: "Treueweg (standardmäßig aus): 60 Clantage, 50 nachweislich hinzugekommene Spenden an 3 Tagen innerhalb von 30 Tagen. Zusätzlich muss in den letzten 14 Tagen ein Spendenzuwachs belegt sein." },
       { list: [
         "Beförderungen werden nur für den Rang Mitglied vorgeschlagen, nicht für Älteste, Vizes oder Clanführer.",
@@ -524,9 +525,9 @@ export const TOPICS = Object.freeze([
     summary: "Nur vollständig belegte Kriege der letzten 90 Tage zählen.",
     blocks: [
       { list: [
-        "Clankriege: 2 Angriffe je Spieler. 0 von 2 oder Fehlangriffe in zwei aufeinanderfolgenden Kriegen können bei Ältesten „Degradierung prüfen“ auslösen.",
+        "Clankriege: 2 Angriffe je Spieler. 0 von 2 oder verpasste Angriffe in zwei aufeinanderfolgenden Kriegen können bei Ältesten „Degradierung prüfen“ auslösen.",
         "Bei Mitgliedern führt ein Krieg mit 0 von 2 zu „Verwarnung prüfen“, sonst erscheint „Fehlangriff prüfen“.",
-        "CWL: 1 Angriff je Krieg. Zwei aufeinanderfolgende bestätigte Fehlangriffe eines Ältesten lösen „Degradierung prüfen“ aus. Importierte Kriege zählen dabei nicht.",
+        "CWL: 1 Angriff je Krieg. Zwei aufeinanderfolgende bestätigte verpasste Angriffe eines Ältesten lösen „Degradierung prüfen“ aus. Importierte Kriege zählen dabei nicht.",
         "Du kannst Fälle quittieren, entschuldigen und mit [[Prüfung wieder öffnen]] zurückholen; der Verlauf bleibt sichtbar.",
       ] },
       { p: "Unvollständige und alte unbekannte Kriege bewertet die App nicht. Fällt ein Abruf aus, entsteht keine künstliche Null." },
@@ -538,8 +539,8 @@ export const TOPICS = Object.freeze([
     summary: "Lose nach tatsächlichen Angriffen, Ziehung nur einmal.",
     blocks: [
       { list: [
-        "Empfohlene Vorlage: 1 Los je ausgeführtem Angriff und 3 Zusatzlose je Dreier. Startlose gibt es einmal je Teilnehmer.",
-        "Mindestleistung, Ausschluss bei bestätigten Fehlangriffen und eine Ausnahme dafür sind einstellbar.",
+        "Empfohlene Vorlage: 1 Los je ausgeführtem Angriff und 3 Zusatzlose je 3-Sterne-Angriff. Startlose gibt es einmal je Teilnehmer.",
+        "Mindestleistung, Ausschluss bei bestätigten verpassten Angriffen und eine Ausnahme dafür sind einstellbar.",
         "Gezählt werden die wirklich gespielten Angriffe, nicht die geplanten.",
       ] },
       { steps: ["Regeln speichern und den Veranstalter prüfen.", "Jederzeit eine unverbindliche Testziehung ansehen.", "Nach bestätigten Ergebnissen die offizielle Ziehung ausdrücklich bestätigen."] },
@@ -714,7 +715,7 @@ export const TOPICS = Object.freeze([
 // Kurze Antworten auf häufige Fragen. `topic` verweist auf die ausführliche Anleitung.
 export const FAQ = Object.freeze([
   { q: "Warum wird ein Spieler nicht eingeplant?", a: "Prüfe [[Dabei]], die Tagesregeln und sein Einsatzziel. Das ⓘ am Kriegstag nennt den Grund.", topic: "read-plan" },
-  { q: "Was ist der Formwert?", a: "Eine Zahl bis 100 für die letzten Angriffe: 65 % Leistung gegen gleich hohe Rathäuser, 35 % genutzte Angriffe.", topic: "form" },
+  { q: "Was ist der Formwert?", a: "Eine verfeinerte Hitrate bis 100: 65 % Hitrate gegen gleich hohe Rathäuser (bei wenigen Angriffen vorsichtiger gerechnet), 35 % genutzte Angriffe.", topic: "form" },
   { q: "Brauche ich ein Konto?", a: "Nein, zum Planen nicht. Für Daten aus Clash, Statistik und gemeinsames Planen schon.", topic: "guest-or-account" },
   { q: "Ändert der Planer etwas in Clash of Clans?", a: "Nein. Aufstellung, Ränge und Einladungen setzt ihr im Spiel selbst um.", topic: "overview" },
   { q: "Werden meine lokalen Profile beim Anmelden hochgeladen?", a: "Nein. Nach der Anmeldung gilt nur der gemeinsame Cloud-Stand; lokale Profile bleiben auf dem Gerät.", topic: "guest-or-account" },

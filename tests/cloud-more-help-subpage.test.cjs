@@ -3,7 +3,10 @@ const {test}=require("node:test");
 const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
-const {chromium}=require("playwright");
+const playwright=require("playwright");
+// Der WebKit-Lauf in der CI setzt CWL_TEST_BROWSER=webkit.
+const engine=process.env.CWL_TEST_BROWSER||"chromium";
+const launch=()=>playwright[engine].launch({headless:true,args:engine==="chromium"?["--no-sandbox"]:[]});
 const {pathToFileURL}=require("node:url");
 const root=path.resolve(__dirname,"..");
 const loadContent=()=>import(pathToFileURL(path.join(root,"cloud-help-content.mjs")).href);
@@ -20,8 +23,8 @@ const script='function closeQuickClan(){}\n'+html.slice(a,b)+'\n'+html.slice(c,d
 
 const types={".mjs":"text/javascript",".js":"text/javascript",".css":"text/css"};
 // Ohne Netz: die Seite und ihre lokalen Module kommen aus dem Arbeitsverzeichnis.
-async function openApp(browser,{width,height=900,theme="arena",classes=[]}){
- const page=await browser.newPage({viewport:{width,height}});
+async function openApp(browser,{width,height=900,theme="arena",classes=[],touch=false}){
+ const page=await browser.newPage({viewport:{width,height},hasTouch:touch});
  await page.route("**/*",route=>{
   const url=new URL(route.request().url());
   if(url.host!=="app.test")return route.abort();
@@ -58,7 +61,7 @@ test("Every contextual help link points to an existing topic",async()=>{
  assert.deepEqual(ids.filter(id=>!topicById(id)),[]);
 });
 test("More -> Help -> Back, header help and settings keep the correct navigation selected across viewport and themes",{timeout:120000},async()=>{
- const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const browser=await launch();
  try{
   for(const theme of ["dark","arena"]){
    for(const width of [320,390,768,1366]){
@@ -92,7 +95,7 @@ test("More -> Help -> Back, header help and settings keep the correct navigation
  }finally{await browser.close()}
 });
 test("Choosing a topic shows it at once; search, back and context links work on phone to ultrawide",{timeout:180000},async()=>{
- const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
+ const browser=await launch();
  try{
   for(const [width,height,theme] of [[320,640,"arena"],[390,844,"dark"],[430,900,"light"],[768,1024,"arena"],[1366,800,"cyberpunk"],[2560,1200,"arena"]]){
    const page=await openApp(browser,{width,height,theme});
@@ -172,6 +175,44 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     assert.equal(await page.locator("#view-summary.active").count(),1,label+": return to origin");
    }finally{await page.close()}
   }
+ }finally{await browser.close()}
+});
+
+test("A tap shows short feedback before the page changes; scrolling and the mouse show none",{timeout:60000},async()=>{
+ const browser=await launch();
+ try{
+  const page=await openApp(browser,{width:390,height:844,touch:true});
+  await openHelp(page);
+  // Festhalten, welche Flächen hervorgehoben wurden und auf welcher Seite man dabei war.
+  await page.evaluate(()=>{window.__tapped=[];new MutationObserver(list=>{for(const m of list)
+    if(m.target.classList.contains("is-tapped"))window.__tapped.push([m.target.tagName,document.getElementById("helpRoot").dataset.page,performance.now()]);
+    else if(m.oldValue?.includes("is-tapped"))window.__tapped.push(["off",document.getElementById("helpRoot").dataset.page,performance.now()]);
+   }).observe(document.getElementById("view-help"),{subtree:true,attributes:true,attributeFilter:["class"],attributeOldValue:true})});
+  const seen=()=>page.evaluate(()=>window.__tapped.splice(0));
+  await page.evaluate(()=>window.scrollBy(0,200));
+  assert.deepEqual(await seen(),[],"scrolling highlights");
+  const card=page.locator('.help-card[data-help-category="data"]');
+  await card.tap();
+  await page.locator('#helpRoot[data-page="category"]').waitFor();
+  const [on,off]=await seen();
+  assert.equal(on[0],"BUTTON");
+  assert.equal(on[1],"home","highlight must be visible on the page that was tapped");
+  assert.ok(off[2]-on[2]>=100,"too short to notice: "+(off[2]-on[2]));
+  // Zeile, Zurück-Leiste und aufklappbare Frage melden sich genauso.
+  await page.locator('.help-content [data-help-topic="restore-cloud"]').tap();
+  await page.locator('#helpRoot[data-page="topic"]').waitFor();
+  assert.equal((await seen())[0][1],"category");
+  await page.locator(".help-bar [data-help-back]").tap();
+  await page.locator('#helpRoot[data-page="home"]').waitFor();
+  assert.equal((await seen())[0][1],"topic");
+  const question=page.locator(".help-faq summary").first();
+  await question.tap();
+  assert.equal(await page.locator(".help-faq details[open]").count(),1);
+  assert.equal((await seen())[0][0],"SUMMARY");
+  // Die Maus braucht keine Verzögerung und keine Markierung.
+  await page.locator('.help-card[data-help-category="data"]').click();
+  assert.equal(await page.locator('#helpRoot[data-page="category"]').count(),1);
+  assert.deepEqual(await seen(),[]);
  }finally{await browser.close()}
 });
 

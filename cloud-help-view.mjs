@@ -351,6 +351,29 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     else if (helpGo) open(helpGo);
   }
   root.addEventListener("click", onClick);
+
+  // Rückmeldung beim Antippen. Ein Wischen löst keinen Klick aus und hebt deshalb nichts hervor.
+  // Seitenwechsel warten kurz, sonst wäre die angetippte Fläche schon ersetzt, bevor man etwas sieht.
+  // Maus und Tastatur bleiben unverändert.
+  const surface = view || root;
+  let touched = false, flashing = false;
+  surface.addEventListener("pointerdown", event => { touched = event.pointerType === "touch"; }, true);
+  surface.addEventListener("click", event => {
+    const target = event.target.closest("button, summary");
+    // detail 0: Tastatur oder der nachgeholte Klick von unten.
+    if (!target || !touched || event.detail === 0) return;
+    const delay = target.tagName === "BUTTON" && target.id !== "helpReportBug";
+    if (delay) { event.preventDefault(); event.stopPropagation(); }
+    if (delay && flashing) return;
+    target.classList.add("is-tapped");
+    if (delay) flashing = true;
+    setTimeout(() => {
+      target.classList.remove("is-tapped");
+      if (!delay) return;
+      flashing = false;
+      if (target.isConnected) target.click();
+    }, 140);
+  }, true);
   search.addEventListener("input", () => {
     state.query = search.value.trim();
     // Eine neue Suche beginnt wieder auf der Startseite.
