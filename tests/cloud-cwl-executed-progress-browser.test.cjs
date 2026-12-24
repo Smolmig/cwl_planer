@@ -40,7 +40,7 @@ test("Verified in-war attack updates plan tile, Einsatz counts/bars and current 
     assert.equal(first.p.executed,3,note);
     assert.equal(first.p.open,1,note);
     assert.equal(first.p.completed,3,note);
-    assert.match(first.line,/CWL bisher · 3★-Quote: 67 % \(2\/3 AG\) · Ø 2,67 ★/,note);
+    assert.match(first.line,/CWL bisher · Hitrate: 67 % \(2\/3 AG\) · Ø 2,67 ★/,note);
     assert.match(first.chip,/3 ausgeführt · 1 offen/,note);
     assert.match(first.chip,/CWL aktuell: Hitrate 67 % · 3 AG/,note);
     assert.match(first.chip,/Kombi-Form: –/,note);
@@ -64,7 +64,7 @@ test("Verified in-war attack updates plan tile, Einsatz counts/bars and current 
     assert.match(running.chip,/4 ausgeführt · 0 offen/,note);
     assert.match(running.chip,/CWL aktuell: Hitrate 75 % · 4 AG/,note);
     assert.match(running.numbers,/Ausgeführt 4\s+Offen 0/,note);
-    assert.match(running.line,/3★-Quote: 75 % \(3\/4 AG\) · Ø 2,75 ★/,note);
+    assert.match(running.line,/Hitrate: 75 % \(3\/4 AG\) · Ø 2,75 ★/,note);
     assert.match(running.line,/CWL: 8\/8 ★/,note);
     assert.match(running.days,/Tag 4 · in Clash fix · Angriff erfolgt: 3★ \(99.5 %\)/,note);
     assert.equal(running.bar,"57.1429%",note);
@@ -74,13 +74,13 @@ test("Verified in-war attack updates plan tile, Einsatz counts/bars and current 
     assert.equal(beta.p.executed,0,note);
     assert.equal(beta.p.open,1,note);
     assert.match(beta.line,/noch keine Angriffe belegt/,note);
-    assert.doesNotMatch(beta.line,/3★-Quote: 0 %/,note);
+    assert.doesNotMatch(beta.line,/Hitrate: 0 %/,note);
     assert.match(beta.chip,/Hitrate – · noch kein belegter AG/,note);
     assert.doesNotMatch(beta.chip,/Hitrate 0 %/,note);
     const zero=await page.evaluate(()=>{window.check.zero();return window.check.view("beta")});
     assert.equal(zero.p.executed,1,note);
     assert.equal(zero.p.open,0,note);
-    assert.match(zero.line,/3★-Quote: 0 % \(0\/1 AG\) · Ø 0,00 ★/,note);
+    assert.match(zero.line,/Hitrate: 0 % \(0\/1 AG\) · Ø 0,00 ★/,note);
     assert.match(zero.chip,/Hitrate 0 % · 1 AG/,note);
     const ended=await page.evaluate(()=>{window.check.end();return window.check.view("mishix")});
     assert.equal(ended.p.executed,4,note);

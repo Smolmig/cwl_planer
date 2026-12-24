@@ -30,7 +30,7 @@ test("Member badge follows selected metric, does not rank historical or missing 
  metric="cw";assert.match(render(),/CW-Form ≈ 55\/100/);assert.match(render(),/Kleine Stichprobe/);
  metric="combined";assert.match(render(),/Kombi-Form 70\/100/);
  metric="stars";assert.match(render(),/Ø Sterne 2[,.]70★/);
- metric="triples";assert.match(render(),/3★-Quote 75%/);
+ metric="triples";assert.match(render(),/Hitrate 75%/);
  metric="reliability";assert.match(render(),/Zuverlässigkeit 90%/);
  metric="cw";model.cw={tier:3,historical:true,formIndex:99,attacks:4,newest:"2026-09-10",currentReliability:null};
  assert.match(render(),/data-metric-tone='unknown'/);assert.match(render(),/Nur ältere Daten/);assert.match(render(),/Rückblick: 99\/100/);

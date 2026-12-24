@@ -143,7 +143,7 @@ const choose=async(a,b,slot,tag,name)=>{const heads=(await sigNew(b)).heads;if(h
 const mine=tag=>attacks.filter(x=>x.attacker_tag===tag);
 const rate=tag=>{const m=mine(tag);return 100*m.filter(x=>x.stars===3).length/m.length};
 const mv=(n,label)=>{const re=new RegExp("^([\\d,.–%★ ]*?)"+label.replace(/[.*+?^${}()|[\]\\]/g,"\\$&")+"([\\d,.–%★ ]*)$");for(const m of n.mirrors){const r=re.exec(m);if(r)return [r[1].trim(),r[2].trim()]}assert.fail("Spiegelwert "+label+" in "+JSON.stringify(n.mirrors))}; // [left, right] of one mirror line
-const pct1=n=>(Math.round(n)+"").replace(".",",")+" %"; // the old panel rounds the Dreierquote to whole percent
+const pct1=n=>(Math.round(n)+"").replace(".",",")+" %"; // the old panel rounds the Hitrate to whole percent
 
 test("Spielerduell: Vergleich zweier Spieler nativ = Altpanel; Auswahl, Tauschen, Filter, Gegnerwahl, Kriegsart und Zeitraum",{timeout:240000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
@@ -160,7 +160,7 @@ test("Spielerduell: Vergleich zweier Spieler nativ = Altpanel; Auswahl, Tauschen
   assert.deepEqual(mv(n,"Angriffe"),["29","29"],"Angriffe aus den Fixture-Zeilen");
   const threes=tag=>mine(tag).filter(x=>x.stars===3).length;
   assert.deepEqual(mv(n,"Dreier"),[String(threes("#PL2")),String(threes("#PY8"))].map(x=>x),"Dreier");
-  assert.equal(mv(n,"Dreierquote")[0],pct1(rate("#PL2")),"Dreierquote Alpha");
+  assert.equal(mv(n,"Hitrate")[0],pct1(rate("#PL2")),"Hitrate Alpha");
   // Gegnerwahl, Kriegsart, Zeitraum
   await O.tab(a,"match","same");await NW.tab(b,"cmp-match:same");n=await same(a,b,"nur gleiches RH");assert.match(n.heads.join("|"),/^(Delta|Bravo)[^|]*\|(Delta|Bravo)/,"nur Spieler mit Angriffen gegen gleiches RH");
   await O.tab(a,"match","");await NW.tab(b,"cmp-match:");
@@ -227,9 +227,9 @@ test("Angriffe nach Rathaus und Zeitraumvergleich: Matrix, Zellen, Zeitraum-Tabe
   await O.tab(a,"mode","duel");await NW.tab(b,"cmp-mode:duel");await same(a,b,"zurueck im Duell");await O.tab(a,"mode","matrix");await NW.tab(b,"cmp-mode:matrix");n=await same(a,b,"Matrix wie verlassen");assert.equal(n.cells.find(c=>c.startsWith(key+"=")).split("|")[1],"true");
   // Zeitraumvergleich
   await O.tab(a,"mode","period");await NW.tab(b,"cmp-mode:period");n=await same(a,b,"Zeitraumvergleich");await noNull(b,"Zeitraum");assert.ok(n.table[0],"Tabelle");assert.match(n.titles[0],/^Clan · jeweils 30 Tage$/);
-  assert.match(n.table[0],/Dreierquote¦.* %¦.* %¦/);
+  assert.match(n.table[0],/Hitrate¦.* %¦.* %¦/);
   // Delta = Jetzt - Davor (Prozentpunkte, mit Vorzeichen), nie ein erfundener Wert
-  const prow=async()=>(await sigNew(b)).table[0].split("/").slice(1).map(r=>r.split("¦")); // Zeilen Dreierquote, Ø Sterne, Angriffe
+  const prow=async()=>(await sigNew(b)).table[0].split("/").slice(1).map(r=>r.split("¦")); // Zeilen Hitrate, Ø Sterne, Angriffe
   const num=x=>/^\s*–/.test(x)?null:parseFloat(x.replace(",",".").replace(/[^\d.+-]/g,""));
   const chk=rows=>{assert.equal(rows.length,3);for(const [label,now,before,delta] of rows){const d=num(now)!==null&&num(before)!==null?Math.round((num(now)-num(before))*100)/100:null;
    if(d===null)assert.equal(delta.replace(/\s/g,""),"–",label+" ohne Vergleichswert bleibt –");else{assert.ok(Math.abs(num(delta)-d)<0.011,label+" Delta "+[now,before,delta]);assert.equal(delta.startsWith("+"),d>0,label+" Vorzeichen "+delta);seenDelta.add(d>0?"plus":d<0?"minus":"null")}}};
@@ -260,12 +260,12 @@ test("Ranked-Duell: Liga, Turnierbeginn und Regeln, Spiegelwerte mit Belegen, Un
   // absolut aus der Fixture: Alpha 24 AG, 8 von 24 Dreier = 33 %, Ø Sterne 2,20, Ø Zerstoerung 88 %
   // Balken: Skala je Wert (AG: groesster Wert = voll; Quote 0-100; Sterne bis 3; Zerstoerung 0-100)
   assert.deepEqual(n.bars.slice(0,8).map(w=>Math.round(parseFloat(w)*10)/10),[100,100,33.3,33.3,73.3,73.3,88,88],"Balkenbreiten in Prozent der Skala");
-  assert.deepEqual(mv(n,"AG"),["24","24"]);assert.equal(mv(n,"Dreierquote")[0],"33,33 %");assert.equal(mv(n,"Ø Sterne")[0],"2,20");assert.equal(mv(n,"Ø Zerstörung")[0],"88 %");
+  assert.deepEqual(mv(n,"AG"),["24","24"]);assert.equal(mv(n,"Hitrate")[0],"33,33 %");assert.equal(mv(n,"Ø Sterne")[0],"2,20");assert.equal(mv(n,"Ø Zerstörung")[0],"88 %");
   assert.equal(await b.locator(S+'[data-key="cmp-type:all"]').count(),0,"im Ranked-Duell gibt es keine Kriegsart- und Zeitraumwahl");assert.equal(await b.locator(S+'[data-key="cmp-period"]').count(),0);
   // Delta hat keine Quoten: Strich statt 0, leerer Balken
   await O.click(a,'[data-pick="b"]');await NW.click(b,"cmp-pick:b");n=await same(a,b,"Auswahl Ranked");assert.equal(n.picks.length,3);
   await O.click(a,'[data-select="#PQ0"]');await NW.click(b,"cmp-select:#PQ0");n=await same(a,b,"Alpha gegen Delta");
-  const q=n.mirrors.find(m=>m.includes("Dreierquote"));assert.ok(/ – /.test(q)||/–$/.test(q),"Unbekannte Quote bleibt –: "+q);assert.ok(!/ 0 %$/.test(q),"keine 0 %");
+  const q=n.mirrors.find(m=>m.includes("Hitrate"));assert.ok(/ – /.test(q)||/–$/.test(q),"Unbekannte Quote bleibt –: "+q);assert.ok(!/ 0 %$/.test(q),"keine 0 %");
   assert.ok(n.hints.some(h=>/^Kleine Stichprobe unter sechs Angriffen\.$/.test(h)),"Delta hat nur 5 Angriffe im Log, mit Strich statt Quote: "+JSON.stringify(n.hints));
   // Ligaauswahl (Turnierbeginn/Liga/Regeln)
   assert.equal(await b.locator(S+'[data-key="cmp-season"] option').count(),1);

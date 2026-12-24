@@ -9,10 +9,10 @@ const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 test("Cloud user-facing text is consistent with the statistics and actual features",()=>{
  const html=read("cloud-app.html");
  const ws=read("cwl-stats-workspace.mjs")
- assert.match(ws,/Verpasst/);assert.match(ws,/Kleine Stichprobe/);assert.match(ws,/Dreierquote/)
+ assert.match(ws,/Verpasst/);assert.match(ws,/Kleine Stichprobe/);assert.match(ws,/Hitrate/)
  assert.match(html,/durchschnittlich erreichte Sterne pro Angriff/)
  const stats=read("cwl-stats.mjs");
- assert.match(read("cwl-stats-workspace.mjs"),/Dreierquote/);
+ assert.match(read("cwl-stats-workspace.mjs"),/Hitrate/);
  assert.doesNotMatch(stats,/3★-Hit-Rate/);
  assert.match(read("cloud-app.html"),/Eine Aufstellung allein belegt keine verpassten Angriffe/);
  assert.doesNotMatch(html,/>Hit Rate</);

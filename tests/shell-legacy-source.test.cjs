@@ -1121,7 +1121,7 @@ test("Statistik Spieler nativ: CW & CWL und Spielerform = Altpanels (Zeilen, Ken
     const c=r.cells; // AG, Dreier, 3★ (pct + bar), Ø★, Ø %, Verpasst
     assert.equal(n.rows[i].title,r.name,label+" Name "+i);
     assert.equal(n.rows[i].sub,`${r.small} · ${c[0]} AG · ${c[1]} Dreier · Ø ${c[3]} ★ · Ø ${c[4]} % · Verpasst ${c[5]}`,label+" Zeile "+i);
-    assert.equal(n.rows[i].main,c[2],label+" Dreierquote "+i);
+    assert.equal(n.rows[i].main,c[2],label+" Hitrate "+i);
    });
    assert.deepEqual(n.kpi.map(([l,v])=>[l,v]),o.kpi.map(([l,v])=>[l,v]).map(x=>x),label+" Kennzahlen");
   };
@@ -1325,7 +1325,7 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
   await page.evaluate(()=>{location.hash="#/einsaetze/alle"});await page.waitForFunction(()=>{const st=window.__planner.store.get();return st.route==="einsaetze"&&st.sub==="alle"},null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   assert.equal(await page.locator("#app-shell-root #view-summary").count(),0,"keine Altansicht im Rahmen");
   const base=await summaryCompare(page,"cloud",{});
-  assert.ok(base.some(r=>r.ins.some(t=>/3★-Quote|noch keine Angriffe/.test(t))),"CWL-Zeile je Spieler");
+  assert.ok(base.some(r=>r.ins.some(t=>/Hitrate|noch keine Angriffe/.test(t))),"CWL-Zeile je Spieler");
   assert.ok(base.some(r=>/Ausgeführt [1-9]/.test(r.nums[0])),"belegte Angriffe zaehlen als ausgefuehrt");
   for(const o of [{group:"rotation"},{progress:"target-open"},{progress:"target-met"},{medal:"open"},{medal:"reached"},{sort:"name"},{sort:"open-desc"},{sort:"open-asc"},{sort:"hit-desc"},{sort:"avg-desc"},{sort:"attacks-desc"},{sort:"stars-asc"},{sort:"stars-desc"},{query:"Spieler 1"},{group:"rotation",sort:"hit-desc",query:"Spieler"}])await summaryCompare(page,"cloud",o);
   const openId=base[3].id;const withDays=await summaryCompare(page,"cloud-chips",{open:openId});
@@ -1338,7 +1338,7 @@ test("Einsaetze-Details nativ: Zeilen, Filter, Sortierung, 8★-/Zielhinweise un
   const fenster=page.viewportSize();await page.evaluate(()=>window.__planner.store.set(s=>({einsaetze:{...s.einsaetze,open:null}})));await page.setViewportSize({width:440,height:956});await page.locator("#app-shell-root .pl-sumrow.pl-tile-fold").first().waitFor();await page.evaluate(()=>window.__planner.whenIdle());
   const kompakt=await page.evaluate(()=>[...document.querySelectorAll("#app-shell-root .pl-sumrow")].map(e=>({id:e.dataset.key.slice(4),tage:e.querySelector(".pl-sum-daysof").textContent,kurz:[...e.querySelectorAll(".pl-sum-facts > *")].map(x=>x.textContent)})));
   for(const k of kompakt){const b=base.find(r=>r.id===k.id),ins=b.ins.join(" | "),n=b.bar.split("/");assert.equal(k.tage,`${n[0]} von ${n[1]} Tagen`);
-   const quote=ins.match(/3★-Quote: (\d+) %/),ziel=ins.match(/CWL: (mind\. )?(\d+\/8 ★)/),aus=ins.match(/(\d+) bestätigte Ausfälle/);
+   const quote=ins.match(/Hitrate: (\d+) %/),ziel=ins.match(/CWL: (mind\. )?(\d+\/8 ★)/),aus=ins.match(/(\d+) bestätigte Ausfälle/);
    assert.equal(k.kurz.some(t=>t==="3★ "+quote?.[1]+" %"),Boolean(quote),k.id+" "+ins);assert.equal(k.kurz.some(t=>t===(ziel?.[1]||"")+ziel?.[2]),Boolean(ziel),k.id+" "+ins);assert.equal(k.kurz.some(t=>t.startsWith((aus?.[1]||"-")+" Aus")),Boolean(aus),k.id+" "+ins);
    if(!quote&&!ziel&&!aus&&!/ohne Angriffsbeleg/.test(ins))assert.deepEqual(k.kurz,["noch kein Angriff"])}
   assert.ok(kompakt.some(k=>k.kurz.some(t=>/^3★/.test(t)))&&kompakt.some(k=>k.kurz.includes("1 Ausfall")));
@@ -1430,7 +1430,7 @@ test("Unbekanntes bleibt unbekannt (Statistik): Luecken zeigen '–' oder '≥ n
   for(const r of rows){const ag=Number(/(\d+) AG/.exec(r.sub)?.[1]);if(ag===0){assert.equal(r.main,"–","ohne Angriffe keine Quote: "+r.title);assert.match(r.sub,/Ø – ★/,"ohne Angriffe keine Sterne: "+r.sub)}}
   // Zeitraum 'alle': Cora hat nur alte Angriffe - jetzt sichtbar, Delta (nie ein Angriff) hat keine Zeile mit Nullwerten
   assert.ok(!rows.some(r=>r.title.includes("Delta")&&/Ø 0 ★|^0 %$/.test(r.sub+r.main)),"Delta (keine Angriffe) zeigt keine Nullwerte");
-  // Profil von Bravo: Verpasst und Dreierquote im Profil
+  // Profil von Bravo: Verpasst und Hitrate im Profil
   await page.evaluate(tag=>document.querySelector('#app-shell-root [data-key="open:'+tag+'"]').click(),bravo.tag);
   await page.waitForSelector("dialog.pl-dialog[open]",{timeout:10000});
   const prof=await page.evaluate(()=>document.querySelector("dialog.pl-dialog[open]").textContent.replace(/\s+/g," "));
@@ -1447,13 +1447,13 @@ test("Unbekanntes bleibt unbekannt (Statistik): Luecken zeigen '–' oder '≥ n
   const none=await page.evaluate(()=>[...document.querySelectorAll("dialog.pl-dialog[open] .pl-kpi")].map(k=>k.textContent.replace(/\s+/g," ").trim()));
   assert.ok(none.length>=3,JSON.stringify(none));
   const q=l=>none.find(t=>t.includes(l));
-  assert.match(q("Dreierquote"),/^–/,"ohne Angriffe im Zeitraum: Dreierquote '–': "+q("Dreierquote"));assert.doesNotMatch(q("Dreierquote"),/(^|\D)0 %/);
+  assert.match(q("Hitrate"),/^–/,"ohne Angriffe im Zeitraum: Hitrate '–': "+q("Hitrate"));assert.doesNotMatch(q("Hitrate"),/(^|\D)0 %/);
   assert.match(q("Ø Sterne"),/^–/,"ohne Angriffe: Sterne '–': "+q("Ø Sterne"));
   await page.keyboard.press("Escape");
   // Ueberblick: Kachel ohne Daten ('CWL') zeigt '–', die Kurve laesst Krieg ohne Angriffsbeleg aus (kein Punkt, keine Linie durch 0)
   await go("");
   const ov=await page.evaluate(()=>({tiles:[...document.querySelectorAll('#app-shell-root [data-key="stats-tiles"] .pl-stattile')].map(t=>t.textContent.replace(/\s+/g," ")),points:[...document.querySelectorAll("#app-shell-root svg circle[aria-label]")].map(c=>c.getAttribute("aria-label"))}));
-  const cwl=ov.tiles.find(t=>t.startsWith("CWL"));assert.ok(cwl,"CWL-Kachel da");assert.match(cwl,/^CWL–Dreierquote/,"CWL ohne Daten: Quote –");assert.match(cwl,/Ø Sterne –/,"CWL ohne Daten: Sterne –");
+  const cwl=ov.tiles.find(t=>t.startsWith("CWL"));assert.ok(cwl,"CWL-Kachel da");assert.match(cwl,/^CWL–Hitrate/,"CWL ohne Daten: Quote –");assert.match(cwl,/Ø Sterne –/,"CWL ohne Daten: Sterne –");
   assert.equal(ov.points.length,4,"vier Kriege mit Angriffsbeleg ergeben vier Punkte, der fuenfte (ohne Beleg) ist eine Luecke: "+ov.points.join(" | "));
   for(const lab of ov.points)assert.ok(!/ 0 AG/.test(lab),"kein Punkt aus 0 Angriffen: "+lab);
  }finally{await browser.close();s.close()}

@@ -71,7 +71,7 @@ test("current API profile is on-demand, labelled as current and does not change 
   });
   assert.equal(initial.calls,0);
   assert.equal(initial.buttonCount,1);
-  assert.match(initial.before,/Dreierquote100 %/);
+  assert.match(initial.before,/Hitrate100 %/);
   await page.locator("button[data-current-profile]").first().click();
   await page.waitForFunction(()=>document.querySelector(".stats-current-profile-result")
     ?.textContent.includes("RH 19"));
