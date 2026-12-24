@@ -411,7 +411,7 @@ export const TOPICS = Object.freeze([
       { p: "Unter [[Vergleiche]] gibt es vier Arten:" },
       { terms: [
         ["[[Spielerduell]]", "Zwei Spieler nebeneinander, wahlweise [[Nur gleiches RH]] oder [[Alle Gegner]]."],
-        ["[[Angriffe nach Rathaus]]", "Die Hitrate des ganzen Clans gegen niedrigere, gleiche und höhere Rathäuser."],
+        ["[[Angriffe nach Rathaus]]", "Die Hitrate (oder wahlweise [[Ø Sterne]]) des ganzen Clans gegen niedrigere, gleiche und höhere Rathäuser."],
         ["[[Ranked-Duell]]", "Zwei Spieler aus derselben Liga und Turnierwoche."],
         ["[[Zeitraumvergleich]]", "Der jetzige Zeitraum gegen den gleich langen davor, für den Clan oder einen Spieler."],
       ] },
