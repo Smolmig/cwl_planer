@@ -1372,7 +1372,7 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 /* ---------- Player tile: one frame per player, shared by plan lineup, Einsätze, clan war and running CWL. ---------- */
 .pl-app .pl-tiles{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,var(--pl-tile,212px)),1fr));gap:10px}
 .pl-app .pl-tiles[hidden]{display:none}
-.pl-app .pl-tile{min-width:0;margin:0;padding:11px 13px 12px;background:var(--pl-raised);border:1px solid var(--pl-line-strong);border-radius:12px;box-shadow:inset 0 1px 0 var(--pl-glass-line)}
+.pl-app .pl-tile{min-width:0;margin:0;padding:11px 12px 12px;background:var(--pl-raised);border:1px solid var(--pl-line-strong);border-radius:12px;box-shadow:inset 0 1px 0 var(--pl-glass-line)}
 @media (hover:hover){.pl-app .pl-tile:hover{border-color:var(--pl-gold-line)}}
 .pl-app .pl-tile .pl-row-title{font-size:16px;font-weight:700;line-height:1.3;letter-spacing:-.01em}
 .pl-tile-label{color:var(--pl-muted)}
@@ -1382,19 +1382,22 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 .pl-meter{flex:1 0 100%;height:4px;border-radius:3px;background:var(--pl-hover);overflow:hidden}.pl-meter i{display:block;height:100%;border-radius:3px;background:var(--pl-good)}
 .pl-tile .pl-meter i{animation:none}
 [data-tone=medium]>.pl-meter i{background:var(--pl-warn)}[data-tone=low]>.pl-meter i{background:var(--pl-bad)}
-/* plan lineup */
-.pl-app .pl-lineup .pl-tile{display:flex;flex-wrap:wrap;align-items:center;align-content:flex-start;gap:3px 8px}
-.pl-lineup .pl-tile>.pl-row-title{flex:0 1 auto}.pl-lineup .pl-fixmark{padding:1px 6px;border:1px solid var(--pl-gold-line);border-radius:6px}
-.pl-lineup .pl-tile>.pl-th{flex:1 0 100%;font-size:12px;color:var(--pl-muted)}
-.pl-lineup .pl-perf{gap:7px 0;margin-top:5px;font-size:12px}
-.pl-perf-line{flex:1 0 100%;display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 6px}
-.pl-perf-line>b{color:var(--pl-text);font-variant-numeric:tabular-nums}
+/* plan lineup: name with town hall on the right, then label left and value right in every line */
+.pl-app .pl-lineup{--pl-tile:226px}
+.pl-app .pl-lineup .pl-tile{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;align-content:start;gap:3px 8px}
+.pl-lineup .pl-tile>*{grid-column:1/-1}
+.pl-lineup .pl-tile>.pl-row-title{grid-area:1/1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pl-app .pl-lineup .pl-row-title.long{font-size:14px;letter-spacing:-.02em}.pl-lineup .pl-fixmark{grid-area:1/2;padding:1px 6px;border:1px solid var(--pl-gold-line);border-radius:6px}
+.pl-lineup .pl-tile>.pl-th{grid-area:1/3;justify-self:end;font-size:12px;color:var(--pl-muted)}
+.pl-lineup .pl-perf{display:grid;gap:6px;margin-top:5px;font-size:12px}
+.pl-perf-line{display:flex;flex-wrap:wrap;align-items:center;gap:4px 6px;min-height:18px}
+.pl-perf-line:not([data-line=cwl-performance-schedule]){justify-content:space-between}
+.pl-perf-line>b{color:var(--pl-text);font-variant-numeric:tabular-nums;white-space:nowrap}
 .pl-tile-gap,.pl-perf-line>b.pl-tile-gap{font-weight:600;color:var(--pl-muted)}
 /* small "i" with an explanation; the touch area is larger than the mark */
 .pl-info{position:relative;flex:none;display:inline-grid;place-items:center;width:20px;height:20px;padding:0;border:0;border-radius:50%;background:transparent;color:var(--pl-gold-text);cursor:pointer;vertical-align:middle}
 .pl-info::after{content:"";position:absolute;inset:-12px}.pl-info svg{width:17px;height:17px}.pl-info:hover{background:var(--pl-gold-soft)}
 .pl-info-body{display:grid;gap:8px;padding:8px;font-size:13px;line-height:1.45}.pl-info-body>p{color:var(--pl-muted)}.pl-info-body>.pl-btn{justify-self:start}
-.pl-perf-line[data-line=cwl-performance-recent]{justify-content:space-between}.pl-perf-line[data-line=cwl-performance-recent]>b{font-size:15px}
+.pl-perf-line[data-line=cwl-performance-recent]>b{font-size:15px}
 .pl-lineup .pl-live-state{flex:1 0 100%;margin:4px 0 0;font-weight:600}
 .pl-app .pl-tile.pl-live-exit{border-color:color-mix(in srgb,var(--pl-bad) 45%,var(--pl-line))}
 /* clan war and running CWL */
@@ -1408,15 +1411,16 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 .pl-app .pl-tile .pl-live-percent{font-weight:650;color:var(--pl-text)}.pl-app .pl-tile .pl-live-percent.none{color:var(--pl-faint)}
 .pl-app .pl-tile.pl-live-attack.pending{border-color:color-mix(in srgb,var(--pl-warn) 40%,var(--pl-line))}
 /* Einsätze */
-.pl-app .pl-sum-rows{--pl-tile:290px;padding:2px var(--pl-pad) var(--pl-pad)}
+.pl-app .pl-sum-rows{--pl-tile:296px;padding:2px var(--pl-pad) var(--pl-pad)}
 .pl-sumrow{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px 10px;align-content:start;align-items:center}
 .pl-sumrow>:not(.pl-sum-dev,.pl-sum-numbers){grid-column:1/-1}
 .pl-sumrow>.pl-sum-toggle{grid-row:1;min-width:0;padding:0;gap:1px}.pl-sumrow:has(>.pl-sum-dev:not(.pl-sr)) .pl-row-title{padding-right:44px}.pl-sumrow>.pl-sum-dev{grid-area:1/2;align-self:start;pointer-events:none;padding:1px 6px;border:1px solid var(--pl-gold-line);border-radius:6px;color:var(--pl-gold-text,var(--pl-gold));font-size:11px;font-weight:700}
 .pl-sum-toggle>.pl-row-title::after{content:"▾";margin-left:6px;color:var(--pl-faint);font-size:11px}.pl-sum-toggle[aria-expanded=true]>.pl-row-title::after{content:"▴"}
-.pl-sumrow>.pl-sum-numbers{order:0;gap:6px}.pl-sumrow>.pl-sum-bar{order:1}.pl-sumrow .pl-sum-bar>small{order:0;justify-self:end}.pl-sumrow .pl-split-bar{order:1;grid-column:1/-1}.pl-sumrow>.pl-sum-insights{order:3}.pl-sumrow>.pl-sum-days{order:2}
-.pl-sum-cwl>*{white-space:nowrap}.pl-sum-cwl>b{font-weight:600;color:var(--pl-text)}.pl-sum-cwl>b.bad{color:var(--pl-bad)}
-.pl-sum-numbers .pl-sum-total{color:var(--pl-text)}
+.pl-sumrow>.pl-sum-numbers{order:0;gap:6px}.pl-sumrow>.pl-sum-bar{order:1}.pl-sumrow .pl-sum-daysof{order:0}.pl-sumrow .pl-split-bar{order:1;grid-column:1/-1}.pl-sumrow>.pl-sum-insights{order:3}.pl-sumrow>.pl-sum-days{order:2}
+.pl-sum-cwl{display:flex;flex-wrap:wrap;gap:0 6px;letter-spacing:-.02em}.pl-sum-cwl>*{white-space:nowrap}.pl-sum-cwl>b{font-weight:600;color:var(--pl-text)}.pl-sum-cwl>b.bad{color:var(--pl-bad)}
+.pl-sumrow .pl-sum-total{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)} /* "3 von 7 Tagen" beside it says the same */
 .pl-sum-bar{display:contents}.pl-sum-bar small{color:var(--pl-muted);font-size:12px;font-variant-numeric:tabular-nums}
+.pl-sum-bar small{display:none}.pl-sum-daysof{justify-self:end;color:var(--pl-muted);font-size:12px;white-space:nowrap;font-variant-numeric:tabular-nums}.pl-sum-daysof>b{color:var(--pl-text);font-size:14px}.pl-dup{color:var(--pl-warn)}
 .pl-split-bar{height:6px;border-radius:4px;overflow:hidden;background:var(--pl-hover);display:flex}
 .pl-split-bar i{display:block;height:100%;background:var(--pl-gold)}.pl-split-bar i.done{background:var(--pl-good)}
 .pl-sumrow .pl-sum-insights{border-top:1px solid var(--pl-line);padding-top:7px}
@@ -1424,8 +1428,6 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 @media (max-width:599px){
   .pl-app .pl-live-tabs{display:flex;align-self:stretch}.pl-app .pl-live-tabs button{flex:1 1 auto;padding-inline:7px;white-space:nowrap}
   .pl-app .pl-tiles{--pl-tile:140px;gap:8px}.pl-app .pl-tile{padding:10px 11px 11px}
-  .pl-app .pl-lineup .pl-tile .pl-row-title{font-size:15px}
-  .pl-lineup .pl-pill{padding:2px 5px;font-size:11px}.pl-lineup .pl-perf-line{column-gap:4px}.pl-lineup .pl-perf-line[data-line=cwl-performance-recent]>b{font-size:14px}
 }
 /* Selection mode: one compact bar; the buttons name their effect, so the group names are for screen readers only. */
 .pl-bulk.pl-surface{padding:12px var(--pl-pad)}
@@ -1467,42 +1469,43 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
 @media (min-width:1800px){:root{--pl-content-max:1720px}}
 @media (min-width:2500px){:root{--pl-content-max:2040px}}
 
-/* ---------- Phone overview: every player on one page, tap a tile for the rest ---------- */
+/* ---------- Phone overview: every player on one page. Four fixed rows per tile, so nothing shifts between neighbours; a tap opens the full tile. ---------- */
 @media (max-width:599px){
-  .pl-app .pl-tiles:has(>.pl-tile-fold){--pl-tile:118px;gap:7px 6px;grid-auto-flow:row dense}
-  .pl-app .pl-tile-fold{position:relative;padding:8px 9px 9px;container-type:inline-size}.pl-tap-hint{color:var(--pl-muted);font-weight:400;margin-left:8px;white-space:nowrap}
+  .pl-app .pl-lineup.pl-tiles{--pl-tile:120px;gap:7px 6px;grid-auto-flow:row dense;margin-inline:-7px}
+  .pl-app .pl-sum-rows.pl-tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 6px;grid-auto-flow:row dense;padding-inline:9px}
+  .pl-tap-hint{color:var(--pl-muted);font-weight:400;margin-left:8px;white-space:nowrap}
+  .pl-app .pl-tile-fold{position:relative;container-type:inline-size}
   .pl-app .pl-tile-fold.open{grid-column:1/-1;border-color:var(--pl-gold-line)}
   .pl-app .pl-tile-toggle{appearance:none;position:absolute;inset:0;width:100%;border:0;border-radius:inherit;background:none;cursor:pointer}
   .pl-app .pl-tile-fold .pl-sum-toggle::before{content:"";position:absolute;inset:0;border-radius:inherit}
   .pl-app .pl-tile-fold .pl-info{z-index:1}
-  /* plan */
-  .pl-app .pl-lineup .pl-tile-fold{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:3px 6px;align-items:center}
-  .pl-app .pl-lineup .pl-tile-fold>.pl-row-title{grid-area:1/1/2/3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pl-app .pl-lineup .pl-tile-fold>.pl-fixmark{grid-area:2/1;justify-self:start;margin-left:44px;padding:0 5px;font-size:10px}
-  .pl-app .pl-lineup .pl-tile-fold>.pl-th{grid-area:2/1}
-  .pl-app .pl-lineup .pl-tile-fold>.pl-perf{display:contents}
-  .pl-app .pl-lineup .pl-tile-fold .pl-perf-line{grid-column:1/-1;font-size:12px}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]{display:contents}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]>.pl-tile-label{display:none}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]>b{grid-area:2/2;font-size:15px}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]>.pl-meter{grid-column:1/-1;height:4px;margin:1px 0 3px}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]~.pl-perf-line:not([data-line=cwl-performance-schedule]){display:none}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line:not([data-line=cwl-performance-recent],[data-line=cwl-performance-schedule])>.pl-tile-label{display:none}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]>.pl-tile-gap{grid-area:2/1/3/3;justify-self:end;padding-right:24px}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]>.pl-info{grid-area:2/2;justify-self:end}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) :is(.pl-gap-kind,.pl-tile-extra){display:none}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open):has([data-line=cwl-performance-recent]>.pl-tile-gap) .pl-perf-line[data-line=cwl-performance-schedule]{margin-top:8px}
-  /* Einsaetze */
-  .pl-app .pl-sumrow.pl-tile-fold .pl-row-title{font-size:15px}.pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-row-title::after,.pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-meta{display:none}
-  .pl-app .pl-sumrow.pl-tile-fold .pl-sum-bar>small{grid-area:1/2;align-self:end;font-size:13px;font-weight:700;color:var(--pl-text)}
-  .pl-app .pl-sumrow.pl-tile-fold{gap:5px 6px}
-  .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-insights{display:none}
-  .pl-app .pl-sumrow.pl-tile-fold:not(.open) :is(.pl-row-title,.pl-row-sub){overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .pl-app .pl-sumrow.pl-tile-fold .pl-sum-numbers{flex-wrap:nowrap;gap:4px}
-  .pl-app .pl-sumrow.pl-tile-fold .pl-pill{padding:2px 5px;font-size:11px}
-  .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-total{display:none}
-  .pl-app .pl-sum-rows:has(>.pl-tile-fold){padding-inline:14px}
-  .pl-app .pl-tile-fold>.pl-sum-toggle{min-width:0;border-radius:0;margin:-8px -9px 0;padding:8px 9px 0}
+  .pl-app .pl-tile-fold:not(.open){display:grid;grid-template:19px 18px 14px 20px/auto auto minmax(0,1fr);gap:2px 5px;align-items:center;padding:7px 8px 9px}
+  .pl-app .pl-tile-fold:not(.open)>.pl-sum-facts{grid-area:5/1/6/4;display:flex;flex-wrap:wrap;gap:0 8px;font-size:11px;line-height:16px;color:var(--pl-muted);font-weight:600;font-variant-numeric:tabular-nums}
+  .pl-sum-facts>*{white-space:nowrap}.pl-sum-facts .goal{margin-left:auto;color:var(--pl-text)}.pl-sum-facts .goal.reached{color:var(--pl-good)}.pl-sum-facts .bad{color:var(--pl-bad)}.pl-sum-facts .warn{color:var(--pl-warn)}
+  .pl-app .pl-tile-fold:not(.open) .pl-row-title{display:block;font-size:15px;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .pl-app .pl-tile-fold:not(.open) .pl-pill{padding:0 6px;font-size:11px;line-height:20px}
+  /* plan: name / town hall, FIX, value / bar or "Keine Form" / done and open */
+  .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-row-title{grid-area:1/1/2/4}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-th{grid-area:2/1;white-space:nowrap}.pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-th-icon{display:none}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-fixmark{grid-area:2/2;padding:0 4px;font-size:9px;line-height:13px}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-perf{display:contents}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line{grid-area:4/1/5/4;flex-wrap:nowrap;gap:4px}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]{display:contents}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]>b{grid-area:2/3;justify-self:end;font-size:15px;line-height:18px;white-space:nowrap}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]>.pl-meter{grid-area:3/1/4/4}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]:has(>.pl-tile-gap){display:flex;grid-area:3/1/4/4;justify-content:flex-start;align-items:center;gap:5px;font-size:12px;line-height:14px;white-space:nowrap}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-tile-gap~.pl-meter{display:none}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-info{width:16px;height:16px}.pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-info svg{width:15px;height:15px}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) :is(.pl-perf-line:not([data-line=cwl-performance-recent],[data-line=cwl-performance-schedule]),[data-line=cwl-performance-recent]>.pl-tile-label,.pl-gap-kind,.pl-tile-extra){display:none}
+  /* Einsaetze: name / town hall, mark, days / bar / done and open */
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open)>.pl-sum-toggle{grid-area:1/1/3/4;display:grid;grid-template-rows:19px 18px;gap:2px;margin:-7px -8px 0;padding:7px 8px 0;border-radius:0}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-row-sub{font-size:12px;line-height:18px;white-space:nowrap}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open) :is(.pl-sum-meta,.pl-sum-insights,.pl-sum-total,.pl-row-title::after){display:none}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-row-title{padding-right:0}.pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-row-title::after{display:none}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open)>.pl-sum-dev:not(.pl-sr){grid-area:2/1/3/3;align-self:center;margin-left:38px;padding:0 4px;font-size:9px;line-height:13px}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-daysof{grid-area:2/3;font-size:12px;line-height:18px}.pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-daysof>b{font-size:15px;line-height:0}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-split-bar{grid-area:3/1/4/4;height:5px}
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open)>.pl-sum-numbers{grid-area:4/1/5/4;flex-wrap:nowrap;gap:4px}
   /* clan war and running CWL: name, result and target below each other, so two fit side by side */
   .pl-app :is(.pl-cw-det>.pl-tiles,.pl-live-list.pl-tiles){--pl-tile:140px;gap:7px 6px}
   .pl-app .pl-tile:is(.pl-cw-player,.pl-live-attack,.pl-live-roster){padding:8px 10px 9px}
@@ -1512,15 +1515,10 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
   .pl-app .pl-tile.pl-live-attack .pl-live-player{order:-1}
   .pl-app .pl-tile.pl-live-attack .pl-live-result{display:flex;flex-direction:row;align-items:center;gap:8px;min-width:0;width:auto;text-align:left}
 }
-/* Tick instead of the word where a tile is very narrow */
+/* Three tiles side by side: a tick instead of the word, slightly smaller type */
 @container (max-width:124px){
-  .pl-app .pl-tiles .pl-tile-fold .pl-row-title{font-size:13px;letter-spacing:-.015em}
-  .pl-app .pl-tile .pl-done::before{content:"✓ ";content:"✓ " / ""}
-  .pl-app .pl-tile .pl-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
-  .pl-app .pl-lineup .pl-tile>.pl-th{font-size:11px;white-space:nowrap}
-  .pl-app .pl-lineup .pl-tile .pl-perf-line[data-line=cwl-performance-recent]>b{font-size:13px}
-  /* the mark sits on the edge and leaves the line to the name */
-  .pl-app .pl-lineup .pl-tile-fold>.pl-fixmark{grid-area:auto;position:absolute;top:-1px;right:8px;margin:0;padding:0 4px;font-size:9px;line-height:13px;border-top:0;border-radius:0 0 5px 5px}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line[data-line=cwl-performance-recent]>.pl-tile-gap{grid-area:3/1/4/3;justify-self:start;padding:0;line-height:1.2}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open):has([data-line=cwl-performance-recent]>.pl-tile-gap) .pl-perf-line[data-line=cwl-performance-schedule]{margin-top:0}
+  .pl-app .pl-tiles .pl-tile-fold:not(.open) .pl-row-title{font-size:13px}.pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-row-title.long{font-size:12px;letter-spacing:-.025em}
+  .pl-app .pl-tile-fold .pl-done::before{content:"✓ ";content:"✓ " / ""}
+  .pl-app .pl-tile-fold .pl-word{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  .pl-app .pl-lineup .pl-tile-fold>.pl-th{font-size:11px}.pl-sum-daysof{letter-spacing:-.02em}
 }

@@ -6039,7 +6039,7 @@ function memberCompactPerformanceModel(m,progress=null){
  const line=(cls,label,title)=>({cls,label,title});
  // Without an attack in this CWL the shell shows the reason instead of an empty value.
  const hitGap=p?.executed>0&&Number.isFinite(p.hitRate)?{}:{gap:p?.identifiable
-  ?{text:"CWL aktuell: noch kein Angriff erfasst",reason:"In der laufenden CWL ist für diesen Spieler noch kein Angriff erfasst."+(p.unknown?" Bei "+p.unknown+" beendeten Einsätzen fehlt der Nachweis.":"")}
+  ?{text:"CWL aktuell: noch kein Angriff",reason:"In der laufenden CWL ist für diesen Spieler noch kein Angriff erfasst."+(p.unknown?" Bei "+p.unknown+" beendeten Einsätzen fehlt der Nachweis.":"")}
   :{text:"CWL aktuell: keine Daten",reason:"Zur laufenden CWL liegen für diesen Spieler keine zuordenbaren Daten vor."}};
  const hitLine=cls=>({...line(cls,"CWL aktuell: "+hit,hitTitle),...hitGap});
  const lines=main?[{cls:"cwl-performance-recent",...main},hitLine("cwl-performance-current")]:[hitLine("cwl-performance-recent")];

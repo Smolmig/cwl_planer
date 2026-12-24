@@ -24,7 +24,7 @@ export const TOPICS = Object.freeze([
     keywords: ["mitglieder", "kader", "dabei", "fix", "teilnahme"], requires: ['id="view-members"', 'data-view="members"'] },
   { id: "einsaetze", section: "Anleitungen", status: "existing", title: "Einsatzverteilung verstehen", context: ["einsaetze"],
     summary: "Zeigt pro Spieler, wie oft er gespielt hat und wie oft er noch eingeplant ist.",
-    steps: ["Spieler suchen oder filtern. Am Handy öffnet „Filter“ die Auswahl.", "Balken: Grün ist bereits gespielt, Gold ist noch geplant.", "Jeder Spieler hat eine Kachel. Unter dem Balken stehen seine Angriffswerte, das Einsatzziel und der Weg zu 8 Sternen. Am Handy öffnet Antippen diese Werte und die Einsatztage.", "Unterschiede von einem Einsatz gelten als fair. „Hinweise des Planers“ erklärt Besonderheiten."],
+    steps: ["Spieler suchen oder filtern. Am Handy öffnet „Filter“ die Auswahl.", "„3 von 7 Tagen“ zählt gespielte und geplante Tage zusammen. Im Balken ist Grün bereits gespielt, Gold noch geplant.", "Jeder Spieler hat eine Kachel. Unter dem Balken stehen seine Angriffswerte, das Einsatzziel und der Weg zu 8 Sternen. Am Handy öffnet Antippen diese Werte und die Einsatztage.", "Unterschiede von einem Einsatz gelten als fair. „Hinweise des Planers“ erklärt Besonderheiten."],
     keywords: ["einsätze", "fairness", "verteilung"], requires: ['id="view-summary"', 'data-view="summary"'] },
   { id: "statistik", section: "Anleitungen", status: "existing", title: "Statistik lesen", context: ["statistik"],
     summary: "Kriegsstatistiken, Spielerform, Vergleiche und Ranked für deinen Clan.",

@@ -111,10 +111,11 @@ function planPage(ctx) {
     const liveSec = liveDaySection(ctx, day), liveD = state.live?.mode === "live" ? state.live.days?.[day] : null;
     const showPlan = !liveD?.available || !liveD.workspace || liveSelectedView(state, liveD) === "plan";
     const gaps = sharedGaps(state, d.lineup), phone = state.compactTiles;
+    const nameKey = n => String(n ?? "").trim().toLocaleLowerCase("de"), twice = m => m && !m.playerTag && state.members.filter(x => nameKey(x.name) === nameKey(m.name)).length > 1;
     const lineupItem = id => {
       const m = lineupPlayer(state, id, day), key = day + ":" + id, open = phone && state.tileOpen === key, name = m?.name ?? id;
       const toggle = phone ? h("button", { type: "button", class: "pl-tile-toggle", "aria-expanded": String(open), "aria-label": `Alle Werte von ${name} ${open ? "ausblenden" : "anzeigen"}`, "data-key": "tile:" + key, onClick: () => ctx.set({ tileOpen: open ? null : key }) }) : null; // covers the whole tile
-      return { tag: m?.playerTag, li: h("li", { class: "pl-tile" + (phone ? " pl-tile-fold" : "") + (open ? " open" : "") }, h("span", { class: "pl-row-title", text: name }), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(ctx, id, gaps), toggle) };
+      return { tag: m?.playerTag, li: h("li", { class: "pl-tile" + (phone ? " pl-tile-fold" : "") + (open ? " open" : "") }, h("span", { class: "pl-row-title" + (name.length > 12 ? " long" : ""), title: name }, name, twice(m) ? h("span", { class: "pl-dup", title: "Doppelter Name", "aria-label": "Doppelter Name", text: " !" }) : null), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(ctx, id, gaps), toggle) };
     };
     const lineup = h("ul", { class: "pl-lineup pl-tiles", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
     const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";

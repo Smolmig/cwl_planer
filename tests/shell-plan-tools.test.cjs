@@ -184,7 +184,7 @@ test("Clash-Clan: kein manueller Neustart, Plan-Rotation (ohne Clash), Leistungs
    // a "no data" line that is the same for everybody stands once above the lineup; with the player's own lines it is the legacy card again
    const common=norm(await page.locator(S+'[data-key="perf-common:2"]').allTextContents().then(x=>x.join(""))).replace(/^Für alle Spieler dieses Tages: /,"");
    // where there is no value the shell names it in words ("Keine Kombi-Form"), the old card keeps its empty value
-   const LEER={"Keine Kombi-Form":"Kombi-Form: –","Keine CW-Form":"CW-Form: –","Keine CWL-Form":"CWL-Form: –","Keine Hitrate":"Hitrate: –","CWL aktuell: noch kein Angriff erfasst":"CWL aktuell: Hitrate – · noch kein belegter AG"};
+   const LEER={"Keine Kombi-Form":"Kombi-Form: –","Keine CW-Form":"CW-Form: –","Keine CWL-Form":"CWL-Form: –","Keine Hitrate":"Hitrate: –","CWL aktuell: noch kein Angriff":"CWL aktuell: Hitrate – · noch kein belegter AG"};
    const shellLines=[...(common?common.split(/ · (?=CWL aktuell:)/):[]),...(await page.locator(S+`[data-perf-id="${first}"] .pl-perf-line`).allTextContents()).map(norm)];
    const legacyLines=await page.evaluate(id=>[...document.querySelectorAll(`#planDays .day-card:nth-child(2) .plan-performance-value[data-plan-performance-id="${id}"] span`)].map(n=>n.textContent.replace(/\s+/g," ").trim()),first);
    assert.deepEqual(shellLines.map(l=>LEER[l]||l),legacyLines);return legacyLines};

@@ -27,13 +27,13 @@ export function planToolsModel(state, source) {
 
 /** Parts a compact phone tile leaves out are marked (pl-gap-kind, pl-tile-extra). The line of the existing app, set as label and value ("Kombi-Form:" / "62/100") or as marks ("2 ausgeführt" "3 offen"); the words stay the same. */
 function perfText(ctx, id, l) {
-  if (l.gap) return l.cls === "cwl-performance-recent" ? [h("span", { class: "pl-tile-gap" }, l.gap.text.split(/(Kombi-|CWL-|CW-|CWL aktuell: |noch | erfasst)/).map((t, i) => i % 2 ? h("span", { class: "pl-gap-kind", text: t }) : t)), gapInfo(ctx, id, l.gap)] : splitLabel(l.gap.text, "pl-tile-gap");
+  if (l.gap) return l.cls === "cwl-performance-recent" ? [h("span", { class: "pl-tile-gap" }, l.gap.text.split(/(Kombi-|CWL-|CW-|CWL aktuell: |noch )/).map((t, i) => i % 2 ? h("span", { class: "pl-gap-kind", text: t }) : t)), gapInfo(ctx, id, l.gap)] : splitLabel(l.gap.text, "pl-tile-gap");
   if (l.cls === "cwl-performance-schedule") return l.label.split(" · ").flatMap((t, i) => [i ? h("span", { class: "pl-sr", text: " · " }) : null, pill(/ausgeführt|gespielt/.test(t) ? donePill(t) : t, /^0 /.test(t) ? null : /ausgeführt|gespielt/.test(t) ? "good" : /ohne Angriff/.test(t) ? "bad" : /ungeklärt/.test(t) ? "warn" : null)]);
   return splitLabel(l.label);
 }
 function splitLabel(text, cls = null) {
   const cut = text.indexOf(": ");
-  return cut < 0 ? h("b", { text }) : [h("span", { class: "pl-tile-label", text: text.slice(0, cut) }, h("span", { class: "pl-sr", text: ":" })), " ", h("b", { class: cls }, text.slice(cut + 2).split(/(^Hitrate | · \d+ AG$)/).map((t, i) => i % 2 ? h("span", { class: "pl-tile-extra", text: t }) : t))];
+  return cut < 0 ? h("b", { text }) : [h("span", { class: "pl-tile-label", text: text.slice(0, cut) }, h("span", { class: "pl-sr", text: ":" })), " ", h("b", { class: cls }, text.slice(cut + 2).split(/(^Hitrate |\/100$| · \d+ AG$)/).map((t, i) => i % 2 ? h("span", { class: "pl-tile-extra", text: t }) : t))];
 }
 
 /** Why there is no value, and the plain hit rate as an alternative where attacks are known. */
@@ -62,7 +62,7 @@ export function planPerformance(ctx, id, shared = null) {
   if (!lines?.length) return null;
   return h("span", { class: "pl-perf", "data-perf-id": id },
     lines.map(l => h("span", { class: "pl-perf-line", "data-line": l.cls, "data-tone": l.tone || null, title: l.gap ? null : l.title, "aria-label": l.gap ? null : l.label + " · " + l.title }, perfText(ctx, id, l),
-      l.value == null ? null : h("span", { class: "pl-meter", "aria-hidden": "true" }, h("i", { style: `width:${l.value}%` })))));
+      l.value == null && !(l.gap && l.cls === "cwl-performance-recent") ? null : h("span", { class: "pl-meter", "aria-hidden": "true" }, l.value == null ? null : h("i", { style: `width:${l.value}%` })))));
 }
 
 export function planToolsPanel(ctx) {
