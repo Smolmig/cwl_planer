@@ -1,0 +1,33 @@
+name: TEST-Labor Browser (Chromium + WebKit)
+on:
+  pull_request:
+    paths:
+      - 'scripts/staging/**'
+      - 'tests/staging-lab*.test.cjs'
+      - 'supabase/functions/coc-stats-collector/collector-core.mjs'
+      - 'supabase/functions/coc-stats-collector/collector-roster.mjs'
+      - '.github/workflows/staging-lab-browser.yml'
+permissions:
+  contents: read
+jobs:
+  lab-browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - name: Synthetic lab UI (routes mocked, no network, no secrets)
+        env:
+          LAB_BROWSER: ${{ matrix.engine }}
+        run: node --test tests/staging-lab.test.cjs tests/staging-lab-sim.test.cjs tests/staging-lab-ui.test.cjs tests/staging-isolation.test.cjs

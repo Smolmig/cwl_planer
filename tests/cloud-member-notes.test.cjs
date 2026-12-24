@@ -44,8 +44,10 @@ test("member notes are visible in collapsed cards and edited with a bounded inpu
  assert.match(html,/editMemberNote\(m\)/);
  assert.match(html,/promptInline\("Spielernotiz",m\.name\+" · bis 200 Zeichen",m\.note\|\|"",200\)/);
  assert.match(html,/input\.maxLength=maxLength==null\?524288:maxLength/);
- assert.match(html,/renderAll\(next\?"Notiz gespeichert/);
- assert.match(html,/m\.note=next/);
+ // The note write lives in the shared memberEdits helper (card and shell use it).
+ assert.match(html,/note:\(m,v\)=>\{const next=String\(v\?\?""\)\.trim\(\)\.slice\(0,200\)/);
+ assert.match(html,/m\.note=next;return next\?"Notiz gespeichert ✓":"Notiz entfernt ✓"/);
+ assert.match(html,/const msg=memberEdits\.note\(m,value\);\s*if\(msg\)renderAll\(msg\)/);
 });
 test("viewer can see notes but cannot edit via normal cloud controls",()=>{
  assert.match(html,/document\.body\.classList\.contains\("cloud-role-viewer"\)/);
@@ -95,14 +97,20 @@ test("note editor rejects viewer changes and supports clearing notes",async()=>{
  const begin=html.indexOf("async function editMemberNote(");
  const end=html.indexOf("function renderMembers(){",begin);
  assert.ok(begin>0&&end>begin);
- const source=html.slice(begin,end)+"\neditMemberNote";
+ const helperBegin=html.indexOf("const memberEdits={"),helperEnd=html.indexOf("function markRosterAbsenceEdit(");
+ assert.ok(helperBegin>0&&helperEnd>helperBegin);
+ const source=html.slice(helperBegin,helperEnd)+html.slice(begin,end)+"\neditMemberNote";
  const m={name:"Test",note:"Vorher"};
  let prompts=0,renders=0,viewer=true;
  const context={
   window:{CWLCloud:{active:true}},
   document:{body:{classList:{contains:()=>viewer}}},
   promptInline:async()=>{prompts++;return "";},
-  renderAll:()=>{renders++}
+  renderAll:()=>{renders++},
+  markRosterAbsenceEdit:()=>{},
+  manualStrengthAllowed:()=>true,
+  apiManagedRosterMember:()=>false,
+  effectiveStatus:()=>"auto"
  };
  const edit=vm.runInNewContext(source,context);
  await edit(m);

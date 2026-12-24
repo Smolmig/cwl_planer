@@ -1,5 +1,5 @@
-import { analysis, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.74.0";
-import { archiveModel, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.74.0";
+import { analysis, compareModels, currentRanked, completedRanked, priorSeason, weekStart, overviewPerformance, completedHonor, rankedSampleGap, tournament, league } from "./cwl-stats-analysis.mjs?v=1.74.0";
+import { archiveModel, archiveModels, archiveViews, readReport } from "./cwl-stats-archive.mjs?v=1.74.0";
 import {
   sortPlayerFormRows,
   computeWarStats,
@@ -200,7 +200,7 @@ export function highlights(rows, day, forms = [], group) {
     seen = new Set(),
     out = [];
   const categories = [
-    ["Dreierquote", (p) => p.threes / p.attacks, (p) => p.hitRate + " % · " + p.attacks + " AG"],
+    ["Hitrate", (p) => p.threes / p.attacks, (p) => p.hitRate + " % · " + p.attacks + " AG"],
     ["Dreier", (p) => p.threes, (p) => p.threes + " von " + p.attacks],
     [
       "Dreier gegen höhere RH",
@@ -220,7 +220,7 @@ export function highlights(rows, day, forms = [], group) {
         p.row.summary.attack.tripleSamples >= 6,
     );
     categories.push([
-      "Ranked-Dreierquote · " + group.label,
+      "Ranked-Hitrate · " + group.label,
       (p) => p.row.summary.attack.tripleRate,
       (p) => pct(p.row.summary.attack.tripleRate * 100) + " · " + p.row.summary.attack.tripleSamples + " AG",
       eligible,
@@ -246,6 +246,29 @@ export function highlights(rows, day, forms = [], group) {
   }
   return out;
 }
+/** The numbers of the statistics overview (two tiles, hit-rate series, "Spieler im Fokus"). The legacy panel and the app shell render the same model. */
+export function overviewModel(data, group = null) {
+  const summaries = ["normal", "cwl"].map((type) => data.performance({ type }));
+  const day = Math.floor(Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(data.now)) / DAY);
+  const focus = highlights(data.performance().rows, day, data.ranking(30, "all"), group);
+  const series = summaries.map((s, i) => ({
+    label: i ? "CWL" : "CW",
+    unit: " %",
+    values: s.selected
+      .slice()
+      .reverse()
+      .map((w) => {
+        const hits = s.byWar.get(w.war_key) || [];
+        return {
+          t: Date.parse(w.started_at),
+          keys: [w.war_key],
+          n: hits.length,
+          y: hits.length ? Math.round((100 * hits.filter((a) => a.stars === 3).length) / hits.length) : null,
+        };
+      }),
+  }));
+  return { summaries, focus, series };
+}
 export function sortRows(rows, key, asc = false) {
   if (key === "formIndex" && rows.length && rows[0].windows) {
     const ordered = sortPlayerFormRows(rows, rows[0].days);
@@ -263,6 +286,74 @@ export function paginate(rows, page, size = 12) {
   const pages = Math.max(1, Math.ceil(rows.length / size)),
     n = Math.min(pages, Math.max(1, page));
   return { rows: rows.slice((n - 1) * size, n * size), page: n, pages };
+}
+export function listModel(data, q, form, pageSize) {
+  if (data.members.size === 0 && q.membership === "current") q.membership = "";
+  const result = form ? data.ranking(q.period, q.type) : data.performance(q).rows;
+  const halls = [
+    ...new Set(
+      [...(form ? [] : result), ...data.current.values()].map((m) => m.townHall || m.th).filter(Boolean),
+    ),
+  ].sort((a, b) => b - a);
+  if (q.th && !halls.includes(+q.th)) q.th = "";
+  const rows = sortRows(
+    result.filter(
+      (p) =>
+        (!q.th || p.th === +q.th) &&
+        (!q.membership || (q.membership === "former") === p.former) &&
+        (p.name + " " + p.tag).toLowerCase().includes(q.search.trim().toLowerCase()),
+    ),
+    q.sort,
+    q.asc,
+  );
+  const main = form ? rows.filter((p) => p.qualified) : rows;
+  const count = rows.reduce((n, p) => n + p.attacks, 0),
+    triples = rows.reduce((n, p) => n + p.threes, 0);
+  const total = form ? 0 : rows.reduce((n, p) => n + p.hits?.reduce((s, a) => s + a.stars, 0), 0);
+  const criteria = form
+    ? [
+        ["formIndex", "Formwert"],
+        ["delta", "Entwicklung"],
+      ]
+    : [
+        ["hitRate", "Hitrate"],
+        ["threes", "Dreier"],
+        ["attacks", "Angriffe"],
+        ["averageStars", "Ø Sterne"],
+        ["missedKnown", "Verpasst"],
+        ["th", "Rathaus"],
+        ["destruction", "Ø Zerstörung"],
+      ];
+  const page = paginate(main, q.page, pageSize);
+  q.page = page.page;
+  const [min, good] = thresholds[q.period] || [];
+  const info = form
+    ? `Rang ab ${min} gleichwertigen Angriffen, gute Basis ab ${good}. Veränderung in Punkten zum vorherigen Zeitraum nur bei ausreichenden bestätigten Daten.`
+    : "AG = dokumentierte Angriffe. Unter sechs AG ist die Hitrate wenig belastbar. Verpasst bezieht sich auf alle Einsätze im Zeitraum, unabhängig vom Gegner-RH. ≥ kennzeichnet bestätigte Mindestwerte.";
+return { halls, rows, main, count, triples, total, criteria, page, min, good, info };
+}
+/** Hints under one player row (small sample, partial evidence); the same text in the old panel and in the app shell. */
+export function rowNote(p, form, thin) {
+  return form
+    ? [
+        p.rhBasis.length > 1
+          ? "Berücksichtigte Angriffe · " +
+            p.rhBasis.map((b) => "RH" + b.townHall + ": " + b.attacks + " AG").join(" · ") +
+            ". Auch Angriffe vor einem Upgrade zählen."
+          : "",
+        p.excludedUnknownRH ? p.excludedUnknownRH + " ohne RH-Zuordnung." : "",
+        p.formProvisional ? "Vorläufige Zuverlässigkeit." : p.reliability == null ? "Zuverlässigkeit offen." : "",
+        thin ? "Ohne Rang – zu wenige Angriffe oder unklare Zuverlässigkeit." : "",
+      ]
+        .filter(Boolean)
+        .join(" ")
+    : [
+        thin ? "Kleine Stichprobe." : "",
+        !p.missedComplete ? "Verpasste Angriffe nur teilweise belegt." : "",
+        p.desSamples < p.attacks ? "Zerstörung nur teilweise erfasst." : "",
+      ]
+        .filter(Boolean)
+        .join(" ");
 }
 const esc = (v) =>
   String(v ?? "").replace(
@@ -283,6 +374,68 @@ const stars = (n) =>
     ? n.toLocaleString("de-AT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     : "–";
 const size = () => (globalThis.innerWidth <= 620 ? 6 : globalThis.innerWidth <= 1024 ? 8 : 10);
+/** Number formats of the statistics panels (de-AT, "–" for unknown); the app shell uses the same ones. */
+/** Default query of "Verlauf & Kriegsarchiv". */
+export const historyQuery = () => ({ ...baseQuery(), mode: "curve", side: "normal", result: "", span: "all" });
+/** Archive models (list, season, war report) for the app shell; page size as passed (the old page uses the window width). */
+export const compareFor = (pageSize) => compareModels({ ...statsUI, size: pageSize });
+export const archiveFor = (pageSize) => archiveModels({ fmt, date, pct, paginate, size: pageSize });
+export { timelineModel } from "./cwl-stats-analysis.mjs?v=1.74.0";
+export { readReport };
+/** Switching between "Verlauf" and "Kriegsarchiv": the archive starts on the war kind and period of the curve (same rule for the old page and the app shell). */
+export function selectHistoryMode(q, val) {
+  q.mode = val;
+  if (val === "archive") {
+    q.side = q.type === "cwl" ? "cwl" : "normal";
+    q.span = thresholds[q.period] || q.period === "365" ? q.period : "all";
+  }
+  return q;
+}
+/** A select/input of a panel changed: the shared rules of the old panels and the app shell (limit clamp, a single CWL run implies CWL, league cascade of the Ranked duel, a new sort starts descending, back to page 1). */
+export function applyQueryChange(data, q, key, value) {
+  q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+value) || 1)) : value;
+  if (key === "period" && data.runs.some((r) => r.id === q.period)) q.type = "cwl";
+  if (key === "season") q.tier = "";
+  if (key === "season" || key === "tier") q.group = "";
+  if (["season", "tier", "group"].includes(key)) q.a = q.b = q.pick = "";
+  if (!["search", "th"].includes(key)) q.cell = "";
+  if (key === "sort") q.asc = false;
+  q.page = 1;
+  return q;
+}
+/** Buttons of "Vergleich": choose a player for slot a/b (or close the chooser with ""), take over a player, swap, select a Rathaus pair; every action starts on page 1. */
+export const compareActions = {
+  pick(q, slot) { q.pick = slot; q.search = q.th = ""; q.page = 1; },
+  select(q, tag) { q[q.pick || "a"] = tag; q.pick = ""; q.page = 1; },
+  swap(q) { [q.a, q.b] = [q.b, q.a]; q.page = 1; },
+  cell(q, key) { q.cell = q.cell === key ? "" : key; q.page = 1; },
+  match(q, val) { q.match = val; q.page = 1; },
+};
+/** Switching between the four comparison modes: every mode remembers its own selections (`memory`), a new mode starts with the defaults of the old page. */
+export function switchCompareMode(memory, old, val) {
+  memory[old.mode] = old;
+  return memory[val] || { ...baseQuery(), mode: val, match: val === "duel" ? "same" : "" };
+}
+/** Ranked summary of one player (profile tab "Ranked" and overview): plain model for the old profile and the app shell. */
+export function rankedSummaryModel(rr, loading) {
+  const s = rr?.summary;
+  if (!s) return { text: loading ? "Ranked wird geladen …" : "Kein Turnier verfügbar." };
+  return {
+    title: league(s) + " · " + tournament(s),
+    status:
+      (rr.active ? "Laufend" : s.phase === "finished" ? "Abgeschlossen" : "Stand offen") +
+      " · " + fmt(s.totalTrophies) + " Trophäen · " +
+      (s.placement ? "Platz " + fmt(s.placement) : s.calculatedPlacement ? "Gruppenrang " + fmt(s.calculatedPlacement) : "Platz offen"),
+    rows: [s.attack, s.defense].map((x, i) => ({
+      label: i ? "DEF" : "AG",
+      count: fmt(x?.count),
+      triple: pct(x?.tripleRate == null ? null : 100 * x.tripleRate),
+      stars: stars(x?.averageStars),
+      destruction: fmt(x?.averageDestruction),
+    })),
+  };
+}
+export const statFormat = { fmt: (n, end = "") => fmt(n, end), pct: (n) => fmt(n, " %"), stars: (n) => stars(n), date: (t) => date(t), miss: (p) => miss(p), delta: (n) => delta(n), typeName: (t) => typeName(t) };
 const pct = (n) => fmt(n, " %"),
   typeName = (t) => ({ normal: "CW", cwl: "CWL", all: "CW & CWL" })[t];
 const delta = (n) => (n == null ? "–" : (n > 0 ? "+" : "") + n);
@@ -309,8 +462,9 @@ const profileTabs = [
   ["ranked", "Ranked"],
   ["trend", "Verlauf"],
 ];
-function periodPicker(q, data, form) {
-  const opts = form
+/** Selectable periods of the player lists (CW & CWL: with whole history and single CWL runs; Spielerform: 30/90/180 days). */
+export function periodOptions(data, form) {
+  return form
     ? periods
     : [
         ...periods,
@@ -322,6 +476,9 @@ function periodPicker(q, data, form) {
           "CWL " + date(r.firstAt) + " – " + date(r.lastAt) + " · " + (data.runs.length - i),
         ]),
       ];
+}
+function periodPicker(q, data, form) {
+  const opts = periodOptions(data, form);
   return (
     choose("period", "Zeitraum", q.period, opts) +
     (q.period === "last"
@@ -381,7 +538,8 @@ function formPlot(data, q, tag) {
   const values = data.curve(+q.period, q.type, tag);
   return chart([{ label: "Form", values, step: (q.period / 30) * DAY }], "form");
 }
-const base = () => ({
+/** Default query of every list/analysis panel. */
+export const baseQuery = () => ({
   metric: "hitRate",
   unit: "day",
   type: "all",
@@ -401,7 +559,7 @@ const pager = (result, total) =>
     : `<footer><small>${total} Einträge</small><button data-page="${result.page - 1}" ${result.page <= 1 ? "disabled" : ""} aria-label="Vorige Seite">‹</button> ${result.page} / ${result.pages} <button data-page="${result.page + 1}" ${result.page === result.pages ? "disabled" : ""} aria-label="Nächste Seite">›</button></footer>`;
 
 export function mountStatistics({ root, sb, readRanked, context, navigate, openRanked }) {
-  const host = (id) => root.querySelector("#sx-" + id),
+  const host = (id) => root.querySelector("#sx-" + id + ",[data-sx-host=\"" + id + "\"]"), // the 2nd instance in the app shell has no ids (they would clash with the existing page)
     dialog = host("profile");
   if (!dialog) return;
   const views = analysis(statsUI),
@@ -422,10 +580,10 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     }
     states = {
       overview: {week:null,groups:{}},
-      compare: { ...base(), mode: "duel", match: "same" },
-      history: { ...base(), mode: "curve", side: "normal", result: "", span: "all" },
-      players: base(),
-      form: { ...base(), sort: "formIndex", membership: "current" },
+      compare: { ...baseQuery(), mode: "duel", match: "same" },
+      history: historyQuery(),
+      players: baseQuery(),
+      form: { ...baseQuery(), sort: "formIndex", membership: "current" },
     };
     data = source = profile = rankRows = request = null;
     rankTime = 0;
@@ -441,12 +599,14 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       if(next)entry.ranked=next;
     }
   }
-  async function ranked(){
-    if(!root.classList.contains("active") || !sb.rpc || request)return;
-    const fresh=Date.now()-rankTime<300000;
-    if(fresh && (section!=="overview" || rankFailed ||
+  async function ranked(forShell){
+    if((!forShell && !root.classList.contains("active")) || !sb.rpc || request)return;
+    const fresh=Date.now()-rankTime<300000,overviewWanted=forShell||section==="overview";
+    if(fresh && (!overviewWanted || rankFailed ||
        !priorSeason(currentRanked(rankRows,data),seasons) || previousWeek))return;
     const clan=context().clanId,token=request={};
+    // one stable promise per load, so the app shell can redraw once when it is through
+    token.done=new Promise(resolve=>{token.settle=resolve});
     const valid=()=>token===request && context().active && context().clanId===clan;
     try{
       if(!fresh){
@@ -460,7 +620,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         updateRankedProfile(rankRows);
       }
       const key=priorSeason(currentRanked(rankRows,data),seasons);
-      const needed=section==="overview" || previousWeek;
+      const needed=overviewWanted || section==="overview" || previousWeek;
       if(previousWeek?.key!==key)previousWeek=null;
       if(key && needed){
         try{
@@ -481,6 +641,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       if(valid())rankFailed=true;
       return false;
     }finally{
+      token.settle();
       if(valid()){
         request=null;
         rankTime=Date.now();
@@ -522,7 +683,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
       const metric=(label,entry,format)=>`<div><dt>${label}</dt><dd>${format(entry.value)}${entry.n && entry.n!==m.rate.n ? ` <small>Basis: ${sample(entry.n)}</small>` : ""}</dd></div>`;
       return `<div class="sxRankMetric"><b>${off?"Angriff":"Verteidigung"}</b>
         <strong>${m.rate.value==null?"–":pct(m.rate.value*100)}</strong>
-        <small>Dreierquote${m.rate.n?" · "+sample(m.rate.n)+" ausgewertet":""}</small>
+        <small>${off?"Hitrate":"Dreierquote"}${m.rate.n?" · "+sample(m.rate.n)+" ausgewertet":""}</small>
         ${m.rate.value==null?"":bar(m.rate.value*100)}
         <dl>${metric("Ø Sterne",m.stars,stars)}${metric("Ø Zerstörung",m.destruction,pct)}</dl></div>`;
     };
@@ -566,82 +727,15 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const projection=rankProjection();
     const strict=projection.model?.groups || [];
     const selected=strict.find(g=>g.key===states.overview.groups.current) || strict[0];
-    const summaries = ["normal", "cwl"].map((type) => data.performance({ type }));
-    const focus = highlights(
-      data.performance().rows,
-      Math.floor(
-        Date.parse(new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Vienna" }).format(data.now)) / DAY,
-      ),
-      data.ranking(30, "all"),
-      selected?.comparable ? selected : null,
-    );
-    const series = summaries.map((s, i) => ({
-      label: i ? "CWL" : "CW",
-      unit: " %",
-      values: s.selected
-        .slice()
-        .reverse()
-        .map((w) => {
-          const hits = s.byWar.get(w.war_key) || [];
-          return {
-            t: Date.parse(w.started_at),
-            keys: [w.war_key],
-            n: hits.length,
-            y: hits.length
-              ? Math.round((100 * hits.filter((a) => a.stars === 3).length) / hits.length)
-              : null,
-          };
-        }),
-    }));
-    return `<header><h3>Clan im Überblick</h3><small>Letzte 30 Tage</small></header><div class="sxPair">${summaries.map((s, i) => `<button class="sxTile" data-go="${i ? "cwl" : "normal"}"><b>${i ? "CWL" : "Clankriege"} ↗</b><strong>${pct(s.hitRate)}</strong><small>Dreierquote</small>${bar(s.hitRate)}<span>Angriffe <b>${s.attacks}</b></span><span>Ø Sterne <b>${stars(s.averageStars)}</b></span><span>${i ? "Kriegstage" : "Kriege"} <b>${s.wars}</b></span></button>`).join("")}</div>
- <div class="sxDash"><div class="sxTile"><header><b>Dreierquote je Krieg</b><button data-go="history">Verlauf ↗</button></header>${chart(series)}</div>
+    const { summaries, focus, series } = overviewModel(data, selected?.comparable ? selected : null);
+    return `<header><h3>Clan im Überblick</h3><small>Letzte 30 Tage</small></header><div class="sxPair">${summaries.map((s, i) => `<button class="sxTile" data-go="${i ? "cwl" : "normal"}"><b>${i ? "CWL" : "Clankriege"} ↗</b><strong>${pct(s.hitRate)}</strong><small>Hitrate</small>${bar(s.hitRate)}<span>Angriffe <b>${s.attacks}</b></span><span>Ø Sterne <b>${stars(s.averageStars)}</b></span><span>${i ? "Kriegstage" : "Kriege"} <b>${s.wars}</b></span></button>`).join("")}</div>
+ <div class="sxDash"><div class="sxTile"><header><b>Hitrate je Krieg</b><button data-go="history">Verlauf ↗</button></header>${chart(series)}</div>
  <div class="sxTile"><header><b>Spieler im Fokus</b>${hint("Auswahl", "Beste belegte Leistung ab sechs Angriffen. Bei Gleichstand wechselt die Auswahl täglich.")}</header>
  ${focus.map(({ p, label, value }) => `<button class="sxFocus" data-entry="${p.row ? "ranked" : label.startsWith("Form") ? "form" : "overview"}" data-tag="${esc(p.tag)}"><span>${esc(p.name)}<small>${esc(label)}</small></span><b>${esc(value)} ›</b></button>`).join("") || "<small>Noch keine sechs Angriffe pro Spieler belegt.</small>"}</div></div>
  <section class="sxTile" id="sx-rank"><header><b>Ranked</b><button data-go="ranked">Zum Ranked-Tab</button></header>${rankText(projection)}</section>`;
   }
   function list(q, form) {
-    if (data.members.size === 0 && q.membership === "current") q.membership = "";
-    const result = form ? data.ranking(q.period, q.type) : data.performance(q).rows;
-    const halls = [
-      ...new Set(
-        [...(form ? [] : result), ...data.current.values()].map((m) => m.townHall || m.th).filter(Boolean),
-      ),
-    ].sort((a, b) => b - a);
-    if (q.th && !halls.includes(+q.th)) q.th = "";
-    const rows = sortRows(
-      result.filter(
-        (p) =>
-          (!q.th || p.th === +q.th) &&
-          (!q.membership || (q.membership === "former") === p.former) &&
-          (p.name + " " + p.tag).toLowerCase().includes(q.search.trim().toLowerCase()),
-      ),
-      q.sort,
-      q.asc,
-    );
-    const main = form ? rows.filter((p) => p.qualified) : rows;
-    const count = rows.reduce((n, p) => n + p.attacks, 0),
-      triples = rows.reduce((n, p) => n + p.threes, 0);
-    const total = form ? 0 : rows.reduce((n, p) => n + p.hits?.reduce((s, a) => s + a.stars, 0), 0);
-    const criteria = form
-      ? [
-          ["formIndex", "Formwert"],
-          ["delta", "Entwicklung"],
-        ]
-      : [
-          ["hitRate", "Dreierquote"],
-          ["threes", "Dreier"],
-          ["attacks", "Angriffe"],
-          ["averageStars", "Ø Sterne"],
-          ["missedKnown", "Verpasst"],
-          ["th", "Rathaus"],
-          ["destruction", "Ø Zerstörung"],
-        ];
-    const page = paginate(main, q.page, size());
-    q.page = page.page;
-    const [min, good] = thresholds[q.period] || [];
-    const info = form
-      ? `Rang ab ${min} gleichwertigen Angriffen, gute Basis ab ${good}. Veränderung in Punkten zum vorherigen Zeitraum nur bei ausreichenden bestätigten Daten.`
-      : "AG = dokumentierte Angriffe. Unter sechs AG ist die Quote wenig belastbar. Verpasst bezieht sich auf alle Einsätze im Zeitraum, unabhängig vom Gegner-RH. ≥ kennzeichnet bestätigte Mindestwerte.";
+    const { halls, rows, main, count, triples, total, criteria, page, min, good, info } = listModel(data, q, form, size());
     return `<header><h3>${form ? "Spielerform" : "CW & CWL"}</h3>${hint("Wertung und Stichprobe", info)}</header>
  ${form ? `<details><summary>Wie entsteht der Formwert? · 65 % Leistung + 35 % Zuverlässigkeit</summary>Erfolge gegen gleichwertige Rathäuser und die Nutzung vorgesehener Angriffe zählen. Längere Serien sind belastbarer. ${info} Lücken bei anderen Spielern verhindern deinen Rang nicht, wenn deine eigenen Angriffe und Ausfälle vollständig belegt sind. Ungeklärte persönliche Einsätze verhindern einen Rang. – bedeutet fehlende Vergleichsdaten.</details>` : ""}
  <div class="sxControls">${tabs(
@@ -678,7 +772,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
        }<button data-action="clear">Zurücksetzen</button></div>`
      : ""
  }
- <div class="sxKpi">${form ? kpi("Ø Formwert", main.length ? fmt(main.reduce((n, p) => n + p.formIndex, 0) / main.length) : "–") + kpi("Mit Rang", main.length + " / " + rows.length) + kpi("Gute Basis", main.filter((p) => p.attacks >= good).length) : kpi("Angriffe", count) + kpi("Dreierquote", count ? pct(Math.round((100 * triples) / count)) : "–") + kpi("Ø Sterne", count ? stars(total / count) : "–")}</div>
+ <div class="sxKpi">${form ? kpi("Ø Formwert", main.length ? fmt(main.reduce((n, p) => n + p.formIndex, 0) / main.length) : "–") + kpi("Mit Rang", main.length + " / " + rows.length) + kpi("Gute Basis", main.filter((p) => p.attacks >= good).length) : kpi("Angriffe", count) + kpi("Hitrate", count ? pct(Math.round((100 * triples) / count)) : "–") + kpi("Ø Sterne", count ? stars(total / count) : "–")}</div>
  <div class="sxControls sxSearch"><input type="search" aria-label="Spieler suchen" placeholder="Suche" data-field="search" value="${esc(q.search)}">${choose("sort", "Sortieren", q.sort, criteria)}<button aria-label="Sortierrichtung ändern" data-action="asc">${q.asc ? "↑" : "↓"}</button></div>
  ${pager(page, main.length)}<div class="sxList ${form ? "sxForm" : ""}"><div class="sxRow sxHead"><span>Spieler / RH</span>${form ? "<span>Relevante AG</span><span>Form</span><span>Trend</span>" : '<span>AG</span><span class="sxWide">Dreier</span><span>3★</span><span>Ø ★</span><span class="sxWide">Ø %</span><span>Verpasst</span>'}</div>
  ${
@@ -686,30 +780,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
      .map((p, i) => {
        const n = (q.page - 1) * size() + i,
          thin = form ? !p.qualified : p.attacks > 0 && p.attacks < 6;
-       const note = form
-         ? [
-             p.rhBasis.length > 1
-               ? "Berücksichtigte Angriffe · " +
-                 p.rhBasis.map((b) => "RH" + b.townHall + ": " + b.attacks + " AG").join(" · ") +
-                 ". Auch Angriffe vor einem Upgrade zählen."
-               : "",
-             p.excludedUnknownRH ? p.excludedUnknownRH + " ohne RH-Zuordnung." : "",
-             p.formProvisional
-               ? "Vorläufige Zuverlässigkeit."
-               : p.reliability == null
-                 ? "Zuverlässigkeit offen."
-                 : "",
-             thin ? "Ohne Rang – zu wenige Angriffe oder unklare Zuverlässigkeit." : "",
-           ]
-             .filter(Boolean)
-             .join(" ")
-         : [
-             thin ? "Kleine Stichprobe." : "",
-             !p.missedComplete ? "Verpasste Angriffe nur teilweise belegt." : "",
-             p.desSamples < p.attacks ? "Zerstörung nur teilweise erfasst." : "",
-           ]
-             .filter(Boolean)
-             .join(" ");
+       const note = rowNote(p, form, thin);
        return (
          `<div class="sxRecord stats-action-row">` +
          `<button class="sxRow" data-tag="${esc(p.tag)}" title="${esc(note)}"><span class="sxPlayerLabel">${form && !thin ? n + 1 + ". " : ""}${Number.isInteger(p.th) ? `<img class="stats-th-icon" src="https://assets.clashk.ing/buildings/home-village/town_hall/level_${p.th}.webp" width="26" height="26" loading="lazy" decoding="async" alt="" onerror="this.remove()">` : ""}${esc(p.name)}<small>${p.th ? "RH " + esc(p.th) : "RH –"}${p.former ? " · ehem." : ""}${!form && p.th && !data.current.get(p.tag)?.townHall ? " · hist." : ""}</small></span>${form ? `<span>${p.attacks}</span><b>${fmt(p.formIndex)}${p.formProvisional ? "*" : ""}${bar(p.formIndex)}</b><span class="${p.delta > 0 ? "sxUp" : p.delta < 0 ? "sxDown" : "sxNeutral"}">${delta(p.delta)}</span>` : `<span>${p.attacks}</span><span class="sxWide">${p.threes}</span><b>${pct(p.hitRate)}${bar(p.hitRate)}</b><span>${stars(p.averageStars)}</span><span class="sxWide">${fmt(p.destruction)}</span><span>${miss(p)}</span>`}</button>${note ? hint("Daten zu " + p.name, note) : "<span></span>"}${form ? `<button data-curve="${esc(p.tag)}" aria-expanded="${q.curve === p.tag}" aria-label="Formverlauf">⌁</button>` : ""}</div>${form && q.curve === p.tag ? formPlot(data, q, p.tag) : ""}`
@@ -750,9 +821,10 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     const p = form || tab === "ranked" ? null : data.performance(q).rows.find((p) => p.tag === tag),
       hits = p?.hits || [];
     const name = member?.name || p?.name || f?.name || s?.name || tag;
-    const rankedSummary = s
-      ? `<h4>${esc(league(s))} · ${esc(tournament(s))}</h4><small>${rr.active ? "Laufend" : s.phase === "finished" ? "Abgeschlossen" : "Stand offen"} · ${fmt(s.totalTrophies)} Trophäen · ${s.placement ? "Platz " + fmt(s.placement) : s.calculatedPlacement ? "Gruppenrang " + fmt(s.calculatedPlacement) : "Platz offen"}</small><table><thead><tr><th>Bereich</th><th>Anzahl</th><th>3 ★</th><th>Ø ★</th><th>Ø %</th></tr></thead><tbody>${[s.attack, s.defense].map((x, i) => `<tr><th>${i ? "DEF" : "AG"}</th><td>${fmt(x?.count)}</td><td>${pct(x?.tripleRate == null ? null : 100 * x.tripleRate)}</td><td>${stars(x?.averageStars)}</td><td>${fmt(x?.averageDestruction)}</td></tr>`).join("")}</tbody></table>`
-      : `<p>${request ? "Ranked wird geladen …" : "Kein Turnier verfügbar."}</p>`;
+    const rankedModel = rankedSummaryModel(rr, !!request);
+    const rankedSummary = rankedModel.text
+      ? `<p>${rankedModel.text}</p>`
+      : `<h4>${esc(rankedModel.title)}</h4><small>${rankedModel.status}</small><table><thead><tr><th>Bereich</th><th>Anzahl</th><th>3 ★</th><th>Ø ★</th><th>Ø %</th></tr></thead><tbody>${rankedModel.rows.map((x) => `<tr><th>${x.label}</th><td>${x.count}</td><td>${x.triple}</td><td>${x.stars}</td><td>${x.destruction}</td></tr>`).join("")}</tbody></table>`;
     let content = "";
     if (tab === "ranked")
       content =
@@ -778,10 +850,10 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         breakdown.set(key, b);
       }
       const page = paginate(hits, q.page, tab === "overview" ? 4 : 10);
-      content = `<div class="sxKpi sxFour">${kpi("Angriffe", fmt(p?.attacks), typeName(q.type)) + kpi("Dreierquote", pct(p?.hitRate), fmt(p?.threes) + " Dreier") + kpi("Ø Sterne", stars(p?.averageStars), pct(p?.destruction) + " Zerstörung") + kpi("Verpasst", miss(p))}</div>
+      content = `<div class="sxKpi sxFour">${kpi("Angriffe", fmt(p?.attacks), typeName(q.type)) + kpi("Hitrate", pct(p?.hitRate), fmt(p?.threes) + " Dreier") + kpi("Ø Sterne", stars(p?.averageStars), pct(p?.destruction) + " Zerstörung") + kpi("Verpasst", miss(p))}</div>
  ${p && !p.missedComplete ? "<small>Offene Slots – nur bestätigte Ausfälle zählen. Sie gelten für alle Gegner-RH.</small>" : ""}
  ${p && p.desSamples < p.attacks ? `<small>Zerstörung für ${p.desSamples} von ${p.attacks} Angriffen bekannt.</small>` : ""}
- ${p && p.attacks < 6 ? "<small>Wenige Angriffe – Quote nur bedingt aussagekräftig.</small>" : ""}
+ ${p && p.attacks < 6 ? "<small>Wenige Angriffe – Hitrate nur bedingt aussagekräftig.</small>" : ""}
  ${tab === "overview" ? `<button class="sxRank" data-key="tab" data-val="form">${f?.formProvisional ? "Vorläufige Form" : "Form"} · ${days} Tage <b>${fmt(f?.formIndex)} · Trend ${delta(f?.delta)} ›</b></button>${rankedSummary}` : `<h4>Angriffe nach Rathauslevel</h4><table><thead><tr><th>Angreifer / Gegner</th><th>Dreier / AG</th><th>Quote</th></tr></thead><tbody>${[...breakdown].map(([key, [n, t]]) => `<tr><td>${esc(key)}</td><td>${t}/${n}</td><td>${pct((100 * t) / n)}</td></tr>`).join("")}</tbody></table>`}
  ${tab === "players" ? pager(page, hits.length) : ""}
  <h4>${tab === "overview" ? "Letzte Angriffe" : "Angriffshistorie"}</h4>
@@ -951,7 +1023,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if (!data) return;
     const origin = states[section];
     const q = {
-      ...base(),
+      ...baseQuery(),
       ...(!profile && !rankedRow && origin && section !== "history" ? origin : {}),
       page: 1,
     };
@@ -1017,16 +1089,7 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     // Do not programmatically reopen a freshly replaced native iOS picker.
     if (input.tagName==="SELECT" && e.type==="change" && win.matchMedia?.("(pointer: coarse)").matches)
       input.blur();
-    q[key] = key === "limit" ? Math.max(1, Math.min(9999, Math.floor(+input.value) || 1)) : input.value;
-    if (key === "period" && data.runs.some((r) => r.id === q.period)) q.type = "cwl";
-    if (key === "season") q.tier = "";
-    if (key === "season" || key === "tier") q.group = "";
-    if (["season","tier","group"].includes(key)) {
-      q.a = q.b = q.pick = "";
-    }
-    if (!["search", "th"].includes(key)) q.cell = "";
-    if (key === "sort") q.asc = false;
-    q.page = 1;
+    applyQueryChange(data, q, key, input.value);
     profile ? drawProfile() : update();
   }
   root.addEventListener("input", change);
@@ -1117,12 +1180,12 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
         ds.entry || (["players", "form"].includes(section) && !profile ? section : "overview"),
       );
     if (go === "history") {
-      states.history = { ...states.history, ...base(), mode: "curve" };
+      states.history = { ...states.history, ...baseQuery(), mode: "curve" };
       navigate(go);
       return;
     }
     if (go) {
-      if (go !== "ranked") states.players = { ...base(), type: go };
+      if (go !== "ranked") states.players = { ...baseQuery(), type: go };
       navigate(go === "ranked" ? "ranked" : "players");
       return;
     }
@@ -1143,31 +1206,19 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
     if (key === "mode" && q.mode === val) return;
     if (key === "mode") {
       if (section === "compare") {
-        const old = states.compare;
-        compareStates[old.mode] = old;
-        states.compare = compareStates[val] || { ...base(), mode: val, match: val === "duel" ? "same" : "" };
+        states.compare = switchCompareMode(compareStates, states.compare, val);
         return update();
       }
-      q.mode = val;
-      if (val === "archive") {
-        q.side = q.type === "cwl" ? "cwl" : "normal";
-        q.span = thresholds[q.period] || q.period === "365" ? q.period : "all";
-      }
+      selectHistoryMode(q, val);
     }
     if (["view", "direction", "team", "side"].includes(key)) q[key] = val;
     if (action === "reverse") q.reverse = !q.reverse;
-    if (ds.pick !== undefined) {
-      q.pick = ds.pick;
-      q.search = q.th = "";
-    }
-    if (ds.select !== undefined) {
-      q[q.pick || "a"] = ds.select;
-      q.pick = "";
-    }
-    if (ds.cell) q.cell = q.cell === ds.cell ? "" : ds.cell;
+    if (ds.pick !== undefined) compareActions.pick(q, ds.pick);
+    if (ds.select !== undefined) compareActions.select(q, ds.select);
+    if (ds.cell) compareActions.cell(q, ds.cell);
     if (ds.curve) q.curve = q.curve === ds.curve ? "" : ds.curve;
-    if (action === "swap") [q.a, q.b] = [q.b, q.a];
-    if (key === "match") q.match = val;
+    if (action === "swap") compareActions.swap(q);
+    if (key === "match") compareActions.match(q, val);
     if (key === "type") q.cell = "";
     if (key === "tab") {
       profile.tab = val;
@@ -1211,6 +1262,15 @@ export function mountStatistics({ root, sb, readRanked, context, navigate, openR
   return {
     reset,
     open,
+    // App shell: the Ranked block of this overview, built from the same rows with the same texts (no second calculation).
+    overviewRanked(model){
+      const ctx=context(),signature=JSON.stringify([ctx.clanId,ctx.memberTags,ctx.memberProfiles]);
+      if(!data || source!==model.wars || identity!==signature){source=model.wars;identity=signature;data=createEvidence({...model,...ctx})}
+      ranked(true);
+      return {html:rankText(rankProjection()),pending:request?.done??null};
+    },
+    overviewRankedWeek(week){if(week==="current"||week==="previous")states.overview.week=week},
+    overviewRankedHonor(){return rankProjection().honor||null},
     historicalRows(rows) {
       updateRankedProfile(rows);
       if(profile?.ranked)drawProfile();

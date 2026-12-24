@@ -23,7 +23,7 @@ test("Clash swap copy prefixes incoming players with @ and preserves the compact
  assert.equal(formatClashSwapText(2,{status:"changes",toAdd:[],toRemove:[]}),null);
  const clean=formatClashSwapText(3,{status:"changes",toRemove:[{name:"  LF\nKen  "}],toAdd:[{name:"Kai\tZen"}]});
  assert.equal(clean,"Tag 3 - Raus: LF Ken - Rein: @Kai Zen");
- assert.match(live,/formatClashSwapText\(round\.day,changes\)/);
+ assert.match(live,/formatClashSwapText\(day,changes\)/);
  assert.match(live,/changes=compareConsecutiveCwlLineups\(prior,currentRound\)/);
  assert.match(live,/Aufstellungswechsel kopieren/);
  assert.doesNotMatch(live,/🔴 Aus Clash raus/);

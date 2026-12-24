@@ -86,7 +86,9 @@ test("Wrong season, denied owner, old season in API, failed Cloud RPC cannot res
  assert.equal(a.actions.reset,0);
 });
 test("In linked Cloud no manual new-CWL button; offline guest still uses manual control",()=>{
- assert.match(html,/manage\.hidden=!!window\.CWLCloud\?\.active&&!!window\.CWLCloud\?\.hasApiClan\?\.\(\)/);
+ // Sichtbarkeit steht jetzt in einem Modell (Seite und Shell lesen dasselbe); der Knopf der Seite uebernimmt es unveraendert.
+ assert.match(html,/function planManageModel\(\)\{[\s\S]*?hidden:!!window\.CWLCloud\?\.active&&!!window\.CWLCloud\?\.hasApiClan\?\.\(\)/);
+ assert.match(html,/manage\.hidden=manageModel\.hidden/);
  assert.match(html,/#manageCwlBtn\[hidden\]/);
  assert.match(html,/async function handleCwlManage\(\)/);
  assert.match(live,/archivePriorCwlForRollover\?\.\(previous\.season\)/);

@@ -45,6 +45,18 @@ const tagPattern = /^#[0289PYLQGRJCUV]{3,15}$/;
 
 function reject(message){throw new Error("Cloud-Backup: "+message);}
 function record(x){return x!==null && typeof x==="object" && !Array.isArray(x);}
+/** Why the database refused a rebuild, in the owner's words. */
+const FOREIGN_ORIGIN="Diese Sicherung wurde nicht hier mit deinem Konto erstellt (zum Beispiel eine Live-Sicherung auf der Testseite). Sie lässt sich nur dort wiederherstellen, wo sie entstanden ist.";
+function restoreRefusal(error,fallback){
+ const message=String(error?.message||""),code=String(error?.code||"");
+ if(/No original server witness/i.test(message))return FOREIGN_ORIGIN;
+ if(/unused replacement|non-creation audit|approval state|empty target|Target data changed|Target plan changed/i.test(message))
+  return "Der Zielclan ist nicht mehr unbenutzt, zum Beispiel durch den automatischen Mitgliederabgleich. Wähle „Neuen leeren Ersatzclan anlegen“ und prüfe erneut.";
+ if(/cannot safely be reconstructed/i.test(message))
+  return "Der Plan in dieser Sicherung hat ein Format, das der Server noch nicht wiederherstellen kann. (Diagnose: "+(code||"22023")+")";
+ if(code==="57014")return "Der Server hat wegen Zeitüberschreitung abgebrochen. Bitte erneut versuchen. (Diagnose: 57014)";
+ return fallback+(code?" (Diagnose: "+code+")":"");
+}
 function requireKeys(obj,allowed,label){
  if(!record(obj))reject(label+" muss ein Objekt sein.");
  for(const key of Object.keys(obj)){
@@ -111,7 +123,7 @@ function normalizedRows(raw,spec,clanId){
  return sorted.map(x=>x.row);
 }
 function normalizedClan(source){
- requireKeys(source,["source_clan_id","name","clash_tag","tables"],"Clan");
+ requireKeys(source,["source_clan_id","name","clash_tag","tables","clashperk_v1"],"Clan");
  if(!uuidPattern.test(source.source_clan_id||""))reject("ungültige Quell-Clan-ID.");
  if(typeof source.name!=="string"||!source.name.trim()||source.name.length>100)
   reject("ungültiger Clanname.");
@@ -127,8 +139,23 @@ function normalizedClan(source){
  // A missing/empty cloud profile is never silently interpreted as a valid plan.
  if(tables.cwl_cloud_profiles.length!==1)
   reject("genau ein Cloud-Profil je Clan erforderlich.");
+ const extension={};
+ if(Object.hasOwn(source,"clashperk_v1")){
+  const rows=source.clashperk_v1,keys=new Set();
+  if(!Array.isArray(rows)||!rows.length||rows.length>PORTABLE_BACKUP_ROW_LIMIT)reject("Ungültige ClashPerk-Belege.");
+  for(const row of rows){
+   requireKeys(row,["source_clash_tag","kind","scope","subject","data","recorded_at"],"ClashPerk");
+   const key=JSON.stringify([row.kind,row.scope,row.subject]);
+   if(!source.clash_tag||row.source_clash_tag!==source.clash_tag||keys.has(key)||
+      !["hit","capital","raid","season","war","last","member","league","round","ranking","defense"].includes(row.kind)||
+      typeof row.scope!=="string"||!row.scope||typeof row.subject!=="string"||!row.subject||
+      !record(row.data)||!Number.isFinite(Date.parse(row.recorded_at)))reject("Ungültiger ClashPerk-Beleg.");
+   keys.add(key);
+  }
+  extension.clashperk_v1=safeJson(rows);
+ }
  return {source_clan_id:source.source_clan_id,name:source.name.trim(),
-  clash_tag:source.clash_tag,tables};
+  clash_tag:source.clash_tag,tables,...extension};
 }
 function checkRelations(clan){
  const wars=new Set(clan.tables.cwl_stat_wars.map(row=>row.war_key));
@@ -321,8 +348,12 @@ export async function exportOwnerCloudSnapshot({sb,clanIds}){
  if(before.error||!uuidPattern.test(user||""))
   reject("Bitte erneut anmelden.");
  const result=await sb.rpc("cwl_export_owned_backup",{p_clan_ids:clanIds});
+ // The server requires exactly one saved plan per clan. A clan that was just added has none until something is saved once.
+ if(String(result.error?.message||"").includes("requires exactly one clan profile"))
+  reject("Für mindestens einen ausgewählten Clan gibt es noch keinen gespeicherten Plan (zum Beispiel weil er gerade erst hinzugefügt wurde). Öffne diesen Clan, speichere dort einmal eine Änderung am Kader oder Plan und wiederhole den Schritt. Es wurden keine Daten geändert.");
  if(result.error||!record(result.data))
-  reject("Der vollständige Datenbank-Snapshot konnte nicht erstellt werden.");
+  reject("Der vollständige Datenbank-Snapshot konnte nicht erstellt werden."+
+   (/^[0-9A-Z]{5}$/.test(String(result.error?.code||""))?" (Diagnose: "+result.error.code+")":""));
  const payload=result.data;
  requireKeys(payload,["kind","format_version","created_at","consistency","clans"],"Server-Snapshot");
  if(payload.kind!==PORTABLE_CLOUD_BACKUP_KIND||
@@ -611,6 +642,16 @@ export async function exportWitnessedOwnerCloudSnapshot({sb,clanIds}){
  });
 }
 
+/** Before anything is created: was this exact file issued here to the signed-in account? Needs no target clan.
+    Where the database does not offer the question yet, the later verification still decides. */
+export async function assertOwnBackupOrigin({sb,file}){
+ const verified=await verifyPortableCloudBackup(file),receipt=verified.server_receipt;
+ if(!sb?.rpc||!receipt)return;
+ const body={...verified};delete body.server_receipt;
+ const reply=await sb.rpc("cwl_has_owned_backup_witness",{p_receipt_id:receipt.id,p_payload:body});
+ if(!reply.error&&reply.data===false)reject(FOREIGN_ORIGIN);
+}
+
 export async function verifyWitnessedOwnerCloudBackup({sb,file,mapping}){
  if(!sb?.rpc)reject("Keine Cloud-Verbindung für die Herkunftsprüfung.");
  const verified=await verifyPortableCloudBackup(file);
@@ -631,7 +672,8 @@ export async function verifyWitnessedOwnerCloudBackup({sb,file,mapping}){
  const reply=await sb.rpc("cwl_verify_owned_backup_witness",{
   p_receipt_id:receipt.id,p_payload:body,p_target_clan_ids:targets
  });
- if(reply.error||!record(reply.data)||
+ if(reply.error)reject(restoreRefusal(reply.error,"Die Datenbank konnte die Originalherkunft der Sicherung nicht bestätigen."));
+ if(!record(reply.data)||
     reply.data.verified!==true||
     reply.data.scope!=="server-origin-17-table-snapshot"||
     reply.data.receipt_id!==receipt.id||
@@ -752,7 +794,8 @@ function validatedReplacementSource(verified,sourceClanId,targetClanId){
 }
 function assertPristineReplacementResult(reply,{sourceClanId,targetClanId,apply}){
  const v=reply?.data;
- if(reply.error||!record(v)||
+ if(reply.error)reject(restoreRefusal(reply.error,"Der Server hat den Neuaufbau abgelehnt."));
+ if(!record(v)||
     v.scope!=="verified-pristine-new-clan-17-datasets"||
     v.source_clan_id!==sourceClanId||
     v.target_clan_id!==targetClanId||
@@ -851,7 +894,8 @@ function witnessedMultiMapping(verified,mapping){
 }
 function verifiedMultiPreviewResponse(reply,{sources,targets}){
  const v=reply?.data;
- if(reply?.error||!record(v)||
+ if(reply?.error)reject(restoreRefusal(reply.error,"Der Server hat den Neuaufbau abgelehnt."));
+ if(!record(v)||
     v.scope!=="verified-multi-pristine-clan-17-datasets"||
     v.applied!==false||v.mutation_permitted!==false||
     v.public_full_restore_available!==false||
@@ -875,7 +919,8 @@ function verifiedMultiPreviewResponse(reply,{sources,targets}){
 }
 function verifiedMultiApplyResponse(reply,{sources,targets}){
  const v=reply?.data;
- if(reply?.error||!record(v)||
+ if(reply?.error)reject(restoreRefusal(reply.error,"Der Server hat den Neuaufbau abgelehnt."));
+ if(!record(v)||
     v.scope!=="verified-multi-pristine-clan-17-datasets"||
     v.applied!==true||v.mutation_permitted!==false||
     v.public_full_restore_available!==false||

@@ -194,7 +194,7 @@ test("Alpha 8: invitation summary and password reset are single-purpose panels",
  assert.doesNotMatch(preview,/id="cloudInviteStats"/);
  for(const id of ["cloudForgotRequest","cloudRecoveryEmail","cloudSendReset","cloudBackToLogin"])
   assert.ok(preview.includes('id="'+id+'"'),id);
- assert.ok(mod.includes('const email=$("cloudRecoveryEmail").value.trim()'));
+ assert.ok(mod.includes('sendPasswordResetWith($("cloudRecoveryEmail").value.trim())'));
  assert.ok(mod.includes('list.dataset.editorDelegated="1"'));
  assert.ok(preview.includes("body:not(.cloud-mode) .topbar .profilebar"));
  const meta=JSON.parse(fs.readFileSync(path.join(root,"cloud-version.json"),"utf8"));
@@ -259,7 +259,7 @@ test("short codes and audit log are RLS-protected",()=>{
 test("Guest experience boots with original planner structure",()=>{
  const bootErrors=[];const virtualConsole=new VirtualConsole();virtualConsole.on("jsdomError",error=>bootErrors.push(error.detail?.stack||error.cause?.stack||error.stack||error.message));
  const dom=new JSDOM(preview,{runScripts:"dangerously",url:"https://smolmig.github.io/cwl_planer/cloud-app.html",
-  virtualConsole,pretendToBeVisual:true,beforeParse(w){w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.HTMLElement.prototype.scrollIntoView=function(){};w.scrollTo=function(){};}});
+  virtualConsole,pretendToBeVisual:true,beforeParse(w){w.eval(fs.readFileSync(path.join(root,"cwl-plan-rules.js"),"utf8"));w.matchMedia=()=>({matches:false,addEventListener(){},addListener(){}});w.HTMLElement.prototype.scrollIntoView=function(){};w.scrollTo=function(){};}});
  try{
   assert.equal(dom.window.document.querySelectorAll("#planDays").length,1);
   assert.equal(dom.window.document.querySelectorAll("#memberList").length,1);

@@ -15,7 +15,7 @@ const payload={ok:true,active:true,clanTag:"#2PQ",season:"2026-12",warCount:7,ro
 const initial={id:"browser-merge",name:"Testclan",members,archivedMembers:[],archives:[],config:{slots:15,days:7},locks:Array.from({length:7},()=>({locked:false,lineup:[]})),cwlLive:{clanTag:payload.clanTag,season:payload.season,warCount:7,rounds:copy(payload.rounds)}};
 const scopes={A:{actor:"actor-a",role:"owner"},B:{actor:"actor-b",role:"editor"}};
 for(const s of Object.values(scopes))Object.assign(s,{clanId:"test-clan",clanTag:"#2PQ",cycleId:"test-cycle",season:"2026-12",locked:false});
-const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-live-core.mjs","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cloud-member-rule-retry.mjs","cloud-member-rule-merge.mjs"]);
+const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-plan-rules.js","cwl-live-core.mjs","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cloud-member-rule-retry.mjs","cloud-member-rule-merge.mjs"]);
 test("two isolated browser sessions: real member controls and checked merge",{timeout:90000},async()=>{
  const {checkMemberRuleCommit}=await import("../cloud-member-rule-server-guard.mjs");
  const db={revision:4,profile:null,checked:0,ordinary:0,commits:[]};

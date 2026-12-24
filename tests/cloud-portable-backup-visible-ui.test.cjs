@@ -74,7 +74,7 @@ function mockUI(f,options={}){
    if(name==="cwl_verify_owned_backup_witness"){
     return {error:null,data:{verified:true,scope:"server-origin-17-table-snapshot",
      receipt_id:RECEIPT,payload_sha256:"f".repeat(64),
-     source_clan_count:1,target_clan_ids:[TARGET]}};
+     source_clan_count:1,target_clan_ids:args.p_target_clan_ids}};
    }
    if(name==="cwl_restore_witnessed_pristine_clan"){
     return {error:null,data:{
@@ -182,6 +182,91 @@ test("file checks, freshly mapped target preview, typed consent and single SQL a
   assert.equal(writes[0].args.p_confirmation,"RESTORE_ORIGINAL_TO_EMPTY_CLAN");
   assert.equal(ui.inspect().hasFile,false);
   assert.match(document.getElementById("cloudPortableStatus").textContent,/abgeschlossen/);
+ }finally{restore();}
+});
+test("restore can create the replacement clan itself: only after consent, unused plan first, sync released after success",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj,update}=mockUI(f,{typed:"WIEDERHERSTELLEN"});
+  const steps=[];
+  // the replacement clan is only in the account's list once it has been created
+  const base=obj.context;let made=false;
+  obj.context=()=>{const x=base();return made?x:{...x,clans:x.clans.filter(c=>c.id!==TARGET),ownerClanIds:x.ownerClanIds.filter(i=>i!==TARGET)};};
+  Object.assign(obj,{
+   createReplacementClan:async clan=>{steps.push(["create",clan.name,clan.tag]);made=true;return TARGET;},
+   ensureEmptyPlan:async clan=>{steps.push(["plan",clan.id]);},
+   restoreFinished:ids=>steps.push(["done",...ids])});
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"legit.json",text:async()=>JSON.stringify(f.file)});
+  const select=document.querySelector("#cloudPortableTargets select");
+  assert.equal([...select.options].at(-1).textContent,"Neuen leeren Ersatzclan anlegen");
+  select.value=[...select.options].at(-1).value;ui.targetChanged(select);
+  await ui.preview();
+  assert.deepEqual(steps,[],"abgelehnte Rückfrage legt nichts an");
+  assert.deepEqual(update.calls.map(c=>c.name),["cwl_verify_owned_backup_witness"],"vorher nur die lesende Herkunftsprüfung");
+  update.setConfirmation(true);
+  await ui.preview();
+  assert.deepEqual(steps,[["create","United Fighters (Ersatz)","#P8Y2"],["plan",TARGET]]);
+  assert.equal(ui.inspect().previewReady,true);
+  assert.match(document.getElementById("cloudPortablePreviewResult").textContent,/United Fighters → Fresh replacement:/,"die Vorschau nennt den neuen Zielclan");
+  await ui.apply();
+  assert.deepEqual(steps.at(-1),["done",TARGET]);
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/abgeschlossen/);
+ }finally{restore();}
+});
+test("a backup from another environment is refused before a replacement clan is created",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj}=mockUI(f,{confirmation:true}),created=[];
+  const rpc=obj.sb.rpc;
+  obj.sb.rpc=async(name,args)=>name==="cwl_verify_owned_backup_witness"?
+   {data:null,error:{code:"42501",message:"No original server witness for owner"}}:rpc(name,args);
+  obj.createReplacementClan=async clan=>{created.push(clan);return TARGET;};
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"live.json",text:async()=>JSON.stringify(f.file)});
+  const select=document.querySelector("#cloudPortableTargets select");
+  select.value=[...select.options].at(-1).value;ui.targetChanged(select);
+  await ui.preview();
+  assert.equal(created.length,0);
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/nicht hier mit deinem Konto erstellt/);
+ }finally{restore();}
+});
+test("without an own clan of that tag, a foreign backup is still refused before anything is created",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj}=mockUI(f,{confirmation:true}),created=[],asked=[];
+  const rpc=obj.sb.rpc,context=obj.context;
+  obj.sb.rpc=async(name,args)=>{asked.push(name);return name==="cwl_has_owned_backup_witness"?{data:false,error:null}:rpc(name,args)};
+  obj.context=()=>{const c=context();return {...c,clans:c.clans.map(x=>({...x,clash_tag:"#9QQ"}))}};
+  obj.createReplacementClan=async clan=>{created.push(clan);return TARGET;};
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  await ui.readFile({size:100,name:"live.json",text:async()=>JSON.stringify(f.file)});
+  const select=document.querySelector("#cloudPortableTargets select");
+  select.value=[...select.options].at(-1).value;ui.targetChanged(select);
+  await ui.preview();
+  assert.deepEqual(asked,["cwl_has_owned_backup_witness"],"nothing else is asked and nothing changes");
+  assert.equal(created.length,0,"no empty replacement clan stays behind");
+  assert.match(document.getElementById("cloudPortableStatus").textContent,/nicht hier mit deinem Konto erstellt/);
+ }finally{restore();}
+});
+test("a backup of all own clans first gives a never-edited clan its empty plan",async()=>{
+ const {restore}=domSetup();
+ try{
+  const f=await createFixture(),m=await import("../cloud-portable-backup-ui.mjs");
+  const {obj}=mockUI(f),steps=[];
+  const rpc=obj.sb.rpc;
+  obj.sb.rpc=async(name,args)=>{
+   if(name!=="cwl_issue_owned_backup_witness")return rpc(name,args);
+   steps.push("export");return {data:null,error:{code:"P0001",message:"stop here"}};
+  };
+  obj.ensureEmptyPlan=async clan=>{steps.push(clan.id);};
+  const ui=m.createCloudPortableBackupUI(obj);ui.init();
+  document.getElementById("cloudPortableDownload").click();
+  for(let i=0;i<50&&!steps.includes("export");i++)await new Promise(r=>setTimeout(r,10));
+  assert.deepEqual(steps,[SOURCE,TARGET,OTHER,"export"]);
  }finally{restore();}
 });
 test("tampered JSON or context switch aborts before any mutating RPC",async()=>{

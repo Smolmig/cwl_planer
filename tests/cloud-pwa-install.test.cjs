@@ -63,7 +63,7 @@ test("Android installation follows cloud-app.html, not the legacy three-tab offl
    "/cloud-app.html":"cloud-app.html",
    "/cloud-manifest.webmanifest":"cloud-manifest.webmanifest",
    "/manifest.webmanifest":"manifest.webmanifest",
-   "/cwl-planning-core.js":"cwl-planning-core.js"};
+   "/cwl-planning-core.js":"cwl-planning-core.js","/cwl-plan-rules.js":"cwl-plan-rules.js"};
   const file=map[pathname];
   if(!file){res.writeHead(404);res.end("");return}
   const kind=file.endsWith(".webmanifest")?"application/manifest+json":

@@ -11,14 +11,14 @@ test("CWL Hitrate explicitly counts three-star attacks, not simply all attacks",
  const start=html.indexOf("function currentCwlTripleRate(");
  const end=html.indexOf("function memberCompactPerformance(",start);
  assert.ok(start>=0&&end>start);
- const context={window:{CWLCloud:{getPlayedAttackResults:()=>({
+ const context={window:{CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:{getPlayedAttackResults:()=>({
   1:{"#PYL":{stars:3}},2:{"#PYL":{stars:2}},
   3:{"#QPYL":{stars:3}}
  })}},normalizePlayerTag:value=>String(value||"").toUpperCase()};
  const run=vm.runInNewContext(html.slice(start,end)+";currentCwlTripleRate",context);
  const partial=run("#PYL");
  assert.equal(partial.attacks,2);assert.equal(partial.triples,1);
- assert.match(partial.label,/3★-Quote: 50 % \(1\/2 Dreier\)/);
+ assert.match(partial.label,/Hitrate: 50 % \(1\/2 Dreier\)/);
  const absent=run("#2PYL");
  assert.equal(absent.attacks,0);
  assert.match(absent.label,/noch keine belegten Angriffe/);
@@ -27,8 +27,8 @@ test("CWL Hitrate explicitly counts three-star attacks, not simply all attacks",
  assert.match(card,/p\.executed\+" AG"/);
  assert.match(card,/CWL aktuell: /);
  assert.match(card,/Anteil der ausgeführten Angriffe dieser Liga mit 3★/);
- assert.match(card,/line\("cwl-performance-current"/);
- assert.doesNotMatch(card,/getRecentPlayerStats|cwlBySeason/);
+ assert.match(card,/hitLine\("cwl-performance-current"\)/);
+ assert.doesNotMatch(card,/cwlBySeason/);
 });
 test("seven recorded attacks disclose how many of this season are included",async()=>{
  const core=await import("file://"+path.join(root,"cwl-stats-core.mjs"));
@@ -48,8 +48,15 @@ test("seven recorded attacks disclose how many of this season are included",asyn
  assert.equal(stats.cwlBySeason["2026-11"],1);
  const html=read("cloud-app.html");
  const card=html.slice(html.indexOf("function memberCompactPerformance("),html.indexOf("function refreshPlanMetric("));
- assert.doesNotMatch(card,/getRecentPlayerStats|cwlBySeason/,"recent attack stats remain available but are no longer the plan metric");
- assert.match(card,/memberSelectedForm\(m,"combined"\)/);
+ // #496, Oliver 24.12.2026: the hit rate of the latest attacks can be chosen as its own display. It is never the default,
+ // never stands in for a form value, and appears only under its own name.
+ assert.doesNotMatch(card,/cwlBySeason/);
+ assert.match(html,/return \["cw","cwl","hitrate","current-cwl"\]\.includes\(raw\)\?raw:"combined";/,"Kombi-Form stays the default");
+ assert.equal(card.match(/getRecentPlayerStats\?/g).length,1);
+ assert.match(card,/metric==="hitrate"\?memberHitrateLine\(m\):memberFormLine\(m,metric\)/);
+ const formLine=card.slice(card.indexOf("function memberFormLine("),card.indexOf("function memberRecentHitrate("));
+ assert.match(formLine,/form=memberSelectedForm\(m,metric\),value=memberMetricValue\(form,metric\)/,"the form value comes from the member form only");
+ assert.equal(formLine.match(/memberRecentHitrate/g).length,1);assert.match(formLine,/if\(value===null\)return\{label:name\+": –".*hitrate:memberRecentHitrate\(m\)/,"only as a hint where no form value exists");
  assert.match(card,/currentCwlDisplayProgress\(\)/);
 });
 test("war history displays war size, recorded count and unknown import completeness",()=>{

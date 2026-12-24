@@ -3,7 +3,7 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const {chromium,webkit}=require("playwright"),root=path.resolve(__dirname,"..");
 const engine=process.env.CWL_TEST_BROWSER==="webkit"?webkit:chromium;
 const app=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
-const allowed=new Set(["cloud-app.html","cwl-planning-core.js","cwl-strategic-pilot-view.mjs","cwl-strategic-pilot.mjs","cwl-strategic-rest.mjs","cwl-strategic-repair.mjs","cwl-strategic-experiment.mjs","cwl-strategic-history-adapter.mjs","cwl-strategic-daily.mjs","cwl-strategic-targets.mjs","cwl-strategic-presentation.mjs"]);
+const allowed=new Set(["cloud-app.html","cwl-planning-core.js","cwl-plan-rules.js","cwl-strategic-pilot-view.mjs","cwl-strategic-pilot-controller.mjs","cwl-strategic-pilot-model.mjs","cwl-strategic-pilot.mjs","cwl-strategic-rest.mjs","cwl-strategic-repair.mjs","cwl-strategic-experiment.mjs","cwl-strategic-history-adapter.mjs","cwl-strategic-daily.mjs","cwl-strategic-targets.mjs","cwl-strategic-presentation.mjs"]);
 test("integrated pilot in actual Cloud shell: real core, responsive themes, same-clan refresh, late-response isolation",{timeout:120000},async()=>{
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
@@ -148,7 +148,7 @@ test("integrated pilot in actual Cloud shell: real core, responsive themes, same
 
 
 test("Goldpass workspace in actual Cloud shell: tabs, responsive presets, isolated test draws and confirmation",{timeout:120000},async()=>{
- const files=new Set(["cloud-app.html","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cwl-planning-core.js","cwl-goldpass-view.mjs","cwl-goldpass-core.mjs","cwl-raffle-reveal.mjs","cwl-live-core.mjs","cwl-activity-campaign-view.mjs","cwl-activity-campaign.mjs","cwl-activity-raffle-core.mjs","cwl-grind-qualification.mjs"]);
+ const files=new Set(["cloud-app.html","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js","cwl-planning-core.js","cwl-plan-rules.js","cwl-goldpass-view.mjs","cwl-goldpass-core.mjs","cwl-raffle-reveal.mjs","cwl-live-core.mjs","cwl-activity-campaign-view.mjs","cwl-activity-campaign.mjs","cwl-activity-raffle-core.mjs","cwl-grind-qualification.mjs"]);
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
   if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
@@ -341,7 +341,7 @@ test("manual recompute in actual Cloud shell: separate read and write, old resul
  const renderStart=sync.indexOf(" render:({visible,disabled,label,message})=>{",end),renderEnd=sync.indexOf("\n});",renderStart);
  assert.ok(start>=0&&end>start&&renderStart>end&&renderEnd>renderStart,"production controller and DOM adapter exist");
  const sources={controller:sync.slice(start,end),render:sync.slice(renderStart,renderEnd).trim().replace(/^render:/,"")};
- const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-live-core.mjs","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
+ const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-plan-rules.js","cwl-live-core.mjs","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
   if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
@@ -441,7 +441,7 @@ test("live day workspace adds context rail only on genuinely wide windows, keeps
  const navStart=liveSource.indexOf("function syncLivePlanningDisclosures("),navEnd=liveSource.indexOf("export function createCwlLive(",navStart);
  assert.ok(navStart>=0&&navEnd>navStart,"live workspace source boundaries");
  const navSource=liveSource.slice(navStart,navEnd).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace");
- const files=new Set(["cwl-notification-view.mjs","cwl-notification-core.mjs","cwl-strategic-pilot-view.mjs","cloud-app.html","cwl-planning-core.js","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
+ const files=new Set(["cwl-notification-view.mjs","cwl-notification-core.mjs","cwl-strategic-pilot-view.mjs","cwl-strategic-pilot-controller.mjs","cwl-strategic-pilot-model.mjs","cloud-app.html","cwl-planning-core.js","cwl-plan-rules.js","clan-management-core.js","clan-management-missed-core.js","clan-management-cw-core.js","clan-management-cw-view.js","cwl-deployment-filters.js","cwl-plan-whatif.js"]);
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
   if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}
@@ -593,7 +593,7 @@ test("shared mode and automation settings remain usable while the derived previe
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname;
   if(name==="/settings-test.html"){res.writeHead(200,{"content-type":"text/html; charset=utf-8"});res.end('<main id="view-plan"><div id="anchor"></div></main>');return}
-  if(name!=="/cwl-strategic-pilot-view.mjs"){res.writeHead(404);res.end();return}
+  if(!/^\/cwl-strategic-pilot-(view|controller|model)\.mjs$/.test(name)){res.writeHead(404);res.end();return}
   res.writeHead(200,{"content-type":"text/javascript; charset=utf-8"});res.end(fs.readFileSync(path.join(root,name.slice(1))));
  });
  await new Promise(r=>server.listen(0,"127.0.0.1",r));let browser;
@@ -635,7 +635,7 @@ test("shared mode and automation settings remain usable while the derived previe
 });
 
 test("published decision details are visible without waiting for a fresh preview and never cross clan scope",{timeout:90000},async()=>{
- const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-strategic-pilot-view.mjs"]);
+ const files=new Set(["cloud-app.html","cwl-planning-core.js","cwl-plan-rules.js","cwl-strategic-pilot-view.mjs","cwl-strategic-pilot-controller.mjs","cwl-strategic-pilot-model.mjs"]);
  const server=http.createServer((req,res)=>{
   const name=new URL(req.url||"/","http://localhost").pathname.slice(1);
   if(name==="cloud-sync.mjs"){res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return}

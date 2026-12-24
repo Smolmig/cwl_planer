@@ -20,7 +20,7 @@ function fixture(state="inWar"){
   cwlLive:{season,clanTag:"#2PYG",rounds:[{day:1,available:true,state,teamSize:2,clan:{members:[a,c].map(m=>({tag:m.playerTag,name:m.name}))}}]}};
 }
 function effectiveLocks(profile,linked=true){
- return fromApp(profile,{CWLCloud:{active:true,hasApiClan:()=>linked}},()=>members,norm)();
+ return fromApp(profile,{CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:{active:true,hasApiClan:()=>linked}},()=>members,norm)();
 }
 test("A started war fixes the real lineup for planning without marking the saved day played",()=>{
  const p=fixture(),original=JSON.stringify(p);

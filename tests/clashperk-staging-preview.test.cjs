@@ -41,7 +41,7 @@ test("staging preview uses only a different hosted Supabase project and shows an
  const worker=fs.readFileSync(path.join(out,"service-worker.js"),"utf8");
  assert.match(sync,/const SUPABASE_URL="https:\/\/stagingprojectxyz123\.supabase\.co";/);
  assert.ok(sync.includes('const SUPABASE_PUBLISHABLE_KEY="'+stagingKey+'";'));
- assert.match(html,/TESTUMGEBUNG · Keine Echtdaten/);
+ assert.match(html,/TESTUMGEBUNG · wirkt nicht auf Live/);
  assert.doesNotMatch(html,/globalThis\.CWLStrategicStaging=true/);
  assert.match(html,/CWL Planer · TEST/);
  assert.match(html,/<meta name="apple-mobile-web-app-title" content="CWL TEST">/);

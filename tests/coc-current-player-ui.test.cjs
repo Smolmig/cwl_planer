@@ -11,7 +11,7 @@ const serve=()=>http.createServer((req,res)=>{
  if(file==="cloud-sync.mjs"){
   res.writeHead(200,{"content-type":"text/javascript"});res.end("export {};");return;
  }
- if(file==="cloud-app.html"||/^[a-z0-9-]+\.mjs$/.test(file)){
+ if(file==="cloud-app.html"||file==="cwl-plan-rules.js"||/^[a-z0-9-]+\.mjs$/.test(file)){
   const p=path.join(root,file);
   if(fs.existsSync(p)){
    res.writeHead(200,{"content-type":file.endsWith(".html")?"text/html":"text/javascript"});
@@ -71,7 +71,7 @@ test("current API profile is on-demand, labelled as current and does not change 
   });
   assert.equal(initial.calls,0);
   assert.equal(initial.buttonCount,1);
-  assert.match(initial.before,/Dreierquote100 %/);
+  assert.match(initial.before,/Hitrate100 %/);
   await page.locator("button[data-current-profile]").first().click();
   await page.waitForFunction(()=>document.querySelector(".stats-current-profile-result")
     ?.textContent.includes("RH 19"));

@@ -19,7 +19,7 @@ const data=[
 ];
 async function setup(page,theme="arena"){
  await page.setContent(markup,{waitUntil:"domcontentloaded"});
- await page.addScriptTag({content:core});
+ await page.addScriptTag({content:core});await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
  await page.addScriptTag({content:
   "const mockRoster="+JSON.stringify(data)+";"+
   "let context='first',owner=true,delay=false,resolvePending=null;"+

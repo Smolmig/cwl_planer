@@ -18,7 +18,7 @@ const serve=()=>http.createServer((req,res)=>{
  if(name==="cloud-sync.mjs"){
   res.writeHead(200,{"Content-Type":"text/javascript"});res.end("export {};");return;
  }
- if(name==="cloud-app.html"||name==="cwl-planning-core.js"||
+ if(name==="cloud-app.html"||name==="cwl-planning-core.js"||name==="cwl-plan-rules.js"||
     /^[a-z0-9-]+\.mjs$/.test(name)){
   const file=path.join(root,name);
   if(fs.existsSync(file)){
@@ -81,21 +81,21 @@ const head=["Tag","Name","Position","Town Hall","War ID","Attack Order",
  "Clan Name","Clan League/Level","Enemy Clan Tag","Enemy Clan Name",
  "Enemy Clan League/Level","War Start Time","Team Size","War Type"];
 const missedHead=["Name","Tag","Clan","Enemy Clan","War ID","Ended","War Type","Team Size","Missed"];
-const ownTag="#99JP2RL2";
+const ownTag="#GYY2LGQ";
 function attack(id,order=1,options={}){
  const {clan=ownTag,stars=3,player="#8PYL",type="Regular"}=options;
  return [player,"Synthetic Member",1,18,id,order,player,"#2PYL",stars,stars,
   stars===3?100:92,"#2PYL","Synthetic Enemy",1,18,1,clan,
-  "United Fighters","Master I","#2QPYL","Enemy","Master I",46000+id,2,type];
+  "Testverband","Master I","#2QPYL","Enemy","Master I",46000+id,2,type];
 }
 const aFile=(rows,filename="regular.xlsx")=>({name:filename,
  mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
- buffer:workbook([head,...rows],"United Fighters (#99JP2RL2)")});
+ buffer:workbook([head,...rows],"Testverband (#GYY2LGQ)")});
 const mFile=(rows)=>({name:"missed.xlsx",
  mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
  buffer:workbook([missedHead,...rows],"Missed Attacks")});
 const missed=(id,player="#QPYL",count=2)=>[
- "Synthetic Missing",player,"United Fighters","Enemy",id,46000+id+2,
+ "Synthetic Missing",player,"Testverband","Enemy",id,46000+id+2,
  "Regular",2,count
 ];
 async function setup(page,base,role="owner",showDialog=false){
@@ -108,7 +108,7 @@ async function setup(page,base,role="owner",showDialog=false){
   const {createCloudStats}=await import("./cwl-stats.mjs?v=browser-xlsx-uat");
   window.testRole=role;
   window.testClan="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
-  window.testClash="#99JP2RL2";
+  window.testClash="#GYY2LGQ";
   window.testAccept=true;window.testConfirmations=[];window.testCalls=[];
   window.testWars=[];window.testAttacks=[];window.testMissed=[];
   window.testNotices=[];
@@ -123,12 +123,18 @@ async function setup(page,base,role="owner",showDialog=false){
    },
    async rpc(name,args){
     if(name==="cwl_ranked_overview")return {data:{rows:[]}};
+    if(name==="cwl_clashperk_batch"&&!args.p_revision){
+     (window.previewBatches??=[]).push(JSON.stringify(args.p_payload));
+     const n=args.p_payload.facts.length;
+     return {data:{revision:String(window.previewBatches.length),snapshot:"stable",added:n,identical:0,enriched:0,conflicts:0}};
+    }
     window.testCalls.push({name,args});
     if(window.testRpcError)return {data:null,error:{
       code:"PGRST202",message:"RPC not installed"
     }};
-    if(name!=="cwl_import_clashperk_enriched_atomic")throw Error("Unexpected RPC "+name);
+    if(name!=="cwl_clashperk_batch"||!args.p_revision)throw Error("Unexpected RPC "+name);
     const p=args.p_payload;
+    if(window.previewBatches[Number(args.p_revision)-1]!==JSON.stringify(p))throw Error("Changed preview payload");
     let inserted=0;
     for(const w of p.wars)if(!window.testWars.some(x=>x.war_key===w.war_key)){
       inserted++;
@@ -146,7 +152,7 @@ async function setup(page,base,role="owner",showDialog=false){
       const missed=window.testMissed.filter(m=>m.war_key===w.war_key).reduce((n,m)=>n+m.missed_count,0);
       if((used||recorded)+missed===w.team_size*2)w.missed_log_complete=true;
     }
-    return {data:{inserted,extended:p.wars.length-inserted,attacks:p.attacks.length,
+    return {data:{evidence:{added:p.facts.length,enriched:0},inserted,extended:p.wars.length-inserted,attacks:p.attacks.length,
       missed:p.missed.length,completeWars:0,skippedApi:0},error:null};
    }
   };
@@ -220,9 +226,9 @@ test("Real browser: cancelling preview, switching clan, viewer role and missing 
    assert.equal(p.calls,0);assert.match(p.feedback,/Import abgebrochen/);
    await page.evaluate(()=>{window.testAccept=true;window.testClash="#2JGC2J8VG"});
    p=await upload(page,[aFile([attack(311)])]);
-   assert.equal(p.calls,0);assert.match(p.feedback,/Import fehlgeschlagen:.*anderen Clan/);
+   assert.equal(p.calls,0);assert.match(p.feedback,/Keine eindeutig zuordenbaren Daten[\s\S]*anderen Clan/);
    // No user data is written if the server side RPC is not yet deployed.
-   await page.evaluate(()=>{window.testClash="#99JP2RL2";window.testRpcError=true});
+   await page.evaluate(()=>{window.testClash="#GYY2LGQ";window.testRpcError=true});
    p=await upload(page,[aFile([attack(311)])]);
    assert.equal(p.calls,1);assert.match(p.feedback,/noch nicht auf dem Server verfügbar/);
    await page.evaluate(()=>{window.testRole="viewer";window.testStats.render()});
@@ -278,9 +284,9 @@ test("Real browser: standalone missed with unknown war gives nearby visible erro
    assert.equal(p.wars,0);
    assert.match(p.feedback,/zuerst die Attack-Logs/);
    assert.equal(await page.locator("#statsFeedback").getAttribute("data-state"),"error");
-   const uploadBox=await page.locator("#statsImportEntry").boundingBox();
-   const errorBox=await page.locator("#statsFeedback").boundingBox();
-   assert.ok(uploadBox&&errorBox&&errorBox.y>=uploadBox.y);
+   // One measurement for both: the page may still be scrolling to the message, two separate reads would compare different scroll positions.
+   const [uploadBox,errorBox]=await page.evaluate(()=>["statsImportEntry","statsFeedback"].map(id=>{const r=document.getElementById(id).getBoundingClientRect();return{y:r.y,shown:r.width>0&&r.height>0}}));
+   assert.ok(uploadBox.shown&&errorBox.shown&&errorBox.y>=uploadBox.y,JSON.stringify({uploadBox,errorBox}));
    assert.equal(errors.length,0,errors.join("\n"));
   }finally{await page.close()}
  }finally{await browser.close();await new Promise(ok=>server.close(ok))}
@@ -298,7 +304,11 @@ test("ClashPerk preview identifies duplicate workbooks and defaults to complete 
     const errors=await setup(page,"http://127.0.0.1:"+server.address().port,"owner",true);
     const rows=[attack(301,1),attack(301,2),attack(302)];
     await page.locator("#statsImportFile").setInputFiles([
-     aFile(rows,"Angriffe.xlsx"),aFile(rows,"Kopie.xlsx"),mFile([missed(301)])
+     aFile(rows,"Angriffe.xlsx"),aFile(rows,"Kopie.xlsx"),mFile([missed(301)]),
+     {name:"Wochenende.xlsx",mimeType:"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+      buffer:workbook([["Weekend","League","Total Loot","Avg. Loot","Total Attacks","Raids Completed",
+       "Offensive Reward","Defensive Reward","Trophy Gained","Remark"],
+       ["2024-01-05","Gold",1200,200,6,1,100,20,-2,"Stayed"]],"Clan ("+ownTag+")")}
     ]);
     const dialog=page.getByRole("dialog",{name:"ClashPerk-Historie prüfen"});
     await dialog.getByText(/Kopie\.xlsx · Duplikat von Datei 1/).waitFor();
@@ -306,12 +316,16 @@ test("ClashPerk preview identifies duplicate workbooks and defaults to complete 
     assert.equal(await page.evaluate(()=>window.testCalls.length),0);
     const complete=dialog.getByRole("button",{name:"Ohne neue Teilkriege"});
     assert.equal(await complete.evaluate(el=>el.classList.contains("primary")),true);
+    assert.match(await dialog.innerText(),/Clankapital · 1 Zeile · 2024-01-05/);
+    await complete.focus();
+    assert.ok(await complete.evaluate(el=>document.activeElement===el));
+    assert.ok(await dialog.evaluate(el=>el.scrollWidth<=el.clientWidth+1));
     const target=process.env.CWL_CLASHPERK_SCREENSHOTS;
     if(target){
      fs.mkdirSync(target,{recursive:true});
      await dialog.screenshot({path:path.join(target,`ClashPerk-Vorschau-${engineLabel}-${width}.png`)});
     }
-    await complete.click();
+    await page.keyboard.press("Enter");
     await page.waitForFunction(()=>!document.getElementById("statsImportButton").disabled);
     assert.deepEqual(await page.evaluate(()=>window.testCalls.map(x=>x.args.p_payload.wars.map(w=>w.war_key))),
      [["cp:301"]]);

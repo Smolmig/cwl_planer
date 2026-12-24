@@ -43,7 +43,7 @@ test("CSV import cannot bypass API source-of-truth restriction",()=>{
  assert.equal(state.members[0].name,"Alice");
 });
 test("linked API controls are editable only in explicitly enabled emergency mode",()=>{
- const ctx={window:{CWLCloud:{active:true,hasApiClan:()=>true,isEmergencyEditing:()=>false}}};
+ const ctx={window:{CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:{active:true,hasApiClan:()=>true,isEmergencyEditing:()=>false}}};
  const restrict=pick("function manualRosterRestricted(){",
   html.includes("function apiManagedRosterMember(")?"function apiManagedRosterMember(":"function isReadOnlyApiMember(","manualRosterRestricted",ctx);
  assert.equal(restrict(),true);

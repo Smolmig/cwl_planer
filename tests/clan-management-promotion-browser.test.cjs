@@ -34,7 +34,7 @@ test("Owner saves criteria and refreshes manual preview without hiding controls 
    try{
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.setContent(markup,{waitUntil:"domcontentloaded"});
-    await page.addScriptTag({content:core});
+    await page.addScriptTag({content:core});await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
     await page.addScriptTag({content:fakeCloud});
     await page.addScriptTag({content:manager});
     await page.evaluate(()=>window.CWLClanManagementView.open());

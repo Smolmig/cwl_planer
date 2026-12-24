@@ -49,6 +49,6 @@ test("bulk Rathaus cannot partially mutate API members even if manual members ar
 });
 test("blocked remove actions never announce success or clear selected rows",()=>{
  assert.match(html,/if\(r\.blocked\)return;renderAll\(r\.archived/);
- assert.match(html,/if\(r\.blocked\)return;selectedMembers\.clear\(\);renderAll\(r\.archived/);
- assert.match(html,/field==="townHall"&&\[\.\.\.selectedMembers\]\.some/);
+ assert.match(html,/if\(r\.blocked\)return[^;]*;selectedMembers\.clear\(\);renderAll\(r\.archived/);
+ assert.match(html,/field==="townHall"&&\[\.\.\.(selectedMembers|set)\]\.some/);
 });

@@ -1,0 +1,39 @@
+name: TEST-Labor SQL-Fachproben (lokale Postgres-DB, echtes Produktschema)
+# Keine Verbindung zu Supabase. Baut eine Wegwerf-DB aus supabase/migrations (+ Attrappen für Auth/Cron/Vault) und prüft die Labor-SQL
+# mit unabhängig festgelegten Sollwerten (simulierte Zeit durch den regulären Roster-Collector-Pfad).
+on:
+  pull_request:
+    paths:
+      - 'scripts/staging/lab/**'
+      - 'scripts/staging/migrations/**'
+      - 'scripts/staging/localdb/**'
+      - 'scripts/staging/mirror/**'
+      - 'tests/staging-lab-db-*.test.cjs'
+      - 'supabase/migrations/**'
+      - '.github/workflows/staging-lab-db.yml'
+permissions:
+  contents: read
+jobs:
+  lab-db:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+          fetch-tags: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Postgres-Binaries
+        run: |
+          set -euo pipefail
+          ls /usr/lib/postgresql/*/bin/initdb || { sudo apt-get update -qq && sudo apt-get install -y -qq postgresql; }
+          echo "PGBIN=$(dirname "$(ls /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")" >> "$GITHUB_ENV"
+      - name: Fachproben
+        run: scripts/staging/localdb/run-lab-tests.sh "$RUNNER_TEMP/pg" 55440
+      - name: Schema-Vergleich gegen LIVE v1.74.0 (Weihnachts-Grind-Schutz, Laufzeit-/Schemanachweis)
+        run: |
+          SCHEMA_DIFF_OUT="$RUNNER_TEMP/schema-diff.txt" scripts/staging/localdb/schema-diff.sh v1.74.0 "$RUNNER_TEMP/sd"
+          node scripts/staging/localdb/schema-diff-check.cjs "$RUNNER_TEMP/schema-diff.txt"

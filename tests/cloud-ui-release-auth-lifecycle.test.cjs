@@ -22,6 +22,7 @@ const lifecycle=[
 const harness=[
  'let user=null,recoveryMode=false,forgotOpen=false,pendingRelease=null,accountEpoch=0,inviteCode="";',
  'let clans=[],clanRoles=new Map();const cloud={active:false};',
+ 'const accessData={clanId:null,members:[],invites:[],blocks:[]};let accountAlias="",accountAudit=null,accountPresence="",accountMessage=null;function notifyAccount(){}',
  'let clanLoads=0,invites=0,logoutCalls=0;',
  'const $=id=>document.getElementById(id);',
  'function toggle(id,enabled){const e=$(id);if(e)e.hidden=!enabled}',

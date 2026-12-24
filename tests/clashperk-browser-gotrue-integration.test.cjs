@@ -120,7 +120,7 @@ const server=()=>createServer((req,res)=>{
  if(pathName==="cloud-sync.mjs"){
   res.writeHead(200,{"Content-Type":"text/javascript"});res.end("export {};");return;
  }
- if(pathName==="cloud-app.html"||/^[a-z0-9-]+\.mjs$/.test(pathName)){
+ if(pathName==="cloud-app.html"||pathName==="cwl-plan-rules.js"||/^[a-z0-9-]+\.mjs$/.test(pathName)){
   const file=path.join(root,pathName);
   if(fs.existsSync(file)){
    res.writeHead(200,{"Content-Type":pathName.endsWith(".html")?"text/html":"text/javascript"});
@@ -183,7 +183,7 @@ async function preparePage(page,email,role,base){
     };
    },
    async rpc(name,args){
-    if(name!=="cwl_ranked_overview")window.testRpcCalls++;
+    if(name!=="cwl_ranked_overview"&&(name!=="cwl_clashperk_batch"||args.p_revision))window.testRpcCalls++;
     const response=await fetch(api+"/rest/v1/rpc/"+name,{
      method:"POST",headers:headers(),body:JSON.stringify(args)
     });

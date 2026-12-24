@@ -13,7 +13,7 @@ const serve=()=>http.createServer((req,res)=>{
  if(name==="cloud-sync.mjs"){
   res.writeHead(200,{"Content-Type":"text/javascript"});res.end("export {};");return;
  }
- if(name==="cloud-app.html"||/^[a-z0-9-]+\.mjs$/.test(name)){
+ if(name==="cloud-app.html"||name==="cwl-plan-rules.js"||/^[a-z0-9-]+\.mjs$/.test(name)){
   const file=path.join(root,name);
   if(fs.existsSync(file)){
    res.writeHead(200,{"Content-Type":name.endsWith(".html")?"text/html":"text/javascript"});

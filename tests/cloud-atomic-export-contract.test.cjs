@@ -167,7 +167,13 @@ test("preview does not authorize a cross-tag or target RLS-denied restore",async
  };
  await assert.rejects(()=>core.previewOwnerCloudRestore({
   sb:blocked,file,mapping:{[A]:B}
- }),/Snapshot konnte nicht erstellt/);
+ }),/Snapshot konnte nicht erstellt werden\. \(Diagnose: 42501\)$/);
+ // A clan without a saved plan (freshly added) gets its own, actionable text instead of the generic one.
+ const noProfile={auth:{getUser:async()=>({data:{user:{id:OWNER}},error:null})},
+  rpc:async()=>({data:null,error:{code:"22023",message:"cloud export requires exactly one clan profile"}})};
+ await assert.rejects(()=>core.previewOwnerCloudRestore({
+  sb:noProfile,file,mapping:{[A]:B}
+ }),/noch keinen gespeicherten Plan.*speichere dort einmal.*keine Daten geändert/);
  await assert.rejects(()=>core.previewOwnerCloudRestore({
   sb:rpcMock(wrongTag),file,mapping:{[A]:"not-a-uuid"}
  }),/Ungültige oder doppelte Zielclans/);
