@@ -125,6 +125,9 @@ async function rpc(request,s,name,body){const r=await request.post(API+"/rest/v1
    const p=await c.newPage();const errs=[],gone=new Set();p.on("pageerror",e=>errs.push(e.message));
    // Das Aufbauen lädt die Seite neu. WebKit meldet dabei abgebrochene Anfragen als „access control checks“; nur solche (belegt abgebrochen) zählen nicht.
    p.on("requestfailed",r=>{if(/cancell?ed|aborted/i.test(r.failure()?.errorText||""))gone.add(r.url());else log("Anfrage fehlgeschlagen:",new URL(r.url()).pathname,r.failure()?.errorText)});
+   // Nicht für jede dabei abgebrochene Anfrage kommt „requestfailed“ an: Was beim Seitenwechsel noch ohne Antwort offen ist, gilt ebenso als belegt abgebrochen.
+   const open=new Set();p.on("request",r=>open.add(r));for(const ev of["requestfinished","requestfailed"])p.on(ev,r=>open.delete(r));
+   p.on("framenavigated",f=>{if(f!==p.mainFrame())return;for(const r of open)if(!r.isNavigationRequest())gone.add(r.url());open.clear()});
    await p.goto(ORIGIN+"/cloud-app.html",{waitUntil:"load"});
    await p.locator("#app-shell-root .pl-main .pl-page").waitFor({timeout:45000});
    await p.waitForFunction(()=>!!window.CWLShellExtensions?.get("test-lab"),null,{timeout:45000});
