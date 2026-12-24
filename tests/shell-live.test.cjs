@@ -262,8 +262,8 @@ test("Vorbereitungstag: Spieler stehen immer da, Tauschkandidaten rot mit allen 
   await page.locator(key("live-jump:preparation")).click();await idle(page);
   assert.equal(await page.locator(S+".pl-lineup > li:visible").count(),4);assert.equal(await page.locator(key("lineup-toggle:3")).count(),0,"am Clash-Tag gibt es nichts einzuklappen");
   await page.waitForFunction(()=>{const t=document.querySelector("#app-shell-root .pl-planbar").getBoundingClientRect().top;return t>=0&&t<150});
-  const look=await page.evaluate(()=>{const c=e=>getComputedStyle(e).backgroundColor,x=document.querySelector("#app-shell-root .pl-live-exit"),y=document.querySelector("#app-shell-root .pl-live-present");return{exit:c(x),present:c(y),perf:!!x.querySelector("[data-line=cwl-performance-schedule]"),h:[x,y].map(e=>Math.round(e.getBoundingClientRect().height)),over:document.documentElement.scrollWidth-innerWidth}});
-  assert.notEqual(look.exit,look.present,"rot hinterlegt");assert.equal(look.perf,true,"dieselben Werte wie jede andere Kachel");assert.equal(look.h[0],look.h[1],"gleich hohe Kacheln");assert.ok(look.over<=0);
+  const look=await page.evaluate(()=>{const c=e=>getComputedStyle(e).backgroundColor,b=e=>getComputedStyle(e).borderTopColor,x=document.querySelector("#app-shell-root .pl-live-exit"),y=document.querySelector("#app-shell-root .pl-live-present");return{exit:c(x),present:c(y),exitLine:b(x),presentLine:b(y),perf:!!x.querySelector("[data-line=cwl-performance-schedule]"),h:[x,y].map(e=>Math.round(e.getBoundingClientRect().height)),over:document.documentElement.scrollWidth-innerWidth}});
+  assert.equal(look.exit,look.present,"keine rote Flaeche");assert.notEqual(look.exitLine,look.presentLine,"roter Rahmen wie in LIVE");assert.equal(look.perf,true,"dieselben Werte wie jede andere Kachel");assert.equal(look.h[0],look.h[1],"gleich hohe Kacheln");assert.ok(look.over<=0);
   await page.locator(S+".pl-live-exit").click();await idle(page);
   const inc=page.locator(S+".pl-live-swap-panel .pl-live-incoming");
   assert.match(norm(await inc.textContent()),/^Spieler 6.*RH.*offen.*↑ In Clash aufnehmen$/,"Einwechselspieler mit Rathaus und Einsaetzen");
