@@ -126,13 +126,16 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     return list;
   }
 
-  // Bleibt beim Scrollen unter der Kopfzeile stehen: Zurück zur Hilfe-Startseite und Hilfe schließen.
-  const bar = category => {
+  // Unterseiten haben genau eine Navigation: Zurück zur Hilfe-Startseite und Hilfe schließen.
+  // Schmal: als Zeile, die beim Scrollen bündig an der Kopfzeile andockt. Breit: in der ohnehin mitlaufenden Seitenspalte.
+  const wide = window.matchMedia("(min-width: 900px)");
+  const bar = title => {
     const node = el("div", "help-bar");
     const back = button("btn small help-back", "‹ Zurück", { helpBack: "1" });
     back.setAttribute("aria-label", "Zurück zur Hilfe-Startseite");
-    node.append(back);
-    if (category) node.append(button("help-crumb", category.title, { helpCategory: category.id }));
+    const current = el("span", "help-bar-title", title);
+    current.setAttribute("aria-hidden", "true");
+    node.append(back, current);
     if (close) {
       const b = button("btn small help-close", "✕", { helpClose: "1" });
       b.setAttribute("aria-label", "Hilfe schließen");
@@ -141,6 +144,35 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     }
     return node;
   };
+  let subBar = null;
+  function placeBar() {
+    for (const old of root.querySelectorAll(".help-bar")) if (old !== subBar) old.remove();
+    if (!subBar) return;
+    if (wide.matches) side.prepend(subBar);
+    else content.prepend(subBar);
+    dock();
+  }
+  // „Angedockt“: Inhalt läuft unter der Zeile durch. Dann deckt sie in der Farbe der Kopfzeile deren ganze Breite ab.
+  function dock() {
+    if (!subBar?.isConnected) return;
+    const header = document.querySelector(".topbar");
+    const style = header && getComputedStyle(header);
+    const fixed = style && (style.position === "sticky" || style.position === "fixed");
+    const top = fixed ? header.getBoundingClientRect().height + "px" : "env(safe-area-inset-top, 0px)";
+    if (root.style.getPropertyValue("--help-dock") !== top) root.style.setProperty("--help-dock", top);
+    const edge = parseFloat(getComputedStyle(subBar).top) || 0;
+    const stuck = !wide.matches && content.getBoundingClientRect().top < edge - 1;
+    subBar.classList.toggle("is-stuck", stuck);
+    if (!stuck) return;
+    const box = subBar.getBoundingClientRect();
+    const outer = header?.getBoundingClientRect() || box;
+    // Deckend, auch wenn die Kopfzeile selbst leicht durchsichtig ist.
+    const rgb = style?.backgroundColor.match(/[\d.]+/g);
+    const color = rgb && (rgb.length < 4 || Number(rgb[3]) > 0) ? "rgb(" + rgb.slice(0, 3).join(",") + ")" : "var(--card)";
+    subBar.style.setProperty("--help-bar-bg", color);
+    subBar.style.setProperty("--help-bleed-left", Math.max(0, box.left - outer.left) + "px");
+    subBar.style.setProperty("--help-bleed-right", Math.max(0, outer.right - box.right) + "px");
+  }
   const heading = text => {
     const h = el("h4", "help-heading", text);
     h.tabIndex = -1;
@@ -205,7 +237,8 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
       box.append(el("h4", null, "Das könnte auch helfen"), topicList(more));
       article.append(box);
     }
-    return [bar(c), article];
+    article.prepend(button("help-crumb help-eyebrow", c.title, { helpCategory: c.id }));
+    return [article];
   }
 
   function render() {
@@ -220,11 +253,14 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     else if (state.page === "topic") nodes = renderTopic(topicById(state.id));
     else if (state.page === "category") {
       const c = category(state.id);
-      nodes = [bar(), heading(c.title), el("p", "help-lead", c.sub), topicList(TOPICS.filter(t => t.cat === c.id))];
-    } else if (state.page === "faq") nodes = [bar(), heading("Häufige Fragen"), faqList(FAQ)];
+      nodes = [heading(c.title), el("p", "help-lead", c.sub), topicList(TOPICS.filter(t => t.cat === c.id))];
+    } else if (state.page === "faq") nodes = [heading("Häufige Fragen"), faqList(FAQ)];
     else nodes = renderHome();
     content.replaceChildren(...nodes);
     root.dataset.page = state.query ? "search" : state.page;
+    const sub = !state.query && state.page !== "home";
+    subBar = sub ? bar(state.page === "topic" ? topicById(state.id).title : state.page === "category" ? category(state.id).title : "Häufige Fragen") : null;
+    placeBar();
   }
 
   // Startseite ist der einzige Rücksprungpunkt; eine Suche bleibt dabei erhalten.
@@ -278,14 +314,19 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
   }).observe(view, { attributes: true, attributeFilter: ["class"] });
   function reveal() {
     const target = content.querySelector(".help-heading") || content;
-    // Seitenanfang der Hilfe zeigen, ohne dass die fixierte Kopfzeile ihn verdeckt.
+    // Seitenanfang der Hilfe zeigen, ohne dass die fixierte Kopfzeile ihn verdeckt. Unterseiten schließen bündig an.
     const header = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0;
-    const top = (state.page === "home" ? root.closest(".help-page") || root : content).getBoundingClientRect().top;
-    const offset = top - Math.max(header, 0) - 10;
+    const home = state.page === "home";
+    const top = (home ? root.closest(".help-page") || root : content).getBoundingClientRect().top;
+    const offset = top - Math.max(header, 0) - (home || wide.matches ? 10 : 0);
     // Am großen Bildschirm bleibt eine bereits sichtbare Seite stehen.
-    if (offset < 0 || window.matchMedia("(max-width: 899px)").matches) window.scrollBy({ top: offset, behavior: "instant" });
+    if (offset < 0 || !wide.matches) window.scrollBy({ top: offset, behavior: "instant" });
+    dock();
     target.focus?.({ preventScroll: true });
   }
+  window.addEventListener("scroll", dock, { passive: true });
+  window.addEventListener("resize", dock);
+  wide.addEventListener?.("change", placeBar);
 
   for (const [label, data] of [["Start", { helpPage: "home" }], ...CATEGORIES.map(c => [c.title, { helpCategory: c.id }]), ["Häufige Fragen", { helpPage: "faq" }]])
     nav.append(button("help-nav-item", label, data));

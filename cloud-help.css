@@ -26,10 +26,16 @@
 #view-help .help-card{text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);padding:11px 13px;min-height:58px;cursor:pointer;font:inherit}
 #view-help .help-badge{display:inline-block;font-size:11px;font-weight:600;line-height:1.4;padding:1px 7px;border:1px solid var(--line);border-radius:999px;color:var(--muted);vertical-align:middle;white-space:nowrap}
 #view-help .help-label{font-weight:700}
-#view-help .help-bar{position:sticky;top:var(--help-sticky-top,84px);z-index:4;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 0;background:var(--card);border-bottom:1px solid var(--line)}
+/* Unterseiten: die Navigationszeile ersetzt die Überschrift samt „Zurück zu …“. Kein eigener Hintergrund, solange nichts darunter durchläuft. */
+#view-help .help-page:has(.help-root[data-page="topic"],.help-root[data-page="category"],.help-root[data-page="faq"]) > .section-title{display:none}
+#view-help .help-bar{position:sticky;top:var(--help-dock,0px);z-index:19;isolation:isolate;display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 0}
+#view-help .help-bar::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:calc(-1 * var(--help-bleed-left,0px));right:calc(-1 * var(--help-bleed-right,0px));background:transparent}
+#view-help .help-bar.is-stuck::before{background:var(--help-bar-bg,var(--card));border-bottom:1px solid var(--line);top:-1px}
 #view-help .help-bar .btn{min-height:44px;flex:none}
-#view-help .help-bar .help-crumb{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-#view-help .help-close{margin-left:auto;min-width:44px}
+#view-help .help-bar-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-weight:700;visibility:hidden}
+#view-help .help-bar.is-stuck .help-bar-title{visibility:visible}
+#view-help .help-close{min-width:44px}
+#view-help .help-eyebrow{display:block;min-height:32px;padding:4px 0;font-size:12.5px}
 #view-help .help-crumb{background:none;border:0;padding:6px 2px;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;min-height:40px}
 #view-help .help-article p{margin:0 0 12px}
 #view-help .help-steps{display:block;counter-reset:help;list-style:none;padding:0;margin:0 0 14px}
@@ -64,6 +70,8 @@
  /* Die Bereichsliste bleibt beim Lesen sichtbar. */
  #view-help .help-side{position:sticky;top:var(--help-sticky-top,84px);max-height:calc(100dvh - var(--help-sticky-top,84px) - 16px);overflow:auto;overscroll-behavior:contain}
  #view-help .help-nav{display:flex;flex-direction:column;margin-top:10px}
+ #view-help .help-side .help-bar{position:static;margin:0 0 10px;padding:0}
+ #view-help .help-side .help-bar-title{visibility:hidden}
  #view-help .help-nav-item{text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--text);padding:7px 10px;min-height:36px;cursor:pointer;font:inherit;font-size:13.5px}
  #view-help .help-nav-item[aria-current]{border-left-color:var(--primary);background:var(--bluebg);font-weight:700}
  /* Am großen Bildschirm ersetzt die Bereichsliste die Bereichskacheln. */

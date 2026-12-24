@@ -115,6 +115,21 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     await page.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
     const back=page.locator('.help-bar [data-help-back]');
     assert.ok(await inViewport(back),label+": back button scrolled away");
+    if(width<900){
+     // Angedockt: bündig an der Kopfzeile, deckend über deren Breite, kein Text darüber oder daneben.
+     await page.evaluate(()=>{document.body.style.paddingBottom="1000px";window.scrollTo(0,0);const c=document.querySelector("#helpRoot .help-content").getBoundingClientRect();window.scrollTo(0,c.top+120)});
+     await page.locator("#helpRoot .help-bar.is-stuck").waitFor();
+     const dock=await page.evaluate(()=>{const bar=document.querySelector("#helpRoot .help-bar"),b=bar.getBoundingClientRect(),h=document.querySelector(".topbar");
+      const head=h&&/sticky|fixed/.test(getComputedStyle(h).position)?h.getBoundingClientRect().height:0;
+      const style=getComputedStyle(bar,"::before");
+      const points=[2,b.left+1,innerWidth/2,innerWidth-3].map(x=>bar.contains(document.elementFromPoint(x,b.top+b.height/2)));
+      return {gap:Math.abs(b.top-head),left:b.left+parseFloat(style.left),right:b.right-parseFloat(style.right),width:document.documentElement.clientWidth,color:style.backgroundColor,points}});
+     assert.ok(dock.gap<=1,label+": gap "+dock.gap);
+     assert.ok(dock.left<=1&&dock.right>=dock.width-1,label+": not full width "+JSON.stringify(dock));
+     assert.match(dock.color,/^rgb\(/,label+": not opaque");
+     assert.deepEqual(dock.points,[true,true,true,true],label+": content beside bar");
+     await page.evaluate(()=>{document.body.style.paddingBottom=""});
+    }
     await back.click();
     assert.equal(await page.locator('#helpRoot[data-page="home"]').count(),1,label);
     assert.ok(await inViewport(page.locator("#helpSearch")),label+": home not shown from the top");
@@ -141,7 +156,9 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     await page.locator("#helpRoot .help-article").waitFor();
     assert.match(await heading.innerText(),/Einsatzverteilung lesen/,label);
     assert.ok(await inViewport(heading),label+": context topic not visible");
-    await page.locator("#helpClose").click();
+    // Nur eine Schließen-Möglichkeit auf Unterseiten.
+    assert.equal(await page.locator("#helpClose").isVisible(),false,label);
+    await page.locator(".help-bar [data-help-close]").click();
     assert.equal(await page.locator("#view-summary.active").count(),1,label+": return to origin");
    }finally{await page.close()}
   }
