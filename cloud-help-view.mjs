@@ -46,7 +46,7 @@ const button = (cls, text, data) => {
   return b;
 };
 
-export function createHelpView({ root, context = () => ({}), open = () => false, available = () => true, close = null }) {
+export function createHelpView({ root, context = () => ({}), open = () => false, available = () => true, close = null, closeLabel = () => "" }) {
   const state = { page: "home", id: null, query: "" };
   root.replaceChildren();
   const search = el("input", "help-search");
@@ -126,9 +126,13 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     return list;
   }
 
-  // Unterseiten haben genau eine Navigation: Zurück zur Hilfe-Startseite und Hilfe schließen.
-  // Schmal: als Zeile, die beim Scrollen bündig an der Kopfzeile andockt. Breit: in der ohnehin mitlaufenden Seitenspalte.
+  // Unterseiten haben genau eine Navigationszeile: „Zurück“ zur Hilfe-Startseite und der Seitentitel.
+  // Schmal: fest unter der Kopfzeile, von Anfang an in deren Farbe und Breite (kein Wechsel beim Scrollen).
+  // Breit: in der ohnehin mitlaufenden Seitenspalte.
+  // Wurde ein Thema direkt aus der App geöffnet, führt ein beschrifteter zweiter Knopf dorthin zurück.
+  const view = root.closest(".view");
   const wide = window.matchMedia("(min-width: 900px)");
+  let direct = false;
   const bar = title => {
     const node = el("div", "help-bar");
     const back = button("btn small help-back", "‹ Zurück", { helpBack: "1" });
@@ -136,42 +140,43 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     const current = el("span", "help-bar-title", title);
     current.setAttribute("aria-hidden", "true");
     node.append(back, current);
-    if (close) {
-      const b = button("btn small help-close", "✕", { helpClose: "1" });
-      b.setAttribute("aria-label", "Hilfe schließen");
-      b.title = "Hilfe schließen";
-      node.append(b);
-    }
+    const label = direct && close ? closeLabel() : "";
+    if (label) node.append(button("btn small help-close", label, { helpClose: "1" }));
+    node.addEventListener("click", onClick);
     return node;
   };
   let subBar = null;
   function placeBar() {
-    for (const old of root.querySelectorAll(".help-bar")) if (old !== subBar) old.remove();
+    for (const old of (view || root).querySelectorAll(".help-bar")) if (old !== subBar) old.remove();
     if (!subBar) return;
+    subBar.removeAttribute("style");
     if (wide.matches) side.prepend(subBar);
-    else content.prepend(subBar);
+    else {
+      const card = root.closest(".help-page") || root;
+      card.before(subBar);
+    }
     dock();
   }
-  // „Angedockt“: Inhalt läuft unter der Zeile durch. Dann deckt sie in der Farbe der Kopfzeile deren ganze Breite ab.
   function dock() {
     if (!subBar?.isConnected) return;
     const header = document.querySelector(".topbar");
-    const style = header && getComputedStyle(header);
-    const fixed = style && (style.position === "sticky" || style.position === "fixed");
-    const top = fixed ? header.getBoundingClientRect().height + "px" : "env(safe-area-inset-top, 0px)";
+    const position = header && getComputedStyle(header).position;
+    const top = position === "sticky" || position === "fixed" ? header.getBoundingClientRect().height + "px" : "env(safe-area-inset-top, 0px)";
     if (root.style.getPropertyValue("--help-dock") !== top) root.style.setProperty("--help-dock", top);
-    const edge = parseFloat(getComputedStyle(subBar).top) || 0;
-    const stuck = !wide.matches && content.getBoundingClientRect().top < edge - 1;
-    subBar.classList.toggle("is-stuck", stuck);
-    if (!stuck) return;
-    const box = subBar.getBoundingClientRect();
+    if (wide.matches) return;
+    subBar.style.setProperty("--help-dock", top);
+    // Deckend in der Farbe der Kopfzeile, auch wenn diese selbst leicht durchsichtig ist.
+    const rgb = header && getComputedStyle(header).backgroundColor.match(/[\d.]+/g);
+    if (rgb && (rgb.length < 4 || Number(rgb[3]) > 0)) subBar.style.setProperty("--help-bar-bg", "rgb(" + rgb.slice(0, 3).join(",") + ")");
+    // Ränder und oberen Innenabstand des Inhaltsbereichs aufheben: bündig unter der Kopfzeile, so breit wie diese.
+    const host = subBar.parentElement, box = host.getBoundingClientRect();
     const outer = header?.getBoundingClientRect() || box;
-    // Deckend, auch wenn die Kopfzeile selbst leicht durchsichtig ist.
-    const rgb = style?.backgroundColor.match(/[\d.]+/g);
-    const color = rgb && (rgb.length < 4 || Number(rgb[3]) > 0) ? "rgb(" + rgb.slice(0, 3).join(",") + ")" : "var(--card)";
-    subBar.style.setProperty("--help-bar-bg", color);
-    subBar.style.setProperty("--help-bleed-left", Math.max(0, box.left - outer.left) + "px");
-    subBar.style.setProperty("--help-bleed-right", Math.max(0, outer.right - box.right) + "px");
+    subBar.style.marginLeft = Math.min(0, outer.left - box.left) + "px";
+    subBar.style.marginRight = Math.min(0, box.right - outer.right) + "px";
+    subBar.style.marginTop = -(parseFloat(getComputedStyle(host.parentElement).paddingTop) || 0) + "px";
+    // Der Seitentitel erscheint in der Zeile erst, wenn die Überschrift darunter verschwunden ist.
+    const title = content.querySelector(".help-heading");
+    subBar.classList.toggle("is-scrolled", !!title && title.getBoundingClientRect().bottom <= subBar.getBoundingClientRect().bottom);
   }
   const heading = text => {
     const h = el("h4", "help-heading", text);
@@ -286,6 +291,7 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     reveal();
   }
   function showHome() {
+    direct = false;
     Object.assign(state, { page: "home", id: null, query: homeQuery });
     search.value = homeQuery;
     homeQuery = "";
@@ -307,8 +313,7 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     if (view && !view.classList.contains("active")) return;
     showHome();
   });
-  // Wird die Hilfe verlassen (✕, „Zurück zu …“, untere Leiste), den offenen Verlaufseintrag wieder abräumen.
-  const view = root.closest(".view");
+  // Wird die Hilfe verlassen (Knopf oder untere Leiste), den offenen Verlaufseintrag wieder abräumen.
   if (view) new win.MutationObserver(() => {
     if (!view.classList.contains("active") && marked() && !leaving) { leaving = true; win.history.back(); }
   }).observe(view, { attributes: true, attributeFilter: ["class"] });
@@ -317,8 +322,10 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     // Seitenanfang der Hilfe zeigen, ohne dass die fixierte Kopfzeile ihn verdeckt. Unterseiten schließen bündig an.
     const header = document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0;
     const home = state.page === "home";
-    const top = (home ? root.closest(".help-page") || root : content).getBoundingClientRect().top;
-    const offset = top - Math.max(header, 0) - (home || wide.matches ? 10 : 0);
+    const bare = !home && !wide.matches && subBar;
+    const top = (home ? root.closest(".help-page") || root : bare ? subBar.parentElement : content).getBoundingClientRect().top;
+    const inset = bare ? parseFloat(getComputedStyle(subBar.parentElement.parentElement).paddingTop) || 0 : 0;
+    const offset = top - inset - Math.max(header, 0) - (home || wide.matches ? 10 : 0);
     // Am großen Bildschirm bleibt eine bereits sichtbare Seite stehen.
     if (offset < 0 || !wide.matches) window.scrollBy({ top: offset, behavior: "instant" });
     dock();
@@ -331,9 +338,10 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
   for (const [label, data] of [["Start", { helpPage: "home" }], ...CATEGORIES.map(c => [c.title, { helpCategory: c.id }]), ["Häufige Fragen", { helpPage: "faq" }]])
     nav.append(button("help-nav-item", label, data));
 
-  root.addEventListener("click", event => {
+  function onClick(event) {
     const b = event.target.closest("button");
-    if (!b || !root.contains(b)) return;
+    // Die Navigationszeile liegt auf schmalen Bildschirmen außerhalb von root und hat einen eigenen Listener.
+    if (!b || (event.currentTarget === root && b.closest(".help-bar"))) return;
     const { helpTopic, helpCategory, helpPage, helpBack, helpGo, helpClose } = b.dataset;
     if (helpTopic) go("topic", helpTopic);
     else if (helpCategory) go("category", helpCategory);
@@ -341,7 +349,8 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
     else if (helpBack) home();
     else if (helpClose) close();
     else if (helpGo) open(helpGo);
-  });
+  }
+  root.addEventListener("click", onClick);
   search.addEventListener("input", () => {
     state.query = search.value.trim();
     // Eine neue Suche beginnt wieder auf der Startseite.
@@ -352,6 +361,7 @@ export function createHelpView({ root, context = () => ({}), open = () => false,
   return {
     /** Öffnen aus der App: optional direkt auf einem Thema, sonst Startseite der Hilfe. */
     show(topic) {
+      direct = !!(topic && topicById(topic));
       homeQuery = "";
       state.query = "";
       search.value = "";

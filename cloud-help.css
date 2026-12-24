@@ -21,20 +21,23 @@
 #view-help .help-row strong,#view-help .help-row small,#view-help .help-card strong,#view-help .help-card small{display:block}
 #view-help .help-row small,#view-help .help-card small{color:var(--muted);font-size:12.5px;font-weight:400}
 #view-help .help-chevron{color:var(--muted);font-size:20px;flex:none}
-#view-help .help-row:hover,#view-help .help-card:hover,#view-help .help-nav-item:hover{background:var(--bluebg)}
+/* Hervorheben nur mit echter Maus: auf Touch bleibt „hover“ sonst beim Wischen an einer Zeile hängen.
+   Antippen zeigt die kurze Rückmeldung des Geräts, die beim Wischen nicht erscheint. */
+@media(hover:hover) and (pointer:fine){#view-help .help-row:hover,#view-help .help-card:hover,#view-help .help-nav-item:hover{background:var(--bluebg)}}
+#view-help button{-webkit-tap-highlight-color:color-mix(in srgb,var(--primary) 18%,transparent)}
 #view-help .help-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px;margin:0}
 #view-help .help-card{text-align:left;border:1px solid var(--line);border-radius:12px;background:var(--card);color:var(--text);padding:11px 13px;min-height:58px;cursor:pointer;font:inherit}
 #view-help .help-badge{display:inline-block;font-size:11px;font-weight:600;line-height:1.4;padding:1px 7px;border:1px solid var(--line);border-radius:999px;color:var(--muted);vertical-align:middle;white-space:nowrap}
 #view-help .help-label{font-weight:700}
 /* Unterseiten: die Navigationszeile ersetzt die Überschrift samt „Zurück zu …“. Kein eigener Hintergrund, solange nichts darunter durchläuft. */
 #view-help .help-page:has(.help-root[data-page="topic"],.help-root[data-page="category"],.help-root[data-page="faq"]) > .section-title{display:none}
-#view-help .help-bar{position:sticky;top:var(--help-dock,0px);z-index:19;isolation:isolate;display:flex;align-items:center;gap:8px;margin:0 0 6px;padding:6px 0}
-#view-help .help-bar::before{content:"";position:absolute;z-index:-1;top:0;bottom:0;left:calc(-1 * var(--help-bleed-left,0px));right:calc(-1 * var(--help-bleed-right,0px));background:transparent}
-#view-help .help-bar.is-stuck::before{background:var(--help-bar-bg,var(--card));border-bottom:1px solid var(--line);top:-1px}
+#view-help .help-bar{position:sticky;top:var(--help-dock,0px);z-index:19;display:flex;align-items:center;gap:8px;margin:0 0 10px;padding:6px 12px;background:var(--help-bar-bg,var(--card));border-bottom:1px solid var(--line)}
 #view-help .help-bar .btn{min-height:44px;flex:none}
-#view-help .help-bar-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-weight:700;visibility:hidden}
-#view-help .help-bar.is-stuck .help-bar-title{visibility:visible}
-#view-help .help-close{min-width:44px}
+#view-help .help-bar-title{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;text-align:center;font-weight:700;opacity:0;transition:opacity .2s}
+#view-help .help-bar.is-scrolled .help-bar-title{opacity:1}
+@media(prefers-reduced-motion:reduce){#view-help .help-bar-title{transition:none}}
+/* Schmal: Suche gehört zur Startseite; Unterseiten beginnen mit der Navigationszeile. */
+@media(max-width:899px){#view-help .help-root:is([data-page="topic"],[data-page="category"],[data-page="faq"]) .help-side{display:none}}
 #view-help .help-eyebrow{display:block;min-height:32px;padding:4px 0;font-size:12.5px}
 #view-help .help-crumb{background:none;border:0;padding:6px 2px;color:var(--muted);text-decoration:underline;cursor:pointer;font:inherit;min-height:40px}
 #view-help .help-article p{margin:0 0 12px}
@@ -70,8 +73,8 @@
  /* Die Bereichsliste bleibt beim Lesen sichtbar. */
  #view-help .help-side{position:sticky;top:var(--help-sticky-top,84px);max-height:calc(100dvh - var(--help-sticky-top,84px) - 16px);overflow:auto;overscroll-behavior:contain}
  #view-help .help-nav{display:flex;flex-direction:column;margin-top:10px}
- #view-help .help-side .help-bar{position:static;margin:0 0 10px;padding:0}
- #view-help .help-side .help-bar-title{visibility:hidden}
+ #view-help .help-side .help-bar{position:static;flex-wrap:wrap;margin:0 0 10px;padding:0;background:none;border:0}
+ #view-help .help-side .help-bar-title{display:none}
  #view-help .help-nav-item{text-align:left;background:none;border:0;border-left:3px solid transparent;color:var(--text);padding:7px 10px;min-height:36px;cursor:pointer;font:inherit;font-size:13.5px}
  #view-help .help-nav-item[aria-current]{border-left-color:var(--primary);background:var(--bluebg);font-weight:700}
  /* Am großen Bildschirm ersetzt die Bereichsliste die Bereichskacheln. */
@@ -83,4 +86,4 @@
 .guest-hint .btn{min-height:44px}
 body.cloud-mode .guest-hint{display:none}
 .help-context-link{background:none;border:0;padding:4px 0;min-height:32px;color:var(--muted);font:inherit;font-size:12.5px;text-decoration:underline;cursor:pointer}
-.help-context-link:hover{color:var(--text)}
+@media(hover:hover) and (pointer:fine){.help-context-link:hover{color:var(--text)}}

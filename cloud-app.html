@@ -6894,7 +6894,7 @@ async function showHelpContent(topic){
   if(!helpView){
    helpViewLoading||=import("./cloud-help-view.mjs?v=1.75.0");
    const module=await helpViewLoading;
-   helpView||=module.createHelpView({root,context:()=>({view:helpContext,guest:!window.CWLCloud?.active}),open:openFromHelp,available:helpTargetAvailable,close:returnFromHelp});
+   helpView||=module.createHelpView({root,context:()=>({view:helpContext,guest:!window.CWLCloud?.active}),open:openFromHelp,available:helpTargetAvailable,close:returnFromHelp,closeLabel:()=>document.getElementById("helpClose").textContent.replace(/^Zurück (.)/,(m,first)=>first.toUpperCase())});
   }
   if(request!==helpRequest)return;
   const bar=document.querySelector(".topbar");

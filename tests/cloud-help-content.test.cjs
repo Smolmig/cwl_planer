@@ -134,3 +134,9 @@ test("Hilfe wird erst beim Öffnen geladen und nie aus dem Offline-Cache bedient
 test("Hilfelinks werden für Beobachter nicht gesperrt",()=>{
  assert.match(read("cloud-sync.mjs"),/if\(el\.dataset\.openHelp\)continue;[\s\S]{0,900}role==="viewer" && !keep\.has/);
 });
+
+test("Hilfe hebt Zeilen nur mit echter Maus hervor, nicht beim Wischen",()=>{
+ const rules=read("cloud-help.css").split("\n").filter(line=>line.includes(":hover{"));
+ assert.ok(rules.length);
+ assert.deepEqual(rules.filter(line=>!line.startsWith("@media(hover:hover) and (pointer:fine)")),[]);
+});

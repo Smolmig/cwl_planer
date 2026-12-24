@@ -116,20 +116,26 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     const back=page.locator('.help-bar [data-help-back]');
     assert.ok(await inViewport(back),label+": back button scrolled away");
     if(width<900){
-     // Angedockt: bündig an der Kopfzeile, deckend über deren Breite, kein Text darüber oder daneben.
-     await page.evaluate(()=>{document.body.style.paddingBottom="1000px";window.scrollTo(0,0);const c=document.querySelector("#helpRoot .help-content").getBoundingClientRect();window.scrollTo(0,c.top+120)});
-     await page.locator("#helpRoot .help-bar.is-stuck").waitFor();
-     const dock=await page.evaluate(()=>{const bar=document.querySelector("#helpRoot .help-bar"),b=bar.getBoundingClientRect(),h=document.querySelector(".topbar");
+     // Die Zeile sieht oben und gescrollt gleich aus: bündig, gleiche Breite und Farbe, kein Sprung.
+     const look=()=>page.evaluate(()=>{const bar=document.querySelector("#view-help .help-bar"),b=bar.getBoundingClientRect(),h=document.querySelector(".topbar");
       const head=h&&/sticky|fixed/.test(getComputedStyle(h).position)?h.getBoundingClientRect().height:0;
-      const style=getComputedStyle(bar,"::before");
-      const points=[2,b.left+1,innerWidth/2,innerWidth-3].map(x=>bar.contains(document.elementFromPoint(x,b.top+b.height/2)));
-      return {gap:Math.abs(b.top-head),left:b.left+parseFloat(style.left),right:b.right-parseFloat(style.right),width:document.documentElement.clientWidth,color:style.backgroundColor,points}});
-     assert.ok(dock.gap<=1,label+": gap "+dock.gap);
-     assert.ok(dock.left<=1&&dock.right>=dock.width-1,label+": not full width "+JSON.stringify(dock));
-     assert.match(dock.color,/^rgb\(/,label+": not opaque");
-     assert.deepEqual(dock.points,[true,true,true,true],label+": content beside bar");
+      return {gap:Math.round(b.top-head),left:Math.round(b.left),width:Math.round(b.width),color:getComputedStyle(bar).backgroundColor,view:document.documentElement.clientWidth,
+       points:[2,innerWidth/2,innerWidth-3].map(x=>bar.contains(document.elementFromPoint(x,b.top+b.height/2)))}});
+     await page.evaluate(()=>{document.body.style.paddingBottom="1000px";window.scrollTo(0,0)});
+     const atTop=await look();
+     await page.evaluate(()=>window.scrollTo(0,300));
+     await page.locator("#view-help .help-bar.is-scrolled").waitFor();
+     const scrolled=await look();
+     assert.deepEqual(scrolled,atTop,label+": bar changes while scrolling");
+     assert.equal(atTop.gap,0,label+": gap");
+     assert.ok(atTop.left<=0&&atTop.width>=atTop.view,label+": not full width");
+     assert.match(atTop.color,/^rgb\(/,label+": not opaque");
+     assert.deepEqual(atTop.points,[true,true,true],label+": content beside bar");
+     assert.equal(await page.locator("#helpSearch").isVisible(),false,label);
      await page.evaluate(()=>{document.body.style.paddingBottom=""});
     }
+    // Aus der Hilfe geöffnet braucht es keinen zweiten Knopf neben „Zurück“.
+    assert.equal(await page.locator(".help-bar [data-help-close]").count(),0,label);
     await back.click();
     assert.equal(await page.locator('#helpRoot[data-page="home"]').count(),1,label);
     assert.ok(await inViewport(page.locator("#helpSearch")),label+": home not shown from the top");
@@ -139,15 +145,17 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     await page.evaluate(()=>window.history.back());
     await page.locator('#helpRoot[data-page="home"]').waitFor();
     assert.equal(await page.locator("#view-help.active").count(),1,label);
-    // Aus einer Unterseite direkt zurück in den Ausgangsbereich.
+    // Aus der Startseite zurück in den Ausgangsbereich; der Verlaufseintrag wird abgeräumt.
     await page.locator(category).click();
-    await page.locator('.help-bar [data-help-close]').click();
+    await page.locator('.help-bar [data-help-back]').click();
+    await page.locator("#helpClose").click();
     assert.equal(await page.locator("#view-more.active").count(),1,label+": close help");
     await page.waitForFunction(()=>!window.history.state?.cwlHelp,null,{timeout:5000});
     await openHelp(page);
     await page.locator("#helpSearch").fill("passwort");
     await page.locator('.help-content [data-help-topic="password"]').first().click();
     assert.ok(await inViewport(heading),label+": search result not visible");
+    if(width<900)await page.locator('.help-bar [data-help-back]').click();
     await page.locator("#helpSearch").fill("xyzxyz");
     assert.equal(await heading.innerText(),"Keine Treffer",label);
     await page.locator("#helpClose").click();
@@ -158,7 +166,9 @@ test("Choosing a topic shows it at once; search, back and context links work on 
     assert.ok(await inViewport(heading),label+": context topic not visible");
     // Nur eine Schließen-Möglichkeit auf Unterseiten.
     assert.equal(await page.locator("#helpClose").isVisible(),false,label);
-    await page.locator(".help-bar [data-help-close]").click();
+    const origin=page.locator(".help-bar [data-help-close]");
+    assert.equal(await origin.innerText(),"Zu Einsätzen",label);
+    await origin.click();
     assert.equal(await page.locator("#view-summary.active").count(),1,label+": return to origin");
    }finally{await page.close()}
   }
