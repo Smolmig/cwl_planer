@@ -5,7 +5,7 @@ const assert=require("node:assert/strict");
 const fs=require("node:fs");
 const path=require("node:path");
 const root=path.resolve(__dirname,"..");
-const html=fs.readFileSync(path.join(root,"tests","fixtures","legacy-cloud-app-rules-v1.74.0.js"),"utf8");
+const html=fs.readFileSync(path.join(root,"tests","fixtures","legacy-cloud-app-rules-v1.74.0.js"),"utf8").replaceAll("3★-Quote","Hitrate"); // einzige bewusste Abweichung vom Original: Bezeichnung laut Oliver, 24.12.2026
 const R=require(path.join(root,"cwl-plan-rules.js"));
 function extract(name){
   const start=html.search(new RegExp("^function "+name+"\\(","m"));
