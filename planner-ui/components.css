@@ -1418,6 +1418,8 @@ button.pl-planning-status{min-height:34px;cursor:pointer}.pl-planning-status[dat
 .pl-app .pl-lineup .pl-tile.pl-live-leaving{border-color:var(--pl-bad)}
 @media (min-width:600px){.pl-app .pl-live-leaving-list{display:none}}
 @media (max-width:599px){
+  /* the i would sit in the middle of the small tile and take the tap; the window shows the same line with its i */
+  .pl-app .pl-lineup .pl-live-exit.pl-tile-fold .pl-info{display:none}
   .pl-app .pl-lineup .pl-live-swap-panel{gap:6px;padding:9px}
   .pl-app .pl-lineup .pl-live-swap-panel>.pl-tiles{--pl-tile:140px;gap:6px;margin:0}
   .pl-app .pl-lineup .pl-live-swap-panel .pl-tile{padding:8px 9px 9px}.pl-app .pl-lineup .pl-live-swap-panel .pl-perf{margin-top:2px;gap:4px}.pl-app .pl-live-swap-panel .pl-pill{padding:0 6px;font-size:11px;line-height:20px}.pl-app .pl-live-swap-panel .pl-perf-line{gap:2px 4px}
