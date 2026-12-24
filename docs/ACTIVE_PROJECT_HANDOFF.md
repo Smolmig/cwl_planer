@@ -43,7 +43,9 @@ Verbindlicher Einstieg: [AGENTS.md](../AGENTS.md), [START_HERE.md](START_HERE.md
 
 **Kriegsabschluss im TEST-Spiegel belegt (23.12., 22:02Z, lesend geprüft):** Der laufende Clankrieg wurde rund 30 Minuten nach Kriegsende automatisch abgeschlossen: 30 Angriffe und 10 verpasste von 40 möglichen, Kriegsbericht vorhanden, keine Doppelungen, kein Fehler, Datenbank 38 MB.
 
-**Nächste Aufgabe:** Olivers Bestätigung der überarbeiteten Kacheln (Bilder 24.12.), unabhängige Prüfung dieses Umbaus, dann mit seiner Freigabe TEST-Update inklusive `0022` (die erste Freigabekarte ist zurückgezogen, es liegt keine Freigabe vor); dann CWL-Archiv (Priorität 2.3).
+**Unabhängiges [Review 19](https://github.com/Smolmig/cwl_planer/pull/496#issuecomment-8016935984)** auf `2d983a02` (Spielerkacheln): kein P0/P1, ein P2, fünf P3; Werte und Farben gegen LIVE ohne Abweichung. **Alle im Folgecommit behoben:** „1 ohne Angriff“/„1 ungeklärt“ brechen am Handy in der Kachel um (vorher ragten sie heraus, Seite seitlich verschiebbar), „Daten unklar“ statt „noch kein Angriff“ ohne zuordenbaren Spieler-Tag, „PAUSE“ neben dem Namen, Erklärung hinter dem i öffnet bei Platzmangel nach oben und ist per Tab erreichbar, doppelte Namen im Plan mit Tag. Browsertest „Handy-Kacheln“ in `tests/shell-plan-tools.test.cjs` (320 bis 599 px; mit den alten Styles rot). Laut Reviewer genügt danach grüne CI.
+
+**Nächste Aufgabe:** Oliver hat die kompakte Übersicht am 24.12., 01:56Z so stehen lassen; Feinheiten nach seiner Sichtung der Testseite (keine Praxisabnahme). Jetzt grüne CI, dann seine Freigabe für das TEST-Update inklusive `0022` einholen (es liegt keine vor); danach UF2 und CWL-Archiv (Priorität 2.3).
 
 ## Vorheriger Stand – 23.12.2026, vormittags · Praxisimport gelungen
 

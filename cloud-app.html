@@ -8454,7 +8454,7 @@ window.CWLLegacy={
    rows:M.visible.map(x=>{const v=summaryRowView(x,M);
     return{id:x.m.id,name:displayMemberName(x.m),townHall:x.m.townHall||null,fixed:!!x.m.fixed,rotationLabel:rotationWeightLabel(x.m),
      active:v.active,available:v.available,deviation:v.deviation,played:x.played,open:x.open,count:x.count,unknown:x.unknown,missed:x.missed,
-     current:M.cloudProgress?(x.progress?.executed?{executed:x.progress.executed,hitRate:x.progress.hitRate,threes:x.progress.threes,averageStars:x.progress.averageStars}:{executed:0}):null,
+     current:M.cloudProgress?(x.progress?.executed?{executed:x.progress.executed,hitRate:x.progress.hitRate,threes:x.progress.threes,averageStars:x.progress.averageStars}:{executed:0}):null,unclear:M.cloudProgress&&x.verifiedAttacks===null,
      target:M.cloudProgress&&x.exact!==null&&x.exact!==undefined?{exact:x.exact,status:x.targetStatus,source:x.targetSource}:null,
      goal:v.goal?{status:v.goal.status,label:v.goalLabel,tone:v.goalClass,unknown:!!v.goal.unknown,stars:v.goal.stars,attackCount:v.goal.attackCount,futureAttacks:v.goal.futureAttacks}:null,
      reserve:!!(v.reserveAvailable&&v.goal?.status!=="reached"),chips:summaryDayChips(x,M,v.playerTag)}})}},

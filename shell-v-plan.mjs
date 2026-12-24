@@ -11,6 +11,7 @@ import { liveOverview } from "./shell-c-live-overview.mjs?v=1.74.0";
 import { recapSection } from "./shell-c-season-views.mjs?v=1.74.0";
 import { currentWarSection } from "./shell-c-current-war.mjs?v=1.74.0";
 import { strategicPanel } from "./shell-c-strategic-panel.mjs?v=1.74.0";
+import { displayName } from "./shell-c-lineup-picker.mjs?v=1.74.0";
 import { planToolsModel, planToolsPanel, planPerformance, sharedGaps, sharedGapsNote, copyChangesButton, copyFullPlan, whyButton } from "./shell-c-plan-tools.mjs?v=1.74.0";
 
 // The same day conflict for several war days reads once, with its days ("Tag 1–7: …").
@@ -114,18 +115,18 @@ function planPage(ctx) {
     const gaps = sharedGaps(state, d.lineup), phone = state.compactTiles;
     const nameKey = n => String(n ?? "").trim().toLocaleLowerCase("de"), twice = m => m && !m.playerTag && state.members.filter(x => nameKey(x.name) === nameKey(m.name)).length > 1;
     const lineupItem = id => {
-      const m = lineupPlayer(state, id, day), key = day + ":" + id, open = phone && state.tileOpen === key, name = m?.name ?? id;
+      const m = lineupPlayer(state, id, day), key = day + ":" + id, open = phone && state.tileOpen === key, name = m ? displayName(state, m) : id;
       const toggle = phone ? h("button", { type: "button", class: "pl-tile-toggle", "aria-expanded": String(open), "aria-label": `Alle Werte von ${name} ${open ? "ausblenden" : "anzeigen"}`, "data-key": "tile:" + key, onClick: () => ctx.set({ tileOpen: open ? null : key }) }) : null; // covers the whole tile
       return { tag: m?.playerTag, li: h("li", { class: "pl-tile" + (phone ? " pl-tile-fold" : "") + (open ? " open" : "") }, h("span", { class: "pl-row-title" + (name.length > 12 ? " long" : ""), title: name }, name, twice(m) ? h("span", { class: "pl-dup", title: "Doppelter Name", "aria-label": "Doppelter Name", text: " !" }) : null), m?.fixed ? h("span", { class: "pl-fixmark", text: "FIX", title: "Fix gesetzt" }) : null, thBadge(m?.townHall), planPerformance(ctx, id, gaps), toggle) };
     };
     const lineup = h("ul", { class: "pl-lineup pl-tiles", hidden: state.planCollapsed || !showPlan }, clashLineupItems(ctx, day, d.lineup.map(lineupItem)));
-    const names = ids => ids.length ? ids.map(id => lineupPlayer(state, id, day)?.name ?? byId.get(id)?.name ?? id).join(", ") : "Keine Wechsel";
+    const names = (ids, onDay) => ids.length ? ids.map(id => { const m = lineupPlayer(state, id, onDay) ?? byId.get(id); return m ? displayName(state, m) : id; }).join(", ") : "Keine Wechsel";
     const played = state.playedDays.includes(day);
     // Day whose lineup Clash already fixed (running war): not a manual lock, so it is never offered as "Manuell als gespielt bestätigen"; Clash takes it over after the war.
     const fixedFromApi = d.locked === true && !played;
     const swap = day > 1 ? h("div", { class: "pl-swap", style: "margin-top:14px" },
-      h("div", { class: "in" }, h("h3", { text: "Rein" }), h("p", { class: "pl-muted", text: names(d.rein) })),
-      h("div", { class: "out" }, h("h3", { text: "Raus" }), h("p", { class: "pl-muted", text: names(d.raus) }))) : null;
+      h("div", { class: "in" }, h("h3", { text: "Rein" }), h("p", { class: "pl-muted", text: names(d.rein, day) })),
+      h("div", { class: "out" }, h("h3", { text: "Raus" }), h("p", { class: "pl-muted", text: names(d.raus, day - 1) }))) : null;
     // Clash-linked clan: the plan rotation is only a backup view (same wording as the existing page); it does not show who is in the Clash preparation.
     const rotation = swap && tools?.apiLinked ? h("details", { class: "pl-rotation-backup", "data-key": "rotation:" + day },
       h("summary", { text: "Geplante Rotation (ohne Clash) anzeigen" }),

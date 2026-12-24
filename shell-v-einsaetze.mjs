@@ -41,7 +41,7 @@ function planDetail(state, plan, o) {
 /** Green = played or attacked, gold = still open, rest = no planned day (same colours as the legend). Unknown numbers draw nothing. */
 const splitBar = (r, days, label) => {
   const width = v => `width:${Math.max(0, Math.min(1, (v ?? 0) / (days || 1))) * 100}%`;
-  return h("div", { class: "pl-sum-bar" }, h("span", { class: "pl-split-bar", role: "img", "aria-label": label }, h("i", { class: "done", style: width(r.played) }), h("i", { style: width(r.open) })), h("small", { "aria-hidden": "true", text: `${num(r.count)}/${num(days)}` }), h("span", { class: "pl-sum-daysof", "aria-hidden": "true" }, h("b", { text: num(r.count) }), ` von ${num(days)} Tagen`));
+  return h("div", { class: "pl-sum-bar" }, h("span", { class: "pl-split-bar", role: "img", "aria-label": label }, h("i", { class: "done", style: width(r.played) }), h("i", { style: width(r.open) })), h("small", { "aria-hidden": "true", text: `${num(r.count)}/${num(days)}` }), h("span", { class: "pl-sum-daysof", "aria-hidden": "true" }, h("b", { text: num(r.count) }), ` von ${num(days)}`, h("span", { class: "pl-word", text: " Tagen" })));
 };
 const cwlLine = r => (r.current?.executed ? `CWL bisher · 3★-Quote: ${r.current.hitRate} % (${r.current.threes}/${r.current.executed} AG) · Ø ${dec2(r.current.averageStars)} ★` : "CWL bisher · noch keine Angriffe belegt")
   + (r.unknown ? ` · ${r.unknown} beendete Tage ohne Angriffsbeleg` : "") + (r.missed ? ` · ${r.missed} bestätigte Ausfälle` : "");
@@ -128,9 +128,9 @@ export function renderEinsaetze(ctx) {
         pill(donePill(`${d.cloud ? "Ausgeführt" : "Gespielt"} ${num(r.played)}`), r.played > 0 ? "good" : null, { class: "pl-sum-played", title: d.cloud ? "CWL-Angriffe tatsächlich ausgeführt" : "Tatsächlich gespielt" }),
         pill(`${d.cloud ? "Offen" : "Geplant"} ${num(r.open)}`, r.open > 0 ? "gold" : null, { class: "pl-sum-planned", title: d.cloud ? "Geplante Einsätze ohne bestätigten Angriff" : "Noch geplant" }),
         pill(`${num(r.count)} gesamt`, null, { class: "pl-sum-total", title: "Gesamt: dokumentierte Einsätze und aktuelle Planung" })),
-      h("span", { class: "pl-sum-dev" + (/\d/.test(r.deviation) ? " pl-sr" : ""), title: "Abweichung vom Durchschnitt der Rotationsspieler", text: r.deviation }),
+      h("span", { class: "pl-sum-dev" + (/\d/.test(r.deviation) ? " pl-sr" : r.active ? "" : " paused"), title: "Abweichung vom Durchschnitt der Rotationsspieler", text: r.deviation }),
       splitBar(r, days, a11y),
-      anyFacts && !open ? h("div", { class: "pl-sum-facts" }, shortFacts(r) || h("span", { text: "noch kein Angriff" })) : null,
+      anyFacts && !open ? h("div", { class: "pl-sum-facts" }, shortFacts(r) || h("span", { text: r.unclear ? "Daten unklar" : "noch kein Angriff" })) : null,
       insights.length ? h("div", { class: "pl-sum-insights", "aria-label": "Aktuelle CWL-Angriffe, 8-Sterne-Ziel und Reserve" }, insights) : null,
       open ? h("div", { class: "pl-sum-days", id: "ein-days-" + r.id }, r.chips.length ? r.chips.map(c => h("span", { class: "pl-sum-chip" + (c.played ? " played" : ""), title: c.title },
         `Tag ${c.day}${c.status}`, c.resultLabel ? h("small", { text: c.resultLabel }) : null)) : h("span", { class: "pl-muted", text: "Keine Einsätze geplant" })) : null);

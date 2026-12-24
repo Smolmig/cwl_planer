@@ -124,6 +124,9 @@ export function openPopover(anchor, content, { align = "right", onClose = null, 
     pop.style.left = left + "px";
   };
   place();
+  // No room below (phone, low on the page): above the button, if it fits there.
+  const nav = document.querySelector(".pl-bottomnav")?.getBoundingClientRect(), floor = nav?.height ? nav.top : innerHeight, ht = pop.offsetHeight;
+  if (a.bottom + 6 + ht > floor - 8 && a.top - 6 - ht > 8) pop.style.top = (a.top - hb.top - 6 - ht) + "px";
   anchor.setAttribute("aria-expanded", "true");
   const close = () => { pop.remove(); anchor.setAttribute("aria-expanded", "false"); document.removeEventListener("pointerdown", outside, true); document.removeEventListener("keydown", esc, true); if (keepFocus()) anchor.focus({ preventScroll: true }); onClose?.(); };
   const outside = e => { if (!pop.contains(e.target) && !anchor.contains(e.target)) { close(); } };
@@ -146,6 +149,13 @@ export function infoButton(label, content, { key = null } = {}) {
     pop.el.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leave(); });
   };
   btn.addEventListener("click", () => { clearTimeout(timer); if (pop && pinned) { pop.close(); return; } open(); pinned = true; });
+  // The explanation hangs at the end of the page: Tab goes from the i to its button and from there back to the i.
+  btn.addEventListener("keydown", e => {
+    const inner = e.key === "Tab" && !e.shiftKey && pop?.el.querySelector("button");
+    if (!inner) return;
+    e.preventDefault(); inner.focus();
+    inner.addEventListener("keydown", k => { if (k.key === "Tab") { k.preventDefault(); pop?.close(); btn.focus({ preventScroll: true }); } });
+  });
   btn.addEventListener("pointerenter", e => { if (e.pointerType === "mouse") later(open, 150); });
   btn.addEventListener("pointerleave", e => { if (e.pointerType === "mouse") leave(); });
   return btn;

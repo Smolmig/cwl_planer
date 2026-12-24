@@ -1479,7 +1479,7 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
   .pl-app .pl-tile-toggle{appearance:none;position:absolute;inset:0;width:100%;border:0;border-radius:inherit;background:none;cursor:pointer}
   .pl-app .pl-tile-fold .pl-sum-toggle::before{content:"";position:absolute;inset:0;border-radius:inherit}
   .pl-app .pl-tile-fold .pl-info{z-index:1}
-  .pl-app .pl-tile-fold:not(.open){display:grid;grid-template:19px 18px 14px 20px/auto auto minmax(0,1fr);gap:2px 5px;align-items:center;padding:7px 8px 9px}
+  .pl-app .pl-tile-fold:not(.open){display:grid;grid-template:19px 18px 14px minmax(20px,auto)/auto auto minmax(0,1fr);gap:2px 5px;align-items:center;padding:7px 8px 9px}
   .pl-app .pl-tile-fold:not(.open)>.pl-sum-facts{grid-area:5/1/6/4;display:flex;flex-wrap:wrap;gap:0 8px;font-size:11px;line-height:16px;color:var(--pl-muted);font-weight:600;font-variant-numeric:tabular-nums}
   .pl-sum-facts>*{white-space:nowrap}.pl-sum-facts .goal{margin-left:auto;color:var(--pl-text)}.pl-sum-facts .goal.reached{color:var(--pl-good)}.pl-sum-facts .bad{color:var(--pl-bad)}.pl-sum-facts .warn{color:var(--pl-warn)}
   .pl-app .pl-tile-fold:not(.open) .pl-row-title{display:block;font-size:15px;line-height:19px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -1489,11 +1489,11 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
   .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-th{grid-area:2/1;white-space:nowrap}.pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-th-icon{display:none}
   .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-fixmark{grid-area:2/2;padding:0 4px;font-size:9px;line-height:13px}
   .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-perf{display:contents}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line{grid-area:4/1/5/4;flex-wrap:nowrap;gap:4px}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-perf-line{grid-area:4/1/5/4;flex-wrap:wrap;gap:4px}
   .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]{display:contents}
   .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]>b{grid-area:2/3;justify-self:end;font-size:15px;line-height:18px;white-space:nowrap}
   .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]>.pl-meter{grid-area:3/1/4/4}
-  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]:has(>.pl-tile-gap){display:flex;grid-area:3/1/4/4;justify-content:flex-start;align-items:center;gap:5px;font-size:12px;line-height:14px;white-space:nowrap}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open) [data-line=cwl-performance-recent]:has(>.pl-tile-gap){display:flex;grid-area:3/1/4/4;flex-wrap:nowrap;justify-content:flex-start;align-items:center;gap:5px;font-size:12px;line-height:14px;white-space:nowrap}
   .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-tile-gap~.pl-meter{display:none}
   .pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-info{width:16px;height:16px}.pl-app .pl-lineup .pl-tile-fold:not(.open) .pl-info svg{width:15px;height:15px}
   .pl-app .pl-lineup .pl-tile-fold:not(.open) :is(.pl-perf-line:not([data-line=cwl-performance-recent],[data-line=cwl-performance-schedule]),[data-line=cwl-performance-recent]>.pl-tile-label,.pl-gap-kind,.pl-tile-extra){display:none}
@@ -1503,6 +1503,8 @@ html[data-shell="on"] #app-shell-root [tabindex="-1"]:focus-visible{outline:none
   .pl-app .pl-sumrow.pl-tile-fold:not(.open) :is(.pl-sum-meta,.pl-sum-insights,.pl-sum-total,.pl-row-title::after){display:none}
   .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-row-title{padding-right:0}.pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-row-title::after{display:none}
   .pl-app .pl-sumrow.pl-tile-fold:not(.open)>.pl-sum-dev:not(.pl-sr){grid-area:2/1/3/3;align-self:center;margin-left:38px;padding:0 4px;font-size:9px;line-height:13px}
+  /* "PAUSE" is too wide for the line with the days: it stands behind the name */
+  .pl-app .pl-sumrow.pl-tile-fold:not(.open)>.pl-sum-dev.paused{grid-area:1/3;justify-self:end;margin-left:0}.pl-app .pl-sumrow.pl-tile-fold:not(.open):has(>.paused) .pl-row-title{padding-right:44px}
   .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-daysof{grid-area:2/3;font-size:12px;line-height:18px}.pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-sum-daysof>b{font-size:15px;line-height:0}
   .pl-app .pl-sumrow.pl-tile-fold:not(.open) .pl-split-bar{grid-area:3/1/4/4;height:5px}
   .pl-app .pl-sumrow.pl-tile-fold:not(.open)>.pl-sum-numbers{grid-area:4/1/5/4;flex-wrap:nowrap;gap:4px}

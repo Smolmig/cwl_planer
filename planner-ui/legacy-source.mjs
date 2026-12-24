@@ -52,7 +52,7 @@ export function summaryDetailFromLegacy(v) {
     legend: t(v.legend), rotation: { badge: t(v.rotation?.badge) || "–", kind: ["ok", "warn", "err"].includes(v.rotation?.kind) ? v.rotation.kind : "ok", text: t(v.rotation?.text) },
     rows: v.rows.filter(r => r && r.id != null).map(r => ({
       id: String(r.id), name: t(r.name), townHall: n(r.townHall), fixed: r.fixed === true, rotationLabel: t(r.rotationLabel), active: r.active === true, available: n(r.available), deviation: t(r.deviation),
-      played: n(r.played), open: n(r.open), count: n(r.count), unknown: n(r.unknown) || 0, missed: n(r.missed) || 0,
+      played: n(r.played), open: n(r.open), count: n(r.count), unknown: n(r.unknown) || 0, missed: n(r.missed) || 0, unclear: r.unclear === true,
       current: r.current && typeof r.current === "object" ? { executed: n(r.current.executed) ?? 0, hitRate: n(r.current.hitRate), threes: n(r.current.threes), averageStars: n(r.current.averageStars) } : null,
       target: r.target && typeof r.target === "object" ? { exact: n(r.target.exact), status: t(r.target.status), source: t(r.target.source) } : null,
       goal: r.goal && typeof r.goal === "object" ? { status: t(r.goal.status), label: t(r.goal.label), tone: t(r.goal.tone), unknown: r.goal.unknown === true, stars: n(r.goal.stars), attackCount: n(r.goal.attackCount), futureAttacks: n(r.goal.futureAttacks) } : null,

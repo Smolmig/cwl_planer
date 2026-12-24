@@ -215,6 +215,49 @@ test("Clash-Clan: kein manueller Neustart, Plan-Rotation (ohne Clash), Leistungs
  }finally{await browser.close();s.close()}
 });
 
+// Review 19: verpasste und ungeklaerte Angriffe gehoeren in die Kachel, nicht daneben; Unklares heisst "Daten unklar"; doppelte Namen sind unterscheidbar.
+test("Handy-Kacheln: drei und vier Marken, Pause, fehlender Tag und doppelte Namen bleiben in der Kachel und auf der Seite",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  const w=worldC("owner",OWN),p=w.db.cwl_cloud_profiles[0].profile_json;
+  p.members[2].name=p.members[3].name="Alma";p.members[4].playerTag="";p.members[5].participating=false;
+  p.locks[0]={locked:true,lineup:["m1","m2","m3","m6"],snapshots:{}};p.locks[1]={locked:true,lineup:["m1","m2","m3","m4"],snapshots:{}};
+  const page=await openCloud(browser,s.address().port,w);
+  await page.waitForFunction(()=>window.CWLCloudStats?.getRecentPlayerStats);
+  await page.evaluate(()=>{window.CWLCloudStats.getRecentPlayerStats=()=>({attacks:3,hitRate:67});const t=i=>state.members[i].playerTag,hit={stars:3,percent:100,state:"warEnded"},r={1:{[t(0)]:{missed:true,state:"warEnded"},[t(1)]:hit,[t(5)]:hit},2:{[t(1)]:hit}};
+   Object.defineProperty(CWLCloud,"getObservedCwlAttackResults",{value:()=>r,configurable:true,writable:true});renderAll()});
+  await mountShell(page);await gotoPlan(page);
+  const breit=()=>page.evaluate(()=>document.documentElement.scrollWidth-innerWidth);
+  const raus=sel=>page.evaluate(sel=>[...document.querySelectorAll(sel)].flatMap(t=>{const b=t.getBoundingClientRect();return[...t.querySelectorAll(".pl-pill,.pl-sum-facts > *,.pl-sum-dev:not(.pl-sr)")].filter(e=>{const r=e.getBoundingClientRect();return r.width&&(r.right>b.right+.5||r.left<b.left-.5||r.bottom>b.bottom+.5)}).map(e=>e.textContent)}),sel);
+  let marken=new Set();
+  for(const width of [320,360,390,430,480,599]){await page.setViewportSize({width,height:844});await page.locator(S+".pl-tile-toggle").first().waitFor();
+   for(const tag of [1,2,3]){await page.locator(key("day:"+tag)).click();await idle(page);
+    for(const n of await page.locator(S+".pl-lineup .pl-tile").evaluateAll(l=>l.map(e=>[...e.querySelectorAll(".pl-pill")].map(x=>x.textContent).join("|"))))marken.add(n);
+    assert.deepEqual(await raus("#app-shell-root .pl-lineup .pl-tile"),[],width+" px, Tag "+tag);assert.equal(await breit(),0,width+" px, Tag "+tag+": Seite nicht seitlich verschiebbar")}}
+  assert.ok([...marken].some(m=>/ohne Angriff/.test(m)&&/ungeklärt/.test(m)),"verpasster Angriff und ungeklaerter Einsatz in einer Kachel: "+[...marken]);
+  // doppelte Namen tragen wie in der bisherigen Ansicht den Tag
+  await page.locator(key("dayview:all")).click();await idle(page);
+  const kacheln=await page.locator(S+".pl-lineup .pl-row-title").allTextContents(),alt=await page.evaluate(()=>[...new Set([...document.querySelectorAll("#planDays .player-chip")].map(e=>e.firstChild.textContent.trim()))].sort());
+  assert.deepEqual([...new Set(kacheln.map(norm))].sort(),alt);assert.equal(alt.filter(n=>/^Alma \(#/.test(n)).length,2);
+  // Erklaerung hinter dem i: ganz im Bild, auch weit unten; per Tab zum Knopf und zurueck
+  await page.setViewportSize({width:390,height:844});await idle(page);
+  const I=S+'.pl-info:not([data-key="gap:m5"])',info=page.locator(I).last();await info.evaluate(e=>{e.scrollIntoView({block:"end"});scrollBy(0,90)});await info.press("Enter");
+  const box=page.locator(".pl-info-body");await box.waitFor();
+  const lage=await page.evaluate(()=>{const b=document.querySelector(".pl-pop").getBoundingClientRect(),n=document.querySelector(".pl-bottomnav").getBoundingClientRect();return{oben:b.top,unten:b.bottom,ende:n.height?n.top:innerHeight}});
+  assert.ok(lage.oben>=0&&lage.unten<=lage.ende+1,JSON.stringify(lage));
+  // Einsaetze: "Daten unklar" statt "noch kein Angriff" ohne Zuordnung, PAUSE verdeckt die Tage nicht
+  const fokus=()=>page.evaluate(()=>document.activeElement?.dataset?.key||document.activeElement?.className);
+  await page.keyboard.press("Tab");assert.equal(await fokus(),"gap-hitrate");await page.keyboard.press("Tab");await box.waitFor({state:"detached"});assert.match(await fokus(),/^gap:/);
+  await go(page,"#/einsaetze",".pl-sumrow");
+  for(const width of [320,390,430,599]){await page.setViewportSize({width,height:844});await idle(page);
+   assert.deepEqual(await raus("#app-shell-root .pl-sumrow"),[],width+" px Einsaetze");assert.equal(await breit(),0,width+" px Einsaetze");
+   const z=await page.evaluate(()=>Object.fromEntries([...document.querySelectorAll("#app-shell-root .pl-sumrow")].map(r=>{const d=r.querySelector(".pl-sum-dev").getBoundingClientRect(),t=r.querySelector(".pl-sum-daysof").getBoundingClientRect();
+    return[r.dataset.key.slice(4),{marke:r.querySelector(".pl-sum-dev").textContent,fakten:[...r.querySelectorAll(".pl-sum-facts > *")].map(e=>e.textContent),deckt:d.width>0&&d.right>t.left&&d.left<t.right&&d.bottom>t.top&&d.top<t.bottom}]})));
+   assert.deepEqual(z.m5.fakten,["Daten unklar"]);assert.equal(z.m6.marke,"PAUSE");assert.equal(z.m6.deckt,false,width+" px: PAUSE neben den Tagen");assert.ok(z.m1.fakten.includes("1 Ausfall"))}
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
 test("Rollen: Beobachter sieht Anzeige-Einstellungen, aber keinen Neustart; Cloud-Clan ohne Clash hat Neustart wie die Altseite",{timeout:420000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
