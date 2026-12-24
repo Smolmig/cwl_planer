@@ -8,6 +8,8 @@ const app=read("cloud-app.html");
 const staticApp=app.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"")
  .replace(/<link\b[^>]*>/gi,"");
 
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Einsätze shows no old live bars after verified CWL end, yet remains available for a newly prepared league",{timeout:120000},async()=>{
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
@@ -86,9 +88,9 @@ test("off-season archive button navigates to the real group and plan archives wi
   assert.match(live,/view\.classList\.toggle\("plan-between-cwl-mode",!!between\)/);
   assert.match(app,/#view-plan\.plan-postseason-mode ~ #view-summary \.summary-live-card/);
   assert.match(app,/#view-plan\.plan-between-cwl-mode ~ #view-summary \.summary-live-card/);
-  assert.match(app,/Einsätze zwischen den CWLs/);
+  assert.match(helpContent,/Ist eine CWL bestätigt beendet/);
   assert.match(read("cloud-release-history.mjs"),/"version": "v1\.45\.1"/);
-  assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.74.0");
+  assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.75.0");
   assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
  }finally{dom.window.close()}
 });

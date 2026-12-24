@@ -7,6 +7,8 @@ const core=require("../clan-management-core.js");
 const root=path.resolve(__dirname,"..");
 const member=(tag,name,role)=>({tag,name,role,townHallLevel:18});
 
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Clash rank normalization accepts actual API admin alias but never conflates app roles",()=>{
  assert.equal(core.normalizeRank("member"),"member");
  assert.equal(core.normalizeRank("admin"),"elder");
@@ -63,7 +65,7 @@ test("Owner-only read path cannot trigger roster apply, profile save or rank wri
  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
  assert.match(html,/data-more-action="management" hidden/);
  assert.match(html,/id="view-clan-management"/);
- assert.match(html,/Mehr → Clanverwaltung/);
- assert.match(html,/clan-management-core\.js\?v=1\.74\.0/);
+ assert.match(helpContent,/\[\[Mehr\]\] → \[\[Clanverwaltung\]\]/);
+ assert.match(html,/clan-management-core\.js\?v=1\.75\.0/);
  assert.doesNotMatch(html,/<button[^>]*id="clanManagement(?:Promote|Demote|Kick)"/i);
 });

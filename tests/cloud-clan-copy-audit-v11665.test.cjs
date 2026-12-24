@@ -7,6 +7,7 @@ const root=path.resolve(__dirname,"..");
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 const html=read("cloud-app.html");
 
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("#226 clan management shows plain actions and keeps detailed evidence behind a disclosure",()=>{
  const section=html.slice(html.indexOf('<section id="view-clan-management"'),html.indexOf('<section id="view-account"'));
  assert.ok(section.length>0);
@@ -34,17 +35,16 @@ test("#226 review labels are clear, but permanent storage decisions and permissi
  assert.match(html,/cloud\.saveManagementReview\(/);
  assert.match(html,/!cloud\.active\|\|!cloud\.isOwner\(\)/);
  assert.match(html,/clan!==clanManagementContext/);
- const help=html.slice(html.indexOf('<section id="view-help"'),html.indexOf('<section id="view-clan-management"'));
- assert.match(help,/„Als geprüft markieren“/);
- assert.match(help,/„Vorschlag ausblenden“/);
- assert.match(help,/„Wieder anzeigen“/);
- assert.match(help,/„Prüfung wieder öffnen“/);
+ assert.match(helpContent,/\[\[Als geprüft markieren\]\]/);
+ assert.match(helpContent,/\[\[Vorschlag ausblenden\]\]/);
+ assert.match(helpContent,/\[\[Wieder anzeigen\]\]/);
+ assert.match(helpContent,/\[\[Prüfung wieder öffnen\]\]/);
 });
 
 test("#226 copy release applies only to Cloud and preserves local PWA version",()=>{
- assert.match(html,/Neu in v1\.74\.0/);
- assert.match(html,/const APP_VERSION="v1\.74\.0"/);
- assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.74.0");
+ assert.match(html,/Neu in v1\.75\.0/);
+ assert.match(html,/const APP_VERSION="v1\.75\.0"/);
+ assert.equal(JSON.parse(read("cloud-version.json")).version,"v1.75.0");
  assert.match(read("index.html"),/const APP_VERSION="v1\.1\.0"/);
- assert.match(read("CHANGELOG.md"),/\[1\.74\.0\]/);
+ assert.match(read("CHANGELOG.md"),/\[1\.75\.0\]/);
 });

@@ -8,6 +8,8 @@ const {JSDOM}=require("jsdom");
 const root=path.resolve(__dirname,"..");
 const read=file=>fs.readFileSync(path.join(root,file),"utf8");
 
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("public update timeline covers every official Cloud release and correctly distinguishes early development",async()=>{
  const {releaseHistory,earlyMilestones,groupReleasesByDate}=await import(pathToFileURL(path.join(root,"cloud-release-history.mjs")).href);
  const version=JSON.parse(read("cloud-version.json"));
@@ -43,13 +45,13 @@ test("history is discoverable from quick settings and retains the local More fal
  assert.match(app,/id="updatesBack"/);
  assert.match(app,/id="openReleaseHistory"/);
  assert.match(app,/id="latestChangelog"/);
- assert.match(app,/Neu in v1\.74\.0/);
- assert.match(app,/Zahnrad unter „Alle Updates ansehen“/,"help explains the primary entry");
- assert.match(app,/Mehr → Update-Verlauf/,"local fallback remains discoverable");
+ assert.match(app,/Neu in v1\.75\.0/);
+ assert.match(helpContent,/Im Zahnrad stehen die Neuerungen[^"]*\[\[Alle Updates ansehen\]\]/,"help explains the primary entry");
+ assert.match(helpContent,/\[\[Mehr\]\] → \[\[Update-Verlauf\]\]/,"local fallback remains discoverable");
  assert.match(app,/updatesOrigin=source==="settings"/);
  assert.match(app,/\["help","account","archive","goldpass","activity-goldpass","more-settings","updates","install","clan-management"\]/);
  assert.match(app,/if\(action==="updates"\)\{openReleaseHistory\(\);return\}/);
- assert.match(app,/import\("\.\/cloud-release-history\.mjs\?v=1\.74\.0"\)/);
+ assert.match(app,/import\("\.\/cloud-release-history\.mjs\?v=1\.75\.0"\)/);
  assert.match(sw,/cloud-release-history\\\.mjs/,"offline service worker must not cache Cloud history");
 });
 

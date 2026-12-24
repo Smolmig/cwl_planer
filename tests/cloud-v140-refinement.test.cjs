@@ -6,6 +6,8 @@ const path=require("node:path");
 const {pathToFileURL}=require("node:url");
 const root=path.resolve(__dirname,"..");
 const file=name=>fs.readFileSync(path.join(root,name),"utf8");
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Reported average stars uses only recorded attacks",async()=>{
  const {computeWarStats}=await import(pathToFileURL(path.join(root,"cwl-stats-core.mjs")).href);
  const wars=[{war_key:"normal:a",war_type:"normal",source:"import",started_at:"2026-10-30T22:00:00Z",team_size:2,finalized:false,opponent_name:"Example"}];
@@ -45,6 +47,6 @@ test("Only five previous plan snapshots remain and help explains current feature
  const backups=file("cloud-backups.mjs"),html=file("cloud-app.html");
  assert.match(sql,/offset 5/);
  assert.match(backups,/limit\(5\)/);
- assert.match(html,/Die letzten fünf automatischen Sicherungen/);
- assert.match(html,/Ein Link öffnet direkt ein kleines Beitrittsfenster/);
+ assert.match(helpContent,/Bis zu fünf automatische Sicherungen/);
+ assert.match(helpContent,/Wer den Link öffnet, sieht Planer und Rolle/);
 });

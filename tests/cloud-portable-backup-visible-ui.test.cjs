@@ -101,14 +101,16 @@ function mockUI(f,options={}){
   get calls(){return calls},get messages(){return messages}};
  return {obj,update};
 }
+// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("new Cloud owner file view has exactly two primary actions under Mehr, bilingual help, no unsafe client keys",()=>{
  assert.match(app,/id="cloudPortableDownload"/);
  assert.match(app,/id="cloudPortableRestore"/);
  assert.match(app,/id="cloudPortableFile"/);
  assert.match(app,/id="cloudPortableTargets"/);
  assert.match(app,/id="cloudPortablePreviewResult"/);
- assert.match(app,/id="cloudPortableHelp"/);
- assert.match(app,/<p lang="en">/);
+ assert.match(helpContent,/id: "restore-cloud"/);
+ assert.match(helpContent,/lang: "en"/);
  assert.match(app,/id="localBackupActions"/);
  assert.match(app,/\.cloud-mode #localBackupActions/);
  assert.match(app,/if\(isCloud&&action==="backup"\)window\.CWLPortableBackupUI\?\.render\?\.\(\)/);
