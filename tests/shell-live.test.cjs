@@ -238,7 +238,7 @@ test("Clash-Abgleich an der Aufstellung: gleiche Reihenfolge, Markierungen und E
   assert.equal(await page.locator(S+".pl-live-swap-panel").count(),0,"zu Beginn zu");
   await page.locator(S+".pl-live-exit-btn").click();await idle(page);
   assert.equal(await page.locator(S+".pl-live-exit-btn").getAttribute("aria-expanded"),"true");assert.equal(await page.locator(S+".pl-live-exit-btn").getAttribute("aria-label"),legacyPop.aria);
-  const shellPop=await page.evaluate(()=>{const p=document.querySelector("#app-shell-root .pl-live-swap-panel");return {heading:p.querySelector("b").textContent.trim(),cards:[...p.querySelectorAll(".pl-live-incoming")].map(c=>[c.querySelector(".pl-row-title").textContent.trim(),c.querySelector(".pl-live-state").textContent.trim()]),note:p.querySelector(".pl-hint").textContent.trim()}});
+  const shellPop=await page.evaluate(()=>{const p=document.querySelector("#app-shell-root .pl-live-swap-panel");return {heading:p.querySelector(".pl-live-swap-head b").textContent.trim(),cards:[...p.querySelectorAll(".pl-live-incoming")].map(c=>[c.querySelector(".pl-row-title").textContent.trim(),c.querySelector(".pl-live-state").textContent.trim()]),note:p.querySelector(".pl-hint").textContent.trim()}});
   assert.deepEqual(shellPop,legacyPop.heading===shellPop.heading?{heading:legacyPop.heading,cards:legacyPop.cards,note:legacyPop.note}:legacyPop);
   // bleibt offen bei neuen Clash-Daten (wie die Altseite den Tausch offen haelt)
   await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForTimeout(500);await idle(page);
@@ -264,7 +264,20 @@ test("Vorbereitungstag: Spieler stehen immer da, Tauschkandidaten rot mit allen 
   await page.waitForFunction(()=>{const t=document.querySelector("#app-shell-root .pl-planbar").getBoundingClientRect().top;return t>=0&&t<150});
   const look=await page.evaluate(()=>{const c=e=>getComputedStyle(e).backgroundColor,b=e=>getComputedStyle(e).borderTopColor,x=document.querySelector("#app-shell-root .pl-live-exit"),y=document.querySelector("#app-shell-root .pl-live-present");return{exit:c(x),present:c(y),exitLine:b(x),presentLine:b(y),perf:!!x.querySelector("[data-line=cwl-performance-schedule]"),h:[x,y].map(e=>Math.round(e.getBoundingClientRect().height)),over:document.documentElement.scrollWidth-innerWidth}});
   assert.equal(look.exit,look.present,"keine rote Flaeche");assert.notEqual(look.exitLine,look.presentLine,"roter Rahmen wie in LIVE");assert.equal(look.perf,true,"dieselben Werte wie jede andere Kachel");assert.equal(look.h[0],look.h[1],"gleich hohe Kacheln");assert.ok(look.over<=0);
-  await page.locator(S+".pl-live-exit").click();await idle(page);
+  // Das Fenster legt sich ueber die Kacheln: nichts verschiebt sich, es bleibt im Bild
+  const tiles=()=>page.evaluate(()=>[...document.querySelectorAll("#app-shell-root .pl-lineup > li:not(.pl-live-swap-panel)")].map(e=>{const r=e.getBoundingClientRect();return[r.left,r.top+scrollY,r.width,r.height].map(Math.round).join()}));
+  const before=await tiles(),panel=page.locator(S+".pl-live-swap-panel"),exit=page.locator(S+".pl-live-exit-btn");
+  await exit.click();await idle(page);assert.deepEqual(await tiles(),before,"Kacheln bleiben stehen");
+  const box=await panel.evaluate(e=>{const r=e.getBoundingClientRect(),n=document.querySelector(".pl-bottomnav").getBoundingClientRect(),h=document.querySelector(".pl-header").getBoundingClientRect();return{pos:getComputedStyle(e).position,ok:r.left>=0&&r.right<=innerWidth&&r.top>=h.bottom&&r.bottom<=n.top}});
+  assert.deepEqual(box,{pos:"absolute",ok:true},"liegt drueber und zwischen Kopf und Navigation");
+  assert.match(norm(await panel.locator(".pl-live-leaving").textContent()),/^↓ Raus: Spieler 1.*offen/,"am Handy steht der Spieler mit allen Werten zum Vergleich im Fenster");
+  // schliessen: Escape, ×, daneben tippen (der getroffene Knopf wirkt trotzdem)
+  await page.keyboard.press("Escape");assert.equal(await panel.count(),0,"Escape");assert.equal(await exit.getAttribute("aria-expanded"),"false");
+  await exit.click();await idle(page);await panel.locator(".pl-live-swap-head button").click();assert.equal(await panel.count(),0,"×");
+  await page.evaluate(()=>window.CWLCloud.refreshLive());await page.waitForTimeout(400);await idle(page);assert.equal(await panel.count(),0,"bleibt nach neuen Daten zu");
+  await exit.click();await idle(page);await page.locator(S+'[data-key="live-tab:3:enemy"]').click();await idle(page);
+  assert.equal(await panel.count(),0,"daneben tippen");assert.equal(await page.locator(S+'[data-key="live-tab:3:enemy"]').getAttribute("aria-pressed"),"true","der getroffene Knopf wirkt");
+  await page.locator(S+'[data-key="live-tab:3:plan"]').click();await idle(page);await exit.click();await idle(page);
   const inc=page.locator(S+".pl-live-swap-panel .pl-live-incoming");
   assert.match(norm(await inc.textContent()),/^Spieler 6.*RH.*offen.*↑ In Clash aufnehmen$/,"Einwechselspieler mit Rathaus und Einsaetzen");
   assert.deepEqual(page.errors,[]);

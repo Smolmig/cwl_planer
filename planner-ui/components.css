@@ -1404,12 +1404,26 @@ button.pl-planning-status{min-height:34px;cursor:pointer}.pl-planning-status[dat
 .pl-lineup .pl-live-state{flex:1 0 100%;margin:4px 0 0;font-weight:600}
 /* preparation day: who has to leave has a red outline, the replacements opened from that tile a green one (outline only, as in LIVE) */
 .pl-app .pl-lineup .pl-tile.pl-live-exit{position:relative;border-color:var(--pl-bad);box-shadow:inset 0 0 0 1px var(--pl-bad)}
-.pl-app .pl-lineup .pl-tile.pl-live-exit.open{grid-column:1/-1}
-.pl-app .pl-live-exit-btn{appearance:none;position:absolute;inset:0;z-index:1;width:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer}
-.pl-app .pl-live-exit .pl-info{z-index:2}
-.pl-app .pl-live-swap-panel{display:grid;gap:8px;margin-top:8px;padding-top:10px;border-top:1px solid var(--pl-line)}
+.pl-app .pl-lineup .pl-tile.pl-live-exit.swapping{z-index:5;box-shadow:inset 0 0 0 1px var(--pl-bad),0 0 0 3px color-mix(in srgb,var(--pl-bad) 30%,transparent)}
+.pl-app .pl-lineup .pl-live-exit-btn{appearance:none;position:absolute;inset:0;grid-area:auto;z-index:1;width:100%;padding:0;border:0;border-radius:inherit;background:none;cursor:pointer}
+.pl-app .pl-live-exit>.pl-perf .pl-info{z-index:2}
+/* the window with the replacements lies over the tiles, so nothing below moves */
+.pl-app .pl-lineup.pl-tiles{position:relative}
+.pl-app .pl-lineup .pl-live-swap-panel{position:absolute;grid-area:auto;z-index:6;box-sizing:border-box;display:grid;align-content:start;gap:8px;overflow-y:auto;overscroll-behavior:contain;padding:12px;border:1px solid var(--pl-line-strong);border-radius:14px;background:var(--pl-panel);box-shadow:0 16px 50px #0009;animation:pl-enter var(--pl-fast) var(--pl-ease) both}
+.pl-noanim .pl-live-swap-panel{animation:none}
+.pl-live-swap-head{display:flex;align-items:center;justify-content:space-between;gap:8px}.pl-live-swap-head>b{color:var(--pl-good)}
 .pl-app .pl-live-swap-panel>.pl-hint{margin:0}
+.pl-app .pl-lineup .pl-live-swap-panel>.pl-tiles{--pl-tile:200px}
 .pl-app .pl-lineup .pl-tile.pl-live-incoming{border-color:var(--pl-good);box-shadow:inset 0 0 0 1px var(--pl-good)}
+.pl-app .pl-lineup .pl-tile.pl-live-leaving{border-color:var(--pl-bad)}
+@media (min-width:600px){.pl-app .pl-live-leaving-list{display:none}}
+@media (max-width:599px){
+  .pl-app .pl-lineup .pl-live-swap-panel{gap:6px;padding:9px}
+  .pl-app .pl-lineup .pl-live-swap-panel>.pl-tiles{--pl-tile:140px;gap:6px;margin:0}
+  .pl-app .pl-lineup .pl-live-swap-panel .pl-tile{padding:8px 9px 9px}.pl-app .pl-lineup .pl-live-swap-panel .pl-perf{margin-top:2px;gap:4px}.pl-app .pl-live-swap-panel .pl-pill{padding:0 6px;font-size:11px;line-height:20px}.pl-app .pl-live-swap-panel .pl-perf-line{gap:2px 4px}
+  .pl-app .pl-lineup .pl-live-swap-panel>.pl-live-leaving-list{grid-template-columns:minmax(0,1fr)}
+  .pl-app .pl-lineup .pl-tile-fold:not(.open)>.pl-live-state{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+}
 @media (min-width:600px){.pl-app .pl-lineup.pl-tiles{grid-auto-flow:row dense}}
 /* clan war and running CWL */
 .pl-app .pl-cw-det>.pl-tiles{--pl-tile:250px;padding-bottom:12px}
