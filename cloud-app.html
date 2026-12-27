@@ -7545,7 +7545,7 @@ window.CWLClanManagementView={
  async saveReview(person,item,disposition,group){
   const cloud=window.CWLCloud,request=clanManagementRequest;
   const activeClan=cloud?.getActiveClanId?.();
-  if(!clanManagementReviewsReadable||!cloud?.active||!cloud?.canReadManagement?.()||
+  if(!clanManagementReviewsReadable||!cloud?.active||!cloud?.isOwner?.()||
     !activeClan||activeClan!==clanManagementContext||!group?.isConnected)return;
   const buttons=[...group.querySelectorAll("button")];
   buttons.forEach(b=>b.disabled=true);
@@ -7553,7 +7553,7 @@ window.CWLClanManagementView={
    const stored=await cloud.saveManagementReview(
     person.tag,item.kind,disposition,item.fingerprint,item.revision);
    if(request!==clanManagementRequest||activeClan!==cloud.getActiveClanId()||
-     !cloud.active||!cloud.canReadManagement()||!group.isConnected)return;
+     !cloud.active||!cloud.isOwner()||!group.isConnected)return;
    item.revision=stored.revision;
    item.state=disposition;
    clanManagementExpandedTags.add(person.tag);

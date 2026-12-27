@@ -1,6 +1,8 @@
 -- #183: the clan vice (app role "editor") may READ the clan management.
 -- Only SELECT widens. Every INSERT/UPDATE policy stays owner-only, viewers
 -- and foreign tenants stay excluded.
+-- Rollback (new migration): set the six SELECT policies and both functions
+-- back to private.cwl_is_owner; no data is changed by either direction.
 ALTER POLICY cwl_tenure_owner_read ON public.cwl_clan_member_tenure
   USING (private.cwl_can_edit(clan_id));
 ALTER POLICY cwl_tenure_owner_read ON public.cwl_clan_member_tenure
@@ -126,3 +128,5 @@ COMMENT ON FUNCTION public.cwl_clan_loyalty_evidence(uuid,text,integer) IS
  'Read-only leader/vice, tenant/Clash-clan-scoped observed donation and absence summary; zeros are not negative behavioral evidence.';
 COMMENT ON TABLE public.cwl_clan_management_rules IS
  'Per-app-clan policy: leader writes, leader and vice read. No automatic sanction or in-game action.';
+COMMENT ON FUNCTION public.cwl_promotion_attack_evidence(uuid,integer) IS
+ 'Read-only leader/vice, tenant-scoped attack evidence from finished API wars; recommendations stay manual.';
