@@ -23,7 +23,7 @@ async function setup(page,theme="arena"){
  await page.addScriptTag({content:
   "const mockRoster="+JSON.stringify(data)+";"+
   "let context='first',owner=true,delay=false,resolvePending=null;"+
-  "window.CWLCloud={active:true,isOwner:()=>owner,hasApiClan:()=>true,getActiveClanId:()=>context,"+
+  "window.CWLCloud={active:true,isOwner:()=>owner,canReadManagement:()=>owner,hasApiClan:()=>true,getActiveClanId:()=>context,"+
   "fetchManagementRoster:()=>delay?new Promise(resolve=>{resolvePending=resolve}):"+
   "Promise.resolve({clanId:context,members:mockRoster,checkedAt:Date.parse('2026-11-10T06:00:00Z'),"+
   "tenure:[{player_tag:'#2PYL',confirmed_seconds:7200,last_observed_at:'2026-11-10T05:00:00Z',observed_visits:2,is_present:true,rank_before_leave:'elder',rank_before_leave_at:'2026-11-08T05:00:00Z',last_donation_increase_at:'2026-11-10T05:00:00Z',last_donation_increase_by:4}]})};"+

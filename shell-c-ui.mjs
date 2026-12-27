@@ -1,6 +1,6 @@
 // GENERIERT aus planner-ui/components/ui.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Reusable presentation components. They take plain data + callbacks and contain NO planning/statistics logic.
-import { h, icon, append } from "./shell-dom.mjs?v=1.74.0";
+import { h, icon, append } from "./shell-dom.mjs?v=1.75.0";
 
 export const button = (label, { onClick, variant = "", iconName = null, disabled = false, key = null, title = null, type = "button" } = {}) =>
   h("button", { class: "pl-btn " + variant, type, onClick, disabled, "data-key": key, title, "aria-disabled": disabled ? "true" : null }, iconName ? icon(iconName) : null, h("span", { text: label }));

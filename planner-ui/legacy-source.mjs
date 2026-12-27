@@ -432,11 +432,11 @@ export function createLegacySource(win = globalThis) {
       create: (kind, opts) => kind === "grind" ? win.CWLCloud.embed.campaign(opts) : win.CWLCloud.embed.goldpass({ ...opts, getProfile: () => win.CWLLegacy?.getProfile?.() }),
     },
     /**
-     * Clanverwaltung (owner of a clan linked to Clash): the same data functions, rules and review logic as the existing page. Access is decided
+     * Clanverwaltung (leader of a clan linked to Clash; the Vize reads the same evidence with `readOnly`): the same data functions, rules and review logic as the existing page. Access is decided
      * by the existing cloud module; `context()` is null whenever the page would not offer the view.
      */
     management: {
-      context() { const c = win.CWLCloud; return c?.active && c.isOwner?.() && c.hasApiClan?.() ? { owner: true, clanId: c.getActiveClanId(), clanTag: c.getActiveClanTag?.(), session: c.getActivitySession?.() } : null; },
+      context() { const c = win.CWLCloud; return c?.active && c.canReadManagement?.() && c.hasApiClan?.() ? { owner: c.isOwner?.() === true, readOnly: c.isOwner?.() !== true, clanId: c.getActiveClanId(), clanTag: c.getActiveClanTag?.(), session: c.getActivitySession?.() } : null; },
       fetchRoster: () => win.CWLCloud.fetchManagementRoster(),
       saveReview: (...a) => win.CWLCloud.saveManagementReview(...a),
       saveRules: (...a) => win.CWLCloud.saveManagementRules(...a),

@@ -49,7 +49,7 @@ async function newPage(browser,port,w,{autoOff=true,roster=ROSTER}={}){
 const openCloud=async(browser,port,w,o)=>{const page=await newPage(browser,port,w,o);
  await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>0&&window.__FAKE?.fn,null,{timeout:30000});return page};
 const mountShell=async page=>{await page.addStyleTag({content:css});await page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.74.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.74.0"));
+ const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.75.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.75.0"));
  const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
  window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})});
  await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"})};

@@ -59,7 +59,7 @@ async function open(browser,port,w=world(),data=roster()){
  return page;
 }
 const mountShell=async page=>{await page.addStyleTag({content:css});await page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.74.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.74.0"));
+ const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.75.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.75.0"));
  const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
  window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})})};
 const go=async(page,hash,sel)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForSelector("#app-shell-root "+sel,{timeout:15000});await page.evaluate(()=>window.__planner.whenIdle())};
@@ -224,15 +224,51 @@ test("Fehlende Quellen: nicht abrufbare Nachweise, Entscheidungen und Clanzeit e
  }finally{await browser.close();s.close()}
 });
 
-test("Zugriff: nur Clanfuehrer eines mit Clash verknuepften Clans; Vize und Clans ohne Clash-Tag sehen einen Hinweis und es wird nichts geladen",{timeout:240000},async()=>{
+test("Vize: liest Vorschlaege, Nachweise, Entscheidungen und Regeln wie auf der bestehenden Seite, ohne jede Schreibmoeglichkeit; Rollenwechsel laedt neu",{timeout:240000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
  try{
-  for(const [role,tag] of [["editor",OWN],["owner",null]]){
+  const page=await open(browser,s.address().port,world("editor"));
+  // bestehende Seite als Sollwert
+  await page.evaluate(()=>window.CWLClanManagementView.open());
+  await page.waitForFunction(()=>/Clash zuletzt/.test(document.querySelector("#clanManagementStatus").textContent));
+  const shape=(root,list)=>page.evaluate(([r,l])=>{const e=document.querySelector(r),t=[...e.querySelectorAll(l+" .clan-management-person")];
+   return {rows:t.map(x=>x.querySelector("strong").textContent),buttons:t.flatMap(x=>[...x.querySelectorAll(".clan-management-review-actions button")]).length,states:t.flatMap(x=>[...x.querySelectorAll(".review-state")].map(y=>y.textContent))}},[root,list]);
+  const L=await shape("#view-clan-management","#clanManagementList");assert.ok(L.rows.length>0&&L.states.length>0);assert.equal(L.buttons,0);
+  const legacyNote=await page.locator("#clanManagementReadOnly").textContent();
+  await mountShell(page);await go(page,"#/clan-tools/verwaltung",'[data-key="cm-panel"]');
+  await page.waitForFunction(()=>/Clash zuletzt/.test(document.querySelector('#app-shell-root [data-key="cm-status"]').textContent));
+  const A="#app-shell-root ";
+  assert.deepEqual(await shape("#app-shell-root",'[data-key="cm-rank-list"]'),L,"gleiche Spieler und Pruefstaende, keine Schaltflaechen");
+  assert.equal(await page.locator(A+'[data-key="cm-read-only"]').textContent(),legacyNote);assert.equal(await page.locator(A+'[data-key="cm-read-only"]').isVisible(),true);
+  assert.equal(await page.locator(A+'[data-key="cm-section:members"]').isVisible(),false,"Mitgliedsmerkmale bleiben beim Clanfuehrer");
+  await page.locator(A+'[data-key="cm-section:rules"]').click();
+  assert.equal(await page.locator(A+'[data-key="cm-rules-save"]').isVisible(),false);
+  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('#app-shell-root [data-key^="cm-rule:"]')].map(i=>i.disabled)),Array(11).fill(true),"alle Regelfelder gesperrt");
+  await page.evaluate(()=>document.querySelector('#app-shell-root [data-key="cm-rules-form"]').dispatchEvent(new Event("submit",{cancelable:true})));
+  await page.locator(A+'[data-key="cm-section:actions"]').click();await page.locator(A+'[data-key="cm-source:cw"]').click();
+  assert.equal(await page.locator(A+'[data-key="cm-normal-list"] button').count(),0,"normale Clankriege: nur lesen");
+  assert.deepEqual(await page.evaluate(()=>[__calls.reviews,__calls.rules,__calls.normal,__calls.members]),[[],[],[],[]],"kein Schreibaufruf");
+  // Wird der Vize Clanfuehrer, erscheint die volle Ansicht ohne Neuladen der Seite (und umgekehrt)
+  const role=async owner=>{const n=await page.evaluate(()=>__calls.fetch);await page.evaluate(o=>{window.CWLCloud.isOwner=()=>o;window.__planner.store.set({})},owner);await page.evaluate(()=>window.__planner.whenIdle());await page.waitForFunction(x=>__calls.fetch>x,n)};
+  await role(true);
+  assert.equal(await page.locator(A+'[data-key="cm-read-only"]').isVisible(),false);assert.equal(await page.locator(A+'[data-key="cm-section:members"]').isVisible(),true);
+  await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root [data-key="cm-rank-list"] .clan-management-review-actions button').length>0);
+  assert.equal(await page.locator(A+'[data-key="cm-rule:performance_min_days"]').isDisabled(),false);
+  await role(false);await page.waitForFunction(()=>document.querySelectorAll('#app-shell-root [data-key="cm-rank-list"] .clan-management-person').length>0);
+  assert.equal(await page.locator(A+'[data-key="cm-rank-list"] .clan-management-review-actions button').count(),0,"nach dem Entzug keine Schaltflaechen");
+  assert.deepEqual(page.errors,[]);
+ }finally{await browser.close();s.close()}
+});
+
+test("Zugriff: nur Clanfuehrer und Vize eines mit Clash verknuepften Clans; Beobachter und Clans ohne Clash-Tag sehen einen Hinweis und es wird nichts geladen",{timeout:240000},async()=>{
+ const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch();
+ try{
+  for(const [role,tag] of [["viewer",OWN],["editor",null],["owner",null]]){
    const page=await open(browser,s.address().port,world(role,tag));
-   const legacyOffered=await page.evaluate(()=>!!(window.CWLCloud.active&&window.CWLCloud.isOwner()&&window.CWLCloud.hasApiClan()));
+   const legacyOffered=await page.evaluate(()=>!!(window.CWLCloud.active&&window.CWLCloud.canReadManagement()&&window.CWLCloud.hasApiClan()));
    assert.equal(legacyOffered,false,role+" "+tag);
    await mountShell(page);await go(page,"#/clan-tools/verwaltung",'[data-key="cm-unavailable"],[data-key="tools-back"]');
-   if(role==="owner"){await page.waitForSelector('#app-shell-root [data-key="cm-unavailable"]');assert.match(await page.locator('#app-shell-root [data-key="cm-unavailable"]').textContent(),/Clanführer eines mit Clash verknüpften Clans/)}
+   if(role!=="viewer"){await page.waitForSelector('#app-shell-root [data-key="cm-unavailable"]');assert.match(await page.locator('#app-shell-root [data-key="cm-unavailable"]').textContent(),/Clanführer und den Vizes eines mit Clash verknüpften Clans/)}
    assert.equal(await page.locator('#app-shell-root [data-key="cm-panel"]').count(),0,"kein Panel");
    assert.equal(await page.evaluate(()=>window.__calls.fetch),0,"nichts wird geladen");
    assert.deepEqual(page.errors,[]);await page.context().close();

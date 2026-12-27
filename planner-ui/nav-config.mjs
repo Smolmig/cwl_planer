@@ -19,7 +19,7 @@ export const ROUTES = Object.freeze({
 });
 
 export const CLAN_TOOL_ENTRIES = Object.freeze([
-  { id: "verwaltung", title: "Clanverwaltung", hint: "Handlungsbedarf, Mitgliedsmerkmale und Regeln", icon: "tools", capability: "clanTools" },
+  { id: "verwaltung", title: "Clanverwaltung", hint: "Handlungsbedarf und Regeln", icon: "tools", capability: "clanTools" },
   { id: "goldpass",   title: "Goldpass",       hint: "CWL- und Grind-Verlosungen",                    icon: "gold",  capability: "clanTools" },
   { id: "backup",     title: "Backup",         hint: "Vollständiges Cloud-Backup und Wiederherstellung", icon: "backup", capability: "backup" },
 ]);

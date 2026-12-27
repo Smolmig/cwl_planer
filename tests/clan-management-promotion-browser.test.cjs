@@ -15,7 +15,7 @@ const manager=html.slice(a,b);
 const fakeCloud=[
  'let clanId="alpha",owner=true,revision=null,savedRules=null,saveCalls=0;',
  'const tenure={player_tag:"#2PYL",confirmed_seconds:14*86400,last_observed_at:new Date(Date.now()-1000).toISOString(),is_present:true,observed_visits:1};',
- 'window.CWLCloud={active:true,isOwner:()=>owner,hasApiClan:()=>true,getActiveClanId:()=>clanId,',
+ 'window.CWLCloud={active:true,isOwner:()=>owner,canReadManagement:()=>owner,hasApiClan:()=>true,getActiveClanId:()=>clanId,',
  'fetchManagementRoster:()=>Promise.resolve({clanId,members:[{tag:"#2PYL",name:"Member",role:"member",donations:5}],',
  'checkedAt:Date.now(),tenure:[tenure],rules:savedRules||window.CWLClanManagement.DEFAULT_RULES,',
  'ruleRevision:revision,evidence:[{player_tag:"#2PYL",attack_count:10,three_star_count:8,relevant_wars:9}],loyalty:null}),',

@@ -1,7 +1,7 @@
 // GENERIERT aus planner-ui/nav-config.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Route table and the two navigation variants. Routes (and deep links) are IDENTICAL in both variants,
 // only their placement differs, so the final decision A/B is a configuration change, not a rewrite.
-import { can, lockReason } from "./shell-permissions.mjs?v=1.74.0";
+import { can, lockReason } from "./shell-permissions.mjs?v=1.75.0";
 
 export const ROUTES = Object.freeze({
   plan:          { id: "plan",          title: "Plan",          icon: "plan",      capability: "planDraft" },
@@ -20,7 +20,7 @@ export const ROUTES = Object.freeze({
 });
 
 export const CLAN_TOOL_ENTRIES = Object.freeze([
-  { id: "verwaltung", title: "Clanverwaltung", hint: "Handlungsbedarf, Mitgliedsmerkmale und Regeln", icon: "tools", capability: "clanTools" },
+  { id: "verwaltung", title: "Clanverwaltung", hint: "Handlungsbedarf und Regeln", icon: "tools", capability: "clanTools" },
   { id: "goldpass",   title: "Goldpass",       hint: "CWL- und Grind-Verlosungen",                    icon: "gold",  capability: "clanTools" },
   { id: "backup",     title: "Backup",         hint: "Vollständiges Cloud-Backup und Wiederherstellung", icon: "backup", capability: "backup" },
 ]);

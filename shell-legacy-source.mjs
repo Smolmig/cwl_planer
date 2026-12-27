@@ -2,8 +2,8 @@
 // Data source backed by the existing app (read side). The existing app stays the only place that computes, saves and
 // syncs; the shell reads its profile through window.CWLLegacy / window.CWLCloud and never writes here (writes are
 // added action by action, each with a parity test, see docs/APP_SHELL_PARITY_MATRIX.md section 9).
-import { seasonState, emptyWorkspace, freshStats, viewDefaults, dataDefaults } from "./shell-workspace.mjs?v=1.74.0";
-import { createUnavailableRosterSource, createUnavailableRefreshSource } from "./shell-roster-source.mjs?v=1.74.0";
+import { seasonState, emptyWorkspace, freshStats, viewDefaults, dataDefaults } from "./shell-workspace.mjs?v=1.75.0";
+import { createUnavailableRosterSource, createUnavailableRefreshSource } from "./shell-roster-source.mjs?v=1.75.0";
 
 const clone = value => (value === undefined ? undefined : JSON.parse(JSON.stringify(value)));
 
@@ -433,11 +433,11 @@ export function createLegacySource(win = globalThis) {
       create: (kind, opts) => kind === "grind" ? win.CWLCloud.embed.campaign(opts) : win.CWLCloud.embed.goldpass({ ...opts, getProfile: () => win.CWLLegacy?.getProfile?.() }),
     },
     /**
-     * Clanverwaltung (owner of a clan linked to Clash): the same data functions, rules and review logic as the existing page. Access is decided
+     * Clanverwaltung (leader of a clan linked to Clash; the Vize reads the same evidence with `readOnly`): the same data functions, rules and review logic as the existing page. Access is decided
      * by the existing cloud module; `context()` is null whenever the page would not offer the view.
      */
     management: {
-      context() { const c = win.CWLCloud; return c?.active && c.isOwner?.() && c.hasApiClan?.() ? { owner: true, clanId: c.getActiveClanId(), clanTag: c.getActiveClanTag?.(), session: c.getActivitySession?.() } : null; },
+      context() { const c = win.CWLCloud; return c?.active && c.canReadManagement?.() && c.hasApiClan?.() ? { owner: c.isOwner?.() === true, readOnly: c.isOwner?.() !== true, clanId: c.getActiveClanId(), clanTag: c.getActiveClanTag?.(), session: c.getActivitySession?.() } : null; },
       fetchRoster: () => win.CWLCloud.fetchManagementRoster(),
       saveReview: (...a) => win.CWLCloud.saveManagementReview(...a),
       saveRules: (...a) => win.CWLCloud.saveManagementRules(...a),

@@ -37,7 +37,7 @@ export const TOPICS = Object.freeze([
     keywords: ["datenstand", "aktualität", "sync", "aktualisieren"], requires: [] },
   { id: "clan-tools", section: "Anleitungen", status: "existing", title: "Clan-Tools für Vize und Eigentümer", context: ["clan-tools"],
     summary: "Handlungsbedarf, Rangprüfung, Goldpass, Archiv und Backup an einem Ort.",
-    steps: ["Clanverwaltung zeigt belegte Vorschläge. Es wird nichts automatisch geändert.", "Goldpass und CWL-Archiv öffnen die jeweiligen Bereiche."],
+    steps: ["Clanverwaltung zeigt belegte Vorschläge. Es wird nichts automatisch geändert.", "Vizes sehen dort Vorschläge, Nachweise, Entscheidungen und Regeln. Ändern kann nur der Clanführer.", "Goldpass und CWL-Archiv öffnen die jeweiligen Bereiche."],
     keywords: ["clanverwaltung", "goldpass", "archiv", "rang"], requires: ['id="view-clan-management"', 'id="view-archive"'] },
   { id: "backup", section: "Anleitungen", status: "existing", title: "Backup und Wiederherstellung", context: ["clan-tools", "einstellungen"],
     summary: "Sichere alle deine Clans als Datei. Wiederherstellen prüft die Datei vorher.",

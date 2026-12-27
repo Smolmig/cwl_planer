@@ -1,8 +1,7 @@
 "use strict";
 // Prüft die Ausgabe von schema-diff.sh. Erlaubt sind:
 //  - #492-Objekte (ClashPerk), neu gegenüber LIVE, nach Namen;
-//  - die bewusst geänderten Backup-/Restore-Funktionen (#46, Migrationen 20261222120000 und 20261222180000) und der auf main liegende
-//    Clanspiele-Hotfix #500, jeweils nur mit exakt festgehaltenem Fingerabdruck (alt und neu).
+//  - die bewusst geänderten Backup-/Restore-Funktionen (#46, Migrationen 20261222120000 und 20261222180000), jeweils nur mit exakt festgehaltenem Fingerabdruck (alt und neu).
 // Alles andere, insbesondere Grind, Aktivität, Goldpass, Raffle, Kampagne und Collector, macht die Prüfung rot.
 // Nach einer beabsichtigten Änderung: schema-diff.sh ausführen und die betroffenen Zeilen hier ersetzen.
 const fs=require("node:fs");
@@ -29,13 +28,6 @@ const PINNED=new Set([
  "fn|private.cwl_capture_suggestion_base()|65955b9d37c6dedb5204022a07b492f6",
  "fn|private.cwl_restore_witnessed_missing_history_worker(p_receipt_id uuid, p_payload jsonb, p_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|8079a16a9f06b519e9743ec74f62f874",
  "fn|private.cwl_restore_witnessed_missing_history_worker(p_receipt_id uuid, p_payload jsonb, p_clan_id uuid, p_expected_revision bigint, p_expected_target_fingerprint text, p_apply boolean, p_confirmation text)|86c3b278e4d22b2480b9773aa02b90e7",
- // #500 (Migration 20261222081500)
- "con|private.cwl_grind_games_deltas.cwl_grind_games_deltas_check|465b076a5417869e63883896eb3651f4",
- "con|private.cwl_grind_games_deltas.cwl_grind_games_deltas_check|ebbb7f3ffe190c9306a791810cacdbea",
- "fn|private.cwl_grind_exception_metrics(p_campaign uuid, p_hi timestamp with time zone)|f65901fcb39f335d10ca9ba85af75e7e",
- "fn|private.cwl_grind_exception_metrics(p_campaign uuid, p_hi timestamp with time zone)|04ec75b51248978527ffb16f86fa2826",
- "fn|private.cwl_record_grind_games_counter(p_clan uuid, p_tag text, p_player text, p_at timestamp with time zone, p_value bigint)|e745efc6136188b33763953890eaf116",
- "fn|private.cwl_record_grind_games_counter(p_clan uuid, p_tag text, p_player text, p_at timestamp with time zone, p_value bigint)|d9e35f92293f3e7b6999567de1436964",
 ]);
 const FORBID=/grind|activity|goldpass|raffle|campaign|collector|rollover/i;
 function check(text){

@@ -55,7 +55,8 @@ test("Owner-only read path cannot trigger roster apply, profile save or rank wri
  const end=cloud.indexOf("isEmergencyEditing:",start);
  assert.ok(start>=0&&end>start);
  const code=cloud.slice(start,end);
- assert.match(code,/role!=="owner"/);
+ assert.match(code,/this\.canReadManagement\(\)/);
+ assert.match(code,/role!==expectedRole/);
  assert.match(code,/accountEpoch/);
  assert.match(code,/clanId/);
  assert.match(code,/sb\.functions\.invoke\("coc-clan-members"/);
@@ -64,6 +65,6 @@ test("Owner-only read path cannot trigger roster apply, profile save or rank wri
  assert.match(html,/data-more-action="management" hidden/);
  assert.match(html,/id="view-clan-management"/);
  assert.match(html,/Mehr → Clanverwaltung/);
- assert.match(html,/clan-management-core\.js\?v=1\.74\.0/);
+ assert.match(html,/clan-management-core\.js\?v=1\.75\.0/);
  assert.doesNotMatch(html,/<button[^>]*id="clanManagement(?:Promote|Demote|Kick)"/i);
 });

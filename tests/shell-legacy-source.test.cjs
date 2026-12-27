@@ -266,7 +266,7 @@ async function withMounted(browser,port,{seed=seedApp(),cloud=null,token=false}=
 }
 const installCloud=(page,patch=null)=>page.evaluate(src=>{window.CWLCloud=Object.assign({active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,hasApiClan:()=>true,getActiveClanId:()=>"c1",getActiveClanTag:()=>"#2PYG",afterRender(){},onLocalChange(){},renderLive(){}},src?eval("("+src+")"):{});window.CWLLegacy.rerender()},patch);
 const mountShell=page=>page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v=1.74.0"),{createLegacySource}=await import("./shell-legacy-source.mjs?v=1.74.0");
+ const m=await import("./shell-app.mjs?v=1.75.0"),{createLegacySource}=await import("./shell-legacy-source.mjs?v=1.75.0");
  const root=document.createElement("div");root.id="app-shell-root";document.body.append(root);
  window.__planner=await m.mountPlanner(root,{source:createLegacySource(window),expose:true});
 });
@@ -302,7 +302,7 @@ test("P1-3: ein gespeicherter Gast-Entwurf vermischt sich nie mit dem Profil der
  try{
   const port=s.address().port,page=await withMounted(browser,port);
   const draft=await page.evaluate(async()=>{
-   const {createGuestStore}=await import("./shell-guest-store.mjs?v=1.74.0"),{seasonState}=await import("./shell-workspace.mjs?v=1.74.0");
+   const {createGuestStore}=await import("./shell-guest-store.mjs?v=1.75.0"),{seasonState}=await import("./shell-workspace.mjs?v=1.75.0");
    const ok=createGuestStore().write({clan:{tag:"#FREMD",name:"Fremdclan"},members:[{id:"x1",name:"Fremd Eins",playerTag:"#FFF1",participating:true,fixed:false,statuses:Array(7).fill("auto")}],cwl:seasonState({size:15,confirmed:true}),source:"tag",loadedAt:1});
    return {ok:ok.ok,raw:localStorage.getItem("cwl_planer_guest_v1")};
   });
@@ -632,7 +632,7 @@ test("Bestehende Ansichten: nicht verfuegbare Ansicht (Rolle/Clan) wird gemeldet
   await installCloud(page,"{hasApiClan:()=>false}");await mountShell(page);
   await page.evaluate(()=>{location.hash="#/clan-tools/verwaltung"});await page.waitForFunction(()=>window.__planner.store.get().sub==="verwaltung",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   // Clanverwaltung ist nativ: ohne Clash-Clan sagt die Ansicht selbst, wer sie nutzen kann (tests/shell-clan-management.test.cjs prueft das genauer)
-  assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Clanführer eines mit Clash verknüpften Clans/);
+  assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Clanführer und den Vizes eines mit Clash verknüpften Clans/);
   await page.evaluate(()=>{location.hash="#/clan-tools/goldpass"});await page.waitForFunction(()=>window.__planner.store.get().sub==="goldpass",null,{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle());
   assert.match(await page.locator("#app-shell-root .pl-main").textContent(),/Die Verlosung steht dem Clanführer eines mit Clash verknüpften Clans zur Verfügung/);
   // Kein eingebetteter Bereich ist mehr rollengebunden (Clanverwaltung und Goldpass sind nativ); der Mechanismus entfaellt mit der letzten eingebetteten Ansicht.
@@ -667,7 +667,7 @@ test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version
    assert.ok(line.includes(`${r.fromAttacks?"Ausgeführt":"Gespielt"} ${r.played}`)&&line.includes(`${r.fromAttacks?"Offen":"Geplant"} ${r.open}`),line);
   }
   // unknown numbers are shown as dash, never as 0
-  const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.74.0");return typeof renderEinsaetze});
+  const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.75.0");return typeof renderEinsaetze});
   assert.equal(dash,"function");
   // version of the existing app in Einstellungen
   await go("#/einstellungen","einstellungen");

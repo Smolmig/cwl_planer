@@ -9,6 +9,19 @@ const MARK=`do $m$ begin
   raise exception 'Nicht das isolierte Test-Projekt (Staging-Marker fehlt)' using errcode='42501'; end if;
 end $m$;
 `;
+const EDITOR_READ_PRE=`do $p$ declare r record; begin
+ for r in select * from (values
+  ('cwl_clan_member_tenure','cwl_tenure_manager_read','cwl_tenure_owner_read'),
+  ('cwl_clan_management_rules','cwl_management_rules_manager_read','cwl_management_rules_owner_read'),
+  ('cwl_clan_donation_observations','cwl_clan_donation_observations_manager_read','cwl_clan_donation_observations_owner_read'),
+  ('cwl_clan_absence_observations','cwl_clan_absence_observations_manager_read','cwl_clan_absence_observations_owner_read'),
+  ('cwl_clan_review_decisions','cwl_review_manager_select','cwl_review_owner_select'),
+  ('cwl_clan_cw_missed_decisions','cwl_clan_cw_missed_manager_read','cwl_clan_cw_missed_owner_read')) v(tbl,neu,alt) loop
+  if exists(select 1 from pg_policies where schemaname='public' and tablename=r.tbl and policyname=r.neu)
+  then execute format('alter policy %I on public.%I rename to %I',r.neu,r.tbl,r.alt); end if;
+ end loop;
+end $p$;
+`;
 const JOBS=[
  {out:"0003_clashperk_cwl_ambiguity_v2.sql",src:"supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql",
   head:"-- TEST-Migration 0003: Produkt-Migration 20261218100000_clashperk_cwl_ambiguity_v2.sql (#492), aus der Quelle erzeugt\n-- (scripts/staging/migrate/product-migration.cjs). Idempotent (create or replace). 20261217190000 bleibt unverändert.\n",strip:true},
@@ -36,6 +49,9 @@ const JOBS=[
   head:"-- TEST-Migration 0021: Start des Clash-Abrufs korrigiert, aus scripts/staging/lab/lab-feed-begin.sql erzeugt. Idempotent.\n",strip:false},
  {out:"0022_lab_feed_ranked.sql",src:"scripts/staging/lab/lab-feed-ranked.sql",
   head:"-- TEST-Migration 0022: Ranked beim befristeten Clash-Abruf (Zurücksetzen, Clanliste), aus scripts/staging/lab/lab-feed-ranked.sql erzeugt. Idempotent.\n",strip:false},
+ {out:"0023_management_editor_read.sql",src:"supabase/migrations/20261227230000_cwl_management_editor_read.sql",
+  head:"-- TEST-Migration 0023: Produkt-Migration 20261227230000_cwl_management_editor_read.sql (#506, #183), aus der Quelle erzeugt. Nur Lesezugriff des Vizes.\n-- Die Quelle benennt sechs Policies um; der Vorspann nimmt eine schon erfolgte Umbenennung zurück, damit die Datei wiederholbar bleibt.\n",
+  pre:EDITOR_READ_PRE,strip:false},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){
@@ -47,7 +63,7 @@ function build(j){
   lines.splice(ci,1);lines.splice(bi,1);t=lines.join("\n");
  }
  if(/^\s*(begin|commit|rollback|start\s+transaction)\s*;/im.test(t))throw new Error("Transaktionssteuerung verbleibt in "+j.out);
- return j.head+MARK+t;
+ return j.head+MARK+(j.pre||"")+t;
 }
 const dst=path.join(root,"scripts/staging/migrations");let bad=0;
 for(const j of JOBS){

@@ -57,7 +57,7 @@ async function open(browser,port,w){
  await page.waitForFunction(()=>window.CWLLegacy?.getProfile?.()&&window.CWLCloud,null,{timeout:30000});
  if(w.session)await page.waitForFunction(()=>window.CWLCloud.active===true,null,{timeout:30000});else await page.waitForTimeout(800);
  await page.addStyleTag({content:css});
- await page.evaluate(async()=>{const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.74.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.74.0"));
+ await page.evaluate(async()=>{const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.75.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.75.0"));
   const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})});
  await page.evaluate(()=>{location.hash="#/hilfe"});await page.waitForSelector('#app-shell-root [data-key^="topic:"]',{timeout:15000});await page.evaluate(()=>window.__planner.whenIdle());
  return page;

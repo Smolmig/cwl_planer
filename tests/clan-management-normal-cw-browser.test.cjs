@@ -15,7 +15,7 @@ const war={war_key:"normal:20261116T180000.000Z:#QPYL",war_type:"normal",source:
  source_clash_tag:"#2PYL",finalized:true,missed_log_complete:true,
  started_at:"2026-11-16T18:00:00Z",team_size:2,roster_tags:["#2PYL","#2PYQ"]};
 const missed={war_key:war.war_key,player_tag:"#2PYL",missed_count:2};
-const fake='window.CWLCloud={active:true,isOwner:()=>true,getActiveClanId:()=>"tenant-one",'+
+const fake='window.CWLCloud={active:true,isOwner:()=>true,canReadManagement:()=>true,getActiveClanId:()=>"tenant-one",'+
  'saveManagementNormalCwDecision:async(war_key,player_tag,decision,note)=>'+
  '({id:1,war_key,player_tag,decision,note,created_at:"2026-11-18T08:00:00Z"})};';
 test("CW owner review: responsive, accessible and no horizontal clipping",{

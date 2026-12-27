@@ -1,8 +1,8 @@
 // GENERIERT aus planner-ui/views/hilfe.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
-import { h } from "./shell-dom.mjs?v=1.74.0";
-import { surface, list, row, field, chip, button, check, banner, isUnwired } from "./shell-c-ui.mjs?v=1.74.0";
-import { topicsFor, searchHelp, legacyTopics, sectionsOf, segmentsText, matchSnippet, forRole } from "./shell-help-content.mjs?v=1.74.0";
-import { LEGACY_HELP } from "./shell-help-legacy.mjs?v=1.74.0";
+import { h } from "./shell-dom.mjs?v=1.75.0";
+import { surface, list, row, field, chip, button, check, banner, isUnwired } from "./shell-c-ui.mjs?v=1.75.0";
+import { topicsFor, searchHelp, legacyTopics, sectionsOf, segmentsText, matchSnippet, forRole } from "./shell-help-content.mjs?v=1.75.0";
+import { LEGACY_HELP } from "./shell-help-legacy.mjs?v=1.75.0";
 
 const runs = segs => (segs || []).map(x => (typeof x === "string" ? x : h("strong", { text: x.b })));
 function legacyBody(t) { // help text of the existing app, word for word

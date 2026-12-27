@@ -1,36 +1,36 @@
 // GENERIERT aus planner-ui/app.mjs durch scripts/shell/build-flat.cjs. Nicht von Hand ändern.
 // Composition root: state, actions (the only place that mutates), lazy route loading, UI-state preservation.
-import { h, icon } from "./shell-dom.mjs?v=1.74.0";
-import { createStore } from "./shell-store.mjs?v=1.74.0";
-import { createThemeController } from "./shell-theme.mjs?v=1.74.0";
-import { createShell, renderMehr } from "./shell-shell.mjs?v=1.74.0";
-import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.74.0";
-import { openDialog, button, enableSpotlight, iconButton, keepEmailField, compactTiles } from "./shell-c-ui.mjs?v=1.74.0";
-import { STORAGE_NOTICE } from "./shell-c-guest-notice.mjs?v=1.74.0";
-import { topicsForContext, topicsFor, topicById, forRole } from "./shell-help-content.mjs?v=1.74.0";
-import { createEmptySource, assertSource } from "./shell-source.mjs?v=1.74.0";
-import { installRegistry, createExtensionHost } from "./shell-extensions.mjs?v=1.74.0";
-import { manualRefreshPolicy, sameAutoRosterScope } from "./shell-data-status.mjs?v=1.74.0";
-import { emptyWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace } from "./shell-workspace.mjs?v=1.74.0";
-import { createGuestStore } from "./shell-guest-store.mjs?v=1.74.0";
-import { hasLegacyLocal, inspectLegacyLocal } from "./shell-legacy-migration.mjs?v=1.74.0";
-import { lineupCandidates, displayName, statusLine } from "./shell-c-lineup-picker.mjs?v=1.74.0";
-import { playedDaysOf, snapshotsFor, getRules, profileOf, rulesContext, lineupPlayer } from "./shell-plan-adapter.mjs?v=1.74.0";
-import { ROLES, can, planEditable } from "./shell-permissions.mjs?v=1.74.0";
+import { h, icon } from "./shell-dom.mjs?v=1.75.0";
+import { createStore } from "./shell-store.mjs?v=1.75.0";
+import { createThemeController } from "./shell-theme.mjs?v=1.75.0";
+import { createShell, renderMehr } from "./shell-shell.mjs?v=1.75.0";
+import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./shell-nav-config.mjs?v=1.75.0";
+import { openDialog, button, enableSpotlight, iconButton, keepEmailField, compactTiles } from "./shell-c-ui.mjs?v=1.75.0";
+import { STORAGE_NOTICE } from "./shell-c-guest-notice.mjs?v=1.75.0";
+import { topicsForContext, topicsFor, topicById, forRole } from "./shell-help-content.mjs?v=1.75.0";
+import { createEmptySource, assertSource } from "./shell-source.mjs?v=1.75.0";
+import { installRegistry, createExtensionHost } from "./shell-extensions.mjs?v=1.75.0";
+import { manualRefreshPolicy, sameAutoRosterScope } from "./shell-data-status.mjs?v=1.75.0";
+import { emptyWorkspace, guestWorkspace, legacyDraftWorkspace, restoredGuestWorkspace } from "./shell-workspace.mjs?v=1.75.0";
+import { createGuestStore } from "./shell-guest-store.mjs?v=1.75.0";
+import { hasLegacyLocal, inspectLegacyLocal } from "./shell-legacy-migration.mjs?v=1.75.0";
+import { lineupCandidates, displayName, statusLine } from "./shell-c-lineup-picker.mjs?v=1.75.0";
+import { playedDaysOf, snapshotsFor, getRules, profileOf, rulesContext, lineupPlayer } from "./shell-plan-adapter.mjs?v=1.75.0";
+import { ROLES, can, planEditable } from "./shell-permissions.mjs?v=1.75.0";
 
 const VIEW_LOADERS = {
-  plan: () => import("./shell-v-plan.mjs?v=1.74.0").then(m => ctx => (ctx.state.sub === "saison" ? import("./shell-v-saison.mjs?v=1.74.0").then(x => x.renderSaison(ctx)) : m.renderPlan(ctx))),
-  kader: () => import("./shell-v-kader.mjs?v=1.74.0").then(m => m.renderKader),
-  einsaetze: () => import("./shell-v-einsaetze.mjs?v=1.74.0").then(m => m.renderEinsaetze),
-  statistik: () => import("./shell-v-statistik.mjs?v=1.74.0").then(m => m.renderStatistik),
-  "clan-tools": () => import("./shell-v-clan-tools.mjs?v=1.74.0").then(m => m.renderClanTools),
-  "clan-konto": () => import("./shell-v-clan-konto.mjs?v=1.74.0").then(m => m.renderClanKonto),
-  einstellungen: () => import("./shell-v-einstellungen.mjs?v=1.74.0").then(m => m.renderEinstellungen),
-  hilfe: () => import("./shell-v-hilfe.mjs?v=1.74.0").then(m => m.renderHilfe),
-  archiv: () => import("./shell-v-archiv.mjs?v=1.74.0").then(m => m.renderArchiv),
-  install: () => import("./shell-v-install.mjs?v=1.74.0").then(m => m.renderInstall),
-  updates: () => import("./shell-v-updates.mjs?v=1.74.0").then(m => m.renderUpdates),
-  ext: () => import("./shell-v-ext.mjs?v=1.74.0").then(m => m.renderExtension),
+  plan: () => import("./shell-v-plan.mjs?v=1.75.0").then(m => ctx => (ctx.state.sub === "saison" ? import("./shell-v-saison.mjs?v=1.75.0").then(x => x.renderSaison(ctx)) : m.renderPlan(ctx))),
+  kader: () => import("./shell-v-kader.mjs?v=1.75.0").then(m => m.renderKader),
+  einsaetze: () => import("./shell-v-einsaetze.mjs?v=1.75.0").then(m => m.renderEinsaetze),
+  statistik: () => import("./shell-v-statistik.mjs?v=1.75.0").then(m => m.renderStatistik),
+  "clan-tools": () => import("./shell-v-clan-tools.mjs?v=1.75.0").then(m => m.renderClanTools),
+  "clan-konto": () => import("./shell-v-clan-konto.mjs?v=1.75.0").then(m => m.renderClanKonto),
+  einstellungen: () => import("./shell-v-einstellungen.mjs?v=1.75.0").then(m => m.renderEinstellungen),
+  hilfe: () => import("./shell-v-hilfe.mjs?v=1.75.0").then(m => m.renderHilfe),
+  archiv: () => import("./shell-v-archiv.mjs?v=1.75.0").then(m => m.renderArchiv),
+  install: () => import("./shell-v-install.mjs?v=1.75.0").then(m => m.renderInstall),
+  updates: () => import("./shell-v-updates.mjs?v=1.75.0").then(m => m.renderUpdates),
+  ext: () => import("./shell-v-ext.mjs?v=1.75.0").then(m => m.renderExtension),
   mehr: () => Promise.resolve(renderMehr),
 };
 
@@ -157,12 +157,12 @@ export async function mountPlanner(root, opts = {}) {
         h("div", { class: "pl-actions" }, h("a", { class: "pl-btn primary", href: EXISTING_APP_URL, "data-key": "connect-go" }, icon("link"), h("span", { text: "Bestehende App öffnen" })), button("Abbrechen", { variant: "quiet", onClick: () => dlg.close(), key: "connect-cancel" }))) });
     },
     async openHelpContext(route) {
-      const { contextHelpBody } = await import("./shell-v-hilfe.mjs?v=1.74.0");
+      const { contextHelpBody } = await import("./shell-v-hilfe.mjs?v=1.75.0");
       const dlg = openDialog({ title: "Hilfe zu dieser Ansicht", body: contextHelpBody(topicsForContext(route, topicsFor(source)).filter(t => t.id !== "start-guest" || store.get().role === "guest"), () => { dlg.close(); ctx.navigate("hilfe"); }) });
     },
     openHelpTopic(id) { store.set(s => ({ help: { ...s.help, topic: id, query: "" } })); ctx.navigate("hilfe"); },
     async openReport() {
-      const { reportBody } = await import("./shell-v-hilfe.mjs?v=1.74.0");
+      const { reportBody } = await import("./shell-v-hilfe.mjs?v=1.75.0");
       const s = store.get();
       const dlg = openDialog({ title: "Problem melden", body: reportBody({ route: s.route, variant: s.variant, onSend: p => { ctx.lastReport = p; }, onCancel: () => dlg.close() }) });
     },
@@ -200,8 +200,8 @@ export async function mountPlanner(root, opts = {}) {
       }
       ctx.resetGuestClan(); ctx.toast("Entwurf gelöscht");
     },
-    async openNotifications() { const { openNotificationDialog } = await import("./shell-c-notification-dialog.mjs?v=1.74.0"); openNotificationDialog(ctx); },
-    async openMemberDetail(id) { const { openMemberDetail } = await import("./shell-c-member-detail.mjs?v=1.74.0"); openMemberDetail(ctx, id); },
+    async openNotifications() { const { openNotificationDialog } = await import("./shell-c-notification-dialog.mjs?v=1.75.0"); openNotificationDialog(ctx); },
+    async openMemberDetail(id) { const { openMemberDetail } = await import("./shell-c-member-detail.mjs?v=1.75.0"); openMemberDetail(ctx, id); },
     /** Player details of the live app (read model) and their edits (same functions as the member card). */
     memberDetail(id) { return source.memberDetail?.(id) ?? null; },
     async editMember(id, field, value) {
@@ -389,7 +389,7 @@ export async function mountPlanner(root, opts = {}) {
     seenAccount = { key, clanId: m.clanId || "", userId: m.userId || "" };
     if (store.get().route === "clan-konto") renderRoute(); syncInvite();
   });
-  const syncInvite = () => import("./shell-c-invite-welcome.mjs?v=1.74.0").then(m => m.syncInviteDialog(ctx));
+  const syncInvite = () => import("./shell-c-invite-welcome.mjs?v=1.75.0").then(m => m.syncInviteDialog(ctx));
 
   // Persist the guest draft (only guests, only drafts that came from a tag lookup or an adopted legacy backup).
   let lastSaved = null;
@@ -435,7 +435,7 @@ export async function mountPlanner(root, opts = {}) {
   const api = { store, ctx, refresher, theme, whenIdle: () => renderRoute(), simulateAutoRefresh() { store.set(s => ({ sync: s.sync.map(x => ({ ...x, lastSuccessAt: now() })), members: s.members.map(m => ({ ...m })) })); }, setNewerAvailable(v = true) { store.set({ newerAvailable: v }); } };
   if (live && source.account) { window.CWLShellAccount = { open: () => ctx.navigate("clan-konto") }; document.documentElement.classList.add("pl-account-native"); syncInvite(); } // login, reset and invitations of the existing app open in the shell
   if (live) { // confirmations and short messages of the existing app (also in its hosted views) use the shell's dialog and toast
-    window.CWLShellDialogs = { ask: o => import("./shell-c-legacy-dialog.mjs?v=1.74.0").then(m => m.askDialog(o)) };
+    window.CWLShellDialogs = { ask: o => import("./shell-c-legacy-dialog.mjs?v=1.75.0").then(m => m.askDialog(o)) };
     window.CWLShellToast = text => ctx.toast(text);
   }
   if (opts.expose ?? true) window.__planner = api; // debug handle: the product mount only exposes it on request (?shelldebug)
