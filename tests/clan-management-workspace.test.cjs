@@ -27,8 +27,8 @@ test("Clan management has three distinct workspaces and non-duplicated review na
   source("cwl").click();assert.equal(visible("clanManagementNormalList"),false);assert.equal(visible("clanManagementMissedList"),true);
   source("overview").click();assert.equal(visible("managementOverview"),true);assert.equal(visible("clanManagementMissedList"),false);
   for(const id of ["clanManagementList","clanManagementRulesForm","clanActivityMembersContent","clanManagementActionList","clanManagementNormalList","clanManagementMissedList"])assert.equal(root.querySelectorAll("#"+id).length,1);
-  assert.match(html,/function clearClanManagement\(\)\{\s*clanManagementRequest\+\+;\s*selectManagementSection\("actions"\);selectManagementSource\("overview"\)/);
+  assert.match(html,/function clearClanManagement\(\)\{\s*clanManagementRequest\+\+;\s*applyClanManagementAccess\(\);\s*selectManagementSection\("actions"\);selectManagementSource\("overview"\)/);
   assert.match(html,/selectManagementSection\("actions"\);selectManagementSource\(source\)/);
-  assert.match(html,/if\(!cloud\?\.active\|\|!cloud\?\.isOwner\?\.\(\)\|\|!cloud\?\.hasApiClan\?\.\(\)\)return/);
+  assert.match(html,/if\(!cloud\?\.active\|\|!cloud\?\.canReadManagement\?\.\(\)\|\|!cloud\?\.hasApiClan\?\.\(\)\)return/);
  }finally{dom.window.close()}
 });

@@ -1,4 +1,4 @@
-/* Owner-only normal CW incident rendering. No rank/plan writes. */
+/* Normal CW incident rendering for leader and vice. Only the leader decides. */
 (function(root){
 "use strict";
 let generation=0,current=null;
@@ -96,7 +96,9 @@ function render(members,payload,sourceTag,onResult=null){
     button.onclick=()=>save(incident.war.war_key,person.tag,choice,note.value,group);
     group.append(button);
    }
-   section.append(group);body.append(section);
+   // Without the leader role there is nothing to write: history stays visible.
+   if(root.CWLCloud?.isOwner?.())section.append(group);
+   body.append(section);
   }
   disclosure.append(body);
   disclosure.addEventListener("toggle",()=>{

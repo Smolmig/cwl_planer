@@ -1,5 +1,8 @@
 # Aktiver Projektstand – 17.12.2026
 
+## 27.12.2026 · Clanverwaltung für Vizes lesbar (#183, v1.75.0, Draft)
+Branch claude/project-thread-g9mz5i auf main 10cb992. Auftrag des Nutzers: Vizes (Rolle editor) lesen Clanverwaltung, Entscheidungen und Regeln bleiben beim Besitzer, Beobachter ohne Zugriff. Mitgliedsmerkmale und Goldpass bleiben Owner-only. Migration 20261227230000 erweitert nur SELECT (6 Policies, 2 Lesefunktionen). **Reihenfolge: erst Migration auf LIVE, dann Merge** (sonst sähen Vizes leere Regeln/Entscheidungen). Lokal 1435/1435 und SQL-Rollenprüfung tests/sql/clan-management-editor-read.sql auf Wegwerf-Postgres grün. Offen: CI, unabhängiges Review, Freigabe für Migration und Merge, Praxisabnahme. #504 beansprucht ebenfalls v1.75.0 und muss nach diesem Release neu nummeriert werden. 2.0: Rechte/Fachlogik übernehmen.
+
 ## 22.12.2026 · Grind-Finale (#431, #448)
 Branch feature/grind-finale auf main 1ce69ee0. Öffentliche Seite zeigt die gespeicherte aktuelle Ziehung beim ersten sichtbaren Abruf je Browser und Runde. Überspringen und Wiedergabe bleiben möglich. Freiwilliges Eventfeedback über die private allgemeine Meldung ohne Spielerauswahl, bestehende Limits und Deduplizierung, keine Umfragestatistik. Keine Änderung an Wertung, Ziehung oder DB. Browserprüfung mit simuliertem Beleg, CI und unabhängige Abnahme siehe PR. Kein Merge oder LIVE-Release freigegeben. iPhone und Praxisabnahme offen.
 

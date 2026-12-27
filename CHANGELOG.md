@@ -6,6 +6,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
+## [1.75.0] - 2026-12-27
+- Clanverwaltung: Vizes (Bearbeiter) lesen Vorschläge, Nachweise, Entscheidungen und Regeln. Entscheidungen, Regeln und Mitgliedsmerkmale bleiben beim Clanführer; Beobachter ohne Zugriff.
+- Datenbankschritt `20261227230000_cwl_management_editor_read.sql` vor Veröffentlichung nötig (nur Leserechte erweitert). (#183)
+
 ## [1.74.0] - 2026-12-15
 - Ranked-Überblick kompakter mit grafischer Ligaverteilung und laufender beobachteter Leistung ohne bestätigte Endlimits; strenge Vergleichsgates bleiben bestehen.
 - Datierte Wochenpfeile, Auswahl bei Refresh erhalten, Auszeichnung „Bester Spieler“ anhand belegter abgeschlossener Ergebnisse unabhängig von der Leistungswoche.
