@@ -6,7 +6,7 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
-## [1.75.0] - 2026-12-27
+## [1.75.0] - 2026-12-28
 - Clanverwaltung: Vizes (Bearbeiter) lesen Vorschläge, Nachweise, Entscheidungen und Regeln. Entscheidungen, Regeln und Mitgliedsmerkmale bleiben beim Clanführer; Beobachter ohne Zugriff.
 - Datenbankschritt `20261227230000_cwl_management_editor_read.sql` vor Veröffentlichung nötig (nur Leserechte erweitert). (#183)
 
