@@ -10,7 +10,7 @@ const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
 const sync=fs.readFileSync(path.join(root,"cloud-sync.mjs"),"utf8");
 const live=fs.readFileSync(path.join(root,"cwl-live.mjs"),"utf8");
 
-// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+// Die Hilfetexte stehen seit v1.76.0 in cloud-help-content.mjs.
 const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Member sort exposes five Cloud modes and a separate personal metric",()=>{
  const select=html.slice(html.indexOf('id="memberSortSelect"'),html.indexOf('id="selectMembersBtn"'));
@@ -81,7 +81,7 @@ test("Plan rebuild immediately re-attaches live CWL war cards",()=>{
 });
 test("Desktop theme and version notes are stacked while mobile remains unchanged",()=>{
  assert.match(html,/@media \(min-width:700px\)\{[\s\S]*?#view-settings \.settings-row:has\(#themeSelect\)/);
- assert.match(html,/Neu in v1\.75\.0/);
+ assert.match(html,/Neu in v1\.76\.0/);
 });
 
 test("Member RH basis counts only equal-RH attacks in the selected actual scope",async()=>{

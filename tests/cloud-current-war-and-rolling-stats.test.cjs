@@ -7,7 +7,7 @@ const {pathToFileURL}=require("node:url");
 const {JSDOM}=require("jsdom");
 const root=path.resolve(__dirname,"..");
 const load=(file)=>import(pathToFileURL(path.join(root,file)).href);
-// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+// Die Hilfetexte stehen seit v1.76.0 in cloud-help-content.mjs.
 const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("Rolling stats use last 50 normal CWs and three latest CWL seasons",async()=>{
  const {selectStatWars,computeWarStats}=await load("cwl-stats-core.mjs");

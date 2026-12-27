@@ -8,7 +8,7 @@
 // {terms:[[Begriff, Erklärung]…]} Begriffe · {calc:[Titel, [Rechnung, Ergebnis]…]} Rechenbeispiel · {more:[Titel, Absätze…]} Details.
 // Zielgruppe sind Clanmitglieder, die die App zum ersten Mal nutzen: Alltagssprache, nur was wirklich Fragen aufwirft.
 
-export const REVIEWED_FOR = "v1.75.0";
+export const REVIEWED_FOR = "v1.76.0";
 
 export const CATEGORIES = Object.freeze([
   { id: "start", title: "Erste Schritte", sub: "Anmelden, Clan verbinden, Rollen" },
@@ -101,7 +101,7 @@ export const TOPICS = Object.freeze([
     blocks: [
       { list: [
         "Besitzer (Clanführer): alles, inklusive Zugänge, Planfreigabe, Clanverwaltung, Verlosungen und vollständiges Backup.",
-        "Vize: plant mit. Ist der Plan freigegeben, reicht er Änderungen als Vorschlag ein. Kann ClashPerk-Dateien importieren.",
+        "Vize: plant mit. Ist der Plan freigegeben, reicht er Änderungen als Vorschlag ein. Kann ClashPerk-Dateien importieren und die Clanverwaltung lesen.",
         "Beobachter: liest mit, ändert nichts.",
       ] },
       { p: "Deine Rolle steht unter [[Clan & Konto]] beim gewählten Clan." },
@@ -491,11 +491,12 @@ export const TOPICS = Object.freeze([
     keywords: ["glocke", "meldung", "gelesen"] },
 
   // ---------------------------------------------------------------- Clanverwaltung
-  { id: "management", cat: "management", title: "Clanverwaltung: Überblick", views: ["management"], who: "owner", go: "management",
-    summary: "Belegte Hinweise zu Rängen und verpassten Angriffen. Du entscheidest und änderst in Clash.",
+  { id: "management", cat: "management", title: "Clanverwaltung: Überblick", views: ["management"], who: "lead", go: "management",
+    summary: "Belegte Hinweise zu Rängen und verpassten Angriffen. Der Clanführer entscheidet, geändert wird in Clash.",
     blocks: [
       { list: [
         "Du findest sie unter [[Mehr]] → [[Clanverwaltung]].",
+        "Vizes sehen nur: Vorschläge, Nachweise, Entscheidungen samt Notizen und die Regeln. Entscheidungen, Regeln und [[Mitgliedsmerkmale]] bleiben beim Clanführer. Beobachter haben keinen Zugriff.",
         "[[Handlungsbedarf]] mit Übersicht, Ränge, Clankriege und CWL.",
         "Die Übersicht zählt jede Person einmal; offene Fälle zählen jede Rangprüfung und jeden Krieg mit einem verpassten Angriff.",
         "„Mindestens“ heißt: Eine Information fehlt, es können auch mehr Fälle sein.",
@@ -504,7 +505,7 @@ export const TOPICS = Object.freeze([
       { note: "Nichts wird automatisch befördert, degradiert oder gekickt. Clash liefert keine verlässliche letzte Onlinezeit; deshalb gibt es keinen Kick wegen Offlinezeit." },
     ],
     keywords: ["rang", "befördern", "degradieren", "kicken", "ältester", "discord"], related: ["promotion", "misses"] },
-  { id: "promotion", cat: "management", title: "Wann wird eine Beförderung vorgeschlagen?", views: ["management"], who: "owner",
+  { id: "promotion", cat: "management", title: "Wann wird eine Beförderung vorgeschlagen?", views: ["management"], who: "lead",
     summary: "Nur bei genügend belegter Clanzeit und Leistung oder, optional, Treue.",
     blocks: [
       { p: "Leistungsweg (Standardwerte, je Clan änderbar): mindestens 14 bestätigte Clantage und 10 belegte Angriffe mit mindestens 80 % Hitrate im Zeitraum von 14 Tagen." },
@@ -513,7 +514,7 @@ export const TOPICS = Object.freeze([
         "Beförderungen werden nur für den Rang Mitglied vorgeschlagen, nicht für Älteste, Vizes oder Clanführer.",
         "Wer zurückkehrt und früher einen höheren Rang hatte, bekommt statt eines Vorschlags den Hinweis „Früheren Rang prüfen“.",
         "Fehlende Daten zählen nicht als 0 Sterne.",
-        "[[Als geprüft markieren]] hakt einen Vorschlag ab, bis neue Belege kommen. [[Vorschlag ausblenden]] unterdrückt ihn, bis du [[Wieder anzeigen]] wählst.",
+        "[[Als geprüft markieren]] hakt einen Vorschlag ab, bis neue Belege kommen. [[Vorschlag ausblenden]] unterdrückt ihn, bis er mit [[Wieder anzeigen]] zurückgeholt wird. Beides macht nur der Clanführer.",
       ] },
       { more: ["Wie die Clanzeit gemessen wird",
         "Clash liefert kein Eintrittsdatum. Zeit zählt nur zwischen zwei bestätigten Clanlisten mit höchstens drei Stunden Abstand, seit der Planer sie beobachtet.",
@@ -521,14 +522,14 @@ export const TOPICS = Object.freeze([
         "Spendenzuwachs ist ein Aktivitätszeichen, aber kein Beweis für Anwesenheit oder Abwesenheit. Eine längere beobachtete Pause markiert die Treue nur zur Überprüfung." ] },
     ],
     keywords: ["kriterien", "clanzeit", "spenden", "treue", "80", "14 tage"] },
-  { id: "misses", cat: "management", title: "Verpasste Angriffe prüfen", views: ["management"], who: "owner",
+  { id: "misses", cat: "management", title: "Verpasste Angriffe prüfen", views: ["management"], who: "lead",
     summary: "Nur vollständig belegte Kriege der letzten 90 Tage zählen.",
     blocks: [
       { list: [
         "Clankriege: 2 Angriffe je Spieler. 0 von 2 oder verpasste Angriffe in zwei aufeinanderfolgenden Kriegen können bei Ältesten „Degradierung prüfen“ auslösen.",
         "Bei Mitgliedern führt ein Krieg mit 0 von 2 zu „Verwarnung prüfen“, sonst erscheint „Fehlangriff prüfen“.",
         "CWL: 1 Angriff je Krieg. Zwei aufeinanderfolgende bestätigte verpasste Angriffe eines Ältesten lösen „Degradierung prüfen“ aus. Importierte Kriege zählen dabei nicht.",
-        "Du kannst Fälle quittieren, entschuldigen und mit [[Prüfung wieder öffnen]] zurückholen; der Verlauf bleibt sichtbar.",
+        "Der Clanführer kann Fälle quittieren, entschuldigen und mit [[Prüfung wieder öffnen]] zurückholen; der Verlauf bleibt sichtbar.",
       ] },
       { p: "Unvollständige und alte unbekannte Kriege bewertet die App nicht. Fällt ein Abruf aus, entsteht keine künstliche Null." },
     ],
@@ -696,7 +697,7 @@ export const TOPICS = Object.freeze([
       { head: "Mit Anmeldung" },
       { list: [
         "[[Statistik]] braucht zusätzlich einen ausgewählten Clan.",
-        "[[Clanverwaltung]] und [[Goldpass-Verlosung]] sieht nur der Clanführer.",
+        "[[Clanverwaltung]] sehen Clanführer und Vize, [[Goldpass-Verlosung]] nur der Clanführer.",
         "Beobachter sehen keine Knöpfe zum Bearbeiten.",
         "[[Clanprofile]] und [[App installieren]] stehen im Menü nur ohne Cloud-Clan. Mit Cloud-Clan findest du Farben und Updates im Zahnrad und die Installation hier in der Hilfe.",
       ] },

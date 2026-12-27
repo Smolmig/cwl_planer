@@ -6,7 +6,7 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 
 ## [Unreleased]
 
-## [1.75.0] - 2026-12-23
+## [1.76.0] - 2026-12-28
 - Hilfe neu aufgebaut: Aufgabenbereiche, Themen mit kurzen Schritten, eigener FAQ-Bereich, Suche und „Direkt dorthin“.
 - Der Hilfe-Knopf zeigt Themen zur aktuellen Ansicht; kurze Verweise bei Einsätzen, Statistik, Clanverwaltung, Verlosungen und Wiederherstellung.
 - Statistik-Themen für neue Mitglieder, Formwert mit nachgerechnetem Beispiel; „Zurück“ führt direkt zur Hilfe-Startseite und bleibt beim Scrollen erreichbar.
@@ -14,6 +14,10 @@ Die älteren Originalbezeichnungen und die vollständige Rückblick-Tabelle steh
 - Inhalte liegen getrennt von der Darstellung in `cloud-help-content.mjs` und werden erst beim Öffnen geladen.
 - Neue Prüfung gegen vergessene Hilfe-Updates (Beschriftungen, Ansichten, Werte, Prüfstand je Version).
 - Keine Änderung an Planung, Datenbank/RLS, Collector, Verlosungen oder Offline-PWA. (#226, #46)
+
+## [1.75.0] - 2026-12-28
+- Clanverwaltung: Vizes (Bearbeiter) lesen Vorschläge, Nachweise, Entscheidungen und Regeln. Entscheidungen, Regeln und Mitgliedsmerkmale bleiben beim Clanführer; Beobachter ohne Zugriff.
+- Datenbankschritt `20261227230000_cwl_management_editor_read.sql` vor Veröffentlichung nötig (nur Leserechte erweitert). (#183)
 
 ## [1.74.0] - 2026-12-15
 - Ranked-Überblick kompakter mit grafischer Ligaverteilung und laufender beobachteter Leistung ohne bestätigte Endlimits; strenge Vergleichsgates bleiben bestehen.

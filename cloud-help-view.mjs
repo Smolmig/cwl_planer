@@ -1,7 +1,7 @@
 // Darstellung der In-App-Hilfe. Inhalte stehen in cloud-help-content.mjs (ohne DOM, wiederverwendbar).
 // Ein Zustand, ein Rendern: Start → Unterseite (Bereich, Thema, FAQ), dazu die Suche. Jeder Wechsel zeigt den Inhalt oben.
 // „Zurück“ führt aus jeder Unterseite direkt zur Hilfe-Startseite, auch nach mehreren Sprüngen.
-import { CATEGORIES, AUDIENCE, GUEST_EXTRAS, TOPICS, FAQ, searchHelp, topicsForView, topicById, plain } from "./cloud-help-content.mjs?v=1.75.0";
+import { CATEGORIES, AUDIENCE, GUEST_EXTRAS, TOPICS, FAQ, searchHelp, topicsForView, topicById, plain } from "./cloud-help-content.mjs?v=1.76.0";
 
 const el = (tag, cls, text) => {
   const node = document.createElement(tag);

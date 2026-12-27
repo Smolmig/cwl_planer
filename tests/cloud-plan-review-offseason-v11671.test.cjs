@@ -38,7 +38,7 @@ function setup(role="owner"){
  const render=vm.runInNewContext(source+";renderPlanReview",context);
  return {dom,context,render,$,plan:$("view-plan")};
 }
-// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+// Die Hilfetexte stehen seit v1.76.0 in cloud-help-content.mjs.
 const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("verified off-season hides old approval and new preparation reveals it again",()=>{
  const ui=setup();

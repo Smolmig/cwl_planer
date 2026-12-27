@@ -98,7 +98,7 @@ test("normal-CW browser renders transparent evidence and can append an owner dec
  const win=dom.window,document=win.document;let writes=0,clan="tenant-1";
  win.CWLClanNormalMissedReview=core;
  win.CWLCloud={
-  active:true,isOwner:()=>true,getActiveClanId:()=>clan,
+  active:true,isOwner:()=>true,canReadManagement:()=>true,getActiveClanId:()=>clan,
   async saveManagementNormalCwDecision(warKey,playerTag,choice,note){
    writes++;
    return {id:11,war_key:warKey,player_tag:playerTag,decision:choice,note,

@@ -17,7 +17,7 @@ const fakeCloud=[
  'const reviews={"clan-a":{},"clan-b":{}};',
  'const tenure=()=>({player_tag:"#2PYL",confirmed_seconds:15*86400,',
  'last_observed_at:new Date(Date.now()-3000).toISOString(),is_present:true,observed_visits:1});',
- 'window.CWLCloud={active:true,isOwner:()=>owner,hasApiClan:()=>true,getActiveClanId:()=>clanId,',
+ 'window.CWLCloud={active:true,isOwner:()=>owner,canReadManagement:()=>owner,hasApiClan:()=>true,getActiveClanId:()=>clanId,',
  'fetchManagementRoster:async()=>{fetchCalls++;return {clanId,members:[{tag:"#2PYL",name:"Sample",role:"member",donations:90}],',
  'checkedAt:Date.now(),tenure:[tenure()],rules:window.CWLClanManagement.DEFAULT_RULES,',
  'ruleRevision:null,evidence:[{player_tag:"#2PYL",attack_count:10,three_star_count:8,relevant_wars:5}],',

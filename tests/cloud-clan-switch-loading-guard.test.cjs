@@ -40,7 +40,7 @@ function fixture(auth=false){
  return {api:context.window.CWLStartup,rootClasses,overlay,caption,retry,timers,runLastTimeout,
   clickRetry:()=>listeners.get("click")({target:{id:"cloudStartupRetry"}}),reloads:()=>reloads};
 }
-// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+// Die Hilfetexte stehen seit v1.76.0 in cloud-help-content.mjs.
 const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("switch timeout never exposes an unverified clan and offers retry",()=>{
  const f=fixture();
@@ -117,7 +117,7 @@ test("a failed membership lookup does not remember an unverified clan",async()=>
  assert.equal(ctx.channel,null);
 });
 test("patch does not touch offline PWA or data format",()=>{
- assert.match(html,/const APP_VERSION="v1\.75\.0"/);
+ assert.match(html,/const APP_VERSION="v1\.76\.0"/);
  assert.match(html,/const DATA_VERSION=9/);
  assert.match(helpContent,/Beim Wechsel erscheint der neue Clan erst, wenn sein Profil geladen ist/);
  assert.match(html,/id="cloudStartupRetry"/);

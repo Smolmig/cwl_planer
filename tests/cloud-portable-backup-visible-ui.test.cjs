@@ -101,7 +101,7 @@ function mockUI(f,options={}){
   get calls(){return calls},get messages(){return messages}};
  return {obj,update};
 }
-// Die Hilfetexte stehen seit v1.75.0 in cloud-help-content.mjs.
+// Die Hilfetexte stehen seit v1.76.0 in cloud-help-content.mjs.
 const helpContent=require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cloud-help-content.mjs"),"utf8");
 test("new Cloud owner file view has exactly two primary actions under Mehr, bilingual help, no unsafe client keys",()=>{
  assert.match(app,/id="cloudPortableDownload"/);
