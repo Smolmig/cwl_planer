@@ -1,7 +1,12 @@
 # Aktiver Projektstand – 17.12.2026
 
-## 27.12.2026 · Clanverwaltung für Vizes lesbar (#183, v1.75.0, Draft)
-Branch claude/project-thread-g9mz5i auf main 10cb992. Auftrag des Nutzers: Vizes (Rolle editor) lesen Clanverwaltung, Entscheidungen und Regeln bleiben beim Besitzer, Beobachter ohne Zugriff. Mitgliedsmerkmale und Goldpass bleiben Owner-only. Migration 20261227230000 erweitert nur SELECT (6 Policies, 2 Lesefunktionen). **Reihenfolge: erst Migration auf LIVE, dann Merge** (sonst sähen Vizes leere Regeln/Entscheidungen). Lokal 1435/1435 und SQL-Rollenprüfung tests/sql/clan-management-editor-read.sql auf Wegwerf-Postgres grün. Unabhängiges Review 27.12. auf 53977723: keine P0–P2, fünf P3 (PR-Kommentar 8132178217), RLS lokal und LIVE-Katalog lesend geprüft; P3 nachgearbeitet. Delta-Review auf 7357ffc5 bestanden (PR-Kommentar 8132393703). 28.12.: Nutzer hat per Entscheidungskarte Migration, Merge und Release freigegeben. Danach offen: Praxisabnahme. #504 beansprucht ebenfalls v1.75.0 und muss nach diesem Release neu nummeriert werden. 2.0: Rechte/Fachlogik übernehmen.
+## 28.12.2026 · v1.75.0 veröffentlicht: Clanverwaltung für Vizes lesbar (#183, #506)
+Merge/Tag `2ba74ed38ceeeee50454d04384be827475694a20`, [Release v1.75.0](https://github.com/Smolmig/cwl_planer/releases/tag/v1.75.0). Freigabe des Nutzers per Entscheidungskarte 28.12. Vizes (editor) lesen, Schreiben, Mitgliedsmerkmale und Goldpass bleiben beim Besitzer, Beobachter ohne Zugriff.
+- Vor der Migration: [Backup 52187082307](https://github.com/Smolmig/cwl_planer/actions/runs/52187082307) und [isolierter Restore 52187418778](https://github.com/Smolmig/cwl_planer/actions/runs/52187418778) erfolgreich; LIVE-Policies wie erwartet.
+- Migration 20261227230000 auf LIVE angewendet (nur SELECT). Lesend nachgeprüft je Mitgliedschaft: editor sieht dieselben Daten wie owner, viewer nichts.
+- [Main-Regression](https://github.com/Smolmig/cwl_planer/actions/runs/52187958836) grün, [Release-Workflow](https://github.com/Smolmig/cwl_planer/actions/runs/52188304824), Pages auf dem Merge-Commit, öffentliches cloud-version.json zeigt v1.75.0.
+- Offen: angemeldete Praxisprüfung eines Vizes und echte Geräte (#213). Rückfall: Policies/Funktionen per neuer Migration auf `private.cwl_is_owner`.
+- #504 muss auf v1.76.0 umnummeriert werden. 2.0: Zeile in #121 „Offene Übernahmen“.
 
 ## 22.12.2026 · Grind-Finale (#431, #448)
 Branch feature/grind-finale auf main 1ce69ee0. Öffentliche Seite zeigt die gespeicherte aktuelle Ziehung beim ersten sichtbaren Abruf je Browser und Runde. Überspringen und Wiedergabe bleiben möglich. Freiwilliges Eventfeedback über die private allgemeine Meldung ohne Spielerauswahl, bestehende Limits und Deduplizierung, keine Umfragestatistik. Keine Änderung an Wertung, Ziehung oder DB. Browserprüfung mit simuliertem Beleg, CI und unabhängige Abnahme siehe PR. Kein Merge oder LIVE-Release freigegeben. iPhone und Praxisabnahme offen.
