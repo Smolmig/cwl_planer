@@ -16,13 +16,23 @@ Laufende CW/CWL-/Ranked-Wochen und andere noch nicht abgeschlossene Ereignisse: 
 
 **Ranked-Auszeichnung:** Im UI „Bester Spieler“ mit tatsächlichem Wochenbeginn statt umgangssprachlich „Ehrenplatz“. Nur belegtes Endergebnis der höchsten nachweisbaren Liga auszeichnen; Datumsbezug bei verspäteten Endbelegen erhalten. Keine ungeprüfte Siegerbehauptung.
 
+## Spielbegriffe (Nutzerentscheidungen 24.12.2026)
+
+- **Hitrate** ist der einheitliche Begriff, nicht „3★-Quote“ oder „Dreierquote“: Anteil der 3-Sterne-Angriffe an den gemachten Angriffen. Welche Angriffe zählen (z. B. nur gleiches RH, Zeitraum), steht dabei.
+- **Form** ist eine verfeinerte Hitrate (wie gut ist jemand gerade in Form), keine zweite, unabhängige Kennzahl.
+- **2 Sterne sind 2 Sterne:** Zerstörungsprozente zählen bewusst nicht in die Form.
+- Spielersprache verwenden (Triple, Dreier, Dip, RH, CW, CWL) und nicht umschreiben („wer trifft wie gut“). Bezeichnungen, die die App schon nutzt, gehen vor. „Verpasster Angriff“ statt „Fehlangriff“ im Fließtext, weil Letzteres nach einem misslungenen Angriff klingt.
+- Vor neuen Nutzertexten prüfen, wie das Spiel (deutsche Supercell-Texte) und Spieler es nennen.
+
+Stand: Die In-App-Hilfe nutzt „Hitrate“ (PR #504). Die übrigen LIVE-Beschriftungen heißen noch „3★-Quote“/„Dreierquote“; Umbenennung ist als Folgepunkt in #226 festgehalten.
+
 ## Einheitliche Begriffe
 
 | Anwendungsfall | Kurztext im UI | Erläuterung |
 | --- | --- | --- |
-| Dreisterne aus belegten Angriffen | **3★-Quote** | Reale Anzahl der 3★-Angriffe im gewählten Zeitraum; kein Prognosewert |
-| Spielerform nach Beleglage | **Angriffsmenge & 3★-Quote** | Zuerst nach 15 / 6–14 / 1–5 / 0 passenden Angriffen gruppiert, dann innerhalb der Gruppe nach 3★-Quote |
-| Spielerform ohne Gruppierung | **3★-Quote (auch bei wenigen Angriffen)** | Auch ein einzelner Dreisterne-Angriff kann 100 % ergeben |
+| Dreisterne aus belegten Angriffen | **Hitrate** | Reale Anzahl der 3★-Angriffe im gewählten Zeitraum; kein Prognosewert |
+| Spielerform nach Beleglage | **Angriffsmenge & Hitrate** | Zuerst nach 15 / 6–14 / 1–5 / 0 passenden Angriffen gruppiert, dann innerhalb der Gruppe nach Hitrate |
+| Spielerform ohne Gruppierung | **Hitrate (auch bei wenigen Angriffen)** | Auch ein einzelner Dreisterne-Angriff kann 100 % ergeben |
 | Passende Formangriffe | **Angriffe auf gleiches RH** | Angreifer und Gegner mit derselben Rathausstufe; nicht automatisch Mirror oder gleich schwierige Basis |
 | Frischer automatischer Abruf | **Kriegsdaten zuletzt erfolgreich geprüft** | Erfolg heißt nicht, dass der aktuelle Krieg bereits endgültig ausgewertet ist |
 | Verspäteter Abruf | **Neue Kriegsdaten kommen möglicherweise verspätet** | Der bisherige Stand bleibt sichtbar, aber neue Angriffe könnten fehlen |
