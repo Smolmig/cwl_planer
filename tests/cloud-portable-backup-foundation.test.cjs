@@ -280,3 +280,16 @@ test("optional donation interval preserves historical format 1 hash and binds ne
  d.interval_start="2026-11-19T05:00:00Z";await assert.rejects(()=>backup([c]),/Beobachtungsintervall/);
  d.interval_start=d.observed_at;await assert.rejects(()=>backup([c]),/Beobachtungsintervall/);
 });
+
+test("versioned ClashPerk extension survives the portable checksum and rejects mixed tenants",async()=>{
+ const {verifyPortableCloudBackup}=await import("../cloud-portable-backup-core.mjs");
+ const clan=basicClan();
+ clan.clashperk_v1=[{kind:"season",scope:"2025-02-01/2025-03-01",subject:"#QGL",
+  data:{games:0},source_clash_tag:TAG,recorded_at:"2025-03-03T01:00:00Z"}];
+ const file=await backup([clan]);
+ assert.equal((await verifyPortableCloudBackup(file)).clans[0].clashperk_v1[0].data.games,0);
+ file.clans[0].clashperk_v1[0].data.games=5;
+ await assert.rejects(verifyPortableCloudBackup(file));
+ clan.clashperk_v1[0].source_clash_tag="#GGY";
+ await assert.rejects(backup([clan]),/ClashPerk/);
+});

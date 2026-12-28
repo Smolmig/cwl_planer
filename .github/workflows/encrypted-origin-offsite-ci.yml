@@ -105,6 +105,13 @@ jobs:
           CREATE ROLE anon NOLOGIN;
           CREATE ROLE authenticated NOLOGIN;
           CREATE SCHEMA private;
+          CREATE TABLE private.cwl_clashperk_evidence(
+            clan_id uuid, source_clash_tag text, kind text, scope text, subject text,
+            data jsonb, recorded_at timestamptz);
+          ALTER TABLE private.cwl_clashperk_evidence ENABLE ROW LEVEL SECURITY;
+          INSERT INTO private.cwl_clashperk_evidence VALUES(
+            'cccccccc-cccc-4ccc-8ccc-cccccccccccc','#GYY2LGQ','season',
+            '2024-01-01/2024-02-01','#QGL','{"games":0}',now());
           CREATE TABLE private.cwl_portable_backup_witnesses(
             id uuid PRIMARY KEY,
             owner_user_id uuid NOT NULL,

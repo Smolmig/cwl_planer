@@ -15,6 +15,7 @@ const serve=()=>http.createServer((req,res)=>{
  if(pathname==="/cloud-app.html"){
   res.writeHead(200,{"content-type":"text/html"});res.end(html);return;
  }
+ if(pathname==="/cwl-plan-rules.js"){res.writeHead(200,{"content-type":"text/javascript"});res.end(require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8"));return;}
  if(pathname==="/cwl-planning-core.js"){
   res.writeHead(200,{"content-type":"text/javascript"});res.end(core);return;
  }

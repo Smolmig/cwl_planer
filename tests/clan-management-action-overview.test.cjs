@@ -66,7 +66,7 @@ test("DOM overview renders safe names and jumps to the player's existing normal-
    "selectManagementSection","selectManagementSource",
    "clanManagementCwlRows","clanManagementNormalResult",app.slice(start,end)+
    ";return {renderClanManagementActionOverview,clearClanManagementActionOverview};")(
-    dom.window.document,{CWLClanManagement:core},x.preview,true,key=>navigation.push(key),key=>navigation.push(key),x.cwlRows,x.normalResult);
+    dom.window.document,{CWLClanManagement:core,CWLPlanRules:require("../cwl-plan-rules.js")},x.preview,true,key=>navigation.push(key),key=>navigation.push(key),x.cwlRows,x.normalResult);
   api.renderClanManagementActionOverview();
   const d=dom.window.document,host=d.getElementById("clanManagementActionOverview");
   assert.equal(host.hidden,false);
@@ -147,7 +147,7 @@ test("polished qualification summary exposes counts, unknowns and individual blo
  assert.ok(start>=0&&end>start);
  const dom=new JSDOM("<main></main>");
  try{
-  const {renderClanManagementProgress,managementRowSummary}=new Function("document",app.slice(start,end)+";return {renderClanManagementProgress,managementRowSummary};")(dom.window.document);
+  const {renderClanManagementProgress,managementRowSummary}=new Function("document","window",app.slice(start,end)+";return {renderClanManagementProgress,managementRowSummary};")(dom.window.document,{CWLPlanRules:require("../cwl-plan-rules.js")});
   const progress={candidates:4,known:3,unknown:1,timeOK:2,attackCountOK:1,attackAndQuoteOK:1,allOK:0,maxSeconds:13.6*86400,minDays:14,minAttacks:10,minQuote:80,lookback:14};
   const card=renderClanManagementProgress(progress);
   assert.deepEqual([...card.querySelectorAll("dd")].map(x=>x.textContent),["2 / 3","1 / 3","1 / 3","0 / 3"]);

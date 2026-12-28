@@ -318,7 +318,7 @@ export const TOPICS = Object.freeze([
         "Bei unvollständigen Clash-Daten bleibt der Status ungeklärt.",
       ] },
     ],
-    keywords: ["suche", "sortieren", "chip", "3 sterne quote"] },
+    keywords: ["suche", "sortieren", "chip", "hitrate"] },
 
   // ---------------------------------------------------------------- Statistik
   { id: "stats-tabs", cat: "stats", title: "Wo finde ich was in der Statistik?", views: ["stats:overview", "stats"], who: "cloud", go: "stats",
@@ -372,7 +372,7 @@ export const TOPICS = Object.freeze([
     blocks: [
       { terms: [
         ["[[AG]]", "Angriffe. „12 AG“ heißt: Zwölf Angriffe stecken in der Auswertung."],
-        ["Hitrate", "Anteil der 3-Sterne-Angriffe an den gemachten Angriffen. 8 von 12 sind 67 %. In den Listen heißt die Spalte [[Dreierquote]], an anderen Stellen [[3★-Quote]]."],
+        ["Hitrate", "Anteil der 3-Sterne-Angriffe an den gemachten Angriffen. 8 von 12 sind 67 %."],
         ["[[Ø Sterne]]", "Ø heißt Durchschnitt: durchschnittlich erreichte Sterne pro Angriff."],
         ["[[Ø Zerstörung]]", "Wie viel Prozent der gegnerischen Basis im Schnitt zerstört wurden."],
         ["[[Verpasst]]", "Angriffe, die im Zeitraum nicht genutzt wurden, egal gegen welches Rathaus."],
@@ -737,11 +737,11 @@ export const FAQ = Object.freeze([
 
 const fold = s => String(s || "").toLowerCase().replace(/ß/g, "ss").normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 export const plain = s => String(s || "").replace(/\[\[(.+?)\]\]/g, "$1");
-export const blockTexts = b => [b.p, b.note, ...(b.steps || []), ...(b.list || []), ...(b.more || [])].filter(Boolean);
+export const blockTexts = b => [b.p, b.note, b.head, ...(b.steps || []), ...(b.list || []), ...(b.more || []), ...(b.terms || []).flat(), ...(b.calc || []).flat()].filter(Boolean);
 export const topicById = id => TOPICS.find(t => t.id === id) || null;
 
 /** Alle Suchwörter müssen vorkommen; Treffer im Titel zählen mehr. */
-export function searchHelp(query) {
+export function searchHelp(query, topics = TOPICS, faq = FAQ) {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return { topics: [], faq: [] };
   const rank = (title, keywords, body) => {
@@ -750,19 +750,19 @@ export function searchHelp(query) {
   };
   const sorted = list => list.filter(x => x.score).sort((a, b) => b.score - a.score).map(x => x.item);
   return {
-    topics: sorted(TOPICS.map(item => ({ item, score: rank(item.title, item.keywords || [], [item.summary, ...item.blocks.flatMap(blockTexts)].join(" ")) }))),
-    faq: sorted(FAQ.map(item => ({ item, score: rank(item.q, [], item.a) }))),
+    topics: sorted(topics.map(item => ({ item, score: rank(item.title, item.keywords || [], [item.summary, ...item.blocks.flatMap(blockTexts)].join(" ")) }))),
+    faq: sorted(faq.map(item => ({ item, score: rank(item.q, [], item.a) }))),
   };
 }
 
 /** Themen zur aktuellen Ansicht. "stats:ranked" fällt auf "stats" zurück. */
-export function topicsForView(view, limit = 4) {
+export function topicsForView(view, limit = 4, topics = TOPICS) {
   const keys = view?.includes(":") ? [view, view.split(":")[0]] : [view];
   const out = [];
   for (const key of keys) {
     // Erst Themen, deren Hauptansicht das ist, dann die weiteren.
     for (const first of [true, false])
-      for (const t of TOPICS) if ((first ? t.views[0] === key : t.views.includes(key)) && !out.includes(t)) out.push(t);
+      for (const t of topics) if ((first ? t.views[0] === key : t.views.includes(key)) && !out.includes(t)) out.push(t);
   }
   return out.slice(0, limit);
 }

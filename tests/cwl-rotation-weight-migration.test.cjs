@@ -37,7 +37,8 @@ test("new UI offers exactly three weight choices and a conditional legacy state"
  assert.match(html,/legacyWeight=m\.rotationWeight==null&&m\.priority>0/);
  assert.match(html,/Alte Prio \$\{m\.priority\} \(beibehalten\)/);
  assert.match(html,/class="name-input member-rotation-weight"/);
- assert.match(html,/m\.rotationWeight=e\.target\.value/);
+ assert.match(html,/memberEdits\.rotationWeight\(m,e\.target\.value\)/);
+ assert.match(html,/rotationWeight:\(m,v\)=>\{[^}]*m\.rotationWeight=v;return"Rotationsgewichtung gespeichert ✓"\}/);
  assert.doesNotMatch(html,/class="name-input priority member-priority"/);
  assert.doesNotMatch(html,/member-prio-picker"/);
  assert.match(html,/\$\{m\.fixed\?\x60<span class="member-fixed-target"/);

@@ -51,7 +51,7 @@ test("During an actual CWL departing players in scheduled days still require a h
 
 async function recapFixture(){
  const {normalWarAboveRecap}=await import("../cwl-season-lifecycle.mjs");
- const start=live.indexOf("function renderPostseason(){");
+ const start=live.indexOf("const monthLabel=");
  const end=live.indexOf("// One delegated handler",start);
  assert.ok(start>0&&end>start,"use production recap render source");
  const dom=new JSDOM('<main id="view-plan"><details id="planCwlPostseason" hidden open>'+
@@ -67,7 +67,8 @@ async function recapFixture(){
   confirmedNoCwl:true,normalWarAboveRecap,normalWarPriority:false,
   lastKnownGroup:null,postseasonTabByScope:new Map(),
   onPhaseApplied:()=>{},
-  renderInlineCwlPostseason:()=>'<article id="fullCwlResults">CWL-Ergebnisse</article>'
+  postseasonRecapModel:()=>({stub:true}),
+  renderRecapHtml:()=>'<article id="fullCwlResults">CWL-Ergebnisse</article>'
  };
  const render=vm.runInNewContext(live.slice(start,end)+";renderPostseason",ctx);
  const host=dom.window.document.getElementById("planCwlPostseason");

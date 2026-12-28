@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang="de" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="robots" content="noindex,nofollow">
+<meta name="theme-color" content="#0b0b0c">
+<title>CWL Planer · App-Shell (Entwicklungsvorschau)</title>
+<link rel="stylesheet" href="./tokens.css">
+<link rel="stylesheet" href="./components.css">
+</head>
+<body class="pl-body">
+<div id="app" aria-live="off"><p style="padding:24px;color:#a3a3a8">Wird geladen …</p></div>
+<noscript>Bitte JavaScript aktivieren.</noscript>
+<!-- Existing, unchanged pure planning engine (window.CWLPlanningCore). Reused, not rewritten. -->
+<script src="../cwl-planning-core.js"></script>
+<script src="../cwl-plan-rules.js"></script>
+<script type="module">
+// Development preview only (fixtures, no real data). It must not run from a published site: noindex is no access control.
+const local = ["localhost", "127.0.0.1", "[::1]", ""].includes(location.hostname) || location.protocol === "file:";
+if (!local) {
+  document.getElementById("app").textContent = "Diese Entwicklungsvorschau läuft nur lokal und ist nicht Teil der veröffentlichten App.";
+} else {
+const { mountPlanner } = await import("./app.mjs");
+const { installRegistry } = await import("./extensions.mjs");
+const { createFixtureSource } = await import("./fixture-source.mjs");
+const q = new URLSearchParams(location.search);
+installRegistry(window);
+// ?ext=<relative path> loads an extension module (same origin only, local preview only). It registers itself.
+for (const path of q.getAll("ext")) {
+  try { const url = new URL(path, location.href); if (url.origin === location.origin || location.protocol === "file:") await import(url.href); } catch (e) { console.warn("Erweiterung nicht geladen:", e && e.message); }
+}
+mountPlanner(document.getElementById("app"), {
+  source: createFixtureSource({ rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined, refreshDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined }),
+  variant: q.get("nav") || "auto", role: q.get("role") || "owner", theme: q.get("theme") || undefined,
+  clan: q.get("clan") || "demo", size: q.get("size") || "confirmed", stats: q.get("stats") || "ready",
+  now: q.get("now") ? Number(q.get("now")) : undefined, dev: q.get("dev") !== "0", rosterDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined, refreshDelayMs: q.has("delay") ? Number(q.get("delay")) : undefined,
+});
+}
+</script>
+</body>
+</html>

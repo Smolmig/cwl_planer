@@ -119,7 +119,7 @@ test("Original Cloud remains independently editable only through owner-gated int
  assert.match(core,/lock\.source==="coc-api"/);
  assert.match(core,/previous_season_requires_archive/);
  assert.match(live,/confirmedNoCwl=!data\.active&&!data\.pending/);
- assert.match(live,/renderInlineCwlPostseason/);
+ assert.match(live,/renderRecapHtml/);
  assert.match(live,/cwl_group_archives/);
  assert.match(html,/id="planCwlPostseason"/);
  assert.match(html,/sourceSeason:season\?\.\[0\]/);

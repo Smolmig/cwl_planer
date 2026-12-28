@@ -26,7 +26,7 @@ test("Recent member attack stats explain exact 3-star and average formula and pr
 test("API members always use automatic strength, including no evidence and emergency edit; offline keeps manual",()=>{
  const vm=require("node:vm");
  const helper=html.slice(html.indexOf("function manualStrengthAllowed(){"),html.indexOf("function memberSelectedForm("));
- const evaluate=(cloud,forms)=>vm.runInNewContext(helper+"\n[manualStrengthAllowed(),memberStrengthStatus({playerTag:'#PYYY'})]",{window:{CWLCloud:cloud,CWLCloudStats:{getMemberFormV2:()=>forms}}});
+ const evaluate=(cloud,forms)=>vm.runInNewContext(helper+"\n[manualStrengthAllowed(),memberStrengthStatus({playerTag:'#PYYY'})]",{window:{CWLPlanRules:require("../cwl-plan-rules.js"),CWLCloud:cloud,CWLCloudStats:{getMemberFormV2:()=>forms}}});
  const linked={active:true,hasApiClan:()=>true,isEmergencyEditing:()=>true};
  assert.deepEqual(Array.from(evaluate(linked,null)),[false,"Statistik noch nicht verfügbar"]);
  assert.deepEqual(Array.from(evaluate(linked,{cw:{attacks:0,tier:4}})),[false,"Zu wenig Vergleichsdaten"]);

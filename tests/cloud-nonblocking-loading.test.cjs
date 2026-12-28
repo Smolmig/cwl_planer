@@ -122,7 +122,7 @@ test("shared loading rail respects reduced motion and is attached to real operat
 });
 
 test("preview-only history reuse is bounded and source membership is still revalidated",()=>{
- const stats=read("cwl-stats.mjs"),view=read("cwl-strategic-pilot-view.mjs");
+ const stats=read("cwl-stats.mjs"),view=read("cwl-strategic-pilot-view.mjs")+read("cwl-strategic-pilot-controller.mjs");
  const history=block(stats,"async function readStrategicHistory(","return {load,reset,render,captureCwl,readStrategicHistory}");
  assert.match(history,/allowRecent=false/);
  assert.match(history,/allowRecent&&!loading&&memberFormHistory&&recent\?\.version===version&&scope===ctx.clanId/);
@@ -131,7 +131,7 @@ test("preview-only history reuse is bounded and source membership is still reval
  assert.match(history,/captured.sourceIds.some\(id=>!visible.some\(c=>c.id===id\)\)/);
  assert.match(sync,/loadStrategicPilot\(result.mode,expected,null\)/);
  assert.match(sync,/allowRecentHistory=false/);
- assert.match(view,/load\(expectedMode,c,draft,report,true\)/);
+ assert.match(view,/load\(expectedMode,\s*c,\s*draft,\s*report,\s*true\)/);
 });
 
 test("pending assignment gets a bounded foreground-only read burst without a solver or error retry storm",async()=>{
@@ -202,10 +202,10 @@ test("pending intelligent fallback never presents actionable Clash swaps; refres
  assert.match(sync,/live.refreshAfterProfileChange\?\.\(\)/);
 });
 test("daily strategy presents single-level separate medal and target sections with compact change rows",()=>{
- const view=read("cwl-strategic-pilot-view.mjs");
- assert.match(view,/function dailyPlayerDetails\(s\)/);
+ const view=read("cwl-strategic-pilot-view.mjs")+read("cwl-strategic-pilot-model.mjs");
+ assert.match(view,/function dailyPlayerDetails\(p\)/);
  assert.match(view,/medalPane.hidden=target;targetPane.hidden=!target/);
- assert.match(view,/if\(m.detail!=="0 bestätigte Vorbereitungseinsätze"\)/);
+ assert.match(view,/m.detail !== "0 bestätigte Vorbereitungseinsätze"/);
  assert.match(view,/out.className="strategic-change-out";incoming.className="strategic-change-in"/);
  assert.match(html,/#planStrategicPilot \.strategic-medal-grid\{display:grid/);
 });

@@ -35,7 +35,7 @@ test("pilot suspends immediately at clan switch/logout and expires observations 
  assert.match(s,/async function chooseClan\(epoch=accountEpoch\)\{\s*if\(epoch!==accountEpoch\)return;\s*suspendStrategicPilot\(\)/);
  assert.match(s,/async function leaveCloud\(\)\{\s*suspendStrategicPilot\(\)/);
  assert.match(s,/!strategicPilotEnabled&&!betaAllowed\(\)/);
- assert.match(fs.readFileSync(path.join(__dirname,"../cwl-strategic-pilot-view.mjs"),"utf8"),/stored\.expiresAt<=clock\(\)/);
+ assert.match(fs.readFileSync(path.join(__dirname,"../cwl-strategic-pilot-controller.mjs"),"utf8"),/stored\.expiresAt <= clock\(\)/);
 });
 
 test("next-season draft preserves previous plan, discards only previous day constraints and excludes departed players",async()=>{

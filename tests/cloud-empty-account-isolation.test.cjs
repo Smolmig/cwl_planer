@@ -16,6 +16,7 @@ const lifecycle=[
  "const text=(id,value)=>{if($(id))$(id).textContent=value};",
  "const toggle=(id,show)=>{if($(id))$(id).hidden=!show};",
  "function resetNotifications(){document.getElementById('cwlNotificationButton').hidden=true;document.getElementById('cwlNotificationList').replaceChildren()}",
+ "const accessData={clanId:null,members:[],invites:[],blocks:[]};let accountAlias=\"\",accountAudit=null,accountPresence=\"\",accountMessage=null;function notifyAccount(){}",
  sync.slice(start,end),
  "window.__accountUI={clearClanAccountDetails,showClanAccountDetails};"
 ].join("\n");

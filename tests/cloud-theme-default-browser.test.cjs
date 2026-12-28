@@ -15,7 +15,7 @@ const serve=()=>http.createServer((req,res)=>{
   res.writeHead(200,{"content-type":"text/javascript"});
   res.end("export {};\n");return;
  }
- if(["index.html","cloud-app.html","cwl-planning-core.js"].includes(name)){
+ if(["index.html","cloud-app.html","cwl-planning-core.js","cwl-plan-rules.js"].includes(name)){
   res.writeHead(200,{"content-type":name.endsWith(".html")?"text/html":"text/javascript"});
   res.end(read(name));return;
  }

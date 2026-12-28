@@ -28,7 +28,7 @@ test("CW owner review: responsive, accessible and no horizontal clipping",{
    try{
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.setContent(stripped,{waitUntil:"domcontentloaded"});
-    await page.addScriptTag({content:core});
+    await page.addScriptTag({content:core});await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
     await page.addScriptTag({content:view});
     await page.addScriptTag({content:fake});
     for(const theme of ["arena","dark","light"]){

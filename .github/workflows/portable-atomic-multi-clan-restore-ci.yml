@@ -2,6 +2,12 @@ name: Portable atomic multi-clan restore PostgreSQL 17 UAT
 on:
   pull_request:
     paths:
+      - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
+      - 'supabase/migrations/20261217101500_clashperk_undated.sql'
+      - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
+      - 'supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql'
+      - 'supabase/migrations/20261215220100_clashperk_portable.sql'
+      - 'tests/sql/clashperk-portable-*.sql'
       - '.github/workflows/portable-atomic-multi-clan-restore-ci.yml'
       - 'supabase/migrations/20261121101000_cwl_atomic_multi_clan_restore.sql'
       - 'tests/sql/portable-multi-clan-restore-fixture.sql'
@@ -9,13 +15,23 @@ on:
       - 'supabase/migrations/20261120160000_cwl_witnessed_pristine_new_clan_restore.sql'
       - 'supabase/migrations/20261120103000_cwl_owner_backup_origin_witness.sql'
       - 'supabase/migrations/20261119144800_cwl_owned_portable_snapshot.sql'
+      - 'supabase/migrations/20261222120000_portable_restore_unused_plan.sql'
+      - 'tests/sql/portable-restore-unused-plan-check.sql'
   push:
     branches: [main]
     paths:
+      - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
+      - 'supabase/migrations/20261217101500_clashperk_undated.sql'
+      - 'supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql'
+      - 'supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql'
+      - 'supabase/migrations/20261215220100_clashperk_portable.sql'
+      - 'tests/sql/clashperk-portable-*.sql'
       - '.github/workflows/portable-atomic-multi-clan-restore-ci.yml'
       - 'supabase/migrations/20261121101000_cwl_atomic_multi_clan_restore.sql'
       - 'tests/sql/portable-multi-clan-restore-fixture.sql'
       - 'tests/sql/portable-multi-clan-restore-check.sql'
+      - 'supabase/migrations/20261222120000_portable_restore_unused_plan.sql'
+      - 'tests/sql/portable-restore-unused-plan-check.sql'
 permissions:
   contents: read
 jobs:
@@ -58,7 +74,17 @@ jobs:
       - name: Prove atomic both-or-neither across 34 datasets and two original clan losses
         run: |
           set -euo pipefail
-          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-multi-clan-restore-check.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-portable-fixture.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215220000_clashperk_evidence.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261215220100_clashperk_portable.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217101500_clashperk_undated.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261217190000_clashperk_cwl_ambiguity.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261218100000_clashperk_cwl_ambiguity_v2.sql
+          # 22.12. (#46): apply twice (idempotent), check absent-means-empty, then every earlier proof on the new functions
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222120000_portable_restore_unused_plan.sql
+          psql -X -v ON_ERROR_STOP=1 -f supabase/migrations/20261222120000_portable_restore_unused_plan.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/portable-restore-unused-plan-check.sql
+          psql -X -v ON_ERROR_STOP=1 -f tests/sql/clashperk-portable-check.sql
           if psql -X -qAt -v ON_ERROR_STOP=1 -c "
             SET ROLE anon;
             SELECT public.cwl_restore_witnessed_multi_clans(

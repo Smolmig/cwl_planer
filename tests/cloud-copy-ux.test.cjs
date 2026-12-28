@@ -11,10 +11,10 @@ const helpContent=require("node:fs").readFileSync(require("node:path").join(__di
 test("Cloud user-facing text is consistent with the statistics and actual features",()=>{
  const html=read("cloud-app.html");
  const ws=read("cwl-stats-workspace.mjs")
- assert.match(ws,/Verpasst/);assert.match(ws,/Kleine Stichprobe/);assert.match(ws,/Dreierquote/)
+ assert.match(ws,/Verpasst/);assert.match(ws,/Kleine Stichprobe/);assert.match(ws,/Hitrate/)
  assert.match(helpContent,/durchschnittlich erreichte Sterne pro Angriff/)
  const stats=read("cwl-stats.mjs");
- assert.match(read("cwl-stats-workspace.mjs"),/Dreierquote/);
+ assert.match(read("cwl-stats-workspace.mjs"),/Hitrate/);
  assert.doesNotMatch(stats,/3★-Hit-Rate/);
  assert.match(helpContent,/Eine Aufstellung allein belegt keine verpassten Angriffe/);
  assert.doesNotMatch(html,/>Hit Rate</);

@@ -3,14 +3,14 @@ const {test}=require("node:test"),assert=require("node:assert/strict"),fs=requir
 const html=fs.readFileSync(path.join(__dirname,"../cloud-app.html"),"utf8");
 const clean=html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b[^>]*>/gi,"");
 test("active CWL workspace directly shows open attacks and switches team and plan without nested disclosures",{timeout:120000},async()=>{
- const {mountLiveAttackWorkspace}=await import("../cwl-live.mjs");
+ const {mountLiveAttackWorkspace,liveWorkspaceModel}=await import("../cwl-live.mjs");
  const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
  for(const width of [320,390,1366,3440]){
   const page=await browser.newPage({viewport:{width,height:900}});
   try{
    await page.setContent(clean,{waitUntil:"domcontentloaded"});
-   await page.addScriptTag({content:mountLiveAttackWorkspace.toString()+"\nwindow.mountAttack=mountLiveAttackWorkspace;"});
+   await page.addScriptTag({content:liveWorkspaceModel.toString()+"\n"+mountLiveAttackWorkspace.toString()+"\nwindow.mountAttack=mountLiveAttackWorkspace;"});
    await page.evaluate(()=>{
     document.body.classList.add("cloud-mode");
     const root=document.getElementById("planDays");root.innerHTML="";
@@ -123,7 +123,7 @@ test("responsive CWL uses actual content width and preserves planning controls d
   const page=await browser.newPage({viewport:{width,height:width>=1000&&width<=1366?768:900}});
   try{
    await page.setContent(clean,{waitUntil:"domcontentloaded"});
-   await page.addScriptTag({content:liveSource.slice(start,end).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace")+"\nwindow.syncWorkspace=syncLivePlanWorkspace;\n"+createStrategicPilotView.toString()+"\nwindow.createPilot=createStrategicPilotView;"});
+   await page.addScriptTag({content:liveSource.slice(start,end).replace("export function syncLivePlanWorkspace","function syncLivePlanWorkspace")+"\nwindow.syncWorkspace=syncLivePlanWorkspace;\n"+["cwl-strategic-pilot-model.mjs","cwl-strategic-pilot-controller.mjs"].map(f=>fs.readFileSync(path.join(__dirname,"..",f),"utf8").replace(/^import .*$/gm,"").replace(/^export /gm,"")).join("\n")+"\n"+createStrategicPilotView.toString()+"\nwindow.createPilot=createStrategicPilotView;"});
    await page.evaluate(()=>{
     document.body.classList.add("cloud-mode");
     const plan=document.getElementById("view-plan"),root=document.getElementById("planDays");

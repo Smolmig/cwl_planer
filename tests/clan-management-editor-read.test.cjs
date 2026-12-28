@@ -23,7 +23,7 @@ test("vice sees rules and proposals without any write control; leader keeps them
   const page=await browser.newPage({viewport:{width:390,height:844}});
   const errors=[];page.on("pageerror",e=>errors.push(e.message));
   await page.setContent(html.replace(/<script\b[^>]*>[\s\S]*?<\/script>/gi,"").replace(/<link\b[^>]*>/gi,""),{waitUntil:"domcontentloaded"});
-  await page.addScriptTag({content:read("clan-management-core.js")});
+  await page.addScriptTag({content:read("clan-management-core.js")});await page.addScriptTag({content:read("cwl-plan-rules.js")});
   await page.addScriptTag({content:
    "let owner=false;window.CWLCloud={active:true,isOwner:()=>owner,canReadManagement:()=>true,hasApiClan:()=>true,"+
    "getActiveClanId:()=>'c1',fetchManagementRoster:async()=>({clanId:'c1',checkedAt:Date.now(),reviewDecisions:[],"+

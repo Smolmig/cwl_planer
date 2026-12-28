@@ -208,6 +208,8 @@ test("A tap shows short feedback before the page changes; scrolling and the mous
   const question=page.locator(".help-faq summary").first();
   await question.tap();
   assert.equal(await page.locator(".help-faq details[open]").count(),1);
+  // Die Frage bleibt stehen, ihre Markierung endet erst nach 140 ms. Das Ende abwarten, sonst zählt es unten zur Maus.
+  await page.waitForFunction(()=>window.__tapped.length>=2);
   assert.equal((await seen())[0][0],"SUMMARY");
   // Die Maus braucht keine Verzögerung und keine Markierung.
   await page.locator('.help-card[data-help-category="data"]').click();

@@ -40,11 +40,27 @@ test("Editor proposal reuses original server-side played histories despite norma
 });
 test("Vize cannot delete played members or manually edit played days during approval",()=>{
  assert.match(html,/function reviewLockedForVize\(\)/);
- assert.match(html,/async function deleteMember\(id\)\{if\(reviewLockedForVize\(\)\)/);
+ assert.match(html,/async function deleteMember\(id\)\{(?:const sameScope=memberRemovalScope\(\);)?if\(reviewLockedForVize\(\)\)/);
  assert.match(html,/function openLineupModal\(day\)\{if\(reviewLockedForVize\(\)\)/);
  assert.match(html,/async function unlockDay\(day\)\{if\(reviewLockedForVize\(\)\)/);
  assert.match(sync,/const restricted=role==="editor"&&planIsLocked\(\)/);
  assert.match(sync,/rawSavedProfile=original/);
+});
+
+test("released plan blocks all Vize removal commands before confirmation or mutation",async()=>{
+ const grab=(from,to)=>html.slice(html.indexOf(from),html.indexOf(to,html.indexOf(from)));
+ const script=grab("function memberRemovalScope()","function removeMembers(ids)")+
+  grab("async function deleteMember(id)","function applyMemberMetric")+
+  grab("async function deleteMembersFlow(ids)","function renderSummary()");
+ for(const operation of ["deleteMember('m')","deleteMembersFlow(['m'])","deleteAllMembersFlow()"]){
+  const member={id:"m",name:"Test"};
+  const unexpected=()=>{throw Error("released plan must stop before confirmation or mutation")};
+  const context={state:{members:[member]},window:{CWLCloud:{active:true,getActiveClanId:()=>"clan"}},reviewLockedForVize:()=>true,showToast:()=>{},memberById:unexpected,confirmInline:unexpected,removeMembers:unexpected};
+  const result=await vm.runInNewContext(script+"\n"+operation,context);
+  if(operation.startsWith("deleteMember("))assert.equal(result,undefined);
+  else {assert.equal(result.ok,false);assert.equal(result.reason,"plan_released");}
+  assert.equal(context.state.members.length,1);
+ }
 });
 
 test("editor cannot rebind a reviewed draft to a different revision or discard newer draft",async()=>{
@@ -66,5 +82,19 @@ test("editor cannot rebind a reviewed draft to a different revision or discard n
   else{await assert.rejects(submit(),/inzwischen geändert/);assert.equal(calls,0);}
   assert.equal(reloads,0);
   assert.equal(ctx.changedSerial,scenario==="revision"?original:newDraft);
+ }
+});
+
+test("Vorschlag einreichen: ohne confirmed fragt die Alt-Bestaetigung, mit confirmed (neue Shell mit eigenem Dialog) nicht; Rest unveraendert",async()=>{
+ const source=sync.slice(sync.indexOf("async function submitPlanSuggestion(){"),sync.indexOf("async function decidePlanSuggestion("));
+ for(const mode of ["legacy","shell","shell-wrong-type"]){
+  let asked=0,rpc=0;const draft=JSON.stringify({members:[{id:"a"}]});
+  const ctx={clanId:"clan",accountEpoch:1,role:"editor",changedSerial:draft,revision:4,rawSavedProfile:null,assertReviewSeasonAvailable:()=>{},planIsLocked:()=>true,
+   reviewCycleToken:()=>({p_expected_cycle:"cycle",p_expected_season:"2026-12"}),reviewRpcError:e=>e,assertPlanningReady:()=>{},suggestionChanges:()=>["change"],
+   storage:{toast:()=>{},confirmAction:async()=>{asked++;return true}},sb:{rpc:async()=>{rpc++;ctx.changedSerial=null;return {error:null}}},
+   loadCloudProfile:async()=>{},loadPlanReview:async()=>{},audit:async()=>{},clearTimeout:()=>{},debounce:null,console};
+  const submit=vm.runInNewContext(source+";submitPlanSuggestion",ctx);
+  await (mode==="legacy"?submit():mode==="shell"?submit({confirmed:true}):submit(new (class Event{})()));
+  assert.equal(rpc,1,mode);assert.equal(asked,mode==="shell"?0:1,"nur der bestaetigte Shell-Aufruf ueberspringt die Alt-Bestaetigung ("+mode+")");
  }
 });

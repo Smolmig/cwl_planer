@@ -2,6 +2,8 @@ name: ClashPerk Safari WebKit upload UAT
 on:
   pull_request:
     paths:
+      - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
+      - 'cwl-clashperk-evidence.mjs'
       - 'tests/clashperk-upload-browser.test.cjs'
       - 'cwl-clashperk-xlsx.mjs'
       - 'cwl-clashperk-import-db.mjs'
@@ -11,6 +13,8 @@ on:
   push:
     branches: [main]
     paths:
+      - 'supabase/migrations/20261215220000_clashperk_evidence.sql'
+      - 'cwl-clashperk-evidence.mjs'
       - 'tests/clashperk-upload-browser.test.cjs'
       - 'cwl-clashperk-xlsx.mjs'
       - 'cwl-clashperk-import-db.mjs'
@@ -35,4 +39,12 @@ jobs:
       - name: Test native file upload and one-RPC preview in WebKit
         env:
           CWL_TEST_BROWSER: webkit
+          CWL_CLASHPERK_SCREENSHOTS: clashperk-previews
         run: node --test tests/clashperk-upload-browser.test.cjs
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-clashperk-previews
+          path: clashperk-previews/*.png
+          retention-days: 7
+          if-no-files-found: error

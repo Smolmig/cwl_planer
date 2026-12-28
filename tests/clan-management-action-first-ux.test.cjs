@@ -38,7 +38,7 @@ function fixture(preview,readable=true){
    "clanManagementReviewsReadable","renderClanManagementReviewAction",
    source+"\nreturn {renderClanManagementRows,managementRowSummary,managementOpenCases,"+
    "setFilter: v=>{clanManagementFilter=v},expanded:clanManagementExpandedTags};")(
-     d,dom.window,preview,readable,renderAction);
+     d,Object.assign(dom.window,{CWLPlanRules:require("../cwl-plan-rules.js")}),preview,readable,renderAction);
  return {d,dom,api,close:()=>dom.window.close()};
 }
 test("owner sees actionable promotions first, with clear summary and no fake kick",()=>{

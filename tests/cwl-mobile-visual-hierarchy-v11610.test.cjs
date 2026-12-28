@@ -17,7 +17,7 @@ test("plan performance fits in a quiet side line while retaining exact sources",
  const start=html.indexOf("function memberCompactPerformance(m,progress=null){");
  const end=html.indexOf("function memberPerformance(m){",start);
  assert.ok(start>=0&&end>start);
- const fn=vm.runInNewContext(html.slice(start,end)+";memberCompactPerformance",{
+ const fn=vm.runInNewContext(html.match(/^function memberMetricTone\(.+$/m)[0]+"\n"+html.slice(start,end)+";memberCompactPerformance",{
   window:{CWLCloud:{active:true}},
   planMetric:()=>"combined",memberSelectedForm:()=>({attacks:8,formIndex:82}),memberMetricValue:b=>b?.formIndex??null,
   state:{cwlLive:{season:"2026-11"}},

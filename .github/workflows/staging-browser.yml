@@ -1,0 +1,32 @@
+name: CWL external staging guest
+on:
+  workflow_dispatch:
+    inputs:
+      expected_sha:
+        description: Required exact deployed app SHA for GitHub staging
+        required: true
+        type: string
+permissions:
+  contents: read
+jobs:
+  guest:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps ${{ matrix.engine }}
+      - run: node scripts/staging/browser.cjs
+        env:
+          ENGINE: ${{ matrix.engine }}
+          EXPECTED_APP: ${{ inputs.expected_sha }}

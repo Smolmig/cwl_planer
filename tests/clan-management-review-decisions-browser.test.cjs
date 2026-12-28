@@ -43,7 +43,7 @@ test("Owner acknowledges, reopens and exempts a specific evidence review without
    try{
     const errors=[];page.on("pageerror",e=>errors.push(e.message));
     await page.setContent(markup,{waitUntil:"domcontentloaded"});
-    await page.addScriptTag({content:core});
+    await page.addScriptTag({content:core});await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
     await page.addScriptTag({content:fakeCloud});
     await page.addScriptTag({content:manager});
     for(const theme of ["arena","dark","light"]){
@@ -88,7 +88,7 @@ test("Cloud clan switch cannot reuse a different clan's private acknowledgment",
  try{
   const page=await browser.newPage();
   try{
-   await page.setContent(markup);await page.addScriptTag({content:core});
+   await page.setContent(markup);await page.addScriptTag({content:core});await page.addScriptTag({content:require("node:fs").readFileSync(require("node:path").join(__dirname,"..","cwl-plan-rules.js"),"utf8")});
    await page.addScriptTag({content:fakeCloud});await page.addScriptTag({content:manager});
    await page.evaluate(()=>window.CWLClanManagementView.open());
    await page.waitForFunction(()=>document.getElementById("clanManagementOpenCount").textContent==="1");

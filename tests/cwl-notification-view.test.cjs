@@ -55,3 +55,19 @@ test("blocked browser storage does not prevent notification use",async()=>{
   assert.equal(f.get("cwlNotificationCount").textContent,"1");assert.match(f.get("cwlNotificationNote").textContent,/nur für diese Sitzung/);
  }finally{f.dom.window.close()}
 });
+
+test("Mark visible in Handlungsbedarf never marks hidden ordinary notifications",async()=>{
+ const f=await fixture();try{
+  const review={cycle_id:"cycle",locked:true,locked_by:"b",locked_at:at};
+  f.accept([row(1)],{review});
+  f.accept([row(2),row(1)],{review,suggestions:[{id:"s2",cycle_id:"cycle",author_id:"b",status:"pending",submitted_at:at}]});
+  const commands=f.controller.commands;
+  assert.equal(f.controller.model().unreadCount,2);
+  assert.equal(commands.setFilter("action").ok,true);
+  assert.equal(f.controller.model().entries.length,1);
+  assert.equal(commands.markVisible().ok,true);
+  assert.equal(f.controller.model().unreadCount,1);
+  commands.setFilter("all");
+  assert.deepEqual(f.controller.model().entries.filter(e=>e.unread).map(e=>e.key),["event:2"]);
+ }finally{f.dom.window.close()}
+});

@@ -23,6 +23,7 @@ function compileLogout(mock={}){
    confirmAction:async()=>{calls.confirmed++;return !!mock.confirm}
   },
   useSession:async session=>{assert.equal(session,null);calls.leftCloud++},
+  clearPasswordFields:()=>{calls.cleared=(calls.cleared||0)+1},
   close:()=>{calls.closed++}
  };
  return {logout:vm.runInNewContext(sync.slice(begin,end)+"\nlogout",context),calls};
@@ -33,7 +34,7 @@ test("expired desktop Supabase session never strands the user when logging out",
  assert.equal(x.calls.signedOut,1);
  assert.equal(x.calls.options.scope,"local");
  assert.equal(x.calls.leftCloud,1);
- assert.equal(x.calls.closed,1);
+ assert.equal(x.calls.closed,1);assert.equal(x.calls.cleared,1,"password fields are cleared on logout");
 });
 test("pending Cloud changes require a downloadable JSON backup and explicit confirmation",async()=>{
  const cancelled=compileLogout({changedSerial:"pending",saveError:true,confirm:false});
