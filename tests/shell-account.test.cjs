@@ -62,7 +62,7 @@ test("Harness: die bestehende Kontoseite laeuft gegen den Fake und zeigt Zugaeng
 const css=["shell-tokens.css","shell-components.css"].map(f=>fs.readFileSync(path.join(root,f),"utf8")).join("\n");
 const mountShell=async page=>{await page.addStyleTag({content:css});return mountShellRaw(page)};
 const mountShellRaw=page=>page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.75.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.75.0"));
+ const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.76.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.76.0"));
  const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
  window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true});
 });

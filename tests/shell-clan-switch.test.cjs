@@ -38,7 +38,7 @@ test("Clanwechsel im Kopf und in den Einstellungen: beide Clans stehen zur Auswa
   await page.goto("http://127.0.0.1:"+s.address().port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
   await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members?.length>=1,null,{timeout:30000});
   await page.addStyleTag({content:css});
-  await page.evaluate(async()=>{const v=window.CWLLegacy?.version||"1.75.0",m=await import("./shell-app.mjs?v="+v),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+v);
+  await page.evaluate(async()=>{const v=window.CWLLegacy?.version||"1.76.0",m=await import("./shell-app.mjs?v="+v),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+v);
    const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})});
   await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"});
   await page.waitForSelector(key("clanchip"),{timeout:20000});await page.evaluate(()=>window.__planner.whenIdle());

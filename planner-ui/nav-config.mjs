@@ -75,7 +75,7 @@ export function parseHash(hash) {
   try { parts = String(hash || "").replace(/^#\/?/, "").split("/").filter(Boolean).map(decodeURIComponent); }
   catch { return { route: "plan", sub: null }; } // malformed %-escape: safe fallback instead of an exception
   const route = Object.hasOwn(ROUTES, parts[0]) ? parts[0] : "plan";
-  const sub = route === "ext" ? (/^[a-z][a-z0-9-]{1,40}$/.test(parts[1] || "") ? parts[1] : null) : (SUBROUTES[route]?.includes(parts[1]) ? parts[1] : null);
+  const sub = route === "hilfe" ? (/^[a-z0-9-]{1,40}$/.test(parts[1] || "") ? parts[1] : null) : route === "ext" ? (/^[a-z][a-z0-9-]{1,40}$/.test(parts[1] || "") ? parts[1] : null) : (SUBROUTES[route]?.includes(parts[1]) ? parts[1] : null);
   return { route, sub };
 }
 

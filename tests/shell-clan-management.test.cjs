@@ -59,7 +59,7 @@ async function open(browser,port,w=world(),data=roster()){
  return page;
 }
 const mountShell=async page=>{await page.addStyleTag({content:css});await page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.75.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.75.0"));
+ const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.76.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.76.0"));
  const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
  window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})})};
 const go=async(page,hash,sel)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForSelector("#app-shell-root "+sel,{timeout:15000});await page.evaluate(()=>window.__planner.whenIdle())};

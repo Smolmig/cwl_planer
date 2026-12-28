@@ -266,7 +266,7 @@ async function withMounted(browser,port,{seed=seedApp(),cloud=null,token=false}=
 }
 const installCloud=(page,patch=null)=>page.evaluate(src=>{window.CWLCloud=Object.assign({active:true,isOwner:()=>true,isViewer:()=>false,isPlanLocked:()=>false,hasApiClan:()=>true,getActiveClanId:()=>"c1",getActiveClanTag:()=>"#2PYG",afterRender(){},onLocalChange(){},renderLive(){}},src?eval("("+src+")"):{});window.CWLLegacy.rerender()},patch);
 const mountShell=page=>page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v=1.75.0"),{createLegacySource}=await import("./shell-legacy-source.mjs?v=1.75.0");
+ const m=await import("./shell-app.mjs?v=1.76.0"),{createLegacySource}=await import("./shell-legacy-source.mjs?v=1.76.0");
  const root=document.createElement("div");root.id="app-shell-root";document.body.append(root);
  window.__planner=await m.mountPlanner(root,{source:createLegacySource(window),expose:true});
 });
@@ -302,7 +302,7 @@ test("P1-3: ein gespeicherter Gast-Entwurf vermischt sich nie mit dem Profil der
  try{
   const port=s.address().port,page=await withMounted(browser,port);
   const draft=await page.evaluate(async()=>{
-   const {createGuestStore}=await import("./shell-guest-store.mjs?v=1.75.0"),{seasonState}=await import("./shell-workspace.mjs?v=1.75.0");
+   const {createGuestStore}=await import("./shell-guest-store.mjs?v=1.76.0"),{seasonState}=await import("./shell-workspace.mjs?v=1.76.0");
    const ok=createGuestStore().write({clan:{tag:"#FREMD",name:"Fremdclan"},members:[{id:"x1",name:"Fremd Eins",playerTag:"#FFF1",participating:true,fixed:false,statuses:Array(7).fill("auto")}],cwl:seasonState({size:15,confirmed:true}),source:"tag",loadedAt:1});
    return {ok:ok.ok,raw:localStorage.getItem("cwl_planer_guest_v1")};
   });
@@ -667,7 +667,7 @@ test("3b-Rest: Einsaetze zeigen echte Zahlen und '–' fuer Unbekanntes, Version
    assert.ok(line.includes(`${r.fromAttacks?"Ausgeführt":"Gespielt"} ${r.played}`)&&line.includes(`${r.fromAttacks?"Offen":"Geplant"} ${r.open}`),line);
   }
   // unknown numbers are shown as dash, never as 0
-  const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.75.0");return typeof renderEinsaetze});
+  const dash=await page.evaluate(async()=>{const {renderEinsaetze}=await import("./shell-v-einsaetze.mjs?v=1.76.0");return typeof renderEinsaetze});
   assert.equal(dash,"function");
   // version of the existing app in Einstellungen
   await go("#/einstellungen","einstellungen");
@@ -713,14 +713,14 @@ test("3b-3: ausfuehrliche Einsaetze und CWL-Saison sind native Shell-Ansichten u
  }finally{await browser.close();s.close()}
 });
 
-test("3c: Problem melden und sein Hilfethema fehlen, solange es keinen Sendeweg gibt; die ausfuehrliche Hilfe der bestehenden App ist nativ enthalten",{timeout:120000},async()=>{
+test("3c: Fehler melden fuehrt zum oeffentlichen Formular der bestehenden App, kein privater Sendeweg ohne Anbindung; die Hilfe ist nativ",{timeout:120000},async()=>{
  const s=serve();await new Promise(r=>s.listen(0,"127.0.0.1",r));const browser=await chromium.launch({headless:true,args:["--no-sandbox"]});
  try{
   const page=await withMounted(browser,s.address().port);
   await mountShell(page);
   const go=async(hash,route,sub=null)=>{await page.evaluate(h=>{location.hash=h},hash);await page.waitForFunction(([r,u])=>{const st=window.__planner.store.get();return st.route===r&&(st.sub||null)===u},[route,sub],{timeout:10000});await page.evaluate(()=>window.__planner.whenIdle?.())};
   await go("#/hilfe","hilfe");
-  assert.equal(await page.locator('#app-shell-root [data-key="help-report"]').count(),0,"kein Knopf ohne Sendeweg");
+  assert.equal(await page.locator('#app-shell-root [data-key="help-report"]').getAttribute("href"),await page.evaluate(()=>window.CWLLegacy.bugReportUrl()),"dasselbe vorausgefuellte Formular");
   assert.doesNotMatch(await page.locator("#app-shell-root .pl-main").innerText(),/Problem privat melden/,"kein Hilfethema zu einer fehlenden Funktion");
   await go("#/einstellungen","einstellungen");
   assert.equal(await page.locator('#app-shell-root [data-key="set-report"]').count(),0);
@@ -728,7 +728,7 @@ test("3c: Problem melden und sein Hilfethema fehlen, solange es keinen Sendeweg 
   // the full help of the existing app is part of the native help (no embedded old page, no extra row)
   assert.equal(await page.locator('#app-shell-root [data-key="help-legacy"]').count(),0);
   assert.equal(await page.locator("#app-shell-root .pl-legacy-host").count(),0);
-  assert.ok(await page.locator('#app-shell-root [data-key^="topic:alt:"]').count()>10,"Hilfetexte der bestehenden App als eigene Themen");
+  assert.ok(await page.locator('#app-shell-root [data-key^="help-cat:"]').count()>10,"Bereiche der gemeinsamen Hilfe");
   assert.deepEqual(page.errors,[]);
  }finally{await browser.close();s.close()}
 });

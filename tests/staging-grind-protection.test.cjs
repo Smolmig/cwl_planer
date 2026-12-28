@@ -14,9 +14,9 @@ const MAIN_HOTFIX_FILES={"grind-obsidian-view.mjs":"b3459650ff80abc75eff904d4b58
   "grind-obsidian.css":"b433062df747a49a7ed371c4a3a04c36b977aa5246513dd1782532d773440d0d", // #502, public Grind page only
   "tests/grind-public-browser.test.cjs":"018ba5f08d6693c008a8a3fdd819e923d5f87cca711529e6a42a352201cbdec9", // #502, public Grind page only
   ".github/workflows/grind-raid-evidence-uat.yml":"b78ba4f76dd4863e5b43a35e068d689170b87241b575ce5dc59409cfd638a757", // #500, CI only
-  "cwl-activity-campaign-view.mjs":"5694a939f150dad1b11d5fc2718b2d067a2b20401573d547001a4f6e1059dd95",
-  "cwl-activity-campaign.mjs":"134445601d6bc04ac2efd737cae3db1bc9ab41cb16ddf70a934978cedebe9731",
-  "cwl-goldpass-view.mjs":"dadd6f80ed14e9ad95a81ccc03de13050b4fa720550954be49f9bc752be98372"}; // #506 (v1.75.0), nur Versionsschlüssel ?v=1.75.0 der Importe
+  "cwl-activity-campaign-view.mjs":"642b4c8f8cb4f6a94d0486e9b450ed15b1c061c443e187e6cb3230f1cb0ab885",
+  "cwl-activity-campaign.mjs":"4fe075cbbe535b878d9aab0f424f2c2f7c50988e9f934da809e2c85e5bc5ce33",
+  "cwl-goldpass-view.mjs":"cf1f7831f56ab3273f445122a567b5b63ec6296eeabacc668a37c560c90955fa"}; // #506/#504 (v1.76.0), nur Versionsschlüssel ?v= der Importe
 test("v1.74.0-Schutzliste vollständig und plausibel",()=>{assert.equal(fx.tag,"v1.74.0");assert.ok(fx.count>=150,"Schutzliste zu klein: "+fx.count);assert.equal(Object.keys(fx.files).length,fx.count);
  assert.ok(Object.keys(fx.files).some(f=>/cwl-grind/.test(f))&&Object.keys(fx.files).some(f=>/cwl-activity/.test(f)),"Grind/Aktivität enthalten");});
 test("Geschützte Dateien (Grind, Aktivität, Collector, bestehende Migrationen) sind unverändert gegenüber LIVE v1.74.0",()=>{

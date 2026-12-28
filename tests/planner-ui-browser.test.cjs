@@ -19,7 +19,7 @@ function serve(extraHeaders={}){
     const s=http.createServer((req,res)=>{
       const name=decodeURIComponent((req.url||"/").split("?")[0]);
       const file=path.join(root,name);
-      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs|cloud-release-history\.mjs|cwl-strategic-pilot-(?:model|controller)\.mjs)$/.test(name);
+      const allowed=/^\/(planner-ui\/[a-z0-9\/-]+\.(?:mjs|css|html)|cwl-planning-core\.js|cwl-plan-rules\.js|cwl-stats-core\.mjs|cloud-release-history\.mjs|cloud-help-content\.mjs|cwl-strategic-pilot-(?:model|controller)\.mjs)$/.test(name);
       if(!allowed||!file.startsWith(root)||!fs.existsSync(file)){res.writeHead(404);return res.end();}
       res.writeHead(200,{"content-type":(TYPES[path.extname(file)]||"text/plain")+"; charset=utf-8","cache-control":"no-store",...extraHeaders});
       res.end(fs.readFileSync(file));
@@ -288,11 +288,10 @@ test("help: search, context help per view, private report with exact preview and
   try{
     const page=await open(browser,base,{},{width:390});
     await page.locator('[data-key="ctx-help"]').click();await page.waitForSelector("dialog[open] h3");
-    assert.match(await page.locator("dialog[open]").textContent(),/CWL-Plan lesen/);
+    assert.match(await page.locator("dialog[open]").textContent(),/Was kann der CWL-Planer|CWL-Plan lesen/);
     await page.locator('[data-key="ctx-help-all"]').click();await page.waitForSelector("h1:text('Hilfe und Fragen')");
     await page.locator('[data-key="help-q"]').fill("backup");
-    await page.waitForFunction(()=>!document.querySelector('[data-key="topic:plan-read"]'));
-    assert.ok(await page.locator('[data-key^="topic:"]').count()>=1);
+    await page.waitForSelector('[data-key="topic:backup-cloud"]');
     await page.locator('[data-key="help-q"]').fill("qqqq");
     await page.waitForFunction(()=>/Keine Treffer/.test(document.querySelector(".pl-helplayout")?.textContent||""));
     await page.locator('[data-key="help-report"]').click();

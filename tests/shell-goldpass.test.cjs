@@ -37,7 +37,7 @@ async function open(browser,port,w=world()){
  await page.goto("http://127.0.0.1:"+port+"/cloud-app.html",{waitUntil:"domcontentloaded"});
  await page.waitForFunction(()=>window.CWLCloud?.active===true&&window.CWLLegacy?.getProfile?.()?.members!==undefined,null,{timeout:30000});
  await page.evaluate(async()=>{
-  const C=window.CWLCloud,core=await import("./cwl-goldpass-core.mjs?v=1.75.0");
+  const C=window.CWLCloud,core=await import("./cwl-goldpass-core.mjs?v=1.76.0");
   window.__calls={gp:[],camp:[],pub:[],rep:[],seasons:0,created:0};
   // CWL-Goldpass: Serverantwort aus dem Fachkern (gleiche Berechnung wie die Ansicht), Revision 1, Veranstalter bestaetigt, Ergebnisse vollstaendig
   const state={revision:1};
@@ -65,7 +65,7 @@ async function open(browser,port,w=world()){
  return page;
 }
 const mountShell=async page=>{await page.addStyleTag({content:css});await page.evaluate(async()=>{
- const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.75.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.75.0"));
+ const m=await import("./shell-app.mjs?v="+(window.CWLLegacy?.version||"1.76.0")),{createLegacySource}=await import("./shell-legacy-source.mjs?v="+(window.CWLLegacy?.version||"1.76.0"));
  const r=document.createElement("div");r.id="app-shell-root";document.body.append(r);
  window.__planner=await m.mountPlanner(r,{source:createLegacySource(window),expose:true})});
  await page.addStyleTag({content:"body>.app,body>nav.bottomnav{display:none!important}"})};

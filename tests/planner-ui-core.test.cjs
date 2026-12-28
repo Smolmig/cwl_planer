@@ -163,25 +163,6 @@ test("stats adapter: unknown stays unknown, series has no invented zeros",async(
   assert.equal(s.find(p=>p.at===wars[0].started_at).rate,null,"a war without attacks is a gap (null), not 0 %");
 });
 
-test("help: search, context topics, and every 'existing' topic is backed by the real app",async()=>{
-  const {TOPICS,SECTIONS,searchHelp,topicsForContext,topicById}=await imp("help-content.mjs");
-  const html=fs.readFileSync(path.join(root,"cloud-app.html"),"utf8");
-  assert.equal(new Set(TOPICS.map(t=>t.id)).size,TOPICS.length);
-  for(const t of TOPICS){
-    assert.ok(SECTIONS.includes(t.section),t.id);assert.ok(["existing","new-shell"].includes(t.status),t.id);
-    assert.ok(t.summary&&t.title&&Array.isArray(t.steps),t.id);
-    if(t.status==="existing"){assert.ok(t.requires.length,t.id+" must declare what it documents");for(const r of t.requires)assert.ok(html.includes(r),`${t.id}: ${r} not found in cloud-app.html`)}
-    else assert.deepEqual(t.requires,[],t.id+": new-shell topics are re-verified at integration");
-  }
-  assert.ok(searchHelp("gast").some(t=>t.id==="start-guest"));
-  assert.ok(searchHelp("GAST").some(t=>t.id==="start-guest"),"case-insensitive");
-  assert.ok(searchHelp("dreierquote").some(t=>t.id==="statistik"));
-  assert.ok(searchHelp("überträgt wirklich nicht vorhanden xyz").length===0);
-  assert.equal(searchHelp("").length,TOPICS.length);
-  for(const route of ["plan","kader","einsaetze","statistik","clan-tools","clan-konto","einstellungen"])assert.ok(topicsForContext(route).length>0,"context help for "+route);
-  assert.equal(topicById("nope"),null);
-});
-
 test("module boundaries: views never import each other except via plan model, no innerHTML from data, no storage in views",()=>{
   const dir=path.join(root,"planner-ui");
   const files=[...fs.readdirSync(dir).filter(f=>f.endsWith(".mjs")).map(f=>f),...fs.readdirSync(path.join(dir,"views")).map(f=>"views/"+f),...fs.readdirSync(path.join(dir,"components")).map(f=>"components/"+f)];

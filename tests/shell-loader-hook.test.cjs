@@ -14,7 +14,7 @@ test("Hook ist einmal vorhanden, Standard aus, nutzt die Schalter-Namen und beru
  assert.ok(!html.includes('<div id="app-shell-root"'),"Wurzel wird erst zur Laufzeit angelegt");
  const i=html.indexOf('const KEY="cwl_shell_ui_v1"');assert.ok(i>0);
  assert.match(html.slice(i,i+1100),/if\(!on\)return;/,"ohne Schalter passiert nichts");
- assert.match(html,/import\("\.\/shell-app\.mjs\?v=1\.75\.0"\)/);
+ assert.match(html,/import\("\.\/shell-app\.mjs\?v=1\.76\.0"\)/);
 });
 function serve({broken=false}={}){
  return http.createServer((req,res)=>{

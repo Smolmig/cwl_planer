@@ -153,5 +153,5 @@ Messung im lokalen Echt-Stack (Handybreite, 8 s nach Start, ohne Service Worker)
 
 1. Nach der LIVE-Umstellung und einer Beobachtungszeit: `?shell=0` und die alten Ansichten bereichsweise entfernen (Markup und CSS). Größter Hebel.
 2. Inline-Skript bereichsweise in Module überführen und die Brücke `window.CWLLegacy` durch Modulaufrufe ersetzen, je Bereich mit Paritätstest.
-3. `planner-ui/help-legacy.mjs` von der erzeugten Kopie zur einzigen Quelle der Hilfetexte machen.
+3. ~~Hilfetexte aus der erzeugten Kopie zur einzigen Quelle machen.~~ Erledigt 28.12.2026: `cloud-help-content.mjs` (v1.76.0) ist die einzige Quelle für beide Oberflächen, `planner-ui/help-content.mjs` hält nur Abweichungen.
 4. Startdaten: Alle Angriffe des aktiven Clans werden beim Start in Seiten zu 800 geladen, dazu die weiterer eigener Clans für die Formanzeige. Das ist heutiges LIVE-Verhalten; späteres Nachladen oder serverseitiges Zusammenfassen ist eine eigene fachlich zu prüfende Aufgabe.

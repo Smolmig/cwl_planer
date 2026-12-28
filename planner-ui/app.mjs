@@ -6,7 +6,7 @@ import { createShell, renderMehr } from "./shell.mjs";
 import { parseHash, buildNavigation, NAV_MODES, resolveVariant, EXISTING_APP_URL } from "./nav-config.mjs";
 import { openDialog, button, enableSpotlight, iconButton, keepEmailField, compactTiles } from "./components/ui.mjs";
 import { STORAGE_NOTICE } from "./components/guest-notice.mjs";
-import { topicsForContext, topicsFor, topicById, forRole } from "./help-content.mjs";
+import { topicsForContext, topicsFor } from "./help-content.mjs";
 import { createEmptySource, assertSource } from "./source.mjs";
 import { installRegistry, createExtensionHost } from "./extensions.mjs";
 import { manualRefreshPolicy, sameAutoRosterScope } from "./data-status.mjs";
@@ -50,7 +50,7 @@ export function initialState(opts = {}, source = createEmptySource()) {
     ...ws, role: ROLES.includes(opts.role) ? opts.role : (ws.role || (ws.clan ? "owner" : "guest")),
     route: "plan", sub: null, themeMode: "dark", compactTiles: compactTiles(), clans: source.clans.map(c => ({ ...c })),
     onboarding: { tag: "", status: "idle", error: null }, legacy: { result: null, fileName: null },
-    help: { query: "", topic: null }, goldpassTab: "cwl", updates: { query: "", status: "idle" }, install: { platform: null },
+    help: { query: "" }, goldpassTab: "cwl", updates: { query: "", status: "idle" }, install: { platform: null },
     // Browser-local guest draft (decision 18.12.). source = where the draft came from; storage = state of the local storage.
     guest: { source: null, savedAt: null, restored: false, storage: "ok" },
     // Header bell (only sources that have notifications, i.e. the existing app): unread count and availability; the entries are read when the dialog opens.
@@ -157,9 +157,11 @@ export async function mountPlanner(root, opts = {}) {
     },
     async openHelpContext(route) {
       const { contextHelpBody } = await import("./views/hilfe.mjs");
-      const dlg = openDialog({ title: "Hilfe zu dieser Ansicht", body: contextHelpBody(topicsForContext(route, topicsFor(source)).filter(t => t.id !== "start-guest" || store.get().role === "guest"), () => { dlg.close(); ctx.navigate("hilfe"); }) });
+      const to = id => { dlg.close(); ctx.openHelpTopic(id); }, s = store.get(), cloud = s.role !== "guest" && !s.localProfile;
+      const topics = topicsForContext(route, route === s.route ? s.sub : null, topicsFor(source)).filter(t => t.who !== "guest" || !cloud);
+      const dlg = openDialog({ title: "Hilfe zu dieser Ansicht", body: contextHelpBody(topics, { onTopic: to, onMore: () => to(null) }) });
     },
-    openHelpTopic(id) { store.set(s => ({ help: { ...s.help, topic: id, query: "" } })); ctx.navigate("hilfe"); },
+    openHelpTopic(id) { store.set(s => ({ help: { ...s.help, query: "" } })); ctx.navigate("hilfe", id); },
     async openReport() {
       const { reportBody } = await import("./views/hilfe.mjs");
       const s = store.get();
@@ -364,7 +366,7 @@ export async function mountPlanner(root, opts = {}) {
     if (sameRoute) page.classList.add("pl-noanim");
     shell.main.replaceChildren(page);
     if (s.route !== "ext") extHost.leave();
-    restoreUi(shell.main, snap, !sameRoute);
+    restoreUi(shell.main, snap, !sameRoute, s.route === "hilfe" && snap.key === "help-q");
     lastRoute = s.route + "/" + s.sub;
     if (s.route === "statistik" && s.sub === "ranked" && !sameRoute) source.ranked?.open?.(); // load (or repaint) Ranked once per visit
     if (s.route === "archiv" && !sameRoute) source.archive?.open?.(); // load (or repaint) the archive once per visit, not on every render
@@ -447,9 +449,10 @@ function captureUi(main) {
   const key = a && main.contains(a) ? a.getAttribute("data-key") : null;
   return { key, node: key ? a : null, start: key && "selectionStart" in a ? a.selectionStart : null, end: key && "selectionEnd" in a ? a.selectionEnd : null, scrollY: window.scrollY, listScroll: [...main.querySelectorAll(".pl-seg")].map(e => e.scrollLeft) };
 }
-function restoreUi(main, snap, routeChanged) {
-  if (routeChanged) { return; }
-  window.scrollTo(0, snap.scrollY);
+/** `typing`: the search field of the help leads from a sub-page to the results while the person keeps typing. */
+function restoreUi(main, snap, routeChanged, typing = false) {
+  if (routeChanged && !typing) { return; }
+  window.scrollTo(0, routeChanged ? 0 : snap.scrollY);
   main.querySelectorAll(".pl-seg").forEach((e, i) => { if (snap.listScroll[i]) e.scrollLeft = snap.listScroll[i]; });
   if (snap.key) {
     let el = [...main.querySelectorAll("[data-key]")].find(e => e.getAttribute("data-key") === snap.key);

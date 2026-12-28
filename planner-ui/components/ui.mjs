@@ -39,7 +39,7 @@ export function surface({ title = null, actions = null, flush = false, spot = fa
 
 /** One row: optional lead icon, title + sub, trailing node. Becomes a <button> when onClick is given. */
 export function row({ title, sub = null, lead = null, trail = null, onClick = null, locked = false, key = null, chevron = false, ariaLabel = null }) {
-  const main = h("span", { class: "pl-row-main" }, h("span", { class: "pl-row-title", text: title }), sub ? h("span", { class: "pl-row-sub", text: sub }) : null);
+  const main = h("span", { class: "pl-row-main" }, h("span", { class: "pl-row-title" }, title), sub ? h("span", { class: "pl-row-sub", text: sub }) : null);
   const kids = [lead ? icon(lead, "pl-lead") : null, main, trail, locked ? icon("lock", "pl-lockmark") : null, chevron ? icon("chevron", "pl-chev") : null];
   if (onClick) return h("button", { class: "pl-row" + (locked ? " pl-locked" : ""), type: "button", onClick, "data-key": key, "aria-label": ariaLabel }, kids);
   return h("div", { class: "pl-row" + (locked ? " pl-locked" : ""), "data-key": key }, kids);

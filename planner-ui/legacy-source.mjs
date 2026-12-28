@@ -373,7 +373,9 @@ export function createLegacySource(win = globalThis) {
   const withViewState = (data, statsState = "empty") => ({ ...emptyWorkspace(statsState), stats: freshStats(statsState, { wars: [], attacks: [] }), ...viewDefaults(), ...dataDefaults(), ...data });
   return {
     kind: "cloud",
-    get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [], unwired: ["actions", "report"], // not connected yet: views say so instead of showing empty/0
+    get version() { return win.CWLLegacy?.version || null; }, clans: [], access: [], actions: [],
+    /** Address of the prefilled public form of the existing app; absent when the app does not offer it. */
+    get bugReport() { return win.CWLLegacy?.bugReportUrl || null; }, unwired: ["actions", "report"], // not connected yet: views say so instead of showing empty/0
     roster: createUnavailableRosterSource(),
     // "Aktualisieren" on the statistics reloads the clan's war history through the existing statistics module (same query, same reconciliation).
     refresher: { kind: "cloud", modes: ["db"], async run(mode) { const api = win.CWLCloudStats; if (mode !== "db" || !api?.load) throw new Error("refresh_unavailable"); await api.load(true); return { at: Date.now(), ids: [] }; } },
