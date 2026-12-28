@@ -9,7 +9,8 @@ const ALLOWED_NEW_MIGRATIONS=new Set(["20261215220000_clashperk_evidence.sql","2
   "20261222180000_portable_restore_proposals.sql", // restore with plan proposals: suggestion base trigger and restore workers only
   "20261227230000_cwl_management_editor_read.sql"]); // #506 (main): SELECT on clan management for the Vize, no write path
 // Bewusste Grind-Änderungen, die bereits auf main liegen (dort geprüft, hier nur übernommen).
-const MAIN_GRIND_HOTFIXES=new Set(["20261222081500_grind_games_gaps.sql"]); // #500: Clanspiele nach Erfassungslücken (#431)
+const MAIN_GRIND_HOTFIXES=new Set(["20261222081500_grind_games_gaps.sql", // #500: Clanspiele nach Erfassungslücken (#431)
+  "20261228213000_grind_owner_review_timeout.sql"]); // #508: nur Zeitlimits der Abschlussprüfung
 const MAIN_HOTFIX_FILES={"grind-obsidian-view.mjs":"b3459650ff80abc75eff904d4b58d14fa9580165f67c79fbf96145c86671919c", // #502, public Grind page only
   "grind-obsidian.css":"b433062df747a49a7ed371c4a3a04c36b977aa5246513dd1782532d773440d0d", // #502, public Grind page only
   "tests/grind-public-browser.test.cjs":"018ba5f08d6693c008a8a3fdd819e923d5f87cca711529e6a42a352201cbdec9", // #502, public Grind page only

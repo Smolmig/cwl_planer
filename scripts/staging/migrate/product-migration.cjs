@@ -52,6 +52,8 @@ const JOBS=[
  {out:"0023_management_editor_read.sql",src:"supabase/migrations/20261227230000_cwl_management_editor_read.sql",
   head:"-- TEST-Migration 0023: Produkt-Migration 20261227230000_cwl_management_editor_read.sql (#506, #183), aus der Quelle erzeugt. Nur Lesezugriff des Vizes.\n-- Die Quelle benennt sechs Policies um; der Vorspann nimmt eine schon erfolgte Umbenennung zurück, damit die Datei wiederholbar bleibt.\n",
   pre:EDITOR_READ_PRE,strip:false},
+ {out:"0024_grind_owner_review_timeout.sql",src:"supabase/migrations/20261228213000_grind_owner_review_timeout.sql",
+  head:"-- TEST-Migration 0024: Produkt-Migration 20261228213000_grind_owner_review_timeout.sql (#508), aus der Quelle erzeugt. Nur Zeitlimits, idempotent.\n",strip:true},
  {out:"0004_import_baseline.sql",src:"scripts/staging-uat/baseline.sql",
   head:"-- TEST-Migration 0004: TEST-lokale Basislinie für die Import-UAT (#492), aus scripts/staging-uat/baseline.sql erzeugt. Idempotent.\n",strip:false}];
 function build(j){

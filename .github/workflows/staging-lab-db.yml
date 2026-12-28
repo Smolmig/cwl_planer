@@ -33,7 +33,7 @@ jobs:
           echo "PGBIN=$(dirname "$(ls /usr/lib/postgresql/*/bin/initdb | sort -V | tail -1)")" >> "$GITHUB_ENV"
       - name: Fachproben
         run: scripts/staging/localdb/run-lab-tests.sh "$RUNNER_TEMP/pg" 55440
-      - name: Schema-Vergleich gegen LIVE v1.75.0 (Weihnachts-Grind-Schutz, Laufzeit-/Schemanachweis)
+      - name: Schema-Vergleich gegen LIVE v1.76.0 plus #508 (Weihnachts-Grind-Schutz, Laufzeit-/Schemanachweis)
         run: |
-          SCHEMA_DIFF_OUT="$RUNNER_TEMP/schema-diff.txt" scripts/staging/localdb/schema-diff.sh v1.75.0 "$RUNNER_TEMP/sd"
+          SCHEMA_DIFF_OUT="$RUNNER_TEMP/schema-diff.txt" scripts/staging/localdb/schema-diff.sh 5932855484cc94f2d6afb115f5ec19c28aae2a16 "$RUNNER_TEMP/sd"
           node scripts/staging/localdb/schema-diff-check.cjs "$RUNNER_TEMP/schema-diff.txt"
